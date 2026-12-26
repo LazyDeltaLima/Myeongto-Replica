@@ -105,7 +105,7 @@ describe('render engine in headless Chrome', { skip }, () => {
     assert.ok(seen.projectiles > 0 && seen.particles > 20, `projectiles and particles drawn (${JSON.stringify(seen)})`);
     assert.ok(aura > 0, `a skill aura drawn under a unit without official effects (${aura})`);
     assert.ok(seen.locks >= 2, `蕾缪安's lock reticles shown (${JSON.stringify(seen)})`);
-    if (existsSync(path.join(ROOT, 'public/assets/local/map/autochess/tiles.json'))) assert.equal(st.boardArt, true, 'real board art composed');
+    assert.equal(st.boardArt, existsSync(path.join(ROOT, 'public/assets/local/map/autochess/tiles.json')), 'the real board art is composed where it is extracted');
   });
 
   /** fps / JS-per-frame (frame() + Pixi render EMAs, app.js stats) / particles over `ms`, sampled every 200 ms. */

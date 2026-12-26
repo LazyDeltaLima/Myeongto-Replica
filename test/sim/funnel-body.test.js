@@ -2,7 +2,6 @@
 // Controlled Battle inputs; the production Match / browser reproduction is recorded separately.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
 import { makeBattle, chessRec, enemyRec, checkInvariants, castNow } from '../helpers/battleHarness.js';
 import { CLIENT_TICK } from '../../server/sim/projectiles.js';
 import { hitCount } from '../../server/sim/content/enemies/helpers.js';
@@ -10,6 +9,7 @@ import { bodyInKeys } from '../../server/sim/body.js';
 import { FREEZE_RES_DOWN } from '../../server/sim/constants.js';
 import { DRONE_TAG } from '../../server/sim/content/kits/ops/op-kjera.js';
 import { FREE_TAG } from '../../server/sim/content/kits/ops/op-whitw2.js';
+import { kitSources } from '../helpers/sourceFamily.js';
 
 const near = (a, b, label, tol = 1e-6) => assert.ok(Math.abs(a - b) < tol, `${label}: ${a} vs ${b}`);
 const ordinary = ['2_10', '3_13', '3_20', '4_03', '6_18'].flatMap((id) => ['a', 'b'].map((f) => ({ chessId: `chess_char_${id}_${f}` })));
@@ -499,8 +499,7 @@ const RELEASED = {
 const isDrone = (c) => c.dmg?.tags?.some((t) => t === 'drone' || t === 'droneAttack');
 
 test('a drone\'s hit that kills its caster ends the skill there: no handler error, no hit of another drone (every kit with drones of its own)', () => {
-  const dir = new URL('../../server/sim/content/kits/ops/', import.meta.url);
-  const kits = readdirSync(dir).filter((f) => /\bdroneOut\b/.test(readFileSync(new URL(f, dir), 'utf8')));
+  const kits = kitSources().filter((k) => k.name !== 'funnel.js' && /\bdroneOut\b/.test(k.text)).map((k) => k.name);
   assert.deepEqual(kits.sort(), Object.keys(RELEASED).sort(), 'a kit with released drones is missing here: add its skill (docs/rules/sim.md 「驭械术师 평타」)');
   for (const [file, cases] of Object.entries(RELEASED)) for (const { unit, season } of cases) {
     const label = `${file} S${(unit.skillIndex ?? unit.diy.skillIndex) + 1}`;

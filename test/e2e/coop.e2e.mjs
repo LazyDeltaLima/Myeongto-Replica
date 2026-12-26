@@ -114,8 +114,7 @@ async function buyOne(c, sel = BUYABLE, { shot = null } = {}) {
   const before = await c.st();
   if (before.hand >= 10) return false;
   // prefer copies that complete (or progress) a promotion: merges exercise the reward overlay
-  const pick = sel === BUYABLE ? ((await c.exists(`${BUYABLE}.is-merge`)) ? `${BUYABLE}.is-merge`
-    : (await c.exists(`${BUYABLE} .scard__pips`)) ? `${BUYABLE}:has(.scard__pips)` : sel) : sel;
+  const pick = sel === BUYABLE && (await c.exists(`${BUYABLE}.is-merge`)) ? `${BUYABLE}.is-merge` : sel;
   const ok = await c.click(pick, null, { timeout: 1200, optional: true });
   if (!ok) return false;
   await c.page.waitForSelector('.scard.is-armed .scard__confirm', { timeout: 3000 });
@@ -452,7 +451,6 @@ async function sellByTap(c, { shot = 'underframe' } = {}) {
   await c.drag(from, bar);
   await sleep(500);
   assert.ok((await c.boardPieces()).some((b) => b.uid === unit.uid), `${c.label}: dropping on the shop bar does not sell`);
-  assert.equal(await c.exists('.sellzone'), false, 'no sell zone');
   assert.ok(await tapUnit(c, unit.uid), `${c.label}: tapping the unit opens its underframe`);
   assert.ok(await c.exists('.uframe__btn--retreat'), 'underframe: 撤退');
   assert.ok(await c.exists('.uframe__btn--sell'), 'underframe: 出售');

@@ -12,6 +12,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
 
 import { ownerBandId } from '../../public/js/ui/gameLogic.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 describe('ownerBandId — the picked 策略 of a player', () => {
   const pub = { players: [
@@ -29,7 +30,7 @@ describe('ownerBandId — the picked 策略 of a player', () => {
 
 describe('the drawer shows the watched player\'s 策略 while scouting', () => {
   test('game.js derives the scouted player and hands bandId / bandOwner to the drawer (source)', () => {
-    const game = read('public/js/screens/game.js');
+    const game = familySource('public/js/screens/game.js');
     assert.match(game, /const scoutPid = watchingOther && field\?\.prep && typeof field\.fieldId === 'string' && field\.fieldId\.startsWith\('n:'\) \? field\.fieldId\.slice\(2\) : null/);
     assert.match(game, /const scoutBandId = scoutPid \? ownerBandId\(pub, scoutPid\) : null/);
     assert.match(game, /bandId=\$\{scoutBandId\} bandOwner=\$\{scoutBandOwner\}/);

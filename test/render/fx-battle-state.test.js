@@ -4,9 +4,9 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { withLiveLayer } from '../helpers/fxLiveLayer.js';
 import { FxLibrary } from '../../public/js/render/fxplayer.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const RULE = 'docs/rules/fx.md 「이펙트 층의 기록 수명」';
 const FX = '/assets/local/fx/';
@@ -154,7 +154,7 @@ const LASTING = {
   CHAIN_KINDS: 'constant', NO_VIEWS: 'constant', AC_NO_BORN: 'constant', SWITCH_ONLY: 'constant', SOUL_KINDS: 'constant',
 };
 test('every collection the effect layer keeps is declared with its lifetime', () => {
-  const src = readFileSync(new URL('../../public/js/render/fxgame.js', import.meta.url), 'utf8');
+  const src = familySource('public/js/render/fxgame.js');
   const body = src.slice(src.indexOf('export function createFxLayer('));
   const bare = [], kept = [];
   for (const line of body.split('\n')) {

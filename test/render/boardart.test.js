@@ -60,13 +60,14 @@ describe('board atlas crops (tools/crop-board-atlas.mjs)', () => {
       assert.ok(st.opaque > 0.9, `${name}: opaque ${st.opaque}`);
       assert.ok(st.std > 2, `${name}: contrast ${st.std}`);
     }
-    const tiles = path.join(ART_DIR, 'tiles.json');
-    if (existsSync(tiles)) {
-      const j = JSON.parse(readFileSync(tiles, 'utf8'));
-      assert.equal(j.cell, 256);
-      assert.deepEqual(Object.keys(j.materials).sort(), Object.keys(CROPS).sort(), 'tiles.json is up to date (node tools/crop-board-atlas.mjs)');
-      for (const s of Object.values(j.source)) assert.match(s.path, /^\/assets\/local\/map\/autochess\/TX_autochessi_\w+\.png$/);
-    }
+  });
+
+  const TILES = path.join(ART_DIR, 'tiles.json');
+  test('the crop table beside the atlas is up to date', { skip: !existsSync(TILES) && 'no tiles.json (node tools/crop-board-atlas.mjs)' }, () => {
+    const j = JSON.parse(readFileSync(TILES, 'utf8'));
+    assert.equal(j.cell, 256);
+    assert.deepEqual(Object.keys(j.materials).sort(), Object.keys(CROPS).sort(), 'tiles.json is up to date (node tools/crop-board-atlas.mjs)');
+    for (const s of Object.values(j.source)) assert.match(s.path, /^\/assets\/local\/map\/autochess\/TX_autochessi_\w+\.png$/);
   });
 
   test('PNG codec round-trips RGBA', () => {

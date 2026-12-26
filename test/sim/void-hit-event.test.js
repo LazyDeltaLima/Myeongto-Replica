@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { hasGeneratedData } from '../../server/sim/simdata.js';
+import { kitSources, sourcesUnder } from '../helpers/sourceFamily.js';
 
 const RULE = 'docs/rules/fx.md 「공식 전투 이펙트」 (a cancelled hit still plays its hit effects: damage.js voidHitEvent)';
 
@@ -185,17 +186,12 @@ const VOID_MOMENTS = {
 };
 
 test('every kit damage moment is decided for a cancelled hit (`momentOnVoid` marks per file)', async () => {
-  const { readdirSync, readFileSync } = await import('node:fs');
-  const root = new URL('../../server/sim/content/kits/', import.meta.url);
   const found = {};
-  for (const dir of ['ops', 'shared']) {
-    for (const f of readdirSync(new URL(dir + '/', root))) {
-      if (!f.endsWith('.js')) continue;
-      const lines = readFileSync(new URL(`${dir}/${f}`, root), 'utf8').split('\n');
-      const hits = lines.filter((l) => !/^\s*(\/\/|\*)/.test(l) && !/\.heal\(/.test(l) && !/moment(?:On|:\s*'trait')/.test(l.replace(/momentOnVoid/g, ''))
-        && /\bmoment(?::|\s*\|\|=|\s*=(?![=>]))|\{ moment[ },]/.test(l));
-      if (hits.length) found[f] = lines.filter((l) => /momentOnVoid/.test(l)).length;
-    }
+  for (const { name: f, text } of kitSources()) {
+    const lines = text.split('\n');
+    const hits = lines.filter((l) => !/^\s*(\/\/|\*)/.test(l) && !/\.heal\(/.test(l) && !/moment(?:On|:\s*'trait')/.test(l.replace(/momentOnVoid/g, ''))
+      && /\bmoment(?::|\s*\|\|=|\s*=(?![=>]))|\{ moment[ },]/.test(l));
+    if (hits.length) found[f] = (found[f] ?? 0) + lines.filter((l) => /momentOnVoid/.test(l)).length;
   }
   assert.ok(found['op-makoto.js'] != null && found['op-weedy.js'] != null, 'the sweep reads the kits');
   for (const [f, n] of Object.entries(found)) {
@@ -282,15 +278,10 @@ const HIT_FX = {
 };
 
 test('every hitFx call is decided for a cancelled hit (`onVoid` per file)', async () => {
-  const { readdirSync, readFileSync } = await import('node:fs');
-  const root = new URL('../../server/sim/content/', import.meta.url);
   const found = {};
-  for (const dir of ['kits/ops', 'kits/shared', 'enemies']) {
-    for (const f of readdirSync(new URL(dir + '/', root))) {
-      if (!f.endsWith('.js')) continue;
-      const calls = readFileSync(new URL(`${dir}/${f}`, root), 'utf8').split('\n').filter((l) => !/^\s*(\/\/|\*)/.test(l) && /\bhitFx\(/.test(l));
-      if (calls.length) found[f] = calls.filter((l) => /hitFx\([^;]*,\s*true\)/.test(l)).length;
-    }
+  for (const { name: f, text } of [...kitSources(), ...sourcesUnder('server/sim/content/enemies')]) {
+    const calls = text.split('\n').filter((l) => !/^\s*(\/\/|\*)/.test(l) && /\bhitFx\(/.test(l));
+    if (calls.length) found[f] = (found[f] ?? 0) + calls.filter((l) => /hitFx\([^;]*,\s*true\)/.test(l)).length;
   }
   assert.ok(found['op-thorns.js'] != null && found['critic.js'] != null, 'the sweep reads the kits and the enemies');
   for (const [f, n] of Object.entries(found)) {

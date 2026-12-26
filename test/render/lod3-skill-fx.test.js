@@ -9,9 +9,9 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { NO_DATA, withLayer } from '../helpers/fxDryLayer.js';
 import { fxEvent } from '../helpers/fxEvent.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const FOE = 'enemy_1007_slime';
 
@@ -90,7 +90,7 @@ test('load level 3: a skill mode\'s attack and a normal attack keep their casts 
 // every gate at once: the layer reads the load level only for the 'medium' path from level 2 and for its frame rate at
 // level 3 (fxFrameGate, fx-frame-gate.test.js) — no effect is left out at any level
 test('fxgame.js reads the load level only for the \'medium\' path and the frame gate', () => {
-  const src = readFileSync(new URL('../../public/js/render/fxgame.js', import.meta.url), 'utf8');
+  const src = familySource('public/js/render/fxgame.js');
   const uses = src.split('\n').filter((l) => /\blevel\(\)/.test(l));
   assert.deepEqual(uses.map((l) => l.trim()), ["return v === 'medium' || level() >= 2 ? 'medium' : 'high';", 'const t = frameGate(dt, level(), cam, vp);']);
 });

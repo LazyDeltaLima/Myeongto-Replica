@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeMatch } from '../match/harness.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 globalThis.fetch = async (url) => {
@@ -126,8 +127,8 @@ test('a real match: the enemy card, then the relic of its grade, each on its own
   assert.equal(sp, null);
   assert.equal(right().grey, false);
   assert.equal(pickWait({ family: 'bounty' }) ?? pickWait({ family: 'command' }), null, 'not for 教鞭 or 更换指令');
-  const game = readFileSync(path.join(ROOT, 'public/js/screens/game.js'), 'utf8');
-  assert.match(game, /const penWait = pickWait\(personalChoice\);\n\s+const penAvail = [^;]*&& !penWait;/, 'game.js: the 🔍 and its shortcut read it');
+  const game = familySource('public/js/screens/game.js');
+  assert.match(game, /const penWait = pickWait\(personalChoice\);\n\s*(?:export )?const penAvail = [^;]*&& !penWait;/, 'game.js: the 🔍 and its shortcut read it');
   assert.equal(shopBlockReason('ready', { priv, editable: true }), null);
   assert.equal(cardState(pub.players.find((p) => p.playerId === 'p_0')).action, null);
   m.dispose();

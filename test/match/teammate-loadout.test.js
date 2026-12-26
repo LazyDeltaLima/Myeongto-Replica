@@ -5,13 +5,13 @@
 // defaults for every teammate unit (m.field prep units had no loadout; the sim UnitInfo had no module).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { PHASE } from '../../shared/constants.js';
 import { checkLoadout, loadoutOptions, MODULE_NONE } from '../../shared/protocol.js';
 import { hasGeneratedData } from '../../server/sim/simdata.js';
 import { makeBattle } from '../helpers/battleHarness.js';
 import { unitLoadout, chessLoadout } from '../../public/js/ui/gameLogic.js';
 import { DATA, makeMatch, clearPieces } from './harness.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const REAL = { skip: !hasGeneratedData() };
 const chess = (id) => (Object.hasOwn(DATA.chess, id) ? DATA.chess[id] : null);
@@ -144,7 +144,7 @@ test('gameLogic unitLoadout: the unit\'s own skill / module keyed by the base ch
 });
 
 test('game.js: a teammate unit\'s detail card uses the unit\'s own loadout (never the viewer\'s, never forced defaults)', () => {
-  const src = readFileSync(new URL('../../public/js/screens/game.js', import.meta.url), 'utf8');
+  const src = familySource('public/js/screens/game.js');
   const i = src.indexOf('const detailLoadout = (() => {');
   assert.ok(i > 0, 'detailLoadout present');
   const block = src.slice(i, src.indexOf('})();', i));

@@ -11,9 +11,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dirCopies } from '../../public/js/render/fxgame.js';
 import { activationEffects, castPhase, castTiming, CAST_EVENT, foeEffects } from '../../public/js/render/fxmap.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const SRC = readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8');
+const SRC = familySource('public/js/render/fxgame.js');
 const MODES = JSON.parse(readFileSync(path.join(ROOT, 'tools/assets/local-char-modes.json'), 'utf8'));
 const FX = path.join(ROOT, 'public/assets/local/fx');
 
@@ -129,12 +130,13 @@ test('패신저 S3: the storm (kit fx \'storm\') plays her S3 projectile\'s rang
   assert.match(SRC, /zoneEnd\(l, nrec\.until, !nrec\.aura\.has\(l\)\);/);
   assert.match(SRC, /zoneEnd\(l, until, !rec\.aura\.has\(l\)\);/);
   assert.match(SRC, /l\.finishAt = until \+ \(fin > 0 \? fin : 0\);/);
-  const range = path.join(FX, 'pasngr/pasngr_skill_03_range.json');
-  if (existsSync(range)) {
-    const def = JSON.parse(readFileSync(range, 'utf8'));
-    assert.ok(!(def.finish > 0), 'no _delayToFinish');
-    assert.ok(def.nodes.some((n) => n.ps?.loop && n.ps.life?.s >= 10), 'a particle that outlives the storm');
-  }
+});
+
+const STORM = path.join(FX, 'pasngr/pasngr_skill_03_range.json');
+test('the extracted 패신저 S3 range: no `_delayToFinish`, and a particle that outlives the storm', { skip: !existsSync(STORM) && 'no extracted fx' }, () => {
+  const def = JSON.parse(readFileSync(STORM, 'utf8'));
+  assert.ok(!(def.finish > 0), 'no _delayToFinish');
+  assert.ok(def.nodes.some((n) => n.ps?.loop && n.ps.life?.s >= 10), 'a particle that outlives the storm');
 });
 
 test('UD_OR_LR (4): slot 0 facing up, else slot 2; the left / right slot when that one is empty; unknown types play nothing', () => {

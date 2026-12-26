@@ -10,9 +10,10 @@ import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { faceTurn, effectTurn, EFFECT_DIRECTION, playSpeed, rootWait, parseDir } from '../../public/js/render/fx/face.js';
+import { familySource, blockOf } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const SRC = readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8');
+const SRC = familySource('public/js/render/fxgame.js');
 const PLAYER = readFileSync(path.join(ROOT, 'public/js/render/fxplayer.js'), 'utf8');
 const EXTRACT = readFileSync(path.join(ROOT, 'tools/local-extract/fx_extract.py'), 'utf8');
 const TEXAS2 = path.join(ROOT, 'public/assets/local/fx/texas2');
@@ -172,8 +173,7 @@ test('fxgame play() / spawn(): played with a direction and the prefab\'s speed; 
 
 test('卫戍协议 template effects: the sim\'s [\'tplfx\', target | null, key, source] plays the prefab on the target or the field', () => {
   assert.match(SRC, /case 'tplfx': tplFx\(e, views\); return;/);
-  const at = SRC.indexOf('function tplFx(');
-  const body = SRC.slice(at, SRC.indexOf('\n  }\n', at));
+  const body = blockOf(SRC, 'function tplFx(');
   assert.match(body, /const r = tplPrefab\(e\[2\]\);\n\s+if \(!r\) return;/, 'not extracted: nothing');
   assert.match(body, /if \(e\[1\] == null\)/, 'no target: a screen-position effect');
   assert.match(body, /if \(!tgt\) return;/);
@@ -219,11 +219,12 @@ test("ANY_DIR turns the prefab's body transform (`face.bodyNode`): 凛御银灰 
     const v = new THREE.Vector3(1, 0, 0).applyQuaternion(inst.nodes[1].quaternion).applyQuaternion(inst.nodes[0].quaternion);
     assert.ok(Math.abs(v.x - dir.x) < 1e-6 && Math.abs(v.y - dir.y) < 1e-6, `tip's +x along ${JSON.stringify(dir)}`);
   }
-  // the same file's svash2 prefabs, when extracted, all name the root
-  const dir = path.join(ROOT, 'public/assets/local/fx/svash2');
+});
+
+const SVASH2 = path.join(ROOT, 'public/assets/local/fx/svash2');
+test('the extracted svash2 trails of that file all name the root (skipped without them)', { skip: !existsSync(path.join(SVASH2, 'svash2_skill_03_trail_02.json')) && 'no extracted fx' }, () => {
   for (const n of ['svash2_skill_03_trail_02', 'svash2_skill_03_trail_left_01', 'svash2_skill_03_trail_right_01']) {
-    const f = path.join(dir, `${n}.json`);
-    if (existsSync(f)) assert.equal(JSON.parse(readFileSync(f, 'utf8')).face?.bodyNode, 0, n);
+    assert.equal(JSON.parse(readFileSync(path.join(SVASH2, `${n}.json`), 'utf8')).face?.bodyNode, 0, n);
   }
 });
 
@@ -291,12 +292,11 @@ test('fx_extract.py reads the base Effect.FaceTo node (`bodyFace`) and drops a p
   assert.match(SRC, /const t = effectTurn\(l\.inst\.def, dir\);/, 'FollowDirection turns the same way');
 });
 
-test('every extracted root effect has its turn record: `face` (ParticleEffect) or `bodyFace` (skipped without public/assets)', () => {
+test('every extracted root effect has its turn record: `face` (ParticleEffect) or `bodyFace` (skipped without public/assets)', { skip: !existsSync(path.join(ROOT, 'public/assets/local/fx/index.json')) && 'no extracted fx' }, () => {
   // the roots without an effect component: CameraEffect screen tints and the route preview cursors (no FaceTo)
   const NO_EFFECT = new Set(['screen/screen_act3autochess_aceel_weather', 'screen/screen_com_poison_04', 'screen/screen_ICEWILD_frost_01',
     'route_cursor/WalkPreviewCursor', 'route_cursor/FlyPreviewCursor']);
   const dir = path.join(ROOT, 'public/assets/local/fx');
-  if (!existsSync(path.join(dir, 'index.json'))) return;
   const bad = [];
   let base = 0;
   const lists = ['index.json', 'enemy-index.json'].filter((f) => existsSync(path.join(dir, f)))

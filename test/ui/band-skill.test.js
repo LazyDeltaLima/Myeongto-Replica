@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (f) => readFileSync(path.join(ROOT, f), 'utf8');
@@ -121,7 +122,7 @@ test('a tile 指令\'s drag tints its usable tiles like a placement drag (\'lega
   // the tint starts with the drag, only for MAP_TILE, from the placement context the game screen hands over
   assert.match(src, /if \(target === 'MAP_TILE' && place\?\.stage\) showArea\(bandSkillTiles\(place, bs\.target\.filter, bs\.chests\)\)/);
   assert.match(src, /view\?\.highlightTiles\?\.\(tiles \|\| \[\], 'legal'\)/);
-  assert.match(read('public/js/screens/game.js'), /<\$\{BandSkill\} [^>]*place=\$\{placeCtx\}/);
+  assert.match(familySource('public/js/screens/game.js'), /<\$\{BandSkill\} [^>]*place=\$\{placeCtx\}/);
 });
 
 test('the DOM fallback view replaces a style\'s tiles as a whole ([] clears it), as the 3D view does', () => {
@@ -136,8 +137,8 @@ test('the lit tile has a group of its own (the placement highlights stay)', () =
 test('wiring: the field host passes pickAt on; both views have it; the drag sends g.bandSkill', () => {
   // without it in the host's list the hosted view has no pickAt and no drag ever finds a target
   assert.match(read('public/js/ui/fieldHost.js'), /const OPTIONAL = (?:\/\*\* @type \{const\} \*\/ \()?\[[^\]]*'pickAt'/);
-  assert.match(read('public/js/render/app.js'), /\n {4}pickAt\(clientX, clientY\) \{/);
-  assert.match(read('public/js/ui/fallbackField.js'), /\n {4}pickAt\(clientX, clientY\) \{/);
+  assert.match(familySource('public/js/render/app.js'), /\n\s+pickAt\(clientX, clientY\) \{/);
+  assert.match(read('public/js/ui/fallbackField.js'), /\n\s+pickAt\(clientX, clientY\) \{/);
   assert.match(read('public/js/ui/gameActions.js'), /bandSkill: \(fields = \{\}\) => act\('g\.bandSkill', fields/);
   // the 调度中心 cards name their slot for the drop (shop row only: `.shopbar__cards`)
   assert.equal((read('public/js/ui/shopBar.js').match(/data-slot=\$\{idx\}/g) || []).length, 2, 'operator and item cards');

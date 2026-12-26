@@ -30,7 +30,7 @@ const { offerHeader } = await import('../../public/js/ui/gameLogic.js');
 const { RewardCards, ItemCard, ChessCard } = await import('../../public/js/ui/shopBar.js');
 const { RewardOverlay } = await import('../../public/js/ui/rewardOverlay.js');
 const { data } = await import('../../public/js/data.js');
-const { DATA, makeMatch, give, giveItem, chessOfTier, legalTileFor } = await import('../match/harness.js');
+const { DATA, makeMatch, give, giveItem, chessOfTier, legalTileFor, clearPieces } = await import('../match/harness.js');
 const { offerLabel } = await import('../../server/match/effectsMeta.js');
 
 await data.loadAll('chess', 'bonds', 'items', 'assets');
@@ -46,9 +46,7 @@ function prep(band, seed = 61) {
   h.toPrep(1);
   const m = h.m;
   const ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear();
-  ps.hand.fill(null);
+  clearPieces(ps, { recompute: false });
   ps.offers.length = 0;
   ps.funds = 60;
   ps.bandId = band;

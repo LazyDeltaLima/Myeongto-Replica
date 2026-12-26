@@ -51,6 +51,7 @@ import { DATA, makeMatch, clearPieces } from './match/harness.js';
 import { KIT_FILES } from '../server/sim/content/kits/index.js';
 import { chessKitsOfTier } from './helpers/chessKits.js';
 import { designText } from './helpers/designDocs.js';
+import { familySource } from './helpers/sourceFamily.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const doc = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -301,7 +302,7 @@ test('user playtest #4 (DESIGN §18): picking by tile, timers, 机变 two taps, 
   // #1 the tile under the pointer; the dragged model held under the pointer (no touch lift, probe or body shapes) —
   // standing on the pointer's tile while that is a legal target (§27.62, the official deploy drag)
   assert.equal(ENEMY_REACH, 0.6);
-  const app = readFileSync(join(ROOT, 'public/js/render/app.js'), 'utf8');
+  const app = familySource('public/js/render/app.js');
   const tune = readFileSync(join(ROOT, 'public/js/render/app/tune.js'), 'utf8');
   assert.match(tune, /export const DRAG_HOLD_TILES = 0\.45;/);
   assert.match(app, /dragStandTile\(p\)/);
@@ -645,7 +646,7 @@ test('playtest6b QA residuals (DESIGN §20.14): the held boss result, the cue be
   assert.match(META, /waits for the budget instead \(`f\.heldResult`/);
   assert.match(s2014, /\*\*Fast boss kills handed over \(fixed\)\.\*\*/);
   // the promotion cue between two preps (render/app.js promoBase) and the touch line (shopBar mergeHint)
-  assert.match(doc('public/js/render/app.js'), /if \(prepPieces\.length\) promoBase = prepPieces;/);
+  assert.match(familySource('public/js/render/app.js'), /if \(prepPieces\.length\) promoBase = prepPieces;/);
   assert.match(doc('public/js/ui/shopBar.js'), /export function mergeHint\(priv, chessId\)/);
   assert.match(s2014, /`promoBase`/);
   assert.match(s2014, /可晋升：精锐干员将出现在作战区原位置/);
@@ -917,7 +918,7 @@ test('干员战斗语音 (DESIGN §21.30): the manifest data, the official prior
   // the code: every slot the client asks for comes from a running battle's own stream — the three prep-only lines
   // (干员报到 / 编入队伍 / 任命队长) are never requested, and 选中干员 sits behind the panel's combat flag
   const panel = doc('public/js/ui/detailPanel.js');
-  const game = doc('public/js/screens/game.js');
+  const game = familySource('public/js/screens/game.js');
   for (const [name, src] of [['audio.js', doc('public/js/audio.js')], ['game.js', game], ['detailPanel.js', panel]]) {
     assert.ok(!/voice\([^)]*'(gacha|squad|squadFirst)'/.test(src), `${name}: no prep slot is played`);
   }

@@ -4,10 +4,11 @@
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { sourcesUnder } from './helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TOOL = path.join(ROOT, 'tools/local-extract');
@@ -559,9 +560,8 @@ describe('fx_coverage.py lists match the code they describe', { skip: !PY && 'no
   'kinds': sorted(c.COMP_FIELDS), 'readers': c.COMP_READERS, 'read': sorted(c.SCRIPTS_READ), 'kw': c.KEYWORDS_READ,
   'values': sorted(c.PLAYER_VALUES)}))`);
     const ex = readFileSync(path.join(TOOL, 'fx_extract.py'), 'utf8');
-    const fxDir = path.join(ROOT, 'public/js/render/fx');
     const render = [player, ...['fxgame.js', 'fxpoints.js'].map((f) => readFileSync(path.join(ROOT, 'public/js/render', f), 'utf8')),
-      ...readdirSync(fxDir).filter((f) => f.endsWith('.js')).map((f) => readFileSync(path.join(fxDir, f), 'utf8'))].join('\n');
+      ...sourcesUnder('public/js/render/fx').map((f) => f.text)].join('\n');
     // a reader: a method (to the next method of its class) or a module table (to the blank line after it)
     const source = (name) => {
       const m = new RegExp(`^( *)def ${name}\\(|^${name} = `, 'm').exec(ex);

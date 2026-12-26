@@ -7,20 +7,17 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { familySource, blockOf } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const SRC = readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8');
+const SRC = familySource('public/js/render/fxgame.js');
 const PLAYER = readFileSync(path.join(ROOT, 'public/js/render/fxplayer.js'), 'utf8');
 const EXTRACT = readFileSync(path.join(ROOT, 'tools/local-extract/fx_extract.py'), 'utf8');
 const FX = path.join(ROOT, 'public/assets/local/fx');
 const prefab = (p) => JSON.parse(readFileSync(path.join(FX, `${p}.json`), 'utf8'));
 const has = (...ps) => ps.every((p) => existsSync(path.join(FX, `${p}.json`)));
 
-const body = (head) => {
-  const at = SRC.indexOf(head);
-  assert.ok(at >= 0, head);
-  return SRC.slice(at, SRC.indexOf('\n  }\n', at) + 4);
-};
+const body = (head) => blockOf(SRC, head);
 const line = (head) => { const at = SRC.indexOf(head); assert.ok(at >= 0, head); return SRC.slice(at, SRC.indexOf('\n', at)); };
 
 /** stepSwitch / setPaused / the switch makers / posCapped from fxgame.js; startBack records the copies it would make. */

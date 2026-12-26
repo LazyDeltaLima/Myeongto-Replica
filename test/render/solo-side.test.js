@@ -14,6 +14,7 @@ import { AREAS } from '../../public/js/render/board3d/layout.js';
 import { stageCannons } from '../../public/js/render/fxgame.js';
 import { GEO } from '../../shared/constants.js';
 import { getData } from '../../server/data.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const quiet = { warn() {}, error() {}, info() {} };
 const ACT3 = getData({ log: quiet, season: 'act3autochess' });
@@ -123,7 +124,7 @@ test('the pen camera goes with the pen: its floor lands where the frame\'s pen d
 });
 
 test('render/app.js shows the side while one field is on screen and the frame for a 联防 battle', () => {
-  const app = readFileSync(new URL('../../public/js/render/app.js', import.meta.url), 'utf8');
+  const app = familySource('public/js/render/app.js');
   assert.match(app, /return !\(mode === 'battle' && battleMeta && battleMeta\.kind === 'unite'\);/, 'soloShown');
   assert.match(app, /\} else if \(soloShown\(\) && st\.soloSide\) \{/, 'showStage takes the side');
   assert.match(app, /\(stageRec\?\._side === 'solo'\) !== \(soloShown\(\) && !!stageRec\?\.soloSide\)\) showStage\(\);/, 'enterBattle changes the side');

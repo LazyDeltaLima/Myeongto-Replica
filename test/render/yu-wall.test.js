@@ -11,9 +11,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { yuWallPieces, YU_WALL_OFFSET } from '../../public/js/render/fxgame.js';
 import { wallTiles } from '../../public/js/render/fx.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const SRC = readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8');
+const SRC = familySource('public/js/render/fxgame.js');
 const INDEX = path.join(ROOT, 'public/assets/local/fx/index.json');
 
 const RECT = { r0: 9, r1: 12, c0: 0, c1: 10 };   // shared/constants.js NORMAL_RECT

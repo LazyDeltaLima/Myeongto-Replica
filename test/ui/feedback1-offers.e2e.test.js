@@ -48,7 +48,7 @@ function offerDom(c) {
       desc: el.querySelector('.scard__idesc')?.textContent.trim() || '',
       icon: !!el.querySelector('.scard__itemart img'),
       price: el.querySelector('.scard__price .hex__value')?.textContent.trim() ?? null,
-      tier: el.querySelector('.tierchip, [class*="tier"]')?.textContent.trim() || '',
+      tier: el.querySelector('[class*="tier"]')?.textContent.trim() || '',
       box: box(el),
       clipped: el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1,
     }));

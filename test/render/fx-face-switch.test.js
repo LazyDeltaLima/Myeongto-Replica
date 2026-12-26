@@ -9,9 +9,10 @@ import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { faceSwitchCopy } from '../../public/js/render/fx/face.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const SRC = readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8');
+const SRC = familySource('public/js/render/fxgame.js');
 const EXTRACT = readFileSync(path.join(ROOT, 'tools/local-extract/fx_extract.py'), 'utf8');
 const FX = path.join(ROOT, 'public/assets/local/fx');
 const load = (p) => JSON.parse(readFileSync(path.join(FX, `${p}.json`), 'utf8'));

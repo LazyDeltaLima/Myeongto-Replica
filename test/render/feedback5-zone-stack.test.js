@@ -11,6 +11,7 @@ import { FxSystem } from '../../public/js/render/fx.js';
 import { zoneAlpha, ZONE_ALPHA, ZONE_PERSIST } from '../../public/js/render/fx/zones.js';
 import { presetCamera } from '../../public/js/render/projection.js';
 import { fxEvent } from '../helpers/fxEvent.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 /** An FxSystem shell with fake sprites: enough for zone() / _updateZones() / simFx('zone'). */
 function fxShell() {
@@ -88,7 +89,7 @@ test('fxgame.js areaAway: a lasting zone away from its operator keeps the 2D zon
   assert.equal(areaAway(['fx', 'zone', 9, 10, { id: 1, r: 1 }], thorn2), false, 'a short burst (default 3 s stand-in, no duration)');
   assert.equal(areaAway(['fx', 'zone', 9, 10, { id: 1, dur: 0.6 }], thorn2), false, '望 stone blast (0.6 s)');
   assert.equal(areaAway(['fx', 'zone', 9, 10, null], thorn2), false);
-  const src = (await import('node:fs')).readFileSync(new URL('../../public/js/render/fxgame.js', import.meta.url), 'utf8');
+  const src = familySource('public/js/render/fxgame.js');
   const off = src.slice(src.indexOf('function standInOff('), src.indexOf('function standInOff(') + 700);
   assert.match(off, /if \(a === 'zone' && v && areaAway\(e, v\)\) return false;/, 'standInOff leaves such a zone to render/fx.js');
 });

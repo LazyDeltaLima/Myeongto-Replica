@@ -26,6 +26,7 @@ import * as bossesMod from '../server/sim/content/bosses.js';
 import { BOSS_HIT_LIMIT } from '../shared/constants.js';
 import { COLS } from '../server/sim/constants.js';
 import { fakeIndexedDB } from './helpers/fake-indexeddb.js';
+import { familySource } from './helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const mod = (rel) => import(pathToFileURL(path.join(ROOT, 'public', 'js', rel)).href);
@@ -597,7 +598,7 @@ describe('operator voice: Korean / Japanese / off and the 休整期 lines on ups
       } finally { data.lookup = lookup; }
       assert.deepEqual(calls, [['char_002_amiya', 'select', 'prep:7'], ['char_002_amiya', 'select', 'battle:12']]);
     } finally { audio.voice = orig; }
-    const game = readFileSync(path.join(ROOT, 'public', 'js', 'screens', 'game.js'), 'utf8');
+    const game = familySource('public/js/screens/game.js');
     const dragStart = game.slice(game.indexOf("view.on('pieceDragStart'"), game.indexOf("view.on('pieceDragStart'") + 600);
     assert.ok(!/voiceFor/.test(dragStart), 'no line when a drag to place starts');
     assert.match(game, /\n\s+const tapped = L\.placeCtx\?\.pieces\.get\(e\.uid\)\?\.piece;\n(\s+\/\/.*\n)*\s+voiceForPiece\(tapped, tapped && tapped\.kind !== 'item' && tapped\.kind !== 'token' \? ownShown\(tapped\.id\) : null\);/,
@@ -640,7 +641,7 @@ describe('operator voice: Korean / Japanese / off and the 休整期 lines on ups
     const mostma = chess.chess_char_4_02_a; // own skills MANUAL, its stand-in 预备干员-狙击's S1 AUTO
     assert.equal(type(mostma, standInRecord(mostma, backups).charId, standInRecord(mostma, backups).skill.index), 'SKILL_PASSIVE_IMP');
     assert.equal(type(mostma, mostma.charId, mostma.skill.index), skillVoiceType(mostma.skill), 'an ordinary chess keeps its own record');
-    const game = readFileSync(path.join(ROOT, 'public', 'js', 'screens', 'game.js'), 'utf8');
+    const game = familySource('public/js/screens/game.js');
     assert.match(game, /voiceForPiece\(tapped, [^\n]*ownShown\(tapped\.id\)/, 'the tap passes the record the own piece shows');
   });
 
@@ -658,7 +659,7 @@ describe('operator voice: Korean / Japanese / off and the 休整期 lines on ups
       v.voiceForPlace({ kind: 'chess', defId: 'chess_diy_wang_6_a', spine: 'char_2027_wang' }, 7);
       assert.deepEqual(calls, [['char_2027_wang', 'place', 'prep:7']], 'the model shown speaks (a 自选 slot: its operator)');
     } finally { audio.voice = orig; }
-    const game = readFileSync(path.join(ROOT, 'public', 'js', 'screens', 'game.js'), 'utf8');
+    const game = familySource('public/js/screens/game.js');
     // every dummy the client sets on a battle-field tile in the main prep stage (test/local-patch-audio.test.js has the
     // states that bring one); the prep's main stage starts after the state it opens with
     assert.match(game, /if \(e\?\.area === 'board' && e\.built && prepMainRef\.current\) voiceForPlace\(e\.unit, e\.uid\);/);
@@ -676,7 +677,7 @@ describe('operator voice: Korean / Japanese / off and the 休整期 lines on ups
     assert.equal(v.matchEndVoice(held, { ...won(), victory: false }, 'p1'), null, 'a lost run: nothing');
     assert.equal(v.matchEndVoice(null, won(), 'p1'), null);
     assert.equal(v.matchEndVoice({ ...held, slot: 'resultLose' }, won(), 'p1').slot, 'resultTwo', '行动失败 never on a win');
-    const game = readFileSync(path.join(ROOT, 'public', 'js', 'screens', 'game.js'), 'utf8');
+    const game = familySource('public/js/screens/game.js');
     assert.ok(!/audio\.voice\(charId, resultVoiceSlot\(/.test(game), 'onResult no longer speaks');
     assert.match(game, /holdResultVoice\(\{ charId, slot: resultVoiceSlot\(/);
     const calls = [];

@@ -11,11 +11,12 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { attackMode, modelessTrail } from '../../public/js/render/fxmap.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (p) => JSON.parse(readFileSync(path.join(ROOT, p), 'utf8'));
 const MODES = read('tools/assets/local-char-modes.json');
-const SRC = readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8');
+const SRC = familySource('public/js/render/fxgame.js');
 
 /** {skill prefabId: table duration} of data/chess.json and the 自选 picks' forms (char_modes.py skill_durations). */
 function durations() {

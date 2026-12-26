@@ -36,6 +36,7 @@ import { indexAudio } from '../tools/assets/audio.mjs';
 import { createAssets, spineEntry, validSpine } from '../public/js/assets.js';
 import { installFakePixi, fakeViewCtx } from './render/fakepixi.js';
 import { presetCamera } from '../public/js/render/projection.js';
+import { familySource } from './helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ASSETS = path.join(ROOT, 'public/assets');
@@ -293,7 +294,7 @@ describe('D3 client: the official model only when data/local-assets.json lists i
   });
 
   test('render/app.js waits for the local manifest with the asset manifest before building unit views', () => {
-    const src = readFileSync(path.join(ROOT, 'public/js/render/app.js'), 'utf8');
+    const src = familySource('public/js/render/app.js');
     // waitStep = withTimeout + the bug report's per-stage timing
     assert.match(src, /await waitStep\('manifests', Promise\.all\(\[assets\.ready \? assets\.ready\(\) : null, assets\.local \? assets\.local\(\) : null\]/);
   });

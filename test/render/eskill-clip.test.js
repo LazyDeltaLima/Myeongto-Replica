@@ -12,7 +12,7 @@
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { installFakePixi, fakeViewCtx } from './fakepixi.js';
@@ -22,6 +22,7 @@ import { makeBattle, chessRec } from '../helpers/battleHarness.js';
 import * as enemiesMod from '../../server/sim/content/enemies.js';
 import * as bossesMod from '../../server/sim/content/bosses.js';
 import { castClip } from '../../server/sim/content/enemies/helpers.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const assets = JSON.parse(readFileSync(path.join(ROOT, 'data/assets.json'), 'utf8'));
@@ -202,8 +203,8 @@ test('“喷射罐” (real kit): its Flame channel over the fx\'s `dur` — Att
 });
 
 test('render/app.js hands each fx \'enemySkill\' to its view, aimed at `face` (the unit it only turns to) or else `tgt`', () => {
-  const app = readFileSync(path.join(ROOT, 'public/js/render/app.js'), 'utf8');
-  assert.match(app, /if \(e\[1\] === 'enemySkill' && e\[4\] && typeof e\[4\]\.ability === 'string' && e\[4\]\.id != null\) \{\n {10}const ft = e\[4\]\.face \?\? e\[4\]\.tgt, t = ft != null \? views\.get\(ft\) : null;\n {10}views\.get\(e\[4\]\.id\)\?\.onEnemySkill\?\.\(e\[4\]\.ability, LATE\.get\(e\) \|\| 0, \{ dur: Number\(e\[4\]\.dur\) \|\| 0, hold: !!e\[4\]\.hold, len: Number\(e\[4\]\.len\) \|\| 0, clipAt: Number\(e\[4\]\.clipAt\) \|\| 0, clipLen: Number\(e\[4\]\.clipLen\) \|\| 0, swing: !!e\[4\]\.swing, aim: t \? \{ x: t\.x, y: t\.y \} : null \}\);/);
+  const app = familySource('public/js/render/app.js');
+  assert.match(app, /if \(e\[1\] === 'enemySkill' && e\[4\] && typeof e\[4\]\.ability === 'string' && e\[4\]\.id != null\) \{\n\s+const ft = e\[4\]\.face \?\? e\[4\]\.tgt, t = ft != null \? views\.get\(ft\) : null;\n\s+views\.get\(e\[4\]\.id\)\?\.onEnemySkill\?\.\(e\[4\]\.ability, LATE\.get\(e\) \|\| 0, \{ dur: Number\(e\[4\]\.dur\) \|\| 0, hold: !!e\[4\]\.hold, len: Number\(e\[4\]\.len\) \|\| 0, clipAt: Number\(e\[4\]\.clipAt\) \|\| 0, clipLen: Number\(e\[4\]\.clipLen\) \|\| 0, swing: !!e\[4\]\.swing, aim: t \? \{ x: t\.x, y: t\.y \} : null \}\);/);
 });
 
 test('“喷射罐”: the set follows its body direction — the target\'s FOUR_WAYS axis beyond 0.2 tiles, nearer the way it last walked (or last faced)', async () => {
@@ -421,7 +422,7 @@ test('重弩突袭者 (real kit): CrossAttack plays the data\'s channel over its
 });
 
 test('render/app.js hands each fx \'enemySkillEnd\' and \'enemyAttackFinish\' to its view', () => {
-  const app = readFileSync(path.join(ROOT, 'public/js/render/app.js'), 'utf8');
+  const app = familySource('public/js/render/app.js');
   assert.match(app, /if \(e\[1\] === 'enemySkillEnd' && e\[4\] && typeof e\[4\]\.ability === 'string' && e\[4\]\.id != null\) views\.get\(e\[4\]\.id\)\?\.onEnemySkillEnd\?\.\(e\[4\]\.ability\);/);
   assert.match(app, /if \(e\[1\] === 'enemyAttackFinish' && e\[4\] && typeof e\[4\]\.ability === 'string' && e\[4\]\.id != null\) views\.get\(e\[4\]\.id\)\?\.onEnemyAttackFinish\?\.\(e\[4\]\.ability\);/);
 });

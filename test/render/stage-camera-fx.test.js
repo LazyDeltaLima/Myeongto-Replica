@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { createFxLayer } from '../../public/js/render/fxgame.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = new URL('../../', import.meta.url);
 const read = (p) => readFileSync(new URL(p, ROOT), 'utf8');
@@ -62,7 +63,7 @@ test('a camera effect as the page\'s first effect makes the layer first (spectat
 test('the official scene hands its map\'s cameraEffect to the app, which sets it on the effect layer', () => {
   assert.match(read('public/js/render/board3d/official.js'), /camera: typeof doc\.map\?\.cameraEffect === 'string' && doc\.map\.cameraEffect \? doc\.map\.cameraEffect : null,/);
   assert.match(read('public/js/render/board3d/scene.js'), /camera: built\.camera \?\? null \}\);/);
-  assert.match(read('public/js/render/app.js'), /fxGame\.setStageCamera\(info\?\.camera \? \[info\.camera\] : \[\]\);/);
+  assert.match(familySource('public/js/render/app.js'), /fxGame\.setStageCamera\(info\?\.camera \? \[info\.camera\] : \[\]\);/);
   assert.match(read('tools/local-extract/scene_extract.py'), /sc\.map\['cameraEffect'\] = cam/);
 });
 

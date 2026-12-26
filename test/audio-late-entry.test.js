@@ -14,6 +14,7 @@ import { UF } from '../shared/constants.js';
 import { keepEarly } from '../public/js/screens/game/early.js';
 import { makeBattle, enemyRec } from './helpers/battleHarness.js';
 import { sweepCases } from './helpers/audio-sweep.js';
+import { familySource } from './helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ASSETS = path.join(ROOT, 'data', 'assets.json');
@@ -179,7 +180,7 @@ describe('a field entered late keeps the sounds of the skills that run', { skip 
   });
 
   test('screens/game.js hands the late entry\'s buffer and the first snapshots over', () => {
-    const src = readFileSync(path.join(ROOT, 'public', 'js', 'screens', 'game.js'), 'utf8');
+    const src = familySource('public/js/screens/game.js');
     assert.match(src, /if \(!opening\) audio\.resumeSkills\(early\);/);
     assert.match(src, /audio\.syncRunningSkills\(earlySnap\.units\);/);
     assert.match(src, /audio\.syncRunningSkills\(snap\.units\);/);

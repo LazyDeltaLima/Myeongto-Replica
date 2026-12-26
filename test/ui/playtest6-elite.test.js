@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { familySource } from '../helpers/sourceFamily.js';
 // the inline JSDoc types of a callback's parameters (types/README.md 「Strict」) are not part of the wiring pinned here
 const INLINE_TYPES = /\/\*\* @type \{.*?\} \*\/ /g;
 
@@ -32,7 +33,7 @@ const { mergeTarget, mergeProgress } = await import('../../public/js/ui/gameLogi
 const { ChessCard, armedSlotOf, armKey, mergeHint } = await import('../../public/js/ui/shopBar.js');
 const { ChessDetail, resolveDetail } = await import('../../public/js/ui/detailPanel.js');
 const { data } = await import('../../public/js/data.js');
-const { DATA, makeMatch, give } = await import('../match/harness.js');
+const { DATA, makeMatch, give, clearPieces } = await import('../match/harness.js');
 
 await data.loadAll('chess', 'bonds', 'assets');
 
@@ -80,10 +81,7 @@ describe('gameLogic.mergeTarget (mirror of server board.js mergeTile)', () => {
       h.setStage('act2autochess_m04');
       const m = h.m;
       const ps = h.ps('p_0');
-      for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-      ps.board.clear();
-      ps.hand.fill(null);
-      ps.recompute();
+      clearPieces(ps);
       const id = Object.values(DATA.chess).find((c) => !c.isGolden && c.tier === 1 && c.position === 'MELEE' && m.pool.has(c.chessId) && m.gd.mergeCount(c.chessId) === 3 && !m.gd.placeableTokens(c.chessId).length).chessId;
       const tiles = [];
       const map = ps.deployMap();
@@ -154,7 +152,7 @@ describe('shop bar: the card chips and the armed card', () => {
     assert.equal(mergeHint(board, golden(A)), null, 'an elite card never merges');
     // the first tap: ShopBar tapCard → onDetail(id, 'chess', mergeHint) → game.js setDetail({ …, hint }) → resolveDetail
     assert.match(read('public/js/ui/shopBar.js'), /setArmed\(key\); showDetail\(slot\.id, detailKind, detailKind === 'chess' \? mergeHint\(priv, slot\.id\) : null\)/);
-    assert.match(read('public/js/screens/game.js').replace(INLINE_TYPES, ''), /onDetail=\$\{\(id, kind, hint\) => setDetail\(\{ kind: kind === 'item' \? 'item' : 'chess', id, hint: hint \|\| null \}\)\}/);
+    assert.match(familySource('public/js/screens/game.js').replace(INLINE_TYPES, ''), /onDetail=\$\{\(id, kind, hint\) => setDetail\(\{ kind: kind === 'item' \? 'item' : 'chess', id, hint: hint \|\| null \}\)\}/);
     const r = resolveDetail({ kind: 'chess', id: A, hint: mergeHint(board, A) }, new Map());
     assert.equal(r.hint, '精锐干员将出现在作战区原位置');
     const blocks = ChessDetail({ chess: r.chess, piece: null, editable: false, bonds: [], loadout: null, hint: r.hint });
@@ -199,7 +197,7 @@ describe('shop bar: the card chips and the armed card', () => {
     assert.equal(armedSlotOf(null, slots), null);
   });
   test('the game screen lights the target tile while a merge-completing card is armed', () => {
-    const src = read('public/js/screens/game.js');
+    const src = familySource('public/js/screens/game.js');
     assert.match(src, /onArm=\$\{setArmedCard\}/, 'ShopBar reports the armed card');
     assert.match(src, /mergeTarget\(priv, armedCard\.id, gd\.chess\)/, 'the target comes from gameLogic.mergeTarget');
     assert.match(src, /view\.highlightTiles\(mergeAt \? \[\[mergeAt\.row, mergeAt\.col\]\] : \[\], MERGE_HL\)/, 'its own highlight group (cleared with [])');

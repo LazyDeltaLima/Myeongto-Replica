@@ -14,6 +14,7 @@ import {
   HOTKEY_ACTIONS, DEFAULT_HOTKEYS, isBindableCode, hotkeyLabel, sanitizeHotkeys, rebindHotkey, isDefaultHotkeys, hotkeyOf,
   actionForKey, captureHotkey, facingSwallows, facingEnter, shortcutFor, shortcutBlocked, sanitizeSettings, DEFAULT_SETTINGS,
 } from '../../public/js/ui/gameLogic.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
@@ -111,7 +112,7 @@ describe('the key map: saved before the official defaults, and the actions added
   });
 
   test('game.js: the key pans to the enemy preview pen and back, as the right 🔍 does; the 🔍 shows the key, its tip does not', () => {
-    const src = read('public/js/screens/game.js');
+    const src = familySource('public/js/screens/game.js');
     assert.match(src, /live\.current\.penAvail = penAvail;/);
     assert.match(src, /if \(act === 'viewEnemy'\) \{\n\s+if \(L\.pen\) togglePenRef\.current\(false\);\n\s+else if \(L\.penAvail\) togglePenRef\.current\(true\);/);
     assert.ok(src.indexOf("act === 'viewEnemy'") < src.indexOf("if (L.pub?.phase !== PHASE.PREP || !L.priv) return;"), 'before the prep-only shop keys');
@@ -121,7 +122,7 @@ describe('the key map: saved before the official defaults, and the actions added
   });
 
   test('game.js: 调度中心 folds / unfolds the shop bar; the pause key alone pauses a solo battle (the ready key no more)', () => {
-    const src = read('public/js/screens/game.js');
+    const src = familySource('public/js/screens/game.js');
     assert.match(src, /live\.current\.showShop = showShop;/);
     assert.match(src, /if \(act === 'shop'\) \{\n\s+if \(!L\.showShop \|\| L\.pen \|\| L\.shopLocked\) return;\n\s+e\.preventDefault\(\);\n\s+setCollapsed\(\(c\) => !c\);/);
     assert.match(src, /if \(act === 'pause'\) \{[\s\S]{0,400}togglePauseRef\.current\(!L\.paused\);/);
@@ -337,7 +338,7 @@ describe('every handler and key hint reads the map', () => {
   visit('public/js');
 
   test('game.js and the facing wheel pass the player\'s map to the one lookup; no other file names a rebindable key', () => {
-    assert.match(read('public/js/screens/game.js'), /shortcutFor\(e, settingsStore\.get\(\)\.keys\)/);
+    assert.match(familySource('public/js/screens/game.js'), /shortcutFor\(e, settingsStore\.get\(\)\.keys\)/);
     assert.match(read('public/js/ui/facingWheel.js'), /facingSwallows\(e, settingsStore\.get\(\)\.keys\)/);
     for (const f of files) {
       if (f === 'public/js/ui/gameLogic/shortcuts.js') continue;

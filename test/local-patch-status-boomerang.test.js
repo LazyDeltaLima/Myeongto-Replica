@@ -14,8 +14,8 @@ import { installFakePixi, fakeViewCtx } from './render/fakepixi.js';
 import { presetCamera } from '../public/js/render/projection.js';
 import { UF } from '../shared/constants.js';
 import { boomerangThrown, boomerangCaught, syncHeldWeapon, HELD_SKIN } from '../public/js/render/heldWheel.js';
+import { familySource } from './helpers/sourceFamily.js';
 
-const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
 describe('status effects: one per unit and status, gone with the status', () => {
   test('syncStatusFx ends a status with `now` (its particles go at once)', async () => {
@@ -38,7 +38,7 @@ describe('status effects: one per unit and status, gone with the status', () => 
   });
 
   test('fxgame.js: statusOff clears `again` and stops with `now`; playStatus refuses a second live copy', () => {
-    const s = src('../public/js/render/fxgame.js');
+    const s = familySource('public/js/render/fxgame.js');
     const off = s.slice(s.indexOf('statusOff(view, key, now = false) {'), s.indexOf('ownsFx(e)'));
     assert.match(off, /l\.again = null;/, 'an ended status effect must never restart (the stacked stun marks)');
     assert.match(off, /else l\.inst\.stop\(now\);/, 'without a finish delay it stops with `now` (test/render/status-finish.test.js)');
@@ -176,7 +176,7 @@ describe('回环射手: the wheel in her hand while no boomerang of hers flies',
   });
 
   test('fxgame.js: an official boomerang trail turns back at the hit and is cleared at once when caught', () => {
-    const s = src('../public/js/render/fxgame.js');
+    const s = familySource('public/js/render/fxgame.js');
     const shot = s.slice(s.indexOf('function trailShot('), s.indexOf('function shotFrom('));
     // (2026-12-14) its way back from the hit point it reached to her own hit point (backFlightOf), as the sim's throwBoomerang
     assert.match(shot, /if \(e\[3\] === 'boomerang'\) \{\n\s+rec\.src = src; rec\.back = Math\.max\(0\.04, \(backFlightOf\(\{ lookupDef: unitDef \}, src, tgt, emodeName\(tgt\)\) \?\? dist\) \/ projSpeed\('boomerangReturn'\)\); boomerangThrown\(src\);/);

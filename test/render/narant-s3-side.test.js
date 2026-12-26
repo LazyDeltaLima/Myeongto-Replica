@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sideOffset } from '../../public/js/render/fx/sidecurve.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const MODES = JSON.parse(readFileSync(path.join(ROOT, 'tools/assets/local-char-modes.json'), 'utf8'));
@@ -60,7 +61,7 @@ test('sideOffset: the client\'s side swing — far, near and on the way back', (
 });
 
 test('fxgame.js: every strike\'s boomerang is drawn, each out of her hand, each with its own side swing', () => {
-  const s = readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8');
+  const s = familySource('public/js/render/fxgame.js');
   const shot = s.slice(s.indexOf('function trailShot('), s.indexOf('const BOUNCE_SHOT'));
   assert.match(shot, /const sg = sg0 && !\(e\[3\] === 'boomerang' && \/\*\* @type \{number\} \*\/ \(sg0\.dt\) > 0\) \? sg0 : null;/,
     'a boomerang\'s strikes that leave together are drawn here (跃跃\'s delayed one is caperSecond\'s)');

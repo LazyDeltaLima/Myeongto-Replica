@@ -80,14 +80,13 @@ test('user Given an own board operator When its details open Then its range uses
 });
 
 test('a scouted prep board (the server\'s m.field): the board operator draws its range, the bench (area hand / temp) none', async () => {
-  const { makeMatch, give, giveItem, legalTileFor, chessOfTier } = await import('../match/harness.js');
+  const { makeMatch, give, giveItem, legalTileFor, chessOfTier, clearPieces } = await import('../match/harness.js');
   const h = makeMatch({ mode: 'coop', humans: 2, seed: 44, fake: true }).start();
   h.toPrep(1);
   const m = h.m;
   const b = h.ps('p_1');
   m.handle('p_1', { t: 'g.ready', ready: false });
-  for (const p of [...b.board.values(), ...b.hand.filter(Boolean), ...b.temp.filter(Boolean)]) if (p.kind === 'chess') b.returnCopies(p);
-  b.board.clear(); b.hand.fill(null); b.temp.fill(null); b.recompute();
+  clearPieces(b, { temp: true });
   const [id1, id2, id3] = chessOfTier(1, (c) => c.position === 'MELEE').filter((x) => m.pool.has(x));
   const deployed = give(m, b, id1);
   const [r, c] = legalTileFor(m, b, id1);

@@ -25,7 +25,7 @@ const { popupView } = await import('../../public/js/ui/watchBonds.js');
 const { data } = await import('../../public/js/data.js');
 await data.loadAll('chess', 'bonds', 'assets', 'config');
 const { ascensionRelic } = await import('../../shared/ascensionRelics.js');
-const { DATA, makeMatch, give, legalTileFor } = await import('../match/harness.js');
+const { DATA, makeMatch, give, legalTileFor, clearPieces } = await import('../match/harness.js');
 
 const [HEMO, KIT, SHIELD] = ['a20', 'a21', 'a11'].map((x) => `rogue_1_relic_${x}`); // 难闻的止血剂, 急救药箱 (Max HP), 异铁小圆盾 (DEF)
 const WHY = 'docs/rules/ui.md 「맹약 팝업의 유물 줄」: ui/bondStrip.js BondPopup reads the entry\'s `relic` and the held relics\' `bond`';
@@ -52,8 +52,7 @@ function held(relics, o = {}, pid = 'p_0') {
   const h = makeMatch({ difficulty: 'ABYSS', ruleset: 'ascension', ascension: 1, clientCombat: true, seed: 7, ...o }).start();
   h.toPrep(4);
   const m = h.m, ps = h.ps(pid);
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean), ...ps.temp.filter(Boolean)]) ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.temp.fill(null);
+  clearPieces(ps, { temp: true, recompute: false });
   const op = DATA.bonds.steadShip.visibleMembers[0];
   give(m, ps, op, 'board', legalTileFor(m, ps, op));
   // the first relic through the pick itself (g.choice: the card, then the relic), the others as the pick's handler takes them

@@ -17,6 +17,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PHASE, GEO } from '../../shared/constants.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
@@ -78,7 +79,7 @@ describe('2: the own LP drops live while the battle runs', () => {
     assert.equal(ownLeaks(4, undefined), 4);
     for (const [a, b] of [[undefined, undefined], [NaN, null], [-2, 'x']]) assert.equal(ownLeaks(a, b), 0);
     // the game screen feeds liveLp with it
-    assert.match(read('public/js/screens/game.js'), /leaks: ownLeaks\(localLeaks, meP\?\.pendingLp\)/);
+    assert.match(familySource('public/js/screens/game.js'), /leaks: ownLeaks\(localLeaks, meP\?\.pendingLp\)/);
   });
 
   /** Feed liveLp a sequence of states, keeping its base like the game screen (lpBaseRef). */
@@ -272,7 +273,7 @@ describe('3: the temp overflow row (临时整备区)', () => {
   });
 
   test('the game screen frames the row only on the own prep board while it holds pieces (source contract)', () => {
-    const game = read('public/js/screens/game.js');
+    const game = familySource('public/js/screens/game.js');
     // (规程: the visible row is the 装备区 and the overflow queue behind it is not drawn — no frame, docs/rules/sim.md 「규정 장비 구역」)
     assert.match(game, /const tempNotice = temp\.count > 0 && !\(Number\(priv\?\.bag\) > 0\) && !!view && viewKind !== 'loading' && showPrep && alive && !pen && !sp;/);
     assert.match(game, /<\$\{TempRowNotice\} view=\$\{view\} count=\$\{temp\.count\} items=\$\{temp\.items\} label=\$\{!drag && !facing\}\s+ready=\$\{phase === PHASE\.PREP && !!priv\?\.ready\} \/>/);
@@ -282,7 +283,7 @@ describe('3: the temp overflow row (临时整备区)', () => {
   });
 
   test('while the ready button shows its reason the effects column moves down a line (on phones the ready count ran into it)', () => {
-    const game = read('public/js/screens/game.js');
+    const game = familySource('public/js/screens/game.js');
     // the same condition as ReadyToggle's reason: PREP, alive, not ready, pieces in the row
     assert.match(game, /const readyWhy = phase === PHASE\.PREP && alive && !priv\?\.ready && \(hasPersonalChoice \|\| temp\.count > 0\);/);
     assert.match(game, /readyWhy && 'has-readywhy'/);

@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { syncGoldenFx, GOLDEN_FX } from '../public/js/render/fxgolden.js';
+import { familySource } from './helpers/sourceFamily.js';
 
 function fakeFx(ready = true) {
   const calls = [];
@@ -106,8 +107,7 @@ test('fxplayer: by default the root position is dropped and the quad renderers g
 });
 
 test('fxgame: no effect opts out of the pivot / root drop / order-0 ahead split (maintainer decisions 2026-10-08: every effect)', async () => {
-  const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../public/js/render/fxgame.js', import.meta.url), 'utf8');
+  const src = familySource('public/js/render/fxgame.js');
   const calls = src.split('\n').filter((l) => /new mod\.fxp\.FxInstance\(/.test(l));
   assert.ok(calls.length >= 5, `FxInstance calls ${calls.length}`);
   for (const l of calls) assert.doesNotMatch(l, /\b(atSpawn|pivot|ahead):/, l.trim());

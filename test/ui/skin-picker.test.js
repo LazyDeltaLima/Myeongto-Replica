@@ -19,6 +19,7 @@ import { installSkinsSync, setLoadoutSeason, SYNC_DEBOUNCE_MS } from '../../publ
 import { seatCardSkin } from '../../public/js/ui/seatArt.js';
 import { data } from '../../public/js/data.js';
 import { SKIN_LIMITS } from '../../shared/protocol.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (rel) => readFileSync(path.join(ROOT, rel), 'utf8');
@@ -367,13 +368,13 @@ describe('operator pictures in the chosen skin (shop card, icons)', () => {
     assert.match(read('public/js/ui/gameComponents.js'), /skinAvatarUrl\(m, c, \{ skin, own: ownSkin, of: skinsOf \}, sk\)/);
     const badges = read('public/js/ui/avatarBadges.js');
     assert.match(badges, /ownSkin=\$\{r\.pid === myId\} skinsOf=\$\{r\.pid === myId \? null : playerSkins\(pub\?\.players \|\| \[\], r\.pid, others\)\}/);
-    assert.match(read('public/js/screens/game.js'), /<\$\{BossDamagePanel\} pub=\$\{pub\} myId=\$\{myId\} \/>/);
+    assert.match(familySource('public/js/screens/game.js'), /<\$\{BossDamagePanel\} pub=\$\{pub\} myId=\$\{myId\} \/>/);
     const result = read('public/js/screens/result.js');
     assert.match(result, /const skinsOf = own \? null : playerSkins\(store\.get\(\)\.match\?\.public\?\.players, pid, settingsStore\.get\(\)\.otherSkins !== false\);/);
     assert.match(result, /<\$\{LineupThumb\} key=\$\{i\} u=\$\{u\} gd=\$\{gd\} own=\$\{p\.playerId === myId\} pid=\$\{p\.playerId\} \/>/);
     assert.equal(read('public/js/screens/resultCharts.js').match(/own=\$\{x\.playerId === myId\} pid=\$\{x\.playerId\}/g)?.length, 2, 'the damage and 联防 tabs');
     assert.match(read('public/js/ui/bondStrip.js'), /ownSkin=\$\{!owner\} skinsOf=\$\{owner \? skins : null\}/);
-    assert.match(read('public/js/screens/game.js'), /skins=\$\{bondPop\.self \? null : playerSkins\(pub\?\.players, bondPop\.ownerId, settingsStore\.get\(\)\.otherSkins !== false\)\}/);
+    assert.match(familySource('public/js/screens/game.js'), /skins=\$\{bondPop\.self \? null : playerSkins\(pub\?\.players, bondPop\.ownerId, settingsStore\.get\(\)\.otherSkins !== false\)\}/);
   });
 
   test('resolveDetail hands the card its skin: an own card without a piece the choice, a unit the one it wears', () => {
@@ -450,11 +451,14 @@ test('the real skin lists: every chess of every season lists the skins of the fo
   assert.deepEqual(lost, [], 'a form\'s skins the picker leaves out: skinRows(catalog, charId, tmplId) (docs/rules/ui.md 「스킨 고르기」)');
 });
 
-test('the real skin lists: every picture the picker draws is a file of the resource list', { skip: !existsSync(path.join(ROOT, 'public/assets/local/spine/skin/skins.json')) && 'no skin lists in this checkout' }, () => {
-  const list = JSON.parse(read('public/assets/local/spine/skin/skins.json'));
-  const artFile = path.join(ROOT, 'public/assets/local/spine/skin/art.json');
-  const art = existsSync(artFile) ? JSON.parse(read('public/assets/local/spine/skin/art.json')) : null;
-  const cat = buildSkinCatalog(list, art);
+const SKIN_LISTS = existsSync(path.join(ROOT, 'public/assets/local/spine/skin/skins.json'));
+const realCatalog = () => {
+  const art = existsSync(path.join(ROOT, 'public/assets/local/spine/skin/art.json')) ? JSON.parse(read('public/assets/local/spine/skin/art.json')) : null;
+  return buildSkinCatalog(JSON.parse(read('public/assets/local/spine/skin/skins.json')), art);
+};
+
+test('the real skin lists: only operators own a skin, each with its name and its card frame', { skip: !SKIN_LISTS && 'no skin lists in this checkout' }, () => {
+  const cat = realCatalog();
   const rows = [...cat.byOwner.values()].flat();
   assert.ok(rows.length > 200, `operator skins: ${rows.length}`);
   assert.ok(rows.every((r) => r.owner.startsWith('char_')), 'only operators own a chosen skin');
@@ -464,9 +468,12 @@ test('the real skin lists: every picture the picker draws is a file of the resou
   const noFrame = rows.filter((r) => r.illust && !r.frame).map((r) => r.id);
   assert.deepEqual(noFrame.slice(0, 5), [], `${noFrame.length} skin 立绘 without a card frame: run tools/local-extract/skin_extract.py --only art (docs/rules/ui.md 「스킨 고르기」)`);
   assert.deepEqual(unnamed.slice(0, 5), [], `${unnamed.length} skins without a name show 「皮肤 N」: tools/local-extract/skin_extract.py writes the skin table's displaySkin.skinName (--only names; docs/rules/ui.md 「스킨 고르기」)`);
-  const idx = path.join(ROOT, 'public/assets/browser-resources.json');
-  if (!existsSync(idx)) return;
-  const listed = new Set(JSON.parse(readFileSync(idx, 'utf8')).files.map((f) => f.p));
+});
+
+const RESOURCES = path.join(ROOT, 'public/assets/browser-resources.json');
+test('the real skin lists: every picture the picker draws is a file of the resource list', { skip: !(SKIN_LISTS && existsSync(RESOURCES)) && 'no skin lists or no resource list in this checkout' }, () => {
+  const rows = [...realCatalog().byOwner.values()].flat();
+  const listed = new Set(JSON.parse(readFileSync(RESOURCES, 'utf8')).files.map((f) => f.p));
   const pics = rows.flatMap((r) => [r.portrait, r.avatar, r.illust]).filter(Boolean);
   assert.ok(pics.length > 500, `pictures: ${pics.length}`);
   const unlisted = pics.filter((p) => !listed.has(p));

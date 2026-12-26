@@ -9,6 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readyFundsPrompt } from '../../public/js/ui/gameLogic.js';
 import { makeMatch } from '../match/harness.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const CONFIG = JSON.parse(readFileSync(path.join(ROOT, 'data/config.json'), 'utf8'));
@@ -53,7 +54,7 @@ test('the server rule stays: readying with funds is accepted and the prep end wi
 });
 
 test('game.js asks through readyFundsPrompt before g.ready (button and Space share toggleReady)', () => {
-  const src = readFileSync(path.join(ROOT, 'public/js/screens/game.js'), 'utf8');
+  const src = familySource('public/js/screens/game.js');
   const body = src.slice(src.indexOf('const toggleReady = useCallback('), src.indexOf('const toggleReady = useCallback(') + 2400);
   assert.match(body, /readyFundsPrompt\(L\.priv, \{ keptBands: data\.get\('config'\)\?\.economy\?\.leftoverFundsKeptByBands, autoplay: !!me\?\.autoplay \}\)/);
   assert.ok(body.includes('actions.ready(r)') && body.indexOf('confirmDialog(ask)') < body.indexOf('actions.ready(r)'), 'confirmed before the request');

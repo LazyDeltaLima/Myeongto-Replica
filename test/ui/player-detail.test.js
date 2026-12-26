@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
@@ -251,7 +252,7 @@ test("the strategy 🔍 opens a small window of that player's strategy over the 
 
     const panelSrc = read('public/js/ui/teamPanel.js');
     assert.doesNotMatch(panelSrc, /onBand/, 'the 🔍 no longer closes the dialog for the 本局信息 drawer');
-    assert.doesNotMatch(read('public/js/screens/game.js'), /bandPid|onBand/, 'game.js no longer opens the drawer for it');
+    assert.doesNotMatch(familySource('public/js/screens/game.js'), /bandPid|onBand/, 'game.js no longer opens the drawer for it');
     assert.match(read('public/js/ui/bandSkill.js'), /<\$\{BandTip\} role="tooltip"/, 'the HUD 查看 detail is the same panel');
   } finally {
     globalThis.fetch = saved;

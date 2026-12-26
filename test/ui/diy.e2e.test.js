@@ -340,13 +340,13 @@ describe('0.2.0 自选编队 — a slotted operator in the own shop and battle (
       assert.deepEqual(fielded, { [SLOT]: PICK }, 'chosen at 确定自选编队: the match fields the pick');
       await sleep(1800); // camera flight
 
-      // 3) the shop card at level 5: 赤刃明霄陈, no 「自选」 badge (only this player's shop sells it); two taps buy it
+      // 3) the shop card at level 5: 赤刃明霄陈 (only this player's shop sells it); two taps buy it
       await c.page.waitForFunction(() => [...document.querySelectorAll('.scard .scard__name')].some((n) => n.textContent === '赤刃明霄陈'), { timeout: 10000 });
       const shopCard = await c.page.evaluate(() => {
         const el = [...document.querySelectorAll('.scard')].find((x) => x.querySelector('.scard__name')?.textContent === '赤刃明霄陈');
-        return el ? { name: el.querySelector('.scard__name')?.textContent, badge: el.querySelector('.scard__diy')?.textContent ?? null, bonds: el.querySelector('.scard__bonds')?.textContent } : null;
+        return el ? { name: el.querySelector('.scard__name')?.textContent, bonds: el.querySelector('.scard__bonds')?.textContent } : null;
       });
-      assert.deepEqual([shopCard?.name, shopCard?.badge], ['赤刃明霄陈', null]);
+      assert.equal(shopCard?.name, '赤刃明霄陈');
       assert.ok(shopCard.bonds.includes('炎'), `derived bond: ${shopCard.bonds}`);
       const level = await c.page.evaluate(() => globalThis.__SP__.store.get().match.private?.shop?.level);
       assert.ok(level >= 5, 'sold from 调度中心 level 5');

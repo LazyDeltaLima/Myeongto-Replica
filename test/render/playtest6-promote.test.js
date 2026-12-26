@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { installFakePixi, fakeViewCtx } from './fakepixi.js';
 import { presetCamera } from '../../public/js/render/projection.js';
 import { promotionsOf } from '../../public/js/render/promote.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const CHESS = JSON.parse(readFileSync(path.join(ROOT, 'data/chess.json'), 'utf8'));
@@ -79,7 +80,7 @@ describe('fx.promote', () => {
 });
 
 test('render/app.js plays the promotion cue instead of the deploy flash for a merge\'s elite', () => {
-  const src = readFileSync(path.join(ROOT, 'public/js/render/app.js'), 'utf8');
+  const src = familySource('public/js/render/app.js');
   assert.match(src, /import \{ promotionsOf(, newElitesOf)?(, remadeOf)?(, placementSoundsOf, dummyTypeOf)? \} from '\.\/promote\.js';/);
   assert.match(src, /const before = prepPieces\.length \? prepPieces : promoBase;[\s\S]{0,80}promotionsOf\(before, list, \(id\) => data\.chess\(id\)\)/, 'compared with the previous state');
   assert.match(src, /if \(prepPieces\.length\) promoBase = prepPieces;\s*prepPieces = \[\];/, 'a battle keeps the last prep state: a merge between two preps is cued too (QA 6b)');

@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { SKIN_EFFECTS_URL, SKIN_POINTS_URL, skinEffect, skinFile, skinShot } from '../../public/js/render/fxskin.js';
 import { createFxLayer } from '../../public/js/render/fxgame.js';
 import { syncStatusFx } from '../../public/js/render/fxstatus.js';
+import { sourcesUnder } from '../helpers/sourceFamily.js';
 
 const RULE = 'docs/rules/render.md 「스킨 모델 소재」 — 「렌더가 스킨 유닛에 쓰는 것」';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -186,7 +187,7 @@ const NO_HOOK = {
   stepBountyMarks: [1, ENEMY], stepStageTiles: [1, ENEMY], erebornAbility: [1, ENEMY], eblinkFx: [2, `${ENEMY} (the band tiles and the prep's slot flash below it)`],
 };
 test('every spawn() of the effect layer names the unit that makes its effect, or is listed with why not', () => {
-  const src = readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8');
+  const src = [readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8'), ...sourcesUnder('public/js/render/fx').map((f) => f.text)].join('\n');
   const lines = src.split('\n'), starts = [0];
   for (const l of lines) starts.push(starts[starts.length - 1] + l.length + 1);
   const unhooked = {};

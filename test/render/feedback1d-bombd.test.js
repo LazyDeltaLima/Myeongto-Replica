@@ -19,6 +19,7 @@ import { ANIM } from '../../shared/constants.js';
 import { PROJ } from '../../public/js/render/style.js';
 import { PROJECTILE_SPEEDS } from '../../server/sim/constants.js';
 import { MODEL_PLANE_COS } from '../../shared/shotFlight.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const assets = JSON.parse(readFileSync(path.join(ROOT, 'data/assets.json'), 'utf8'));
@@ -97,7 +98,7 @@ describe('D4 暴鸰: the drone lets go of its bomb on screen', () => {
   });
 
   test('render/app.js keeps UnitInfo.form (a field opened after the drop) and hands the atk kind to the view', async () => {
-    const src = readFileSync(path.join(ROOT, 'public/js/render/app.js'), 'utf8');
+    const src = familySource('public/js/render/app.js');
     // addInfo goes through renderInfo, which keeps the form (feedback1 WD: every enemy form, 转译基底·α's too)
     assert.match(src, /function addInfo\(u\)\s*\{\s*const info = renderInfo\(u\)/);
     const { renderInfo } = await import('../../public/js/render/app.js');

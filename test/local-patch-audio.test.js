@@ -14,6 +14,7 @@ import { GROUP_GAIN, VOICE_GAIN, officialGain, battleGain, roleGroup, modeEntry 
 import { skillModeIndex, modeSounds, abilitySounds, loadCharModes } from '../tools/assets/skill-mode-sfx.mjs';
 import { indexAudio } from '../tools/assets/audio.mjs';
 import { fxEvent } from './helpers/fxEvent.js';
+import { familySource } from './helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const manifest = JSON.parse(readFileSync(path.join(ROOT, 'data', 'assets.json'), 'utf8'));
@@ -400,7 +401,7 @@ describe('deploy sounds on every placement (maintainer report 2026-10-07, audio.
     assert.equal(UI_SFX.itemMerge?.bank, 'battle.ON_ACT1AUTOCHESS_EQUIP_BONUS', why);
     const bonus = manifest.audio.sfx.ui.itemMerge;
     assert.equal(file(bonus), 'act1autochess_b_ui_equipupgrade.mp3', `the manifest's file of that bank — ${why}`);
-    const app = readFileSync(path.join(ROOT, 'public', 'js', 'render', 'app.js'), 'utf8');
+    const app = familySource('public/js/render/app.js');
     assert.match(app, /return \{ kind: 'item', [^\n]*golden: !!\(piece\.golden \|\| rec\?\.isGolden\)/, `an item's piece info carries golden — ${why}`);
     const seen = { golden: 0, fused: 0, other: 0 };
     for (const f of ['items.json', path.join('seasons', 'act3autochess', 'items.json')]) {
@@ -474,10 +475,10 @@ describe('deploy sounds on every placement (maintainer report 2026-10-07, audio.
       assert.deepEqual(step(), [], 'an in-place promotion keeps its uid [추정·서버]: none');
       assert.deepEqual(newElitesOf([], last, chessOf).length, 6, 'an empty previous state counts every elite (setPrep gates it: not a page\'s first state)');
     } finally { h.m.dispose(); }
-    const app = readFileSync(path.join(ROOT, 'public', 'js', 'render', 'app.js'), 'utf8');
+    const app = familySource('public/js/render/app.js');
     assert.match(app, /if \(before\.length \|\| prepSynced\) for \(const uid of newElitesOf\(before, list, \(id\) => data\.chess\(id\)\)\) emit\('eliteGained', \{ uid \}\);\n\s+const byUid = /,
       `setPrep emits one 'eliteGained' per new elite, after the previous state is known and before the pieces' placement sounds — ${why}`);
-    const game = readFileSync(path.join(ROOT, 'public', 'js', 'screens', 'game.js'), 'utf8');
+    const game = familySource('public/js/screens/game.js');
     assert.match(game, /view\.on\('eliteGained', \(\) => audio\.sfx\('merge'\)\)/, `the game screen sounds it — ${why}`);
     assert.doesNotMatch(game, /rewardOffer[^\n]*'merge'/, `the promotion reward's offer has no sound of its own — ${why}`);
   });
@@ -486,8 +487,8 @@ describe('deploy sounds on every placement (maintainer report 2026-10-07, audio.
     const why = 'docs/rules/audio.md 「배치 효과음」 「정예 합성음」: the client makes a new dummy for the merge\'s new elite instance '
       + '(MainGameInPrepare._UpdateDummyOnTile → the create queue → SetCharacter → _PlayAudioWhenCharacterPlaced → ON_UNIT_BORN), '
       + 'so render/app.js setPrep\'s promotion branch must call prepDeployed, after the \'eliteGained\' cue';
-    const app = readFileSync(path.join(ROOT, 'public', 'js', 'render', 'app.js'), 'utf8');
-    const branch = app.match(/if \(promoFrom\.has\(e\.uid\)\) \{[\s\S]*?\n {8}\} else if/);
+    const app = familySource('public/js/render/app.js');
+    const branch = app.match(/if \(promoFrom\.has\(e\.uid\)\) \{[\s\S]*?\n\s+\} else if/);
     assert.ok(branch, `setPrep's promotion branch is where it was — ${why}`);
     assert.match(branch[0], /fx\.promote\(v, [^\n]*\n\s+prepDeployed\(e, info\);/, `the promotion branch sounds the elite's placement after its cue — ${why}`);
     assert.doesNotMatch(branch[0], /e\.area === 'board'\) prepDeployed/, `on the bench too, not only on the board — ${why}`);
@@ -555,7 +556,7 @@ describe('deploy sounds on every placement (maintainer report 2026-10-07, audio.
       assert.deepEqual(step(), [pc.uid], `on the bench too — ${why}`);
       assert.deepEqual([...remadeOf([], last)], [], 'no previous state (a page\'s first sync): none');
     } finally { h.m.dispose(); }
-    const app = readFileSync(path.join(ROOT, 'public', 'js', 'render', 'app.js'), 'utf8');
+    const app = familySource('public/js/render/app.js');
     assert.match(app, /const remade = remadeOf\(before, list\);/, `setPrep compares with the previous state — ${why}`);
     assert.match(app, /else if \(remade\.has\(e\.uid\)\) \{ v\.onDeploy\?\.\(\); fx\.deploy\(v\); prepDeployed\(e, info\); \}[^\n]*\n\s+(?:\/\/[^\n]*\n\s+)*else if \(backFromBattle\)/,
       `a rebuilt view (an in-place promotion: its model key changed) drops in and sounds, before the back-from-battle branch — ${why}`);
@@ -611,12 +612,12 @@ describe('deploy sounds on every placement (maintainer report 2026-10-07, audio.
       assert.ok(elite, 'the merge put its elite on the deployed copy\'s tile');
       assert.deepEqual(step(), { fresh: [elite.uid], promo: [elite.uid] }, `a merge's elite on the board — ${why}`);
     } finally { h.m.dispose(); }
-    const app = readFileSync(path.join(ROOT, 'public', 'js', 'render', 'app.js'), 'utf8');
+    const app = familySource('public/js/render/app.js');
     assert.match(app, /fx\.promote\(v, [^\n]*\n\s+prepDeployed\(e, info\);/, `the merge branch reports its drop-in — ${why}`);
     assert.match(app, /if \(e\.area === 'board' && !prevBoard\.has\(e\.uid\) && v\.onDeploy\) \{ dropped = v\.onDeploy\(\); fx\.deploy\(v\); prepDeployed\(e, info\); \}/, `a kept view new on the board reports its drop-in — ${why}`);
     assert.match(app, /flushDeploys\(backFromBattle\);/, `the lineup after a battle is not \`built\` — ${why}`);
     assert.match(app, /queued: !sounding\.has\(e\.uid\), built: !restored \}\);/, why);
-    const game = readFileSync(path.join(ROOT, 'public', 'js', 'screens', 'game.js'), 'utf8');
+    const game = familySource('public/js/screens/game.js');
     assert.match(game, /if \(e\?\.area === 'board' && e\.built && prepMainRef\.current\) voiceForPlace\(e\.unit, e\.uid\);/, why);
     const main = game.indexOf('useEffect(() => { prepMainRef.current = phase === PHASE.PREP; }, [phase]);');
     assert.ok(main > game.indexOf('view.setPrep(priv, { editable') && game.indexOf('view.setPrep(priv, { editable') > 0,
@@ -673,14 +674,15 @@ describe('deploy sounds on every placement (maintainer report 2026-10-07, audio.
     assert.deepEqual(a.played.map((p) => p.url), [manifest.audio.sfx.ui.itemMerge], `a queued golden EQUIP keeps its EQUIP_BONUS — ${why}`);
     a.prepDeploy({ kind: 'op', defId: 'chess_diy_wang_6_a', spine: 'char_2027_wang' }, 6);
     assert.equal(file(a.played[1].url), 'b_char_stwctpbn.mp3', `the last one sounds its own bank — ${why}`);
-    const app = readFileSync(path.join(ROOT, 'public', 'js', 'render', 'app.js'), 'utf8');
-    assert.match(app, /function prepDeployed\(e, info\) \{\n\s+deployBatch\.push\(\{ e, info \}\);\n\s+\}/, `prepDeployed collects — ${why}`);
+    const app = familySource('public/js/render/app.js');
+    assert.match(app, /function prepDeployed\(e, info\) \{\n\s+deployBatch\.push\(\{ e, info \}\);\n\s*\}/, `prepDeployed collects — ${why}`);
     assert.match(app, /const sounding = placementSoundsOf\([^\n]*dummyTypeOf\([^\n]*\n\s+for \(const \{ e, info \} of batch\) emit\('pieceDeploy', \{ uid: e\.uid, area: e\.area, unit: info, queued: !sounding\.has\(e\.uid\), built: !restored \}\);/,
       `flushDeploys emits every drop-in, the skipped ones queued — ${why}`);
-    const loopEnd = app.indexOf('    flushDeploys(backFromBattle);');
-    assert.ok(loopEnd > app.indexOf('const remade = remadeOf(before, list);\n    deployBatch = [];') && loopEnd < app.indexOf("if (String(k).startsWith('p:') && !seen.has("),
+    const loopEnd = app.search(/^\s+flushDeploys\(backFromBattle\);/m);
+    const loopStart = app.search(/const remade = remadeOf\(before, list\);\n\s+deployBatch = \[\];/);
+    assert.ok(loopStart > 0 && loopEnd > loopStart && loopEnd < app.indexOf("if (String(k).startsWith('p:') && !seen.has("),
       `setPrep flushes after its loop over the pieces — ${why}`);
-    const game = readFileSync(path.join(ROOT, 'public', 'js', 'screens', 'game.js'), 'utf8');
+    const game = familySource('public/js/screens/game.js');
     assert.match(game, /audio\.prepDeploy\(e\?\.unit, e\?\.uid, !!e\?\.queued\);/, `the game screen passes it on (the 部署 line stays) — ${why}`);
   });
 

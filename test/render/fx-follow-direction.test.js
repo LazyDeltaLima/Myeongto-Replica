@@ -9,9 +9,10 @@ import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { faceTurn, followDir } from '../../public/js/render/fx/face.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const SRC = readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8');
+const SRC = familySource('public/js/render/fxgame.js');
 const FX = path.join(ROOT, 'public/assets/local/fx');
 const L = { x: -1, y: 0 }, R = { x: 1, y: 0 };
 

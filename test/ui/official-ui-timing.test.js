@@ -9,6 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PHASE } from '../../shared/constants.js';
 import { phaseBanner } from '../../public/js/ui/gameLogic.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
@@ -25,7 +26,7 @@ test('the boss opening comes at the boss round\'s ROUND_START, never with the bo
   assert.equal(bossOpening(PHASE.FINAL_ASSAULT, pub(14), true), null);
   assert.equal(bossOpening(PHASE.HIDDEN_CORE, pub(15), true), null);
   assert.equal(bossOpening(PHASE.ROUND_START, { round: 9, bossRound: 9, hiddenRound: null }, true), 'single', 'a mode without a hidden round');
-  const src = read('public/js/screens/game.js');
+  const src = familySource('public/js/screens/game.js');
   assert.match(src, /bossOpening\(phase, pub, solo\)/);
   assert.doesNotMatch(src, /startsWith\(`\$\{PHASE\.FINAL_ASSAULT\}:`\)/, 'the boss battle\'s banner key no longer opens BossPrepare');
 });
@@ -47,7 +48,7 @@ test('the three dots: only a battle still running; nothing for a player deciding
 });
 
 test('准备 with funds left: the client confirm dialog when the art is there, muted for the match by its check box', () => {
-  const src = read('public/js/screens/game.js');
+  const src = familySource('public/js/screens/game.js');
   assert.match(src, /battleArt\('confirm'\)\.cls\s*\? await new Promise\(\(resolve\) => setGoldAsk\(\{ text: ask\.text, check: kind === 'gold', resolve \}\)\)\s*: await confirmDialog\(ask\)/);
   assert.match(src, /\['gold', goldTipOff\.current \? null : readyFundsPrompt/);
   // the client's order (_EventOnPrepReadyBtnClick): the temp overflow first (TIP_1), then the funds (TIP_2)
@@ -56,7 +57,7 @@ test('准备 with funds left: the client confirm dialog when the art is there, m
 });
 
 test('the match\'s end keeps the field until m.result lands; the loading screen opens the match start, 协议启动！ after it', () => {
-  const src = read('public/js/screens/game.js');
+  const src = familySource('public/js/screens/game.js');
   assert.match(src, /else if \(!hasResult && mode === 'result' && endRef\.current\.onField\) body = html`<\$\{MatchScreen\} \/>`;/);
   assert.match(src, /if \(status && pub && endRef\.current\.onField && battleArt\('ending'\)\.cls\)/);
   assert.match(src, /endRef\.current\.onField = body\.type === MatchScreen;/);

@@ -7,6 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const THREE = await import('../../public/vendor/three.module.js');
 const fxp = await import('../../public/js/render/fxplayer.js');
@@ -81,7 +82,7 @@ test('the extracted shields are FOOT_POINT effects (泥岩 talent, 泥岩 the en
 });
 
 test('fxgame.js passes the tilt where an effect is created on a unit (cast / hit, status, buff end, back switch, kit spawn, arena)', () => {
-  const src = fs.readFileSync(new URL('../../public/js/render/fxgame.js', import.meta.url), 'utf8');
+  const src = familySource('public/js/render/fxgame.js');
   for (const s of ['tilt: tiltOn(ground, def)', 'tilt: tiltOn(sw.unit, def)', 'hold, tilt: tiltOn(view, def)', 'floor: view.z || 0, tilt: tiltOn(view, def)',
     'tilt: drop ? null : tiltOn(unit, def)', 'tilt: tiltOn(at, def)']) assert.ok(src.includes(s), s);
 });

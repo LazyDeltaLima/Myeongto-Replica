@@ -8,9 +8,10 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fxEvent } from '../helpers/fxEvent.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const SRC = readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8');
+const SRC = familySource('public/js/render/fxgame.js');
 const KIT = readFileSync(path.join(ROOT, 'server/sim/content/kits/ops/op-lemuen.js'), 'utf8');
 
 test('the marks are owned by their targets, so only her own die can end them', () => {

@@ -22,6 +22,7 @@ import { makeBattle, chessRec } from '../helpers/battleHarness.js';
 import * as enemiesMod from '../../server/sim/content/enemies.js';
 import { enemyStealthed } from '../../server/sim/targeting.js';
 import { flagsOf } from '../../server/sim/snapshot.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const assets = JSON.parse(readFileSync(path.join(ROOT, 'data/assets.json'), 'utf8'));
@@ -567,12 +568,12 @@ test('render/app.js renderInfo keeps UnitInfo `form` (it used to drop it: views 
 });
 
 test('render/app.js hands the `dir` of a sim \'turnDir\' fx (shared/protocol.js fxDir) to the view and keeps it on the unit info', () => {
-  const src = readFileSync(new URL('../../public/js/render/app.js', import.meta.url), 'utf8');
+  const src = familySource('public/js/render/app.js');
   assert.match(src, /const turned = fxDir\(e\);[\s\S]{0,200}inf\.dir = turned[\s\S]{0,120}setDir\?\.\(turned\)/);
 });
 
 test('render/app.js hands the `form` of a sim fx (shared/protocol.js fxForm) with the fx to the view and keeps the mode on the unit info', () => {
-  const src = readFileSync(path.join(ROOT, 'public/js/render/app.js'), 'utf8');
+  const src = familySource('public/js/render/app.js');
   assert.match(src, /const form = fxForm\(e\);[\s\S]{0,350}inf\.form = form[\s\S]{0,250}setForm\?\.\(form, x\)/);
   // a form fx handed out late (render/interp.js takeEvents `late`) switches the model with its closing clip shortened by
   // the lateness and without replaying its telegraph

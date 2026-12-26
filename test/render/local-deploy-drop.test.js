@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { installFakePixi, fakeViewCtx } from './fakepixi.js';
 import { presetCamera } from '../../public/js/render/projection.js';
 import { spineEntry, hasBackSpine } from '../../public/js/assets.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const M = JSON.parse(readFileSync(path.join(ROOT, 'data/assets.json'), 'utf8'));
@@ -107,7 +108,7 @@ describe('official deploy drop-in (units.js onDeploy)', () => {
     frames(v, 1);
     assert.equal(v.body.visible, true);
     assert.equal(v.bodyless, false);
-    const fxg = readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8');
+    const fxg = familySource('public/js/render/fxgame.js');
     assert.match(fxg, /v\.drawnByFx\?\.\(stonesOn\);/);
     assert.match(fxg, /v\.drawnByFx\?\.\(stonesOn\);\n\s+playAt\(\[STONE_BORN\.follower\], v,/);  // its 'summon' is the landing (2026-10-31)
   });
@@ -150,7 +151,7 @@ describe('official deploy drop-in (units.js onDeploy)', () => {
     frames(v, 1);
     assert.equal(v.body.alpha, 1);
     assert.ok(v.shadow.alpha > 0.4);
-    const app = readFileSync(path.join(ROOT, 'public/js/render/app.js'), 'utf8');
+    const app = familySource('public/js/render/app.js');
     assert.doesNotMatch(app, /openingDrops|OPENING_DROP_GT/, 'app.js numbers no opening drops');
     assert.match(app, /if \(v && e\[2\] !== 1\) \{ v\.onDeploy\?\.\([^)]*\); if \(v\.info\?\.kind !== 'device'\) fx\.deploy\(v\); \}/);
     const lc = readFileSync(path.join(ROOT, 'server/sim/battle/lifecycle.js'), 'utf8');
@@ -160,7 +161,7 @@ describe('official deploy drop-in (units.js onDeploy)', () => {
   test('fx.deploy draws nothing for a bornOfficial view; app.js drops a bench arrival / board return in too', () => {
     const fx = readFileSync(path.join(ROOT, 'public/js/render/fx/arrivals.js'), 'utf8'); // fx.js split in 0.2.0
     assert.match(fx, /deploy\(view\) \{\n\s+if \(!view\) return;\n\s+if \(view\.bornOfficial\) return;/);
-    const app = readFileSync(path.join(ROOT, 'public/js/render/app.js'), 'utf8');
+    const app = familySource('public/js/render/app.js');
     assert.match(app, /\(e\.area === 'hand' \|\| e\.area === 'temp'\) && !before\.some\(\(g\) => g\.uid === e\.uid\)\) \{ v\.onDeploy\?\.\(\); fx\.deploy\(v\); prepDeployed\(e, info\); \}/);
     // a board → bench return drops in with its sound, a new dummy on the hand tile (maintainer decision 2026-11-28 「공식처럼」,
     // withdraws the silent return of 2026-10-08 — render/promote.js remadeOf); the board sounds again when the prep returns after a battle

@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const PUB = path.join(ROOT, 'public');
@@ -146,16 +147,15 @@ test('the pinned instances have their own backstop: the other ones past PLAYER_C
   } finally { restore(); }
 });
 
-const SRC = (p) => readFileSync(path.join(ROOT, p), 'utf8');
 test('the effect layer: the floors and the stage\'s tile effects are laid on tiles and pinned; the batch runs around the draws', () => {
-  const fx = SRC('public/js/render/fxgame.js');
+  const fx = familySource('public/js/render/fxgame.js');
   assert.match(fx, /tag: 'acRain', pinned: true, tiled: true \}/);
   assert.match(fx, /tag: 'stageTile' \}/);
   // (2026-11-15) a turned one — a blower's wind (stageTileFx `turn`) — is not merged: TileBatch copies only unturned instances
   assert.match(fx, /\{ owner: null, buff: true, keep: true, pinned: true, tiled: !t\.turn, until: Infinity, tag: 'stageTile' \}/);
   assert.match(fx, /for \(const l of live\) if \(l\.tiled && !l\.hidden\) tileInsts\.push\(l\.inst\);/);
   assert.match(fx, /\(tileBatch \|\|= new mod\.fxp\.TileBatch\(\)\)\.sync\(tileInsts, camera\);/);
-  assert.match(fx, /\n {6}tileBatch\?\.restore\(\);\n {6}camera\.layers\.set\(0\);/);
+  assert.match(fx, /\n\s+tileBatch\?\.restore\(\);\n\s+camera\.layers\.set\(0\);/);
   assert.match(fx, /tilt: drop \? null : tiltOn\(unit, def\), pinned: !!entry\.pinned \}\);/, 'spawn hands `pinned` to the player');
   assert.match(fx, /new mod\.fxp\.FxInstance\(def, \{ quality: q\(\), pinned: !!extra\?\.pinned \}\);/, 'boardFx too');
 });

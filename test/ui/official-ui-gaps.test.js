@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
@@ -26,7 +27,7 @@ describe('bond stack number', () => {
 
 describe('phones fold the corner tools', () => {
   test('⋯ toggles a tools group holding ⚙ / 📖 / ⛶; a tool\'s tap folds it again', () => {
-    const src = read('public/js/screens/game.js');
+    const src = familySource('public/js/screens/game.js');
     const corner = src.slice(src.indexOf('<div class=${cx(\'gm__corner'), src.indexOf('${loadArt ?'));
     assert.match(corner, /class=\$\{toolsOpen \? 'gm__gear gm__more is-open' : 'gm__gear gm__more'\} aria-expanded=\$\{String\(toolsOpen\)\}/);
     const tools = corner.slice(corner.indexOf('gm__tools'));
@@ -80,11 +81,11 @@ describe('official connection pieces', () => {
     const banner = read('public/js/ui/connBanner.js');
     assert.match(banner, /if \(conn\.status === 'reconnecting' && inGame && battleArt\('reconnect'\)\.cls\) return html`<\$\{ReconnectMask\} \/>`;/);
     assert.match(banner, /const inGame = useStore\(\(s\) => selectRoute\(s\) === 'game' && !s\.ui\.serverLost\);/, 'no mask over the server-lost dialog');
-    assert.match(read('public/js/screens/game.js'), /preloadBattleArt\(\['reconnect', 'confirm'\]\)/, 'their sprites load before the server can be gone');
+    assert.match(familySource('public/js/screens/game.js'), /preloadBattleArt\(\['reconnect', 'confirm'\]\)/, 'their sprites load before the server can be gone');
     const main = read('public/js/main.js');
     assert.match(main, /if \(serverLostDue\(store\.get\(\)\)\) \{ serverLost\(text\); return; \}\s*backToLobby\(\);/);
     assert.match(main, /if \(prev\.ui\.serverLost && !s\.ui\.serverLost\) backToLobby\(\);/);
-    const game = read('public/js/screens/game.js');
+    const game = familySource('public/js/screens/game.js');
     assert.match(game, /serverLostBox \? html`<\$\{OnlyConfirmDialog\} key=\$\{serverLostBox\.text\} text=\$\{serverLostBox\.text\} onOk=\$\{\(\) => store\.patch\('ui', \{ serverLost: null \}\)\} \/>`/);
     assert.match(game, /\$\{paused && !resumeAsk \? html`<\$\{PausedOverlay\}/, 'the pause overlay waits for the resume dialog');
     const hud = read('public/js/ui/hud.js');

@@ -11,9 +11,10 @@ import { fileURLToPath } from 'node:url';
 import { createFxLayer } from '../../public/js/render/fxgame.js';
 import { activationEffects, attackMode, VARIANT_MODES, variantModes, castPhase, castTiming, clipGroup, deadEffect, DEPLOY_FX, deployEffect, hitLoopEnd } from '../../public/js/render/fxmap.js';
 import { fxEvent } from '../helpers/fxEvent.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const SRC = readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8');
+const SRC = familySource('public/js/render/fxgame.js');
 const MODES = JSON.parse(readFileSync(path.join(ROOT, 'tools/assets/local-char-modes.json'), 'utf8'));
 const PY = (f) => readFileSync(path.join(ROOT, 'tools/local-extract', f), 'utf8');
 

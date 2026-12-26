@@ -11,25 +11,21 @@ import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mergeIndex } from '../../public/js/render/fxgame.js';
+import { familySource, blockOf as body } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const SRC = readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8');
+const SRC = familySource('public/js/render/fxgame.js');
 const EXTRACT = readFileSync(path.join(ROOT, 'tools/local-extract/fx_extract.py'), 'utf8');
 const FX = path.join(ROOT, 'public/assets/local/fx');
 const SURTR = path.join(FX, 'surtr/surtr_skill_03_buff.json');
 const TINMAN = path.join(FX, 'tinman/tinman_skill_01_range_01.json');
 const extracted = existsSync(SURTR) && existsSync(TINMAN);
 
-const body = (src, head) => {
-  const at = src.indexOf(head);
-  assert.ok(at >= 0, head);
-  return src.slice(at, src.indexOf('\n  }\n', at) + 4);
-};
 /** A one-statement `const name = …;` of fxgame.js. */
 const constOf = (name) => {
-  const at = SRC.indexOf(`  const ${name} = `);
-  assert.ok(at >= 0, name);
-  return SRC.slice(at, SRC.indexOf(';\n', at) + 1);
+  const m = new RegExp(`^\\s*(?:export )?(const ${name} = [^]*?;)$`, 'm').exec(SRC);
+  assert.ok(m, name);
+  return m[1];
 };
 const HELD = `${constOf('emitsOnly')}\n${constOf('ended')}`;
 /** stepOnEmit's FinishMe (`finishMe`) with a clock of its own (`clockS`, set by the caller through the returned setter). */
@@ -88,11 +84,6 @@ test('OnPlayEmitterIf: the extract writes `onPlayIf` with its motion check (and 
   assert.match(EXTRACT, /ON_PLAY_EMITTER_IF_SCRIPT = -7374104420286372940/);
   assert.match(EXTRACT, /out\.setdefault\('onPlayIf', \[\]\)\.append\(rec\)/);
   assert.match(EXTRACT, /raise SystemExit\(f'OnPlayEmitterIf on \{go\}: _checkType/);
-  const BFTE = path.join(FX, 'buff/buff_frozen_to_enemy.json');
-  if (existsSync(BFTE)) {
-    const root = JSON.parse(readFileSync(BFTE, 'utf8')).nodes[0];
-    assert.deepEqual(root.onPlayIf.map((r) => [r.effects, r.if, r.clear]), [[['buff_frozen_to_walk'], { motion: 0 }, true], [['buff_frozen_to_fly'], { motion: 1 }, true]]);
-  }
   const cond = new Function('lastViews', `${body(SRC, 'function onEmitIf(l, cond)')}\nreturn onEmitIf;`);
   const views = new Map([[1, { flying: false }], [2, { flying: true }]]);
   const iff = cond(views);
@@ -118,6 +109,10 @@ test('OnPlayEmitterIf: the extract writes `onPlayIf` with its motion check (and 
 // FxInstance is `done` as it is made: stepOnEmit took it for ending and never played its child, and the status loop made it again
 // every frame. A status wrapper like it is `held` (fxgame.js playStatus) until the status stops it.
 const BFTE_FILE = path.join(FX, 'buff/buff_frozen_to_enemy.json');
+test('the extracted buff_frozen_to_enemy: its two emitters with their motion check', { skip: !existsSync(BFTE_FILE) && 'no extracted effects' }, () => {
+  const root = JSON.parse(readFileSync(BFTE_FILE, 'utf8')).nodes[0];
+  assert.deepEqual(root.onPlayIf.map((r) => [r.effects, r.if, r.clear]), [[['buff_frozen_to_walk'], { motion: 0 }, true], [['buff_frozen_to_fly'], { motion: 1 }, true]]);
+});
 test('a status effect that only emits (buff_frozen_to_enemy) plays its child on its first step and stays until it is stopped, then clears it', { skip: !existsSync(BFTE_FILE) && 'no extracted effects' }, async () => {
   const fxp = await import('../../public/js/render/fxplayer.js');
   const inst = new fxp.FxInstance(JSON.parse(readFileSync(BFTE_FILE, 'utf8')), { quality: 'high' });

@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { installFakePixi, fakeViewCtx } from './fakepixi.js';
 import { presetCamera } from '../../public/js/render/projection.js';
 import { setPlaces } from '../../public/js/render/fxpoints.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const ASSETS = JSON.parse(readFileSync(path.join(ROOT, 'data/assets.json'), 'utf8'));
@@ -311,7 +312,7 @@ describe('bounds (view.pieceScreenRect)', () => {
     it.update(1 / 60, cam(), 0);
     assert.equal(v.placed, true);
     assert.equal(it.placed, true);
-    const app = readFileSync(path.join(ROOT, 'public/js/render/app.js'), 'utf8');
+    const app = familySource('public/js/render/app.js');
     assert.match(app, /pieceScreenRect\(uid\) \{[\s\S]*?if \(!v \|\| v\.destroyed \|\| !v\.placed\) return null;/);
   });
 

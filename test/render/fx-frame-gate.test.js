@@ -5,8 +5,8 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { fxFrameGate } from '../../public/js/render/fxgame.js';
+import { familySource, blockOf } from '../helpers/sourceFamily.js';
 
 const cam = (version) => ({ version });
 const vp = { width: 844, height: 390 };
@@ -51,13 +51,11 @@ test('stepping back from level 3 keeps the held frame\'s time', () => {
 });
 
 test('update(): the clock on every frame, the gate before the steps, every step for a dry layer, a fresh gate per clear()', () => {
-  const src = readFileSync(new URL('../../public/js/render/fxgame.js', import.meta.url), 'utf8');
-  const i = src.indexOf('    update(dt, cam, vp) {');
-  const body = src.slice(i, src.indexOf('\n    },\n', i));
-  const clock = body.indexOf('clockS += dt * gameRate();'), gate = body.indexOf('if (!dry) {\n        const t = frameGate(dt, level(), cam, vp);');
+  const src = familySource('public/js/render/fxgame.js');
+  const body = blockOf(src, 'update(dt, cam, vp) {');
+  const clock = body.indexOf('clockS += dt * gameRate();'), gate = body.search(/if \(!dry\) \{\n\s+const t = frameGate\(dt, level\(\), cam, vp\);/);
   assert.ok(clock > 0 && gate > clock, 'the clock advances before the gate');
   assert.equal(body.split('clockS += ').length, 2, 'once per frame');
   for (const step of ['stepChannels()', 'stepTrails(', 'stepCasts()', 'l.inst.update(', 'L.renderer.render(']) assert.ok(body.indexOf(step) > gate, `${step} after the gate`);
-  const clear = src.slice(src.indexOf('    clear() {'));
-  assert.match(clear.slice(0, 200), /frameGate = fxFrameGate\(\);/);
+  assert.match(blockOf(src, 'clear() {').slice(0, 200), /frameGate = fxFrameGate\(\);/);
 });

@@ -253,8 +253,7 @@ describe('the backdrop canvas: every graphic with its official material (public/
   const near = (a, b, msg) => assert.ok(a.every((x, i) => Math.abs(x - b[i]) < 1e-9), `${msg}: ${a.map((x) => +x.toFixed(6))} ≠ ${b.map((x) => +x.toFixed(6))} (${LAYERS})`);
   const sp = (w = 256) => ({ w, h: w, wrap: [1, 1], filter: 1 });
 
-  test('every graphic under the name cards of the extracted state film has a stage this draws, in the prefab\'s order', () => {
-    if (!existsSync(STATE_FILM)) return; // the local extracts are absent: the hand cases below run
+  test('every graphic under the name cards of the extracted state film has a stage this draws, in the prefab\'s order', { skip: !existsSync(STATE_FILM) && 'the state film is not extracted (the hand cases below run)' }, () => {
     const film = JSON.parse(readFileSync(STATE_FILM, 'utf8'));
     const nodes = br.vsBackdropNodes(film.nodes);
     const kinds = {};

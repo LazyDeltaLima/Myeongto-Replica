@@ -58,9 +58,9 @@ describe('module type icons (local-client art, optional)', () => {
     assert.equal(moduleTypeIconUrl(broken, 'MAR-Y'), '/assets/local/module/mar-y.png', 'an empty exact entry falls through to a valid one');
   });
 
-  test('the real manifest (when extracted on this machine) covers every module type of chess.json, with on-disk files', { skip: !existsSync(LOCAL) && 'no data/local-assets.json (optional)' }, () => {
+  test('the real manifest (when extracted on this machine) covers every module type of chess.json, with on-disk files', { skip: !existsSync(LOCAL) && 'no data/local-assets.json (optional)' }, (t) => {
     const local = JSON.parse(readFileSync(LOCAL, 'utf8'));
-    if (!local?.groups?.module) return; // an older extraction without the module group: the UI falls back
+    if (!local?.groups?.module) { t.skip('an older extraction without the module group: the UI falls back'); return; }
     const chess = JSON.parse(readFileSync(path.join(ROOT, 'data/chess.json'), 'utf8'));
     const recs = Array.isArray(chess) ? chess : Object.values(chess.chess || chess);
     const types = new Set(recs.flatMap((c) => (Array.isArray(c?.modules) ? c.modules : []).map((m) => m?.typeName).filter(Boolean)));

@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ERR } from '../../shared/constants.js';
 import { buildBattleSpec, createBattleFromSpec } from '../../server/sim/spec.js';
-import { makeMatch, giveItem, DATA, artTile } from '../match/harness.js';
+import { makeMatch, giveItem, DATA, artTile, clearPieces } from '../match/harness.js';
 import { normalizePersonalChoice, shopBlockReason, chessLoadout, unitCultivation } from '../../public/js/ui/gameLogic.js';
 
 const EFFECTS = JSON.parse(readFileSync(new URL('../../data/effects.json', import.meta.url), 'utf8'));
@@ -54,8 +54,7 @@ test('潜能 / 练度 on the real match path: the card at m.private.ops shows wh
   const h = makeMatch({ mode: 'coop', seats, seed: 3 }).start();
   const m = h.m, p0 = h.ps('p_0');
   h.toPrep(1);
-  for (const p of [...p0.board.values()]) p0.returnCopies(p);
-  p0.board.clear();
+  clearPieces(p0, { hand: false, recompute: false });
   for (const [id, row] of [[VENDLA, 9], [OTHER, 11]]) p0.board.set(`${row},3`, p0.newPiece('chess', id));
   m.flush(true);
   const priv = h.lastTo('p_0', 'm.private');

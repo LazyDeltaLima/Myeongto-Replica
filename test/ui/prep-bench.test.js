@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
@@ -26,7 +27,7 @@ const { resolveDetail } = await import('../../public/js/ui/detailPanel.js');
 
 describe('the scouted prep board renders the hand like the own bench', () => {
   test('the game screen frames it with the prep camera in its shop-folded form (source)', () => {
-    const game = read('public/js/screens/game.js');
+    const game = familySource('public/js/screens/game.js');
     assert.match(game, /field\.prep \? 'prep' : \(field\.kind === 'hidden' \? 'boss' : field\.kind \|\| 'normal'\)/);
     assert.match(game, /field\.prep \? \{ shop: false \} : \{\}/);
     assert.match(game, /const scoutPid = watchingOther && field\?\.prep/);
@@ -35,7 +36,7 @@ describe('the scouted prep board renders the hand like the own bench', () => {
   });
 
   test('battleView builds an ItemView for a hand item and item pips for a teammate operator (source)', () => {
-    const app = read('public/js/render/app.js');
+    const app = familySource('public/js/render/app.js');
     assert.match(app, /info\.kind === 'item' \? new ItemView\(ctx, scoutItemInfo\(info\)\)/);
     assert.match(app, /battleMeta\?\.prep && Array\.isArray\(info\.items\) && info\.items\.length/);
     assert.match(app, /function scoutItemInfo\(info\)/);

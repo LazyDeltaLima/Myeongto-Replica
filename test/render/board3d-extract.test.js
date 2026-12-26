@@ -145,13 +145,13 @@ describe('vendored three.js', () => {
   test('tools/vendor.mjs copies both ES modules of three (module imports ./three.core.js)', () => {
     const names = VENDOR_FILES.map((f) => f[1]);
     assert.ok(names.includes('three.module.js') && names.includes('three.core.js'));
-    const mod = path.join(ROOT, 'public/vendor/three.module.js');
-    if (existsSync(mod)) {
-      assert.match(readFileSync(mod, 'utf8').slice(0, 4000), /from '\.\/three\.core\.js'/);
-      assert.ok(existsSync(path.join(ROOT, 'public/vendor/three.core.js')));
-    }
     const pkg = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
     assert.ok(pkg.dependencies.three, 'three is a dependency');
+  });
+  const VENDORED = path.join(ROOT, 'public/vendor/three.module.js');
+  test('the vendored module imports the core beside it', { skip: !existsSync(VENDORED) && 'three.js not vendored (npm install)' }, () => {
+    assert.match(readFileSync(VENDORED, 'utf8').slice(0, 4000), /from '\.\/three\.core\.js'/);
+    assert.ok(existsSync(path.join(ROOT, 'public/vendor/three.core.js')));
   });
 });
 

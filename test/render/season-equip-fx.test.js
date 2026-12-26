@@ -12,11 +12,12 @@ import * as F from '../../public/js/render/fxstatus.js';
 import { makeBattle, chessRec, enemyRec } from '../helpers/battleHarness.js';
 import { ACT3 } from '../helpers/seasonPieces.js';
 import { DataSource, getDefaultSource } from '../../server/sim/simdata.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = new URL('../../', import.meta.url);
 const TEMPLATES = new URL('.cache/gamedata-act3autochess/battle/buff_template_data.json', ROOT);
 const INDEX = new URL('public/assets/local/fx/index.json', ROOT);
-const GAME = readFileSync(new URL('public/js/render/fxgame.js', ROOT), 'utf8');
+const GAME = familySource('public/js/render/fxgame.js');
 const I = (k, q = 'a') => `chess_item_${k}_e_${q}`;
 
 /** The template effects the sim sends and the buff effects it shows, by template. */

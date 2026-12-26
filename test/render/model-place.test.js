@@ -14,9 +14,10 @@ import { installFakePixi, fakeViewCtx } from './fakepixi.js';
 import { presetCamera } from '../../public/js/render/projection.js';
 import { STANDARD_PLACE, ENEMY_PLACE, SHADOW_SPRITE, modelPlace, modelOffset, setPlaces, liftedPoint } from '../../public/js/render/fxpoints.js';
 import { bodyZ } from '../../public/js/render/fx/camera.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const FXGAME = readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8');
+const FXGAME = familySource('public/js/render/fxgame.js');
 const STONE = 'token_10064_wang_stone1';
 const cam = () => presetCamera('normal', { width: 1280, height: 720 });
 const P0 = () => ({ x: 0, y: 0, s: 0, depth: 0 });

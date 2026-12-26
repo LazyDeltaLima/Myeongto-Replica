@@ -24,6 +24,7 @@ import { planLayout } from '../../server/match/bot.js';
 import { collectViolations } from '../../tools/lib/invariants.js';
 import { DATA, makeMatch, give, chessOfTier, checkInvariants, clearPieces } from './harness.js';
 import { renderMessage } from '../../shared/i18n.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const STAGE = 'act2autochess_m01';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -303,7 +304,7 @@ describe('#7 audit: every stage × deploy field (server = official level data = 
     const src = readFileSync(join(ROOT, 'public/js/ui/fallbackField.js'), 'utf8');
     assert.match(src, /fieldTile\(st\.deployField, row, col\)/, 'the fallback maps its board tiles through fieldTile in prep');
     assert.match(src, /st\.deployField = kind === 'bossPrep' \? \(o\?\.side === 'R' \? 'bossR' : 'bossL'\) : 'normal'/);
-    const game = readFileSync(join(ROOT, 'public/js/screens/game.js'), 'utf8');
+    const game = familySource('public/js/screens/game.js');
     assert.match(game, /const prepCam = prepCamera\(pub, myId\);/, 'the match screen hands the fallback view the boss prep camera too');
   });
 

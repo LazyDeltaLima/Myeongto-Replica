@@ -14,6 +14,7 @@ import { pickVariant, cuesAt, cueFile, cueSetOf, cueAbility } from '../public/js
 import { signalBase, loadCharAudio, soundSet, enemyModeSets, spineCues } from '../tools/assets/skill-mode-sfx.mjs';
 import { KIT_HIT_BANKS } from '../tools/assets/kit-sfx.mjs';
 import { indexAudio } from '../tools/assets/audio.mjs';
+import { familySource } from './helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const manifest = JSON.parse(readFileSync(path.join(ROOT, 'data', 'assets.json'), 'utf8'));
@@ -272,7 +273,7 @@ describe('spine events from the renderer (render/spine.js onEvent → audio.spin
     assert.match(src('spine.js'), /state\.addListener\(\{ event:.*this\.onEvent\(n, ev\.stringValue \|\| null\)/);
     assert.match(src('units.js'), /actor\.onEvent = \(name, value\) => \{[^}]*this\.ctx\.spineEvent\(uid, name, value\)/);
     assert.match(src('units.js'), /this\.ctx\.spineEvent\(uid, null\)/);
-    assert.match(src('app.js'), /spineEvent: \(id, name, value\) => \{ if \(mode === 'battle' && !battleMeta\?\.prep\) \{ opts\.audio\?\.spineEvent\?\.\(id, name, value\)/);
+    assert.match(familySource('public/js/render/app.js'), /spineEvent: \(id, name, value\) => \{ if \(mode === 'battle' && !battleMeta\?\.prep\) \{ opts\.audio\?\.spineEvent\?\.\(id, name, value\)/);
   });
 });
 

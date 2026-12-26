@@ -3,10 +3,10 @@
 // of each attack, 荒芜拉普兰德's active count; the pack's extra wolves, bites and 战术点形态 by the sim's wolf count. Node has no WebP: the trace counts the prefabs the layer starts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { createFxLayer } from '../../public/js/render/fxgame.js';
 import { fxEvent } from '../helpers/fxEvent.js';
 import { withLayer, NO_DATA } from '../helpers/fxDryLayer.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const close = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} ≈ ${b}`);
 
@@ -336,7 +336,7 @@ test("伺夜's pack on the real match path (2026-12-13): a deployment's extra wo
 });
 
 test("a paused idle drone is hidden: the client's pause switches off its main particle system's node, over all it draws (耶拉 S2)", () => {
-  const SRC = readFileSync(new URL('../../public/js/render/fxgame.js', import.meta.url), 'utf8');
+  const SRC = familySource('public/js/render/fxgame.js');
   const at = SRC.indexOf('function holdDrone(rec, j, on) {');
   assert.ok(at >= 0);
   const body = SRC.slice(at, SRC.indexOf('\n  }\n', at));

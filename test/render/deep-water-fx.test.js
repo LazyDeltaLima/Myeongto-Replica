@@ -4,10 +4,10 @@
 // real FxInstance needs a canvas: the floor cut is what hid 인사이더's shot, and 36 of the 77 operators with a trail have those materials.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { flightSink, lobZ } from '../../public/js/render/fx/projectiles.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
-const FXGAME = readFileSync(new URL('../../public/js/render/fxgame.js', import.meta.url), 'utf8');
+const FXGAME = familySource('public/js/render/fxgame.js');
 
 test('a shot at a sunk target goes down to its feet; a shot on the road stays at the road', () => {
   const sunk = { z: -0.7 };

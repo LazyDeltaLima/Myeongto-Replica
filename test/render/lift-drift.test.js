@@ -6,15 +6,12 @@
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { presetCamera } from '../../public/js/render/projection.js';
 import { bodyZ, bodyPoint, liftX } from '../../public/js/render/fx/camera.js';
 import { installFakePixi, fakeViewCtx } from './fakepixi.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const FXGAME = readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8');
+const FXGAME = familySource('public/js/render/fxgame.js');
 const W = 1280, H = 720;
 const cam = presetCamera('normal', { width: W, height: H });
 
@@ -58,7 +55,7 @@ test('bodyPoint: the body / head point projects straight above the model\'s root
 
 test('fxgame: body / head effects, status effects, shot ends, orbits and line ends go through the lift', () => {
   // _spawnLocation 2 / 4 (followed)
-  assert.match(FXGAME, /bp\.x = liftX\(camRef, ex\(v\), ey\(v\), \(v\.z \|\| 0\) \+ \(v\.hover \|\| 0\), z\(\)\); bp\.y = ey\(v\); bp\.z = z\(\);\n      return onModel\(v, bp, ey\(v\)\);/);
+  assert.match(FXGAME, /bp\.x = liftX\(camRef, ex\(v\), ey\(v\), \(v\.z \|\| 0\) \+ \(v\.hover \|\| 0\), z\(\)\); bp\.y = ey\(v\); bp\.z = z\(\);\n\s+return onModel\(v, bp, ey\(v\)\);/);
   // a model point's fallback, the status effects (fxstatus.js frac), the orbiters
   assert.match(FXGAME, /specialPoint\(v, p, key\) \|\| \(camRef \? onModel\(v, bodyPoint\(camRef, v, 0\.5, mx\(v\)\)\) : v\)/);
   assert.match(FXGAME, /get x\(\) \{ return frac > 0 && camRef \? bodyPoint\(camRef, view, frac, view\.x, statusAt\)\.x : view\.x; \}/);

@@ -6,10 +6,11 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { makeBattle, checkInvariants, spellNow } from '../helpers/battleHarness.js';
 import { PROTECT, holdProtect } from '../../server/sim/content/kits/shared/tier1.js';
 import { getDefaultSource } from '../../server/sim/simdata.js';
+import { kitSources } from '../helpers/sourceFamily.js';
 
 const ds = getDefaultSource();
 const approx = (a, b, msg, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${msg}: ${a} vs ${b}`);
@@ -63,9 +64,8 @@ test('余 (blocking) and 缪尔赛思\'s melee copies hold 庇护 on the shared 
 });
 
 test('0.2.0 WV: no kit keeps its own copy of the shared 庇护 key or mods', () => {
-  const dir = new URL('../../server/sim/content/kits/ops/', import.meta.url);
-  for (const f of readdirSync(dir).filter((x) => x.endsWith('.js'))) {
-    const s = readFileSync(new URL(f, dir), 'utf8');
+  for (const { file: f, name, text: s } of kitSources()) {
+    if (name === 'tier1.js') continue;   // where the shared one is defined
     assert.doesNotMatch(s, /const (PROTECT|protectMods) =|applyStrongest\([^)]*['"]protect['"]|applyStrongest\(\w+, PROTECT\b/, `${f}: the shared tier1.js PROTECT / protectMods / holdProtect`);
   }
 });

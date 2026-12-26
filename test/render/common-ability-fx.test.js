@@ -14,10 +14,11 @@ import { PLAYS } from '../helpers/fxPlays.js';
 import { keyPlays } from '../helpers/fxBindings.js';
 import { liveOverCap } from '../../public/js/render/fxgame.js';
 import { kitOfficialPlan } from '../../public/js/render/fx/kitofficial.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const MODES = JSON.parse(readFileSync(path.join(ROOT, 'tools/assets/local-char-modes.json'), 'utf8'));
-const SRC = readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8');
+const SRC = familySource('public/js/render/fxgame.js');
 
 test('the extracted always-on effects: the passive INFINITY buffs of the common abilities only', () => {
   const got = Object.fromEntries(Object.entries(MODES).filter(([k, v]) => k !== '$comment' && v.common).map(([k, v]) => [k, v.common]));

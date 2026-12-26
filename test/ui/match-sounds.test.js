@@ -13,6 +13,7 @@ import { warnCue } from '../../public/js/ui/components.js';
 import { countdownWarnAt } from '../../public/js/ui/gameLogic.js';
 import { AudioManager } from '../../public/js/audio.js';
 import { PHASE } from '../../shared/constants.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
@@ -99,7 +100,7 @@ describe('countdown warning (official hintTime, one cue)', () => {
   });
 
   test('the HUD, the step header and the confirmation hand the cue to Countdown; the old per-second tick is gone', () => {
-    const game = read('public/js/screens/game.js');
+    const game = familySource('public/js/screens/game.js');
     assert.ok(!/audio\.sfx\('timer', \{ volume: 0\.6 \}\)/.test(game), 'no per-second tick gated on ready');
     assert.match(game, /onTimerWarn=\$\{timerCue\}/);
     assert.match(read('public/js/ui/hud.js'), /warnAt=\$\{warnAt\} onWarn=\$\{onTimerWarn\}/);

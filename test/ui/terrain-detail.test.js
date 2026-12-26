@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (rel) => readFileSync(path.join(ROOT, rel), 'utf8');
@@ -58,7 +59,7 @@ test('a special tile\'s tip is a toast with its name, tag, lines and facts — n
 });
 
 test('the game screen shows the toast on a special tile and hides it on the next press of the board', () => {
-  const js = read('public/js/screens/game.js');
+  const js = familySource('public/js/screens/game.js');
   assert.match(js, /setTileTip\(\{ key, terrain: info, again \}\);/);
   assert.ok(!js.includes("setDetail({ kind: 'terrain'"), 'no terrain card');
   // the field's capture pointerdown: the toast goes (the client's _ClearSelectedTile), remembered for a press on the same tile

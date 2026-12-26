@@ -5,8 +5,8 @@
 // a reloaded screen that watched a teammate's battle takes the watch back (resumedWatch).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { observeTarget, teammateProgress, ownProgress, cameraLayers, layerCamera, isClientCombat, resumedWatch } from '../../public/js/battle/observe.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const P = (id, seat, extra = {}) => ({ playerId: id, seat, name: id.toUpperCase(), alive: true, ...extra });
 const pubOf = (phase, fields, players) => ({ phase, combatMode: 'client', fields, players });
@@ -73,7 +73,7 @@ test('layerCamera: a 联防 field with one Doctor starts on that Doctor\'s half,
   assert.deepEqual(layerCamera({ kind: 'boss', rect, players: ['a'], sides: { a: 'L' } }, 'ALL', 'L'), { rect, side: 'L' });
   // entering a field resets the layer to 全景 without running the [layer] effect when it already was 全景: the entry
   // camera of a 联防 field comes from layerCamera too (public/js/screens/game.js)
-  const game = readFileSync(new URL('../../public/js/screens/game.js', import.meta.url), 'utf8');
+  const game = familySource('public/js/screens/game.js');
   assert.match(game, /kind === 'unite' \? layerCamera\(field, 'ALL', side\)/);
 });
 

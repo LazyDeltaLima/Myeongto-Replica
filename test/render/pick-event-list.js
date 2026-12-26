@@ -3,11 +3,8 @@
 // event's stand-in — 涤火杰西卡's shell fell out of the sky as 蕾缪安's 'bombardShell' (maintainer report 2026-11-04), which no
 // check saw, because the event's name appears in fxgame.js for her.
 // A new pair says what it draws: 'plan' belongs in kitofficial.js instead; 'official: …' fxgame.js draws this operator's own
-// prefabs; 'stand-in: …' the generic look is intended, with the reason. UNJUDGED marks the pairs older than this check; no new one.
+// prefabs; 'stand-in: …' the generic look is intended, with the reason.
 
-export const UNJUDGED = 'unjudged: older than this check (2026-11-04)';
-/** How many UNJUDGED entries may remain; lower it as they are judged, never raise it. */
-export const UNJUDGED_MAX = 0;
 
 export const PICK_EVENTS = Object.freeze({
   'closur|disappear': 'stand-in: the 指挥中心 leaves for its 战术点形态; its Recharge mode draws nothing of its own in the prefab',
@@ -70,7 +67,7 @@ export const PICK_EVENTS = Object.freeze({
   'mcnist|shield': "official: S2's 屏障 is mcnist_s_2_shield, its mcnist_skill_02_buff_01 held by the status path (fxstatus.js KEY_FX); T2 生命方程's mcnist_t_2 has no effect of its own, so no barrier look either (KIT_NO_STAND_IN)",
   'slent2|shield': "stand-in: the generic barrier look; BLS-Y's 屏障 is stage 3, not in 规程",
   // 娜仁图亚·澄闪·死芒·伊芙利特 (2026-11-29; wired 2026-12-09)
-  'gdglow|drones': "official: fxgame.js droneFx draws her skill modes' funnels going out (gdglow_token_skill_01 … _03, modes.json funnels; fx golden diy-077)",
+  'gdglow|drones': "official: fxgame.js droneIdle draws her skill modes' funnels going out (gdglow_token_skill_01 … _03, modes.json funnels; fx golden diy-077)",
   'gdglow|droneLock': "official: nothing of its own (fxgame.js lockByFx: operators with lock drones): the lock is the drone's hide and first hit, which her 'drone' draws (lockByFx)",
   'gdglow|drone': "official: fxgame.js lockDroneFx draws each locked hit with her funnels' hit prefabs (gdglow_token_hit_L / R_0N; lockByFx)",
   'gdglow|explode': "official: fxgame.js droneBlastFx plays the boom projectile's gdglow_token_exp_<slot> and gdglow_token_explosion_01 on the target",

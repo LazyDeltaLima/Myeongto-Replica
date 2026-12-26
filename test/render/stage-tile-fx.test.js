@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createFxLayer, stageTileFx, TILE_FX, BLOWER_KEY, BLOWER_TURN } from '../../public/js/render/fxgame.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = new URL('../../', import.meta.url);
 const read = (p) => readFileSync(new URL(p, ROOT), 'utf8');
@@ -90,9 +91,9 @@ test('setStageTiles: one per tile on the floor layer, held, laid again after a c
 });
 
 test('render/app.js hands every stage it shows to the layer', () => {
-  const app = read('public/js/render/app.js');
+  const app = familySource('public/js/render/app.js');
   assert.match(app, /import \{ createFxLayer, stageTileFx(, stageCannons)?(, CANNON_KEY)? \} from '\.\/fxgame\.js';/);
-  assert.match(app, /stageRec = st;\n {4}tiles\.setStage\(st\);\n {4}fxGame\.setStageTiles\(stageTileFx\(st\)\);/);
+  assert.match(app, /stageRec = st;\n\s+tiles\.setStage\(st\);\n\s+fxGame\.setStageTiles\(stageTileFx\(st\)\);/);
 });
 
 test('every TILE_FX prefab is in the extracted effect index (the 泥沼 from EN/CN pkgrps/btl_pfb_fx_mapeff_4.ab, 2026-11-12)', (t) => {
@@ -177,6 +178,6 @@ test('tiles.js _drawFlow draws a blower\'s streaks only where the layer says it 
     assert.equal(draw(null), all, 'no layer asked: the streaks');
     f.destroy();
   } finally { fake.restore(); }
-  const app = read('public/js/render/app.js');
+  const app = familySource('public/js/render/app.js');
   assert.match(app, /tiles\.windStandIn = \(r, c\) => fxGame\.deviceTileStandIn\(c, r\);/, 'render/app.js hands the layer\'s answer to the board');
 });

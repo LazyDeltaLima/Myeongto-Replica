@@ -6,17 +6,14 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
-
-const DIR = new URL('../../server/sim/content/kits/ops/', import.meta.url);
+import { kitSources } from '../helpers/sourceFamily.js';
 
 /** file → why its shot from the unit has no `ends` yet (its projectile is not in the shot record: data/*.json `shot.skills`). */
 const NO_RECORD = Object.freeze({});
 
 test('kit projectiles from the operator carry the muzzle → hit point ends (shotPath)', () => {
   const missing = [], seen = [];
-  for (const f of readdirSync(DIR).filter((n) => n.endsWith('.js'))) {
-    const s = readFileSync(new URL(f, DIR), 'utf8');
+  for (const { name: f, text: s } of kitSources()) {
     for (let i = s.indexOf('addProjectile('); i >= 0; i = s.indexOf('addProjectile(', i + 1)) {
       // the call's options up to its first callback: where it leaves, what it flies at, at what speed
       const head = s.slice(i, s.indexOf('on', s.indexOf('{', i) + 1) > 0 ? Math.min(s.length, i + 400) : i + 400);

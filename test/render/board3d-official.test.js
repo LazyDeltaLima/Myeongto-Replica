@@ -223,7 +223,7 @@ describe('extracted official scenes', { skip: !extracted.length && 'no scene ext
     });
   }
 
-  test('WebP copies (when written): colour maps lossy, data maps and RGBM lightmaps lossless, files on disk', () => {
+  test('WebP copies (when written): colour maps lossy, data maps and RGBM lightmaps lossless, files on disk', (t) => {
     const colour = new Set(), data = new Set();
     for (const id of extracted) {
       const doc = JSON.parse(readFileSync(onDisk(manifest.groups[sceneGroup(id)].scene.path), 'utf8'));
@@ -243,7 +243,7 @@ describe('extracted official scenes', { skip: !extracted.length && 'no scene ext
         else if (colour.has(name)) assert.equal(e.webp, 'lossy', `${g}/${name}`);
       }
     }
-    if (!n) return;  // extracted with --no-webp
+    if (!n) { t.skip('extracted with --no-webp'); return; }
     assert.ok(n >= 40);
   });
 

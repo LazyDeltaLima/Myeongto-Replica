@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { familySource } from './helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.fetch = async (url) => {
@@ -92,7 +93,7 @@ describe('detail card (official look): 补位 stand-in and 自选 piece', () => 
     assert.equal(held.chess.name, tap.name);
     // without the player's data it is the bare slot record — what the drag used to show
     assert.notEqual(placingDetail({ uid: 4 }, pieces).chess.charId, WANG);
-    const src = readFileSync(path.join(ROOT, 'public/js/screens/game.js'), 'utf8');
+    const src = familySource('public/js/screens/game.js');
     assert.equal((src.match(/placingDetail\(drag \|\| facing, placeCtx\.pieces, \{ priv, backups: gd\.backups \}\)/g) || []).length, 2);
   });
 
@@ -122,7 +123,7 @@ describe('round-start banner and the boss round\'s player list', () => {
     const player = [...walk(render(RoundStartBanner, { round: 4, gold: 7 }))];
     assert.ok(player.some((v) => hasClass(v, 'is-gold') && textOf(v).includes('获得')));
     assert.ok(!player.some((v) => hasClass(v, 'is-watch')));
-    const src = readFileSync(path.join(ROOT, 'public/js/screens/game.js'), 'utf8');
+    const src = familySource('public/js/screens/game.js');
     assert.match(src, /<\$\{RoundStartBanner\} key=\$\{banner\.key\} round=\$\{pub\?\.round\} gold=\$\{roundGold\} watching=\$\{spectator \|\| !alive\}/);
   });
 

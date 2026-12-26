@@ -7,9 +7,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import { mergeIndex } from '../../public/js/render/fxgame.js';
 import { enemyProjSpeed, enemyShot } from '../../public/js/render/fx/speeds.js';
 import { pointKey, mountSpawn } from '../../public/js/render/fxpoints.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = new URL('../../', import.meta.url);
-const SRC = readFileSync(new URL('public/js/render/fxgame.js', ROOT), 'utf8');
+const SRC = familySource('public/js/render/fxgame.js');
 const REVIEW = new URL('tools/assets/local-enemy-bindings.json', ROOT);
 const MODES = new URL('public/assets/local/fx/enemy-modes.json', ROOT);
 

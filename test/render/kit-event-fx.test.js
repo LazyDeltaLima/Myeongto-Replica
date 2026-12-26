@@ -5,7 +5,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fxSpec } from '../../public/js/render/fx/kinds.js';
@@ -15,11 +15,12 @@ import { createFxLayer, buffProgressOn } from '../../public/js/render/fxgame.js'
 import { activationEffects, KIT_CAST } from '../../public/js/render/fxmap.js';
 // the fixed plays of the client keys the cases assert (they run without the client-only rows)
 import { PLAYS as FIXED } from '../helpers/fxPlays.js';
-import { PICK_EVENTS, UNJUDGED, UNJUDGED_MAX } from './pick-event-list.js';
+import { PICK_EVENTS } from './pick-event-list.js';
 import { fxEvent } from '../helpers/fxEvent.js';
+import { familySource, kitSources } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const GAME = readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8');
+const GAME = familySource('public/js/render/fxgame.js');
 const MODES = JSON.parse(readFileSync(path.join(ROOT, 'tools/assets/local-char-modes.json'), 'utf8'));
 const KITS = path.join(ROOT, 'server/sim/content/kits');
 /** The code names of the operators of the default season's chess (data/chess.json). */
@@ -84,17 +85,10 @@ const VERDICT = {
 /** The kit events per sending kit: [event, bundle] (bundle = the kit's codename; '*' for shared/). */
 function kitEvents() {
   const out = new Map();
-  const walk = (d) => {
-    for (const f of readdirSync(d)) {
-      const p = path.join(d, f);
-      if (statSync(p).isDirectory()) { walk(p); continue; }
-      if (!f.endsWith('.js')) continue;
-      const rel = path.relative(KITS, p);
-      const bundle = rel.startsWith('ops') ? f.replace(/\.js$/, '').replace(/^.*-|^op-/, '') : '*';
-      for (const m of readFileSync(p, 'utf8').matchAll(/\.fx\(\s*'([A-Za-z0-9_]+)'/g)) out.set(`${m[1]}|${bundle}`, [m[1], bundle]);
-    }
-  };
-  walk(KITS);
+  for (const { file, name, text } of kitSources()) {
+    const bundle = file.includes('/kits/ops/') ? name.replace(/\.js$/, '').replace(/^.*-|^op-/, '') : '*';
+    for (const m of text.matchAll(/\.fx\(\s*'([A-Za-z0-9_]+)'/g)) out.set(`${m[1]}|${bundle}`, [m[1], bundle]);
+  }
   return [...out.values()];
 }
 // (2026-10-21) the element bursts' branch (the sim's fx 'burst' with an `element`, damage.js — fxgame.js burstFx) is not a kit
@@ -131,8 +125,6 @@ test('every event a 自选 or 规程-only kit sends with a visual has a plan or 
   }
   assert.deepEqual(missing, [], 'a plan in render/fx/kitofficial.js, or an entry in test/render/pick-event-list.js');
   assert.deepEqual(Object.keys(PICK_EVENTS).filter((k) => !seen.has(k)), [], 'no stale entry');
-  const unjudged = Object.values(PICK_EVENTS).filter((v) => v === UNJUDGED).length;
-  assert.ok(unjudged <= UNJUDGED_MAX, `${unjudged} unjudged, at most ${UNJUDGED_MAX}: a new pair says what draws it`);
 });
 
 test("a 'skill' verdict names a skill whose activation draws something", () => {
@@ -150,13 +142,18 @@ test("a 'skill' verdict names a skill whose activation draws something", () => {
   }
 });
 
-/** The 'kitHit' moment keys the rules answer (`k`; undefined: 灵知's, which reads none). */
 /** 'bundle|prefab' of a rule whose client row names another operator's prefab (extracted into this bundle with --pack): why. */
 const OTHER_OPERATOR_PREFAB = Object.freeze({
   'wang|doroth_bomb_hit': "wang_stone3_t[damage]'s `_extraActions` create 多萝西's hit (skchr_wang_3/SpawnTokenS3/BuildStone)",
 });
-const KIT_HIT_KEYS = [undefined, 'mantra:s1', 'mantra:s2', 'mantra:s1el', 'mantra:s3', 'mantra:s2jump', 'mantra:s3jump', 'robrta:end', 'closur:plane', 'christ:aura', 'brigid:cut', 'pianst:echo', 'pianst:final', 'pianst:finalHit', 'cqbw:grenade', 'heyak:wind', 'haruka:break', 'ironmn_t_2', 'titi:t1', 'titi:spread', 'judge:barrier', 'logos:lock', 'logos:t1shot', 'logos:s1shot', 'shu:mark', 'lmlee:s3push', 'ebnhlz:yiyin', 'ebnhlz:yiyinAoe', 'amiya3:s1', 'meteo:shell', 'makoto:heal', 'mizuki_s_3[damage]', 'morphs:rush', 'rockr:ovf'];
+/**
+ * Every moment key a rule compares its event's `k` with, read from the rules (undefined: 灵知's, which reads none): a rule of a
+ * new key is swept without a list to keep.
+ */
+const RULE_KEYS = [undefined, ...new Set([...readFileSync(path.join(ROOT, 'public/js/render/fx/kitofficial.js'), 'utf8').matchAll(/\bo\.k\)? === '([^']+)'/g)].map((m) => m[1]))];
+
 test('the rules name prefabs the client binds for that operator', () => {
+  assert.ok(RULE_KEYS.length > 80 && RULE_KEYS.includes('mantra:s2el') && RULE_KEYS.includes('makoto:heal'), `the keys were read from the rules: ${RULE_KEYS.length}`);
   // each rule's prefab belongs to its operator's bundle (a typo plays nothing); the names come from the buff templates
   for (const [n, by] of Object.entries(KIT_OFFICIAL)) {
     for (const [b, rule] of Object.entries(by)) {
@@ -176,7 +173,7 @@ test('the rules name prefabs the client binds for that operator', () => {
       if (n === 'aoe' && b === 'etlchi') o.carrier = 2;   // (隐德来希 S2: the other 血镰's carrier)
       // ('hit' rules answer their own moment keys)
       const plans = [{ skill: 0 }, { skill: 1 }, { skill: 2, back: true }].map((c) => ({ ...c, plays: PLAYS }))
-        .flatMap((ctx) => (n === 'hit' ? HIT_KEYS : n === 'kitHit' ? KIT_HIT_KEYS : [undefined]).map((k) => kitOfficialPlan(n, { ...o, k, heal: 1 }, b, ctx))).filter(Boolean);
+        .flatMap((ctx) => (n === 'hit' ? [...RULE_KEYS, ...HIT_KEYS] : n === 'kitHit' ? RULE_KEYS : [undefined]).map((k) => kitOfficialPlan(n, { ...o, k, heal: 1 }, b, ctx))).filter(Boolean);
       assert.ok(plans.length, `${n} (${b}) plans nothing`);
       for (const plan of plans) {
         for (const p of plan.play) {
@@ -218,7 +215,7 @@ test('涤火杰西卡 S3\'s shell: the bomb\'s cast and flight as it fires, its 
   assert.deepEqual(stop.play.map((p) => [p.n, p.on]), [['jesca2_skill_03_hit_02', 'point']]);
   assert.equal(kitOfficialPlan('bombardShell', { id: 1 }, 'lemuen', ctx), null, '蕾缪安\'s shell stays hers');
   assert.ok(KIT_CAST.has('jesca2_skill_03_start_02'));
-  const fxgame = readFileSync(new URL('../../public/js/render/fxgame.js', import.meta.url), 'utf8');
+  const fxgame = familySource('public/js/render/fxgame.js');
   assert.ok(fxgame.includes("const kit = role === 'cast' ? KIT_CAST : role === 'hit' ? KIT_HIT : null;"), 'a swing skips it (fxgame.js boundFor)');
   assert.ok(fxgame.includes('owner: p.tag ? opId : null') && fxgame.includes('...(p.tag ? { tag: p.tag } : {})'), 'a tagged flight can be stopped');
 });
@@ -325,12 +322,12 @@ test('kitOfficialPlan: the moments and lifetimes of the templates', () => {
   assert.deepEqual(stage('lumen', { n: -1 }), ['charge off']);
   // (the name rules no longer loop them through the instant cast: fxgame.js KIT_OWNED)
   for (const [b, pre] of [['gnosis', ['gnosis_skill_02_buff_01', 'gnosis_skill_02_buff_02', 'gnosis_skill_02_range_01', 'gnosis_skill_02_range_02']], ['lumen', ['lumen_skill_02_buff', 'lumen_skill_02_buff_02']]]) {
-    assert.match(readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8'), new RegExp(pre.map((n) => `'${n}'`).join(',\\s*')), b);
+    assert.match(familySource('public/js/render/fxgame.js'), new RegExp(pre.map((n) => `'${n}'`).join(',\\s*')), b);
   }
   // 寒芒克洛丝 S2: the warmed buffs come with 'quadShot' only — neither its mode's attach list nor the `_buff` name rule starts
   // them with the skill (2026-10-23: buff_01 / _02 from the start, then all three again over them)
   const kroos = ['kroos2_skill_02_buff_01', 'kroos2_skill_02_buff_02', 'kroos2_skill_02_buff_03'];
-  assert.match(readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8'), new RegExp(kroos.map((n) => `'${n}'`).join(',\\s*')));
+  assert.match(familySource('public/js/render/fxgame.js'), new RegExp(kroos.map((n) => `'${n}'`).join(',\\s*')));
   const kb = { modes: ['Default', 'S1', 'S2'], skillMode: [1, 2], attach: [[], [], [kroos[0]]], skills: [{}, {}] };
   assert.deepEqual(activationEffects(kb, kroos, 1).loops, kroos.slice(0, 2), 'without the kit-owned set: the name rule loops two');
   assert.deepEqual(activationEffects(kb, kroos, 1, new Set(kroos)).loops, []);

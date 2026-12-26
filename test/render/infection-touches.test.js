@@ -10,12 +10,9 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { createInfectionTouches } from '../../public/js/render/infectionMark.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 test('a unit that touched the tile keeps the mark for the rest of that battle', () => {
   const t = createInfectionTouches();
@@ -37,8 +34,8 @@ test('the next battle view starts over: its unit with the same id is not marked'
 });
 
 test('app.js keys the touches by the battle view (battleMeta, a new object per enterBattle)', () => {
-  const app = readFileSync(path.join(ROOT, 'public/js/render/app.js'), 'utf8');
+  const app = familySource('public/js/render/app.js');
   assert.match(app, /if \(battleMeta\?\.prep \? onTile\(v\) : infTouched\.see\(battleMeta, key, onTile\(v\)\)\) mark\(v\);/,
     'a scouted board (a spectator\'s prep) marks only the pieces on the tile now');
-  assert.match(app, /\n {4}battleMeta = \{ fieldId:/);
+  assert.match(app, /\n\s+battleMeta = \{ fieldId:/);
 });

@@ -19,6 +19,7 @@ import {
 import { pairPlayers } from '../../server/match/finalAssault.js';
 import { PHASE, GEO } from '../../shared/constants.js';
 import { setLang, setMessages } from '../../shared/i18n.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const load = (f) => JSON.parse(readFileSync(path.join(ROOT, 'data', f), 'utf8'));
@@ -105,7 +106,7 @@ describe('phases', () => {
       assert.equal(phaseBanner(PHASE.PREP, pub, v), null, 'no 休整期 band (maintainer decision 2026-10-08: the official game has none)');
     }
     // the match screen hands the banner its viewer (screens/game.js `alive` folds a spectator seat in)
-    const src = readFileSync(path.join(ROOT, 'public/js/screens/game.js'), 'utf8');
+    const src = familySource('public/js/screens/game.js');
     assert.match(src, /phaseBanner\(phase, pub, \{ alive, spectator \}\)/);
   });
   // maintainer decision 2026-10-08 (ours only): the own battle's end is announced once per round — when its result
@@ -156,7 +157,7 @@ describe('phases', () => {
     assert.equal(settleBattleEnd(null, null, null, done), done);
   });
   test('the match screen announces the own battle\'s end once per round, and no upstream SETTLE box beside it', () => {
-    const src = readFileSync(path.join(ROOT, 'public/js/screens/game.js'), 'utf8');
+    const src = familySource('public/js/screens/game.js');
     assert.equal((src.match(/const announceBattleEnd = /g) || []).length, 1);
     assert.equal((src.match(/announceBattleEnd\(/g) || []).length, 2, 'called from the own result and from SETTLE only');
     assert.match(src, /if \(over && holdsBattleEnd\(over, st\.match\?\.public, pid\)\) heldEndRef\.current = \{ round, over \};\n\s+else if \(over\) announceBattleEnd\(over, round\);/);
@@ -799,7 +800,7 @@ describe('keyboard & settings', () => {
   });
   test('对局通知: the in-match refusals go through the switch (ui/matchToast.js)', () => {
     const read = (f) => readFileSync(path.join(ROOT, f), 'utf8');
-    const game = read('public/js/screens/game.js').split('\n').filter((l) => !l.trim().startsWith('//'));
+    const game = familySource('public/js/screens/game.js').split('\n').filter((l) => !l.trim().startsWith('//'));
     const plain = game.filter((l) => /(?<![\w.])toast\(/.test(l));
     assert.deepEqual(plain.map((l) => /渲染器暂时未能加载/.test(l)), [true], 'only the renderer fallback notice bypasses it');
     assert.ok(game.filter((l) => /matchToast\(/.test(l)).length >= 8, 'the refusal reasons');

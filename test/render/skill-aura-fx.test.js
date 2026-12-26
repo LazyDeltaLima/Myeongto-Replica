@@ -10,10 +10,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { activationEffects, deployEffect, skillHeld } from '../../public/js/render/fxmap.js';
 import { keyPlays } from '../helpers/fxBindings.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const MODES = JSON.parse(readFileSync(path.join(ROOT, 'tools/assets/local-char-modes.json'), 'utf8'));
-const GAME = readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8');
+const GAME = familySource('public/js/render/fxgame.js');
 const EXTRACT = readFileSync(path.join(ROOT, 'tools/local-extract/char_modes.py'), 'utf8');
 
 test('a skill\'s aura `_effects` loop on the caster for the skill (skills[i].buff)', () => {

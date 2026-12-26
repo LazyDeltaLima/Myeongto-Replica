@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { installFakePixi } from './fakepixi.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const SRC = readFileSync(path.join(ROOT, 'public/js/render/units.js'), 'utf8');
@@ -38,7 +39,7 @@ test('MODEL_SHIFT moves the hidden 管\'s body and shadow, not its unit', async 
 });
 
 test('fxgame places effects, shots and line ends of a shifted model at its drawn column (mx)', () => {
-  const FX = readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8');
+  const FX = familySource('public/js/render/fxgame.js');
   assert.match(FX, /const mx = \(v\) => Number\(v\.x\) \+ \(Number\(v\.modelDX\) \|\| 0\);/);
   // its column through ex (the entity's place: mx, or its tile while the model glides — aglna2-s2-glide.test.js)
   assert.match(FX, /const ex = \(v\) => \(v\.glideS \? Number\(v\.glideS\.lx\) \+ \(Number\(v\.modelDX\) \|\| 0\) : mx\(v\)\);/);

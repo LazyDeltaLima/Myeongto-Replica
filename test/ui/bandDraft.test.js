@@ -393,9 +393,8 @@ describe('draft art: the official sprites per part', () => {
 
 test('规程 draft sections: every bandType has a header, each type is one run in sortId order (one header each); 盟约 has none', async () => {
   const { BAND_SECTIONS } = await import('../../public/js/screens/bandDraft.js');
-  const { readFileSync, existsSync } = await import('node:fs');
+  const { readFileSync } = await import('node:fs');
   const file = new URL('../../data/seasons/act3autochess/bands.json', import.meta.url);
-  if (!existsSync(file)) return;
   const bands = Object.values(JSON.parse(readFileSync(file, 'utf8')));
   for (const s of ['MULTI', 'SINGLE']) {
     const shown = allowedBands(bands, s);

@@ -14,6 +14,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
@@ -136,7 +137,7 @@ describe('9: the prep camera keeps the bench clear of the shop bar on phones in 
     assert.match(shop, /\.lvcard \{\n {2}position: relative; width: 1\.24rem; height: var\(--sb-card\);/);
     assert.match(shop, /\.scard \{\n {2}--tc: var\(--tier-1\);\n {2}position: relative; width: 1\.56rem; height: var\(--sb-card\);/);
     // on every match screen, whatever the bar does: before the HUD's parts, with the bar's own classes
-    assert.match(read('public/js/screens/game.js'), /<div class="gm__hud" ref=\$\{hudElRef\}><\$\{ShopTop\} theme=\$\{themePack\} \/>\$\{hudParts < 1/);
+    assert.match(familySource('public/js/screens/game.js'), /<div class="gm__hud" ref=\$\{hudElRef\}><\$\{ShopTop\} theme=\$\{themePack\} \/>\$\{hudParts < 1/);
     assert.match(read('public/js/ui/shopBar.js'), /class=\$\{cx\('shopbar-top', shopArt\(theme\)\.cls\)\}/);
     // the bar stays on the viewport's bottom edge on a notched phone (DESIGN §18.1): no bottom inset to add
     assert.match(read('public/css/devices.css'), /\.gm__hud > :is\(\.shopbar, \.shopbar-top\) \{ bottom: calc\(var\(--sb-bottom\) - var\(--sa-b\)\); \}/);
@@ -157,9 +158,9 @@ describe('9: the prep camera keeps the bench clear of the shop bar on phones in 
   });
 
   test('wiring: the game hands hudBands to the view, the view to the prep cameras', () => {
-    assert.match(read('public/js/render/app.js'), /benchTop: tileTop\('bench', stageRec\),/);
+    assert.match(familySource('public/js/render/app.js'), /benchTop: tileTop\('bench', stageRec\),/);
     assert.match(read('public/js/ui/fieldHost.js'), /padding: hudPadding, hud: hudBands \}/);
-    const app = read('public/js/render/app.js');
+    const app = familySource('public/js/render/app.js');
     // (the folded shop's band since public issue #5: test/ui/issue5-fold-camera.test.js)
     assert.match(app, /hud: hudBands\(vk, sz, \{ shop: o\.shop !== false && !o\.at \}\),/);
     assert.match(app, /presetCamera\('prep', \{ width: s0\.width, height: s0\.height, padding: defaultPadding\('prep', s0\) \}, \{ hud: hudBands\('prep', s0\) \}\)/);

@@ -69,11 +69,10 @@ describe('user playtest #6 follow-up: a merge\'s elite takes the deployed copy\'
         const card = document.querySelector('.shopbar__cards .scard:not(.scard--item).is-armed');
         const hl = globalThis.__SP_VIEW__?.raw?.debug?.tiles?.highlights?.get('mergeTile');
         const hint = document.querySelector('.dpanel .dhint--merge');
-        return { merge: !!card?.classList.contains('is-merge'), chip: !!card?.querySelector('.scard__mergetag, .scard__pips'), tiles: hl ? hl.tiles : null,
+        return { merge: !!card?.classList.contains('is-merge'), tiles: hl ? hl.tiles : null,
           hint: hint ? hint.textContent.trim() : null, hintVisible: !!(hint && hint.getBoundingClientRect().height > 0) };
       });
       assert.ok(armed.merge, 'the armed card is a merge (可晋升)');
-      assert.ok(!armed.chip, 'no merge chip on the card (the official card has none)');
       // touch never shows a title: the detail card the first tap opened carries the same line (QA 6b)
       assert.equal(armed.hint, '可晋升：精锐干员将出现在作战区原位置');
       assert.ok(armed.hintVisible, 'the line is laid out in the detail card');

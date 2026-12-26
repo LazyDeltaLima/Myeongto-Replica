@@ -4,7 +4,7 @@
 
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -15,12 +15,12 @@ import { makeBattle, enemyRec } from './helpers/battleHarness.js';
 import { KIT_HIT_BANKS } from '../tools/assets/kit-sfx.mjs';
 import { COND_GROUPS } from './audio-cond-group-list.js';
 import { fxEvent } from './helpers/fxEvent.js';
+import { kitSources } from './helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MANIFEST = path.join(ROOT, 'data', 'assets.json');
 const NO_DATA = !existsSync(MANIFEST) && 'no data/assets.json';
 const file = (u) => String(u).split('/').pop().replace(/\.\w+$/, '');
-const KITS = path.join(ROOT, 'server', 'sim', 'content', 'kits', 'ops');
 const SLOT5 = 'chess_char_5_diy1_a';
 const dummy = (key, o = {}) => enemyRec({ key, hp: 1e9, speed: 0, mass: 0, def: 0, res: 0, ...o });
 const manifest = () => JSON.parse(readFileSync(MANIFEST, 'utf8'));
@@ -39,7 +39,7 @@ describe('attack groups with a condition per child', () => {
   test('every group is read and listed, its plain child is what the manifest plays, its others say how they sound', { skip: NO_DATA }, () => {
     const audio = JSON.parse(readFileSync(path.join(ROOT, 'tools', 'assets', 'local-char-audio.json'), 'utf8'));
     const units = manifest().audio.sfx.units;
-    const kitSrc = readdirSync(KITS).map((f) => readFileSync(path.join(KITS, f), 'utf8')).join('\n');
+    const kitSrc = kitSources().map((k) => k.text).join('\n');
     const audioSrc = readFileSync(path.join(ROOT, 'public', 'js', 'audio.js'), 'utf8');
     const seen = new Set();
     for (const [id, e] of Object.entries(audio)) {

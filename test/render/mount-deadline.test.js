@@ -4,8 +4,8 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { capWait, DEADLINE_MARGIN_MS } from '../../public/js/render/app/host.js';
+import { familySource, blockOf } from '../helpers/sourceFamily.js';
 
 test('a wait keeps its own cap without a deadline or with time to spare', () => {
   assert.equal(capWait(6000, undefined, 0), 6000);
@@ -28,13 +28,13 @@ test('the waits of a slow mount all fit in a 12 s race', () => {
 });
 
 test('createFieldView passes every optional wait through the deadline', () => {
-  const src = readFileSync(new URL('../../public/js/render/app.js', import.meta.url), 'utf8');
+  const src = familySource('public/js/render/app.js');
   const body = src.slice(src.indexOf('export async function createFieldView'));
   // the timed optional waits (waitStep: manifests, fonts, art, skins, 3d) and any direct withTimeout but the uncapped Pixi load
   const steps = [...body.matchAll(/waitStep\('(\w+)',[^;]*?,\s*([^,;]+)\);/g)].map((m) => [m[1], m[2].trim()]);
   assert.deepEqual(steps.map(([n]) => n), ['manifests', 'fonts', 'art', 'skins', '3d']);
   for (const [n, w] of steps) assert.match(w, /^waitCap\(\d+\)\)?$/, `uncapped wait: ${n}`);
-  const direct = [...body.matchAll(/withTimeout\([^;]*?,\s*([^,;]+),\s*signal\)/g)].map((m) => m[1].trim());
+  const direct = [...body.matchAll(/(?<!function )withTimeout\([^;]*?,\s*([^,;]+),\s*signal\)/g)].map((m) => m[1].trim());
   assert.deepEqual(direct, ['null'], 'besides waitStep, only the Pixi load (uncapped: the engine needs it) calls withTimeout');
   assert.match(body, /const waitStep = async \(name, p, ms\) => \{[^}]*\{ came = true; \}[^]*?\), ms, signal\);/);
 });
@@ -42,8 +42,8 @@ test('createFieldView passes every optional wait through the deadline', () => {
 test('view.destroy() lets go of everything a failed setup lets go of (docs/rules/render.md 「필드 뷰의 정리 목록」)', () => {
   // createFieldView lists what it holds twice: `setupCleanup` (setup threw) and destroy() (the finished view). What only
   // the first names stays alive with every ended field: a data store subscription kept each field view of the page.
-  const src = readFileSync(new URL('../../public/js/render/app.js', import.meta.url), 'utf8');
-  const destroy = /\n {4}destroy\(\) \{\n([\s\S]*?)\n {4}\},\n/.exec(src)?.[1] ?? '';
+  const src = familySource('public/js/render/app.js');
+  const destroy = blockOf(src, 'destroy() {');
   const pushed = [...src.matchAll(/setupCleanup\.push\((.*)\);/g)].map((m) => m[1]);
   /** the name destroy() uses for the same thing */
   const ALIAS = { disable3d: 'board3d' };

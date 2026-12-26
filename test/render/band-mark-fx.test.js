@@ -15,6 +15,7 @@ import { unitInfo } from '../../server/sim/snapshot.js';
 import { renderInfo, deviceAsEnemy } from '../../public/js/render/app/info.js';
 import { BAND_MARK_FX, BAND_TILE_FX, BAND_FX_BUNDLE, bandMarksOf, bandMarkFxByUid, bandTileFx, syncBandMarks, bandMarkKey } from '../../public/js/render/fxband.js';
 import { createFxLayer } from '../../public/js/render/fxgame.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const OK = { ok: true };
 const quiet = { error() {}, warn() {}, info() {}, log() {} };
@@ -142,7 +143,7 @@ test('setBandTiles: one floor per prefab and tile, on the floor layer, pinned; a
 });
 
 test('the prep view wires them: setPrep reads the marks and the chests, the frame syncs them in the prep, a device of an enemy record is no DeviceView', () => {
-  const src = read('public/js/render/app.js');
+  const src = familySource('public/js/render/app.js');
   assert.match(src, /const marks = bandMarksOf\(src\);/);
   assert.match(src, /syncChests\(Array\.isArray\(src\.bandSkill\?\.chests\) \? src\.bandSkill\.chests : \[\]\);/);
   assert.match(src, /if \(mode === 'prep' && \(bandMarkUids\.size \|\| bandSync \|\| bandTilesWait\)\)/);

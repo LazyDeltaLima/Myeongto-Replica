@@ -13,6 +13,7 @@ import { installFakePixi, fakeViewCtx } from './fakepixi.js';
 import { presetCamera } from '../../public/js/render/projection.js';
 import { UF_LIFTOFF } from '../../shared/local.js';
 import { UF } from '../../shared/constants.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const assets = JSON.parse(readFileSync(path.join(ROOT, 'data/assets.json'), 'utf8'));
@@ -157,7 +158,7 @@ test('fly_range_01 stays on her tile, turned to the sweep; the trail follows the
 });
 
 test('the dash spawns fly_range_01 at her tile, turned to the sweep, and the trail on the gliding model', () => {
-  const SRC = readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8');
+  const SRC = familySource('public/js/render/fxgame.js');
   const dash = SRC.slice(SRC.indexOf("case 'dash': {"), SRC.indexOf("case 'dash': {") + 1600);
   assert.match(dash, /const at = \{ x: x \+ \(Number\(src\?\.modelDX\) \|\| 0\), y, z: Number\(src\?\.z\) \|\| 0 \};/);
   assert.match(dash, /spawn\(b\.bundle, range, at, \{ owner: o\.id, buff: true, until: clockS \+ fly \}, \{ dir: \{ x: dx, y: dy \} \}\)/);
@@ -165,11 +166,11 @@ test('the dash spawns fly_range_01 at her tile, turned to the sweep, and the tra
 });
 
 test('an effect on her without a FollowMountPoint (aglna2_skill_02_buff_01 at her feet) stays on her tile while the model glides', () => {
-  const SRC = readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8');
+  const SRC = familySource('public/js/render/fxgame.js');
   const start = SRC.indexOf('const ex = (v) =>');
   assert.ok(start > 0);
   // the entity's place: the glide's sampled tile while the model is away, else the model's column
-  const body = SRC.slice(start, SRC.indexOf('\n', SRC.indexOf('const ey = (v) =>')));
+  const body = SRC.slice(start, SRC.indexOf('\n', SRC.indexOf('const ey = (v) =>'))).replace(/^\s*export /gm, '');
   const mx = (v) => Number(v.x) + (Number(v.modelDX) || 0);
   const { ex, ey } = new Function('mx', `${body}; return { ex, ey };`)(mx);
   const v = { x: 5.5, y: 9, modelDX: 0, glideS: { lx: 3, ly: 9 } };
@@ -183,6 +184,6 @@ test('an effect on her without a FollowMountPoint (aglna2_skill_02_buff_01 at he
   assert.equal((lifted.match(/get x\(\) \{ return ex\(v\)( \+ fdx\(\))?; \}, get y\(\) \{ return ey\(v\)( \+ fdy\(\))?; \}/g) || []).length, 2);
   // the body / head one drawn straight above it (2026-10-25: fx/camera.js liftX — lift-drift.test.js), on the model's plane
   // through the same tile (2026-10-31: onModel)
-  assert.match(lifted, /bp\.x = liftX\(camRef, ex\(v\), ey\(v\), \(v\.z \|\| 0\) \+ \(v\.hover \|\| 0\), z\(\)\); bp\.y = ey\(v\); bp\.z = z\(\);\n      return onModel\(v, bp, ey\(v\)\);/);
+  assert.match(lifted, /bp\.x = liftX\(camRef, ex\(v\), ey\(v\), \(v\.z \|\| 0\) \+ \(v\.hover \|\| 0\), z\(\)\); bp\.y = ey\(v\); bp\.z = z\(\);\n\s+return onModel\(v, bp, ey\(v\)\);/);
   assert.doesNotMatch(lifted.slice(lifted.indexOf('const frac = SPAWN_FRAC')), /return mx\(v\)/);
 });

@@ -9,9 +9,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const APP = readFileSync(path.join(ROOT, 'public/js/render/app.js'), 'utf8');
+const APP = familySource('public/js/render/app.js');
 const KIT = readFileSync(path.join(ROOT, 'server/sim/content/kits/ops/op-wang.js'), 'utf8');
 
 test('the sim marks a 跟子 birth (summon fx `follower`, `src` her — the throw\'s start effect)', () => {

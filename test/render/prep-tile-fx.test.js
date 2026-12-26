@@ -10,8 +10,8 @@ import { createDragController } from '../../public/js/render/drag.js';
 import { IDENTITY, bossPrepField } from '../../public/js/render/prepfield.js';
 import { PREP_FX, PREP_FX_BUNDLE, placeHintTile, deckFrameOn, deckFrameCol, tempWarnTiles } from '../../public/js/render/fxprep.js';
 import { createFxLayer } from '../../public/js/render/fxgame.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
-const read = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
 
 test('the place hint follows the drag: a legal tile, its own bench slot; not an illegal tile, a temp slot or outside', () => {
   const seen = [];
@@ -88,7 +88,7 @@ test('the four prefabs are extracted', { skip: !existsSync(INDEX) && 'effects no
 });
 
 test('the prep view wires them: drag start / move / drop / end, the state\'s overflow and new bench pieces', () => {
-  const src = read('public/js/render/app.js');
+  const src = familySource('public/js/render/app.js');
   assert.match(src, /warnTiles = tempWarnTiles\(list, src\.bag\);/);
   assert.match(src, /deck: deckFrameOn\(prepPieces, p\.uid\)/);
   assert.match(src, /const hint = placeHintTile\(p, dragState\.from\);/);

@@ -22,6 +22,7 @@ import * as specMod from '../../server/sim/spec.js';
 import { DataSource } from '../../server/sim/simdata.js';
 import { validateC2S, fxForm } from '../../shared/protocol.js';
 import { DATA } from './harness.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const DS = new DataSource(DATA, null);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -233,7 +234,7 @@ test('a hidden-tab backlog still beyond HELD_MAX after compaction: the first fra
 });
 
 test('screens/game.js buffers the form fx with the state-bearing events it replays when a field is entered late', () => {
-  const src = readFileSync(path.join(ROOT, 'public/js/screens/game.js'), 'utf8');
+  const src = familySource('public/js/screens/game.js');
   const early = readFileSync(path.join(ROOT, 'public/js/screens/game/early.js'), 'utf8');
   // (+ 望's 'wangLink', maintainer re-report 2026-10-08: test/render/wang-stone-fx.test.js)
   // (2026-10-22: through shared/protocol.js stateFx, which runner.js keepsState and render/interp.js share)

@@ -12,9 +12,10 @@ import { stoneBlastFx, inStoneBlast, linkRun } from '../../public/js/render/fxga
 import { keepEarly } from '../../public/js/screens/game/early.js';
 import { keepsState } from '../../public/js/battle/runner.js';
 import { isCosmeticEvent } from '../../public/js/render/interp.js';
+import { familySource, blockOf } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const SRC = readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8');
+const SRC = familySource('public/js/render/fxgame.js');
 const FX = path.join(ROOT, 'public/assets/local/fx');
 const prefab = (bundle, name) => JSON.parse(readFileSync(path.join(FX, bundle, `${name}.json`), 'utf8'));
 const haveFx = existsSync(path.join(FX, 'wang_token', 'token_wang_01_buff.json')) && existsSync(path.join(FX, 'wang', 'wang_passive_01_buff_02.json'));
@@ -109,16 +110,17 @@ test('a 跟子\'s throw start effect plays on its tile, not on 望, and ends as 
   assert.match(SRC, /spawn\(FOLLOWER_FX, 'wang_passive_01_start', at, /);
   assert.match(SRC, /l\.until = Math\.max\(clockS, t0 \+ THROW_S\);/);
   assert.doesNotMatch(SRC, /views\.get\(o\.src\) : null;\n[^\n]*wang_passive_01_start/);
-  if (existsSync(path.join(FX, 'wang', 'wang_passive_01_start.json'))) {
-    const start = prefab('wang', 'wang_passive_01_start'), rest = prefab('wang', 'wang_passive_01_buff');
-    assert.ok(start.finish > 0);
-    // the stones are built-in Quads: the falling `qizi` turns off by 0.2333 s (< THROW_S), the resting `qizi (1)` stays
-    const qi = start.nodes.findIndex((n) => n.name === 'qizi');
-    assert.ok(qi >= 0 && start.nodes[qi].mesh, 'falling stone mesh');
-    const off = start.clips[0].tracks.find((t) => t.node === qi && t.prop.startsWith('attr:'));
-    assert.ok(off && off.curves[0].at(-1)[0] <= 0.25 && off.curves[0].at(-1)[4] === 0, 'hidden as it lands');
-    assert.ok(rest.nodes.find((n) => n.name === 'qizi (1)')?.mesh, 'resting stone mesh');
-  }
+});
+
+test('the extracted throw start effect: its falling stone is hidden as it lands, the resting one stays', { skip: !existsSync(path.join(FX, 'wang', 'wang_passive_01_start.json')) && 'no extracted fx' }, () => {
+  const start = prefab('wang', 'wang_passive_01_start'), rest = prefab('wang', 'wang_passive_01_buff');
+  assert.ok(start.finish > 0);
+  // the stones are built-in Quads: the falling `qizi` turns off by 0.2333 s (< THROW_S), the resting `qizi (1)` stays
+  const qi = start.nodes.findIndex((n) => n.name === 'qizi');
+  assert.ok(qi >= 0 && start.nodes[qi].mesh, 'falling stone mesh');
+  const off = start.clips[0].tracks.find((t) => t.node === qi && t.prop.startsWith('attr:'));
+  assert.ok(off && off.curves[0].at(-1)[0] <= 0.25 && off.curves[0].at(-1)[4] === 0, 'hidden as it lands');
+  assert.ok(rest.nodes.find((n) => n.name === 'qizi (1)')?.mesh, 'resting stone mesh');
 });
 
 test('the ball effects sit on the drawn ball anywhere on screen (maintainer report 2026-10-16: slid off toward the edges)', async () => {
@@ -152,14 +154,14 @@ test('the ball effects sit on the drawn ball anywhere on screen (maintainer repo
 test('a stone gets no procedural skill burst (its passive \'skill\' on precedes the return \'deploy\')', () => {
   // the sim's order for a used stone coming back (same id, ~2 s after its 'die' in S3): ['skill', id, 1] → ['deploy', id];
   // the dying view (fade ≤ 2.15 s) was still there and render/app.js drew fx.skill's gold pillar + hex on it
-  assert.match(SRC, /ownsSkill\(v\) \{[\s\S]*?if \(isStone\(v\)\) return stonesOn\(\);[\s\S]*?\n    \},/);
-  const APP = readFileSync(path.join(ROOT, 'public/js/render/app.js'), 'utf8');
+  assert.match(blockOf(SRC, 'ownsSkill(v) {'), /if \(isStone\(v\)\) return stonesOn\(\);/);
+  const APP = familySource('public/js/render/app.js');
   assert.match(APP, /fx\.skill\(v, !!e\[2\], \{ burst: !fxGame\.ownsSkill\(v\) \}\)/);
 });
 
 test('any redeployed unit: a skill start on its still-dying view waits for its \'deploy\' (no gold pillar on the falling one)', () => {
   // the same order holds for every unit with a passive on deployment (not only 望's stones, which have official effects)
-  const APP = readFileSync(path.join(ROOT, 'public/js/render/app.js'), 'utf8');
+  const APP = familySource('public/js/render/app.js');
   const skill = APP.slice(APP.indexOf("case 'skill': {"), APP.indexOf("case 'die': {"));
   assert.match(skill, /if \(v\.alive === false\) \{ v\._skillAtDeploy = e\[2\] \? e : null; if \(e\[2\]\) break; \}\n\s+skillEvent\(v, e\);/);
   const deploy = APP.slice(APP.indexOf("case 'deploy': {"), APP.indexOf("case 'swing': {"));

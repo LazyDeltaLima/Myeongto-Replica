@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
@@ -14,7 +15,7 @@ const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
 const { battleHud, sameCapsule } = await import('../../public/js/ui/hud.js');
 
 test('the match screen hands the HUD frames to battleHud and reads them back only while a detail card is open', () => {
-  const src = read('public/js/screens/game.js');
+  const src = familySource('public/js/screens/game.js');
   assert.doesNotMatch(src, /setHud\(/, 'no HUD numbers in the match screen state');
   assert.match(src, /battleHud\.set\(\{ hud: hudRef\.current \}\)/);
   assert.match(src, /const hud = useStore\(\(s\) => \(detail \? s\.hud : null\), Object\.is, battleHud\)/);

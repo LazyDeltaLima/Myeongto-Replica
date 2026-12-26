@@ -23,6 +23,7 @@ import { focusUniforms } from '../../public/js/render/board3d/materials.js';
 import { Battle } from '../../server/sim/Battle.js';
 import { DataSource } from '../../server/sim/simdata.js';
 import { DATA } from '../match/harness.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (rel) => JSON.parse(readFileSync(path.join(ROOT, rel), 'utf8'));
@@ -159,7 +160,7 @@ test('Battle.fieldMeta carries the wide field\'s halves (the browser draws the s
   assert.equal(make(4).fieldMeta().wide, 4);
   assert.deepEqual(make(4).fieldMeta().rect, wideRect(4));
   assert.equal('wide' in make(0).fieldMeta(), false);
-  const app = readFileSync(path.join(ROOT, 'public/js/render/app.js'), 'utf8');
+  const app = familySource('public/js/render/app.js');
   assert.match(app, /wide: meta\.kind === 'unite' \? wideHalves\(meta\.wide\) : 0/);
   assert.match(app, /widenStageData\(st, halves\)/);
 });

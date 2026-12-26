@@ -8,20 +8,16 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { familySource, blockOf as body } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const SRC = readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8');
+const SRC = familySource('public/js/render/fxgame.js');
 const EXTRACT = readFileSync(path.join(ROOT, 'tools/local-extract/fx_extract.py'), 'utf8');
 const FX = path.join(ROOT, 'public/assets/local/fx');
 const START = path.join(FX, 'texas/common_charge_cost_start_01.json');
 const COPY = path.join(FX, 'texas/common_charge_cost_01.json');
 const extracted = existsSync(START) && existsSync(COPY);
 
-const body = (src, head) => {
-  const at = src.indexOf(head);
-  assert.ok(at >= 0, head);
-  return src.slice(at, src.indexOf('\n  }\n', at) + 4);
-};
 
 test('fx_extract.py reads RandomEmitter into the node `emit` and FlyToPredefinedLocation into the root `fly`', () => {
   assert.match(EXTRACT, /RANDOM_EMITTER_SCRIPT = -1593825680945881793/);

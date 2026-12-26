@@ -12,10 +12,11 @@ import { fileURLToPath } from 'node:url';
 import { defaultModeEffects } from '../../public/js/render/fxmap.js';
 import { createFxLayer } from '../../public/js/render/fxgame.js';
 import { kitOfficialPlan } from '../../public/js/render/fx/kitofficial.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const MODES = JSON.parse(readFileSync(path.join(ROOT, 'tools/assets/local-char-modes.json'), 'utf8'));
-const SRC = readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8');
+const SRC = familySource('public/js/render/fxgame.js');
 const at = (id, mode) => MODES[id].attach[MODES[id].modes.indexOf(mode)];
 
 test('extracted: the Default mode attach of every operator that has one', () => {

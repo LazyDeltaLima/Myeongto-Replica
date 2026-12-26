@@ -84,11 +84,14 @@ describe('宴 S2 落地斩·破门 is not drawn as S1 分神 (tools/assets/anim-
       assert.equal(an.skill.index, 1);
       assert.equal(an.skill.via, 'attack', `${dir}: the primary (default S2) clip too`);
     }
-    // where the client's clip keys are extracted, the pipeline makes the same entry from them (tools/assets/spine.mjs →
-    // overlayKeyRoles → applyAnimOverrides: her S2 mode attacks with the plain key); elsewhere the committed roles stand
-    const keysFile = new URL('../.cache/anim-keys.json', import.meta.url);
-    if (!existsSync(keysFile)) return;
-    const keys = JSON.parse(readFileSync(keysFile, 'utf8')).ops.char_337_utage;
+  });
+
+  // where the client's clip keys are extracted, the pipeline makes the same entry from them (tools/assets/spine.mjs →
+  // overlayKeyRoles → applyAnimOverrides: her S2 mode attacks with the plain key); elsewhere the committed roles stand
+  const KEYS_FILE = new URL('../.cache/anim-keys.json', import.meta.url);
+  test('her clip roles are what the pipeline makes from the client\'s clip keys', { skip: !existsSync(KEYS_FILE) && 'no .cache/anim-keys.json' }, () => {
+    const op = ASSETS.chars.char_337_utage;
+    const keys = JSON.parse(readFileSync(KEYS_FILE, 'utf8')).ops.char_337_utage;
     const names = Object.keys(op.spine.front.animations);
     const roles = resolveRoles(names, { skillIndices: [1, 0], durations: op.spine.front.animations });
     overlayKeyRoles(roles, keyRoles(keys, op.spine.front.animations), 'char_337_utage');

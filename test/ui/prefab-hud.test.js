@@ -17,6 +17,7 @@ import { sanitizeSettings, DEFAULT_SETTINGS } from '../../public/js/ui/gameLogic
 import { pauseAvailable } from '../../public/js/ui/matchStatus.js';
 import { PauseButton } from '../../public/js/ui/hud.js';
 import { PHASE } from '../../shared/constants.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const R = (size, pos = [0, 0], extra = {}) => ({ anchors: { min: [0.5, 0.5], max: [0.5, 0.5] }, pivot: [0.5, 0.5], sizeDelta: size, anchoredPosition: pos, ...extra });
 /** child box by name, depth-first */
@@ -882,7 +883,7 @@ describe('乌萨斯齐心团 extract (local; skipped without it)', { skip: !exis
     const src = readFileSync(new URL('../../public/js/ui/bondStrip.js', import.meta.url), 'utf8');
     assert.match(src, /bondBoardOf\(th, count, active, theme\)/, 'BondPopup passes its theme to bondBoardOf (docs/rules/ui.md 「우르수스 단결단 테마 HUD」)');
     assert.match(src, /theme && 'bpop--pf'/, 'the themed dialog wears bpop--pf, the class css/prefab-theme.css hangs its disc rules on');
-    const game = readFileSync(new URL('../../public/js/screens/game.js', import.meta.url), 'utf8');
+    const game = familySource('public/js/screens/game.js');
     assert.match(game, /theme=\$\{bondPop\.self \? bondTheme : seatBacks\(bondPop\.ownerId\)\}/, 'the own bond dialog in my theme, a teammate\'s in theirs (m.public players[].theme)');
     const css = readFileSync(new URL('../../public/css/prefab-theme.css', import.meta.url), 'utf8');
     assert.match(css, /\.bpop--pf \.bpop__disc::before/, 'the dialog disc ring rules');
@@ -915,7 +916,7 @@ test('other players wear their own theme (m.public players[].theme): 规程 only
     'a teammate in 乌萨斯齐心团; the default look, an unknown id and my own row (my settings draw mine) left out');
   assert.equal(seatThemes(players, 'act2autochess', 'me').size, 0, '盟约: every seat on the default look (maintainer decision 2026-11-15)');
   assert.equal(seatThemes(null, 'act3autochess', 'me').size, 0);
-  const game = readFileSync(new URL('../../public/js/screens/game.js', import.meta.url), 'utf8');
+  const game = familySource('public/js/screens/game.js');
   assert.match(game, /net\.request\('g\.theme', \{ theme: wornTheme \}\)/, 'the page tells the server the theme it wears (g.theme)');
   assert.match(game, /const stripBacks = strip\.self \? bondTheme : seatBacks\(strip\.ownerId\)/, 'a teammate\'s strip in their theme');
   assert.match(game, /<\$\{TeamPanel\}[^\n]*bondBacks=\$\{seatBacks\}/, 'the 队员信息 rows get each player\'s board');

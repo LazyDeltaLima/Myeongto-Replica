@@ -16,11 +16,12 @@ import { createFxLayer } from '../../public/js/render/fxgame.js';
 import { modePart } from '../../public/js/render/fxmap.js';
 import { PLAYS } from '../helpers/fxPlays.js';
 import { fxEvent } from '../helpers/fxEvent.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (p) => JSON.parse(readFileSync(path.join(ROOT, p), 'utf8'));
 const MODES = read('tools/assets/local-char-modes.json');
-const SRC = readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8');
+const SRC = familySource('public/js/render/fxgame.js');
 
 test('char_modes.py: a mode talent and the per-side children keep their effects out of the mode\'s lists', () => {
   const k = MODES.char_1021_kroos2;
@@ -31,14 +32,13 @@ test('char_modes.py: a mode talent and the per-side children keep their effects 
   const x = MODES.char_1032_excu2;
   assert.ok(x.talentAtk[0]['T.1'].hit.includes('excu2_beidong_hit') && !x.hit[0].includes('excu2_beidong_hit'), '圣约送葬人: the passive\'s hit is the 受选之人 shot\'s');
   const c = MODES.char_1052_kalts2;
-  if (c?.sideFx) {
-    assert.deepEqual(c.sideFx[4], {
-      ally: { cast: ['kalts2_skill_02_start_heal_01'], trail: ['kalts2_skill_02_trail_heal_01'], hit: ['kalts2_skill_02_range_heal_01'] },
-      foe: { cast: ['kalts2_skill_02_start_damage_01'], trail: ['kalts2_skill_02_trail_damage_01'], hit: ['kalts2_skill_02_range_damage_01'] },
-    }, '凯尔希·思衡托 S2: HealAlly / AttackEnemy by their Trigger._targetSide');
-    assert.deepEqual(c.cast[4], ['folnic_skill_02_start'], 'the group\'s own cast stays the mode\'s');
-    assert.deepEqual(c.trail[4], []);
-  }
+  assert.ok(c?.sideFx, 'char_modes.py writes her per-side children as `sideFx`');
+  assert.deepEqual(c.sideFx[4], {
+    ally: { cast: ['kalts2_skill_02_start_heal_01'], trail: ['kalts2_skill_02_trail_heal_01'], hit: ['kalts2_skill_02_range_heal_01'] },
+    foe: { cast: ['kalts2_skill_02_start_damage_01'], trail: ['kalts2_skill_02_trail_damage_01'], hit: ['kalts2_skill_02_range_damage_01'] },
+  }, '凯尔希·思衡托 S2: HealAlly / AttackEnemy by their Trigger._targetSide');
+  assert.deepEqual(c.cast[4], ['folnic_skill_02_start'], 'the group\'s own cast stays the mode\'s');
+  assert.deepEqual(c.trail[4], []);
 });
 
 test('modePart: the talent of the signal replaces; the side child adds; nothing without either', () => {

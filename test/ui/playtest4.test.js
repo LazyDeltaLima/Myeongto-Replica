@@ -20,6 +20,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
@@ -273,7 +274,7 @@ describe('7: the detail card shows live stats against the base', () => {
   });
 
   test('the game screen feeds it: g.unitStats for an own board unit in prep (newest answer only), the local sim in battle', () => {
-    const src = read('public/js/screens/game.js');
+    const src = familySource('public/js/screens/game.js');
     assert.match(src, /net\.on\('m\.unitStats'/);
     assert.match(src, /msg\.seq !== statsSeqRef\.current/, 'only the newest request\'s answer');
     assert.match(src, /net\.request\('g\.unitStats', \{ seq: statsSeqRef\.current \}\)/);

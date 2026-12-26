@@ -10,10 +10,11 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { installFakePixi } from './fakepixi.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const assets = JSON.parse(readFileSync(path.join(ROOT, 'data/assets.json'), 'utf8'));
-const APP = readFileSync(path.join(ROOT, 'public/js/render/app.js'), 'utf8');
+const APP = familySource('public/js/render/app.js');
 const HORN = 'char_4039_horn', ASHLOK = 'char_431_ashlok';
 
 let fake, SpineActor, FORTRESS_CLIPS;

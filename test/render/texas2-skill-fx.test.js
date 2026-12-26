@@ -13,9 +13,10 @@ import { fileURLToPath } from 'node:url';
 import { NO_DATA, withLayer } from '../helpers/fxDryLayer.js';
 import { UF } from '../../shared/constants.js';
 import { enemyRec, makeBattle } from '../helpers/battleHarness.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const SRC = readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8');
+const SRC = familySource('public/js/render/fxgame.js');
 const MODES = JSON.parse(readFileSync(path.join(ROOT, 'tools/assets/local-char-modes.json'), 'utf8'));
 const FX = path.join(ROOT, 'public/assets/local/fx/texas2');
 const HIT02 = path.join(FX, 'texas2_skill_03_hit_02.json');

@@ -18,7 +18,7 @@
 
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launchBrowser } from '../e2e/browser.mjs';
@@ -33,7 +33,8 @@ const ARGS = ['--no-sandbox', '--no-first-run', '--autoplay-policy=no-user-gestu
   '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--mute-audio'];
 const ANDROID_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Mobile Safari/537.36';
 const PHONE = (width, height) => ({ width, height, deviceScaleFactor: 2, isMobile: true, hasTouch: true, isLandscape: true });
-const OFF_FUNNY = ['lateranoShip', 'egirShip', 'kazimierzShip', 'skillfulShip', 'arcaneShip', 'miraShip', 'investShip', 'raidShip', 'soloShip', 'suntShip'];
+/** The bonds 标准模拟 switches off (feedback1b-bonds.test.js pins them to the official ten). */
+const OFF_FUNNY = JSON.parse(readFileSync(path.join(ROOT, 'data/config.json'), 'utf8')).modes.mode_single_funny.inactiveBondIds;
 
 describe('GitHub issue #8 item 1: 本局信息 in the strategy draft (real server, headless Chrome)', { skip: !ENABLED && 'set SP_E2E=1 (and have Chrome + assets) to run' }, () => {
   let srv;

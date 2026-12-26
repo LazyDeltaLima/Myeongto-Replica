@@ -18,6 +18,7 @@ import { presetCamera } from '../../public/js/render/projection.js';
 import {
   createAssets, RefLru, MANIFEST_RETRY_MS, MANIFEST_BACKOFF_MS, SPINE_IDLE_GRACE_MS, SPINE_QUIET_DELAY_MS, SPINE_EVICT_DELAY_MS,
 } from '../../public/js/assets.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
@@ -323,12 +324,12 @@ describe('views re-resolve and retry (render/units.js)', () => {
 
 describe('wiring (render/app.js, ui/fieldHost.js)', () => {
   test('the field view re-resolves its views on a late manifest and on a shown tab, and holds the cache in battle mode', () => {
-    const app = read('public/js/render/app.js');
+    const app = familySource('public/js/render/app.js');
     assert.match(app, /const offAssets = typeof assets\.onChange === 'function' \? assets\.onChange\(onAssets\) : null;/);
     assert.match(app, /for \(const v of views\.values\(\)\) v\.retryAssets\?\.\(\);/);
     assert.match(app, /globalThis\.document\?\.addEventListener\?\.\('visibilitychange', onVisible\);/);
     assert.match(app, /globalThis\.document\?\.removeEventListener\?\.\('visibilitychange', onVisible\);/);
-    assert.match(app, /function enterBattle\(meta\) \{\n {4}if \(destroyed \|\| !meta \|\| typeof meta !== 'object'\) return false;\n {4}holdScene\(true\);/);
+    assert.match(app, /function enterBattle\(meta\) \{\n\s+if \(destroyed \|\| !meta \|\| typeof meta !== 'object'\) return false;\n\s+holdScene\(true\);/);
     assert.match(app, /holdScene\(false\); \/\/ the prep pieces reference their models now/);
     assert.match(app, /holdScene\(false\); \/\/ no scene any more/);
   });

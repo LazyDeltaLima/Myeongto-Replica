@@ -8,6 +8,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { closesOnOutsidePress, drawerClosesOnPress, openedFromWindow, windowCardGone, closesOnFieldPress, WINDOW_CARD_KEEP } from '../../public/js/ui/gameLogic.js';
+import { familySource } from '../helpers/sourceFamily.js';
 // the inline JSDoc types of a callback's parameters (types/README.md 「Strict」) are not part of the wiring pinned here
 const INLINE_TYPES = /\/\*\* @type \{.*?\} \*\/ /g;
 
@@ -69,12 +70,12 @@ describe('the 本局信息 / 敌方情报 drawer closes on a press outside it', 
     }
   });
   test('the match screen wires it', () => {
-    assert.match(read('public/js/screens/game.js').replace(INLINE_TYPES, ''), /const onDown = \(e\) => \{ if \(drawerClosesOnPress\(\(?e\.target\)?\)\) setDrawer\(null\); \};/);
+    assert.match(familySource('public/js/screens/game.js').replace(INLINE_TYPES, ''), /const onDown = \(e\) => \{ if \(drawerClosesOnPress\(\(?e\.target\)?\)\) setDrawer\(null\); \};/);
   });
 });
 
 describe('the match screen wires it', () => {
-  const game = read('public/js/screens/game.js');
+  const game = familySource('public/js/screens/game.js');
   test('the drawer rows and the bond members mark where their card came from', () => {
     assert.match(game.replace(INLINE_TYPES, ''), /onEnemy=\$\{\(k, n, grant\) => setDetail\(\{ kind: 'enemy', id: k, count: n, grant: grant \?\? null, from: 'drawer' \}\)\}/);
     assert.match(game.replace(INLINE_TYPES, ''), /onChess=\$\{\(id\) => setDetail\(\{ kind: 'chess', id, foreign: true, from: 'drawer' \}\)\}/);

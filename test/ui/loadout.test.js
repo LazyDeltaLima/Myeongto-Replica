@@ -20,6 +20,7 @@ import {
 import { installLoadoutSync, flushLoadoutSync, SYNC_DEBOUNCE_MS, RETRY_MS, applyLoadoutEntries, setEntries, loadoutStore } from '../../public/js/ui/loadoutSync.js';
 import { createStore } from '../../public/js/store.js';
 import { shouldAutoClose } from '../../public/js/screens/loadout.js';
+import { kitSources } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const CHESS = JSON.parse(readFileSync(path.join(ROOT, 'data/chess.json'), 'utf8'));
@@ -201,8 +202,7 @@ test('choices: set / reset keep only non-default entries; effectiveChoice falls 
 });
 
 test('MODULES_PENDING_KIT: the screens neither offer nor send a module its kit does not read yet; the server still accepts it', () => {
-  const kits = path.join(ROOT, 'server/sim/content/kits/ops');
-  const kitText = readdirSync(kits).map((f) => readFileSync(path.join(kits, f), 'utf8')).join('\n');
+  const kitText = kitSources().map((k) => k.text).join('\n');
   for (const id of MODULES_PENDING_KIT) {
     assert.ok(!kitText.includes(id), `a kit now reads ${id}: delete it from MODULES_PENDING_KIT (public/js/ui/loadoutModel.js; docs/rules/ui.md 「아직 키트가 읽지 않는 모듈」)`);
   }

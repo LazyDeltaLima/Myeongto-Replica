@@ -7,9 +7,6 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { GameData } from '../../server/match/gamedata.js';
 import { setupMatchWaves, buildBossWave, previewOf } from '../../server/match/waves.js';
 import { createRng } from '../../server/sim/rng.js';
@@ -20,9 +17,8 @@ import { leaderStand } from '../../public/js/render/prepfield.js';
 import { hitTiles, locateTiles } from '../../public/js/render/pick.js';
 import { stripeLayers, STRIPES } from '../../public/js/render/board3d/tileOverlay.js';
 import { giantBossOf } from '../../public/js/render/hud-bars.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
 
 test('the preview of a boss round carries the leader\'s spawn tile; other entries never do', () => {
   const p = previewOf([
@@ -75,7 +71,7 @@ test('render/app.js: the leader leaves the pen for the boss field, red hit tiles
   assert.equal(leaderShown('bossPrep'), true);
   assert.equal(leaderShown('prep'), false);
   assert.equal(leaderShown('pen', 'bossPrep'), true, 'a flight from the boss-field prep');
-  const app = read('public/js/render/app.js');
+  const app = familySource('public/js/render/app.js');
   assert.match(app, /const pen = layoutPen\(stand \? (?:\/\*\* @type \{\w+\[\]\} \*\/ \()?list\)?\.filter\(\(e\) => e !== stand\.entry\) : list, \{ stage: stageRec \}\);/);
   assert.match(app, /\[\.\.\.hlReq\.keys\(\)\]\.some\(\(g\) => RANGE_GROUPS\.has\(g\)\)/);
 });

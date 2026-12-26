@@ -11,9 +11,10 @@ import { fileURLToPath } from 'node:url';
 import { dirCopies } from '../../public/js/render/fxgame.js';
 import { NO_DATA, withLayer } from '../helpers/fxDryLayer.js';
 import { pointFlips, pointScale, pointTurn, pointUp } from '../../public/js/render/fxpoints.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const SRC = readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8');
+const SRC = familySource('public/js/render/fxgame.js');
 const MODES = JSON.parse(readFileSync(path.join(ROOT, 'tools/assets/local-char-modes.json'), 'utf8'));
 const FAN = path.join(ROOT, 'public/assets/local/fx/archet/archet_skill_03_start.json');
 

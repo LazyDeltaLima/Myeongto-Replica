@@ -13,11 +13,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { familySource } from '../helpers/sourceFamily.js';
 // the inline JSDoc types of a callback's parameters (types/README.md 「Strict」) are not part of the wiring pinned here
 const INLINE_TYPES = /\/\*\* @type \{.*?\} \*\/ /g;
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
 
 // the browser data store reads the real data files from disk
 globalThis.fetch = async (url) => {
@@ -383,7 +383,7 @@ describe('§20.15 the strip and the popup say whose bonds they show', () => {
 });
 
 test('§20.15 wiring: the game screen feeds the strip, the popup and the detail card from screenStrip (no viewer data for a teammate)', () => {
-  const src = read('public/js/screens/game.js');
+  const src = familySource('public/js/screens/game.js');
   assert.match(src, /const strip = screenStrip\(\{[^}]*field, layers, layer, who: watchWho, bondLayers:/, 'the field on screen, the ‹ › layers, the picked teammate');
   assert.match(src, /<\$\{BondStrip\} bonds=\$\{stripBonds\}[^>]*owner=\$\{strip\.name\}/);
   // the popup carries the player it was opened for: the strip's owner from the strip, the unit owner from a card's chip

@@ -8,6 +8,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { createFxLayer } from '../../public/js/render/fxgame.js';
 import { pushTraitFx, drainTraitFx, traitFxPending, clearTraitFx, WAIT_MS } from '../../public/js/render/fxtrait.js';
 import { TRAIT_FX_BUNDLE } from '../../shared/traitFx.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const src = (p) => readFileSync(new URL(`../../public/js/${p}`, import.meta.url), 'utf8');
 const macrotask = () => new Promise((r) => setImmediate(r));
@@ -56,7 +57,7 @@ test('a battle on screen plays none; a piece that never shows is dropped after W
 test('main.js queues m.trait in the game; the field view drains the queue every prep frame', () => {
   const main = src('main.js');
   assert.match(main, /net\.on\('m\.trait', \(msg\) => \{ if \(selectRoute\(store\.get\(\)\) === 'game'\) pushTraitFx\(msg\); \}\)/);
-  assert.match(src('render/app.js'), /if \(traitFxPending\(\)\) drainTraitFx\(views, fxGame, mode === 'prep'\)/);
+  assert.match(familySource('public/js/render/app.js'), /if \(traitFxPending\(\)\) drainTraitFx\(views, fxGame, mode === 'prep'\)/);
 });
 
 test('through the effect layer: m.trait\'s statusOnce and the battle\'s tplfx both play the `map` prefab on the unit', async () => {

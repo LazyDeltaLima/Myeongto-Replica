@@ -7,8 +7,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { lineTween, lineTweenEnd } from '../../public/js/render/fxgame.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
-const SRC = readFileSync(new URL('../../public/js/render/fxgame.js', import.meta.url), 'utf8');
+const SRC = familySource('public/js/render/fxgame.js');
 const LOGOS = new URL('../../public/assets/local/fx/logos/logos_skill2_line_01.json', import.meta.url);
 
 test('lineTween: t / duration clamped to [0, 1]; a line without a tween is grown at once', () => {

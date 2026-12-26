@@ -14,6 +14,7 @@ import { bodyStill, bodyTurn } from '../../public/js/render/fx/face.js';
 import { lobZ, lobOf } from '../../public/js/render/fx/projectiles.js';
 import { presetCamera } from '../../public/js/render/projection.js';
 import { liftedPoint, onModelPlane, planePoint } from '../../public/js/render/fxpoints.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const TOOL = path.join(ROOT, 'tools/local-extract');
@@ -257,7 +258,7 @@ test('planePoint (2026-10-31): the cast and hit effects at model points on the m
     const q = cam.project(a.x, a.y, a.z);
     assert.ok(Math.abs(q.x - gx) < 1e-6 && Math.abs(q.y - gy) < 1e-6 && Math.abs(q.s - r.s) < 1e-9, 'drawn there, at the root\'s scale');
   }
-  const SRC = readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8');
+  const SRC = familySource('public/js/render/fxgame.js');
   assert.match(SRC, /return planePoint\(camRef, v\.x, v\.y, \(v\.z \|\| 0\) \+ \(v\.hover \|\| 0\), v\.screen\.y, g\.x, g\.y, out, SP_P\);/, 'specialPoint');
   assert.match(readFileSync(path.join(ROOT, 'public/js/render/fxpoints.js'), 'utf8'), /return planePoint\(cam, b\.x, b\.y, b\.z, r\.y,/, 'heldAt');
 });

@@ -10,6 +10,7 @@ import { ammoList } from '../server/sim/local-hud.js';
 import { normalizeSnapshot } from '../public/js/render/interp.js';
 import { makeBattle } from './helpers/battleHarness.js';
 import { UF } from '../shared/constants.js';
+import { familySource } from './helpers/sourceFamily.js';
 
 let fake, UnitView, HB;
 before(async () => {
@@ -214,8 +215,7 @@ describe('prep: official chip and equip bar (shop_hud)', () => {
   });
 
   test('every prep piece wears the equip bar: own pieces, battle-field prep units and the boss round partner', async () => {
-    const { readFileSync } = await import('node:fs');
-    const src = readFileSync(new URL('../public/js/render/app.js', import.meta.url), 'utf8');
+    const src = familySource('public/js/render/app.js');
     const mates = src.slice(src.indexOf('function syncMates('), src.indexOf('function syncMates(') + 2000);
     assert.match(mates, /v\.setItems\(info\.items\.map[^\n]*\n(\s+\/\/[^\n]*\n)*\s+if \(v\.setEquip\) v\.setEquip\(info\.items\.map\(\(it\) => !!data\.item\(it\)\?\.isGolden\), equipSlotsOf\(info\.defId\)\);/,
       "upstream ef101647's partner pieces (syncMates) set the official equip bar too, not only the old item pips");
@@ -506,8 +506,7 @@ describe('④ official damage / heal numbers (num-official.js, local-hud.js dama
     assert.ok(Math.abs(nums.live[0].text.scale.x - 30 * HB.hudUnit(phone) / 60) < 1e-9, '30 units at 412 / 1080 px per unit');
     // the numbers live in the FX system (fx/numbers.js new OfficialNumbers(this.ctx)): its context must carry the viewport,
     // or hudUnit() falls back to 1 and every screen gets the 1920×1080 size
-    const { readFileSync } = await import('node:fs');
-    const src = readFileSync(new URL('../public/js/render/app.js', import.meta.url), 'utf8');
+    const src = familySource('public/js/render/app.js');
     const fxArgs = src.slice(src.indexOf('new FxSystem({'), src.indexOf('new FxSystem({') + 2500);
     assert.match(fxArgs.slice(0, fxArgs.indexOf('\n  });')), /\n\s+viewport: ctx\.viewport,/, 'FxSystem gets the frame viewport');
   });

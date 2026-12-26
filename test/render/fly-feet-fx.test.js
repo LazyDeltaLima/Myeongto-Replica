@@ -5,15 +5,11 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { familySource, blockOf } from '../helpers/sourceFamily.js';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const SRC = readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8');
+const SRC = familySource('public/js/render/fxgame.js');
 
 test('lifted(): the feet point of a liftoff operator, a flying unit or any body off the ground is its hover height, 5 GROUND_CENTER the ground under it', () => {
-  const at = SRC.indexOf('function followed(v, def, buff)');
-  const body = SRC.slice(at, SRC.indexOf('\n  }\n', at));
+  const body = blockOf(SRC, 'function followed(v, def, buff)');
   assert.match(body, /if \(v && spawn !== 5 && \(v\.liftoff \|\| v\.flying \|\| v\.hover\)\) \{\n\s+return \{\n\s+get x\(\) \{ return ex\(v\) \+ fdx\(\); \}, get y\(\) \{ return ey\(v\) \+ fdy\(\); \}, get z\(\) \{ return \(v\.z \|\| 0\) \+ \(v\.hover \|\| 0\) \+ fdz\(\); \}/);
 });

@@ -6,11 +6,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
 test('fxgame.js statusOff: `now` finishes the effect (its first system, FxInstance.finish) and removes it its prefab `finish` later (0 / none: at once)', () => {
-  const s = src('../../public/js/render/fxgame.js');
+  const s = familySource('public/js/render/fxgame.js');
   const off = s.slice(s.indexOf('statusOff(view, key, now = false) {'), s.indexOf('ownsFx(e)'));
   assert.match(off, /const fin = now \? Number\(l\.inst\.def\?\.finish\) : 0;/, 'the delay is the prefab\'s, only for an ended status (`now`)');
   assert.match(off, /if \(fin > 0\) \{ l\.inst\.finish\(\); l\.finishAt = clockS \+ fin; \} else l\.inst\.stop\(now\);/);
@@ -42,7 +43,7 @@ test('extracted status prefabs carry the client\'s _delayToFinish', { skip: !ext
 });
 
 test('fxgame.js stopBuffs: a skill ending leaves the statuses its unit wears playing (they end with statusOff)', () => {
-  const s = src('../../public/js/render/fxgame.js');
+  const s = familySource('public/js/render/fxgame.js');
   // a status entry is `buff` (isLasting) with `again`; stopped by the skill's end, `again` restarted it from its start
   // (2026-10-23: an IMMEDIATELY buff's flash — `once` — has none; 2026-11-06: neither has a ready effect — `kept`)
   assert.match(s, /buff: true, status: key, again: once \|\| kept \? null : \(\) => playStatus\(/);
@@ -51,7 +52,7 @@ test('fxgame.js stopBuffs: a skill ending leaves the statuses its unit wears pla
 });
 
 test('fxgame.js stopBuffs (2026-10-23): a skill\'s loops end as the client finishes a buff\'s effect — FinishMe, recycled `finish` s later', () => {
-  const s = src('../../public/js/render/fxgame.js');
+  const s = familySource('public/js/render/fxgame.js');
   const fn = s.slice(s.indexOf('function stopBuffs('), s.indexOf('function stopOwned('));
   assert.match(fn, /const fin = now \? Number\(l\.inst\.def\?\.finish\) : 0;/);
   assert.match(fn, /if \(fin > 0\) \{ l\.inst\.finish\(\); if \(!\((?:\/\*\* @type \{number\} \*\/ \()?l\.finishAt\)? <= clockS \+ fin\)\) l\.finishAt = clockS \+ fin; \} else l\.inst\.stop\(now\);/);

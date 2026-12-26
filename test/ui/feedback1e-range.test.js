@@ -13,6 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeBattle, enemyRec } from '../helpers/battleHarness.js';
 import { unitStatsEntry } from '../../shared/protocol.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 // the browser data store reads the real data files from disk (the card renders below)
@@ -105,7 +106,7 @@ test('the game screen hands the card the live entry it already reads (battle run
   // (the stats block moved into the shared chessStatsBlock — also the 干员调配 screen's 局内数值, GitHub issue #64)
   assert.match(src, /grid=\$\{cardRangeGrid\(live, rec, chess\)\}/);
   assert.match(src, /blocks\.stats = chessStatsBlock\(\{ rec: fr, chess: c, live \}\)/, 'the card draws it through the shared block');
-  const game = readFileSync(path.join(ROOT, 'public/js/screens/game.js'), 'utf8');
+  const game = familySource('public/js/screens/game.js');
   assert.match(game, /battleRunner\)?\.unitStats\(uid, fid\)/); // (a cast may close on battleRunner: types/README.md 「Strict」)
 });
 

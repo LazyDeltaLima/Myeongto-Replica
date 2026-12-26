@@ -13,6 +13,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GEO } from '../../shared/constants.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
@@ -269,9 +270,9 @@ describe('the folded board grows and every bench / temp tile stays clear of the 
 
 describe('wiring', () => {
   test('the view passes the request\'s shop state to the HUD bands; the game asks for the camera of the fold state', () => {
-    const app = read('public/js/render/app.js');
+    const app = familySource('public/js/render/app.js');
     assert.match(app, /return opts\.hud\(kind, sz, o\) \|\| null;/);
-    const game = read('public/js/screens/game.js');
+    const game = familySource('public/js/screens/game.js');
     assert.match(game, /const barCollapsed = collapsed \|\| deployFold \|\| !!selNow;/);
     // while a piece is selected or held the shop cannot be unfolded: no button, no key
     assert.match(game, /const shopLocked = deployFold \|\| !!selNow;/);

@@ -47,11 +47,13 @@ test('the bank mix: an empty asset is a chance of silence, the played file\'s vo
   assert.equal(idx.mixOf(['enemy/e_atk/e_atk_gopro_1.mp3']), null, 'only the bank\'s own list');
 });
 
-test('data/assets.json carries the official mix: dogs 20 %, 妖怪 / 威龙 0.7 (and matches audio_data.json when cached)', () => {
+test('data/assets.json carries the official mix: dogs 20 %, 妖怪 / 威龙 0.7', () => {
   for (const id of ['enemy_1000_gopro_2', 'enemy_1165_duhond', 'enemy_1165_duhond_2']) assert.deepEqual(UNITS[id].mix, { attack: { p: 0.2 } }, id);
   for (const id of ['enemy_1005_yokai_2', 'enemy_1005_yokai_3']) assert.deepEqual(UNITS[id].mix, { attack: { vol: 0.7 } }, id);
   assert.equal(UNITS.char_002_amiya?.mix, undefined, 'default banks store nothing');
-  if (!existsSync(OFFICIAL)) return;
+});
+
+test('the official audio table holds those mixes (skipped without it)', { skip: !existsSync(OFFICIAL) && 'no .cache/gamedata' }, () => {
   const banks = new Map(JSON.parse(readFileSync(OFFICIAL, 'utf8')).soundFXBanks.map((b) => [b.name, b]));
   const dog = banks.get('battle.ON_ABILITY_ON.enemy_1165_duhond.combat').sounds;
   assert.equal(dog.filter((s) => !s.asset).reduce((n, s) => n + s.weight, 0) / dog.reduce((n, s) => n + s.weight, 0), 0.8, 'official: 80 % silence');

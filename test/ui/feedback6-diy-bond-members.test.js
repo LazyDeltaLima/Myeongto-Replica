@@ -15,6 +15,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { familySource } from '../helpers/sourceFamily.js';
 // the inline JSDoc types of a callback's parameters (types/README.md 「Strict」) are not part of the wiring pinned here
 const INLINE_TYPES = /\/\*\* @type \{.*?\} \*\/ /g;
 
@@ -209,7 +210,7 @@ describe('feedback6 R21C: the 自选 picks in the bond popup\'s member list', ()
     const bare = resolveDetail({ kind: 'chess', id: T5B, owner: 'p_2' }, new Map(), { priv: own, backups: D.backups });
     assert.equal(bare.diy, undefined, 'without a pick (the banned list, an older caller) the slot\'s own card, as before');
     // the game screen hands the pick on to the card
-    const src = readFileSync(path.join(ROOT, 'public/js/screens/game.js'), 'utf8');
+    const src = familySource('public/js/screens/game.js');
     assert.match(src.replace(INLINE_TYPES, ''), /onMember=\$\{\(id, items, standInFor, diy\) => setDetail\(\{ kind: 'chess', id, owner: bondPop\.ownerId, items: items \|\| null, standInFor: standInFor \|\| null, diy: diy \|\| null, from: 'bond' \}\)\}/);
   });
 

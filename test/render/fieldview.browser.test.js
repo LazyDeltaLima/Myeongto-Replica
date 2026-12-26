@@ -21,6 +21,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const OUT = path.join(ROOT, 'test/e2e/out');
 const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const hasArt = existsSync(path.join(ROOT, 'public/assets/local/map/autochess/TX_autochessi_D.png'));
+const NO_ART = 'local board art not extracted';
 const enabled = process.env.RENDER_E2E === '1' && existsSync(CHROME) && existsSync(path.join(ROOT, 'public/assets'));
 const skip = enabled ? false : 'set RENDER_E2E=1 (needs Chrome and downloaded assets)';
 
@@ -55,8 +56,7 @@ describe('field view features in headless Chrome', { skip }, () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
   for (const board of ['3d', '2d']) {
-    test(`enemy preview pen (${board}): R13 official preview idles in the pen, facing left, no bars; 0.25 s pan there and back`, async () => {
-      if (board === '3d' && !hasArt) return;
+    test(`enemy preview pen (${board}): R13 official preview idles in the pen, facing left, no bars; 0.25 s pan there and back`, { skip: board === '3d' && !hasArt && NO_ART }, async () => {
       const { page, problems } = await open(`scene=prep&pen=late-m01-r13&board=${board}`);
       await wait(2500);
       await page.screenshot({ path: path.join(OUT, `pen-prep-${board}.png`) });
@@ -338,8 +338,7 @@ describe('field view features in headless Chrome', { skip }, () => {
     await page.close();
   });
 
-  test('lost WebGL context: the 2D board takes over, then the 3D board rebuilds itself', async () => {
-    if (!hasArt) return;
+  test('lost WebGL context: the 2D board takes over, then the 3D board rebuilds itself', { skip: !hasArt && NO_ART }, async () => {
     const { page, problems } = await open('scene=normal-m03&t=20', 1280, 720);
     await wait(1800);
     const r = await page.evaluate(async () => {
@@ -368,8 +367,7 @@ describe('field view features in headless Chrome', { skip }, () => {
     ['late-r13', 'scene=late-m01-r13&t=50'], ['late-r12', 'scene=late-m03-r12&t=40'], ['unite', 'scene=unite-m01&t=25'], ['boss', 'scene=boss-m02&t=30'], ['prep-pen', 'scene=prep&pen=late-m01-r13'],
   ];
   for (const board of ['3d', '2d']) {
-    test(`4× throttled CPU at 1920×1080 (${board}): typical late-round / 联防 / boss / pen scenes hold ≥ 50 fps`, async () => {
-      if (board === '3d' && !hasArt) return;
+    test(`4× throttled CPU at 1920×1080 (${board}): typical late-round / 联防 / boss / pen scenes hold ≥ 50 fps`, { skip: board === '3d' && !hasArt && NO_ART }, async () => {
       const worst = [];
       for (const [name, q] of PERF) {
         const { page, problems } = await open(`${q}&board=${board}`, 1920, 1080);

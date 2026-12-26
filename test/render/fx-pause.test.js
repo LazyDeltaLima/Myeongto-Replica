@@ -14,9 +14,10 @@ import { UF, ANIM } from '../../shared/constants.js';
 import { UF_CAMOU } from '../../shared/local.js';
 import { pauseIfNow, animPause, idlePause, clipOf, immuneTo } from '../../public/js/render/fx/pause.js';
 import { PAUSE_KEYS } from '../../public/js/render/fxplayer.js';
+import { familySource, blockOf } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const SRC = readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8');
+const SRC = familySource('public/js/render/fxgame.js');
 const EXTRACT = readFileSync(path.join(ROOT, 'tools/local-extract/fx_extract.py'), 'utf8');
 const COVERAGE = readFileSync(path.join(ROOT, 'tools/local-extract/fx_coverage.py'), 'utf8');
 const FX = path.join(ROOT, 'public/assets/local/fx');
@@ -101,20 +102,15 @@ test('animPause / idlePause / clipOf', () => {
 });
 
 // stepPauses / setPaused / releaseOthers / the layer's spineEvent, from fxgame.js with their collaborators given
-const body = (head) => {
-  const at = SRC.indexOf(head);
-  assert.ok(at >= 0, head);
-  return SRC.slice(at, SRC.indexOf('\n  }\n', at) + 4);
-};
+const body = (head) => blockOf(SRC, head);
 const line = (head) => { const at = SRC.indexOf(head); assert.ok(at >= 0, head); return SRC.slice(at, SRC.indexOf('\n', at)); };
-const method = (head) => { const at = SRC.indexOf(head); assert.ok(at >= 0, head); return SRC.slice(at, SRC.indexOf('\n    },\n', at) + 6); };
 function harness() {
   const env = { clockS: 0, live: [], lastViews: new Map(), enemyDef: () => null, disappeared: new Set(), gone: new Set(),
     ownerOf: (v) => v.id ?? v.info?.id, lifted: (v) => ({ id: v.id, info: v.info, re: v }) };
   const src = [line('const entryOwner = '), line('const immuneOf = '), body('function setPaused(l)'), line('const behPause = '),
     body('function ownPause(l, pz, now = false)'), body('function releaseOthers(l)'), line('const sitsOn = '), body('function goneHold(l, pz, dtGame)'),
     body('function stepPauses(l, dtGame = 0)'), body('function stepMount(l)'),
-    `const spineEvent = ${method('    spineEvent(id, name)').trim().replace(/^spineEvent/, 'function')};`,
+    `const spineEvent = ${body('spineEvent(id, name)').replace(/^spineEvent/, 'function')};`,
     'return { stepPauses, stepMount, setPaused, spineEvent };'].join('\n');
   const make = new Function('env', 'pauseIfNow', 'idlePause', 'animPause', 'clipOf', 'immuneTo',
     `with (env) { ${src} }`);
@@ -222,7 +218,7 @@ test('the layer steps them before each effect, a paused one is not stepped, a ba
   assert.match(SRC, /!l\.hidden && !l\.held && !l\.paused && !l\.frozen\) \|\| l\.inst\.stopping\) l\.inst\.update\(/);
   assert.match(SRC, /l\.inst\.object\.visible = !on && !l\.offHeld && !l\.paused;/);
   assert.match(SRC, /function dropLive\(l\) \{ if \(l\.inst\.pausers\?\.length\) releaseOthers\(l\);/);
-  const app = readFileSync(path.join(ROOT, 'public/js/render/app.js'), 'utf8');
+  const app = familySource('public/js/render/app.js');
   assert.match(app, /fxGame\.spineEvent\(id, name\)/);
 });
 
@@ -324,6 +320,7 @@ test('stepPauses (2026-11-20): PauseEffectIfDisappeared holds a hit on its disap
   assert.equal(o.paused, false);
 });
 
+const FREEZE_REC = { stun: true, frozen: true, warm: 0.2 };
 test('stepPauses (2026-12-03, CN FreezeEffectIfOwnerControlled): 卡尔顿\'s aura stands still, drawn, while he is stunned or frozen, after its warm-up', () => {
   assert.match(EXTRACT, /FREEZE_IF_SCRIPT = 3161810238428106644/);
   assert.match(COVERAGE, /SCRIPTS_READ = \{[^}]*'FreezeEffectIfOwnerControlled'/);
@@ -331,8 +328,7 @@ test('stepPauses (2026-12-03, CN FreezeEffectIfOwnerControlled): 卡尔顿\'s au
   const h = harness();
   const v = view(0);
   h.env.lastViews.set(1, v);
-  const rec = { stun: true, frozen: true, warm: 0.2 };
-  const g = entry('token_10073_morphs_ghost_01', 1, [{ k: 'freezeIf', rec }]);
+  const g = entry('token_10073_morphs_ghost_01', 1, [{ k: 'freezeIf', rec: FREEZE_REC }]);
   h.stepPauses(g);
   assert.equal(g.frozen, false, 'plays while he is free');
   v.flags = UF.STUNNED;
@@ -352,8 +348,8 @@ test('stepPauses (2026-12-03, CN FreezeEffectIfOwnerControlled): 卡尔顿\'s au
   v.flags = UF.FROZEN;
   h.stepPauses(s);
   assert.equal(s.frozen, false);
-  // the extracted record (CN client)
-  if (existsSync(path.join(FX, 'morphs_token/token_10073_morphs_ghost_01.json'))) {
-    assert.deepEqual(prefab('morphs_token/token_10073_morphs_ghost_01').nodes[0].freezeIf, rec);
-  }
+});
+
+test('the extracted morphs_token ghost carries that record (CN client)', { skip: !existsSync(path.join(FX, 'morphs_token/token_10073_morphs_ghost_01.json')) && 'no extracted fx' }, () => {
+  assert.deepEqual(prefab('morphs_token/token_10073_morphs_ghost_01').nodes[0].freezeIf, FREEZE_REC);
 });

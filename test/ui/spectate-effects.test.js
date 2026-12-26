@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
@@ -56,6 +57,6 @@ describe('spectateEffects — the watched battle\'s effects column from the spec
   test('wiring: the runner derives it for replica fields, the game screen prefers the field\'s list (source)', () => {
     assert.match(read('public/js/battle/runner.js'), /effects: spectateEffects\(e\.spec, e\.members\)/);
     assert.match(read('public/js/battle/runner.js'), /import \{ spectateEffects(, halfSide)? \} from '\.\/observe\.js'/);
-    assert.match(read('public/js/screens/game.js'), /watchingOther && field \? \(field\.effects \?\? null\) : priv\?\.effects/);
+    assert.match(familySource('public/js/screens/game.js'), /watchingOther && field \? \(field\.effects \?\? null\) : priv\?\.effects/);
   });
 });

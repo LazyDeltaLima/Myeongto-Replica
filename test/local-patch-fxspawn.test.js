@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { boneMissing, mountSpawn, pointKey, pointOn } from '../public/js/render/fxpoints.js';
+import { familySource } from './helpers/sourceFamily.js';
 
 const ROOT = new URL('../', import.meta.url);
 const FX = new URL('public/assets/local/fx/', ROOT);
@@ -168,8 +169,8 @@ test('the extracted 비르투오사 S3 glow is a _spawnLocation 8 prefab', { ski
 });
 
 test('fxgame: lifted() takes the point of pointKey(spawn) from the table; body / head lifts unchanged; trails leave the attack\'s mount point', () => {
-  const src = readFileSync(new URL('public/js/render/fxgame.js', ROOT), 'utf8');
-  assert.match(src, /const spawn = mountSpawn\(def\?\.mount\) \?\? def\?\.spawn;\n    const key = pointKey\(spawn\);/);
+  const src = familySource('public/js/render/fxgame.js');
+  assert.match(src, /const spawn = mountSpawn\(def\?\.mount\) \?\? def\?\.spawn;\n\s+const key = pointKey\(spawn\);/);
   assert.match(src, /specialPoint\(v, p, key\)/);
   assert.match(src, /const SPAWN_FRAC = \{ 2: 0\.5, 4: 1\.1 \};/, 'the body / head lifts are unchanged');
   assert.doesNotMatch(src, /const TRAIL_Z|TRAIL_Z \+ /, 'no fixed trail height');

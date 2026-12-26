@@ -8,12 +8,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { shotRadius } from '../../server/sim/projectiles.js';
 import { shotCollider } from '../../server/sim/content/kits/shared/tier1.js';
+import { kitSources } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (/** @type {string} */ f) => JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8'));
 const PROJ = /** @type {Record<string, { radius?: number, load?: string }>} */ (read('tools/assets/local-op-projectiles.json').projectiles);
 const UNITS = read('data/backups.json').units;
-const KITS = path.join(ROOT, 'server/sim/content/kits/ops');
 
 test('shotRadius: a loaded circle takes projectile_range (1 without it) — × its radius when it scales, alone when fixed', () => {
   const gd = { key: 'projectile_chr_gdglow_funnel_s12_3', ...PROJ.projectile_chr_gdglow_funnel_s12_3 };
@@ -53,8 +53,7 @@ test('every kit naming a projectile whose circle is loaded sizes it through shot
   /** @type {string[]} */
   const bad = [];
   const checked = new Set();
-  for (const f of fs.readdirSync(KITS)) {
-    const src = fs.readFileSync(path.join(KITS, f), 'utf8');
+  for (const { name: f, text: src } of kitSources()) {
     const keys = [...new Set([...src.matchAll(/['`](projectile_[a-z0-9_]+)['`]/g)].map((m) => m[1]))].filter((k) => PROJ[k]?.load);
     if (!keys.length) continue;
     checked.add(f);

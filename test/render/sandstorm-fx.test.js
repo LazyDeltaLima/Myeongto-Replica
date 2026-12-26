@@ -9,6 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stormMarks, STORM_SCREEN, MOUND_SP0_TURN } from '../../public/js/render/fxgame.js';
 import { OFFICIAL_DEVICE } from '../../public/js/render/board3d/official.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const STAGES = JSON.parse(readFileSync(path.join(ROOT, 'data/stages.json'), 'utf8'));
@@ -89,7 +90,7 @@ const qmul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a
 const qrot = (q, v) => qmul(qmul(q, [...v, 0]), [-q[0], -q[1], -q[2], q[3]]).slice(0, 3).map((c) => Math.round(c * 1000) / 1000 + 0);
 
 test('the mound marks take SpecialPoint0\'s turn (skipped without public/assets): the copies\' sand runs with the wind — down / up along the rows, left / right along the columns', { skip: !existsSync(path.join(MAPFX, 'map_desert_02_down.json')) && 'no extracted fx' }, () => {
-  const src = readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8');
+  const src = familySource('public/js/render/fxgame.js');
   assert.match(src, /play\('map', m\.name, \{ x: m\.c, y: m\.r, z: m\.z \}, null, MOUND_SP0_TURN\)/);
   assert.deepEqual([...MOUND_SP0_TURN], [-0.5, -0.5, 0.5, 0.5]);
   // the sand's run in the copies' shared `fixed` frame is its x axis (shazi_di drifts along it); the battle frame: x = column, y = row

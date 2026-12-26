@@ -13,6 +13,7 @@ import { createFxLayer, stageCannons, CANNON_KEY, CANNON_MUZZLE } from '../../pu
 import { getData } from '../../server/data.js';
 import { GEO } from '../../shared/constants.js';
 import { makeBattle, chessRec, enemyRec } from '../helpers/battleHarness.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = new URL('../../', import.meta.url);
 const read = (p) => readFileSync(new URL(p, ROOT), 'utf8');
@@ -237,7 +238,7 @@ test('at quality \'low\' the cannon\'s events stay with the procedural FX (the m
 });
 
 test('render/app.js lays the cannons as each phase is entered: the battle\'s on its rect, the rest phase\'s (`rest`) shooting by themselves', () => {
-  const app = read('public/js/render/app.js');
+  const app = familySource('public/js/render/app.js');
   assert.match(app, /const field = mode === 'battle' && battleMeta \? battleMeta\.rect : prepXf\.kind === 'bossPrep' \? GEO\.BOSS_RECT : GEO\.NORMAL_RECT;/);
   assert.match(app, /fxGame\.setCannons\(stageCannons\(stageRec, field\)[^\n]*\{ rest \}\)/);
   assert.match(app, /const rest = mode !== 'battle' \|\| !!battleMeta\?\.prep;/);
@@ -267,7 +268,7 @@ test('a cannon that breaks (the sim\'s \'cannon\' `dead`): trap_cnnon_destroyed 
     L.onEvent(dead.e, new Map());
     assert.deepEqual(spawns(seen), [], 'once');
   } finally { globalThis.fetch = fetch0; }
-  const app = read('public/js/render/app.js');
+  const app = familySource('public/js/render/app.js');
   assert.match(app, /e\[1\] === 'cannon' && [^\n]*\(e\[4\]\)\?\.dead\) \{ brokenCannons\.add\(`\$\{Number\(e\[2\]\)\},\$\{Number\(e\[3\]\)\}`\); board3d\?\.setBrokenCannons\(brokenCannons\)/, 'the app tells the board which cannon broke');
   assert.match(app, /brokenCannons\.clear\(\);/, 'and stands them again as a field is entered');
   const scene = read('public/js/render/board3d/scene.js');

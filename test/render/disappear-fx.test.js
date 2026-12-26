@@ -16,10 +16,11 @@ import { PAUSE_KEYS } from '../../public/js/render/fxplayer.js';
 import { makeBattle } from '../helpers/battleHarness.js';
 import * as enemiesMod from '../../server/sim/content/enemies.js';
 import * as bossesMod from '../../server/sim/content/bosses.js';
+import { familySource } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
-const SRC = read('public/js/render/fxgame.js');
+const SRC = familySource('public/js/render/fxgame.js');
 const EXTRACT = read('tools/local-extract/fx_extract.py');
 const COVERAGE = read('tools/local-extract/fx_coverage.py');
 const FX = path.join(ROOT, 'public/assets/local/fx');
@@ -76,10 +77,10 @@ test('fxgame.js: the disappeared set follows the sim\'s \'hide\' and is cleared 
 
 test('fxgame.js PauseEffectIfDisappeared: paused while the unit it sits on is disappeared, its end waiting; put on the new view as it shows', () => {
   assert.ok(PAUSE_KEYS.includes('pauseGone'));
-  assert.match(SRC, /\} else if \(pz\.k === 'pauseGone'\) \{\n        l\.pzSelf = goneHold\(l, pz, dtGame\);/);
+  assert.match(SRC, /\} else if \(pz\.k === 'pauseGone'\) \{\n\s+l\.pzSelf = goneHold\(l, pz, dtGame\);/);
   assert.match(SRC, /if \(l\.inst\.pausers\?\.length\) stepPauses\(l, dt \* rate2\);/);
   const g = fn('function goneHold(', 'function stepPauses(');
-  assert.match(g, /if \(id != null && disappeared\.has\(id\)\) \{\n      pz\.held = true; pz\.wait = null;\n      if \(l\.until != null\) l\.until \+= dtGame;/, 'a paused effect does not run: its end waits');
+  assert.match(g, /if \(id != null && disappeared\.has\(id\)\) \{\n\s+pz\.held = true; pz\.wait = null;\n\s+if \(l\.until != null\) l\.until \+= dtGame;/, 'a paused effect does not run: its end waits');
   assert.match(g, /if \(gone\.has\(id\)\) \{ pz\.held = false; if \(!l\.inst\.stopping\) l\.inst\.stop\(\); return false; \}/, 'died while hidden: it ends');
   assert.match(g, /l\.view = lifted\(v, l\.inst\.def, !!l\.buff\);/, 'the old view left the board: the new one carries it');
   // a hit effect's client owner is its target (HitEffectOptions.OnCastOnTarget): play()'s anchor carries the ground's id
@@ -120,7 +121,9 @@ test('the extracts carry them (skipped without public/assets)', { skip: !existsS
     assert.equal(load(`etlchi/etlchi_${n}`).nodes[0].pauseGone, 1, `etlchi_${n}: PauseEffectIfDisappeared on its root`);
   }
   for (const n of ['line_01', 'line_01_end']) assert.equal(load(`etlchi/etlchi_skill_03_${n}`).lineDyn.gonePause, 1, n);
-  if (!existsSync(path.join(FX, 'pfx_enemy_5/enemy_ftsjc_buff.json'))) return;
+});
+
+test('the extract of the ramp buff effect names its three steps (skipped without it)', { skip: !existsSync(path.join(FX, 'pfx_enemy_5/enemy_ftsjc_buff.json')) && 'no extracted enemy fx' }, () => {
   assert.deepEqual(load('pfx_enemy_5/enemy_ftsjc_buff').swBB,
     { buff: 'enemy_ftsjc[first_attack]', key: 'effect_level', fx: ['enemy_ftsjc_buff_01', 'enemy_ftsjc_buff_02', 'enemy_ftsjc_buff_03'], iv: 0.2 });
   for (const n of ['01', '02', '03']) assert.ok(existsSync(path.join(FX, `pfx_enemy_5/enemy_ftsjc_buff_${n}.json`)), `enemy_ftsjc_buff_${n} extracted`);

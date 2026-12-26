@@ -9,7 +9,7 @@
 // also runs in the browser, /sim/).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { KIT_FILES, KITS, STANDIN_KIT_FILES, STANDIN_KITS, GENERIC_KIT_CHARS, KITTED_CHARS } from '../../server/sim/content/kits/index.js';
@@ -17,11 +17,12 @@ import { KITS as CONTENT_KITS, kitOf } from '../../server/sim/content/index.js';
 import { diyRecord } from '../../shared/diy.js';
 import { allSeasonData } from '../helpers/seasonPicks.js';
 import { normalizeChess } from '../../server/sim/simdata.js';
+import { kitSources } from '../helpers/sourceFamily.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
-const KIT_DIR = join(ROOT, 'server/sim/content/kits');
 const BACKUPS = JSON.parse(readFileSync(join(ROOT, 'data/backups.json'), 'utf8'));
-const jsIn = (dir) => readdirSync(join(KIT_DIR, dir)).filter((f) => f.endsWith('.js')).sort();
+/** The .js files of a kits/ folder, those of its subfolders too (by their path in it). */
+const jsIn = (dir) => kitSources().map((k) => k.file.slice('server/sim/content/kits/'.length)).filter((f) => f.startsWith(`${dir}/`)).map((f) => f.slice(dir.length + 1)).sort();
 const SEASONS = Object.values(allSeasonData());
 /** The body a chess fights with (its character template, else its charId). @param {any} c */
 const bodyOf = (c) => c?.tmplId || c?.charId || null;
@@ -105,8 +106,7 @@ test('the registry is KIT_FILES in order, then the stand-ins, one key per file; 
 });
 
 test('kit files stay browser-safe and deterministic: no Node-only or server-only import, no clock, no Math.random', () => {
-  for (const f of ['index.js', ...['shared', 'ops'].flatMap((d) => jsIn(d).map((x) => `${d}/${x}`))]) {
-    const src = readFileSync(join(KIT_DIR, f), 'utf8');
+  for (const { file: f, text: src } of kitSources()) {
     assert.ok(!/from\s+['"]node:|import\(\s*['"]node:|\brequire\(|nodeData\.js/.test(src), `${f}: Node-only import`);
     const specifiers = [...src.matchAll(/^(?:import|export)\s[^;]*?\sfrom\s+['"]([^'"]+)['"]/gm), ...src.matchAll(/\bimport\(\s*['"`]([^'"`]+)['"`]/g)];
     for (const [, p] of specifiers) {
