@@ -263,13 +263,13 @@
     `Unit.OnSwitchMode`가 `StateMachine.Stop`(`SkillState.OnExit` → 스킬 `InterruptIfNot`로 시전 끊음) → `Start`(기본 상태 IDLE) → 다음 틱
     `IdleState.OnTick`이 대상을 찾아 ATTACK → `AttackState.OnEnter`가 바로 휘두름. 스킬 끝(버프 끝)에도 같은 재시작 — 진행 중 S3 휘두름은 끊기고 Default
     공격 능력이 새로 붙어 바로 준비. 공식 설명 「技能开启时向前释放一道可转向的剑气」과 맞다. 핫픽스 목록에 관련 메서드 없음.
-    구현: `op-chen3.js s3Spec` — 단계 `begin`(공격 없음 `S3_HOLD`) → `S3_BEGIN`에 `releaseQi` → `S3_BEGIN + 3틱`에 `mode`(S3 범위, 아직 공격 없음,
-    `restart`: 휘두름 없앰·`atkCd` 0) → `S3_BEGIN + 4틱`에 `attack`(S3 프로필); 스킬이 끝나면(`onEnd`, S3 모드였으면) `restart` 뒤 스펙을 되돌림. 틱 수(공식 클라로 확인): 자동 시전 `AutoChessBattleTrigger`는 코루틴이라 `BattleController.OnTick`에서 유닛 갱신 뒤
+    구현(2026-12-26부터 엔진이 잼): 시작 클립 `cast.begin` → 능력 시전(`skillCast` 훅에서 `releaseQi`) → 3틱 뒤 주문(`cast.buff` 3)에서 S3 모드와 지속시간,
+    `op-chen3.js s3Spec`의 `onStart`·`onEnd`는 `restart`(휘두름 없앰·`atkCd` 0)만 한다. 규칙은 `sim.md` 「지속형 스킬의 버프는 주문에 붙는다」. 틱 수(공식 클라로 확인): 자동 시전 `AutoChessBattleTrigger`는 코루틴이라 `BattleController.OnTick`에서 유닛 갱신 뒤
     `CoroutineSimulator.SimulateTick` 때 시전한다 → `CastSkill.UseSkill` → `Character.SwitchToSkillState` → `SkillState.OnEnter` →
     `BasicSkill.OnBeforeSkillStart`가 `PlayBeginAnimation`을 띄움(`StartBattleCoroutine`은 첫 단계를 바로 돌리지만 `SimulateTick` 중에 띄운 코루틴은
     다음 틱부터 재개) → `AsyncUtil.WaitForFixedSeconds`가 round(0.433×30)=13번 양보 → 13번째 틱에 `DoStartSkill`이 `m_startSkill`
     (= `SkillState._DoStartSkill`)을 그 자리에서 부르고 같은 호출 안에서 검기 → 14·15틱 EmitProjectile 전딜·후딜 → 16틱 SwitchMode 전딜 끝에 S3 모드.
-    16틱에 상태 기계 재시작으로 `SkillState`를 벗어나고 17틱에 첫 휘두름(그룹 끝을 기다리지 않음). 우리 `S3_BEGIN`(13틱)·`+ 3틱`(16틱)·`+ 4틱`(17틱)과 같다.
+    16틱에 상태 기계 재시작으로 `SkillState`를 벗어나고 17틱에 첫 휘두름(그룹 끝을 기다리지 않음). 우리도 13·16·17틱이다.
     (`c858c112`의 「그룹이 17틱 이후 끝나야 벗어남」은 틀렸다 — `restartFSM`을 안 봄. 그 전 우리는 16틱에 휘둘렀고, 시전 직전 평타가 있었으면 그 쿨다운을
     이어 써서 32틱이었다.)
     지난 동작: 2026-10-10 ~ 10-11 시전 0.433 s 뒤 발사·S3 공격은 시전부터(공격 막음 없음); 10-11(`49eb223e`, 결정 13) ~ 10-11 밤 검기가 첫 평타 타격까지

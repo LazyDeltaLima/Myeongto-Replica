@@ -50,6 +50,8 @@ test('a stun between the cast and its spell loses a Skill-state cast, not one ou
   };
   assert.deepEqual(run(S3), { mode: 'state', on: false, end: 'interrupted' }, WHY);
   assert.deepEqual(run({ chessId: 'chess_char_2_07_a' }), { mode: 'free', on: true, end: undefined }, WHY);
+  // (古米 S2: its root group does not interrupt the ability it is casting — data `cast.carry`)
+  assert.deepEqual(run({ chessId: 'chess_char_1_10_a', skillIndex: 1 }), { mode: 'state', on: true, end: undefined }, WHY);
 });
 
 test('新约能天使 S1 waits its pre-delay of 0.3 s', () => {
@@ -70,4 +72,18 @@ test('仇白 S2: her range is the mode\'s, on once the clip of the sword has end
   assert.equal(u.rangeKeys.length, own, WHY);
   h.castDone(u);
   assert.notEqual(u.rangeKeys.length, own, 'the skill range');
+});
+
+test('赤刃明霄陈 S3: the 剑气 as Skill_3_Begin ends, the S3 mode and its 20 s three frames later', () => {
+  const { h, b, u, log } = board({ diy: { slot: 5, charId: 'char_1050_chen3', skillIndex: 2 }, elite: true }, { captureNoisy: true });
+  let cast = 0, qi = 0;
+  b.after(0, () => { u.skill.gainSp(999); assert.ok(u.skill.activate('test')); cast = b.tickCount; }, { late: true });
+  for (let i = 0; i < 40; i++) {
+    h.step();
+    if (!qi && h.eventsOf('fx').some((e) => e[1] === 'chen3Qi')) qi = b.tickCount - 1;
+  }
+  assert.deepEqual([at(log, 'skillCast'), at(log, 'skillStart')], [cast + 13, cast + 16], WHY);
+  assert.ok(qi > cast + 13 && qi <= cast + 15, `the 剑气 before the mode (${qi - cast})`);
+  h.runUntil(() => !u.skill.active, u.skill.duration + 1);
+  assert.equal(at(log, 'skillEnd'), cast + 16 + Math.round(u.skill.duration / TICK), WHY);
 });

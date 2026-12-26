@@ -1091,12 +1091,12 @@ export class SkillRuntime {
    * The begin clip a cast of this skill plays before the skill starts (s, whole ticks; 0: none) — data `cast.begin`: a 'state'
    * cast (`_switchToState` 1) whose prefab plays a begin clip (`_playSkillBeginAnim`, `_beginAnim`). The client's
    * `SkillState.OnEnter` → `BasicSkill.OnBeforeSkillStart` runs `PlayBeginAnimation`, which waits the clip's length
-   * (`AsyncUtil.WaitForFixedSeconds`) and then `DoStartSkill` (docs/rules/sim.md 「스킬 시작 클립」). A kit that plays the
-   * begin itself (`ownBegin`: 赤刃明霄陈's S3 stages) keeps it out; a `_switchToState` 0 cast starts at once.
+   * (`AsyncUtil.WaitForFixedSeconds`) and then `DoStartSkill` (docs/rules/sim.md 「스킬 시작 클립」). A `_switchToState`
+   * 0 cast starts at once.
    */
   get beginTime() {
     const c = this.cast;
-    if (!c || c.mode !== 'state' || !(c.begin > 0) || this.spec.ownBegin) return 0;
+    if (!c || c.mode !== 'state' || !(c.begin > 0)) return 0;
     return Math.max(1, Math.round(c.begin / TICK)) * TICK;
   }
 
@@ -1206,7 +1206,7 @@ export class SkillRuntime {
     const u = this.unit;
     const b = this.battle;
     if (this.isTimed) {
-      if (/** @type {number} */ (this.cast?.buff) > 0 && !this.spec.ownBegin) { this._awaitSpell(reason, begun); return true; }
+      if (/** @type {number} */ (this.cast?.buff) > 0) { this._awaitSpell(reason, begun); return true; }
       this._timedOn();
     } else {
       // instant / charges
@@ -1277,10 +1277,11 @@ export class SkillRuntime {
     this._castSucceeds(reason);
   }
 
-  /** The wait for the spell, in the unit's tick: a stun, freeze or sleep ends the Skill state and its ability with it — the skill is lost. */
+  /** The wait for the spell, in the unit's tick: a stun, freeze or sleep ends the Skill state and, unless `cast.carry`, its ability with it — the skill is lost. */
   _tickSpell() {
     const u = this.unit;
-    if (u.canAct || this.cast?.mode !== 'state') return;   // (an ability cast outside the Skill state runs on)
+    // (an ability cast outside the Skill state runs on, and so does one its root group does not interrupt: `cast.carry`)
+    if (u.canAct || this.cast?.mode !== 'state' || this.cast.carry) return;
     u.skillStateUntil = this.battle.time;
     this.dropSpell('interrupted');
   }
@@ -1537,7 +1538,7 @@ export class SkillRuntime {
   }
 
   /**
-   * The Skill state of a 'state' cast whose ability plays no clip — it only puts buffs on, or switches a toggle (`cast.frames`, null =
+   * The Skill state of a 'state' cast whose abilities play no clip — they only put buffs on, or switch a toggle (`cast.frames`, null =
    * the kit's own): the swing in progress is cut as for any other, and no attack starts for `frames` ticks of the unit after the
    * coroutine turn it is cast in, then for the escape time (`cast.esc`, whole ticks of `SkillState.OnTick`: 유키 마코토 S1 / S3).
    * That turn is this one's (`_inTurn`), else the one between the unit's tick just past and its next (a cast in its own tick, or
@@ -1546,7 +1547,7 @@ export class SkillRuntime {
    */
   _enterBuffState() {
     const c = this.cast;
-    if (!c || c.mode !== 'state' || c.time != null || c.frames == null) return;
+    if (!c || c.mode !== 'state' || c.frames == null) return;
     const b = this.battle;
     const held = c.frames + Math.ceil(c.esc / TICK - 1e-6);
     const ticks = held > 0 ? held - (b._inTurn ? 0 : 1) + 0.5 : 0;   // (half a tick past the last one held)

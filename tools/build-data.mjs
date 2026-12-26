@@ -4764,12 +4764,17 @@ function skillCast(ctx, charId, s, of = null) {
   // (the frames its buff ability waits before its spell: skill_cast.py buff_wait → server/sim/skills.js _awaitSpell)
   if (Number.isInteger(c.buff)) out.buff = c.buff;
   if (c.next) out.next = 1;
-  const a = c.ability;
-  if (!a || typeof a !== 'object') {
-    // (the Skill state of a cast that plays no clip, in frames: skill_cast.py clipless_frames → server/sim/skills.js _enterBuffState)
-    if (out.mode === 'state' && Number.isInteger(c.frames)) out.frames = c.frames;
-    return out;
+  if (c.carry) out.carry = 1;
+  // (the Skill state of a cast that plays no clip, in frames: skill_cast.py clipless_frames → server/sim/skills.js _enterBuffState;
+  // `hold` = the blackboard key of the seconds one of its abilities is cast for)
+  if (out.mode === 'state' && Number.isInteger(c.frames)) {
+    // (the skill's own duration is on its blackboard too: SkillData.InitIfNot)
+    const hold = c.hold == null ? 0 : c.hold === 'duration' && s.duration >= 0 ? s.duration : s.bb?.[c.hold];
+    if (!(typeof hold === 'number' && hold >= 0)) throw new Error(`skill ${s.skillId}: no blackboard value ${c.hold}, the time its Skill state lasts (local-skill-cast.json \`hold\`)`);
+    out.frames = c.frames + Math.round(hold * 30);
   }
+  const a = c.ability;
+  if (!a || typeof a !== 'object') return out;
   out.time = Number.isInteger(a.time) ? a.time : 0;
   if (out.time === 2 && a.cd > 0) out.cd = a.cd;
   // (the skill's own duration is on its blackboard too, over a key of that name: SkillData.InitIfNot — 死芒 S2, Miss.Christine S2, 截云 S2)

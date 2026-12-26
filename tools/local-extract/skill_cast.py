@@ -36,7 +36,7 @@ at their skill modes 1 / 3, another range, and keep the toggle. `aim` 0 (CastSki
 unit's own place — no `_trigger` (`CastSkill.DoCast` → `CastDirectly`) or an extra its start buff triggers at the unit —, so its
 `_faceToTarget` turns nothing (skill_entry; docs/rules/render.md 「공격 방향」). `aimBy` (CastSkill with a `_trigger` whose root
 is an AbilitySelectableGroup) = its configs' triggers in order, as `trig`: the skill ability is cast at the first one's target
-that holds one (path_route). `frames` = how long the Skill state of a clipless `_switchToState` 1 cast lasts (clipless_frames). `esc` (CastSkill `_switchToState` 1) = the Skill state's time after the skill ability (escape_time). `trig` (a CastSkill or ReplacementSkill with a `_trigger`) = the target
+that holds one (path_route). `frames` (+ `hold`, a blackboard key) = how long the Skill state of a clipless `_switchToState` 1 cast lasts (clipless_frames). `esc` (CastSkill `_switchToState` 1) = the Skill state's time after the skill ability (escape_time). `trig` (a CastSkill or ReplacementSkill with a `_trigger`) = the target
 trigger searched before a cast and its selector / range box (trigger_entry; docs/rules/sim.md 「스킬 프리팹의 대상 트리거」),
 with a ReplacementSkill's `cancel` and `attackOnly` (replace_trigger). `hit` = { signal suffix: 'shot' | 'shot1' | 'none' }: where the HIT of the abilities its signals
 name sounds when not at their judgement moment (skill_hits, char_audio.py hit_kind; docs/rules/audio.md 「공격 소리 신호」). Output
@@ -649,44 +649,94 @@ def escape_time(sid, sk, comps3):
     return num(next((d['_escapeTime'] for gp, d, _pid in comps3 if gp == sid and d.get('_escapeTime')), 0))
 
 
-def clipless_frames(sid, sk, root, templates):
-    """{'frames': n} of a `_switchToState` 1 skill whose ability plays no clip: how many frames its Skill state lasts. A buff
-    ability (a root ActiveBuffAbility / ActiveOneOfBuffAbility without `_waitForCasting`) waits one fixed update before its
-    spell and one after it, and its finish callback leaves the state: 2. One of whose buffs switches the unit's mode with
-    `_restartFSM`: `Unit.OnSwitchMode` stops and starts the state machine at the spell, and the Skill state entered anew finds
-    the skill not available and goes to IDLE: 1. A toggle (`ToggleSkill.DoCast`) calls that callback as it is cast: 0. {} for
-    any other root. docs/rules/sim.md 「즉발 스킬의 시전」 「클립 없는 시전의 스킬 상태」."""
-    if '_switchToMode' in sk:
-        return {'frames': 0}
-    d = next((d for d in root if '_waitForCasting' in d), None)
-    if d is None:
-        return {}
+def buff_child(sid, d, templates):
+    """(frames, hold, restart) of a buff ability's cast — an ActiveBuffAbility / ActiveOneOfBuffAbility (`_waitForCasting`) or an
+    ActiveAbilityWrapper (`_wrappedAbilities`) —, None for another ability. It waits one fixed update before its spell and one
+    after it: 2. One of whose buffs switches the unit's mode with `_restartFSM` (`restart`): `Unit.OnSwitchMode` stops and starts
+    the state machine at the spell, and the Skill state entered anew finds the skill not available and goes to IDLE: 1. With
+    `_waitForCasting`, or a wrapper, the cast lasts the ability's own time from its start, spell included: the seconds of the
+    blackboard key `hold` (古米 S2 `disarm`, 泥岩 S3 `sleep`)."""
+    if '_wrappedAbilities' in d:
+        if d.get('_isInfinity') or not d.get('_durationKey'):
+            return None
+        return 0, d['_durationKey'], False
+    if '_waitForCasting' not in d:
+        return None
     acc = set()
     for b in d.get('_buffs') or []:
         _mode_switches(templates.get(b.get('templateKey') or b.get('buffKey')) or {}, acc)
     if any(restart and (n != 0 or read) for n, restart, read in acc):
-        return {'frames': 1}
-    if d.get('_waitForCasting'):
-        raise SystemExit(f'{sid}: a buff ability with `_waitForCasting` and no restart is cast for as long as its buffs last — read how its Skill state ends')
-    return {'frames': 2}
+        return 1, None, True
+    if not d.get('_waitForCasting'):
+        return 2, None, False
+    keys = {b.get('durationKey') if b.get('lifeTimeType') == 1 else None for b in d.get('_buffs') or []}
+    if len(keys) != 1 or not all(keys):
+        raise SystemExit(f'{sid}: a buff ability with `_waitForCasting` whose buffs name no one duration key ({keys}) — read how long its cast lasts')
+    return 0, keys.pop(), False
+
+
+def clipless_frames(sid, sk, comps3, root, templates):
+    """{'frames': n} (+ 'hold': a blackboard key, whose seconds come on top) of a `_switchToState` 1 skill whose root ability plays no
+    clip: how long its Skill state lasts. A buff ability at the root: buff_child, and its finish callback leaves the state. A
+    sequence group casts its next child in the turn the one before it ends, up to the first that restarts the state machine
+    (赤刃明霄陈 S3 2 + 1); a parallel group casts them all at once, so one that restarts it ends the state (纯烬艾雅法拉 S1). A
+    ToggleSkill (`_switchToMode`) and an AttachOrDetachSkill (`_isInfinity` on the skill class) call that callback as they are cast
+    (`DoCast`): 0. {} for a group another ability's cast is part of. docs/rules/sim.md 「즉발 스킬의 시전」 「클립 없는 시전의 스킬 상태」."""
+    if '_switchToMode' in sk or '_isInfinity' in sk:
+        return {'frames': 0}
+    grp, kids = group_children(sid, comps3)
+    if grp is None:
+        kids = [d for d in root if '_waitForCasting' in d or '_wrappedAbilities' in d][:1]
+    elif group_kind(grp) == 'par':
+        kids = [d for d in kids if (buff_child(sid, d, templates) or (0, None, False))[2]][:1]
+    total, holds = 0, []
+    for d in kids:
+        c = buff_child(sid, d, templates)
+        if c is None:
+            return {}
+        total += c[0]
+        if c[1]:
+            holds.append(c[1])
+        if c[2]:
+            break
+    if not kids:
+        return {}
+    if len(holds) > 1:
+        raise SystemExit(f'{sid}: two abilities of its sequence group last a time of their own ({holds}) — clipless_frames keeps one')
+    return {'frames': total, **({'hold': holds[0]} if holds else {})}
 
 
 def buff_wait(sid, comps3, root):
     """{'buff': n} of a CastSkill / AppearSkill whose skill ability is a buff ability — its root's ActiveBuffAbility /
     ActiveOneOfBuffAbility or ActiveAbilityWrapper, or the first child of its root sequence group (any child of a parallel one,
     which casts them all): the frames that ability waits before the spell that puts its buffs on (`ActiveBuffAbility.OnWaitForPreDelay`:
-    one fixed update, or with `_waitForCasting` its `_preDelay` in whole frames, one at the least; `skchr_angel2_1` 0.3 s). {} for any other
+    one fixed update, or with `_waitForCasting` its `_preDelay` in whole frames, one at the least; `skchr_angel2_1` 0.3 s). A first
+    child whose buffs all end at once (`lifeTimeType` 0: 赤刃明霄陈 S3's projectile sound) puts nothing of the skill's on: the next
+    buff ability does, two frames later. 'carry': a stun before the spell ends the Skill state, not the ability — the group leaves
+    the child it is casting alone (`AbilitySequenceGroup.OnCastEnd` `_alsoInterruptCurrentSubAbility` with its index in
+    `_interruptableSubAbilityIndice`; `AbilityParallelGroup` `_alsoInterruptSubAbilities`). {} for any other
     skill: a toggle and an AttachOrDetachSkill change the unit as they are cast, an attack or a clip that comes first is the kit's.
     docs/rules/sim.md 「지속형 스킬의 버프는 주문에 붙는다」."""
     grp, kids = group_children(sid, comps3)
-    ds = (kids if group_kind(grp) == 'par' else kids[:1]) if grp is not None else root
+    kind, led = group_kind(grp) if grp is not None else None, 0
+    if kind == 'seq':
+        while (led + 1 < len(kids) and all('_waitForCasting' in d and not d['_waitForCasting'] for d in kids[led:led + 2])
+               and kids[led].get('_buffs') and all(not b.get('lifeTimeType') for b in kids[led]['_buffs'])):
+            led += 1
+        kids = kids[led:]
+    ds = (kids if kind == 'par' else kids[:1]) if grp is not None else root
     d = next((d for d in ds if '_waitForCasting' in d or '_wrappedAbilities' in d), None)
     if d is None or any('_switchToMode' in x for x in root):
         return {}
     # (`next`: a sequence group casts its next child as this one ends, a fixed update after its spell)
-    after = {'next': 1} if grp is not None and group_kind(grp) == 'seq' and len(kids) > 1 else {}
+    after = {'next': 1} if kind == 'seq' and len(kids) > 1 else {}
+    if kind == 'par' and not grp.get('_alsoInterruptSubAbilities'):
+        after['carry'] = 1
+    elif kind == 'seq' and not (grp.get('_alsoInterruptCurrentSubAbility')
+                                and any(i in (grp.get('_interruptableSubAbilityIndice') or []) for i in range(led + 1))):
+        after['carry'] = 1
     if not d.get('_waitForCasting'):
-        return {'buff': 1, **after}
+        return {'buff': 2 * led + 1, **after}
     if d.get('_waitForAttackEvent'):
         raise SystemExit(f'{sid}: a buff ability that waits for an attack event before its spell — read when that comes')
     return {'buff': max(1, round(num(d.get('_preDelay') or 0) * 30)), **after}
@@ -871,8 +921,11 @@ def skill_entry(sid, comps3, templates, klass=None):
             ab.update(link_fields(own_ab, root))
     e['ability'] = ab
     e.update(group_subs(sid, comps3))
-    if ab is None and e['cls'] == 'cast' and e.get('state'):
-        e.update(clipless_frames(sid, sk, root, templates))
+    if e['cls'] == 'cast' and e.get('state'):
+        # (an ability found below a buff root is one its buffs trigger: the root's own cast is what the Skill state waits for)
+        e.update(clipless_frames(sid, sk, comps3, root, templates))
+        if ab is None and 'frames' not in e:
+            raise SystemExit(f'{sid}: a `_switchToState` 1 skill with no clip whose Skill state this tool cannot time — read its ability in the client and add it to clipless_frames')
     if e['cls'] == 'cast':
         e.update(buff_wait(sid, comps3, root))
     hits = skill_hits(sid, comps3, klass) if klass is not None else {}

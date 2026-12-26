@@ -358,14 +358,12 @@ describe('赤刃明霄陈 through the real match path (seats[].diy → Match boa
     assert.equal(u.def.charId, CHAR);
     const qi = [];
     let ticks = 0;
-    let casts = 0, on = false;
+    let casts = 0;
     const castTick = new Map();
     while (!b.finished && b.time < 90) {
       b.step();
       ticks++;
-      const now = !!(u.skill?.active && u.skill.id === 'skchr_chen3_3');
-      if (now && !on) { casts++; castTick.set(casts, ticks); }
-      on = now;
+      if (u.skill.activations > casts) { casts = u.skill.activations; castTick.set(casts, ticks); }
       for (const e of b.drainEvents()) {
         if (e[0] === 'fx' && e[1] === 'chen3Qi' && e[4].id === u.id) qi.push({ cast: casts, tick: ticks, dir: e[4].dir });
       }

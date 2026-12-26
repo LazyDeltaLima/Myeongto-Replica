@@ -277,7 +277,9 @@
    "ability": null,
    "begin": "Skill_1_Begin",
    "buff": 1,
+   "carry": 1,
    "cls": "cast",
+   "frames": 1,
    "group": "par",
    "reset": 0,
    "state": 1,
@@ -417,6 +419,7 @@
    },
    "aim": 0,
    "buff": 1,
+   "carry": 1,
    "cls": "cast",
    "group": "seq",
    "next": 1,
@@ -700,6 +703,7 @@
    "ability": null,
    "begin": "Skill_2_Begin",
    "cls": "cast",
+   "frames": 0,
    "reset": 0,
    "state": 1
   },
@@ -1390,10 +1394,11 @@
   "skchr_chen3_3": {
    "ability": null,
    "begin": "Skill_3_Begin",
-   "buff": 1,
+   "buff": 3,
+   "carry": 1,
    "cls": "cast",
+   "frames": 3,
    "group": "seq",
-   "next": 1,
    "reset": 0,
    "state": 1,
    "subs": [
@@ -1700,6 +1705,7 @@
    "begin": "Skill_3_Begin",
    "buff": 1,
    "cls": "cast",
+   "frames": 1,
    "reset": 0,
    "state": 1
   },
@@ -1898,6 +1904,7 @@
    },
    "aim": 0,
    "buff": 1,
+   "carry": 1,
    "cls": "cast",
    "group": "par",
    "reset": 0,
@@ -2009,6 +2016,7 @@
    "ability": null,
    "begin": "Skill_3_Begin",
    "cls": "cast",
+   "frames": 0,
    "reset": 0,
    "state": 1
   },
@@ -2180,6 +2188,7 @@
   "skchr_frostl_2": {
    "ability": null,
    "cls": "cast",
+   "frames": 0,
    "reset": 0,
    "state": 1
   },
@@ -2221,6 +2230,7 @@
    "aim": 0,
    "buff": 1,
    "cls": "cast",
+   "frames": 1,
    "reset": 0,
    "state": 1
   },
@@ -3379,7 +3389,9 @@
    },
    "aim": 0,
    "buff": 1,
+   "carry": 1,
    "cls": "cast",
+   "frames": 1,
    "group": "seq",
    "hit": {
     ".2": "none"
@@ -3662,6 +3674,7 @@
    "begin": "Skill_2_Start",
    "buff": 1,
    "cls": "cast",
+   "frames": 2,
    "reset": 0,
    "state": 1,
    "trig": {
@@ -4079,6 +4092,7 @@
    },
    "aim": 0,
    "buff": 1,
+   "carry": 1,
    "cls": "cast",
    "group": "seq",
    "next": 1,
@@ -4201,8 +4215,11 @@
    },
    "aim": 0,
    "buff": 1,
+   "carry": 1,
    "cls": "cast",
+   "frames": 2,
    "group": "seq",
+   "hold": "sleep",
    "next": 1,
    "reset": 0,
    "state": 1,
@@ -4709,6 +4726,7 @@
    "aim": 0,
    "buff": 1,
    "cls": "cast",
+   "frames": 1,
    "reset": 0,
    "state": 1
   },
@@ -5281,6 +5299,7 @@
    "begin": "Skill_3_Begin",
    "buff": 1,
    "cls": "cast",
+   "frames": 1,
    "reset": 0,
    "state": 1
   },
@@ -5539,8 +5558,11 @@
   "skchr_sunbr_2": {
    "ability": null,
    "buff": 1,
+   "carry": 1,
    "cls": "cast",
+   "frames": 2,
    "group": "seq",
+   "hold": "disarm",
    "next": 1,
    "reset": 0,
    "state": 1,
@@ -5637,6 +5659,7 @@
    "begin": "Skill_3_Begin",
    "buff": 1,
    "cls": "cast",
+   "frames": 1,
    "reset": 0,
    "state": 1
   },
@@ -6072,6 +6095,8 @@
    "begin": "Skill_2_Begin",
    "buff": 1,
    "cls": "cast",
+   "frames": 0,
+   "hold": "duration",
    "reset": 0,
    "state": 1
   },
@@ -6079,6 +6104,7 @@
    "ability": null,
    "begin": "Skill_3_Begin",
    "cls": "cast",
+   "frames": 0,
    "reset": 0,
    "state": 1
   },
@@ -6246,6 +6272,7 @@
    },
    "aim": 0,
    "buff": 1,
+   "carry": 1,
    "cls": "cast",
    "group": "seq",
    "hit": {
@@ -6744,6 +6771,7 @@
    "born": 0,
    "buff": 1,
    "cls": "cast",
+   "frames": 1,
    "reset": 0,
    "state": 1
   },

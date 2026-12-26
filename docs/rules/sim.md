@@ -3103,9 +3103,11 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   - **클립 없는 시전의 스킬 상태**(2026-12-26, 공식 클라에서 확인 — `SkillState.OnEnter`·`OnTick`·`OnExit`·`_StartSkill`, `ActiveBuffAbility.OnWaitForPreDelay`·`DoOnSpellStart`·`OnWaitForPostDelay`, `Ability.FinishIfNot`, `Unit.OnSwitchMode`, `ToggleSkill.DoCast`): 버프만 거는 능력(`ActiveBuffAbility`)의 스킬도 `_switchToState` 1이면 스킬 상태로 간다. 하던 휘두름은 끊기고(쿨다운은 계속 흐름, 다음 공격은 첫 공격), 스킬 상태는 능력의 시전이 끝날 때까지다. 전에는 지속형·탄약형과 유키 마코토가 휘두름을 그대로 뒀다.
     - 두 프레임: 주문 앞의 고정 업데이트 하나, 뒤 하나(엑시아 S3, 스카디 S3, 비그나 S2 등 31가지).
     - 한 프레임: 주문이 거는 버프가 `_restartFSM`으로 모드를 바꾸면 상태 기계가 그 자리에서 멈췄다 다시 시작하고, 다시 들어간 스킬 상태는 시전할 수 없어 IDLE로 간다(가비알 디 인빈서블 S3, 이그제큐터 디 엑스 포에데레 S1~S3 등 142가지).
-    - 없음: 토글 스킬(`ToggleSkill`)은 시전하는 자리에서 끝 콜백을 부른다 — 휘두름만 끊긴다.
+    - 없음: 토글 스킬(`ToggleSkill`)과 `AttachOrDetachSkill`(마운틴 S3, 프로스트리프 S2, 에이어스카르페 S2, 티티 S3)은 시전하는 자리(`DoCast`)에서 끝 콜백을 부른다 — 휘두름만 끊긴다.
+    - 능력이 시전되는 동안 내내: `_waitForCasting`이 켜진 버프 능력과 `ActiveAbilityWrapper`는 제 지속시간(시전부터 셈)만큼 시전 중이다 → 자료 칸 `hold`(블랙보드 키). 굼 S2 `disarm` 10초, 머드락 S3 `sleep` 10초, 티티 S2 `duration`.
+    - 뿌리가 묶음(2026-12-26, 공식 클라에서 확인 — `AbilitySequenceGroup._OnSubAbilityFinished`·`OnCastEnd`, `ActiveBuffAbility.OnWaitForPostDelay`): 순차 묶음은 앞 자식이 끝난 차례에 다음 자식을 시전하니 자식의 프레임을 더하고, 상태 기계를 다시 시작하는 자식의 주문에서 끝난다. 첸 더 던스트릭 S3 2 + 1, 굼 S2 10초 + 2, 카제마루 S2 1. 병렬 묶음(에이야퍄들라 더 크비트 아스카 S1)은 다시 시작하는 자식의 주문에서 끝난다. 공격이나 클립 있는 능력이 먼저 끼는 묶음은 이 칸이 없다.
     - 자동 조작의 시전(코루틴 차례)은 다음 유닛 틱부터 세고, 자기 틱의 시전은 그 프레임의 차례가 첫 프레임이라 하나 적다. 능력이 끝난 뒤 탈출 시간(`cast.esc`)만큼 더 남는다.
-    - 자료: `tools/local-extract/skill_cast.py clipless_frames` → `cast.frames` → `server/sim/skills.js _enterBuffState`. 뿌리가 묶음인 셋(첸 더 던스트릭 S3 `skchr_chen3_3`, 굼 S2 `skchr_sunbr_2`, 에이야퍄들라 더 크비트 아스카 S1 `skchr_agoat2_1`)과 `AttachOrDetachSkill`은 값이 없어 전과 같다 [추정·미조사: 묶음의 끝은 자식마다 달라 이 갈래로 안 읽음].
+    - 자료: `tools/local-extract/skill_cast.py clipless_frames` → `cast.frames` → `server/sim/skills.js _enterBuffState`. 클립 있는 능력을 가진 지속형 스킬은 키트의 `castHolds`가 정한다.
     - 재발 방지: 원인 제거 — 프레임 수는 추출기가 프리팹과 버프 템플릿에서 읽고, 모르는 꼴(끝까지 기다리는 버프 능력)이면 멈춘다. 엔진은 `test/sim/clipless-skill-state.test.js`.
   - `free` = `_switchToState` 0(사일런스 S2·플레임테일 S1·와파린 S2·텍사스 S1 `skcom_charge_cost`): 곧바로 시전, 공격과 무관.
   - **다음 시전**: 스킬 능력이 다시 준비돼야 한다 — `CastSkill.IsAvailable` → `Ability.get_isReady`(쿨다운 타이머 + 시전 중 아님).
@@ -5605,7 +5607,7 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
 - 그 사이 기절·빙결·수면이면 시전이 사라진다: 스킬 상태가 끝나며(`SkillState.OnTick` → `OnExit`) `BasicSkill.InterruptIfNot`이 `m_startSkill`을 비우고, `DoStartSkill`은 그것이 비어 있으면 아무것도 하지 않는다. `Cast`에 닿지 않았으니 SP는 그대로 남고(다음 시전 가능), 스킬의 끝 효과도 없다(오로라 S1의 자기 기절 없음).
 - `_switchToState` 0 시전은 기다리지 않고 바로 시작한다(하이모어 S2, `diy.md` 「새 시즌 블루포이즌·하이모어·홈바운드·안드레아나」).
 - 구현: `tools/local-extract/skill_cast.py`가 `begin`(클립 키, 아래 방향 배치의 `_beginAnimDown`은 `beginDown`)을 쓰고, `tools/build-data.mjs skillCast`가 그 길이를 스킬 기록의 `cast.begin`(초)에 넣는다(127개 프리팹 행, 풀 전체; 아래 방향 클립은 풀의 모든 모델에서 길이가 같아 따로 두지 않음). `server/sim/skills.js`: `beginTime`(틱 단위로 반올림), `_beginCast`(스킬 상태·휘두름 끊기·'skill' 켜짐 사건 — 5번째 필드의 [타격, 끝]은 클립 뒤로 민 시각), `_tickBegin`(유닛 공격 갱신 뒤, 클라 코루틴이 `SimulateTick`에서 이어지듯), `_startSkill`. `ai.js updateAlly`는 클립의 마지막 틱에도 공격을 시작하지 않는다.
-- 시작 클립을 스스로 단계로 짠 키트는 `ownBegin`으로 엔진을 끈다: 첸 더 던스트릭 S3(`op-chen3.js`, 틱까지 맞춘 단계 — 위 「첸 S3」). 전에 키트가 따로 하던 우쿠시크 S1·안드레아나 S2·우요우 S2·오로라 S1/S2·바르카리스 S2는 엔진으로 옮겼다. 그 셋(우쿠시크·안드레아나·우요우)은 휘두름을 끊지 않았고, 우쿠시크·안드레아나는 지속 시간을 클립만큼 늘리지 않았다.
+- 모든 시작 클립은 엔진이 잰다. 첸 더 던스트릭 S3도 2026-12-26부터다(전에는 키트의 `ownBegin` 단계라 하던 휘두름이 안 끊기고, 지속시간을 시전부터 셌고, 클립 중 기절해도 스킬이 켜졌다). 전에 키트가 따로 하던 우쿠시크 S1·안드레아나 S2·우요우 S2·오로라 S1/S2·바르카리스 S2는 엔진으로 옮겼다. 그 셋(우쿠시크·안드레아나·우요우)은 휘두름을 끊지 않았고, 우쿠시크·안드레아나는 지속 시간을 클립만큼 늘리지 않았다.
 - 클립 동안 SP: 막대가 차 있어 회복할 것이 없다(충전이 여럿인 스킬은 다음 충전을 향해 계속 찬다 — 스킬 능력이 아직 시전 중이 아님). 전에는 시전 때 SP를 비우고 클립 동안 회복을 막았다(읽기 전의 가정) — 끝 상태는 같고, 막대 그림과 기절 때 SP가 달랐다.
 - `OnBeforeSkillStart`의 다른 갈래(공식 클라에서 확인, 2026-11-11; 가상 슬롯 0x13 = `IsAvailable`, 0x38 = `CanCastCheckBeforeStart`, 0x42 = `PlayBeginEffectAndAudio`, 0x43 = `PlayBeginAnimation`):
   - `hasPlayedBeginAnim`이 참이면 아무것도 안 한다. 기반은 늘 거짓이고 `ToggleSkillWithEndAnimation`(토가와 사키코 S2 외 둘)만 덮어쓴다: 한 번 쓸 때 시작 클립을 튼 뒤 참, `UseSkill`·`OnSkillEnd`에서 거짓. 이 클래스는 켜진 동안 시작 클립 대신 `_endAnim`을 튼다(끄기 동작). 이 모드의 자동 조작은 켜진 토글을 다시 누르지 않으므로(`AutoChessBattleTrigger._CheckToggleSkill`) 두 갈래 모두 일어나지 않는다.
@@ -6428,9 +6430,10 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
 출처: `ActiveBuffAbility.OnWaitForPreDelay`·`DoOnSpellStart`(→ `Ability.UpdateCooldown`)·`OnWaitForPostDelay`, `ToggleSkill.DoCast`, `AttachOrDetachSkill.DoCast`, `SkillState.OnExit`, 스킬 프리팹의 뿌리 능력(풀 전수).
 - **규칙**: 지속형·탄약형·토글 스킬의 능력이 버프 능력이면 버프는 시전 한 프레임 뒤의 주문에서 붙고, 지속시간도 그때부터 센다. 자동 조작의 시전(프레임 F)은 F+1의 코루틴 차례에 붙고 F+1+지속시간의 틱에 끝난다. 자기 틱의 시전(자동 스킬·등장할 때 시전)은 다음 단계의 유닛 줄 앞에 붙는다. 그 사이 유닛은 옛 공격으로 휘두르고 친다. 전에는 시전한 틱에 붙었다.
 - **시전 때의 일**: SP 소모, ON_SKILL_START(`skillCast`)·ON_SKILL_CAST_SUCCEED(`skillSucceed`), 화면의 켜짐, 스킬 상태로 가며 휘두름 끊기, SP 정지. **주문 때의 일**: 수정치·범위·공격, 키트의 `onStart`, `skillStart`, 지속시간과 탄약.
-- **그 사이의 기절·빙결·수면**: 스킬 상태의 시전은 버프를 잃고 스킬이 끝난다(SP는 이미 썼다). 상태를 바꾸지 않는 시전은 그대로 켜진다.
-- **시전한 자리에서 바뀌는 것**: `ToggleSkill`(`cast.frames` 0)과 `AttachOrDetachSkill`, 뿌리가 공격 능력인 스킬, 시작 클립을 키트가 재는 스킬(`ownBegin`, 첸 더 던스트릭 S3)은 기다리지 않는다.
+- **그 사이의 기절·빙결·수면**: 스킬 상태의 시전은 버프를 잃고 스킬이 끝난다(SP는 이미 썼다). 상태를 바꾸지 않는 시전은 그대로 켜진다. 뿌리가 묶음이고 묶음이 그 자식을 끊지 않으면(`_alsoInterruptCurrentSubAbility`와 `_interruptableSubAbilityIndice`, 병렬은 `_alsoInterruptSubAbilities`) 스킬 상태만 끝나고 버프는 붙는다(자료 `cast.carry`: 굼 S2, 첸 더 던스트릭 S3, 울피아누스 S3 등 아홉).
+- **시전한 자리에서 바뀌는 것**: `ToggleSkill`(`cast.frames` 0)과 `AttachOrDetachSkill`, 뿌리가 공격 능력인 스킬은 기다리지 않는다.
 - **기다림이 긴 하나**: `skchr_angel2_1`은 `_waitForCasting`이 켜지고 `_preDelay` 0.3초라 9프레임 뒤다.
+- **첸 더 던스트릭 S3**: 첫 능력 `EmitProjectile`의 버프는 소리뿐(`lifeTimeType` 0)이라, 스킬의 버프는 다음 능력 `SwitchMode`의 주문에서 붙는다(`cast.buff` 3). 시작 클립 13프레임 → 검기 → 16프레임째에 S3 모드와 지속시간 20초 → 17프레임째 첫 휘두름.
 - **순차 묶음**: 첫 능력이 버프면 다음 능력(울피아누스 S3 `AOEAttack`, Mon3tr S3 `Respawn` 등)은 주문 한 프레임 뒤에 시전된다. 버프가 클립 뒤에 오면(키트의 `durationAfterCast`) 버프와 지속시간은 클립이 끝난 다음 프레임이고, 그 버프의 수정치·범위·공격도 그때다(`modsAfterCast`: `skchr_vendla_2`, `skchr_blemsh_2`, `skchr_yu_2`, 치우바이 S2의 범위). 치우바이 S2의 첫 검은 제 범위(4-1)로 대상을 고른다.
 - **구현**: 추출기 `tools/local-extract/skill_cast.py buff_wait` → 자료 `cast.buff`(프레임 수)·`cast.next` → `server/sim/skills.js _awaitSpell`·`_startTimed`. `skill.active`는 주문부터 참이다. 시전부터 물어야 하는 곳은 `skill.running`(다시 시전·SP)이나 `skill.inUse`(`skillCast`를 듣는 효과: 지마 더 레이징 타이드 재능 2, 장비 `act3autochess_equip_acarm153`, 기습 맹약)를 쓴다. 시험이 때가 아니라 효과를 보면 `battleHarness.js`의 `castNow`·`spellNow`를 쓴다.
 - 아미야(`skchr_amiya3_2`) `S2Attack`의 대상은 주문 프레임에 고른다 [추정·엔진: 공식은 한 프레임 뒤; `onStart`가 주문에 불려서].

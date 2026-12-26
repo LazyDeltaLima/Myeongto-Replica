@@ -74,16 +74,6 @@ const dist = (a, b) => hypot(a.x - b.x, a.y - b.y);
 const QI = 'projectile_chr_chen3_s3';
 const QI_LOOK = 0.25, QI_EPS = 0.02, S2_INTERVAL = 12 * TICK, S2_PASS_RADIUS = 1.7;
 /**
- * S3: the begin clip (s after the cast). EN client skchr_chen3_3: `_playSkillBeginAnim` 1, `_beginAnim` Skill_3_Begin;
- * its abilities start only once the begin clip has played (the client's BasicSkill.PlayBeginAnimation:
- * WaitForFixedSeconds(clip) → DoStartSkill). Her skeleton's Skill_3_Begin is 13 frames (0.433 s), no OnAttack event.
- * She does not attack meanwhile (S3_HOLD).
- */
-const S3_BEGIN = 13 / 30;
-/** S3's attack profile while the begin clip plays: no attack. */
-const S3_HOLD = Object.freeze({ noAttack: true });
-
-/**
  * One tick of the S3 剑气 (exported for tests). `st` = { x, y, d } (x = col, y = row, d ∈ UP/RIGHT/DOWN/LEFT) is updated in
  * place: turn 90° clockwise if the next tile ahead is an obstacle within QI_LOOK (+ QI_EPS), then move `dist`, stopping
  * on the QI_LOOK mark in front of an obstacle. At most one turn per tick: the client's ChangeStateWithHighlandBehaviour.OnTick
@@ -130,7 +120,7 @@ function chen3(bb, chess, def) {
     const minDmg = unit.s.atk * num(bb.projectile_min_atk_scale, 5.5), ratio = num(bb.hp_ratio, 0.06);
     const STEP = 1 / 30;   // the sim tick (constants.js TICK); the client hit interval is 0.03 s
     const job = battle.every(STEP, () => {
-      if (unit.deploySeq !== seq || !unit.alive || !unit.skill?.active || unit.skill.id !== 'skchr_chen3_3') { job.cancel(); return; }
+      if (unit.deploySeq !== seq || !unit.alive || !unit.skill?.inUse || unit.skill.id !== 'skchr_chen3_3') { job.cancel(); return; }
       const turned = chen3QiAdvance(battle.grid, st, qiSpeed * STEP) > 0;
       if (turned) hitSet = new Set();   // _clearTargetsAlreadyHitListWhenHit: "每次转向前对每个敌人仅判定一次伤害"
       const { x, y, d } = st;
@@ -260,23 +250,21 @@ function chen3(bb, chess, def) {
    * end): Unit.SwitchMode attaches the S3 mode's own attack ability (Ability.DoAttach → Reset → its cooldown timer reset
    * without a first period: ready at once, whatever her Default attack's cooldown was) and Unit.OnSwitchMode restarts the
    * state machine — SkillState.OnExit interrupts the skill's cast and the machine starts in IDLE, its default state; the
-   * next tick IdleState.OnTick finds a target and AttackState.OnEnter starts the swing. So: Skill_3_Begin (S3_BEGIN, no
+   * next tick IdleState.OnTick finds a target and AttackState.OnEnter starts the swing. So: Skill_3_Begin (13 ticks, no
    * attack) → the 剑气 leaves, facing her direction then, with or without a target → the S3 mode three ticks later
    * (EmitProjectile's pre- and post-delay ticks, SwitchMode's pre-delay tick), her attack cooldown cleared → her first
    * swing one tick after that, an S3 one (atk_scale 1.8, 3 hits, Skill_3_Loop, range 3-12). At the skill's end the same
    * template switches back with another restart: a swing in progress is cut and the Default attack is ready at once.
    * Official text 「技能开启时向前释放一道可转向的剑气」.
-   * Ticks from the cast : AutoChessBattleTrigger casts from its own coroutine, which the CoroutineSimulator
+   * Ticks from the cast: AutoChessBattleTrigger casts from its own coroutine, which the CoroutineSimulator
    * runs after the entities in BattleController.OnTick (SimulateTick); UseSkill → Character.SwitchToSkillState → SkillState.
    * OnEnter → BasicSkill.OnBeforeSkillStart starts PlayBeginAnimation (StartBattleCoroutine runs its first step at once,
    * but a coroutine started during SimulateTick is first resumed on the next tick); AsyncUtil.WaitForFixedSeconds yields
    * round(0.433 × 30) = 13 times → DoStartSkill calls SkillState._DoStartSkill on the 13th tick, and the 剑气 leaves in
    * that same call; EmitProjectile's pre-delay tick (14), post-delay tick (15), SwitchMode's pre-delay tick (16) → the S3
-   * mode at tick 16 = S3_BEGIN + 3 ticks, the first swing at tick 17, as here. History: 49eb223e made both wait for her attacks (the wave for her first strike, the mode for
-   * the one after); cdc84e33 sent the wave one tick after S3_BEGIN but kept the mode waiting for a Default attack, which
-   * never came with enemies only in the S3 range; before 49eb223e the wave left at S3_BEGIN with the S3 mode from the
-   * cast. The spec object is this unit's own (the kit is built per unit): `attack` / `targeting` change with the phase
-   * and are put back when the skill ends.
+   * mode at tick 16, the first swing at tick 17. The engine keeps them all: the begin clip (data `cast.begin`), the spell three
+   * ticks later (`cast.buff`: from it the skill is `active` and its `duration` runs, as chen3_s3[switch_mode]'s does) and the Skill
+   * state (`cast.frames`), docs/rules/sim.md 「지속형 스킬의 버프는 주문에 붙는다」; the 剑气 is the kit's (install, 'skillCast').
    * @returns {KitSkill}
    */
   function s3Spec() {
@@ -285,39 +273,19 @@ function chen3(bb, chess, def) {
     // the state machine restart of switch_mode_restart_fsm: no swing in progress, the newly attached attack ready
     /** @param {Unit} unit */
     const restart = (unit) => { unit.swing = null; unit.castLeft = 0; unit.atkCd = 0; unit.atkSearchAt = 0; };
-    // phases: 'begin' (Skill_3_Begin and the abilities after it: no attack) → 'mode' (the S3 mode, still no swing this
-    // tick) → 'attack'; null = off: the static values (static tools, the next cast)
-    /** @param {Battle | null} battle @param {Unit} unit @param {KitSkill} spec @param {string | null} phase */
-    const mode = (battle, unit, spec, phase) => {
-      unit.mem.chen3S3 = phase;
-      spec.attack = phase === 'begin' || phase === 'mode' ? S3_HOLD : S3_ATTACK;
-      spec.targeting = S3_TARGETING;
-      if (phase === 'mode') restart(unit);
-      if (phase !== null) /** @type {Battle} */ (battle)._refreshRange(unit);   // (the skill end's own range reset follows onEnd)
-    };
     return {
       kind: 'duration',
-      // (its begin clip is the stage 'begin' below, timed to the tick: not the engine's skills.js beginTime)
-      ownBegin: true,
       targeting: S3_TARGETING,
       attack: S3_ATTACK,
-      onStart({ battle, unit, skill }) {
-        const seq = unit.deploySeq, n = skill.activations;
-        mode(battle, unit, skill.spec, 'begin');
-        const same = () => unit.deploySeq === seq && unit.alive && unit.skill?.active && unit.skill === skill && skill.activations === n;
-        battle.after(S3_BEGIN, () => { if (same()) releaseQi(battle, unit); }, { owner: unit });
-        battle.after(S3_BEGIN + 3 * TICK, () => { if (same()) mode(battle, unit, skill.spec, 'mode'); }, { owner: unit });
-        battle.after(S3_BEGIN + 4 * TICK, () => { if (same()) mode(battle, unit, skill.spec, 'attack'); }, { owner: unit });
-      },
-      onEnd({ unit, skill }) {
-        if (unit.mem.chen3S3 === 'mode' || unit.mem.chen3S3 === 'attack') restart(unit);   // the switch back restarts too
-        mode(null, unit, skill.spec, null);
-      },
+      onStart({ unit }) { restart(unit); },
+      onEnd({ unit }) { restart(unit); },   // the switch back restarts too
     };
   }
 
   return {
     install(battle, unit) {
+      // S3: the 剑气 leaves as the skill ability is cast, once Skill_3_Begin has played (s3Spec)
+      battle.on('skillCast', (c) => { if (c.unit === unit && c.skill.id === 'skchr_chen3_3') releaseQi(battle, unit); }, { owner: unit });
       // S2: 眩晕 / 冻结 immunity while she slashes (PF chen3_s2[invincible] abnormalImmunes STUNNED 0,
       // FROZEN 16)
       battle.on('beforeStatus', (c) => {
