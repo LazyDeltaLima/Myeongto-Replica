@@ -5,7 +5,7 @@
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -292,5 +292,22 @@ describe('the 3/3 确定自选编队 art', () => {
   test('the screen reads its art through withDiyChooseArt', () => {
     const src = readFileSync(path.join(ROOT, 'public/js/screens/diyChoose.js'), 'utf8');
     assert.match(src, /const m = withDiyChooseArt\(gd\.m, data\.get\('local'\)\);/, "盟约's 3/3 would draw the CSS fills (docs/rules/ui.md 「규정 선발 편성 확정 화면」)");
+  });
+});
+
+describe("the leader ranking's art (ui/avatarBadges.js RANK_ART)", () => {
+  const manifest = path.join(ROOT, 'data/local-assets.json');
+  const group = existsSync(manifest) ? JSON.parse(readFileSync(manifest, 'utf8')).groups?.[`season/${S}/bossrank`] : null;
+
+  test('the css asks for no --bd-* sprite the page does not set', async () => {
+    const { RANK_ART } = await import('../../public/js/ui/avatarBadges.js');
+    const css = readFileSync(path.join(ROOT, 'public/css/screens/game-panels.css'), 'utf8');
+    const used = new Set([...css.matchAll(/var\(--bd-([a-z0-9]+)/g)].map((m) => m[1]));
+    assert.deepEqual([...used].sort(), Object.keys(RANK_ART).sort());
+  });
+
+  test('the extract holds every sprite: one missing and the whole list falls back to its CSS shapes', { skip: !group && 'no bossrank extract' }, async () => {
+    const { RANK_ART } = await import('../../public/js/ui/avatarBadges.js');
+    assert.deepEqual(Object.values(RANK_ART).filter((n) => !group[n]), [], 'season_ui.py --only bossrank (docs/rules/ui.md 「순위 창의 그림」)');
   });
 });

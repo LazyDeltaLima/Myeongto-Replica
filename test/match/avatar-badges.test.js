@@ -16,7 +16,7 @@ const REAL = { skip: !hasGeneratedData() };
 const quiet = { info() {}, warn() {}, error() {}, debug() {} };
 const ACT3 = hasGeneratedData() ? getData({ log: quiet, season: 'act3autochess' }) : null;
 const BASE = hasGeneratedData() ? getData({ log: quiet }) : null;
-const { stepOf, bossStep, streakStep } = await import('../../public/js/ui/avatarBadges.js');
+const { rowStyleOf, bossStep, streakStep } = await import('../../public/js/ui/avatarBadges.js');
 const { bondPhaseOf } = await import('../../public/js/ui/bondStrip.js');
 
 function coop(data, season, script = undefined) {
@@ -207,10 +207,10 @@ test('the operators against the leader: summons count for their board piece, top
   assert.equal(progress({ p_0: { s: 1, r: [['chess_a', -1]] } }), 'bad field top');
 });
 
-test('the page\'s steps: streak 3 / 5, boss glow 20 / 50 / 80 %, list rows 30 / 60 / 100', () => {
+test('the page\'s steps: streak 3 / 5, boss glow 20 / 50 / 80 %, list row styles up to 30 / 60 / 100', () => {
   assert.deepEqual([2, 3, 4, 5, 9].map((n) => streakStep(n, [3, 5])), [0, 1, 1, 2, 2]);
   assert.deepEqual([19, 20, 49, 50, 80].map((p) => bossStep(p, [0.2, 0.5, 0.8])), [0, 1, 1, 2, 3]);
-  assert.deepEqual([29, 30, 60, 100].map((p) => stepOf(p, [30, 60, 100])), [0, 1, 2, 3]);
+  assert.deepEqual([1, 4, 30, 31, 43, 60, 61, 100].map((p) => rowStyleOf(p, [30, 60, 100])), [1, 1, 1, 2, 2, 2, 3, 3], 'the thresholds are the styles\' upper ends');
   assert.equal(streakStep(5, undefined), 0);
 });
 

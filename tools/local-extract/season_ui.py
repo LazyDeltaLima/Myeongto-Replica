@@ -38,7 +38,9 @@ id of shared/seasons.js:
   season/<id>/<group>/<sprite>    every sprite the images of a few screen prefabs show (SEASONS[id]['prefabs']), at its
                                   rect: a plain Image's Sprite, or an atlas image's picture cut from its atlas (the
                                   client's own atlas component: `_initAtlas` + `_initSpriteId`) — the prefab's own
-                                  references, so a generic name (none, ban, tips) is the one that screen shows
+                                  references, so a generic name (none, ban, tips) is the one that screen shows; an
+                                  entry marked {'particles': True} also gets the textures its particle systems draw
+                                  (`tex_<texture>`)
   season/<id>/<group>/<sprite>    the sprites the client sets at run time on those screens (SEASONS[id]['named']), by
                                   name, at their rect
   season/<id>/bondboard/<max>_<n> the bond disc boards as the theme's bond_icon_view_item lays them (SEASONS[id]
@@ -71,7 +73,9 @@ A newer copy of a bundle in PersistentData/Bundles (a hot update) wins over Stre
 Usage:
   .venv-extract/bin/python tools/local-extract/season_ui.py [--season act3autochess] [--game <CN Arknights_Data>]
       [--font-client <EN Arknights_Data>] [--out public/assets/local] [--manifest data/local-assets.json]
-      [--cab-index .cache/fx-cab-index-cn.json]
+      [--cab-index .cache/fx-cab-index-cn.json] [--only <group>]
+`--only <group>` writes that one group of the season's 'prefabs' / 'named' (statusbubble, bossrank …) and leaves every
+other file and manifest group as it is.
 Everything extracted is (c) Hypergryph; for private, non-commercial fan use only. Nothing extracted is committed.
 """
 import argparse
@@ -152,6 +156,10 @@ SEASONS = {
                                                                      'player_status_shop_level_bubble',
                                                                      'player_status_dead_bubble',
                                                                      'player_status_boss_hit_bubble']),
+            # the leader ranking of a boss round (public/js/ui/avatarBadges.js BossDamagePanel): the panel's switch and
+            # shadow, the row's ✗ and % pictures, frame and elite gradient, and the row light's particle textures
+            ('ui/autochess/[uc]autochessbattle.ab', 'bossrank', ['boss_damage_stats_panel', 'boss_damage_stats_item'],
+             {'particles': True}),
             # the in-match enemy dialog beside the 本局信息 one (public/js/ui/enemyDrawer.js): its frame, the enemy row's
             # avatar frame and the ability rows' title tag and bullets
             ('ui/autochess/[uc]autochessbattle.ab', 'enemydialog', ['autochess_hud_enemy_dialog', 'autochess_hud_enemy_item',
@@ -187,6 +195,8 @@ SEASONS = {
         # (obj_potential: potential_<p - 1>_small)
         'named': [
             ('ui/autochess/[uc]autochessouter.ab', 'diylineup', [f'char_elite_{k}_{n}' for k in ('base', 'gold') for n in range(3)]),
+            # the tier on a leader ranking row's portrait (chess_level_root holds common_chess_level, its _levelSprites)
+            ('ui/autochess/[uc]autochesscommon.ab', 'bossrank', [f'img_chess_level_{n}' for n in range(1, 7)]),
             ('arts/potential_hub.ab', 'diylineup', [f'potential_{n}_small' for n in range(6)]),
             # the theme picker's card picture (img_thumbnail) and big preview (img_preview): activity_table
             # autoChessData.skinDataDict thumbnailPicId / previewPicId of the themes this server offers — the default and
@@ -331,12 +341,13 @@ class External:
         return self.files[rel].get(pid)
 
 
-def prefab_sprites(env, roots, ext=None):
+def prefab_sprites(env, roots, ext=None, particles=False):
     """{name: image} of every picture the images under the GameObjects `roots` show: a plain Image's m_Sprite (at its
     rect), or an atlas image's sprite — the client's atlas component: `_initAtlas` (its `_sprites` name / guid / rect,
     the rect from the bottom left, and `_atlases` textures with a separate alpha texture) and `_initSpriteId` (a guid).
     Only references inside the bundle are followed (a picture of another bundle is drawn by its own screen), unless
-    `ext` (an External) is given: then a plain Image's sprite of another bundle is read from there too."""
+    `ext` (an External) is given: then a plain Image's sprite of another bundle is read from there too. `particles`: also
+    `tex_<texture>` of every texture the particle systems' materials draw (inside the bundle)."""
     from PIL import Image
     objs = {o.path_id: o for o in env.objects}
     atlases = {}
@@ -378,6 +389,15 @@ def prefab_sprites(env, roots, ext=None):
             return s['name'], cut.transpose(Image.ROTATE_90) if s['rotate'] else cut
         return None
 
+    def particle_textures(rt):
+        for ref in rt['m_Materials']:
+            mat = objs.get(ref['m_PathID']) if ref['m_FileID'] == 0 else None
+            for _key, slot in (mat.read_typetree()['m_SavedProperties']['m_TexEnvs'] if mat is not None else ()):
+                tex = objs.get(slot['m_Texture']['m_PathID']) if slot['m_Texture']['m_FileID'] == 0 else None
+                if tex is not None and tex.type.name == 'Texture2D':
+                    d = tex.read()
+                    out.setdefault(f'tex_{d.m_Name}', d.image.convert('RGBA'))
+
     def walk(go):
         t = go.read_typetree()
         children = []
@@ -387,6 +407,9 @@ def prefab_sprites(env, roots, ext=None):
                 continue
             if co.type.name in ('RectTransform', 'Transform'):
                 children = co.read_typetree()['m_Children']
+            elif co.type.name == 'ParticleSystemRenderer':
+                if particles:
+                    particle_textures(co.read_typetree())
             elif co.type.name == 'MonoBehaviour':
                 try:
                     got = picture(co.read_typetree(), co)
@@ -1192,6 +1215,7 @@ def main(argv=None):
                     'instead of resampled')
     ap.add_argument('--cab-index', default=str(ROOT / '.cache/fx-cab-index-cn.json'),
                     help="the CAB index of --game (the bundles the backdrop meshes' textures live in)")
+    ap.add_argument('--only', metavar='GROUP', help="write only this group of the season's 'prefabs' / 'named'")
     args = ap.parse_args(argv)
     game = args.game or client_data_cn()
     if not game:
@@ -1230,6 +1254,46 @@ def main(argv=None):
                 raise SystemExit(f'{cab_path}: missing (the CAB index of this client: fx_extract.py --build-cab-index)')
             cab_cache.append(External(game, json.loads(cab_path.read_text(encoding='utf-8'))))
         return cab_cache[0]
+
+    def save_prefabs():
+        for rel, group, roots, *opt in spec.get('prefabs', []):
+            if args.only not in (None, group):
+                continue
+            ext = external() if opt and opt[0].get('ext') else None
+            for name, im in sorted(prefab_sprites(load(game, rel), roots, ext, bool(opt and opt[0].get('particles'))).items()):
+                save(group, name, im)
+
+    def save_named():
+        for rel, group, names in spec.get('named', []):
+            if args.only not in (None, group):
+                continue
+            for name, im in sorted(sprites_by_name(load(game, rel), set(names), full=True).items()):
+                save(group, name, im)
+
+    def write_manifest(mine):
+        """Put the written groups in the manifest; the old groups `mine` names are dropped first."""
+        man = Path(args.manifest)
+        doc = {'version': 1, 'source': 'local-client', 'count': 0, 'groups': {}}
+        if man.exists():
+            doc = json.loads(man.read_text(encoding='utf-8'))
+        old = {k: v for k, v in (doc.get('groups') or {}).items() if not mine(k)}
+        doc['groups'] = {**old, **groups}
+        doc['count'] = sum(len(v) for v in doc['groups'].values())
+        man.write_text(json.dumps(doc, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+        n = sum(len(v) for v in groups.values())
+        for sub in sorted(groups):
+            print(f'  {sub}: {len(groups[sub])}')
+        print(f'done: {n} files under {out_root}/{base}, manifest {man} ({doc["count"]} entries)')
+        return 0
+
+    if args.only:
+        if any(args.only == group for _rel, group, _roots in spec.get('films', [])):
+            raise SystemExit(f'--only {args.only}: that group also holds films (run without --only)')
+        save_prefabs()
+        save_named()
+        if not groups:
+            raise SystemExit(f"--only {args.only}: no such group in the season's 'prefabs' / 'named'")
+        return write_manifest(lambda k: k in groups)
 
     env = load(game, spec['bundle'])
     names = {n for n, _ in spec['backdrop']['layers']} | set(spec['logos'])
@@ -1293,10 +1357,7 @@ def main(argv=None):
                 print(f'warn: {rel} has no arts/{folder}', file=sys.stderr)
             for name, im in sorted(found.get(folder, {}).items()):
                 save(folder, name, im)
-    for rel, group, roots, *opt in spec.get('prefabs', []):
-        ext = external() if opt and opt[0].get('ext') else None
-        for name, im in sorted(prefab_sprites(load(game, rel), roots, ext).items()):
-            save(group, name, im)
+    save_prefabs()
     for rel, group, roots in spec.get('films', []):
         fenv = load(game, rel)
         for root_name in roots:
@@ -1304,9 +1365,7 @@ def main(argv=None):
             for name, im in sorted(pictures.items()):
                 save(group, name, im)
             save_json(group, f'film_{root_name}', film)
-    for rel, group, names in spec.get('named', []):
-        for name, im in sorted(sprites_by_name(load(game, rel), set(names), full=True).items()):
-            save(group, name, im)
+    save_named()
     if spec.get('skin'):
         senv = load(game, spec['skin'])
         skin = {}
@@ -1343,19 +1402,7 @@ def main(argv=None):
             save('entry', name, im)
         save_json('entry', 'film', film)
 
-    man = Path(args.manifest)
-    doc = {'version': 1, 'source': 'local-client', 'count': 0, 'groups': {}}
-    if man.exists():
-        doc = json.loads(man.read_text(encoding='utf-8'))
-    old = {k: v for k, v in (doc.get('groups') or {}).items() if k != base and not k.startswith(base + '/')}
-    doc['groups'] = {**old, **groups}
-    doc['count'] = sum(len(v) for v in doc['groups'].values())
-    man.write_text(json.dumps(doc, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
-    n = sum(len(v) for v in groups.values())
-    for sub in sorted(groups):
-        print(f'  {sub}: {len(groups[sub])}')
-    print(f'done: {n} files under {out_root}/{base}, manifest {man} ({doc["count"]} entries)')
-    return 0
+    return write_manifest(lambda k: k == base or k.startswith(base + '/'))
 
 
 if __name__ == '__main__':

@@ -1063,37 +1063,102 @@ button.bpop__harmony:hover { border-style: solid; color: #fff; }
 .aglow__dec { left: 50%; top: 50%; width: calc(var(--gu) * 68); height: calc(var(--gu) * 20); translate: -50% calc(-50% - var(--gu) * 41.3);
   background: var(--aglow-dec, linear-gradient(#ff9a5e, #ff9a5e) center / 60% 30% no-repeat) center / 100% 100% no-repeat; }
 .aglow__dec.is-down { translate: -50% calc(-50% + var(--gu) * 41.3); transform: scaleY(-1); }
-.bdmg__pct { display: inline-flex; align-items: baseline; gap: .02rem; color: #fff; white-space: nowrap; text-shadow: 0 1px 3px #000; }
-.bdmg__pct b { font-size: .2rem; font-weight: 700; }
-.bdmg__pct small { font-size: .15rem; font-weight: 700; }
-/* ✗ (icon_damage): two strokes */
-.bdmg__x { width: .14rem; height: .14rem; align-self: center; background: #fff;
+/* the leader ranking (boss_damage_stats_panel, rows boss_damage_stats_item 238 × 75, 4 apart; ui/avatarBadges.js): every
+   place and size is the prefab's in --bu, about two thirds of the official size — at the full one the switch would stand on the
+   round damage chip (.gm__effects). `.has-art` puts the official sprites on, without them CSS shapes stand in the same places */
+.bdmg { --bu: .0096rem; position: absolute; z-index: 6; right: .3rem; top: calc(50% - var(--bu) * 139.6); width: calc(var(--bu) * 238); display: flex; flex-direction: column; align-items: flex-end; pointer-events: none; }
+.bdmg__toggle {
+  position: relative; width: calc(var(--bu) * 105.93); height: calc(var(--bu) * 46.12); padding: 0 0 0 calc(var(--bu) * 32.4); border: 0; cursor: pointer; pointer-events: auto;
+  display: flex; align-items: center; background: linear-gradient(rgba(255, 255, 255, .2), rgba(255, 255, 255, .2)) right center / calc(var(--bu) * 104) calc(var(--bu) * 32) no-repeat;
+  color: #fff; font: inherit; font-size: calc(var(--bu) * 13); line-height: 1.4; white-space: nowrap;
+}
+.bdmg__toggle > * { z-index: 1; } /* over the plate (::after; ::before is the touch area, css/devices.css) */
+.bdmg__toggle span { position: relative; }
+.bdmg__arrow { position: absolute; left: calc(var(--bu) * 18.5); top: 50%; width: calc(var(--bu) * 8); height: calc(var(--bu) * 12); margin-top: calc(var(--bu) * -6); background: #fff;
+  clip-path: polygon(0 0, 100% 50%, 0 100%); transition: rotate .5s cubic-bezier(.22, 1, .36, 1); }
+.bdmg__sword { display: none; }
+.bdmg.is-hidden .bdmg__arrow { rotate: 180deg; }
+/* autochess_battle_operator_damage_rank_show_switch: the list goes 102.3 to the right and fades, .5 s */
+.bdmg__list { position: relative; pointer-events: auto; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: calc(var(--bu) * 4);
+  transition: translate .5s cubic-bezier(.22, 1, .36, 1), opacity .5s cubic-bezier(.22, 1, .36, 1), visibility .5s; }
+.bdmg.is-hidden .bdmg__list { translate: calc(var(--bu) * 102.3) 0; opacity: 0; visibility: hidden; }
+.bdmg__row { position: relative; width: calc(var(--bu) * 238); height: calc(var(--bu) * 75); }
+.bdmg__row::before { content: ''; position: absolute; left: calc(var(--bu) * 10.2); top: calc(var(--bu) * -4.5); width: calc(var(--bu) * 208); height: calc(var(--bu) * 84);
+  background: linear-gradient(90deg, transparent, rgba(0, 0, 0, .5) 50%, transparent); }
+.bdmg__name { position: absolute; right: calc(var(--bu) * 85.2); top: calc(var(--bu) * 10.58); max-width: calc(var(--bu) * 152.5); height: calc(var(--bu) * 25.44); line-height: calc(var(--bu) * 25.44);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #f0f0f0; font-size: calc(var(--bu) * 17); text-shadow: 0 0 2px #000, 0 1px 2px #000; }
+.bdmg__row.is-self .bdmg__name { color: #5af2c2; }
+/* layout_damage_percent and group_ui_fx: centred 122.9 from the row's left */
+.bdmg__pct { position: absolute; left: calc(var(--bu) * 122.89); top: calc(var(--bu) * 51.05); translate: -50% -50%; display: flex; align-items: center; color: #fff; white-space: nowrap; line-height: 1.4; }
+.bdmg__pct b { font-size: calc(var(--bu) * 18); font-weight: 500; }
+.bdmg__pct small { font-size: calc(var(--bu) * 16); font-weight: 700; }
+.bdmg__x { width: calc(var(--bu) * 16); height: calc(var(--bu) * 16); background: #fff;
   -webkit-mask: linear-gradient(45deg, transparent 40%, #000 40% 60%, transparent 60%), linear-gradient(-45deg, transparent 40%, #000 40% 60%, transparent 60%);
   mask: linear-gradient(45deg, transparent 40%, #000 40% 60%, transparent 60%), linear-gradient(-45deg, transparent 40%, #000 40% 60%, transparent 60%); }
-/* the list (boss_damage_stats_panel, right-centre; rows boss_damage_stats_item 238×75: the name right-aligned in #5AF2C2,
-   ✗ n% under it, the operator's portrait at the right) */
-.bdmg { position: absolute; z-index: 6; right: .3rem; top: 50%; transform: translateY(-50%); width: 2.4rem; display: flex; flex-direction: column; align-items: flex-end; gap: .04rem; pointer-events: auto; }
-.bdmg__toggle {
-  display: inline-flex; align-items: center; gap: .06rem; height: .34rem; padding: 0 .14rem; border: 0; cursor: pointer;
-  background: rgba(255, 255, 255, .2); color: #fff; font: inherit; font-size: .13rem;
+/* the row's light: soft_light (149 × 65, rank_3 149 × 53) in its colour, alpha 0 → 1 at 26 % → 1 at 38 % → 0, the n glows of
+   a rank evenly through one life; the triangles start beside the centre and drift 10–30 a second outwards as they shrink */
+.bdmg__light { position: absolute; left: calc(var(--bu) * 122.89); top: calc(var(--bu) * 51.7); width: 0; height: 0; pointer-events: none; }
+.bdmg__light i { position: absolute; display: block; }
+.bdmg__glow { --gh: 65; left: calc(var(--bu) * -74.5); top: calc(var(--bu) * var(--gh) / -2); width: calc(var(--bu) * 149); height: calc(var(--bu) * var(--gh)); background: var(--lc); opacity: .3;
+  -webkit-mask: var(--bd-glow, radial-gradient(closest-side, #000, transparent)) center / 100% 100%; mask: var(--bd-glow, radial-gradient(closest-side, #000, transparent)) center / 100% 100%;
+  animation: bdmg-glow var(--ll) linear calc(var(--ll) * var(--i) / var(--n) * -1) infinite; }
+@keyframes bdmg-glow { 0%, 100% { opacity: 0; } 26%, 38% { opacity: 1; } }
+.is-r1 .bdmg__light { --lc: rgba(206, 106, 50, .722); --ll: 2.5s; }
+.is-r2 .bdmg__light { --lc: rgba(205, 65, 50, .65); --ll: 2s; }
+.is-r3 .bdmg__light { --lc: rgb(205, 65, 50); --ll: 3s; }
+.is-r3 .bdmg__glow { --gh: 53; }
+.bdmg__tri, .bdmg__dec { display: none !important; }
+.has-art .bdmg__tri { display: block !important; --x: -20; --y: 4; --s: 18; --d: -1; left: calc(var(--bu) * (var(--x) - var(--s) / 2)); top: calc(var(--bu) * (var(--y) - var(--s) / 2)); width: calc(var(--bu) * var(--s)); height: calc(var(--bu) * var(--s));
+  background: #d55c2c; opacity: 0; mix-blend-mode: plus-lighter; rotate: calc(90deg * var(--d)); -webkit-mask: var(--bd-tri) center / 100% 100%; mask: var(--bd-tri) center / 100% 100%;
+  animation: bdmg-tri .8s linear calc(.8s * var(--i) / var(--n) * -1) infinite; }
+.has-art .bdmg__tri.is-right { --d: 1; --x: 17; --y: -4; }
+.has-art .bdmg__tri:nth-child(even) { --x: -29; --y: -7; --s: 12; }
+.has-art .bdmg__tri:nth-child(3n) { --x: -14; --y: 9; --s: 24; }
+.has-art .bdmg__tri.is-right:nth-child(even) { --x: 15; --y: 5; --s: 14; }
+.is-r2 .bdmg__tri { --ta: .62; }
+@keyframes bdmg-tri {
+  0% { opacity: 0; translate: 0 0; scale: 1; } 15%, 37% { opacity: var(--ta, 1); } 64% { scale: .858; }
+  100% { opacity: 0; translate: calc(var(--bu) * 16 * var(--d)) 0; scale: .549; }
 }
-.bdmg__arrow { width: .07rem; height: .1rem; background: #fff; clip-path: polygon(100% 0, 0 50%, 100% 100%); }
-.bdmg.is-hidden .bdmg__arrow { transform: scaleX(-1); }
-.bdmg__list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: .04rem; }
-.bdmg__row {
-  position: relative; display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; column-gap: .1rem; align-items: center;
-  width: 2.4rem; min-height: .72rem; padding: .04rem .04rem .04rem .1rem; box-sizing: border-box;
-  background: linear-gradient(90deg, transparent, rgba(0, 0, 0, .55) 40%, rgba(0, 0, 0, .7));
-}
-.bdmg__name { grid-column: 1; grid-row: 1; justify-self: end; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #5af2c2; font-size: .16rem; text-shadow: 0 1px 2px #000; }
-.bdmg__row .bdmg__pct { grid-column: 1; grid-row: 2; justify-self: end; }
-.bdmg__op { grid-column: 2; grid-row: 1 / 3; }
-.bdmg__row.is-r1 { box-shadow: inset -.03rem 0 0 rgba(255, 197, 0, .5); }
-.bdmg__row.is-r2 { box-shadow: inset -.03rem 0 0 rgba(255, 174, 81, .8); }
-.bdmg__row.is-r3 { box-shadow: inset -.04rem 0 0 #ff9a5e; }
+.has-art .bdmg__dec { display: block !important; left: calc(var(--bu) * -20); top: calc(var(--bu) * -17.92); width: calc(var(--bu) * 40); height: calc(var(--bu) * 36); background: var(--bd-dec) center / 100% 100%; }
+/* group_char_avatar: the plate, the picture, the frame over it (an elite's in gold with the gradient at its foot), the tier */
+.bdmg__op { position: absolute; left: calc(var(--bu) * 165.69); top: calc(var(--bu) * 3.49); width: calc(var(--bu) * 62.88); height: calc(var(--bu) * 63.64); }
+.bdmg__op .uthumb { --ut: calc(var(--bu) * 63.26); }
+.bdmg__op .uthumb__art, .bdmg__op .uthumb.is-golden .uthumb__art { background: #151515; border: 0; clip-path: none; box-shadow: none; }
+.bdmg__op .uthumb::after, .bdmg__op .uthumb.is-golden::after { content: ''; position: absolute; inset: auto; left: calc(var(--bu) * -3.5); top: calc(var(--bu) * -2.7); width: calc(var(--bu) * 69.89); height: calc(var(--bu) * 70.8);
+  box-sizing: border-box; border: calc(var(--bu) * 2.2) solid #5b5b5b; background: none; clip-path: none; pointer-events: none; }
+.bdmg__op .uthumb.is-golden::after { border-color: #f68e1e; }
+.bdmg__op .uthumb.is-golden::before { content: ''; position: absolute; z-index: 1; left: calc(var(--bu) * .5); top: calc(var(--bu) * 40); width: calc(var(--bu) * 61.84); height: calc(var(--bu) * 24);
+  background: var(--bd-gold, linear-gradient(transparent, rgba(190, 92, 38, .64))) center / 100% 100%; pointer-events: none; }
+.bdmg__op .uthumb__tier { z-index: 2; left: calc(var(--bu) * -7.2); top: calc(var(--bu) * 43.2); width: calc(var(--bu) * 24); height: calc(var(--bu) * 24); min-width: 0; transform: none; font-size: calc(var(--bu) * 13); }
+.bdmg__op .uthumb__tier img { filter: none; }
+/* the sprites */
+.bdmg.has-art::before { content: ''; position: absolute; right: -.3rem; top: calc(var(--bu) * -29.6); left: calc(var(--bu) * .92); height: calc(var(--bu) * 427.5); background: var(--bd-shadow) center / 100% 100% no-repeat;
+  pointer-events: none; transition: opacity .5s cubic-bezier(.22, 1, .36, 1); }
+.bdmg.has-art.is-hidden::before { opacity: 0; }
+.has-art .bdmg__toggle { background: none; }
+.has-art .bdmg__toggle::after { content: ''; position: absolute; right: 0; top: calc(var(--bu) * 6.75); width: calc(var(--bu) * 104); height: calc(var(--bu) * 40); background: var(--bd-toggle) center / 100% 100%; opacity: .2;
+  transition: opacity .5s cubic-bezier(.22, 1, .36, 1), filter .5s cubic-bezier(.22, 1, .36, 1); }
+.has-art.is-hidden .bdmg__toggle::after { opacity: .5; filter: brightness(0); }
+.has-art .bdmg__toggle:hover::after { opacity: .35; }
+.has-art.is-hidden .bdmg__toggle:hover::after { opacity: .65; }
+.has-art .bdmg__arrow { clip-path: none; background: var(--bd-arrow) center / 100% 100%; }
+.has-art .bdmg__sword { display: block; position: absolute; left: calc(var(--bu) * 16); top: 50%; width: calc(var(--bu) * 36); height: calc(var(--bu) * 40); margin-top: calc(var(--bu) * -20); background: var(--bd-sword) center / 100% 100%; opacity: 0;
+  transition: opacity .5s cubic-bezier(.22, 1, .36, 1); }
+.has-art.is-hidden .bdmg__sword { opacity: 1; }
+.has-art.is-hidden .bdmg__toggle { padding-left: calc(var(--bu) * 42.6); }
+.has-art .bdmg__row::before { background: var(--bd-back) center / 100% 100%; }
+.has-art .bdmg__x { -webkit-mask: none; mask: none; background: var(--bd-dmg) center / 100% 100%; }
+.has-art .bdmg__pct small { width: calc(var(--bu) * 20); height: calc(var(--bu) * 20); font-size: 0; background: var(--bd-pc) center / 100% 100%; }
+.has-art .bdmg__op .uthumb::after, .has-art .bdmg__op .uthumb.is-golden::after { border: 0; background: #5b5b5b; -webkit-mask: var(--bd-frame) center / 100% 100%; mask: var(--bd-frame) center / 100% 100%; }
+.has-art .bdmg__op .uthumb.is-golden::after { background: #f68e1e; }
+/* common_chess_level at .5: 48 × 48 */
+.has-art .bdmg__op .uthumb__tier { background: var(--bdt) center / 100% 100%; }
+.has-art .bdmg__op .uthumb__tier img { visibility: hidden; }
+.bdmg.has-art .uthumb--t1 { --bdt: var(--bd-t1); } .bdmg.has-art .uthumb--t2 { --bdt: var(--bd-t2); } .bdmg.has-art .uthumb--t3 { --bdt: var(--bd-t3); }
+.bdmg.has-art .uthumb--t4 { --bdt: var(--bd-t4); } .bdmg.has-art .uthumb--t5 { --bdt: var(--bd-t5); } .bdmg.has-art .uthumb--t6 { --bdt: var(--bd-t6); }
 @media (max-height: 600px) and (pointer: coarse), (max-height: 600px) and (any-pointer: coarse) {
   /* under the top-right 放弃战斗 (the ready slot): its box ends 2.2rem down and its 44 px touch area ~5 px past that —
      at 2.1rem the 隐藏 switch sat under both (2026-11-27), at 1.25rem the button covered the first row */
-  .bdmg { top: calc(2.2rem + 8px); transform: none; width: 2rem; }
-  .bdmg__row { width: 2rem; min-height: .6rem; }
+  .bdmg { --bu: .009rem; top: calc(2.2rem + 8px); }
 }

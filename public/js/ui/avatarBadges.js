@@ -14,13 +14,15 @@
 //     damage_fx_frame_cross frame pulsing and damage_fx_dec above and below (css/screens/game-panels.css .aglow). The
 //     share's number is the leader-damage bubble's, once per step (ui/statusBubbles.js; maintainer decision 2026-11-27).
 //   * the list (boss_damage_stats_panel / _item): the match's top 3 operators against the leader, any player (one may
-//     hold two rows), each row the player's name (#5AF2C2), the operator's ✗ n% and its portrait with its tier; a
-//     隐藏 / 显示 switch above; it comes
-//     `bossDamageStatsDelay` seconds into the fight. The row styles by percent (bossDamageRowThresholds 30 / 60 / 100 →
-//     the item's group_ranks rank_1…3) [ASSUMED·CN: the table pairs the thresholds with style ids bg_1…3; which of the
-//     item's nodes a style lights is the CN client's].
+//     hold two rows), each row the player's name (the viewer's own #5AF2C2, another's #F0F0F0), the operator's
+//     icon_damage n icon_percent on the light of its share, and its portrait (frame #5B5B5B, an elite's #F68E1E with
+//     char_avatar_gold_gradient) with its tier; a 隐藏 / 显示 switch above; it comes `bossDamageStatsDelay` seconds into
+//     the fight. The light (rowStyleOf: bossDamageRowThresholds 30 / 60 / 100 are the most a row of style bg_1 / 2 / 3
+//     holds — an official screenshot has 4 % and 2 % on the orange rank_1 light, 43 % on the red rank_2) is the item's
+//     group_ranks rank_N: soft glows fading in and out, from rank_2 triangles drifting outwards, rank_3 with
+//     high_damage_dec. Its sprites are the group `bossrank` of tools/local-extract/season_ui.py, for 盟约's list too.
 // The theme's sprites are looked up as `seasonSkin/<sprite>` (ui/assetUrls.js withSeasonArt); without them the badges
-// are drawn in CSS (css/screens/game-panels.css .abadge / .aglow / .bdmg).
+// are drawn in CSS (css/screens/game-panels.css .abadge / .aglow); so is the list without its own (.bdmg, .has-art with).
 
 import { useEffect, useState } from '../../vendor/hooks.module.js';
 import { PHASE } from '../../../shared/constants.js';
@@ -29,7 +31,7 @@ import { FieldedThumb } from './gameComponents.js';
 import { playerSkins } from './skins.js';
 import { settingsStore } from './settings.js';
 import { uiUrl } from './assetUrls.js';
-import { data } from '../data.js';
+import { data, localAsset } from '../data.js';
 import { t, tc } from '../../../shared/i18n.js';
 import { playerName } from '../../../shared/botNames.js';
 
@@ -72,9 +74,49 @@ export const streakStep = (n, thresholds) => Math.min(2, stepOf(n, thresholds));
 /** @param {unknown} phase */
 const isBoss = (phase) => phase === PHASE.FINAL_ASSAULT || phase === PHASE.HIDDEN_CORE;
 
-/** ✗ n% (icon_damage, the percent, icon_percent) — the ranking's rows. @param {{ pct: number, cls?: string }} p */
-function Pct({ pct, cls = '' }) {
-  return html`<span class=${`bdmg__pct ${cls}`}><i class="bdmg__x" aria-hidden="true"></i><b class="num">${pct}</b><small>%</small></span>`;
+/**
+ * A ranking row's style 1…3: the first of the ascending `limits` its percent does not pass (bossDamageStatsStyleList's
+ * bg_1 up to 30, bg_2 up to 60, bg_3 up to 100) [ASSUMED·화면: the limit itself still in its style].
+ * @param {number} pct @param {number[]} limits
+ */
+export function rowStyleOf(pct, limits) {
+  const i = limits.findIndex((l) => pct <= l);
+  return i < 0 ? limits.length : i + 1;
+}
+
+/**
+ * The ranking's sprites (tools/local-extract/season_ui.py `bossrank`) by the CSS variable each one fills; t1…6 are the
+ * tiers as common_chess_level draws them (not the bordered icon of the shop and the outer screens, TierChip).
+ */
+export const RANK_ART = Object.freeze({
+  toggle: 'btn_toggle_back', arrow: 'arrow', sword: 'icon_btn_damage', shadow: 'list_shadow', back: 'back_shadow', dmg: 'icon_damage',
+  pc: 'icon_percent', frame: 'char_avatar_frame', gold: 'char_avatar_gold_gradient', dec: 'high_damage_dec', glow: 'tex_soft_glow', tri: 'tex_glow_triangle',
+  t1: 'img_chess_level_1', t2: 'img_chess_level_2', t3: 'img_chess_level_3', t4: 'img_chess_level_4', t5: 'img_chess_level_5', t6: 'img_chess_level_6',
+});
+
+/** The ranking's art as a style string of `--bd-*` variables, or null unless every sprite is there. @returns {string|null} */
+function rankArt() {
+  let out = '';
+  for (const [k, sprite] of Object.entries(RANK_ART)) {
+    const u = localAsset('season/act3autochess/bossrank', sprite);
+    if (!u) return null;
+    out += `--bd-${k}:url("${u}");`;
+  }
+  return out;
+}
+
+/**
+ * How many particles of rank_1…3 are alive at once (rate × mean lifetime): soft_light, triangle_left, triangle_right. The
+ * css moves each through its whole life, one after another.
+ */
+const RANK_LIGHT = Object.freeze([[2, 0, 0], [3, 3, 1], [3, 4, 2]]);
+
+/** The light behind a row's percent (group_ranks rank_N). @param {{ rank: number }} p */
+function RankLight({ rank }) {
+  const [glow, left, right] = RANK_LIGHT[rank - 1] || RANK_LIGHT[0];
+  /** @param {number} n @param {string} cls */
+  const some = (n, cls) => Array.from({ length: n }, (_, i) => html`<i key=${`${cls}${i}`} class=${cls} style=${`--i:${i};--n:${n}`}></i>`);
+  return html`<i class="bdmg__light" aria-hidden="true">${some(glow, 'bdmg__glow')}${some(left, 'bdmg__tri')}${some(right, 'bdmg__tri is-right')}${rank >= 3 ? html`<i class="bdmg__dec"></i>` : null}</i>`;
 }
 
 /**
@@ -135,22 +177,24 @@ export function BossDamagePanel({ pub, myId = null }) {
   const others = settingsStore.get().otherSkins !== false;
   const rows = (Array.isArray(pub?.leaderTop) ? pub.leaderTop : []).filter((/** @type {Bag | null} */ r) => r && typeof r.chess === 'string' && Number.isFinite(r.pct)).slice(0, 3);
   if (!rows.length) return null;
-  return html`<aside class=${hidden ? 'bdmg is-hidden' : 'bdmg'} aria-label=${t('领袖伤害')}>
+  const art = rankArt();
+  return html`<aside class=${`bdmg${hidden ? ' is-hidden' : ''}${art ? ' has-art' : ''}`} style=${art || undefined} aria-label=${t('领袖伤害')}>
     <button type="button" class="bdmg__toggle" aria-expanded=${!hidden} onClick=${() => setHidden((h) => !h)}
       onKeyDown=${(/** @type {KeyboardEvent} */ e) => { if (e.key === ' ') e.stopPropagation(); }}>
-      <i class="bdmg__arrow" aria-hidden="true"></i><span>${hidden ? tc('toggle', '显示') : tc('toggle', '隐藏')}</span>
+      <i class="bdmg__arrow" aria-hidden="true"></i><i class="bdmg__sword" aria-hidden="true"></i><span>${hidden ? tc('toggle', '显示') : tc('toggle', '隐藏')}</span>
     </button>
-    ${hidden ? null : html`<ol class="bdmg__list">${rows.map((/** @type {Bag} */ r, /** @type {number} */ i) => {
-      const rank = stepOf(r.pct, c.bossDamageRowThresholds);
+    <ol class="bdmg__list" aria-hidden=${hidden}>${rows.map((/** @type {Bag} */ r, /** @type {number} */ i) => {
+      const rank = rowStyleOf(r.pct, c.bossDamageRowThresholds);
       const kind = !data.lookup('chess', r.chess) && data.lookup('tokens', r.chess) ? 'token' : 'chess';
       // a 自选 slot's row draws its pick, a 补位 row its stand-in (the row's diy / standInFor, views.js _leaderTopView)
       const u = { id: r.chess, kind, diy: r.diy && typeof r.diy.charId === 'string' ? r.diy : null, standInFor: typeof r.standInFor === 'string' ? r.standInFor : null };
-      return html`<li key=${`${i}:${r.pid}:${r.chess}`} class=${`bdmg__row is-r${rank}`}>
+      return html`<li key=${`${i}:${r.pid}:${r.chess}`} class=${`bdmg__row is-r${rank}${r.pid === myId ? ' is-self' : ''}`}>
+        <${RankLight} rank=${rank} />
         <span class="bdmg__name">${playerName(names.get(r.pid)) || t('博士')}</span>
-        <${Pct} pct=${r.pct} />
+        <span class="bdmg__pct"><i class="bdmg__x" aria-hidden="true"></i><b class="num">${r.pct}</b><small>%</small></span>
         <span class="bdmg__op"><${FieldedThumb} u=${u}
           ownSkin=${r.pid === myId} skinsOf=${r.pid === myId ? null : playerSkins(pub?.players || [], r.pid, others)} /></span>
       </li>`;
-    })}</ol>`}
+    })}</ol>
   </aside>`;
 }
