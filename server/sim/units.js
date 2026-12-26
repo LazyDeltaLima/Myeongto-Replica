@@ -279,7 +279,7 @@ export class Unit {
     // stolen ATK / DEF)
     const atk = Math.max(0, fin(((baseAtk + a('atkFlat')) * Math.max(0, 1 + a('atkPct')) + a('atkFinal')) * m('atkMul'), fin(b.atk, 0)));
     const def = Math.max(0, fin(((baseDef + a('defFlat')) * Math.max(0, 1 + a('defPct')) + a('defFinal')) * m('defMul'), fin(b.def, 0)));
-    const res = clamp(fin((b.res + a('resFlat')) * m('resMul'), fin(b.res, 0)), 0, 100);
+    const res = clamp(fin((b.res * m('resBaseMul') + a('resFlat')) * m('resMul'), fin(b.res, 0)), 0, 100);
     const aspd = clamp(fin((b.aspd + a('aspd')) * Math.max(0, 1 + a('aspdPct')), 100), ASPD_MIN, ASPD_MAX);
     const bBat = fin(b.bat, 1) > 0 ? fin(b.bat, 1) : 1;
     const bat = fin(bBat * Math.max(0.1, 1 + a('batPct')), bBat);

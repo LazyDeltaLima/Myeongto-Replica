@@ -143,7 +143,7 @@ test('one random operator, drawn in every battle; 生还者合约 grows by the r
   const { m, ps } = atPrep();
   const WANT = {
     [DANCE]: (v) => ({ atkBaseMul: 1 + v.stat, hpBaseMul: 1 + v.stat }),
-    [WHETSTONE]: (v) => ({ atkBaseMul: 1 + v.stat, defBaseMul: 1 + v.stat, hpBaseMul: 1 + v.stat, blockCnt: v.block }),
+    [WHETSTONE]: (v, n, u) => ({ atkBaseMul: 1 + v.stat, defBaseMul: 1 + v.stat, hpBaseMul: 1 + v.stat, resBaseMul: 1 + v.stat, blockCnt: (v.mul - 1) * u.base.blockCnt }),
     [PACT]: (v, n) => ({ atkBaseMul: 1 + v.stat + v.step * n, defBaseMul: 1 + v.stat + v.step * n }),
   };
   assert.deepEqual(Object.keys(WANT).sort(), [...RANDOM_RELICS].sort());
@@ -156,7 +156,7 @@ test('one random operator, drawn in every battle; 生还者合约 grows by the r
       const n = seed % 3, b = battleOf(normalSpec(m, ps, { seed, round: 4 + n }));
       const mods = allOf(b, ps, id), at = mods.findIndex(Boolean);
       assert.equal(count(mods, Boolean), 1, id);
-      for (const [k, x] of Object.entries(want(V(id), n))) near(mods[at][k], x, `${id} ${k}`);
+      for (const [k, x] of Object.entries(want(V(id), n, opsOf(b, ps)[at]))) near(mods[at][k], x, `${id} ${k}`);
       picked.add(at);
     }
     assert.ok(picked.size > 1, `${id}: not always the same operator`);
@@ -195,6 +195,31 @@ test('无惧之刃: the operator of the highest tier alone, among equals the one
   assert.equal(taken([over, low]), over.charId);
   // the ATK of the battle, not the operator's own: a piece of equipment on the lower one turns it round
   assert.ok(high.some((c) => c !== low && c !== over && taken([c, low]) === low.charId && taken([c, low], SOLVENT) === c.charId), 'equipment counts');
+});
+
+test('凝冰砥石: the drawn operator has its block twice and deploys with its initial SP once more', () => {
+  const { m, ps } = atPrep();
+  let moreSp = 0, moreBlock = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const run = (id) => {
+      hold(ps, ...(id ? [id] : []));
+      const b = battleOf(normalSpec(m, ps, { seed, spawns: [] })), at = new Map();
+      b.on('deploy', ({ unit: u }) => { if (u.kind === 'op' && !at.has(u.uid)) at.set(u.uid, u.skill.spTotal); }, { priority: -1000 });
+      while (at.size < opsOf(b, ps).length && b.time < 20) b.step();
+      return { b, ops: opsOf(b, ps), sp: opsOf(b, ps).map((u) => at.get(u.uid)) };
+    };
+    const plain = run(null), got = run(WHETSTONE), drawn = modsOf(got.b, ps, WHETSTONE).findIndex(Boolean);
+    assert.ok(drawn >= 0, `seed ${seed}: one is drawn`);
+    got.ops.forEach((u, i) => {
+      const max = u.skill.spCost * u.skill.maxCharges, grows = i === drawn && u.skill.kind !== 'passive' && max > 0;
+      near(got.sp[i], grows ? Math.min(max, plain.sp[i] + u.skill.initSp) : plain.sp[i], `seed ${seed}: the SP of operator ${i}`);
+      assert.equal(u.s.blockCnt, plain.ops[i].s.blockCnt + (i === drawn ? u.base.blockCnt : 0), `seed ${seed}: the block of operator ${i}`);
+      if (grows && got.sp[i] > plain.sp[i]) moreSp++;
+      if (i === drawn && u.base.blockCnt > 0) moreBlock++;
+    });
+  }
+  assert.ok(moreSp > 0 && moreBlock > 0, 'a drawn operator with initial SP and one with a block were seen');
+  m.dispose();
 });
 
 test('《第二经济改革法》: 18 SP more at every deployment', () => {

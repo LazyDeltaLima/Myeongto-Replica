@@ -42,11 +42,11 @@ export const ADD_KEYS = Object.freeze([
   'blockRadiusScale',
 ]);
 /**
- * Multiplicative mod keys (product; ^ stacks). `atkBaseMul` / `defBaseMul` / `hpBaseMul` scale the base attribute alone
+ * Multiplicative mod keys (product; ^ stacks). `atkBaseMul` / `defBaseMul` / `hpBaseMul` / `resBaseMul` scale the base attribute alone
  * (units.js _recalc); those of a `rune` buff are no part of the product (aggregateMods `runes`).
  */
 export const MUL_KEYS = Object.freeze([
-  'atkBaseMul', 'defBaseMul', 'hpBaseMul',
+  'atkBaseMul', 'defBaseMul', 'hpBaseMul', 'resBaseMul',
   'atkMul', 'defMul', 'hpMul', 'resMul', 'moveMul', 'dmgDealtMul', 'dmgTakenMul', 'physTakenMul', 'artsTakenMul',
   'trueTakenMul', 'elemTakenMul', 'elementalTakenMul', 'healingDealtMul', 'healingTakenMul', 'spRecoveryMul', 'redeployMul',
   'atkScaleMul', 'physDealtMul', 'artsDealtMul',

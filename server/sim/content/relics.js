@@ -48,11 +48,11 @@ const count = (/** @type {unknown} */ n) => Math.max(0, Math.trunc(Number(n) || 
  * its number × (1 + the sum of every relic's), so they add up with each other, multiply with the percentages of the
  * battle and leave alone what the battle adds as a fixed amount — the base attribute's own factor, units.js `*BaseMul` (the relic keys `char_attribute_mul`, `layer_…`, `…_random_target_…`, `…_specific_target_…`, `char_squad_…`;
  * official client).
- * @typedef {{ atk?: number, def?: number, hp?: number, redeploy?: number }} OwnRatios
+ * @typedef {{ atk?: number, def?: number, hp?: number, res?: number, redeploy?: number }} OwnRatios
  * @typedef {{ own?: OwnRatios, [mod: string]: number | OwnRatios | undefined }} RelicMods the buff's modifiers, and `own`
  */
 /** @type {ReadonlyArray<[keyof OwnRatios, string]>} */
-const OWN_MULS = [['atk', 'atkBaseMul'], ['def', 'defBaseMul'], ['hp', 'hpBaseMul'], ['redeploy', 'redeployMul']];
+const OWN_MULS = [['atk', 'atkBaseMul'], ['def', 'defBaseMul'], ['hp', 'hpBaseMul'], ['res', 'resBaseMul'], ['redeploy', 'redeployMul']];
 /** The buff the sum is in: one per operator, whatever relics it is from. */
 const OWN_BUFF = 'relic:own';
 /** operator → relic id → its ratios. @type {WeakMap<Unit, Map<string, OwnRatios>>} */
@@ -161,10 +161,13 @@ const perOps = (howMany, mods, who = isOp) => (/** @type {Battle} */ battle, /**
   const ops = playerOps(battle, h.playerId), v = h.relic.values, n = Math.min(v.max ?? Infinity, howMany(ops, battle, h));
   if (n > 0) (who === isOp ? eachUnit : eachTaker)(battle, h, who, (u) => buffOps(battle, h, [u], mods(v, n)));
 };
-/** One operator of the holder, drawn anew in every battle, gets `mods`. @param {(v: Values, battle: Battle, h: Holding) => RelicMods} mods */
+/** One operator of the holder, drawn anew in every battle, gets `mods`; returns it, null on an empty board. @param {(v: Values, battle: Battle, h: Holding, unit: Unit) => RelicMods} mods */
 const randomOp = (mods) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
   const ops = playerOps(battle, h.playerId);
-  if (ops.length) buffOps(battle, h, [battle.rng.pick(ops)], mods(h.relic.values, battle, h));
+  if (!ops.length) return null;
+  const unit = battle.rng.pick(ops);
+  buffOps(battle, h, [unit], mods(h.relic.values, battle, h, unit));
+  return unit;
 };
 /**
  * The relics a player is not offered because they would do nothing for that player (maintainer decision 2026-12-24):
@@ -649,7 +652,15 @@ export const BATTLE_RELICS = Object.freeze({
     buffOps(battle, h, ops, { own: { atk: h.relic.values.atk * ops.length } });
   },
   rogue_1_relic_m10: randomOp((v) => ({ own: { atk: v.stat, hp: v.stat } })),
-  rogue_3_relic_fight_8: randomOp((v) => ({ own: { atk: v.stat, def: v.stat, hp: v.stat }, blockCnt: v.block })),
+  // 凝冰砥石: 集成战略 doubles the drawn operator's Max HP, ATK, DEF, RES, block and initial SP (maintainer decision 2026-12-26: all
+  // of it; its deployment cost too, which this mode has none of). The block and the SP are the operator's own, × (mul − 1) more
+  rogue_3_relic_fight_8(battle, h) {
+    const more = h.relic.values.mul - 1;
+    const drawn = randomOp((v, _battle, _h, unit) => ({ own: { atk: v.stat, def: v.stat, hp: v.stat, res: v.stat }, blockCnt: more * unit.base.blockCnt }))(battle, h);
+    battle.on('deploy', (/** @type {{ unit: Unit, move?: boolean }} */ { unit, move }) => {
+      if (unit === drawn && !move && unit.skill) unit.skill.gainSp(more * unit.skill.initSp, 'init');
+    });
+  },
   // the rounds since the pick: each had its battle
   rogue_2_relic_fight_158: randomOp((v, battle, h) => {
     const stat = STACKS.survived(v, h.held, battle.round);
