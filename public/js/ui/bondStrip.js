@@ -51,7 +51,7 @@ const cx = (/** @type {unknown[]} */ ...p) => p.flat().filter(Boolean).join(' ')
 
 /**
  * @typedef {{ bondId: string, count?: number, layers?: number, tier?: number, active?: boolean, off?: boolean,
- *   thresholds?: number[], tempLayers?: number, harmony?: number, countsHand?: boolean, [key: string]: unknown }} StripBond
+ *   thresholds?: number[], tempLayers?: number, harmony?: number, relic?: number, countsHand?: boolean, [key: string]: unknown }} StripBond
  *   an entry of a bond list (m.private bonds, m.public players[].bonds, ui/watchBonds.js)
  * @typedef {{ phase?: { by: string, at: number[] } | null, [key: string]: unknown }} PhaseRec  a bonds.json / effects.json record
  * @typedef {{ bandSkill?: { bondSwaps?: Record<string, string> | null } | null, bandId?: string, [key: string]: unknown }} PopupPriv
@@ -210,7 +210,7 @@ export function BondStrip({ bonds, layersDisabled = false, onOpen, openId = null
         <${BondDisc} name=${rec?.name || b.bondId} icon=${bondIconUrl(m, b.bondId)} layers=${rec?.noStack ? undefined : b.layers ?? 0}
           tier=${b.tier ?? 0} maxTier=${Math.max(1, th.length)} active=${!!b.active} size="sm" showName=${true}
           layersDisabled=${layersDisabled} onClick=${() => onOpen(b.bondId)}
-          title=${`${rec?.name || b.bondId} ${b.count ?? 0}/${need ?? '-'}${/** @type {number} */ (b.harmony) > 0 ? t('（含调和 +{harmony}）', { harmony: b.harmony }) : ''}${temp ? `${t('，')}${t('临时层数')} +${temp}` : ''}`} />
+          title=${`${rec?.name || b.bondId} ${b.count ?? 0}/${need ?? '-'}${/** @type {number} */ (b.harmony) > 0 ? t('（含调和 +{harmony}）', { harmony: b.harmony }) : ''}${/** @type {number} */ (b.relic) > 0 ? t('（含藏品 +{relic}）', { relic: b.relic }) : ''}${temp ? `${t('，')}${t('临时层数')} +${temp}` : ''}`} />
         <span class=${cx('bslot__count', 'num', next == null && 'is-max')}>${b.count ?? 0}<small>/${need ?? '-'}</small></span>
       </div>`;
     })}

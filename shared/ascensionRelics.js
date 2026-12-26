@@ -19,7 +19,8 @@ import { ASCENSION_GRADES } from './ascensionCards.js';
  * `values`: the numbers of the effect, as magnitudes — the description says which way each goes. A ratio is a fraction
  * (0.15 = 15 %). A ratio of the operators' ATK / DEF / Max HP whose text says 最终 (`atkFinal` where a record has both)
  * multiplies the final value, the relics' of them added up; every other one adds up in the ordinary percentage. `t` seconds, `radius` / `dist` / `from` / `to` tiles, `max` the cap of what
- * adds up. `weakensEnemies`: ENEMY_RELIC_COOP_NOTE holds for it.
+ * adds up. `members`: what the relic adds to the member count of the bond its text names (server/match/bondsMeta.js
+ * `relicMembers`). `weakensEnemies`: ENEMY_RELIC_COOP_NOTE holds for it.
  * @typedef {{ id: string, grade: import('./ascensionCards.js').AscensionGrade, name: string, desc: string,
  *   values: Readonly<Record<string, number>>, weakensEnemies: boolean }} AscensionRelic
  */
@@ -33,10 +34,10 @@ const TEXT = Object.freeze({
   ENEMY_PHYS: N_('敌人受到的物理伤害+{phys}%'),
   SPENT_ASPD: N_('本回合每消耗{funds}资金，本场战斗中所有我方单位攻击速度+{aspd}'),
   DEPLOY_ASPD: N_('所有干员部署后{t}秒内攻击速度+{aspd}'),
-  DEF: N_('所有我方单位最终防御力+{def}%'),
+  DEF: N_('所有我方单位最终防御力+{def}%；场上有【助力】干员时，【助力】的激活人数+{members}'),
   ENEMY_DEF: N_('敌人防御力-{def}%'),
   FUNDS: N_('立即获得{funds}资金'),
-  MAX_HP: N_('所有我方单位最终最大生命值+{hp}%'),
+  MAX_HP: N_('所有我方单位最终最大生命值+{hp}%；场上有【坚守】干员时，【坚守】的激活人数+{members}'),
   REGEN: N_('所有我方单位每秒回复{regen}%最大生命值'),
   MELEE_ATK: N_('所有我方近战单位最终攻击力+{atk}%'),
   RANGED_ATK: N_('所有我方远程单位最终攻击力+{atk}%'),
@@ -48,8 +49,8 @@ const TEXT = Object.freeze({
 /** grade → id → [name, description, values]. @type {Record<number, Record<string, [string, string, Record<string, number>]>>} */
 const TABLE = {
   1: {
-    rogue_1_relic_a20: [N_('难闻的止血剂'), TEXT.MAX_HP, { hp: 0.15 }],
-    rogue_1_relic_a11: [N_('异铁小圆盾'), TEXT.DEF, { def: 0.12 }],
+    rogue_1_relic_a20: [N_('难闻的止血剂'), TEXT.MAX_HP, { hp: 0.15, members: 1 }],
+    rogue_1_relic_a11: [N_('异铁小圆盾'), TEXT.DEF, { def: 0.12, members: 1 }],
     rogue_1_relic_a14: [N_('皇帝的恩宠'), TEXT.MELEE_ATK, { atk: 0.15 }],
     rogue_1_relic_a17: [N_('显圣吊坠'), TEXT.RANGED_ATK, { atk: 0.15 }],
     rogue_1_relic_a26: [N_('制式防暴用具'), TEXT.ENEMY_ARTS, { arts: 0.15 }],
@@ -122,14 +123,14 @@ const TABLE = {
     rogue_2_relic_fight_139: [N_('疗养特供卡'), TEXT.DEPLOY_ASPD, { t: 10, aspd: 70 }],
     rogue_1_relic_m06: [N_('眼熟的雕像'), N_('敌人攻击速度-{aspd}'), { aspd: 15 }],
     rogue_3_relic_book_6: [N_('残弩-连珠'), N_('场上每有1名远程干员，所有我方单位攻击速度+{aspd}（最多计{max}名）'), { aspd: 4, max: 8 }],
-    rogue_1_relic_a13: [N_('古旧的蒸汽甲胄'), TEXT.DEF, { def: 0.35 }],
+    rogue_1_relic_a12: [N_('军团护心镜'), TEXT.DEF, { def: 0.25, members: 1 }],
     rogue_1_relic_q25: [N_('“童趣玩偶”'), TEXT.STATUS_DAMAGE, { dmg: 1000, layer: 0.015 }],
     rogue_1_relic_a07: [N_('迷迭香之拥'), TEXT.ENEMY_DEF, { def: 0.3 }],
     rogue_1_relic_r13: [N_('无瑕宝玉'), TEXT.FUNDS, { funds: 8 }],
     rogue_2_relic_fight_155: [N_('断杖-破解'), N_('场上每有1名远程干员，敌人法术抗性-{res}'), { res: 4 }],
     rogue_1_relic_a15: [N_('贵族刺剑'), TEXT.MELEE_ATK, { atk: 0.25 }],
     rogue_1_relic_a18: [N_('银餐叉'), TEXT.RANGED_ATK, { atk: 0.25 }],
-    rogue_1_relic_a21: [N_('急救药箱'), TEXT.MAX_HP, { hp: 0.35 }],
+    rogue_1_relic_a21: [N_('急救药箱'), TEXT.MAX_HP, { hp: 0.25, members: 1 }],
     rogue_6_relic_fight_1: [N_('红日冠冕'), N_('远程干员对每个敌人首次造成的伤害提升至{dmg}%'), { dmg: 3 }],
     rogue_1_relic_q33: [N_('荣耀绶带'), N_('我方单位仅阻挡1名敌人时，攻击力+{atk}%'), { atk: 1 }],
     rogue_4_relic_book_5: [N_('锈刃-遗世独立'), N_('周围4格内没有其他我方单位的干员，攻击力+{atk}%'), { atk: 0.7 }],
@@ -154,7 +155,8 @@ const TABLE = {
     rogue_2_relic_fight_158: [N_('生还者合约'), N_('每场战斗开始时，随机一名干员最终攻击力与防御力+{stat}%，此后每经过一场战斗，该加成再+{step}%'), { stat: 0.2, step: 0.2 }],
     rogue_1_relic_a16: [N_('老近卫军之锋'), TEXT.MELEE_ATK, { atk: 0.35 }],
     rogue_1_relic_a19: [N_('损坏的左轮弹巢'), TEXT.RANGED_ATK, { atk: 0.35 }],
-    rogue_1_relic_a22: [N_('未知仪器'), TEXT.MAX_HP, { hp: 0.4 }],
+    rogue_1_relic_a22: [N_('未知仪器'), TEXT.MAX_HP, { hp: 0.4, members: 1 }],
+    rogue_1_relic_a13: [N_('古旧的蒸汽甲胄'), TEXT.DEF, { def: 0.35, members: 1 }],
     rogue_3_relic_fight_8: [N_('凝冰砥石'), N_('每场战斗开始时，随机一名干员最终最大生命值、攻击力与防御力+{stat}%，阻挡数+{block}'), { stat: 0.6, block: 1 }],
     rogue_1_relic_n04: [N_('“迷醉荷谟伊”'), TEXT.REGEN, { regen: 0.02 }],
     rogue_1_relic_q17: [N_('迷梦香精'), TEXT.SP_RECOVERY, { sp: 0.5 }],

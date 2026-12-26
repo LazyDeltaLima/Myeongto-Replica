@@ -8,6 +8,7 @@ import { ascensionRelic } from '../../shared/ascensionRelics.js';
 import { buildBattleSpec, createBattleFromSpec, attachLpMeter } from '../../server/sim/spec.js';
 import { DataSource } from '../../server/sim/simdata.js';
 import { DATA, makeMatch, give, legalTileFor } from './harness.js';
+import { bondList } from '../../server/match/bondsMeta.js';
 
 const COIN = 'rogue_1_relic_r11', JADE = 'rogue_1_relic_r13', LUCKY = 'rogue_1_relic_r30', RADIO = 'rogue_1_relic_n17', MEDAL = 'rogue_1_relic_r33',
   INHIBITOR = 'rogue_1_relic_r02', SPEECH = 'rogue_1_relic_r28', INSTALLATION = 'rogue_2_relic_grace_54',
@@ -212,4 +213,38 @@ test('《杜林地上环游记》 in a boss field and in 联防', () => {
   };
   assert.deepEqual([lost('boss'), lost('hidden'), lost('unite')], [2, 2, 3]);
   m.dispose();
+});
+
+test('Max HP → 坚守, DEF → 助力: a relic is one more member once a real one is on the board, and the relics add up', () => {
+  const why = 'docs/rules/sim.md 「임계의 유물」 「맹약 인원수」: server/match/bondsMeta.js relicMembers';
+  const [HEMO, KIT, SHIELD, MIRROR] = ['a20', 'a21', 'a11', 'a12'].map((x) => `rogue_1_relic_${x}`);
+  const state = (ps, id) => { const b = ps.bonds[id]; return [b.count, b.tier, b.relic ?? 0]; };
+  const put = (m, ps, c) => give(m, ps, c, 'board', legalTileFor(m, ps, c));
+  const members = (bond) => DATA.bonds[bond].visibleMembers;
+  {
+    const { h, m, ps } = taken(HEMO);
+    clear(ps);
+    assert.deepEqual(state(ps, 'steadShip'), [0, 0, 0], `no 坚守 operator on the board: the relic counts nothing (${why})`);
+    put(m, ps, members('steadShip')[0]);
+    assert.deepEqual(state(ps, 'steadShip'), [2, 1, 1], why);
+    m.takeRelic(ps, ascensionRelic(KIT));
+    assert.deepEqual(state(ps, 'steadShip'), [3, 2, 2], `two relics: two more (${why})`);
+    assert.equal(bondList(m.gd, ps.bondsView(), { full: true }).find((b) => b.bondId === 'steadShip').relic, 2, 'the view says where the count is from');
+    assert.equal(ps.bonds.deputShip.count, 0, 'another bond: untouched');
+    h.invariants(); m.dispose();
+  }
+  {
+    const { h, m, ps } = taken(SHIELD);
+    clear(ps);
+    const op = members('deputShip')[0];
+    put(m, ps, op);
+    assert.deepEqual(state(ps, 'deputShip'), [2, 1, 1], why);
+    m.takeRelic(ps, ascensionRelic(MIRROR));
+    assert.deepEqual(state(ps, 'deputShip'), [3, 2, 2], `助力's second stage counts the relics too (${why})`);
+    const before = ps.layers.deputShip ?? 0;
+    shortWave(m, 0);
+    toRound(h, 5);
+    assert.ok(ps.layers.deputShip >= before + DATA.bonds.deputShip.bb.more_layer, `active with one real member, its layers at the end of the prep: ${ps.layers.deputShip}`);
+    h.invariants(); m.dispose();
+  }
 });

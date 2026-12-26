@@ -13,6 +13,9 @@
 //                    (bondList: m.private bonds, m.public players[].bonds), so the client's bond popup can say where the
 //                    extra count comes from without re-deriving the rule (DESIGN §21.26); the battle input does not
 //                    (bondSnapshot).
+//   临界's relics (shared/ascensionRelics.js `members`; feat, maintainer decision 2026-12-26): `ps.relicMembers[bondId]` is
+//                    added to the count of a bond that has ≥ 1 real member on the board, like 调和's +1 — the relics'
+//                    add up, and 助力's upper tiers count it too. Such a state carries `relic: n` for the views.
 //   助力 (deputShip): tier 1 needs `thresholds[0]` distinct operators; the upper tiers count operators that differ
 //                    in name OR elite state (PRTS 修正).
 //   独行 (soloShip, count_threshold_downward): active iff 1 ≤ count ≤ maxCount (distinct 独行 operators).
@@ -25,10 +28,10 @@
 
 import { layerGainRoom } from '../../shared/constants.js';
 /** @import { GameData } from './gamedata.js' */
-/** @typedef {{ board: Map<string, any>, hand: Array<any>, layers: Record<string, number>, bondCountBonus?: Record<string, number> }} BondsPlayer */
+/** @typedef {{ board: Map<string, any>, hand: Array<any>, layers: Record<string, number>, bondCountBonus?: Record<string, number>, relicMembers?: Record<string, number> }} BondsPlayer */
 /**
  * One entry of bondList.
- * @typedef {{ bondId: string, count: number, active: boolean, tier: number, layers: number, harmony?: number, off?: true,
+ * @typedef {{ bondId: string, count: number, active: boolean, tier: number, layers: number, harmony?: number, relic?: number, off?: true,
  *   thresholds?: number[], countsHand?: boolean }} BondEntry
  */
 
@@ -120,16 +123,17 @@ const layersIn = (ps, id) => {
 };
 
 /**
- * Compute every bond's state for a player. `harmony` (only present when it applies) = the +1 that 调和 added to `count`.
+ * Compute every bond's state for a player. `harmony` (only present when it applies) = the +1 that 调和 added to `count`,
+ * `relic` (the same) = what 临界's relics added to it.
  * @param {import('./gamedata.js').GameData} gd
- * @param {{ board: Map<string, any>, hand: Array<any>, layers: Record<string, number>, bondCountBonus?: Record<string, number> }} ps
- * @returns {Record<string, { count: number, active: boolean, tier: number, layers: number, harmony?: number }>}
+ * @param {BondsPlayer} ps
+ * @returns {Record<string, { count: number, active: boolean, tier: number, layers: number, harmony?: number, relic?: number }>}
  */
 export function computeBonds(gd, ps) {
   const mem = membership(gd, ps);
   const { onBoard, onBoardVariant } = mem;
 
-  /** @type {Record<string, { count: number, active: boolean, tier: number, layers: number, harmony?: number }>} */
+  /** @type {Record<string, { count: number, active: boolean, tier: number, layers: number, harmony?: number, relic?: number }>} */
   const out = {};
   /** @param {string} id */
   const layersOf = (id) => layersIn(ps, id);
@@ -150,11 +154,13 @@ export function computeBonds(gd, ps) {
   for (const id of Object.keys(raw)) {
     const bond = /** @type {Record<string, any>} */ (gd.bond(id));
     const harmonyBonus = harmonyActive && bond.isCore && (onBoard.get(id)?.size ?? 0) >= 1 ? 1 : 0;
-    const count = raw[id] + harmonyBonus;
+    const real = onBoard.get(id)?.size ?? 0;
+    const relic = real >= 1 && Number.isInteger(ps.relicMembers?.[id]) ? Math.max(0, /** @type {number} */ (ps.relicMembers?.[id])) : 0;
+    const count = raw[id] + harmonyBonus + relic;
     let tier = tierFor(bond, count);
     if (id === DEPUTY_BOND && tier >= 1) {
       // upper tiers: operators differing in name OR elite state
-      const variants = (onBoardVariant.get(id)?.size ?? 0) + bonusOf(id);
+      const variants = (onBoardVariant.get(id)?.size ?? 0) + bonusOf(id) + relic;
       const th = thresholdsOf(bond);
       let t = 1;
       for (let i = 1; i < th.length; i++) if (variants >= th[i]) t = i + 1;
@@ -162,6 +168,7 @@ export function computeBonds(gd, ps) {
     }
     out[id] = { count, active: tier >= 1, tier, layers: layersOf(id) };
     if (harmonyBonus) out[id].harmony = harmonyBonus;
+    if (relic) out[id].relic = relic;
   }
   return out;
 }
@@ -254,6 +261,7 @@ export function bondList(gd, bonds, { full = false, off = null } = {}) {
     /** @type {BondEntry} */
     const e = { bondId, count: b.count, active: b.active, tier: b.tier, layers: b.layers };
     if (/** @type {number} */ (b.harmony) > 0) e.harmony = b.harmony;
+    if (/** @type {number} */ (b.relic) > 0) e.relic = b.relic;
     list.push(extras(e));
   }
   list.sort((a, b) => (/** @type {any} */ (b.active) - /** @type {any} */ (a.active)) || (b.layers - a.layers) || ((order.get(a.bondId) ?? 99) - (order.get(b.bondId) ?? 99)));

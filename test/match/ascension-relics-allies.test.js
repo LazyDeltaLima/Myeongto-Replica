@@ -18,7 +18,7 @@ const count = (ops, f) => ops.filter(f).length;
 /** relic → who has it and its modifiers, from its values and the board; an operator's own numbers are `…Mul`. */
 const SETTLED = {
   ...Object.fromEntries(['a20', 'a21', 'a22'].map((x) => [R1(x), [everyone, (v) => ({ hpBaseMul: 1 + v.hp })]])),
-  ...Object.fromEntries(['a11', 'a13'].map((x) => [R1(x), [everyone, (v) => ({ defBaseMul: 1 + v.def })]])),
+  ...Object.fromEntries(['a11', 'a12', 'a13'].map((x) => [R1(x), [everyone, (v) => ({ defBaseMul: 1 + v.def })]])),
   ...Object.fromEntries(['a14', 'a15', 'a16'].map((x) => [R1(x), [melee, (v) => ({ atkBaseMul: 1 + v.atk })]])),
   ...Object.fromEntries(['a17', 'a18', 'a19'].map((x) => [R1(x), [ranged, (v) => ({ atkBaseMul: 1 + v.atk })]])),
   ...Object.fromEntries(['q14', 'q16', 'q17'].map((x) => [R1(x), [everyone, (v) => ({ spRecoveryFlat: v.sp })]])),

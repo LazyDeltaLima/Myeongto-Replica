@@ -585,7 +585,7 @@ export const BATTLE_RELICS = Object.freeze({
   },
 
   rogue_1_relic_a20: maxHp, rogue_1_relic_a21: maxHp, rogue_1_relic_a22: maxHp,
-  rogue_1_relic_a11: def, rogue_1_relic_a13: def,
+  rogue_1_relic_a11: def, rogue_1_relic_a12: def, rogue_1_relic_a13: def,
   rogue_1_relic_a14: meleeAtk, rogue_1_relic_a15: meleeAtk, rogue_1_relic_a16: meleeAtk,
   rogue_1_relic_a17: rangedAtk, rogue_1_relic_a18: rangedAtk, rogue_1_relic_a19: rangedAtk,
   rogue_1_relic_q14: spRecovery, rogue_1_relic_q16: spRecovery, rogue_1_relic_q17: spRecovery,
@@ -975,8 +975,18 @@ export const BATTLE_RELICS = Object.freeze({
 /** @type {MetaHandlers} 古旧钱币 / 无瑕宝玉 */
 const fundsNow = { onRelicTake: (ctx) => { ctx.addFunds(valuesOf(ctx).funds, 'relic'); } };
 
+/**
+ * Max HP → 坚守, DEF → 助力: the relic counts as `members` more members of the bond once the holder has a real one on the
+ * board (maintainer decision 2026-12-26; server/match/bondsMeta.js `relicMembers`).
+ * @param {string} bondId @returns {MetaHandlers}
+ */
+const countsFor = (bondId) => ({ onRelicTake: (ctx) => { ctx.addRelicMembers(bondId, valuesOf(ctx).members); } });
+const steadMembers = countsFor('steadShip'), deputMembers = countsFor('deputShip');
+
 /** @type {Readonly<Record<string, MetaHandlers>>} */
 export const PREP_RELICS = Object.freeze({
+  rogue_1_relic_a20: steadMembers, rogue_1_relic_a21: steadMembers, rogue_1_relic_a22: steadMembers,
+  rogue_1_relic_a11: deputMembers, rogue_1_relic_a12: deputMembers, rogue_1_relic_a13: deputMembers,
   rogue_1_relic_r11: fundsNow,
   rogue_1_relic_r13: fundsNow,
   // 幸运硬币

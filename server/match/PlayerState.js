@@ -259,6 +259,8 @@ export class PlayerState {
     this.tempLayers = /** @type {Record<string, number> | null} */ (null);
     /** optional per-bond count bonus written by effects */
     this.bondCountBonus = /** @type {Record<string, number>} */ ({});
+    /** what 临界's relics add to a bond's member count while it has a real member on the board (bondsMeta.js) */
+    this.relicMembers = /** @type {Record<string, number>} */ ({});
     /** EffectRef list: { id, key, name, desc, iconKind, iconId, counter?, battle, params, data } */
     this.effects = /** @type {EffectRef[]} */ ([]);
     /** active bounties: { id, card, roundsLeft, chooser } */

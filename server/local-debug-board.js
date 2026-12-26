@@ -137,7 +137,7 @@ export function applyDebugBoard(m, ps, bondId, level) {
   const units = planDebugBoard(gd, bondId, Math.min(ps.deployCap, ps.hand.length));
   const pieces = units.map((id, i) => (ps.hand[i] = ps.newPiece('chess', gd.goldenIdOf(id) || id)));
   // the layers of the bonds the whole board activates (the pieces are still in the hand here)
-  const planned = computeBonds(gd, { board: new Map(pieces.map((p, i) => [`x${i}`, p])), hand: [], layers: {}, bondCountBonus: ps.bondCountBonus || {} });
+  const planned = computeBonds(gd, { board: new Map(pieces.map((p, i) => [`x${i}`, p])), hand: [], layers: {}, bondCountBonus: ps.bondCountBonus || {}, relicMembers: ps.relicMembers });
   const layers = debugLayers(gd, planned, bondId, level);
   if (layers) ps.layers = layers;
   ps.recompute();

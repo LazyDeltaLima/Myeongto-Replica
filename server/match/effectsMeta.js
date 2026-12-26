@@ -919,6 +919,8 @@ export function makeCtx(m, ps, source, hook, ev = null, preview = null) {
     addDeployCap: (/** @type {number} */ n) => { const v = finiteInt(n); ps.deployCapBonus += v; ps.dirty(); return ps.deployCap; },
     setDeployCapAtLeast: (/** @type {number} */ n) => { const v = finiteInt(n); if (v > ps.deployCapMin) { ps.deployCapMin = Math.min(v, 12); ps.dirty(); } return ps.deployCap; },
     setBondCountBonus: (/** @type {string} */ bondId, /** @type {number} */ n) => { if (gd.bond(bondId) && Number.isInteger(n)) { ps.bondCountBonus[bondId] = n; ps.recompute(); } },
+    /** 临界's relics: `n` more members of the bond while it has a real one on the board (bondsMeta.js `relicMembers`). */
+    addRelicMembers: (/** @type {string} */ bondId, /** @type {number} */ n) => { if (gd.bond(bondId) && Number.isInteger(n) && n > 0) { ps.relicMembers[bondId] = (ps.relicMembers[bondId] ?? 0) + n; ps.recompute(); } },
     setDeviceActive: (/** @type {string} */ alias, /** @type {unknown} */ on) => { if (typeof alias === 'string') { ps.deviceOverrides[alias] = !!on; ps.invalidateDeployMap(); ps.dirty(); } },
     setTileOverride: (/** @type {number} */ r, /** @type {number} */ c, /** @type {string} */ cls) => { if (Number.isInteger(r) && Number.isInteger(c) && ['melee', 'ranged', 'none'].includes(cls)) { ps.tileOverrides[`${r},${c}`] = cls; ps.invalidateDeployMap(); ps.dirty(); } },
 
