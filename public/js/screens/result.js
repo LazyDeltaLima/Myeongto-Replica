@@ -43,7 +43,7 @@ import { settingsStore } from '../ui/settings.js';
 import { t, tParts, N_ } from '../../../shared/i18n.js';
 import { peekStatsRecords, recordsOfSeason, recordId, roomModeOf, ascensionProgress } from '../ui/stats.js';
 import { ascensionTrophyMul } from '../../../shared/ruleset.js';
-import { MAX_ASCENSION, isAscensionStep } from '../../../shared/constants.js';
+import { ascensionUnlock, isAscensionStep } from '../../../shared/constants.js';
 
 /** @import { StatsRecord } from '../ui/stats.js' */
 /** @import { DataJson } from '../data.js' */
@@ -150,7 +150,7 @@ export function ascensionOutcome(res, myId, records, season) {
   return {
     step: n,
     coop: roomModeOf(typeof r.modeId === 'string' ? r.modeId : null, null) === 'coop',
-    unlock: n < MAX_ASCENSION && n + 1 > before.unlocked ? n + 1 : null,
+    unlock: ascensionUnlock(n, before.unlocked),
     best: n > before.best ? { from: before.best, to: n } : null,
     mul: ascensionTrophyMul(n),
   };

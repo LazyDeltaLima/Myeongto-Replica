@@ -89,8 +89,11 @@ export const FIRST_ASCENSION = 1;
 export const ASCENSION_DIFFICULTY = 'ABYSS';
 /** A 临界 step of a room (1–MAX_ASCENSION). @param {unknown} v */
 export const isAscensionStep = (v) => Number.isInteger(v) && /** @type {number} */ (v) >= FIRST_ASCENSION && /** @type {number} */ (v) <= MAX_ASCENSION;
-/** The step after `step` (0 = none cleared yet), the last one staying: what a clear unlocks and selects. @param {number} step */
-export const nextAscension = (step) => Math.min(MAX_ASCENSION, step + 1);
+/**
+ * The step a clear of `step` newly unlocks, null when it was open before or there is none after it.
+ * @param {number} step @param {number} unlocked the highest step open before the clear @returns {number | null}
+ */
+export const ascensionUnlock = (step, unlocked) => (step < MAX_ASCENSION && step + 1 > unlocked ? step + 1 : null);
 
 // modeId in data/config.json = `mode_${type}_${difficulty.toLowerCase()}` with type single|multi; a solo room with a
 // 规程等级 (above): `mode_single_<grade>`, 极速模拟 `mode_single_funny`

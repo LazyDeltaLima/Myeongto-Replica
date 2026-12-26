@@ -15,7 +15,7 @@ import {
   STATS_VERSION, MAX_RECORDS, MAX_CHARS, FULL_KEEP, emptyStats, buildRecord, recordId, appendRecord, recordResult, recordQuit,
   loadStats, saveStats, migrateStats, normalizeRecord, importStats, exportStats, aggregateStats, selfRowOf, roomModeOf,
   recordToResult, compactRecord, fitToBudget, countsTowardStats, roundsOf, clearedRounds, createLiveMatch, observeMatch,
-  buildQuitRecord, installStatsRecorder, liveMatch, MIGRATIONS, ascensionProgress, ascensionPeak, stepAfterClear, capRecords,
+  buildQuitRecord, installStatsRecorder, liveMatch, MIGRATIONS, ascensionProgress, ascensionPeak, newlyUnlockedStep, capRecords,
 } from '../../public/js/ui/stats.js';
 import { createStore, emptyMatch } from '../../public/js/store.js';
 import { normalizeResult } from '../../public/js/ui/gameLogic.js';
@@ -802,15 +802,19 @@ describe('临界 progress', () => {
     assert.deepEqual(ascensionProgress([asc(10)]), { best: 10, unlocked: 10 });
   });
 
-  test('a clear selects the step after it for the lobby, one cleared before too; a defeat, a replay or another preset none', () => {
-    assert.equal(stepAfterClear(asc(1, { solo: true })), 2);
-    assert.equal(stepAfterClear(asc(4)), 5);
-    assert.equal(stepAfterClear(asc(10)), 10, 'no step past A10');
-    assert.equal(stepAfterClear(asc(4, { victory: false })), null);
-    assert.equal(stepAfterClear(asc(4, { ruleset: 'classic' })), null);
-    assert.equal(stepAfterClear(null), null, 'recordResult stored nothing');
+  test('the lobby selects the step a clear newly unlocks; one open before, a defeat, a replay or another preset selects none', () => {
+    const after = (rec, before = []) => newlyUnlockedStep(rec, [rec, ...before]); // recordResult stored it first
+    assert.equal(after(asc(1, { solo: true })), 2);
+    assert.equal(after(asc(3), [asc(2)]), 4);
+    assert.equal(after(asc(3, { now: 50, seed: 50 }), [asc(7)]), null, 'A4 was open already');
+    assert.equal(after(asc(7), [asc(2)]), 8, 'a guest above their own unlock');
+    assert.equal(after(asc(3), [{ ...asc(7), season: 'act3autochess' }]), 4, "another season's records do not count");
+    assert.equal(after(asc(10), [asc(9)]), null, 'no step past A10');
+    assert.equal(after(asc(4, { victory: false })), null);
+    assert.equal(after(asc(4, { ruleset: 'classic' })), null);
+    assert.equal(newlyUnlockedStep(null, [asc(3)]), null, 'recordResult stored nothing');
     const main = readFileSync(new URL('../../public/js/main.js', import.meta.url), 'utf8');
-    assert.match(main, /const step = stepAfterClear\(rec\);\n\s*if \(step !== null\) savePref\('lobby\.ascension', step\);/);
+    assert.match(main, /const step = newlyUnlockedStep\(rec, peekStatsRecords\(\)\);\n\s*if \(step !== null\) savePref\('lobby\.ascension', step\);/);
   });
 
   test('the best clear survives the record cap and the storage budget', () => {

@@ -202,7 +202,7 @@ describe('临界 rooms and queue (SP_FEATURES ascension)', () => {
     await err(g, { t: 'room.create', mode: 'coop', difficulty: 'HARD', ascensionOpen: 2 }, ERR.BAD_MSG);
   });
 
-  test('a won match leaves the room on the next step for everybody; a defeat, a vote and a console match do not', async () => {
+  test('a won match that unlocks the next step leaves the room on it; a step cleared before, a defeat, a vote and a console match do not', async () => {
     const h = await pool.player('H');
     const st = await createRoom(h, { ruleset: 'ascension', ascension: 3, ascensionOpen: 3 });
     const g = await pool.player('G');
@@ -220,12 +220,12 @@ describe('临界 rooms and queue (SP_FEATURES ascension)', () => {
     const won = await play({ victory: true, reason: 'victory' });
     assert.deepEqual([won.ascension, won.ascensionOpen, won.difficulty], [4, 4, 'ABYSS']);
     assert.equal((await play({ victory: false, reason: 'defeat' })).ascension, 4);
-    assert.equal((await play({ victory: true, reason: 'console', console: true })).ascension, 4);
+    assert.equal((await play({ victory: true, reason: 'console', console: { log: [] } })).ascension, 4);
     assert.equal((await play({ reason: 'restart', target: 'room' })).ascension, 4);
-    // a step cleared before: the next one, the host's unlock stays where it was
+    // a step the host cleared before: the room stays, the host's unlock too
     await ok(h, { t: 'room.setDifficulty', difficulty: 'ABYSS', ascension: 2, ascensionOpen: 8 });
     const again = await play({ victory: true, reason: 'victory' });
-    assert.deepEqual([again.ascension, again.ascensionOpen], [3, 8]);
+    assert.deepEqual([again.ascension, again.ascensionOpen], [2, 8]);
     await ok(h, { t: 'room.setDifficulty', difficulty: 'ABYSS', ascension: MAX_ASCENSION, ascensionOpen: MAX_ASCENSION });
     assert.equal((await play({ victory: true, reason: 'victory' })).ascension, MAX_ASCENSION, 'the last step stays');
   });

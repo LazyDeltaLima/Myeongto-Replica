@@ -60,7 +60,7 @@ import { isCombatPhase } from './ui/gameLogic/phases.js';
 import { installPerfHud } from './ui/perfHud.js'; // `?perf=1`: frame / sim / render readout + the report's perf: lines
 import { LoadoutHost } from './screens/loadout.js';
 import { StatsHost } from './screens/stats.js';
-import { recordResult, recordQuit, installStatsRecorder, stepAfterClear } from './ui/stats.js';
+import { recordResult, recordQuit, installStatsRecorder, newlyUnlockedStep, peekStatsRecords } from './ui/stats.js';
 import { installLoadoutSync, installOwnershipSync, installDiySync, installSkinsSync, setLoadoutSeason } from './ui/loadoutSync.js';
 import { installCardSync } from './ui/cardSync.js';
 import { installSeasons, activeSeason, followActiveSeason, loadPickedSeason, inviteSeasonOf } from './ui/season.js';
@@ -369,7 +369,7 @@ function wireNet() {
     // 本机统计 (PR #323): every arrival, including the lobby's result replay after a reconnect / reload —
     // replays dedupe by content id inside recordResult (spectator seats' copies build no record at all)
     const rec = recordResult(res, { myId: store.get().me.playerId, roomMode: store.get().room?.mode ?? null, ruleset: store.get().match.public?.ruleset ?? store.get().room?.ruleset ?? null, season: store.get().room?.season ?? null, now: Date.now() });
-    const step = stepAfterClear(rec);
+    const step = newlyUnlockedStep(rec, peekStatsRecords());
     if (step !== null) savePref('lobby.ascension', step);
   });
   net.on('m.toast', (msg) => {
