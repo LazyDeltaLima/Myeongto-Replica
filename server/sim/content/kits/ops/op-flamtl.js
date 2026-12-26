@@ -38,7 +38,6 @@ export default withDefaults({
             onStart({ battle, unit }) {
               battle.addDp(unit.ownerId, num(bb.cost, 6));
               battle.addBuff(unit, { key: 'flamtl:evade', visible: true });
-              battle.fx('dp', { x: unit.x, y: unit.y, id: unit.id, n: num(bb.cost, 6) });
             },
           }),
           skchr_flamtl_2: () => ({

@@ -46,6 +46,7 @@ export default withDefaults({
               // ines_s_1[damage], the shot's `_activeBuffs`: on before the damage, so a dodged or a killing hit gives the DP and the DoT too
               beforeEachHit({ battle, unit, target }) {
                 battle.addDp(unit.ownerId, num(bb.cost, 2));
+                battle.headText(unit, 'cost', num(bb.cost, 2));
                 if (target.side !== 'enemy') return;
                 const value = unit.s.atk * num(bb.bleed_atk_scale, 0.4);   // (her ATK as it lands)
                 // （不叠加）: one per enemy, whichever 伊内丝 set it (EXTEND): a new one gives the running one its time and its damage
@@ -114,7 +115,7 @@ export default withDefaults({
           flags: { stealth: true },
           targeting: g ? { rangeGrid: g } : undefined,
           onStart({ battle, unit }) { clearAspd(battle, unit); battle.fx('stealth', { x: unit.x, y: unit.y, id: unit.id }); },
-          onAttack({ battle, unit }) { battle.addDp(unit.ownerId, num(bb.cost, 1)); },
+          onAttack({ battle, unit }) { battle.addDp(unit.ownerId, num(bb.cost, 1)); battle.headText(unit, 'cost', num(bb.cost, 1)); },
           onHit({ battle, unit, target }) {
             if (!target || !target.alive || target.side !== 'enemy') return;
             const room = maxSteal - (unit.mem.inesAspd ?? 0);
@@ -204,6 +205,7 @@ export default withDefaults({
           onDamagedOrVoid(battle, unit, (c) => {
             if (c.source !== unit || c.target.side !== 'enemy' || c.type === 'element' || !unit.skill?.active || !(unit.skill.timeLeft > 0)) return;
             battle.addDp(unit.ownerId, num(bb.cost, 1));
+            battle.headText(unit, 'cost', num(bb.cost, 1));
           });
         }
         // module (elite): the first retreat's redeploy time is 35 % shorter

@@ -150,7 +150,7 @@ export default {
       fx(battle, 'summon', w, { src: vigil.id, wolves: w.mem.shadows, k: WOLF_MORE });
       return true;
     };
-    const dpGain = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {number} */ n) => { if (n > 0) { battle.addDp(unit.ownerId, n); fx(battle, 'dp', unit, { n }); } };
+    const dpGain = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {number} */ n) => { if (n > 0) battle.addDp(unit.ownerId, n); };
     // S1's trigger (skills.js castCheck; it answers with the pack, the trigger's target): the pack on the field in either form (PRTS 备注 「仅场上存在狼群时可触发技能」 with ① for its
     // 战术点形态), once the pack has been out of a deployment's switch: the official trigger (skill prefab skchr_vigil_1,
     // SkillTrigger TokenOrHostSelector `_checkBuff` vigil_wolf_t_1_enhance[born_override]) finds only a pack holding that
@@ -183,6 +183,7 @@ export default {
         if (!g || g.paid || ctx.victim.side !== 'enemy' || ctx.killer !== unit.trait.reinforcement) return;
         g.paid = true;
         dpGain(battle, unit, g.dp);
+        if (g.dp > 0 && ctx.killer) battle.headText(ctx.killer, 'cost', g.dp);   // vigil_wolf_s_2 (BUFF_OWNER: the pack)
       }, { owner: unit });
       battle.on('attack', (ctx) => { if (ctx.attacker?.mem?.vigilGiftOn && ctx.attacker === unit.trait.reinforcement) ctx.attacker.mem.vigilGiftOn = null; }, { owner: unit });
     };
@@ -237,7 +238,6 @@ export default {
             // the whole `value` is granted over a full duration (精锐: 11 × 1.364 s ends a hair after 15 s)
             const rest = num(bb.value, 0) - (unit.mem.vigilDp ?? 0);
             if (reason === 'duration' && rest > 1e-9) { battle.addDp(unit.ownerId, rest); unit.mem.vigilDp += rest; }
-            fx(battle, 'dp', unit, { n: unit.mem.vigilDp ?? 0 });
           },
         },
         ...altSkills(chess, d, bb, {

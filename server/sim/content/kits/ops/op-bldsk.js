@@ -51,7 +51,7 @@ export default withDefaults({
           // the client's BldskTalent_1 picks uniformly among every other ally its selector finds in range and gives it the
           // buff (`modify_sp[start]`, an unforced ModifySp): one that can take no SP (no skill, a skill running) wastes it
           const pick = battle.rng.pick(battle.alliesInGrid(unit).filter((a) => a !== unit));
-          if (pick) { pick.skill?.gainSp(num(t0['bldsk_t_1[rand].sp'], 2), 'talent'); battle.fx('spGift', { x: pick.x, y: pick.y, id: pick.id }); }
+          if (pick) { pick.skill?.gainSp(num(t0['bldsk_t_1[rand].sp'], 2), 'talent'); }
         }, { owner: unit });
       } }],
       install(battle, unit) {

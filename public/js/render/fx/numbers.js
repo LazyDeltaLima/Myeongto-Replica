@@ -103,6 +103,17 @@ export class FxNumbers {
   }
 
   /**
+   * The words over a unit's head (sim 'text': an SP gift, a cost given or paid), whichever number style is chosen — they
+   * are no damage numbers, and nothing else shows them.
+   * @param {Parameters<OfficialNumbers['message']>[0]} view @param {'sp' | 'cost'} kind @param {number} n
+   * @this {FxSystem}
+   */
+  headText(view, kind, n) {
+    if (!view || this.ctx.settings?.damageNumbers === false) return;
+    (this._offNums || (/** @type {FxSystem} */ (this)._offNums = new OfficialNumbers(this.ctx))).message(view, kind, n);
+  }
+
+  /**
    * Melee blow on `view` by `src`: a crescent swept across the victim, bulging along the blow (attacker → victim on
    * screen, a little random tilt / mirroring), in the hit colour with a white-hot inner stroke.
    * @param {any} view @param {any} src @param {number} px @param {number} py @param {number} s @param {string} style

@@ -1017,19 +1017,19 @@ CN 플레이 제보, 관리자 결정 2026-11-14(2026-11-12의 「칸 둘마다 
   예상 피해 = ATK × 배율을 대상 방어/법저로 깎은 값(穿透 제외), 실제 피해 = 脆弱·피해 배율·穿透까지 넣은 값 → 빨간 숫자는 사실상 脆弱·增伤·穿透와 함께 나온다
   (처음 커밋 ab74515a은 「ATK × 1.5 이상」으로 잘못 봤다 → 고침). 강제 표시는 PRTS 「强制红字」의 蕾缪安 归乡邀约(瞄准射击时 — 우리 S3 'snipe'·'bombard' 태그).
   보호막: PRTS 「强制红字与蓝字」 — 빨간 숫자가 될 타격이 屏障/护盾을 못 뚫으면 그 막기 방식이 허용하면 파란 숫자(클라 `block_text` `#3a35d9`, 나머지는
-  damage_text와 같음), 거부하면 노란 「BLOCK」 → 막힌 타격에 빨간 숫자는 없다(관리자 기억과 같음). 허용 플래그 = `BlockDamage._showDamageNumber`(115개 중 17개,
+  damage_text와 같음), 거부하면 글자 「BLOCK」 → 막힌 타격에 빨간 숫자는 없다(관리자 기억과 같음). 허용 플래그 = `BlockDamage._showDamageNumber`(115개 중 17개,
   로스터에선 xi·mdrock·mousek 보호막). **구현(관리자 결정 「파란 숫자랑 BLOCK 넣어줘」)**: 시뮬레이션이 빨간 숫자감(치명타·강제) 타격을 보호막이 전부 막으면
   'blk' 이벤트 [id, 피해, 1 파란 / 0 BLOCK] — `damage.js absorbShields`(흡수한 버프 키를 `info`로 돌려줌)와 `enemies.js artsBarrier`(법술 장벽, 취소 시);
   허용 키 = `local-hud.js BLOCK_SHOWN`(`ab:xiShield`, `ab:sandDef` 鼠王, `ab:rockPower` 泥岩). 렌더: `num-official.js` 파란 숫자 `#3a35d9`(block_text),
-  노란 「BLOCK」 `#ff9000`([추정 모양] 클라 그림 못 찾음 — PRTS 색), 공식 숫자 방식에서만. 보호막을 뚫은 타격은 그대로 빨간 숫자(흡수 뒤 HP 감소량).
+  「BLOCK」은 아래 「머리 위 SP·코스트 글자」의 글자(주황 `#ffa500`), 공식 숫자 방식에서만. 보호막을 뚫은 타격은 그대로 빨간 숫자(흡수 뒤 HP 감소량).
   「卫戍协议：盟约」 전 동시 10개 제한은 안 함(그 뒤 버전은 제한 없음). 회복 `+n`은 데이터에 끄는 플래그가 없어 늘 표시 [추정;
   PRTS·나무위키 언급 없음]. 전투 공식 정리는 관리자 노트.
 - 시뮬레이션: `server/sim/local-hud.js damageNumberFlag(dmg, ss, 예상, 실제)` → `damage.js`(피해 배율까지 계산한 뒤)가 'dmg' 이벤트 5번째 칸(0 / 1 치명타 / 2 강제).
   지속 피해('dot')·무来源은 치명타 아님.
 - 렌더: `render/num-official.js` — 피해는 플래그 있을 때만, 회복은 늘. 30단위(화면 고정 hudUnit), 치명타 글자 ×1.1, 흩어짐 ±(10, 5), 0.5초.
   움직임은 공식 클라(DOTween, 2026-10-10 확인): 피해(`UIDamageText.SetTweens`) = 앞 절반(0.25초) OutExpo로 위로 `_upOffset` 30·크기
-  1 → `_fontSizeScale` 1.5, 뒤 절반 InExpo로 시작점보다 `_downOffset` 30 아래(두 목표 모두 시작 위치 기준)·크기 1.5 → 0, 투명도 트윈 없음(파란 숫자·
-  BLOCK도 같은 움직임). 회복(`UIHealText.SetTweens`) = 0.5초 OutCubic로 위로 `_floatOffset` 40, 글자 알파 1 → 0 InExpo, 크기 트윈 없음
+  1 → `_fontSizeScale` 1.5, 뒤 절반 InExpo로 시작점보다 `_downOffset` 30 아래(두 목표 모두 시작 위치 기준)·크기 1.5 → 0, 투명도 트윈 없음(파란 숫자도
+  같은 움직임). 회복(`UIHealText.SetTweens`) = 0.5초 OutCubic로 위로 `_floatOffset` 40, 글자 알파 1 → 0 InExpo, 크기 트윈 없음
   (예전 1.5배 팝은 없음). 피해 쪽은 2026-10-07 사용자 영상 측정(처음 0.87배, 마지막 0.13초에 줄며 떨어짐 — `fx.md` 「데미지 숫자」)과 같은 모양이고
   그때 「최종 크기」로 잰 것이 최고 크기(30 × 1.5)다 — 크기가 예전보다 1.5배. 핫픽스(DefinedFix.lua) 없음. Bitmap 글꼴(Novecento Wide, 이미
   `public/fonts`에 있음).
@@ -1050,6 +1050,17 @@ CN 플레이 제보, 관리자 결정 2026-11-14(2026-11-12의 「칸 둘마다 
 - 설정 「伤害数字样式 / 대미지 숫자 방식」: 공식(기본) / 전부 표시(예전 숫자 — 유형별 색·합산·줄 배치), `sp.pref.dmgNumberStyle`(`render/number-style.js`);
   「대미지 숫자 표시」를 켰을 때만 보인다. 2D 대체 화면(`ui/fallbackField.js`)의 숫자는 그대로.
 - 디버그 아레나·mock: 회복 `+180`만 뜨고 일반 피해는 숫자 없음; 테스트: 蕾缪안 S3 강제 표시, 같은 전투에 脆弱 ×1.6을 걸면 빨간 숫자가 생김.
+
+**머리 위 SP·코스트 글자** (관리자 결정 2026-12-26 「공식 글자만」, 공식 클라에서 확인):
+- 모양: EN `battle/[pack]common.ab` `message_text`(`UIMessageText`) — Novecentowide 30, Shadow 검정 α.5 (1, −1), `_color` `#ffa500`, `_randomRange` (10, 5), `_lifeTime` 0.5, `_floatOffset` (0, 20). 피해 숫자와 같은 `popup`에서 생겨 그 자리에 남고, 위로 20 OutCubic, 알파 1 → 0 InExpo, 크기 트윈 없음, 배속과 무관. 이 글꼴은 소문자를 대문자 모양으로 그린다.
+- SP: `UIUnitHUD._OnAppliedModifier`가 받은 유닛 위에 청록 (0, 1, 1) 「SP n」. 버프 노드 `ModifySp`의 지급이 실제로 SP를 늘렸을 때만이고, n은 늘어난 양이 아니라 지급량이다. 자연·공격·피격 회복은 `SpController`가 바로 더해 글자가 없다. 노드의 `_dontShowSpUI`가 켜진 지급도 없다: 토가와 사키코(`char_4182_oblvns`) S1 피버, 위셔델의 영혼의 잔영(`token_wisdel_skill_end`·`wisdel_s_3_token[add_sp]`), 유물 「얼음 숫돌」(`rogue_3_relic_fight_8`, `double_Initial_sp`), 대상이 없어 취소된 시전이 돌려주는 SP(`CastSkill`이 코드로 숨김).
+- 코스트: `ModifyCost`의 `_forceToDisplayNumber`가 켜진 템플릿만 지급한 유닛 위에 주황 「Cost n」. 우리 풀에서는 돌격수의 처치(`kill_to_add_cost`), 이네스(`char_4087_ines`) S1·S2·S3, 비질(`char_427_vigil`) S2의 늑대 무리(글자는 늑대 위). 스킬로 바로 얻는 코스트(`charge_cost` 등)는 꺼져 있어 유닛 위에 아무 표시도 없다.
+- 코스트를 내는 쪽: `_forceToDisplayNegativeNumber`가 켜진 행상인의 특성(`strong_tr`·`nothin_tr`·`lmlee_tr`·`swire2_tr`)과 스와이어 디 엘리건트 위트의 부활 재능(`swire2_t_2`)은 빨강 「Cost -n」.
+- 막힘: `UIController.ShowModifierText`가 치명타·강제 표시 타격이 통째로 막힌 이유에 따라 파란 숫자나 같은 글자 「block」(`_color` 그대로 주황)을 고른다. 전에는 `#ff9000`에 피해 숫자처럼 커졌다 떨어졌다.
+- 코드: `Battle.headText` → 사건 'text' [id, 'sp' | 'cost', n] → `num-official.js message`. SP는 `skills.js gainSp` 한곳에서 나오고 숨김 지급만 `noText`를 준다. 새 키트의 코스트 지급은 템플릿의 `_forceToDisplayNumber`를 보고 켜져 있으면 `headText`를 부른다. 「대미지 숫자 표시」를 끄면 안 뜨고, 「대미지 숫자 방식」과는 무관하다. 전의 대체 그림(SP의 파란 점, 코스트의 파편과 `+n`)은 뺐다.
+- 막힘의 파란 숫자와 「block」은 2026-12-26까지 화면에 한 번도 안 떴다: 이펙트 시스템(`render/fx/system.js`)이 메서드를 손으로 적은 이름 목록으로 설치했고 `blocked`가 목록에 없었다(날아가는 탄의 속도를 바꾸는 `shotSlow`도). 재발 방지: 원인 제거 — 부품 클래스의 메서드를 모두 설치한다.
+- [화면 미확인] 공식 화면과 나란히 보지는 않았다.
+- 재발 방지: `test/sim/head-text.test.js`, `test/local-patch-hud.test.js`.
 
 **⑤ 상태 이펙트** (관리자 요청 「冷氣·冻结·战栗·은신·위장 … 그 외 상태도 확인 후 같이」, 방법 1 = 공식 이펙트 그대로; `render/fxstatus.js` → `fxgame.js statusOn/Off`):
 공식은 상태를 아이콘 줄이 아니라 이펙트 프리팹으로 보인다(캡처 9·10). 프리팹은 `battle/prefabs/effects/buff.ab`·`common.ab`(`fx_extract.py --bundle buff/common`,

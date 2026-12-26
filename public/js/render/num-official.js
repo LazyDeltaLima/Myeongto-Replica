@@ -12,9 +12,9 @@
 // ±`_randomRange` (UIPopup.Init), over `_lifeTime`:
 //   damage (UIDamageText.SetTweens): half = life × 0.5; position p → p + `_upOffset` (OutExpo, half) then
 //     → p − `_downOffset` (InExpo, half; both targets from the start p); scale 1 → `_fontSizeScale` (OutExpo, half) then
-//     → 0 (InExpo, half); no alpha tween. A crit's font is × 1.1. The blue / BLOCK texts move the same.
+//     → 0 (InExpo, half); no alpha tween. A crit's font is × 1.1. The blue text moves the same.
 //   heal (UIHealText.SetTweens): position p → p + `_floatOffset` (OutCubic, life); text alpha 1 → 0 (InExpo,
-//     life); no scale tween.
+//     life); no scale tween. The words (UIMessageText.SetTweens) move the same with their own `_floatOffset`.
 // (The damage motion matches the maintainer video of 2026-10-07 — first frame at 0.87 of the peak, shrink and drop in the last
 // ~0.13 s — measured then against the peak size.) Sizes in HUD units (hud-bars.js hudUnit: screen-fixed).
 
@@ -27,9 +27,15 @@ export const OFFICIAL_NUM = Object.freeze({
   dmg: Object.freeze({ color: '#ff3a00', font: 'sp-num-off-dmg' }),
   heal: Object.freeze({ color: '#00ff95', rise: 40, font: 'sp-num-off-heal' }),
   // a red number stopped by a 屏障 / 护盾 (PRTS 「强制红字与蓝字」, sim 'blk' event): blue (block_text #3a35d9, else as
-  // damage_text) where the block allows it, else a yellow 「BLOCK」 (PRTS #ff9000 [추정 look: no client sprite found])
+  // damage_text) where the block allows it, else the word 「block」
   blue: Object.freeze({ color: '#3a35d9', font: 'sp-num-off-blue' }),
-  block: Object.freeze({ color: '#ff9000', font: 'sp-num-off-block', chars: 'BLOCK' }),
+  // message_text (UIMessageText), the words: the same font, Shadow and spread, `_color` #ffa500, `_lifeTime` 0.5, `_floatOffset`
+  // (0, 20). 「block」 and 「Cost n」 in its own colour, 「Cost -n」 (a payment) red, 「SP n」 cyan (UIUnitHUD._OnAppliedModifier).
+  // The font draws small letters as capitals.
+  block: Object.freeze({ color: '#ffa500', rise: 20, font: 'sp-num-off-msg', chars: 'blockCost 0123456789' }),
+  cost: Object.freeze({ color: '#ffa500', rise: 20, font: 'sp-num-off-msg' }),   // (block's font)
+  pay: Object.freeze({ color: '#ff0000', rise: 20, font: 'sp-num-off-pay', chars: 'Cost -0123456789' }),
+  sp: Object.freeze({ color: '#00ffff', rise: 20, font: 'sp-num-off-sp', chars: 'SP 0123456789' }),
 });
 /** DOTween's eases (DG.Tweening.Ease OutExpo 18 / InExpo 17 / OutCubic 9) on 0..1. */
 export const outExpo = (/** @type {number} */ k) => (k >= 1 ? 1 : 1 - 2 ** (-10 * k));
@@ -41,7 +47,7 @@ const MAX = 80;
 
 // Generated once, at the first number (the HUD's CSS already uses the font, so it is normally loaded by then).
 /**
- * @typedef {'dmg' | 'heal' | 'blue' | 'block'} NumKind
+ * @typedef {'dmg' | 'heal' | 'blue' | 'block' | 'cost' | 'pay' | 'sp'} NumKind
  * @typedef {{ screen?: { x: number, y: number } | null, hudPt?: { x: number, y: number } | null, hudAnchor?: number }} NumView the unit view's fields read here
  *   (`hudPt`: hud_unit's point — the unit's, or its body's for an enemy whose prefab sets its UI point there, units.js uiPoint)
  * @typedef {{ text: PIXI.Container, font: string, view: NumView | null, kind: NumKind, crit: boolean, age: number,
@@ -50,18 +56,21 @@ const MAX = 80;
  *   viewport?: () => { width: number, height: number } | null | undefined }} NumCtx the field view's members read here
  */
 
+/** What stands before the number. @type {Partial<Record<NumKind, string>>} */
+const WORD = { heal: '+', sp: 'SP ', cost: 'Cost ', pay: 'Cost ' };
+
 let fonts = false;
 /** @param {typeof PIXI} P */
 function ensureFonts(P) {
   if (fonts) return;
-  for (const k of ['dmg', 'heal', 'blue', 'block']) {
+  for (const k of ['dmg', 'heal', 'blue', 'block', 'pay', 'sp']) {
     const o = /** @type {{ font: string, color: string, chars?: string }} */ (OFFICIAL_NUM[/** @type {NumKind} */ (k)]);
     try {
       P.BitmapFont.from(o.font, {
         fontFamily: ['Novecento Wide', 'Bender', 'sans-serif'], fontSize: GLYPH, fill: o.color,
         // Shadow (1, −1) at 30 → 2 px down-right at the glyph size
         dropShadow: true, dropShadowColor: '#000000', dropShadowAlpha: 0.5, dropShadowDistance: 2 * Math.SQRT2, dropShadowAngle: Math.PI / 4, dropShadowBlur: 0,
-      }, { chars: o.chars ? [o.chars] : [['0', '9'], '+'], resolution: 1, padding: 4 });
+      }, { chars: o.chars ? [...new Set(o.chars)] : [['0', '9'], '+'], resolution: 1, padding: 4 });
     } catch (err) { console.warn('[num] bitmap font', o.font, /** @type {{ message?: unknown } | null | undefined} */ (err)?.message || err); }
   }
   fonts = true;
@@ -94,10 +103,16 @@ export class OfficialNumbers {
    */
   blocked(view, amount, shown) { this._spawn(view, amount, shown ? 'blue' : 'block', false); }
 
+  /**
+   * The words of an SP gift / a deployment cost given (n > 0) or paid (n < 0).
+   * @param {NumView | null | undefined} view @param {'sp' | 'cost'} kind @param {number} n
+   */
+  message(view, kind, n) { this._spawn(view, n, kind === 'cost' && n < 0 ? 'pay' : kind, false); }
+
   /** @param {NumView | null | undefined} view @param {number} amount @param {NumKind} kind @param {boolean} crit */
   _spawn(view, amount, kind, crit) {
     const n = Math.round(amount);
-    if (!(n > 0 || kind === 'block') || !view || !view.screen) return;
+    if (!(kind === 'pay' ? n < 0 : n > 0 || kind === 'block') || !view || !view.screen) return;
     ensureFonts(this.P);
     const o = OFFICIAL_NUM[kind];
     let t = this.pool.get(o.font)?.pop();
@@ -107,7 +122,7 @@ export class OfficialNumbers {
       this.ctx.layers.text.addChild(text);
       t = /** @type {OffNum} */ ({ text, font: o.font });   // the rest is set below
     }
-    t.text.text = kind === 'block' ? 'BLOCK' : (kind === 'heal' ? '+' : '') + n;
+    t.text.text = kind === 'block' ? 'block' : (WORD[kind] ?? '') + n;
     t.text.visible = true;
     t.view = view; t.kind = kind; t.crit = crit; t.age = 0;
     t.dx = (Math.random() * 2 - 1) * OFFICIAL_NUM.spread[0];
@@ -121,12 +136,12 @@ export class OfficialNumbers {
 
   /** @param {OffNum} t */
   _place(t) {
-    const O = OFFICIAL_NUM, o = /** @type {{ rise: number }} */ (O[t.kind]);   // read in the heal branch only
+    const O = OFFICIAL_NUM, o = /** @type {{ rise: number }} */ (O[t.kind]);   // read past the damage branch only
     const u = hudUnit(this.ctx.viewport?.());
     // stays where it spawned: the client parents the text to the battle UI's text layer and sets its position once from the
     // unit HUD's `popup` (UIController.ShowNumericText → UIPopup.InitPosition), so it does not follow
     // a moving unit (2026-10-10; it used to)
-    if (t.kind !== 'heal') { // UIDamageText.SetTweens: up and grow, then down below the start and shrink to nothing
+    if (t.kind === 'dmg' || t.kind === 'blue') { // UIDamageText.SetTweens: up and grow, then down below the start and shrink to nothing
       const half = O.life / 2;
       let y, grow;
       if (t.age < half) { const k = outExpo(t.age / half); y = O.up * k; grow = 1 + (O.pop - 1) * k; }
@@ -136,7 +151,7 @@ export class OfficialNumbers {
       t.text.alpha = 1;
       return;
     }
-    const k = Math.min(1, t.age / O.life); // UIHealText.SetTweens: float up, fade out
+    const k = Math.min(1, t.age / O.life); // UIHealText / UIMessageText.SetTweens: float up, fade out
     t.text.scale.set((O.size * u) / GLYPH);
     t.text.position.set(t.x + t.dx * u, hudAnchorY(t.y, u, t.anchor) - (O.popup + t.dy + o.rise * outCubic(k)) * u);
     t.text.alpha = 1 - inExpo(k);

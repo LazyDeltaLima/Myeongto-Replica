@@ -658,13 +658,11 @@ export function install(battle) {
       // L ≥ power_bond_stack_cnt? +power_sp)
       const member = st.members[ID.swift].has(u), power = lv >= num(bb.power_bond_stack_cnt, Infinity);
       if (!(member || power) || !(battle.rng() < p)) return;
-      let gained = 0;
       // each line's ModifySp is followed by its own CreateEffect bond_charge_battle_01 on the operator (two on a member at
       // L ≥ power_bond_stack_cnt; the buff's source is no unit — display only)
       // (both ModifySp nodes are forced: the SP lands whatever holds the recovery)
-      if (member) { gained += u.skill.gainSp(num(bb.normal_sp), 'bond', false, { ignoreLock: true }); tplFx(battle, u, 'bond_charge_battle_01', null); }
-      if (power) { gained += u.skill.gainSp(num(bb.power_sp), 'bond', false, { ignoreLock: true }); tplFx(battle, u, 'bond_charge_battle_01', null); }
-      if (gained > 0) fxOn(battle, 'sp', u, 'bond:swiftShip', 'proc', { n: gained });
+      if (member) { u.skill.gainSp(num(bb.normal_sp), 'bond', false, { ignoreLock: true }); tplFx(battle, u, 'bond_charge_battle_01', null); }
+      if (power) { u.skill.gainSp(num(bb.power_sp), 'bond', false, { ignoreLock: true }); tplFx(battle, u, 'bond_charge_battle_01', null); }
     });
   }
 

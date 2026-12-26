@@ -27,7 +27,6 @@ export default {
     /** @param {Battle} battle @param {Unit} unit @param {number} n */
     const gain = (battle, unit, n) => {
       battle.addDp(unit.ownerId, n);
-      battle.fx('dp', { x: unit.x, y: unit.y, n, id: unit.id });
     };
     return {
       skills: {

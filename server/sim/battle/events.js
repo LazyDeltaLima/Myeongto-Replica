@@ -38,6 +38,15 @@ export class BattleEvents {
   }
 
   /**
+   * The client's words over a unit's head (UIUnitHUD._OnAppliedModifier; render/num-official.js): 「SP n」 for an SP gift
+   * that landed, 「Cost n」 for a deployment cost given or paid (negative) by a buff node with `_forceToDisplayNumber`.
+   * docs/rules/ui.md 「머리 위 SP·코스트 글자」.
+   * @param {Unit} unit @param {'sp' | 'cost'} kind @param {number} n
+   * @this {Battle}
+   */
+  headText(unit, kind, n) { this._ev(['text', unit.id, kind, Math.round(n)]); }
+
+  /**
    * @param {string} msg
    * @this {Battle}
    */

@@ -130,6 +130,9 @@ const trigAllyCounted = (t) => trigAllyModelled(t) || (t.sel === 'range' && t.si
  */
 const SKILL_ANIM_WINDOW = 0.5;
 
+/** gainSp reasons the client recovers through the SpController (`_RecoverMp`): no 「SP n」 over the unit. */
+const SP_RECOVERY = new Set(['time', 'attack', 'hurt']);
+
 export class SkillRuntime {
   /**
    * @param {import('./Battle.js').Battle} battle
@@ -421,8 +424,11 @@ export class SkillRuntime {
   // modifier whatever holds the SP recovery; an unforced gain is dropped while SP_RECOVER_STOPPED — the skill's own hold,
   // 阻回). A caller sets it when its buff template's node is forced, never as a convenience (docs/rules/sim.md
   // 「스킬 능력이 시전 중이면 SP가 멈춘다」 lists them); reason 'init' is forced too.
-  /** @param {number} amount @param {string} [reason] @param {boolean} [silent] @param {{ ignoreLock?: boolean }} [opts] */
-  gainSp(amount, reason = 'time', silent = false, { ignoreLock = false } = {}) {
+  // A gift that lands shows 「SP n」 over the unit, as the client's ModifySp does; the recoveries (SP_RECOVERY) go through
+  // the SpController and show nothing. noText: the gift's node has `_dontShowSpUI` (or the client hides it in code) —
+  // docs/rules/ui.md 「머리 위 SP·코스트 글자」.
+  /** @param {number} amount @param {string} [reason] @param {boolean} [silent] @param {{ ignoreLock?: boolean, noText?: boolean }} [opts] */
+  gainSp(amount, reason = 'time', silent = false, { ignoreLock = false, noText = false } = {}) {
     if (this.noSkill || this.kind === 'passive' || !(amount > 0)) return 0;
     if (this.running && reason !== 'init' && !ignoreLock) return 0;
     // an instant cast's ability holds the recoveries (`SpController._RecoverMp` unforced: time, attack, hurt) and the unforced
@@ -454,6 +460,7 @@ export class SkillRuntime {
       else this.sp = cost;
     }
     if (this.charges >= this.maxCharges) this.sp = cost;
+    if (!silent && !noText && !SP_RECOVERY.has(reason)) b.headText(this.unit, 'sp', amt);
     return amt;
   }
 
@@ -1456,7 +1463,7 @@ export class SkillRuntime {
         this._durationFrom = b.time;
       }
     }
-    if (c.recSp) this.gainSp(this.spCost, 'refund', false, { ignoreLock: true });
+    if (c.recSp) this.gainSp(this.spCost, 'refund', false, { ignoreLock: true, noText: true });   // (CastSkill._RecoverSp hides it)
     return true;
   }
 

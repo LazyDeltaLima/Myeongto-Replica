@@ -1974,7 +1974,6 @@ export function mapCharTalents(def) {
           if (!touchExitCounts(ctx) || !unit.alive || !unit.deployed || !unit.skill || !d || d === unit || d.kind !== 'op' || d.ownerId !== unit.ownerId) return;
           if ((unit.rangeKeySet || new Set(unit.rangeKeys || [])).has(d.tileR * COLS + d.tileC)) {
             unit.skill.gainSp(sp, 'talent');
-            battle.fx('spGain', { x: unit.x, y: unit.y, id: unit.id, n: sp });
           }
         }, { owner: unit });
       } });

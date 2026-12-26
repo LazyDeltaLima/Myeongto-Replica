@@ -225,8 +225,8 @@ test('华法琳 S1: the next heal on a target below half HP adds hp_ratio × max
   assert.equal(u.skill.sp, 1);
   // 血液样本回收
   const sp = u.skill.sp;
-  const gifts = [], fx = h.b.fx;
-  h.b.fx = function (kind, o) { if (kind === 'spGift') gifts.push(o.id); return fx.call(this, kind, o); };
+  const gifts = [], pick = h.b.rng.pick;
+  h.b.rng.pick = (list) => { const x = pick.call(h.b.rng, list); if (x?.kind === 'op') gifts.push(x.id); return x; };
   h.b.dealDamage(null, h.b.enemies[0], { amount: 1e9, type: 'true' });
   approx(u.skill.sp, Math.min(u.skill.spCost, sp + t0['bldsk_t_1[self].sp']), 1e-6, 'SP +2 on a kill in range');
   // the random ally is any other ally in range (the client's BldskTalent_1 picks among all its selector finds): one that

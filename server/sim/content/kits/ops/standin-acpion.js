@@ -51,7 +51,6 @@ export default {
     const dp = (battle, unit, n) => {
       if (!(n > 0)) return;
       battle.addDp(unit.ownerId, n);
-      battle.fx('dp', { x: unit.x, y: unit.y, id: unit.id, n });
     };
     /** @type {Record<string, KitSkill>} */
     const skills = {};

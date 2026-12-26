@@ -24,14 +24,12 @@ export default {
         onStrike({ battle, unit }) {   // the buff ability's spell (charge_cost), a frame after the cast — skills.js _instantStrike
           const n = num(skillBbOf(chess, 'skcom_charge_cost[3]').cost);
           battle.addDp(unit.ownerId, n);
-          battle.fx('dp', { x: unit.x, y: unit.y, n, id: unit.id });
         },
       },
       skchr_texas_2: {
         kind: 'instant',
         onStrike({ battle, unit }) {   // `_preDelay` 0.5 s, no wait for an OnAttack; charge_cost on ON_SPELL_ON; `_selectTargetTiming` 1
           battle.addDp(unit.ownerId, num(bb.cost));
-          battle.fx('dp', { x: unit.x, y: unit.y, n: num(bb.cost), id: unit.id });
           const grid = def?.skill?.rangeGrid;
           const volley = () => {
             const foes = grid ? enemiesInGrid(battle, unit, grid) : battle.foesInRadius(unit.x, unit.y, RING1).filter((e) => !e.s.flags.untargetable);

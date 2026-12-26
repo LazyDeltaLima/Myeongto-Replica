@@ -131,7 +131,7 @@ function wisdelWard(bb) {
           if (ended) return;
           ended = true;
           const sp = Math.floor(spMin + battle.rng() * Math.max(0, spMax - spMin));
-          if (sp > 0) sk.gainSp(sp, 'init');
+          if (sp > 0) sk.gainSp(sp, 'init', false, { noText: true });   // (_dontShowSpUI)
         };
         battle.after(wait, () => {
           if (!live(unit)) return;
@@ -263,7 +263,7 @@ function wisdel(bb, chess, def) {
       // the shade's kit is given here (content/index.js resolves no token kit for it)
       const w = battle.spawnToken(unit, SHADOW, r, c, { anySource: true, kit: wisdelWard(battle.tokenDef(SHADOW, unit)?.skill?.bb ?? {}) });
       if (w) {
-        if (sp > 0) w.skill?.gainSp(sp, 'init');
+        if (sp > 0) w.skill?.gainSp(sp, 'init', false, { noText: true });   // wisdel_s_3_token[add_sp]: _dontShowSpUI
         battle.fx('summon', { x: w.x, y: w.y, id: w.id, src: unit.id });
         grantCamo(battle, unit, w);
         return w;

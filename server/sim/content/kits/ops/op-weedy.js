@@ -372,7 +372,6 @@ export default {
             if (ctx.unit !== unit || ctx.initial || unit.ground) return;
             const n = unit.base.cost * back;
             battle.addDp(unit.ownerId, n);
-            battle.fx('dp', { x: unit.x, y: unit.y, n, id: unit.id });
           }, { owner: unit });
         }
       },

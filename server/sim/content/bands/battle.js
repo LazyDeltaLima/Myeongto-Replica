@@ -234,7 +234,6 @@ const BY_KEY = {
       const t = cands.length ? battle.rng.pick(cands) : null;
       if (!t?.skill || t.skill.noSkill || t.skill.kind === 'passive') return;
       t.skill.gainSp(sp, 'band');
-      fxOn(battle, 'spGain', t, keyOf(bandId), bandId, { n: sp, from: u.id });
     });
   },
 

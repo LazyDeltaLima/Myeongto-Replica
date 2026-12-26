@@ -216,7 +216,6 @@ function mlyss(bb, chess, def) {
       mods: { atkPct: num(bb.atk) },
       onStart({ battle, unit, skill }) {
         battle.addDp(unit.ownerId, num(bb.cost));
-        battle.fx('dp', { x: unit.x, y: unit.y, id: unit.id, n: num(bb.cost) });
         for (const t of mineLive(battle, unit)) buffManifold(battle, t, skill.timeLeft);
         switchManifolds(battle, unit);
       },
@@ -235,7 +234,6 @@ function mlyss(bb, chess, def) {
         startK: ({ battle, unit }) => (battle.allyUnits.some((t) => isTok(t, tokId, unit) && live(t) && t.mem.mlyss?.ranged && !t.mem.mlyssClone) ? 'mlyss:s3range' : null),
         onStart({ battle, unit, skill }) {
           battle.addDp(unit.ownerId, num(bb.cost));
-          battle.fx('dp', { x: unit.x, y: unit.y, id: unit.id, n: num(bb.cost) });
           const S = unit.mem;
           switchManifolds(battle, unit);
           let ranged = false;

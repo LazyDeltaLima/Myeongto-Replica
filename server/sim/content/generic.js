@@ -332,7 +332,6 @@ export function genericSkillSpec(sk, bb = sk?.bb ?? {}, def = null) {
   if (gainsDp) {
     starts.push(({ battle, unit }) => {
       battle.addDp(unit.ownerId, dpGain);
-      battle.fx('dp', { x: unit.x, y: unit.y, n: dpGain, id: unit.id });
     });
   }
   const hr = g('hp_ratio');

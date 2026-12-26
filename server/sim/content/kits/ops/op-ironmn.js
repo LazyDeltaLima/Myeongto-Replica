@@ -266,7 +266,7 @@ export default {
                 if (!m.next.has(a)) { m.next.set(a, battle.time + every); continue; }
                 if (battle.time + 1e-9 < /** @type {number} */ (m.next.get(a))) continue;
                 m.next.set(a, /** @type {number} */ (m.next.get(a)) + every);
-                if (giveSp(a, 1, 'device') > 0) battle.fx('spGift', { x: a.x, y: a.y, id: a.id, from: dev.id });
+                giveSp(a, 1, 'device');
               }
               // 每秒流失0.4%生命 (S2: ×2): a 流失, invulnerable or not
               if (battle.time + 1e-9 >= m.bleedAt) {

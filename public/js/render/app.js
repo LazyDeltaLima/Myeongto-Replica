@@ -225,7 +225,7 @@ import { createRouteCursors, createBattleCursors } from './fxroute.js'; // the b
  *   which syncStatusFx skips
  * @typedef {{ [key: string]: unknown }} FxExtra a b.ev fx's extra record (`e[4]`)
  * @typedef {[kind: 'fx', fx: unknown, x: unknown, y: unknown, extra: FxExtra, ...rest: unknown[]]} FxEv
- * @typedef {[kind: 'spawn' | 'deploy' | 'swing' | 'atk' | 'dmg' | 'heal' | 'blk' | 'skill' | 'leak' | 'status' | 'layer'
+ * @typedef {[kind: 'spawn' | 'deploy' | 'swing' | 'atk' | 'dmg' | 'heal' | 'blk' | 'text' | 'skill' | 'leak' | 'status' | 'layer'
  *   | 'bounty' | 'endScale', a: unknown, b: unknown, c: unknown, d: unknown, ...rest: unknown[]]} UnitEv
  * @typedef {[kind: 'die', id: unknown, reason: string | null | undefined, ...rest: unknown[]]} DieEv
  * @typedef {FxEv | UnitEv | DieEv} Ev a b.ev entry as handleEvent's switch reads it: the kinds of its cases (another kind falls to
@@ -2409,6 +2409,7 @@ export async function createFieldView(host, options = {}) {
         break;
       }
       case 'heal': { const v = views.get(e[1]); if (v) fx.heal(v, Number(e[2]) || 0); break; }
+      case 'text': fx.headText(views.get(e[1]), e[2] === 'cost' ? 'cost' : 'sp', Number(e[3]) || 0); break; // 「SP n」 / 「Cost n」 (sim Battle.headText)
       case 'blk': { const v = views.get(e[1]); if (v) fx.blocked(v, Number(e[2]) || 0, !!e[3]); break; } // local patch: blue / BLOCK (sim local-hud.js)
       case 'skill': {
         const v = views.get(e[1]);

@@ -35,6 +35,7 @@ function merchantInstall(onPay) {
       if (!pl) return;
       if (pl.dp >= cost) {
         battle.addDp(unit.ownerId, -cost);
+        battle.headText(unit, 'cost', -cost);   // swire2_tr
         onPay(battle, unit, cost);
         battle.emit('merchantPay', { unit, cost });
       } else battle.retreat(unit, { reason: 'merchant', dying: false });
@@ -222,6 +223,7 @@ export default {
             const pl = battle.getPlayer(unit.ownerId);
             if (!pl || pl.dp + 1e-9 < cost) return;
             battle.addDp(unit.ownerId, -cost);
+            battle.headText(unit, 'cost', -cost);   // swire2_t_2
             unit.mem.saveCount = n + 1;
             ctx.prevented = true;
             unit.hp = Math.max(1, unit.s.maxHp * num(t1.hp_ratio, 0.7));

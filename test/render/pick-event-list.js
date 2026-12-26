@@ -10,13 +10,10 @@ export const UNJUDGED = 'unjudged: older than this check (2026-11-04)';
 export const UNJUDGED_MAX = 0;
 
 export const PICK_EVENTS = Object.freeze({
-  'closur|dp': 'stand-in: the DP number the sim shows for every DP gain; closur_s_1[cost]\'s own common_charge_cost_02 is a skill buff row',
   'closur|disappear': 'stand-in: the 指挥中心 leaves for its 战术点形态; its Recharge mode draws nothing of its own in the prefab',
   'closur|summon': 'official: nothing: the 指挥中心 is a `Trap`, Trap.get_startEffect has no default and the prefab has no `_startEffect` (modes.json start \'\')',
   'closur|shield': 'official: closur_s_1[block] on the unit, the sim\'s buff key plays closur_skill_01_shied_01 (fxmap.js status path)',
   'cammou|drone': "official: fxgame.js lockDroneFx draws her S2 mode's lock Funnel (modes.json funnels[2]: projectile_chr_cammou_funnel_s2, hit cammou_buff_01_hit) on each of its hits",
-  'buildr|dp': "stand-in: the DP number the sim shows for every DP gain; buildr_s_2[a]'s and [c]'s own common_charge_cost_start_01 are skill buff rows",
-  'mitm|dp': "stand-in: the DP number the sim shows for every DP gain; mitm_s_1[cost]'s own common_charge_cost_start_01 is a skill buff row",
   'cqbw|summon': 'official: flushDeploys draws 此面向敌\'s `_startEffect` cqbw_skill_02_birth',
   'cqbw|buff': 'official: 设伏 is the kit buff cqbw_t_1[evade], the status path holds its cqbw_buff_01_start; no stand-in draws for an operator with official effects',
   'aglna2|dash': "official: fxgame.js 'dash' flies aglna2_skill_02_fly_trail_* over S2's chant and aglna2_skill_02_fly_range_01 / _end_*",
@@ -42,7 +39,6 @@ export const PICK_EVENTS = Object.freeze({
   'irene|slash': "official: S2's irene_skill_02_start_01, _range_01 and _hit_01, the skill's bindings, so no counter mark either (KIT_NO_STAND_IN)",
   'irene|aoe': "official: nothing of its own: S2 / S3's range and hit prefabs are the skill's bindings",
   'ironmn|summon': "official: flushDeploys draws each device's own token_ironmn_pile*_birth_01",
-  'ironmn|spGift': "stand-in: the SP sparkle every gain shows; ironmn_t_2's ironmn_beidong_buff is the finishing buff's",
   'judge|shield': "official: nothing of its own: the barrier's 'judge:barrier' moment plays judge_shield_start_01 / _break_01",
   'judge|crit': "official: judge_s_1[mode] holds judge_skill_01_buff_02 through the charged state, so no crit flash either (KIT_NO_STAND_IN)",
   'kalts2|shield': "official: nothing: kalts2_t_2[shield] has no effect",
@@ -57,7 +53,6 @@ export const PICK_EVENTS = Object.freeze({
   'monstr|undying': "official: nothing: monstr_s_3[undeadable] has an empty template (test VERDICT undying)",
   'oblvns|sunBurst': "official: nothing of its own: Fever's start creates no effect (no prefab of hers, the oblvns_*[fever] buffs name none) and the 2D ring is off; S2's Fever modes draw their timbre's effects (fxmap.js FORM_HELD_MODES)",
   'oblvns|burst': "official: nothing of its own: the note's hits draw it (fxgame.js noteFx)",
-  'oblvns|spGain': "official: S2's toggle (oblvns_s_2[switch] ON_TOGGLE_SKILL_START) only switches her mode: fxgame.js defaultModeFx swaps the held mode's buff (oblvns_skill_02_buff_01 ↔ _buff), the swings cast its start_A / start_B; no SP sparkle (KIT_NO_STAND_IN)",
   'oxi|overload': "official: nothing: the client only sounds oxi_s_3_overload (test VERDICT overload)",
   'phatm2|lure': "official: fxgame.js holds token_encdool_skill_02_debuff_01 on the enemy the cage draws",
   'phatm2|aoe': "official: fxgame.js plays token_encdool_skill_02_range_02 where the cage stood",
@@ -69,7 +64,6 @@ export const PICK_EVENTS = Object.freeze({
   'wang|wangLink': "official: fxgame.js draws token_wang_passive_01_line and wang_passive_01_*",
   'wang|zone': "official: fxgame.js plays token_wang_skill_03_hit / _hit_02 as a stone is consumed",
   'weedy|frostNova': "official: projectile_weedy_s3's _effectsWhenReached weedy_skill_03_hit and _effectsWhenHit weedy_skill_01_hit, on the shot",
-  'weedy|dp': "stand-in: the DP number the sim shows for every DP gain",
   'wisdel|explode': 'official: fxgame.js plays wisdel_bomb_01_hit, the CreateEffect of wisdel_t_1[projectile_shock] on the marked enemy',
   'wisdel|summon': "official: flushDeploys draws the shade's `_startEffect` token_wisdel_birth_01_start; `src` keeps the stand-in off",
   'wisdel|bombardShell': "official: fxgame.js draws no shell, projectile_chr_wisdel_s2 has no `_mainEffect`; its hits are the 'dmg' of the moment",

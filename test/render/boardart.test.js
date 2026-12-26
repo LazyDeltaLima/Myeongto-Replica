@@ -162,7 +162,7 @@ describe('sim fx coverage', () => {
     assert.ok(kinds.size > 50, `found ${kinds.size} kinds`);
     const missing = [...kinds].filter((k) => !FX_KINDS[k]);
     assert.deepEqual(missing, [], 'add these to render/fx.js FX_KINDS');
-    for (const k of ['aoe', 'zone', 'counter', 'crit', 'dp', 'heal', 'taunt', 'summon', 'pull', 'sonic', 'shield', 'overload', 'takeoff', 'sleep', 'buff', 'reveal', 'dodge', 'burst', 'displace', 'appear', 'disappear', 'substitute', 'swap', 'sandChains', 'sandChainsCharged', 'summonBurst', 'summonStun', 'radiantSword', 'paperDoll']) {
+    for (const k of ['aoe', 'zone', 'counter', 'crit', 'heal', 'taunt', 'summon', 'pull', 'sonic', 'shield', 'overload', 'takeoff', 'sleep', 'buff', 'reveal', 'dodge', 'burst', 'displace', 'appear', 'disappear', 'substitute', 'swap', 'sandChains', 'sandChainsCharged', 'summonBurst', 'summonStun', 'radiantSword', 'paperDoll']) {
       assert.ok(kinds.has(k), `the scan finds ${k}`);
       assert.ok(FX_KINDS[k], k);
     }

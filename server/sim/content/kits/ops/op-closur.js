@@ -143,7 +143,6 @@ function dpEnd(battle, unit, reason) {
   if (!d) return;
   const rest = d.total - d.given;
   if (reason === 'duration' && rest > 1e-9) { battle.addDp(unit.ownerId, rest); d.given += rest; }
-  if (d.given > 0) battle.fx('dp', { x: unit.x, y: unit.y, n: d.given, id: unit.id });
 }
 
 /** @type {KitFns} */
@@ -270,7 +269,7 @@ export default {
           onStart({ battle, unit, skill }) {
             rangeLoopSound(battle, unit, skill, 'closur:range2');
             const cost = num(b2.cost);
-            if (cost > 0) { battle.addDp(unit.ownerId, cost); battle.fx('dp', { x: unit.x, y: unit.y, n: cost, id: unit.id }); }
+            if (cost > 0) { battle.addDp(unit.ownerId, cost); }
             dpTicker(unit, { total: num(b2.cost_period), step: num(b2['closur_s_2[add_cost_period].cost'], 1), iv: num(b2['closur_s_2[add_cost_period].interval'], 2) });
             unit.mem.closurS2Set = new Set();
           },
@@ -405,7 +404,7 @@ export default {
               const inRange = basesOf(battle, unit).some((t) => up(t) && (t.rangeKeySet ?? new Set(t.rangeKeys)).has(tileKey(a.tileR, a.tileC)));
               if (!inRange) return;
               const back = Math.ceil(num(a.base.cost) * ret - 1e-9);
-              if (back > 0) { battle.addDp(unit.ownerId, back); battle.fx('dp', { x: a.x, y: a.y, n: back, id: unit.id }); }
+              if (back > 0) { battle.addDp(unit.ownerId, back); }
             }, { owner: unit });
           }
         } },

@@ -160,7 +160,7 @@ export default {
           kind: instantKind({ skill: { maxCharges: num(skillRec(chess, S1)?.maxChargeTime, 1) } }),
           onStart({ battle, unit }) {
             const n = num(b1.cost);
-            if (n > 0) { battle.addDp(unit.ownerId, n); battle.fx('dp', { x: unit.x, y: unit.y, n, id: unit.id }); }
+            if (n > 0) { battle.addDp(unit.ownerId, n); }
           },
           onStrike({ battle, unit }) {
             const car = carUp(battle, unit);
@@ -197,7 +197,6 @@ export default {
             while (battle.time + 1e-9 >= c.at + (c.paid + 1) * iv) {
               c.paid++;
               battle.addDp(unit.ownerId, each);
-              battle.fx('dp', { x: unit.x, y: unit.y, n: each, id: unit.id });
             }
           },
           onEnd({ battle, unit, reason }) {

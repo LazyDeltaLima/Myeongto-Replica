@@ -89,7 +89,6 @@ export default {
           // ranged position = not a ground tile (a high tile, or a platform that elevates it: unit.ground false)
           if (ctx.unit !== unit || ctx.initial || unit.ground) return;
           battle.addDp(unit.ownerId, unit.base.cost * num(tb.value));
-          fx(battle, 'dp', unit, { n: unit.base.cost * num(tb.value) });
         }, { owner: unit });
       };
     }

@@ -198,7 +198,7 @@ function sakiko(bb, chess, def) {
       if (unit.deploySeq !== seq || !live(unit) || !unit.skill || unit.skill.active || !inFever(battle, unit)) return;
       const wait = (unit.skill.nextCastAt ?? 0) - battle.time;
       if (wait > 1e-9) { battle.after(wait, tryCast, { owner: unit }); return; }
-      unit.skill.gainSp(999, 'fever', false, { ignoreLock: true });   // oblvns_s_1[fever]: a forced ModifySp
+      unit.skill.gainSp(999, 'fever', false, { ignoreLock: true, noText: true });   // oblvns_s_1[fever]: a forced ModifySp, _dontShowSpUI
       unit.skill.activate?.('fever');
     };
     battle.after(0.05, tryCast, { owner: unit });

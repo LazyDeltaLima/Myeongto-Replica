@@ -47,7 +47,7 @@ export default {
             battle.removeBuff(unit, CAMOU_KEY);
             unit.mem.vulpisKill = false;
             const dp = num(bb.cost, 0);
-            if (dp > 0) { battle.addDp(unit.ownerId, dp); fx(battle, 'dp', unit, { n: dp }); }
+            if (dp > 0) { battle.addDp(unit.ownerId, dp); }
             battle.addBuff(unit, { key: 'skill:vulpis_aspd', mods: { aspd: aspd0 } });
             unit.mem.vulpisDur = skill.timeLeft;
           },
@@ -71,7 +71,7 @@ export default {
             // vulpis_s_1[cost] (BuffToOwner on ON_CAST_START): the DP as the attack it took over starts, not at its hit
             onCastStart({ battle, unit }) {
               const dp = num(s.bb.cost, 0);
-              if (dp > 0) { battle.addDp(unit.ownerId, dp); fx(battle, 'dp', unit, { n: dp }); }
+              if (dp > 0) { battle.addDp(unit.ownerId, dp); }
             },
           }),
           skchr_vulpis_2: (s) => { // 坠刃拷问 — air units too (PRTS 备注 "※可对空"); data trigger DEFAULT on its 3-12 rangeId
@@ -82,7 +82,7 @@ export default {
               onStart({ battle, unit, skill }) { skill.castPick = enemiesOn(battle, unit, gridKeys(grid ?? unit.rangeGrid, unit), n); },   // (`_selectTargetTiming` 0)
               onStrike({ battle, unit, skill }) {   // (vulpis_s_2[cost] on ON_SPELL_ON)
                 const dp = num(s.bb.cost, 0);
-                if (dp > 0) { battle.addDp(unit.ownerId, dp); fx(battle, 'dp', unit, { n: dp }); }
+                if (dp > 0) { battle.addDp(unit.ownerId, dp); }
                 const list = skill.castPick.filter((/** @type {Unit} */ e) => e.alive);
                 for (const e of list) {
                   // `_activeBuffs` vulpis_s_2 (its ON_BUFF_START): 停顿, and 晕眩 on one already 停顿, before the damage

@@ -269,15 +269,20 @@ const installMerchant = (battle, unit) => {
     const ctx = battle.hasHook('merchantPay') ? battle.emit('merchantPay', { unit, cost, cancel: false }) : null;
     if (!unit.alive || !unit.deployed || (ctx && ctx.cancel)) return;
     const c = ctx && Number.isFinite(ctx.cost) ? Math.max(0, ctx.cost) : cost;
-    if (pl.dp >= c) battle.addDp(unit.ownerId, -c);
-    else battle.retreat(unit, { reason: 'merchant', dying: false });
+    if (pl.dp >= c) {
+      battle.addDp(unit.ownerId, -c);
+      if (c > 0) battle.headText(unit, 'cost', -c);   // strong_tr, nothin_tr, lmlee_tr …: `_forceToDisplayNegativeNumber`
+    } else battle.retreat(unit, { reason: 'merchant', dying: false });
   }, { owner: unit });
 };
 
 /** @param {Battle} battle @param {ProfiledUnit} unit */
 const installCharger = (battle, unit) => {
   battle.on('kill', (ctx) => {
-    if (ctx.killer === unit && ctx.victim.side === 'enemy') battle.addDp(unit.ownerId, unit.profile.dpOnKill ?? 1);
+    if (ctx.killer !== unit || ctx.victim.side !== 'enemy') return;
+    const n = unit.profile.dpOnKill ?? 1;
+    battle.addDp(unit.ownerId, n);
+    battle.headText(unit, 'cost', n);   // kill_to_add_cost
   }, { owner: unit });
 };
 
