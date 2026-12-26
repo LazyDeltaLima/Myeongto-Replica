@@ -186,6 +186,7 @@ test('Family Crest discards the charge on leaving the field and does not grant i
 
 test('Family Crest + suit triggers on Provence\'s first natural attack after six-Siracusa stealth (2 layers)', () => {
   const ordinary = [], combo = [], transitions = [];
+  const struckAt = new Map(); // the crest's DamageInfo → its target's HP ratio when the damage was calculated
   let previous = false;
   const h = makeBattle({
     units: [
@@ -201,10 +202,12 @@ test('Family Crest + suit triggers on Provence\'s first natural attack after six
     enemies: [{ key: 'dummy', pos: [10, 5] }], timeLimit: 45, autoFinish: false,
     flags: { bornTime: 3 },
     setup(b) {
+      b.rng.chance = () => false; // (no 狩猎箭头: her ×atk_scale roll is on every damage calculated from her too)
+      b.on('hit', (c) => { if (c.dmg.tags?.includes('item:crest')) struckAt.set(c.dmg, c.target.hpRatio); }, { priority: 1000 });
       b.on('damaged', (c) => {
         if (c.source?.uid !== 1 || !(c.amount > 0)) return;
         const tags = c.dmg?.tags ?? [];
-        if (tags.includes('item:crest')) combo.push({ t: b.time, amount: c.amount });
+        if (tags.includes('item:crest')) combo.push({ t: b.time, amount: c.amount, hpRatio: struckAt.get(c.dmg) });
         else if (!tags.some((s) => s === 'item' || s === 'addition' || s.startsWith('bond:')) && !c.source.s.flags.stealth) {
           ordinary.push({ t: b.time, atk: c.source.s.atk });
         }
@@ -222,7 +225,12 @@ test('Family Crest + suit triggers on Provence\'s first natural attack after six
   assert.ok(hits.length >= 2);
   assert.equal(combo.length, 1);
   close(combo[0].t, hits[0].t);
-  close(combo[0].amount, hits[0].atk * 8);
+  // [ex]'s AdvancedApplyDamage has a source (`_noSource` off), so its damage runs her ON_CALCULATE_DAMAGE: 狼眼
+  // (hp_ratio_to_atk_scale, no filter of the damage) scales it by the HP the target has lost
+  const { hp_ratio_drop: drop, atk_scale_up: up } = h.unit(1).skill.bb;
+  const wolfEye = 1 + ((1 - combo[0].hpRatio) / drop) * up;
+  assert.ok(wolfEye > 1, 'the target has lost HP before the strike');
+  close(combo[0].amount, hits[0].atk * 8 * wolfEye);
   assert.equal(h.unit(1).findBuff(KEY), null);
   checkInvariants(h.b);
   assert.deepEqual(h.b.errors, []);
