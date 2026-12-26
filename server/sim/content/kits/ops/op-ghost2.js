@@ -2,8 +2,9 @@
 // Conventions of the tier-5 kits: ../shared/tier5.js; kit contract and rules: ../README.md.
 
 import {
-  AURA_IV, AURA_DUR, num, talent, traitBb, skillGrid, batPct, mods, isAbyssal, isOp, selectedId, lazySkills, whileOn,
+  num, talent, traitBb, skillGrid, batPct, mods, isAbyssal, isOp, selectedId, lazySkills,
 } from '../shared/tier5.js';
+import { aura, gridKeys } from '../shared/tier3.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
 
@@ -16,7 +17,9 @@ export default {
   // when it ends she switches to the 替身 at once (PRTS 修正 "技能结束后立刻切换为<替身>", the text's 视为被击倒: no lethal
   // HP loss, so no 不死 / 复活 effect takes it). T1 拥抱自我: the 替身 slows nearby enemies −40 % and deals 40 % ATK
   // arts/s to them (PRTS 备注 "伤害与减速不可对空": ground enemies only) — once it fights (not during its switch
-  // animation). T2 阿戈尔的深邃: Abyssal Hunters in the team max HP +20 %. Module (elite): substitute ATK +15 % (the engine's
+  // animation). Both are one buff of an aura (official client: the Stand mode's Talents/1 AuraAbility, ghost2_t_1[stand]): on each
+  // selectable ground enemy that enters, one per 归溟幽灵鲨, its damage 0.9 s after it is on and then each second, gone as the enemy
+  // or the 替身's mode leaves. T2 阿戈尔的深邃: Abyssal Hunters in the team max HP +20 %. Module (elite): substitute ATK +15 % (the engine's
   // 'trait:standin' from `dollMods`, as the mode comes: professions.js installDollkeeper).
   // S1 生存的技巧 (duration): swaps HP ratios with the other operator of the skill area (周围) with the lowest HP ratio,
   // ATK +. S3 生存的重压 (duration): BAT +1 s, hits every blocked enemy, ATK +, max HP +; an attacked enemy whose HP ratio
@@ -73,14 +76,16 @@ export default {
       talents: [
         { install(battle, unit) { // 拥抱自我 (the 替身 fighting: not during a switch animation)
           const slow = num(t0.move_speed), scale = num(t0.atk_scale);
-          whileOn(battle, unit, AURA_IV, () => {
-            if (!unit.trait.doll || unit.trait.dollSwitching || !slow) return;
-            for (const e of battle.unitsInGrid(unit, aroundGrid, { side: 'enemy' })) if (!e.isFlying) battle.addBuff(e, { key: 'ghost2:embrace', duration: AURA_DUR, mods: { moveMul: Math.max(0, 1 + slow) } });
+          if (!slow && !(scale > 0)) return;
+          const update = aura(battle, unit, {
+            key: 'ghost2:embrace', independent: true, visible: true, side: 'enemy', ground: true, interval: 0.1,
+            active: () => unit.trait.doll && !unit.trait.dollSwitching, tiles: () => gridKeys(aroundGrid, unit), mods: { moveMul: Math.max(0, 1 + slow) },
+            tick: { first: 0.9, every: 1, run: (e) => { if (scale > 0) battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', tags: ['talent', 'embrace'], k: [] }); } },
           });
-          whileOn(battle, unit, 1, () => {
-            if (!unit.trait.doll || unit.trait.dollSwitching || !(scale > 0)) return;
-            for (const e of battle.unitsInGrid(unit, aroundGrid, { side: 'enemy' })) if (!e.isFlying) battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', tags: ['talent', 'embrace'], k: [] });
-          });
+          // the mode or she leaves: at once
+          const gone = (/** @type {{ unit: Unit }} */ c) => { if (c.unit === unit) update(); };
+          battle.on('dollSwap', gone, { owner: unit });
+          battle.on('death', gone, { owner: unit });
         } },
         { install(battle, unit) { // 阿戈尔的深邃
           const hp = num(t1.max_hp);

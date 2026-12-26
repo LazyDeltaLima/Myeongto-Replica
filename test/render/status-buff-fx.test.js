@@ -258,6 +258,12 @@ describe('client: status → the official buff effect', () => {
     assert.deepEqual([...w.values()].map((s) => s.slice(0, 3)), [['buff', 'buff_weak', F.OWN]], 'and not the common ASPD cut');
   });
 
+  test('归溟幽灵鲨\'s 替身: the enemies in its aura wear ghost2_beidong_buff_02 at its own spawn point', () => {
+    const w = F.wantedStatusFx(enemy(['ghost2:embrace:7'], []), undefined, null, PLAYS);
+    assert.deepEqual([...w.values()].map((s) => s.slice(0, 3)), [['ghost2', 'ghost2_beidong_buff_02', F.OWN]]);
+    assert.equal(statusIconKey('ghost2:embrace:7'), null, 'no icon');
+  });
+
   test('萨尔贡 6\'s 流沙 (2026-11-14): its 迟钝 wears common_slow_01 over the head, its 束缚 common_unmovable_01 at the feet; other 减速 / 束缚 as before', () => {
     const sand = (k, fx) => enemy([k], [[k, { src: null, fx, n: 0 }]]);
     assert.deepEqual(names(sand('slow', SAND_SLOW_FX)), ['common_slow_01'], 'the slow_down template\'s [internal], not buff_slowdown');

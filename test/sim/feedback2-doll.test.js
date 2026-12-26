@@ -60,7 +60,7 @@ test('A: a lethal hit with no skill running ⇒ the 替身 (form, full HP, block
     assert.equal(log.attacks, atk0, 'no normal attack as the 替身 (PRTS 特性备注)');
     assert.equal(g.skill.sp, 0, '阻回: none comes back as the 替身');
     const e = h.enemy('enemy_dummy');
-    assert.ok(e.findBuff('ghost2:embrace'), '拥抱自我 slows');
+    assert.ok(e.findBuff(`ghost2:embrace:${g.id}`), '拥抱自我 slows');
     assert.ok(h.hooksOf('damaged').some((c) => c.source === g && c.target === e && (c.dmg.tags || []).includes('embrace')), '…and deals arts damage');
     h.run(1.05);
     assert.ok(!g.trait.doll && g.form === null && g.trait.dollSwitching, 'switching back after 1 s + 20 s');

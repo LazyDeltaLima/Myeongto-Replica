@@ -180,11 +180,12 @@ const modsPriority = (mods) => autoPriority(Object.entries(mods).reduce((n, [k, 
  * Each source's buff is its own, `<key>:<unit id>`. `independent` (the client buff's `independentCharacterSource`): several
  * sources' all count; without it they are one override group (`group`, default the key): only the strongest counts.
  * `self: false`: not the source itself (`_selfOption` EXCLUDE). `visible`: the units wearing it send its key to the view (an
- * aura whose client buff has an effect).
+ * aura whose client buff has an effect). `tick`: the buff's own trigger, `run(x)` on its wearer `first` s after it is on, then
+ * every `every` s (the client buff's `firstTriggerInterval`, `triggerInterval`).
  * @param {Battle} battle @param {Unit} unit
  * @param {{ key: string, side: string, tiles: () => Iterable<number> | Set<number> | null | undefined, interval?: number,
  *   active?: () => unknown, filter?: (x: Unit) => unknown, mods: Bb | null | ((x: Unit) => Bb | null), visible?: boolean, independent?: boolean, group?: string,
- *   ground?: boolean, self?: boolean }} o
+ *   ground?: boolean, self?: boolean, tick?: { first: number, every: number, run: (x: Unit) => unknown } }} o
  */
 function aura(battle, unit, o) {
   /** @type {Set<Unit>} */
@@ -196,6 +197,7 @@ function aura(battle, unit, o) {
   const iv = o.interval ?? 0.2;
   const dur = Math.max(iv * 2, 0.1) + 0.05;
   const drop = (/** @type {Unit} */ x) => { battle.removeBuff(x, key); };
+  const onTrigger = (/** @type {{ unit: Unit }} */ c) => o.tick?.run(c.unit);
   const update = () => {
     /** @type {Set<Unit>} */
     const next = new Set();
@@ -217,7 +219,10 @@ function aura(battle, unit, o) {
         if (o.filter && !o.filter(x)) continue;
         const mods = typeof o.mods === 'function' ? o.mods(x) : o.mods;
         if (!mods) continue;
-        battle.addBuff(x, { key, duration: dur, refresh: 'extend', mods, source: unit, group, groupPrio: group ? modsPriority(mods) : 0, visible: !!o.visible, tags: ['aura'] });
+        const fresh = o.tick && !x.findBuff(key);
+        const b = battle.addBuff(x, { key, duration: dur, refresh: 'extend', mods, source: unit, group, groupPrio: group ? modsPriority(mods) : 0, visible: !!o.visible, tags: ['aura'],
+          ...(o.tick ? { interval: o.tick.every, onTick: onTrigger } : null) });
+        if (b && o.tick && fresh) b._acc = o.tick.every - o.tick.first;
         next.add(x);
       }
     }

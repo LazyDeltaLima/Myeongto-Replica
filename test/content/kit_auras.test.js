@@ -294,6 +294,75 @@ test('能天使 天使的祝福 on the real match path: the first piece of the d
   m.dispose?.();
 });
 
+const GHOST = 'chess_char_5_13_a', EMBRACE = 'ghost2:embrace';
+/** The switches of `u`'s aura buff on `e` the view gets: [1 on / 0 off, …]. */
+const shown = (h, u, e) => h.eventsOf('status').filter((x) => x[1] === e.id && x[2] === `${EMBRACE}:${u.id}`).map((x) => x[3]);
+
+test('归溟幽灵鲨 拥抱自我: the 替身\'s aura buff is on each selectable ground enemy in range, shown to the view, its damage 0.9 s after it and each second; two of her count twice', () => {
+  const { h, us: [g, g2] } = field([[GHOST, 0, 10, 4], [GHOST, 0, 10, 6]]);
+  const e = still(h, 'ground', [10, 5]), f = still(h, 'fly', [10, 5]), hid = still(h, 'ground', [10, 5]), far = still(h, 'ground', [10, 8]);
+  h.b.addBuff(hid, { key: 'test:hide', flags: { stealth: true } });
+  const hits = [];
+  h.b.on('damaged', (c) => { if ((c.dmg.tags || []).includes('embrace')) hits.push([c.source, c.target, h.b.time]); });
+  const fall = (u) => h.b.dealDamage(null, u, { amount: 1e9, type: 'true' });
+  h.run(1);
+  assert.equal(moveOf(e, EMBRACE).length, 0, 'the 本体 has no aura');
+  fall(g);
+  assert.ok(g.trait.doll && g.trait.dollSwitching);
+  h.run(1.5);
+  assert.equal(moveOf(e, EMBRACE).length, 0, 'none during the switch');
+  assert.ok(h.runUntil(() => moveOf(e, EMBRACE).length, 1), WHY);
+  const on = h.b.time, slow = 1 + g.def.talents[0].bb.move_speed;
+  near(e.s.moveSpeed, e.base.moveSpeed * slow, 'one');
+  assert.deepEqual([f, hid, far].map((x) => moveOf(x, EMBRACE).length), [0, 0, 0], `no air, no 隐匿 enemy, none out of range — ${WHY}`);
+  assert.deepEqual(shown(h, g, e), [1], 'render/fxstatus.js KEY_FX draws it');
+  h.run(3);
+  const at = hits.filter((x) => x[0] === g && x[1] === e).map((x) => x[2] - on);
+  assert.equal(at.length, 3);   // (`on` is the end of the step that put it on, which already counts)
+  at.forEach((t, i) => assert.ok(t > 0.8 + i && t < 0.91 + i, `the damage at ${at} (firstTriggerInterval 0.9, triggerInterval 1) — ${WHY}`));
+  assert.ok(hits.every((x) => x[1] === e));
+  fall(g2);
+  assert.ok(h.runUntil(() => moveOf(e, EMBRACE).length === 2, 4), 'independentCharacterSource');
+  near(e.s.moveSpeed, e.base.moveSpeed * slow * slow, 'two');
+  // she falls as the 替身, the other goes back to the 本体: each buff goes at once
+  fall(g);
+  assert.ok(!g.alive);
+  assert.deepEqual([moveOf(e, EMBRACE).length, shown(h, g, e)], [1, [1, 0]]);
+  assert.ok(h.runUntil(() => !g2.trait.doll, 25));
+  assert.equal(moveOf(e, EMBRACE).length, 0);
+  const n = hits.length;
+  h.run(3);
+  assert.equal(hits.length, n, 'no damage after it');
+  done(h);
+});
+
+test('归溟幽灵鲨 拥抱自我 on the real match path: the enemies her 替身 meets get the buff and the status that draws it', async () => {
+  const { makeMatch } = await import('../match/harness.js');
+  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats: [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }], seed: 3 }).start();
+  h.toPrep(3);
+  const m = h.m, ps = h.ps('p_0');
+  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
+  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  const piece = ps.acquireChess(GHOST, { source: 'buy' });
+  assert.ok(m.handle('p_0', { t: 'g.move', uid: piece.uid, to: { area: 'board', row: 10, col: 4 }, dir: 'RIGHT' }).ok);
+  const b = createBattleFromSpec(JSON.parse(JSON.stringify(buildBattleSpec({ ...m._normalOpts(ps), battleId: 'rg', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent }))), m.ds);
+  const status = [];
+  const ev = b._ev.bind(b);
+  b._ev = (x) => { if (x[0] === 'status' && String(x[2]).startsWith(`${EMBRACE}:`)) status.push([x[1], x[3]]); return ev(x); };
+  const g = () => b.allyUnits.find((u) => u.defId === GHOST);
+  let met = null;
+  for (let i = 0; i < 30 * 200 && !met; i++) {
+    b.step();
+    const u = g();
+    if (u?.alive && u.deployed && !u.trait.doll && b.enemies.some((e) => e.alive && !e.isFlying && Math.hypot(e.x - u.x, e.y - u.y) < 2.5)) b.dealDamage(null, u, { amount: 1e9, type: 'true' });
+    met = b.enemies.find((e) => e.buffs.some((x) => x.key === `${EMBRACE}:${u?.id}`)) ?? null;
+  }
+  assert.ok(met, `no enemy met the 替身 — ${WHY}`);
+  assert.ok(status.some(([id, v]) => id === met.id && v === 1), 'the status the view draws it from');
+  m.dispose?.();
+});
+
 const FIELD_WHY = 'docs/rules/sim.md 「필드 전체의 오라」';
 const pside = (playerId, seat, units) => ({ playerId, seat, side: seat ? 'R' : 'L', colOffset: 0, bonds: {}, bandId: null, playerEffects: [], units });
 

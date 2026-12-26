@@ -535,8 +535,10 @@
     읽음 — 아래 「흐르는 텍스처」 3차).
   - `beidong_buff_02`는 `Talents/1`(拥抱自我, `_targetOptions.targetSide 2` = 적 대상) 버프 이펙트 — **적에게 붙는 것**이라 대역 본인에게는 안 튼다. `char_modes.py` `attachFoe`.
   - `fxgame.js dollFx`: fx `substitute`에 dollBorn 1회 + Stand 모드 attach − attachFoe 반복, `swap`·`dollEnd`에 끔. 아레나·실제 솔로 판: 전환 순간 본체에 소용돌이 약 0.6초, 3×3 원형 유지.
-    알려진 빈 곳: `beidong_buff_01_end` 안 틂; (3×3 원형 메시의 왜곡 텍스처 흐름 컴포넌트 = `FxUVTweener`, 2026-10-14부터 읽음 — 아래 「흐르는 텍스처」)
-    `beidong_buff_02`를 적에게 붙이는 것은 안 함.
+    알려진 빈 곳: `beidong_buff_01_end` 안 틂; (3×3 원형 메시의 왜곡 텍스처 흐름 컴포넌트 = `FxUVTweener`, 2026-10-14부터 읽음 — 아래 「흐르는 텍스처」).
+  - `beidong_buff_02`를 적에게 그림 (2026-12-26, 공식 클라에서 확인): 재능 「포옹」 오라가 적마다 거는 버프 `ghost2_t_1[stand]`의 `overrideEffectKey`라 버프가 있는 동안 붙는다.
+    키트의 `ghost2:embrace:<그녀 id>` 버프가 상태로 화면에 가고 `fxstatus.js KEY_FX` 'ghost2:embrace'가 그린다. 오라의 규칙 → `sim.md` 「키트의 범위 오라」. [화면 미확인]
+    재발 방지: `test/content/kit_auras.test.js`·`test/render/status-buff-fx.test.js`.
 - 안 한 것: `_followScaleSign`·`_followScale`(좌우·크기 따라감). `_keepOriginRotation`(본 회전)은 아래 「이펙트 방향」(57a8bc33)에서 적용. `_followScale`·멈춤 갈래는
   2026-10-27 아래 「붙는 지점 크기·멈춤·끝 시간」(지점 무효 멈춤도 이제 다른 멈춤처럼 숨김).
 - **(관리자 제보 2026-10-08, 2026-10-10 공식 클라로 정함 — 아래 「시전 이펙트 시점·붙는 대상」 ②)**: 6명은 본인이 맞고(능력에 `_selector` 없음 = 스펙터 디

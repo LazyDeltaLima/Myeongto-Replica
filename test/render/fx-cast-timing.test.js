@@ -84,7 +84,7 @@ test('아스트젠 더 라이트체이서 S3: the link effect is held by the ene
 // `attachFoe` only keeps an effect off the operator (fxmap.js activationEffects / defaultModeEffects); what puts it on the
 // enemies is written per operator
 const FOE_HELD = {
-  char_1023_ghost2: 'not drawn yet: the 替身\'s aura ghost2_t_1[stand] (docs/rules/fx.md 「이펙트 마운트 지점 FollowMountPoint」)',
+  char_1023_ghost2: 'the 替身\'s aura buff ghost2_t_1[stand]: fxstatus.js KEY_FX \'ghost2:embrace\', test/content/kit_auras.test.js',
   char_1047_halo2: 'the \'link\' plan of fx/kitofficial.js (`held`), test/render/default-mode-fx.test.js',
 };
 test('modes.json attachFoe: an operator whose mode buffs sit on enemies is listed with what draws them there', () => {

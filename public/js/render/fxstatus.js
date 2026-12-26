@@ -370,6 +370,9 @@ export const KEY_FX = Object.freeze(/** @type {Record<string, FxSpec | readonly 
   'miuzki_e_trait[slowdown]': AMBX_SLOW('miuzki_e_trait[slowdown]'),
   'ascln_e_tr': AMBX_SLOW('ascln_e_tr'),
   'dminon_e_tr': AMBX_SLOW('dminon_e_tr'),
+  // (2026-12-26) 归溟幽灵鲨 T1 拥抱自我: her 替身's aura buff ghost2_t_1[stand] (the Stand mode's Talents/1 AuraAbility `_buffs`,
+  // overrideEffectKey ghost2_beidong_buff_02) on each ground enemy in range while it is there — the sim's 'ghost2:embrace:<her id>'
+  'ghost2:embrace': cite('ghost2_t_1[stand]', ['ghost2', 'ghost2_beidong_buff_02', OWN]),
   // (2026-11-06) 慕斯 S1's frncat_s_1, overrideEffectKey common_next_atk_buff: on while its attack runs (the kit's NEXT_ATK_FX)
   'skill:frncat:nextAtk': keyed('frncat_s_1', 'frncat', OWN),
   // 休谟斯 S2 精力充沛 (2026-10-24, 묶음 S11): humus_s_2[peak_1] / [peak_2] each run peak_performance with their blackboard

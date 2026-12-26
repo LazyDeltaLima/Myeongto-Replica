@@ -760,7 +760,7 @@ test('归溟幽灵鲨 S2: never below 1 HP during the skill, then knocked out �
   h.step();
   assert.ok(u.alive && u.trait.doll && u.hasBuff('trait:substitute'), 'counts as knocked out → substitute');
   h.run(DOLL_SWITCH + 1);
-  assert.ok(e.findBuff('ghost2:embrace'));
+  assert.ok(e.findBuff(`ghost2:embrace:${u.id}`));
   approx(e.s.moveSpeed, e.base.moveSpeed * (1 + t0.move_speed));
   const emb = tagged(h, 'embrace', e);
   assert.ok(emb.length >= 1);
