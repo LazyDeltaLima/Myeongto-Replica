@@ -194,7 +194,7 @@ test('蜜蜡 S2: obelisk on a melee tile in range, 200 % ATK arts + 1 s stun on 
   const u = h.unit(id);
   approx(u.s.hpRegen, u.s.maxHp * t0.hp_recovery_per_sec_by_max_hp_ratio + u.base.hpRecoveryPerSec, 1e-6, 'regen when idle');
   const e = h.spawn('enemy_dummy', { pos: [9, 7] });
-  assert.ok(h.runUntil(() => u.skill.active, 60));
+  assert.ok(h.runUntil(() => h.b.allyUnits.some((x) => x.defId === 'token_10011_beewax_oblisk' && x.alive), 60));   // (a frame after the cast)
   const ob = h.b.allyUnits.find((x) => x.defId === 'token_10011_beewax_oblisk' && x.alive);
   assert.ok(ob, 'obelisk summoned');
   assert.ok(h.b.grid.canStand(ob.tileR, ob.tileC), 'melee tile');
@@ -215,6 +215,7 @@ test('蜜蜡 S2: obelisk on a melee tile in range, 200 % ATK arts + 1 s stun on 
   const stunAt = noisy(h, 'statusApplied').findIndex((c) => c.target === e && c.status === 'stun' && c.duration === bb.stun);
   assert.ok(stunAt >= 0, 'the stun');
   assert.ok(e.findBuff('stun') && burst[0].target === e, 'on the enemy it struck');
+  h.step();   // (her own buffs: the spell of the group's next ability)
   assert.equal(u.findBuff('beewax:regen'), null, 'no regen during the skill');
   const tokDur = h.b.data.getToken('token_10011_beewax_oblisk', u.defId).talents[0].bb.duration;
   h.run(tokDur + 0.2);

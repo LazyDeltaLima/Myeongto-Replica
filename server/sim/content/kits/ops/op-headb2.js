@@ -244,13 +244,13 @@ export default {
             const n0 = skill.activations, seq = unit.deploySeq, step = num(b3.atk_step);
             let done = 0;
             for (const f of HAMMER_FRAMES) {
-              battle.after(f / FPS, () => {
+              // (the clip's event: it strikes in the coroutine turn after — a stun of that very frame, behind her tick, does not stop it)
+              battle.after(f / FPS - 1e-9, () => {
                 if (!(unit.alive && unit.deployed && unit.deploySeq === seq && skill.active && skill.activations === n0)) return;
-                if (!unit.canAct) return;   // the stun of this very tick: onTick below ends the skill
                 hammer(battle, unit, done + 1);
                 done++;
                 if (step) battle.addBuff(unit, { key: STEP_KEY, mods: { atkPct: step * done }, tags: ['skill'] });
-              }, { owner: unit });
+              }, { owner: unit, coroutine: true, late: true });
             }
           },
           onTick({ unit, skill }) { if (!unit.canAct) skill.end('interrupted'); },

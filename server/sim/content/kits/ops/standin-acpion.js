@@ -115,7 +115,7 @@ export default {
           const esc = skill.cast?.esc ?? 0;
           let main = /** @type {Unit | undefined} */ (skill.castPick?.[0]) ?? null;
           if (!main) {   // (the [Empty] ability: its shorter clip ends the Skill state)
-            unit.skillStateUntil = skill.lastStart + EMPTY_CLIP + esc;
+            unit.skillStateUntil = /** @type {number} */ (unit.skillStateUntil) - (skill.castTiming().action - EMPTY_CLIP);
             return;
           }
           const seq = unit.deploySeq, until = /** @type {number} */ (unit.skillStateUntil);

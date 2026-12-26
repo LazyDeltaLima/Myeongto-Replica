@@ -77,7 +77,7 @@ import { shotEnd } from '../../../ai.js';
  *   attackId: number, isSkill: boolean, home: () => boolean, comeBack: (x: number, y: number) => unknown,
  *   hit: (target: Unit | null, x: number, y: number) => unknown }} BoomerangCtx
  * @typedef {{ [key: string]: unknown, attack?: KitAttack | null, onStart?: SkillHook, onEnd?: SkillHook, onTick?: SkillHook,
- *   onHit?: SkillHook, onAttack?: SkillHook, onStrike?: SkillHook, onCastEnd?: SkillHook, onCastCut?: SkillHook, onCastStart?: SkillHook,
+ *   onHit?: SkillHook, onAttack?: SkillHook, onStrike?: SkillHook, onCastEnd?: SkillHook, onCastCut?: SkillHook, onLead?: (ctx: Parameters<SkillHook>[0]) => boolean | void, onCastStart?: SkillHook,
  *   onBeginLost?: SkillHook, autoTrigger?: SkillHook, castCheck?: SkillHook, castVariant?: SkillHook,
  *   startK?: SkillSounds, endK?: SkillSounds }} KitSkill
  * @typedef {{ [key: string]: unknown, install?: (battle: Battle, unit: Unit) => void }} KitTalent

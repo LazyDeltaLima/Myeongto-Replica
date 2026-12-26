@@ -763,7 +763,10 @@
    },
    "aim": 0,
    "begin": "Skill_Begin",
+   "buff": 3,
+   "carry": 1,
    "cls": "cast",
+   "frames": 3,
    "group": "seq",
    "hit": {
     ".1": "none"
@@ -5111,7 +5114,10 @@
     "wait": 1
    },
    "aim": 0,
+   "buff": 3,
+   "carry": 1,
    "cls": "cast",
+   "frames": 3,
    "group": "seq",
    "hit": {
     ".1": "none"

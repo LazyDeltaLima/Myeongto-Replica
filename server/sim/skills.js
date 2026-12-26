@@ -64,6 +64,8 @@
 //   a closing channel: skill.closeCast), onStart(ctx), onEnd(ctx), onHit(ctx), onAttack(ctx), onTick(ctx),
 //   onStrike(ctx) / onCastEnd(ctx) (a `castHolds` skill: its skill clip's OnAttack frame and that clip's end; a stun before them loses them, calling onCastCut(ctx) instead; no client cast known: at once;
 //   an instant / charge skill's onStrike: the same frame of its 'state' cast, onStart then being what comes as the cast starts, as picking targets for `_selectTargetTiming` 0: skill.castPick),
+//   onLead(ctx) (the spell of the group's first ability, a frame after the cast of a skill whose buffs are its next one's — data `cast.buff` 3;
+//   false: it found no target),
 //   castCarriesOn (bool: its sequence group does not interrupt the clip's ability, `_alsoInterruptCurrentSubAbility` 0: a stun loses no stage, the OnAttack frame is then the clip's end),
 //   modsAfterCast (bool: mods / attack come from the ability after the clip, so a stun that loses that ability loses them),
 //   durationFromCastWhenCut (bool: the group's time is its longest ability's, `_useLongestAbilityCooldown`: a stun that loses the buff leaves `duration` from the cast).
@@ -94,7 +96,7 @@ import { BLOCK_SKILL_TICK, COLS, MIN_ANIM_SCALE, TICK } from './constants.js';
  * A 'state' cast playing its begin clip (_beginCast).
  * @typedef {{ until: number, reason: string, free: boolean, late: boolean, seq: number }} BeginCast
  * A timed skill cast whose buff ability waits for its spell (_awaitSpell).
- * @typedef {{ until: number, reason: string, late: boolean, seq: number }} SpellWait
+ * @typedef {{ until: number, reason: string, late: boolean, seq: number, lead?: () => void }} SpellWait
  * The ctx a SkillSpec callback gets (header): the battle, the unit, the skill, its blackboard and the call's own fields.
  * @typedef {{ battle: Battle, unit: Unit, skill: SkillRuntime, bb: Record<string, any>, [key: string]: any }} SkillCtx — any: a kit's blackboard and its call fields are read field by field across the kits
  */
@@ -1270,9 +1272,22 @@ export class SkillRuntime {
     u.skillAnimUntil = b.time + SKILL_ANIM_WINDOW;
     this._enterBuffState();
     if (c.mode !== 'replace' && c.time != null) castFace(b, u, c, this);
-    if (this._holdsState()) this._enterSkillState({ action: wait + this.castTiming().action });
-    this._spell = { until: b.time + wait, reason, late: b._inTurn, seq: b.turnSeq() };
+    if (this._holdsState()) this._enterSkillState({ action: this._held(wait + this.castTiming().action) });
+    /** @type {SpellWait} */
+    const spell = { until: b.time + wait, reason, late: b._inTurn, seq: b.turnSeq() };
+    this._spell = spell;
     b.awaitCast(this);
+    // the group's first ability has a spell of its own, a frame after the cast (迷迭香 S3's `summon`): one that finds no target ends there,
+    // a frame sooner than one that spells, and the group casts the next at once
+    if (this.spec.onLead) {
+      spell.lead = () => {
+        spell.lead = undefined;
+        if (this._call('onLead', { reason }) !== false) return;
+        spell.until -= TICK;
+        u.skillStateUntil = Math.max(b.time, /** @type {number} */ (u.skillStateUntil) - TICK);
+      };
+      b.after(TICK, () => { if (this._spell === spell) spell.lead?.(); }, { owner: u, coroutine: true });
+    }
     this._castStarts(reason);
     this._castSucceeds(reason);
   }
@@ -1308,6 +1323,13 @@ export class SkillRuntime {
     return !!this.spec.castHolds && this.isTimed && c?.mode === 'state' && c.time != null && /** @type {number} */ (c.dur) > 0;
   }
 
+  /**
+   * The seconds a Skill state of `action` s keeps the unit from attacking: whole frames, from the coroutine turn the ability is cast in to the
+   * one its cast ends in; the unit's tick in that last frame comes before the turn, so a cast in the turn holds one tick more than
+   * one in the unit's own tick, whose frame's turn is its first. @param {number} action
+   */
+  _held(action) { return action > 0 ? (stopSteps(action) + (this.battle._inTurn ? 1 : 0)) * TICK : 0; }
+
   /** A timed skill's buffs come on: it is `active`, its time and bullets start, its mods are applied (`modsAfterCast`: _strikeCast). */
   _timedOn() {
     this.active = true;
@@ -1336,8 +1358,8 @@ export class SkillRuntime {
     if (this._holdsState()) {
       const t = this.castTiming();
       const gap = this.cast?.next ? TICK : 0;   // (its clip's ability is the sequence group's next: cast as the buff ability ends)
-      this._enterSkillState({ action: t.action + gap });
-      this._durationFrom = b.time + t.action;
+      this._enterSkillState({ action: this._held(t.action + gap) });
+      this._durationFrom = b.time + (stopSteps(t.action) + (b._inTurn ? 0.5 : 0)) * TICK;   // (behind her tick of the clip's last frame, cast in the coroutine turn)
       if (this.spec.onStrike || this.spec.onCastEnd || this.spec.durationAfterCast) this._castStage = this._stage(t, gap);
     } else {
       this._call('onStrike');
@@ -1375,7 +1397,7 @@ export class SkillRuntime {
   _stage(t, gap = 0) {
     const b = this.battle, late = !!t.event || b._inTurn;
     b.awaitCast(this);
-    return { strikeAt: b.time + gap + (t.event ? Math.max(TICK, t.strike) : stopSteps(t.strike) * TICK), endAt: b.time + gap + t.action, late, seq: b.turnSeq() };
+    return { strikeAt: b.time + gap + (t.event ? Math.max(TICK, t.strike) : stopSteps(t.strike) * TICK), endAt: b.time + gap + (t.action > 0 ? stopSteps(t.action) * TICK : 0), late, seq: b.turnSeq() };
   }
 
   /** The view's skill off of an instant cast whose effect has come or been lost. */
@@ -1525,7 +1547,7 @@ export class SkillRuntime {
     if (c.time == null) return;
     const t = this.castTiming();
     if (c.mode === 'state') {
-      this._enterSkillState(t);
+      this._enterSkillState({ action: this._held(t.action) });
       u.skillStateUntil = /** @type {number} */ (u.skillStateUntil) + c.esc;
       if (c.link?.bare) openBareCast(b, u, c.link, t.action, c.resetCd ? 0 : t.cooldown);
       else if (c.link) openLinkCast(b, u, c.link, /** @type {number} */ (c.dur), true);

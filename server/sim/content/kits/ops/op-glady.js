@@ -10,7 +10,7 @@ import { dragDamage } from '../shared/tier1.js';
 import { hasPower } from '../shared/powers.js';
 import { canUseAttack } from '../shared/funnel.js';
 import { hypot } from '../../../detmath.js';
-import { attachShot, lifeTurns, pulseTurns } from '../../../projectiles.js';
+import { attachShot, lifeTurns, pulseTurns, stopSteps } from '../../../projectiles.js';
 import { PULL_STOP_RADIUS, TICK } from '../../../constants.js';
 import { linkShot } from '../../../linkcast.js';
 import { netFollow } from '../../../../../shared/shotFlight.js';
@@ -39,6 +39,7 @@ export default withDefaults({
     const TORNADO_DELAY = 3 * TICK;
     const force = num(bb.force, num(bb['attack@force'], 0));
     // the steps between the tornado's hits: its timer starts over from the whole interval (projectiles.js pulseTurns: 1.5 s → 46)
+    const life = num(bb.hit_duration, 9);
     const gap = pulseTurns(1, Math.max(0.1, num(bb.interval, 1.5))).gap;
     const g = grid(def.skill?.rangeGrid);
     // module HOK-Y: "向自身拖拽较远的敌人时力度提升一个等级"
@@ -79,6 +80,14 @@ export default withDefaults({
       }
       battle.fx('tornadoPulse', { x: T.x, y: T.y, id: unit.id, r: R });
     };
+    // a tick of the tornado while its projectile's link lasts (`hit_duration` 9 s: LinkProjectile.OnInit), past the skill's end too
+    const spin = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {{ x: number, y: number, next: number, end: number }} */ T) => {
+      if (battle.tickCount >= T.end) return;
+      for (const e of battle.foesInRadius(T.x, T.y, R)) pulse(battle, e, `glady:slow:${unit.id}`, { moveMul: Math.max(0, 1 + num(bb.move_speed, -0.5)) });
+      if (battle.tickCount < T.next) return;
+      T.next += gap;
+      strike(battle, unit, T);
+    };
     return {
       skills: {
         ...alt(def, {
@@ -100,6 +109,12 @@ export default withDefaults({
           // no normal attack while it runs: she holds the S3 mode's Skill_3_Chant (charpack skchr_glady_3 `_switchToState` 1,
           // the unit's Skill state; maintainer decision 2026-10-14)
           attack: { noAttack: true },
+          // The cast is in the Skill state: it cuts her swing. The group casts the S3 mode's ability (`_waitForCasting` 1: as long as
+          // its buff, `duration`) as Skill_3_Startup ends, so the closing FinalAttack comes that clip after `duration` — the bind has
+          // run out by then, the tornado blows on (spin) —, and the group interrupts no child (a stun loses nothing of it)
+          castHolds: true,
+          durationAfterCast: true,
+          castCarriesOn: true,
           // 2026-10-29, official client (docs/rules/sim.md 「글래디아 S3 시작 순서」): the skill ability is a sequence group —
           // FinalAttack, then Chant (the tornado: ChantAttack1 / 2), the S3 mode, FinalAttack again (the 捕网 at the end). FinalAttack
           // is a RangedAttackWithDoubleConfirm: its first call only keeps the target's place and finishes (no cast, no clip), the
@@ -120,26 +135,22 @@ export default withDefaults({
             }, { owner: unit });
             battle.after(TORNADO_DELAY, () => {
               if (unit.deploySeq !== seq || !unit.alive || !skill.active || unit.skill !== skill) return;
-              const T = { ...(t.alive ? { x: t.x, y: t.y } : at), next: battle.tickCount + gap, net: at };
+              const T = { ...(t.alive ? { x: t.x, y: t.y } : at), next: battle.tickCount + gap, end: battle.tickCount + stopSteps(life), net: at };
               unit.mem.tornado = T;
-              const left = Math.max(0, skill.timeLeft);
-              if (t.alive) battle.applyStatus(t, 'bind', { duration: left, source: unit });
+              if (t.alive) battle.applyStatus(t, 'bind', { duration: skill.duration, source: unit });
               // `tgt`: the target of the client's opening ability (skchr_glady_3/Chant), which carries glady_s3[effect] (render only)
-              battle.fx('tornado', { x: T.x, y: T.y, id: unit.id, tgt: t.alive ? t.id : null, r: R, duration: left });
+              battle.fx('tornado', { x: T.x, y: T.y, id: unit.id, tgt: t.alive ? t.id : null, r: R, duration: life });
               strike(battle, unit, T);
             }, { owner: unit });
           },
           onTick({ battle, unit }) {
-            const T = unit.mem.tornado;
-            if (!T) return;
-            for (const e of battle.foesInRadius(T.x, T.y, R)) pulse(battle, e, `glady:slow:${unit.id}`, { moveMul: Math.max(0, 1 + num(bb.move_speed, -0.5)) });
-            if (battle.tickCount < T.next) return;
-            T.next += gap;
-            strike(battle, unit, T);
+            if (unit.mem.tornado) spin(battle, unit, unit.mem.tornado);
           },
           onEnd({ battle, unit, skill, reason }) {
-            const N = unit.mem.tornado?.net;
+            const T = unit.mem.tornado, N = T?.net, seq = unit.deploySeq;
             unit.mem.tornado = null;
+            const rest = () => { if (unit.alive && unit.deploySeq === seq && battle.tickCount < T.end) { spin(battle, unit, T); battle.after(TICK, rest, { owner: unit }); } };
+            if (T) rest();
             // `_checkCanUseAbilityFlag`: the closing FinalAttack finishes at once, with no 捕网, when she cannot use her attack as it
             // is cast (canUseAtkOrCbt false — stunned, frozen, asleep, 缴械 …)
             if (reason === 'death' || !unit.alive || !canUseAttack(unit)) return;

@@ -649,19 +649,29 @@ def escape_time(sid, sk, comps3):
     return num(next((d['_escapeTime'] for gp, d, _pid in comps3 if gp == sid and d.get('_escapeTime')), 0))
 
 
-def buff_child(sid, d, templates):
+def clipless_wait(d, comps):
+    """An animated ability with no clip whose time is that clip's (`_timeMode` 1 FROM_ANIMATION, no `_animKey`, no ThreePart component on
+    its GameObject: 迷迭香 S3's `summon`): its time is 0 (`AbstractAnimatedAbility.DoAttach`), so its wait for an OnAttack event runs out
+    after one fixed update and the rest of its time after another."""
+    if d.get('_timeMode') != 1 or d.get('_animKey') or '_animKey' not in d or '_postDelayChecker' in d:
+        return False
+    at = next((gp for gp, x, _pid in comps if x is d), None)
+    return not any(gp == at and ('_default' in x or '_oneshotAnim' in x) for gp, x, _pid in comps)
+
+
+def buff_child(sid, d, templates, comps=()):
     """(frames, hold, restart) of a buff ability's cast — an ActiveBuffAbility / ActiveOneOfBuffAbility (`_waitForCasting`) or an
     ActiveAbilityWrapper (`_wrappedAbilities`) —, None for another ability. It waits one fixed update before its spell and one
     after it: 2. One of whose buffs switches the unit's mode with `_restartFSM` (`restart`): `Unit.OnSwitchMode` stops and starts
     the state machine at the spell, and the Skill state entered anew finds the skill not available and goes to IDLE: 1. With
     `_waitForCasting`, or a wrapper, the cast lasts the ability's own time from its start, spell included: the seconds of the
-    blackboard key `hold` (古米 S2 `disarm`, 泥岩 S3 `sleep`)."""
+    blackboard key `hold` (古米 S2 `disarm`, 泥岩 S3 `sleep`). An animated ability with no clip and no time (clipless_wait): 2."""
     if '_wrappedAbilities' in d:
         if d.get('_isInfinity') or not d.get('_durationKey'):
             return None
         return 0, d['_durationKey'], False
     if '_waitForCasting' not in d:
-        return None
+        return (2, None, False) if clipless_wait(d, comps) else None
     acc = set()
     for b in d.get('_buffs') or []:
         _mode_switches(templates.get(b.get('templateKey') or b.get('buffKey')) or {}, acc)
@@ -688,10 +698,10 @@ def clipless_frames(sid, sk, comps3, root, templates):
     if grp is None:
         kids = [d for d in root if '_waitForCasting' in d or '_wrappedAbilities' in d][:1]
     elif group_kind(grp) == 'par':
-        kids = [d for d in kids if (buff_child(sid, d, templates) or (0, None, False))[2]][:1]
+        kids = [d for d in kids if (buff_child(sid, d, templates, comps3) or (0, None, False))[2]][:1]
     total, holds = 0, []
     for d in kids:
-        c = buff_child(sid, d, templates)
+        c = buff_child(sid, d, templates, comps3)
         if c is None:
             return {}
         total += c[0]
@@ -711,8 +721,8 @@ def buff_wait(sid, comps3, root):
     ActiveOneOfBuffAbility or ActiveAbilityWrapper, or the first child of its root sequence group (any child of a parallel one,
     which casts them all): the frames that ability waits before the spell that puts its buffs on (`ActiveBuffAbility.OnWaitForPreDelay`:
     one fixed update, or with `_waitForCasting` its `_preDelay` in whole frames, one at the least; `skchr_angel2_1` 0.3 s). A first
-    child whose buffs all end at once (`lifeTimeType` 0: 赤刃明霄陈 S3's projectile sound) puts nothing of the skill's on: the next
-    buff ability does, two frames later. 'carry': a stun before the spell ends the Skill state, not the ability — the group leaves
+    child whose buffs all end at once (`lifeTimeType` 0: 赤刃明霄陈 S3's projectile sound) puts nothing of the skill's on, nor
+    does an ability with no clip and no time (clipless_wait: 迷迭香 S3's `summon`): the next buff ability does, two frames later. 'carry': a stun before the spell ends the Skill state, not the ability — the group leaves
     the child it is casting alone (`AbilitySequenceGroup.OnCastEnd` `_alsoInterruptCurrentSubAbility` with its index in
     `_interruptableSubAbilityIndice`; `AbilityParallelGroup` `_alsoInterruptSubAbilities`). {} for any other
     skill: a toggle and an AttachOrDetachSkill change the unit as they are cast, an attack or a clip that comes first is the kit's.
@@ -720,8 +730,9 @@ def buff_wait(sid, comps3, root):
     grp, kids = group_children(sid, comps3)
     kind, led = group_kind(grp) if grp is not None else None, 0
     if kind == 'seq':
-        while (led + 1 < len(kids) and all('_waitForCasting' in d and not d['_waitForCasting'] for d in kids[led:led + 2])
-               and kids[led].get('_buffs') and all(not b.get('lifeTimeType') for b in kids[led]['_buffs'])):
+        while led + 1 < len(kids) and '_waitForCasting' in kids[led + 1] and (
+                clipless_wait(kids[led], comps3) or (all('_waitForCasting' in d and not d['_waitForCasting'] for d in kids[led:led + 2])
+                and kids[led].get('_buffs') and all(not b.get('lifeTimeType') for b in kids[led]['_buffs']))):
             led += 1
         kids = kids[led:]
     ds = (kids if kind == 'par' else kids[:1]) if grp is not None else root
@@ -739,7 +750,7 @@ def buff_wait(sid, comps3, root):
         return {'buff': 2 * led + 1, **after}
     if d.get('_waitForAttackEvent'):
         raise SystemExit(f'{sid}: a buff ability that waits for an attack event before its spell — read when that comes')
-    return {'buff': max(1, round(num(d.get('_preDelay') or 0) * 30)), **after}
+    return {'buff': 2 * led + max(1, round(num(d.get('_preDelay') or 0) * 30)), **after}
 
 
 def started_at_self(sid, comps3, templates, path):

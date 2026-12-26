@@ -235,7 +235,7 @@ test('S3 只余芬芳 cast with nobody in reach (a free cast): the DP and the bu
   assert.equal(dpOf(h), dp0 + 6);
   close(u.findBuff('acpion:fragrance').duration, 0.6, 'the clip');
   h.run(0.7);
-  close(u.skillStateUntil, cast + 0.833, 'the Skill state: the clip and the escape time');
+  close(u.skillStateUntil, cast + 0.833, 'the Skill state: the clip and the escape time', 1e-3);
   assert.equal(u.findBuff('acpion:fragrance'), null);
   h.run(2);
   assert.equal(h.dmg.length, 0);
@@ -256,7 +256,7 @@ test('S3 只余芬芳 while it plays (PRTS 备注): 无敌, 无法阻挡, 眩晕
   const buff = u.findBuff('acpion:fragrance');
   assert.deepEqual(buff.flags, { invulnerable: true, noBlock: true });
   close(buff.duration, 1.567, 'the window');
-  close(u.skillStateUntil, cast + 1.567 + 0.233, 'the Skill state');
+  close(u.skillStateUntil, cast + 1.567 + 0.233 + TICK, 'the Skill state (cast in the coroutine turn: a tick more)', 1e-3);
   assert.equal(u.blocking.length, 0, 'lets go of the enemy');
   assert.equal(h.b.applyStatus(u, 'stun', { duration: 3, source: h.b.enemies[0] }), false, 'stun refused');
   assert.equal(h.b.applyStatus(u, 'freeze', { duration: 3, source: h.b.enemies[0] }), false, 'freeze refused');

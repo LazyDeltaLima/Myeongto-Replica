@@ -20,12 +20,13 @@ export default withDefaults({
       skills: {
         skchr_beewax_2: {
           kind: 'duration',
-          onStart({ battle, unit }) {
-            if (keepDef || keepRes) battle.addBuff(unit, { key: 'beewax:keep', mods: { defPct: keepDef, resFlat: keepRes } });
+          onStart({ battle, unit }) { if (keepDef || keepRes) battle.addBuff(unit, { key: 'beewax:keep', mods: { defPct: keepDef, resFlat: keepRes } }); },
+          // the group's `summon` spells a frame after the cast, the S2 mode two frames later — one, with no tile to summon on (skills.js onLead)
+          onLead({ battle, unit }) {
             // a free melee tile of her range by the prefab's TileSelector (BETTER_ENEMY_WITH_COLLIDER, ground enemies); the
             // spawn never checks the deploy limit (`_checkTokenMaxDeployCnt` off): an earlier one stays
             const [best] = betterEnemyTiles(battle, unit, summonTiles(battle, unit), 1, { canHitFly: false });
-            if (!best) return;
+            if (!best) return false;
             const tok = battle.tokenDef(tokenId, unit); // the owner's skill / module variant (DESIGN §16)
             const dur = num(tok?.talents?.[0]?.bb?.duration, num(def.skill?.duration, 20));
             const ob = battle.spawnToken(unit, tokenId, best[0], best[1], { duration: dur, kit: obeliskKit });

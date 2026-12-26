@@ -172,7 +172,8 @@ test('the real match path: 引星棘刺 S2 (a Skill-state cast) holds her attack
   while (!b.finished && b.time < 40 && castAt == null) b.step();
   assert.ok(castAt != null, 'cast in the round');
   until = u.skillStateUntil;
-  close(until - castAt, u.skill.castTiming().action, 1e-6, 'the Skill state = the skill ability\'s action');
+  // (whole frames; cast in the coroutine turn, behind her tick of that frame, it ends behind her tick of its last one: a tick more)
+  close(until - castAt, (Math.round(u.skill.castTiming().action / TICK) + 1) * TICK, 1e-6, 'the Skill state = the skill ability\'s action');
   while (!b.finished && b.time < until + 0.1) b.step();
   assert.equal(attacks.filter((t) => t > castAt + 1e-9 && t < until - 1e-9).length, 0, 'no attack while it plays');
   assert.equal(b.errors.length, 0, b.errors[0]?.error?.message);
@@ -361,7 +362,7 @@ test('贝洛内 S3 and Mon3tr S3 hold their attacks through their skill clips to
       assert.ok(!h.events.splice(0).some((e) => e[0] === 'swing' && e[1] === u.id), `${charId}: no swing in the begin clip`);
     }
     while (u.skill._spell) h.step();   // (its buffs' spell, a frame later: her FlyToTarget is that buff's, Respawn the sequence's next ability)
-    close(u.skillStateUntil, t1 + hold + gap, 1e-9, `${charId}: the Skill state`);
+    close(u.skillStateUntil, t1 + Math.round((hold + gap) / TICK) * TICK, 1e-9, `${charId}: the Skill state`);
     let first = null;
     for (let i = 0; i < Math.round(8 / h.b.dt) && first == null; i++) {
       h.step();

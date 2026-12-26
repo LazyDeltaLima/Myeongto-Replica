@@ -393,7 +393,7 @@ function quietLogger(verbose) {
  * 주문에 붙는다」): for a test of what the skill does, not of when it starts. Any other skill is left alone.
  * @param {any} skill
  */
-export function spellNow(skill) { if (skill._spell) skill.resumeCast(); }
+export function spellNow(skill) { skill._spell?.lead?.(); if (skill._spell) skill.resumeCast(); }
 
 /** Cast `skill` with its spell at once (spellNow); returns what `activate` does. @param {any} skill @param {string} [reason] @param {{ free?: boolean }} [opts] */
 export function castNow(skill, reason = 'manual', opts = {}) {

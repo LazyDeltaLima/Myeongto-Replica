@@ -38,14 +38,17 @@ function rosmon(bb, chess, def) {
     },
     // S3 “如你所愿”: base attack time ×0.5 (akdata: 乘算负数), ATK +atk, 2 targets but blocked enemies only (install);
     // up to two 战术装备 on melee tiles of her range, none past the deploy limit (summonToken), the tiles by the prefab's
-    // TileSelector (BETTER_ENEMY_WITH_COLLIDER, `_maxNum` 2, ground enemies: tier1 betterEnemyTiles; the token kit: appear stun, blocked enemies DEF −160, lifetime)
+    // TileSelector (BETTER_ENEMY_WITH_COLLIDER, `_maxNum` 2, ground enemies: tier1 betterEnemyTiles; the token kit: appear stun, blocked enemies DEF −160, lifetime).
+    // The group's `summon` spells a frame after the cast, its S3 mode two frames later — one, with no tile to summon on (skills.js onLead)
     skchr_rosmon_3: {
       kind: 'duration',
       mods: { batPct: batOf(bb.base_attack_time, def, true), atkPct: num(bb.atk) },
       targeting: { maxTargets: Math.max(1, Math.floor(num(bb['attack@max_target'], 2))) },
-      onStart({ battle, unit }) {
+      onLead({ battle, unit }) {
         let n = 0;
-        for (const [r, c] of betterEnemyTiles(battle, unit, summonTiles(battle, unit), 2, { canHitFly: false })) if (summonToken(battle, unit, gearId, 'melee', { tile: [r, c] })) n++;
+        const tiles = betterEnemyTiles(battle, unit, summonTiles(battle, unit), 2, { canHitFly: false });
+        if (!tiles.length) return false;
+        for (const [r, c] of tiles) if (summonToken(battle, unit, gearId, 'melee', { tile: [r, c] })) n++;
         battle.fx('summon', { x: unit.x, y: unit.y, id: unit.id, n });
       },
     },

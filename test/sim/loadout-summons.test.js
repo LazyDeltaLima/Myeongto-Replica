@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { DataSource, getDefaultSource, hasGeneratedData } from '../../server/sim/simdata.js';
 import { Battle } from '../../server/sim/Battle.js';
 import { buildBattleSpec, createBattleFromSpec, resultDigest, jsonClone } from '../../server/sim/spec.js';
-import { makeBattle } from '../helpers/battleHarness.js';
+import { castNow, makeBattle } from '../helpers/battleHarness.js';
 import { COLS } from '../../server/sim/constants.js';
 
 const skip = !hasGeneratedData() && 'no generated data (run node tools/build-data.mjs)';
@@ -180,7 +180,7 @@ function assertRosmonS3Gears(b, u) {
   assert.equal(u.skill.id, 'skchr_rosmon_3');
   assert.deepEqual(b.tokenDef(GEAR, u).sources, ['skill', 'display']);
   assert.equal(summonsOf(b, u, GEAR).length, 0);
-  assert.ok(u.skill.activate('test', { free: true }));
+  assert.ok(castNow(u.skill, 'test', { free: true }));
   b.step();
   const gears = summonsOf(b, u, GEAR);
   assert.equal(gears.length, 2, '"部署两个战术装备"');
@@ -225,12 +225,12 @@ test('tokens.js variantOf: the deploy limit of a summon follows the owner\'s mod
     const [b, u] = rosmon(ROSMON_B, { skillIndex: 2, moduleId });
     const v = T[GEAR].variants[ROSMON_B];
     const limit = (moduleId === 'none' ? v.byModule.none : v.byModule[moduleId] ?? v).stats.deployLimit;
-    assert.ok(u.skill.activate('test', { free: true }));
+    assert.ok(castNow(u.skill, 'test', { free: true }));
     const first = summonsOf(b, u, GEAR).filter((g) => g.alive);
     assert.equal(first.length, 2);
     u.skill.end('test');
     b.step();
-    assert.ok(u.skill.activate('test', { free: true }));
+    assert.ok(castNow(u.skill, 'test', { free: true }));
     const standing = summonsOf(b, u, GEAR).filter((g) => g.alive).length;
     assert.equal(standing, Math.min(4, limit), `${moduleId}: deployLimit ${limit}`);
     assert.ok(first.every((g) => g.alive), `${moduleId}: at the limit none is placed, none standing is withdrawn (_checkTokenMaxDeployCnt)`);
