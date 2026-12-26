@@ -11,12 +11,6 @@ import { shotPath } from '../shared/tier1.js';
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 
-/** The unit's own profile damage multiplier on `target` (fastshot fly bonus …) for damage a kit deals itself. @param {Battle} battle @param {Unit} unit @param {Unit} target */
-function profileMul(battle, unit, target) {
-  const f = unit.profile?.dmgMul;
-  const m = typeof f === 'function' ? f(battle, unit, target) : f;
-  return typeof m === 'number' && Number.isFinite(m) ? m : 1;
-}
 /**
  * Targetable enemies around (x, y) as her arrows' NearestRangeSelector over a PhysicsRange circle of `r` tiles finds them,
  * nearest first, excluding `skip` (checked against the official client — docs/rules/sim.md 「투사체의 출발·도착 점」 키트가
@@ -64,7 +58,7 @@ export default {
     if (Object.keys(tg).length) skill.targeting = tg;
     // `moment`: the projectile whose `_effectsWhenHit` this hit makes (the 'dmg' moment, render/fx/kitofficial.js 'hit') — on a
     // cancelled hit too (a projectile's OnHitTarget runs its behaviours before the damage)
-    const physHit = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {Unit} */ e, /** @type {number} */ scale, /** @type {string} */ tag, /** @type {string | null} */ moment = null) => battle.dealDamage(unit, e, { amount: unit.s.atk * scale * profileMul(battle, unit, e), type: 'phys', isSkill: true, tags: ['skill', tag], ...(moment ? { moment, momentOnVoid: true } : {}) });
+    const physHit = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {Unit} */ e, /** @type {number} */ scale, /** @type {string} */ tag, /** @type {string | null} */ moment = null) => battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', isSkill: true, tags: ['skill', tag], ...(moment ? { moment, momentOnVoid: true } : {}) });
     /** @type {KitSpec} */
     const kit = {
       skills: {

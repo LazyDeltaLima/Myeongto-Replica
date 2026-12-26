@@ -59,7 +59,7 @@ export default {
       };
     }
     // DRE-X "攻击被阻挡的敌人时攻击力提升至115%" (blocked by anyone)
-    if (num(tb.atk_scale) > 0) kit.trait = { dmgMul: (battle, unit, target) => (target && target.blockedBy ? num(tb.atk_scale, 1) : 1) };
+    if (num(tb.atk_scale) > 0) kit.trait = { calcMul: (battle, unit, target) => (target && target.blockedBy ? num(tb.atk_scale, 1) : 1) };
     return kit;
   },
 };

@@ -146,7 +146,7 @@ function nearl2(bb, chess, def) {
         }, { owner: unit, priority: FATAL_PRIO.trait });
       }
     },
-    trait: num(tb.atk_scale, 1) > 1 ? { dmgMul: (b, u, t) => (t.blockedBy ? num(tb.atk_scale, 1) : 1) } : null,
+    trait: num(tb.atk_scale, 1) > 1 ? { calcMul: (b, u, t) => (t.blockedBy ? num(tb.atk_scale, 1) : 1) } : null,
     talents: [
       { install(battle, unit) { // S3: attacks on units blocked by her or 耀阳 deal true damage
         if (!isDef) return;

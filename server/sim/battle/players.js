@@ -350,6 +350,14 @@ export class BattlePlayers {
       u._profInstalled = true;
       this._safe(() => profile.install?.(this, /** @type {ProfiledUnit} */ (u)), 'profile.install', u);
     }
+    if (profile.calcMul && !u._calcMulInstalled) {
+      u._calcMulInstalled = true;
+      this.on('hit', (/** @type {import('../content/support/index.js').HitEv} */ c) => {
+        if (c.source !== u || c.dmg.noCalc || c.dmg.type === 'element' || c.target?.side !== 'enemy') return;
+        const m = u.profile?.calcMul?.(this, /** @type {ProfiledUnit} */ (u), c.target);
+        if (Number.isFinite(m)) c.dmg.amount *= /** @type {number} */ (m);
+      }, { owner: u, calc: true });
+    }
     for (const t of u.kit.talents || []) {
       if (t && typeof t.install === 'function') this._safe(() => t.install(this, u), 'talent.install', u);
     }

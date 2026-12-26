@@ -5,7 +5,7 @@
 // Sources: the record's tables; PRTS 奥斯塔 (备注 of T1); charpack char_346_aosta (Modes/Default/Body/Talent/1, Modes/S2/Body/Talent/1, Modes/S2/Body/Attack), skill prefab
 // skchr_aosta_2, buff_template_data aosta_t_1.
 // - T1 尖钉 (`_additiveActiveBuffs` aosta_t_1, overrideType EXTEND, takeSnapshotWhenExtend, one per enemy whoever shot it): every enemy her attack hits holds it for
-//   duration s; each second, unless blocked then (CheckBlocked, IfNot), atk_scale × her ATK of when it was last given as arts, outside her trait's front ×. Under S2 ×
+//   duration s; each second, unless blocked then (CheckBlocked, IfNot), atk_scale × her ATK of when it was last given as arts, outside her trait's front × (ApplyCacheAtkDamageFromBuff calculates without a source). Under S2 ×
 //   talent_scale (`_applyTalentScale`). The first tick comes after 1 s (`waitFirstTriggerInterval`).
 // - S1 迅捷打击·γ型: ATK +atk, ASPD +attack_speed.
 // - S2 影钉: base attack time ×(1 + base_attack_time) (the buff's MULTIPLIER, PRTS +50%), ATK +atk, every enemy hit is bound attack@frozen_duration s (aosta_s_2[unmovable]).
@@ -51,7 +51,7 @@ export default {
             key: BLEED, source: unit, duration: dur, interval: 1, refresh: 'extend', visible: true, data, tags: ['talent', 'dot'],
             onTick: ({ battle: b, unit: x, buff }) => {
               if (x.blockedBy) return;
-              b.dealDamage(buff.data.from, x, { amount: buff.data.amount, type: 'arts', ignoreSelect: true, tags: ['talent', 'dot', 'periodic'] });
+              b.dealDamage(buff.data.from, x, { amount: buff.data.amount, type: 'arts', noCalc: true, ignoreSelect: true, tags: ['talent', 'dot', 'periodic'] });
             },
           });
         });

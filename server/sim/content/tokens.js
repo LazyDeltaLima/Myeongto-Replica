@@ -783,7 +783,7 @@ function radiantSword(bb, raw, def) {
   const scale = num(bb.atk_scale, 0), stun = num(bb.stun, 0);
   return {
     skill: null,
-    trait: blockedScale !== 1 ? { dmgMul: (b, u, t) => (t && t.blockedBy ? blockedScale : 1) } : {},
+    trait: blockedScale !== 1 ? { calcMul: (b, u, t) => (t && t.blockedBy ? blockedScale : 1) } : {},
     install(battle, unit) {
       bindToOwnerSkill(battle, unit, { dying: true });
       onDeploy(battle, unit, () => {

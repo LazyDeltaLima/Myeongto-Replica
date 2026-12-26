@@ -60,9 +60,9 @@ export default {
       install(battle, unit) {
         // as the hit is calculated: on a frozen target the × (freezeattack2, AtkScaleUp: before DEF), on any other the cold (freezeattack)
         battle.on('hit', (c) => {
-          if (c.source !== unit || !c.dmg?.isAttack || !unit.skill?.active || unit.skill.id !== S2 || c.target?.side !== 'enemy') return;
+          if (c.source !== unit || c.dmg.noCalc || !unit.skill?.active || unit.skill.id !== S2 || c.target?.side !== 'enemy') return;
           if (frozen(c.target)) c.dmg.amount *= num(b2.atk_scale, 1);
-          else battle.applyStatus(c.target, 'cold', { duration: num(b2['attack@cold']), source: unit });
+          else if (c.dmg.isAttack) battle.applyStatus(c.target, 'cold', { duration: num(b2['attack@cold']), source: unit });
         }, { owner: unit, calc: true }); // aurora_s_2[freezeattack(2)] ON_CALCULATE_DAMAGE / ON_OUTPUT_DAMAGE
         const notBlocking = () => unit.blocking.length === 0;
         if (tb.sp_recover_ratio == null) toggleBuff(battle, unit, 'trait:aurora:duel', notBlocking, null, { flags: { noSp: true } });

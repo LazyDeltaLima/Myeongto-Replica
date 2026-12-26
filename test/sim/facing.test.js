@@ -140,7 +140,7 @@ test('professions: 行刑者 (reaperrange) front bonus follows the direction (ow
   h.step();
   const u = h.unit('t_rr');
   u.profile = { ...u.profile, frontGrid: null };
-  const at = (r, c) => u.profile.dmgMul(h.b, u, { x: c, y: r });
+  const at = (r, c) => u.profile.calcMul(h.b, u, { x: c, y: r });
   assert.ok(at(10, 4) > 1, 'below a DOWN-facing unit: its front line');
   assert.equal(at(12, 4), 1, 'behind it: no bonus');
   assert.equal(at(11, 5), 1, 'beside it: no bonus');

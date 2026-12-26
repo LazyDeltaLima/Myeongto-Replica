@@ -21,7 +21,7 @@ export default {
     const t0 = talentBb(d, 0);
     const charges = Math.max(1, Math.floor(num(d.skill?.maxCharges, num(bb.ct, 1))));
     const hits = textNum(d.skill?.description, /连续攻击(\d+|[一二两三四五])次/, 2);
-    // each damage of hers rolls for itself (malist_t_1 ON_CALCULATE_DAMAGE): the body's and each drone's;
+    // each damage of hers rolls for itself (malist_t_1 ON_CALCULATE_DAMAGE): the body's, each drone's, an item's;
     // a won roll marks its target: malist_t_1's CreateEffect malist_hit_extra on it, the moment of the attack's first damage
     // there ('damaged' below — render/fx/kitofficial.js 'hit')
     const insight = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {Unit} */ target) => {
@@ -32,11 +32,10 @@ export default {
     };
     return {
       // the drones' ramp is the profession's single one (MultiFunnelNormalAttack → MultiFunnelTrait.SetNormalAtkScale: one last target)
-      trait: { dmgMul: insight },
       skills: {
         skchr_malist_2: {
           kind: charges > 1 ? 'charges' : 'instant',
-          attack: { atkScale: num(bb.atk_scale, 1), dmgType: 'arts', dmgMul: insight, hitK: [] },   // (the first shot's projectile …_s1s2 has no HIT bank)
+          attack: { atkScale: num(bb.atk_scale, 1), dmgType: 'arts', hitK: [] },   // (the first shot's projectile …_s1s2 has no HIT bank)
           // the later spells of the same cast (skchr_malist_2 MultiRangedAttack `_additionalTimes` 1, at the enemy of the first while
           // it lives: `_selectTargetTiming` 0), each with its own drone shot (`Funnel_s2`), so the ramp steps with each
           onAttack({ battle, unit, targets, skill }) {
@@ -58,6 +57,9 @@ export default {
         ...altSkills(chess, d, bb, { 'skcom_quickattack[3]': statSkill }),
       },
       install(battle, unit) {
+        battle.on('hit', (c) => {
+          if (c.source === unit && !c.dmg.noCalc && c.dmg.type !== 'element' && c.target?.side === 'enemy') c.dmg.amount *= insight(battle, unit, c.target);
+        }, { owner: unit, calc: true });
         // malist_t_1's CreateEffect is in her ON_CALCULATE_DAMAGE, before the target can cancel the hit: on a dodged / 无敌 one
         // too (its 'voidHit')
         const won = (/** @type {{ source: Unit | null, target: Unit }} */ ctx) => {

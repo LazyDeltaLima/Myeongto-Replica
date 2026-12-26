@@ -174,9 +174,9 @@ export default withDefaults({
         } },
         { install(battle, unit) { // 弱肉强食: ×1.3 against enemies of weight ≤ 3
           // glady_t_2 ON_CALCULATE_DAMAGE (AtkScaleUp, no filter of the damage): every damage calculated from her, S3's tornado too —
-          // not the module's drag damage (DamageByDistance calculates it without a source)
+          // not the module's drag damage (`noCalc`: ../shared/tier1.js dragDamage)
           battle.on('hit', (c) => {
-            if (c.source !== unit || c.dmg.noCalc || c.dmg.tags.includes('drag') || c.target.side !== 'enemy') return;
+            if (c.source !== unit || c.dmg.noCalc || c.target.side !== 'enemy') return;
             if (c.target.s.massLevel <= num(t1.value, 3)) c.dmg.amount *= num(t1.atk_scale, 1.3);
           }, { owner: unit, calc: true });
         } },

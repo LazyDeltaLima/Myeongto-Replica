@@ -9,7 +9,7 @@ export default {
   // ---------------------------------------------------------------------------------------------------------------
   // 2_07 幽灵鲨 肉斩骨断: ATK +atk and HP never drops below 1 while active; stunned `stun` s afterwards.
   // Talent: max HP +max_hp (elite: + hp_recovery_per_sec_by_max_hp_ratio × max HP per s).
-  // Elite module (CEN-X, trait atk_scale): vs enemies it blocks ATK ×atk_scale.
+  // Elite module (CEN-X, trait atk_scale): vs blocked enemies (by anyone) ATK ×atk_scale.
   // S1 攻击力强化·γ型 (alt): ATK +atk for its duration.
   char_143_ghost: (bb, chess) => {
     const t = talentBb(chess, 0);
@@ -26,7 +26,7 @@ export default {
       },
       talents: [{ install(battle, unit) {
         statBuff(battle, unit, 'talent:ghost', { hpPct: num(t.max_hp), hpRegenRatio: num(t.hp_recovery_per_sec_by_max_hp_ratio) });
-        if (num(tb.atk_scale, 1) !== 1) onHitBy(battle, unit, ({ target, dmg }) => { if (dmg.isAttack && target.blockedBy) dmg.amount *= num(tb.atk_scale, 1); });
+        if (num(tb.atk_scale, 1) !== 1) onHitBy(battle, unit, ({ target, dmg }) => { if (!dmg.noCalc && target.blockedBy) dmg.amount *= num(tb.atk_scale, 1); }, 0, true); // attacker_trait[e_002] ON_CALCULATE_DAMAGE, no filter of the damage
       } }],
     };
   },

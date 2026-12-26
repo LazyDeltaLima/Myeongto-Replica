@@ -390,7 +390,7 @@ export default {
             if (n > 0 && penPer > 0) ctx.dmg.resIgnoreFlat += n * penPer;
             // SOC-X: × atk_scale on an enemy one of her 卡尔顿 blocks
             if (traitScale !== 1 && ctx.target.blockedBy && stateOf(unit).ghosts.includes(ctx.target.blockedBy)) ctx.dmg.amount *= traitScale;
-          }, { owner: unit });
+          }, { owner: unit, calc: true }); // morphs_t_2[pen], morphs_e_002_tr ON_CALCULATE_DAMAGE
         } },
       ],
       install(battle, unit) {

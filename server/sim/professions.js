@@ -24,7 +24,11 @@
 //                   target before its damage: the client's `_activeBuffs`)   outputWeaken {duration, value} (underminer module)
 //   alliesToo bool (the attack also selects the allies of its range, after the enemies — ai.js acquireTargets; a
 //                   kit's skill attack: “暴躁铁皮” S1)
-//   dmgMul(battle, unit, target) → number      afterHit(battle, unit, target, {dealt,x,y})
+//   dmgMul(battle, unit, target) → number (the scale of the attack ability itself: its own hits only — 领主's ranged ×0.8)
+//   calcMul(battle, unit, target) → number (an attack multiplier of the unit's damage calculation, the client's buff with
+//                     ON_CALCULATE_DAMAGE AtkScaleUp and no filter of the damage: every damage calculated from the unit on that
+//                     enemy, an item's or a bond's added one too — battle/players.js _setupUnit; docs/rules/sim.md 「공격 배율과 피해 배율」)
+//   afterHit(battle, unit, target, {dealt,x,y})
 //   afterHeal(battle, unit, target, {amount}) (a heal attack's heal has reached `target`, its own chain done — Mon3tr)
 //   funnelMul(battle, unit, target, info) → number (drone ramp, separate from the caster's attack multiplier, read as each
 //                     attached drone is cast — ai.js droneShots. info: the
@@ -92,6 +96,7 @@ import { shotRadius } from './projectiles.js';
  *   [key: string]: any, // any: a kit's trait adds fields of its own, read field by field across ai.js / targeting.js / the kits
  *   install?(battle: Battle, unit: ProfiledUnit): void,
  *   dmgMul?(battle: Battle, unit: ProfiledUnit, target: Unit): number,
+ *   calcMul?(battle: Battle, unit: ProfiledUnit, target: Unit): number,
  *   afterHit?(battle: Battle, unit: ProfiledUnit, target: Unit, info: HitInfo & { dealt: number, x: number, y: number }): void,
  *   canAttack?(battle: Battle, unit: ProfiledUnit): boolean,
  *   attackTurn?(battle: Battle, unit: ProfiledUnit): import('./units.js').AttackTurn | null,
@@ -689,7 +694,8 @@ const onFrontLine = (unit, target) => {
 /** @type {Readonly<Record<string, Readonly<Profile>>>} */
 export const SUB = Object.freeze({
   // --- SNIPER
-  fastshot: P({ priority: 'fly', dmgMul: (b, u, t) => (t.isFlying ? (u.profile.flyScale ?? 1) : 1) }),
+  // (the modules' airforce_enhance)
+  fastshot: P({ priority: 'fly', calcMul: (b, u, t) => (t.isFlying ? (u.profile.flyScale ?? 1) : 1) }),
   closerange: P({}),
   longrange: P({ priority: 'lowDef' }),
   // 炮手 "攻击造成群体物理伤害": every enemy within 1.0 of the struck one — the official client: the normal attack projectile
@@ -723,8 +729,9 @@ export const SUB = Object.freeze({
     afterAttack: (battle, unit) => { unit.trait.ammo = Math.max(0, (unit.trait.ammo ?? 8) - 1); } }),
   loopshooter: P({ projectile: 'boomerang', boomerang: true, install: installLoopshooter,
     canAttack: (battle, unit) => !(/** @type {number} */ (unit.trait.boomerangsOut) > 0) }),
+  // (excu_tr, aosta_tr, pinecn_tr, kichi_tr[listener]: a target that carries the mark of the trait's aura on the front row)
   reaperrange: P({ allInRange: true,
-    dmgMul: (battle, unit, target) => {
+    calcMul: (battle, unit, target) => {
       const grid = unit.profile.frontGrid;
       const front = grid ? inTraitGrid(unit, target, grid) : onFrontLine(unit, target);
       return front ? (unit.profile.frontScale ?? 1.5) : 1;
@@ -790,7 +797,8 @@ export const SUB = Object.freeze({
   fearless: P({}),
   fighter: P({}),
   hammer: P({ splashRadius: 1.0, splashScale: 0.5, splashOthersOnly: true }),
-  instructor: P({ dmgMul: (battle, unit, target) => (target.blockedBy === unit ? 1 : (unit.profile.unblockedScale ?? 1.2)) }),
+  // (support_warrior_trait, alga_tr: a target she does not block)
+  instructor: P({ calcMul: (battle, unit, target) => (target.blockedBy === unit ? 1 : (unit.profile.unblockedScale ?? 1.2)) }),
   librator: P({ noAttackUnlessSkill: true, install: installLibrator }),
   lord: P({ canHitFly: true,
     dmgMul: (battle, unit, target) => {
@@ -807,7 +815,11 @@ export const SUB = Object.freeze({
   pioneer: P({}),
   charger: P({ install: installCharger }),
   tactician: P({ install: installTactician,
-    dmgMul: (battle, unit, target) => (unit.trait.reinforcement && target.blockedBy === unit.trait.reinforcement ? (unit.profile.reinforceScale ?? 1.5) : 1) }),
+    // (vigil_tr, mlyss_tr …: CheckBlocked `_checkBlockedBySourceToken`, a target any summon of the unit's blocks)
+    calcMul: (battle, unit, target) => {
+      const by = target.blockedBy;
+      return by && (by === unit.trait.reinforcement || (by.kind === 'token' && by.ownerUnit === unit)) ? (unit.profile.reinforceScale ?? 1.5) : 1;
+    } }),
   agent: P({ canHitFly: true }),
   counsellor: P({}),
   bearer: P({ install: installBearer }),

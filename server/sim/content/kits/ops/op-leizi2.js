@@ -37,8 +37,8 @@
 //     again only when the take-off clip is over (S1 / S2 0.933 s, S3 0.833 s) — ground enemies may select her meanwhile;
 //     her block count is the trait's 0 from the skill's end on.
 //   · leizi2_t_1[on_calcul] (AtkScaleUp on ON_CALCULATE_DAMAGE while a skill runs; PRTS "对自身技能期间造成的所有伤害生效"):
-//     an atkScaleMul ×atk_scale[skill_up] buff for the skill's time — her attacks (ai.js resolveHit) and every damage this
-//     kit computes (strikes, S1, currents) multiply it. LIB-X stage 2+: the module talent's value (stage 3: 1.17).
+//     ×atk_scale[skill_up] on every damage calculated from her for the skill's time (attacks, strikes, S1, currents, an
+//     item's added damage). LIB-X stage 2+: the module talent's value (stage 3: 1.17).
 // - T2 追责 "开启技能时，使攻击范围内所有地面地块落雷，对所有敌人造成相当于攻击力100%的法术伤害和2秒战栗" (full potential: 3 s): at every cast (each S1
 //   charge too) every low tile of her attack range — the skill's, S2's flood fill included — is struck, ring by ring by
 //   Manhattan distance from her tile (PRTS "自内向外"), 0.25 s per ring (the thunder `_rangeCastDelay`; 0.07 s under S1 —
@@ -329,8 +329,12 @@ export default {
           }, { owner: unit, priority: 50 });
           // (leizi2_t_1[atk_up]: ON_SKILL_START)
           battle.on('skillCast', (c) => {
-            if (c.unit === unit && skillUp !== 1) battle.addBuff(unit, { key: SKILL_UP_KEY, mods: { atkScaleMul: skillUp }, tags: ['talent'] });
+            if (c.unit === unit && skillUp !== 1) battle.addBuff(unit, { key: SKILL_UP_KEY, tags: ['talent'] });
           }, { owner: unit });
+          // leizi2_t_1[on_calcul] ON_CALCULATE_DAMAGE: AtkScaleUp, no filter of the damage
+          battle.on('hit', (c) => {
+            if (c.source === unit && !c.dmg.noCalc && c.dmg.type !== 'element' && unit.findBuff(SKILL_UP_KEY)) c.dmg.amount *= skillUp;
+          }, { owner: unit, calc: true });
           battle.on('skillEnd', (c) => {
             if (c.unit !== unit) return;
             battle.removeBuff(unit, SKILL_UP_KEY);

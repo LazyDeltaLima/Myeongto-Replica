@@ -1181,7 +1181,7 @@ test('狼群 S3 bb: while 伺夜\'s timed skill runs, each bite on an enemy the 
     const kit = () => ({ generic: true, talents: [], skill: { kind: 'duration', duration: 60, trigger: 'SP_FULL', spCost: 1, initSp: 1 } });
     const extra = [];
     const h = makeBattle({ defs: { enemies: { enemy_walker: walker({ atk: 0, res: 0 }) } }, kits: { chess_char_3_19_a: kit }, units: [{ chessId: ownerId, row: 10, col: 3 }], enemies: [{ key: 'enemy_walker', route: 0 }], autoFinish: false, timeLimit: 60,
-      setup: (b) => b.on('damaged', (c) => { if (c.dmg?.tags?.includes('vigil')) extra.push(c.amount); }) });
+      setup: (b) => b.on('damaged', (c) => { if (c.dmg?.tags?.includes('vigil')) extra.push(c.source.kind === 'token' ? c.amount : c.amount / c.source.def.traitBb.atk_scale); }) });
     h.step(2);
     const vigil = h.unit(ownerId);
     const wolf = vigil.trait.reinforcement;
@@ -1409,7 +1409,7 @@ test('狼群 (generic 伺夜): 伺夜\'s own attacks on pack-blocked enemies ign
   assert.equal(hit.type, 'phys');
   // tactician trait ×1.5 vs enemies its 援军 blocks; DEF 300 − 200
   approx(hit.amount, vigil.s.atk * 1.5 - (300 - 200), 1e-6, 'DEF ignore on 伺夜\'s attack');
-  approx(bonus.find((x) => x.src === 'chess_char_3_19_a').amount, vigil.s.atk * 0.2 * 0.05, 1e-6, 'S3 bonus: 20 % ATK arts vs RES 100 (5 % floor)');
+  approx(bonus.find((x) => x.src === 'chess_char_3_19_a').amount, vigil.s.atk * 0.2 * 1.5 - (300 - 200), 1e-6, 'S3 bonus: 20 % ATK with the trait ×1.5, physical by her 特质 (RES 100), DEF 300 − 200');
   assert.ok(bonus.some((x) => x.src === TOKEN_IDS.wolfPack), 'the pack\'s bites carry the bonus too');
   // the 援军 leaves with its tactician (no respawn afterwards)
   h.b.dealDamage(null, vigil, { amount: 1e7, type: 'true' });

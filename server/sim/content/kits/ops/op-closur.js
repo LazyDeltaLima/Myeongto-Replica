@@ -240,7 +240,7 @@ export default {
       // the 援军 is the 指挥中心 (T1): no engine generic 援军; ×atk_scale vs an enemy one of her 援军 blocks
       trait: {
         install() {},
-        dmgMul(battle, unit, target) {
+        calcMul(battle, unit, target) {   // (closur_tr)
           const b = target && target.blockedBy;
           return b && reinfOf(battle, unit).has(b) ? scale : 1;
         },

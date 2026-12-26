@@ -9,7 +9,7 @@
 // - Trait (回环射手) "持有回旋投射物时才能够攻击（投射物需要时间回收）": the profession's boomerang (professions.js loopshooter,
 //   ai.js throwBoomerang: out 15, back 3.75 tiles/s; she attacks again once every boomerang is caught); hits air units.
 // - Module LPS-X “吹尽狂沙”: trait "攻击周围8格的敌人时攻击力提升至110%" (trait bb atk_scale; the hidden module talent repeats it):
-//   ×atk_scale on her attack hits on an enemy within one tile (3 × 3, as 跃跃's LPS-X). Stage 2+ “我见，我得” (below).
+//   ×atk_scale on every damage calculated from her on an enemy within one tile (3 × 3, as 跃跃's LPS-X). Stage 2+ “我见，我得” (below).
 // - Module LPS-Y “致我们的老大”: trait "每回收5次回旋投射物时获得1点技力" (come_back_cnt / sp): every come_back_cnt boomerangs caught
 //   (hook boomerangCaught) give sp SP — none while a skill of hers runs (the AK rule: giveSp). A flight counts once, an S3
 //   throw of cnt boomerangs too (official client: BoomberangTrait._OnProjectileComeBack adds the module's
@@ -251,9 +251,9 @@ export default {
         } },
       ],
       install(battle, unit) {
-        // LPS-X: ×atk_scale on attack hits within one tile
+        // LPS-X: ×atk_scale on an enemy within one tile (narant_e_001 ON_CALCULATE_DAMAGE, no filter of the damage: S3's recall blast too)
         const near = num(tb.atk_scale, 1);
-        if (near !== 1) onHitBy(battle, unit, ({ target, dmg }) => { if (dmg.isAttack && cheb(unit, target) <= 1) dmg.amount *= near; });
+        if (near !== 1) onHitBy(battle, unit, ({ target, dmg }) => { if (!dmg.noCalc && cheb(unit, target) <= 1) dmg.amount *= near; }, 0, true);
         // LPS-Y: sp SP every come_back_cnt boomerangs caught; S3: the recall blast
         const every = Math.floor(num(tb.come_back_cnt)), sp = num(tb.sp);
         const s3 = unit.skill?.id === S3;

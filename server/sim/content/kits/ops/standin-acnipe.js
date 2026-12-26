@@ -18,9 +18,9 @@
 //   CastSkill without a trigger of its own: the engine casts it as its SP is full, an enemy there or not (skills.js autoCast).
 // - S3 旋臂: attack@max_target targets, attack@times hits each (二连击), 风坠 at talent@prob; and "攻击目标生命值高于90%时额外
 //   造成1次伤害": the S3 attack carries acnipe_s_3[extra] (`_onlyFeedActiveBuffToFirstOne`: the first hit of the double hit
-//   only) — FilterByTargetHpRatio GE attack@hp_ratio, then AdvancedApplyDamage PHYSICAL attack@atk_scale_extra × ATK with
-//   `_emitSourceOnCalculateDamage` false: one extra physical instance per target per attack, which neither 风坠 nor the
-//   MAR-X trait touches (no isAttack: no "攻击时" effect sees it). [ASSUMED] the HP ratio is read when that first hit lands,
+//   only) — FilterByTargetHpRatio GE attack@hp_ratio, then AdvancedApplyDamage PHYSICAL attack@atk_scale_extra × ATK: one
+//   extra physical instance per target per attack, calculated from her (`_noSource` is off, so `_emitSourceOnCalculateDamage` is not
+//   read): 风坠 rolls on it and the MAR-X trait scales it (no isAttack: no "攻击时" effect sees it). [ASSUMED] the HP ratio is read when that first hit lands,
 //   before its damage (as 异客's 机理分析 kit reads it; the order of the buff and the hit is not in the data).
 
 import { num, talentBb, skillRec, spTimeBonus } from '../shared/tier1.js';
@@ -30,7 +30,7 @@ import { num, talentBb, skillRec, spTimeBonus } from '../shared/tier1.js';
 const S1 = 'skchr_acnipe_1';
 const S2 = 'skchr_acnipe_2';
 const S3 = 'skchr_acnipe_3';
-/** Tag of S3's extra damage instance (not an attack: 风坠 skips it). */
+/** Tag of S3's extra damage instance (not an attack). */
 const EXTRA = 'acnipe:extra';
 
 /** @param {KitChess} chess @param {string} id */
@@ -64,12 +64,12 @@ export default {
         },
       },
       talents: [
-        { install(battle, unit) { // 风坠: every damage instance of an attack rolls
+        { install(battle, unit) { // 风坠: every damage calculated from her rolls (no filter)
           const scale = num(t0.atk_scale, 1), base = num(t0.prob);
           if (!(scale > 0) || scale === 1) return;
           battle.on('hit', (ctx) => {
             const d = ctx.dmg;
-            if (ctx.source !== unit || !ctx.target || ctx.target.side !== 'enemy' || !d.isAttack || d.type === 'element' || (d.tags || []).includes(EXTRA)) return;
+            if (ctx.source !== unit || !ctx.target || ctx.target.side !== 'enemy' || d.noCalc || d.type === 'element') return;
             const p = s3On(unit) ? num(b3['talent@prob'], base) : base;
             if (p > 0 && battle.rng.chance(p)) d.amount *= scale;
           }, { owner: unit, calc: true }); // acnipe_t_1 ON_CALCULATE_DAMAGE (Dice)

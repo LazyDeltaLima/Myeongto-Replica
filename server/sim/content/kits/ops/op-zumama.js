@@ -26,7 +26,7 @@
 //   composed record merges the sandbox 愈战愈勇 part (0.4) into `talents`, so this kit reads 愈战愈勇 from `talentsBase` under
 //   RA-A (+0.2/s, the module's own text "阻挡敌人时技力回复速度+0.2/秒；在生息演算中…").
 // - T1 勇冠三军 (zumama_t_1, polled every T1_PERIOD s): HP ratio above hp_ratio ⇒ every damage she deals ×atk_scale as an
-//   攻击力倍率 (atkScaleMul: applied to the ATK before DEF — PRTS 备注); at or below it ⇒ damage_resistance 庇护 (ba.protect
+//   攻击力倍率 (every damage calculated from her, before DEF — PRTS 备注); at or below it ⇒ damage_resistance 庇护 (ba.protect
 //   "受到的物理和法术伤害降低相应比例（同名效果取最高）": the shared applyStrongest key PROTECT). HES-Y stage 3: 125 % / 30 % (the module
 //   talent change; full potential).
 // - T2 愈战愈勇 "阻挡敌人时技力回复速度+0.2/秒": spRecoveryFlat while she blocks. HES-X stage 3: +0.55/s.
@@ -113,10 +113,12 @@ export default {
           const check = () => {
             const high = up(unit) && unit.hpRatio > ratio + 1e-9;
             const has = unit.findBuff(VALOR);
-            if (high && !has && scale !== 1) battle.addBuff(unit, { key: VALOR, mods: { atkScaleMul: scale }, tags: ['talent'] });
+            if (high && !has && scale !== 1) battle.addBuff(unit, { key: VALOR, tags: ['talent'] });
             else if (!high && has) battle.removeBuff(unit, VALOR);
             if (up(unit) && !high) holdProtect(battle, unit, dr, PROTECT_HOLD, unit);   // 庇护: the shared effect
           };
+          // zumama_t_1[atk] ON_CALCULATE_DAMAGE: AtkScaleUp, no filter of the damage
+          battle.on('hit', (c) => { if (c.source === unit && !c.dmg.noCalc && c.dmg.type !== 'element' && unit.findBuff(VALOR)) c.dmg.amount *= scale; }, { owner: unit, calc: true });
           battle.every(T1_PERIOD, check, { owner: unit, immediate: true });
           battle.on('deploy', (ctx) => { if (ctx.unit === unit) check(); }, { owner: unit });
         } },

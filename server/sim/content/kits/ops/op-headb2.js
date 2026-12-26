@@ -200,7 +200,8 @@ export default {
         main = cands[0] ?? null;
       }
       const around = battle.foesInRadius(cx, cy, HAMMER_SPLASH, true).filter((e) => e !== main && !e.isFlying);
-      const atk = unit.s.atk, scale = num(b3.atk_scale, 1) * hamx((main ? 1 : 0) + around.length);
+      const atk = unit.s.atk, scale = num(b3.atk_scale, 1);
+      unit.mem.headb2HamxMul = hamx((main ? 1 : 0) + around.length);   // (the hook below, until the hammer has struck)
       // `k` (2026-11-04, maintainer report: no impact on S3): each hammer is one spell of skchr_headb2_3 — its ON bank, by spell
       // count from 0 (`.0`–`.4`), once per hammer, enemies or none. S3 makes no normal attack, so the mode's cues never run
       battle.fx('aoe', { x: cx, y: cy, radius: HAMMER_SPLASH, id: unit.id, skill: 'headb2:hammer', spell: k - 1, k: `headb2:s3hit${k - 1}` });
@@ -209,6 +210,7 @@ export default {
         if (!e.alive) continue;
         battle.dealDamage(unit, e, { amount: atk * scale * traitShare, type: 'phys', isSkill: true, isSplash: true, mul: splashMul, tags: ['skill', HAMMER_TAG] });
       }
+      unit.mem.headb2HamxMul = 1;
       highlandRound(battle, unit, cx, cy, k - 1);
     };
 
@@ -290,13 +292,14 @@ export default {
       install(battle, unit) {
         // S2: the cast count of a deployment (ActiveOneOfBuffAbility m_spellCnt; a deployment is a fresh unit)
         battle.on('deploy', (c) => { if (c.unit === unit) unit.mem.headb2S2Casts = 0; }, { owner: unit });
-        // HAM-X: ≥ cnt ground enemies in the splash range of the attack's target ⇒ ×atk_scale_e on each of its instances
+        // HAM-X: ≥ cnt ground enemies struck by the attack (its target and splash) or the hammer ⇒ ×atk_scale_e on every damage
+        // calculated from her until that cast ends, an item's added one too (headb2_e_002_trait: no filter of the damage)
         if (hxScale === 1) return;
         battle.on('hit', (c) => {
           const d = c.dmg;
-          if (c.source !== unit || !d.isAttack || !d.attackId || tagged(d, HAMMER_TAG)) return;
+          if (c.source !== unit || d.noCalc || d.type === 'element') return;
           const m = unit.mem;
-          if (m.headb2HamxId !== d.attackId) {
+          if (d.isAttack && d.attackId && m.headb2HamxId !== d.attackId) {
             // the first instance of an attack is its target's (ai.js resolveHit: the main hit, then the splash)
             const t = c.target;
             m.headb2HamxId = d.attackId;
@@ -304,6 +307,7 @@ export default {
           }
           d.amount *= m.headb2HamxMul ?? 1;
         }, { owner: unit, priority: 5, calc: true }); // headb2_e_002_trait ON_CALCULATE_DAMAGE
+        battle.on('attack', (c) => { if (c.attacker === unit) unit.mem.headb2HamxMul = 1; }, { owner: unit, priority: -100 });   // (the cast's targets are emptied)
       },
     };
   },

@@ -748,7 +748,7 @@ test('3_19 伺夜: wolf pack (2 → 3 wolves, block/bites, lose a wolf instead o
   const wd = h.hooksOf('damaged').filter((c) => c.source === w && c.dmg?.isAttack);
   assert.equal(wd.length, bites * 2, 'one bite per wolf');
   approx(wd.at(-1).amount, w.s.atk - (300 - t1.def_penetrate_fixed));
-  approx(h.b.dealDamage(u, e, { amount: 1000, type: 'phys' }), 1000 - (300 - t1.def_penetrate_fixed), 1e-6, '狼群天性: a damage that is no attack too (vigil_t_2 filters none)');
+  approx(h.b.dealDamage(u, e, { amount: 1000, type: 'phys' }), 1000 * tb.atk_scale - (300 - t1.def_penetrate_fixed), 1e-6, 'trait × and 狼群天性: a damage that is no attack too (vigil_tr, vigil_t_2 filter none)');
   const p = h.b.getPlayer('p1');
   const dp0 = p.dp;
   fill(u);
@@ -759,7 +759,7 @@ test('3_19 伺夜: wolf pack (2 → 3 wolves, block/bites, lose a wolf instead o
   assert.equal(sHit, sAtk * 3, '三连击');
   const bonus = tagged(h, 'vigilBonus', u);
   assert.ok(bonus.length >= sHit);
-  approx(bonus[0].amount, u.s.atk * bb['attack@vigil_s_3.atk_scale']);
+  approx(bonus[0].amount, u.s.atk * bb['attack@vigil_s_3.atk_scale'] * u.def.traitBb.atk_scale, 1e-6, 'with her trait');
   const packBonus = tagged(h, 'vigilBonus', w);
   assert.ok(packBonus.length >= 2, 'each bite on a pack-blocked enemy adds the bonus, dealt by the pack');
   approx(packBonus[0].amount, u.s.atk * bb['attack@vigil_s_3.atk_scale'], 1e-6, 'sized on 伺夜 ATK');
@@ -1172,7 +1172,7 @@ test('3_19 伺夜: the pack never takes a later board unit’s tile; a 狼群 pi
   const bonus = later.filter((c) => c.target === e && c.type === 'arts' && (c.dmg?.tags?.includes('vigilBonus') || c.dmg?.tags?.includes('vigil')));
   assert.ok(hits > 0);
   assert.equal(bonus.length, hits, 'one S3 bonus per damage instance');
-  approx(bonus[0].amount, u.s.atk * bb['attack@vigil_s_3.atk_scale']);
+  approx(bonus[0].amount, u.s.atk * bb['attack@vigil_s_3.atk_scale'] * u.def.traitBb.atk_scale, 1e-6, 'with her trait');
   done(h);
 });
 

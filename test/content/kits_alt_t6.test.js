@@ -1933,7 +1933,8 @@ test('module 缪尔赛思 TAC-D: her and her 流形\'s hits add 12 % of their da
     });
     const u = h.unit(id);
     const atkAt = [];
-    h.b.on('elementBurst', () => atkAt.push(u.s.atk));
+    const heldAt = [];
+    h.b.on('elementBurst', (c) => { atkAt.push(u.s.atk); heldAt.push(c.target?.blockedBy?.kind === 'token'); });
     h.run(60);
     // her S3 splits the 流形: every copy is hers
     const mine = (x) => !!x && x.kind === 'token' && x.defId === 'token_10030_mlyss_wtrman' && x.ownerUnit === u;
@@ -1957,7 +1958,7 @@ test('module 缪尔赛思 TAC-D: her and her 流形\'s hits add 12 % of their da
     }
     assert.ok(bursts.length >= 2, `${bursts.length} bursts`);
     assert.equal(burstHits.length, bursts.length, 'one 元素伤害 hit per burst');
-    burstHits.forEach((c, i) => approx(c.amount, atkAt[i] * burst.atk_scale, 'ATK × 4 (her ATK at the burst)'));
+    burstHits.forEach((c, i) => approx(c.amount, atkAt[i] * burst.atk_scale * (heldAt[i] ? u.def.traitBb.atk_scale : 1), 'ATK × 4 (her ATK at the burst), her trait × while a 流形 blocks it'));
     // the 80 SP go to the 流形, never to her (in this mode they land nowhere: its copy skill runs all battle — the kit's note)
     assert.ok(!h.hooksOf('spGain').some((c) => c.unit === u && c.amount === burst.sp), 'not her');
     done(h);

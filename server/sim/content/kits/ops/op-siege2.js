@@ -95,13 +95,13 @@ function siege2(bb, chess, def) {
       if (frag > 0) aura(battle, unit, 0.25, () => {
         for (const e of battle.enemies) if (e.alive && e.blockedBy && mine(e.blockedBy, unit)) battle.applyStatus(e, 'fragile', { duration: 0.4, value: frag, source: unit });
       });
-      if (tremMul > 1) battle.on('hit', (ctx) => {
+      if (tremMul > 1) battle.on('hpDamage', (ctx) => {   // (after the target's shields)
         const t = ctx.target;
         if (!mine(ctx.source, unit) || !t || t.side !== 'enemy') return;
         // siege2_e_003_t (LOW_PRIORITY) comes after siege2_e_003_t_2 (DEFAULT) on the same ON_BEFORE_TARGET_APPLY_MODIFIER: the hit
         // that puts 战栗 on is scaled too
         if (!(t.findBuff('tremble') || t.s.flags.tremble || (ctx.source === unit && unit.mem.siegeMarks?.(t)))) return;
-        ctx.dmg.mul *= tremMul;
+        ctx.mul *= tremMul;
       }, { owner: unit });
     },
     talents: [

@@ -73,6 +73,7 @@ declare module '../server/sim/units.js' {
     liveRangeGrid?: ReadonlyArray<ReadonlyArray<number>>;
     // its profession's install ran (battle/players.js _setupUnit: once per unit)
     _profInstalled?: boolean;
+    _calcMulInstalled?: boolean;
     // the natural HP regeneration not healed yet (battle/status.js _tickUnitBuffs)
     _regenAcc?: number;
     // set while its removal bookkeeping runs (battle/deploy.js _remove): no redeploy from a skill's onEnd meanwhile

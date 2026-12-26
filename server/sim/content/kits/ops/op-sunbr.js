@@ -1,7 +1,7 @@
 // server/sim/content/kits/ops/op-sunbr.js — 古米 (char_196_sunbr) kit, tier 1.
 // Conventions of the tier-1 kits: ../shared/tier1.js; kit contract and rules: ../README.md.
 
-import { num, talentBb, traitBb, isMainHit, onHitBy, instantKind, skillRec } from '../shared/tier1.js';
+import { num, talentBb, traitBb, onHitBy, instantKind, skillRec } from '../shared/tier1.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 
 /** @type {KitFns} */
@@ -70,11 +70,11 @@ export default {
         }, { owner: unit });
       },
       talents: [{ install(battle, unit) {
-        // the proc is rolled per attack hit. Its template critical_stun is her ON_CALCULATE_DAMAGE (Dice → AtkScaleUp →
+        // the proc is rolled on every damage calculated from her (no filter). Its template critical_stun is her ON_CALCULATE_DAMAGE (Dice → AtkScaleUp →
         // CreateBuff stun on the target): the stun comes before the damage, so a hit then dodged, cancelled or aimed at a
         // 无敌 / 沉睡 target stuns too (공식 클라에서 확인 — rules/sim.md 「무적·수면 대상에게 간 피해의 계산」)
         onHitBy(battle, unit, ({ target, dmg }) => {
-          if (!isMainHit(dmg) || !(num(t.prob) > 0) || !battle.rng.chance(num(t.prob))) return;
+          if (dmg.noCalc || !(num(t.prob) > 0) || !battle.rng.chance(num(t.prob))) return;
           dmg.amount *= num(t.atk_scale, 1);
           battle.fx('crit', { x: target.x, y: target.y, id: unit.id });
           if (target.alive) battle.applyStatus(target, 'stun', { duration: num(t.stun), source: unit });

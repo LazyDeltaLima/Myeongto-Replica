@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { dragDamage } from '../../server/sim/content/kits/shared/tier1.js';
 import { absorbArts } from '../../server/sim/content/enemies/helpers.js';
 
 const RULE = 'docs/rules/sim.md 「공격 배율과 피해 배율」';
@@ -102,12 +103,59 @@ test('kits: an attack multiplier of the calculation is before DEF and in the att
   }
 });
 
-test('歌蕾蒂娅 T2: the S3 tornado too, not the module\'s drag damage', () => {
+test('歌蕾蒂娅 T2: the S3 tornado too, not the module\'s drag damage, which is calculated without her', () => {
   const k = kit('chess_char_4_12_b');
   k.hit({ type: 'arts', isSkill: true, tags: ['skill', 'tornado'] });
   near(k.handed[0], 1000 * k.u.def.talents[1].bb.atk_scale, 'tornado');
-  k.hit({ type: 'arts', isSkill: true, tags: ['drag'] });
-  near(k.handed[0], 1000, 'drag');
+  k.b.on('hit', (c) => { if (c.source === k.u && !c.dmg.noCalc) c.dmg.amount *= 2; }, { calc: true });   // (an item's or a trait's multiplier)
+  k.handed.length = 0;
+  k.e.slid = 0;
+  const drag = dragDamage(k.b, k.u, k.e, k.u.def.traitBb);
+  drag.onStart();
+  k.e.slid = 1.5;
+  drag.onEnd();
+  assert.equal(k.handed.length, 1, 'one hit at the end of the pull');
+  near(k.handed[0], 1.5 * k.u.def.traitBb.value, 'drag');
+});
+
+test('战术家 trait: ×atk_scale on every damage calculated from the unit on an enemy a summon of its own blocks (伺夜 S3\'s added hit too)', () => {
+  const id = 'chess_char_3_19_a', chess = { [id]: { ...JSON.parse(readFileSync(new URL('../../data/chess.json', import.meta.url), 'utf8'))[id], garrisonIds: [] } };
+  const k = kit(id, { chess }), w = k.u.trait.reinforcement, sc = k.u.def.traitBb.atk_scale;
+  assert.ok(w?.alive && sc > 1);
+  for (const o of [{ isAttack: true }, { type: 'arts', isSkill: true, tags: ['skill', 'vigilBonus'] }]) {
+    k.e.blockedBy = w;
+    k.hit(o);
+    near(k.handed[0], 1000 * sc, 'her pack blocks it');
+    k.e.blockedBy = k.u;
+    k.hit(o);
+    near(k.handed[0], 1000, 'she blocks it herself');
+  }
+  k.e.blockedBy = null;
+});
+
+test('怒潮凛冬 HAM-X: what is added to the attack is scaled with it, until the attack is over', () => {
+  const k = pick('char_1051_headb2', 0, 'uniequip_002_headb2'), sc = k.u.def.traitBb.atk_scale_e;
+  assert.ok(sc > 1);
+  for (let i = 0; i < 3; i++) k.h.spawn('probe', { pos: [10, 8] });
+  k.h.step();
+  k.hit();
+  near(k.handed[0], 1000, 'no attack');
+  k.hit({ isAttack: true, attackId: 987654 });
+  near(k.handed[0], 1000 * sc, 'the attack');
+  k.hit();
+  near(k.handed[0], 1000 * sc, 'added to it');
+  k.b.emit('attack', { attacker: k.u, targets: [k.e], isSkill: false, spell: 0 });
+  k.hit();
+  near(k.handed[0], 1000, 'after it');
+});
+
+test('维娜·维多利亚\'s second module: ×damage_scale on what the target\'s shields left (ON_BEFORE_TARGET_APPLY_MODIFIER)', () => {
+  const k = kit('chess_char_6_07_b', { unit: { moduleId: 'uniequip_003_siege2' } }), mul = 1.15;
+  k.b.applyStatus(k.e, 'tremble', { duration: 30, source: k.u });
+  const plain = k.hit({ type: 'true' });
+  near(plain, 1000 * mul, 'no shield');
+  k.b.addBuff(k.e, { key: 'test:shield', shield: 400 });
+  near(k.hit({ type: 'true' }), 600 * mul, 'a shield of 400');
 });
 
 test('风笛 T1: a boosted added damage splashes her own attack\'s value, not its own', () => {
@@ -155,7 +203,7 @@ test('伺夜 S2\'s gifted bite is before DEF; the DEF ignore: hers on enemies he
   const k = kit(id, { chess, unit: { skillIndex: 1 } }), w = k.u.trait.reinforcement, pen = k.u.def.talents[1].bb.def_penetrate_fixed;
   assert.ok(w?.alive && pen > 0, 'the pack stands');
   const by = (src, blocker, o = {}) => { k.e.blockedBy = blocker; const d = k.b.dealDamage(src, k.e, { amount: 1000, type: 'phys', ...o }); k.e.blockedBy = null; return d; };
-  near(by(k.u, w), 700 + pen, 'hers, no attack');
+  near(by(k.u, w), 1000 * k.u.def.traitBb.atk_scale - 300 + pen, 'hers, no attack (with her trait, on an enemy her pack blocks)');
   near(by(k.u, k.u), 700, 'hers, blocked by another');
   near(by(w, k.u), 700 + pen, 'the pack\'s, blocked by another');
   near(by(w, null), 700, 'the pack\'s, unblocked');

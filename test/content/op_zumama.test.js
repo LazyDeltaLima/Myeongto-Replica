@@ -56,6 +56,9 @@ function done(h) {
   assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0]));
 }
 
+/** T1's × on her damage now: what a damage of hers hands on. @param {any} u */
+const valor = (u) => (u.findBuff('talent:zumama:valor') ? u.def.raw.talents.find((t) => t.index === 0).bb.atk_scale : 1);
+
 test('森蚺 in every 自选 form: her operator kit (all three skills authored), the form\'s stats + module attributes, 1-1 range, blocks 1, melee ground-only, 萨尔贡, no 特质; triggers from the data', () => {
   assert.equal(typeof KITS[ZUMAMA], 'function');
   for (const f of FORMS_ALL) {
@@ -198,7 +201,7 @@ test('T1 勇冠三军: above half HP every hit ×1.17 as an 攻击力倍率 (×1
     assert.deepEqual([t0.hp_ratio, t0.atk_scale, t0.damage_resistance], y3 ? [0.5, 1.25, 0.3] : [0.5, 1.17, 0.22], label(f));
     const e = h.spawn('enemy_dummy', { pos: [u.tileR, u.tileC + 1] });   // in her 1-1, not blocked: no SP, no cast
     h.run(0.2);
-    assert.equal(u.s.atkScaleMul, t0.atk_scale, `${label(f)}: above half`);
+    assert.equal(valor(u), t0.atk_scale, `${label(f)}: above half`);
     const n0 = atkHits(h, u).length;
     assert.ok(h.runUntil(() => atkHits(h, u).length > n0, 3));
     const hit = atkHits(h, u)[n0];
@@ -206,7 +209,7 @@ test('T1 勇冠三军: above half HP every hit ×1.17 as an 攻击力倍率 (×1
     // half HP: 庇护, no ×1.17
     u.hp = u.s.maxHp * 0.5;
     h.run(0.14);
-    assert.equal(u.s.atkScaleMul, 1, `${label(f)}: at half: no bonus`);
+    assert.equal(valor(u), 1, `${label(f)}: at half: no bonus`);
     const pb = u.findBuff('protect');
     assert.ok(pb, `${label(f)}: 庇护`);
     approx(pb.data.value, t0.damage_resistance, `${label(f)}: ${t0.damage_resistance * 100} %`);
@@ -217,7 +220,7 @@ test('T1 勇冠三军: above half HP every hit ×1.17 as an 攻击力倍率 (×1
     // back above half: the bonus within one check, the 庇护 gone
     u.hp = u.s.maxHp * 0.9;
     h.run(0.25);
-    assert.equal(u.s.atkScaleMul, t0.atk_scale, `${label(f)}: above half again`);
+    assert.equal(valor(u), t0.atk_scale, `${label(f)}: above half again`);
     assert.equal(u.findBuff('protect'), null, `${label(f)}: no 庇护`);
     done(h);
   }

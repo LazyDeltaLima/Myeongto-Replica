@@ -725,9 +725,9 @@ test('1_07 普罗旺斯 狼眼 is continuous (PRTS: ×(1 + lost / 20 % × atk_sc
     const h = run({ defs: { enemies: { e: dummy('e') }, chess: noGarrison(id) }, units: [{ chessId: id, row: 10, col: 4 }], enemies: [{ key: 'e', pos: [10, 6] }] });
     h.step();
     const u = h.unit(id), e = h.enemies()[0];
+    h.b.rng.chance = () => false;   // (no 狩猎箭头)
     for (const ratio of [0.9, 0.55, 0.3, 0.05]) {
       e.hp = e.s.maxHp * ratio;
-      // an attack instance (splash ⇒ no 狩猎箭头 roll)
       const got = h.b.dealDamage(u, e, { amount: 1000, type: 'true', canDodge: false, isAttack: true, isSplash: true });
       approx(got, 1000 * (1 + ((1 - ratio) / bb.hp_ratio_drop) * bb.atk_scale_up), `${id} at ${ratio * 100} % HP`);
     }

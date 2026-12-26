@@ -58,7 +58,7 @@ export default {
           toggleBuff(battle, unit, 'acguad:t2', () => battle.time - unit.deployedAt >= after - 1e-9, { aspd: num(t1.attack_speed) });
         } },
       ],
-      trait: blockedScale > 0 ? { dmgMul: (battle, unit, target) => (target && target.blockedBy ? blockedScale : 1) } : undefined,
+      trait: blockedScale > 0 ? { calcMul: (battle, unit, target) => (target && target.blockedBy ? blockedScale : 1) } : undefined,
       install(battle, unit) {
         if (unit.skill?.id !== S3 || !(layer > 0)) return;
         // 力战不竭's layers: decided before every attack the skill makes (after the other beforeAttack handlers, on the

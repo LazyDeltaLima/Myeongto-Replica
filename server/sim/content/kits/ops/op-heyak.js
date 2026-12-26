@@ -196,9 +196,9 @@ export default {
           const sc = num(t0.atk_scale, 1), sil = num(t0.silence);
           onHitBy(battle, unit, (ctx) => {
             const d = ctx.dmg, t = ctx.target;
-            if (!d.isAttack || tagged(d, AWAY_TAG) || !t.isFlying) return;
-            if (sc !== 1) d.amount *= sc;
-            if (sil > 0 && t.alive) battle.applyStatus(t, 'silence', { duration: sil, source: unit });
+            if (!t.isFlying || tagged(d, AWAY_TAG)) return;
+            if (sc !== 1 && !d.noCalc) d.amount *= sc;   // (no filter of the damage)
+            if (d.isAttack && sil > 0 && t.alive) battle.applyStatus(t, 'silence', { duration: sil, source: unit });
           }, 0, true); // heyak_t_1[atk_scale_up] ON_CALCULATE_DAMAGE, [silence] her attack's _additiveActiveBuffs: before any cancel
         } },
         { install(battle, unit) { // 曾有羽翼: 失重 above hp_ratio in her range; CCR-Y stage 3: 【法术脆弱】 below its hp_ratio

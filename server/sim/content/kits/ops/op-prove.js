@@ -4,7 +4,7 @@
 import { sortEnemyTargets } from '../../../targeting.js';
 import { frontOf } from '../../../dir.js';
 import { bodyInRangeTile } from '../../../body.js';
-import { num, talentBb, isMainHit, onHitBy, skillBbOf } from '../shared/tier1.js';
+import { num, talentBb, onHitBy, skillBbOf } from '../shared/tier1.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
 
@@ -17,9 +17,9 @@ export default {
   // 1_07 普罗旺斯 狼眼 (passive): per hp_ratio_drop of HP the target has lost, ATK +atk_scale_up against it — CONTINUOUS,
   // not in 20 % steps (PRTS note: "并非以每20%为固定节点 … 攻击力倍率提升至[100%+(100%-目标生命比例)×加成量×5]", i.e.
   // ×(1 + lost / hp_ratio_drop × atk_scale_up)).
-  // 狩猎箭头: each attack prob (prob2 when the enemy is on the tile right in front) for ATK ×atk_scale.
-  // 狼眼 is an ATK increase ⇒ it scales her (ATK-based) attacks only, never fixed-value damage she sources
-  // (叙拉古 5000+50·L true proc, fixed item/DoT ticks…).
+  // 狩猎箭头: each damage calculated from her prob (prob2 when the enemy is on the tile right in front) for ATK ×atk_scale.
+  // 狼眼 is hp_ratio_to_atk_scale (ON_CALCULATE_DAMAGE, no filter): it scales every damage calculated from her, never fixed-value
+  // damage she sources (`noCalc`: 叙拉古 5000+50·L true proc, fixed item/DoT ticks…).
   // Alternate S2 杀戮嗅觉: ATK +atk, but normal attacks never target an enemy above 80 % HP (with only such enemies in
   // range she holds her fire). Her attacks stay normal attacks. (狼眼 is S1 only: absent when S2 is carried.)
   // Elite module ARC-X only changes stats (ATK/DEF, faster redeploy).
@@ -49,12 +49,11 @@ export default {
       },
       talents: [{ install(battle, unit) {
         onHitBy(battle, unit, ({ target, dmg }) => {
-          if (!dmg.isAttack) return;
+          if (dmg.noCalc) return;
           if (drop > 0 && upPer > 0) {
             const lost = Math.max(0, Math.min(1, 1 - target.hpRatio));
             if (lost > 0) dmg.amount *= 1 + (lost / drop) * upPer;
           }
-          if (!isMainHit(dmg)) return;
           const [fr, fc] = frontOf(unit.tileR, unit.tileC, unit.dir);
           const front = bodyInRangeTile(target, fr, fc);
           const p = front ? num(t.prob2) : num(t.prob);
@@ -62,7 +61,7 @@ export default {
             dmg.amount *= num(t.atk_scale, 1);
             battle.fx('crit', { x: target.x, y: target.y, id: unit.id });
           }
-        }, 0, true); // prove_t_1[a] / [b] ON_CALCULATE_DAMAGE (Dice)
+        }, 0, true); // prove_t_1[a] / [b] ON_CALCULATE_DAMAGE (Dice, no filter of the damage)
       } }],
     };
   },

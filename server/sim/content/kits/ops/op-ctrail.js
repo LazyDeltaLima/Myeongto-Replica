@@ -78,7 +78,7 @@ export default {
         const sc = num(t0.atk_scale, 1);
         battle.on('hit', (c) => {
           if (c.source === unit && c.target?.side === 'enemy' && !c.dmg.noCalc && air()) c.dmg.amount *= sc;
-        }, { owner: unit });
+        }, { owner: unit, calc: true });
       } }],
     };
   },

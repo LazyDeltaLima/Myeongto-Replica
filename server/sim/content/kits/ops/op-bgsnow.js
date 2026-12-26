@@ -232,7 +232,6 @@ export default {
           kind: 'duration',
           targeting: { rangeGrid: s3?.rangeGrid ?? null },
           mods: { batPct: batMod(b3.base_attack_time, chess) },
-          attack: { atkScale: s3Scale },
           // her S3's end (any reason) ends her typewriters' S3 copy (header)
           onEnd({ battle, unit }) {
             for (const t of battle.allyUnits) {
@@ -255,23 +254,23 @@ export default {
       install(battle, unit) {
         const sid = unit.skill?.id;
         if (sid === S1) installIamb(battle, unit, num(b1.prob), num(b1.atk_scale, 1), (u) => !!u.skill?.active);
-        // 锐笔速写: 正前方3格 ⇒ atk_up's scale instead of the skill's
-        if (sid === S3 && s3Front !== s3Scale && s3Scale > 0) {
+        // 锐笔速写: bgsnow_s_3[atk_up] on 正前方3格, [base_atk_up] elsewhere (ON_CALCULATE_DAMAGE, no filter of the damage)
+        if (sid === S3) {
           battle.on('hit', (ctx) => {
             const d = ctx.dmg, t = ctx.target;
-            if (ctx.source !== unit || !t || t.side !== 'enemy' || !d.isAttack || !unit.skill?.active) return;
-            if (bodyInRange(t, absoluteRangeKeys(FRONT_3, unit.tileR, unit.tileC, unit.dir, 0))) d.amount *= s3Front / s3Scale;
-          }, { owner: unit });
+            if (ctx.source !== unit || !t || t.side !== 'enemy' || d.noCalc || d.type === 'element' || !unit.skill?.active) return;
+            d.amount *= bodyInRange(t, absoluteRangeKeys(FRONT_3, unit.tileR, unit.tileC, unit.dir, 0)) ? s3Front : s3Scale;
+          }, { owner: unit, calc: true });
         }
         // ARC-Y 打字机色带: 攻击正前方的敌人时攻击力提升至105%且无视其物理闪避
         if (frontScale > 0 && frontScale !== 1) {
           battle.on('hit', (ctx) => {
             const d = ctx.dmg, t = ctx.target;
             if (ctx.source !== unit || !t || t.side !== 'enemy' || d.type === 'element') return;
-            if (!(d.isAttack || d.tags?.includes(TAG_PRECIS)) || !onFrontLine(unit, t, MARK_AHEAD)) return;
+            if (d.noCalc || !onFrontLine(unit, t, MARK_AHEAD)) return;
             d.amount *= frontScale;
             d.canDodge = false;
-          }, { owner: unit });
+          }, { owner: unit, calc: true });
         }
       },
     };

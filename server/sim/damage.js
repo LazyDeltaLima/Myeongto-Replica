@@ -13,7 +13,8 @@
 //   → shields (hit-negating barriers first, then HP shields; a typed one — buff `shieldType` — only its damage type)
 //   → 'hpDamage' hook (what passed the shields; handlers may only lower `amount`: the 伤判效果 that act after a
 //   barrier — 煌's 紧急除颤 HP floor, 左乐's 庇护 re-applied after his 行险 barrier; 愧悔魂灵圣杯's share, the last of a
-//   hurt enemy's ON_TAKE_DAMAGE graphs) → 限伤 (leaders in boss / hidden battles: a hit of ceil(final) ≥ BOSS_HIT_LIMIT
+//   hurt enemy's ON_TAKE_DAMAGE graphs; `mul`: a DamageScale of the source's ON_BEFORE_TARGET_APPLY_MODIFIER, which comes
+//   after all of them — 维娜·维多利亚's second module) → 限伤 (leaders in boss / hidden battles: a hit of ceil(final) ≥ BOSS_HIT_LIMIT
 //   is cancelled — 休闲: lands as BOSS_HIT_LIMIT — see leaderHitLimit; the client's game-mode OnEntityApplyModifier,
 //   which Entity.ApplyModifier calls after the target's ON_TAKE_DAMAGE graphs) → HP loss (boss pool routing)
 //   → 'damaged' hook → SP-on-hurt / TAKE_DAMAGE trigger → fatal/kill.
@@ -686,9 +687,10 @@ export function dealDamage(battle, source, target, dmgIn) {
   if (lpBefore > 0 && !(final > 0)) blockedEvent(battle, target, lpBefore, dmg.lpNum, /** @type {string} */ (lpShield.key)); // local patch
   // 伤判效果 after the barriers (header): a handler may lower what reaches the HP — never raise it (a 流失 skips this)
   if (final > 0 && battle._hooks.hpDamage) {
-    const hctx = { source: hs, target, amount: final, dmg, credit: source };
+    const hctx = { source: hs, target, amount: final, dmg, credit: source, mul: 1 };
     battle.emit('hpDamage', hctx);
     if (Number.isFinite(hctx.amount)) final = Math.max(0, Math.min(final, hctx.amount));
+    if (Number.isFinite(hctx.mul) && hctx.mul > 0) final *= hctx.mul;   // (the source's ON_BEFORE_TARGET_APPLY_MODIFIER, after the target's graphs)
   }
   // 限伤 on what the ON_TAKE_DAMAGE graphs left (header; the client's game-mode OnEntityApplyModifier comes after the
   // target's _OnApplyingModifier): a leader's hit of ≥ BOSS_HIT_LIMIT in a boss / hidden battle is cancelled before it

@@ -94,7 +94,7 @@ export default {
           onEnd({ battle, unit }) { unit.mem.overload = false; battle.removeBuff(unit, 'horn:overload'); },
         }),
       }),
-      trait: { strikeK, ...(blockedMul > 1 ? { /** @param {Battle} b @param {Unit} u @param {Unit} t */ dmgMul: (b, u, t) => (t && t.blockedBy ? blockedMul : 1) } : null) },
+      trait: { strikeK, ...(blockedMul > 1 ? { /** @param {Battle} b @param {Unit} u @param {Unit} t */ calcMul: (b, u, t) => (t && t.blockedBy ? blockedMul : 1) } : null) },
       talents: [
         { install(battle, unit) { // 军事要塞
           const atk = num(t0.atk);

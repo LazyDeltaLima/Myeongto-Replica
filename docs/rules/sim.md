@@ -1809,7 +1809,7 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   (`ai.js updateAlly`)을 내고, 키트가 `signal`('T.<n>')을 정하면 'swing' 9번째 칸(앞 칸은 base·null·combat·first로 채움)·그 타격의 'atk' 5번째 칸
   (`performAttack` opts.signal, 圣约送葬人의 `forceAttack`과 같은 칸)·그 명중 피해의 `dmg.signal`에 실린다. 寒芒克洛丝 中的: 스킬 밖(`isSkill` 거짓)
   휘두름에서 prob를 굴려 'T.1', 명중 'hit'에서 `dmg.signal` 'T.1'이면 ×atk_scale·stun; 스킬 모드는 버프 템플릿 `kroos2_t_1[critical]`
-  (ON_CALCULATE_DAMAGE Dice)이라 그대로 착탄 때 굴림(`dmg.isSkill`). 전엔 모든 공격을 착탄 때 굴렸다 — 맞히는 확률·배율은 같고 난수 순서만 바뀐다
+  (ON_CALCULATE_DAMAGE Dice)이라 그대로 착탄 때 굴림(스킬이 켜져 있는 동안 그녀에게서 계산되는 피해 전부, 공격 배율). 전엔 모든 공격을 착탄 때 굴렸다 — 맞히는 확률·배율은 같고 난수 순서만 바뀐다
   (그녀가 있는 golden 13개 시나리오가 움직임: roster 009·011·030, bonds arcane·mira·stead-low·swift, fields boss 2·4·6·hidden 8·10, matches
   coop2-NORMAL-70-diy). 대상이 쏜 뒤 죽으면 그 굴림은 버려진다(클라도 시전 때 고름).
 - 휘두름 중 스킬 모드가 없는 스킬이 켜지거나 꺼져도 대상은 그대로다(2026-11-07, 공식 클라에서 확인): 타격은 능력의 `m_castTargets` 가운데 `ValidAndAlive`인 대상을 친다(`AbilityStandard.DoCastOnTargets`). 전에는 타격 때 다시 골랐다. 스킬 모드가 있는 스킬은 위 「모드가 바뀌면」대로 옛 휘두름이 사라진다. 피해 프로필이 치료로, 치료가 피해로 바뀐 경우만(공식 능력이 아니라 키트의 프로필) 옛 대상을 쓸 수 없어 다시 고른다. 다음 공격을 바꾸는 스킬(`Character.RegisterReplacement`: 사리아 S1 치료, 矩 S1)이 휘두름 중에 켜지면 그 휘두름은 일반 공격으로 치고 충전을 쓰지 않는다. 전에는 대상을 다시 골라 그 휘두름이 스킬이 됐다. 클립 이름: `ThreePartOneshotAnimation`의 `_oneshotAnim`(`_beginAnim`은 아래 「첫 공격 begin」), 스킨 키 표로 푼 `clip`(「즉발 스킬의 시전」), 표에 없으면 `<key>_Loop`, 그래도 없으면
@@ -6444,8 +6444,12 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
 - **규칙**: 버프가 피해를 키우거나 줄이는 자리는 그 노드가 도는 사건으로 갈린다. 계산 사건(ON_CALCULATE_DAMAGE·ON_BEING_CALCULATE_DAMAGE)의 `AtkScaleUp`(곱함)·`AtkAdditionUpBeforeCalcDamage`(더함)는 **공격값**을 바꾼다: 방어력·마법 저항 앞이고, 피해의 `originAtk`에 든다. 그 뒤 사건(ON_OUTPUT_DAMAGE·ON_TAKE_DAMAGE·ON_APPLYING_MODIFIER 등)의 `DamageScale`·`ModifierScaleUp`·`DamageScaleBaseOnDistance`와 `BlockDamage`는 **셈이 끝난 피해**를 바꾼다: `originAtk`에는 안 든다. 근거: `BattleFormula.CalculateDamage`, `AttackInfo.GetFinalAtk`, `BattleUtil.CalculateDamageBySource`.
 - **구현**: `hit` 훅에서 앞의 것은 `dmg.amount`(`noCalc` 피해는 건너뜀), 뒤의 것은 `dmg.mul`(`server/sim/damage.js makeDamageInfo`). 공격값을 넘겨받는 효과(아스트젠 더 라이트체이서 S3의 연결 피해, 장비 페가수스의 랜스·페가수스의 영광)는 `dmg.amount`를 읽는다. 두 장비는 모든 공격 배율 뒤에 읽는다(`items/shared.js ORIGIN_ATK_PRIORITY`).
 - 붉은 숫자의 예상 피해는 계산 사건의 공격 배율을 뺀 `dmg.baseAmount`로 셈한다.
-- 템플릿에 피해를 거르는 노드(`FilterAbilityFamily` 등)가 없으면 배율은 공격만이 아니라 그 유닛의 피해 전부에 걸린다(장비·맹약의 추가 피해, 글래디아 S3 회오리). 공격 배율은 취소된 타격에서도 돌므로 `calc`로 단다. 끌기 피해(`DamageByDistance`)는 출처 없이 계산해 공격 배율이 안 걸린다.
-- 재발 방지: `test/content/attack_multiplier.test.js`
+- 템플릿에 피해를 거르는 노드(`FilterAbilityFamily` 등)가 없으면 배율은 공격만이 아니라 그 유닛의 피해 전부에 걸린다(장비·맹약의 추가 피해, 글래디아 S3 회오리). 공격 배율은 취소된 타격에서도 돌므로 `calc`로 단다. 끌기 피해(`DamageByDistance`, 클리프하트·글래디아 정예 모듈)와 아오스타 재능의 출혈(`ApplyCacheAtkDamageFromBuff`)은 출처 없이 계산해 공격 배율이 안 걸린다(`noCalc`). 계산 사건의 방어력 무시(비질 재능 2, 아이린 재능 1, 레싱 DRE-Y)도 `noCalc` 피해는 건너뛴다. 비질 재능 2는 거르는 노드가 없어 공격이 아닌 피해에도 걸리고, 비질의 것은 늑대 무리가 막은 적에게, 늑대 무리의 것은 누가 막은 적이든 걸린다. HAM-X(페페·지마 더 레이징 타이드)의 적 수는 그 공격 능력이 시전한 대상 수(주 대상 + 스플래시)이고 시전이 끝나면 비워진다.
+- **특성의 공격 배율**은 프로필의 `calcMul`(`battle/players.js _setupUnit`이 `hit` 훅 `calc`로 단다)이고, 공격 능력 자신의 배율(로드의 원거리 ×0.8, 사냥꾼의 탄환, 무에나의 특성)은 `dmgMul`이다. `calcMul`인 것(버프 템플릿과 프리팹으로 확인): 교관(`support_warrior_trait`·`alga_tr`, 자기가 막지 않은 적), 전술가(`vigil_tr`·`mlyss_tr`·`mitm_tr_1`·`closur_tr`, 자기 소환물이 막은 적), 산탄사수(표식 `excu_tr[mark]` 등이 붙은 앞줄; 이그제큐터 S1은 사거리 전부), 명사수 모듈과 메테오 재능(`airforce_enhance`), 혼·스카디·니어 더 래디언트 나이트(그 검도)의 모듈(누가 막든). 비질 S3의 추가 타격도 비질이 준 것이면 전술가 배율이 걸린다.
+- `AdvancedApplyDamage`의 `_emitSourceOnCalculateDamage`는 `_noSource`가 켜졌을 때만 읽는다: 꺼져 있어도 출처가 있으면 계산 사건이 돈다(스톰아이 S3의 추가 타격에 재능 1이 굴려짐).
+- 수르트 S2의 ×1.4는 `FilterAbilityValidCastTargetCnt`가 그 피해의 능력을 물으므로 공격만이다. 비그나 CHG-Y의 HP 조건은 이하(LE)다.
+- 비나 빅토리아 두 번째 모듈의 ×1.15(`siege2_e_003_t`)는 출처의 ON_BEFORE_TARGET_APPLY_MODIFIER라 대상의 보호막이 깎고 남은 값에 곱한다(훅 `hpDamage`의 `mul`).
+- 재발 방지: `test/content/attack_multiplier.test.js`, `test/content/calc_multiplier_sweep.test.js`(모든 오퍼레이터: 공격과 공격 아닌 피해의 공격 배율이 같음)
 
 ## 임계의 유물 (2026-12-23, 관리자 결정 2026-12-13 ~ 2026-12-23, 공개 전)
 

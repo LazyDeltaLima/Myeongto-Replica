@@ -279,16 +279,17 @@ test('1_07 普罗旺斯: 狼眼 +12 % ATK per 20 % HP lost (continuous, PRTS); �
   done(h);
 });
 
-test('1_07 普罗旺斯: 狼眼 (an ATK increase) scales her attacks only, not fixed damage she sources (叙拉古 proc)', () => {
+test('1_07 普罗旺斯: 狼眼 (an ATK increase) scales what is calculated from her, not fixed damage she sources (叙拉古 proc)', () => {
   for (const id of ['chess_char_1_07_a', 'chess_char_1_07_b']) {
     const bb = bbOf(id);
     const h = run({ defs: { enemies: { e: dummy('e') } }, units: [{ chessId: id, row: 10, col: 4 }], enemies: [{ key: 'e', pos: [10, 6] }] });
     h.step();
     const u = h.unit(id), e = h.enemies()[0];
     e.hp = e.s.maxHp * 0.3;
+    h.b.rng.chance = () => false;   // (no 狩猎箭头)
     const k = 1 + (0.7 / bb.hp_ratio_drop) * bb.atk_scale_up; // continuous: 3.5 × atk_scale_up at 30 % HP
     assert.ok(k > 1, `${id} 狼眼 active`);
-    const fixed = h.b.dealDamage(u, e, { amount: 5000, type: 'true', canDodge: false, tags: ['bond:siracusa'] });
+    const fixed = h.b.dealDamage(u, e, { amount: 5000, type: 'true', canDodge: false, noCalc: true, tags: ['bond:siracusa'] });
     approx(fixed, 5000, `${id} fixed true proc`);
     e.hp = e.s.maxHp * 0.3; // (狼眼 is continuous: back to exactly 30 % HP)
     // an attack instance (splash ⇒ no 狩猎箭头 roll) still gets the 狼眼 multiplier

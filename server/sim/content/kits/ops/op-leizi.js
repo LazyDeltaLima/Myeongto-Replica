@@ -20,7 +20,7 @@ export default {
         'skcom_atk_up[3]': { kind: 'duration', mods: { atkPct: num(skillBbOf(chess, 'skcom_atk_up[3]').atk) } },
       },
       talents: [{ install(battle, unit) {
-        if (scale !== 1) onHitBy(battle, unit, ({ target, dmg }) => { if (dmg.isAttack && !target.blockedBy) dmg.amount *= scale; });
+        if (scale !== 1) onHitBy(battle, unit, ({ target, dmg }) => { if (!dmg.noCalc && !target.blockedBy) dmg.amount *= scale; }, 0, true); // leizi_t_1 ON_CALCULATE_DAMAGE, no filter of the damage
       } }],
       install(battle, unit) {
         // the chain shape (count / sluggish, elite module included) comes from the resolved chain profile

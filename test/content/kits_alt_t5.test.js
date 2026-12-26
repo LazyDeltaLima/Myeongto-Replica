@@ -832,7 +832,7 @@ test('号角 module FOR-Y (旧日新装): ASPD +10 while not blocking; no ×1.1 
   const u = h.unit('chess_char_5_08_b');
   h.run(0.5);
   assert.equal(u.s.aspd, u.base.aspd + tal(u, -1).attack_speed);
-  assert.ok(!u.profile.dmgMul, 'no FOR-X blocked bonus');
+  assert.ok(!u.profile.calcMul, 'no FOR-X blocked bonus');
   assert.ok(h.runUntil(() => u.blocking.length > 0, 30));
   h.run(0.5);
   assert.equal(u.s.aspd, u.base.aspd, 'blocking');
@@ -2040,7 +2040,7 @@ test('号角 ISW-A (号角特限证章) and 凛御银灰 CSR-X (邀约): only th
     const u = h.unit(id);
     h.run(20);
     assert.equal(u.s.aspd, u.base.aspd, `${moduleId}: no FOR-Y ASPD`);
-    assert.ok(!u.profile.dmgMul, `${moduleId}: no FOR-X blocked bonus`);
+    assert.ok(!u.profile.calcMul, `${moduleId}: no FOR-X blocked bonus`);
     assert.ok(dealt(h, u).length > 0, `${moduleId}: fights`);
     done(h);
   }

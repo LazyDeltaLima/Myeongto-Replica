@@ -8,7 +8,7 @@ import { num, talentBb, traitBb, onHitBy, batMod } from '../shared/tier1.js';
 export default {
   // ---------------------------------------------------------------------------------------------------------------
   // 1_05 红豆 (hidden) 槌音: base attack time +base_attack_time s, ATK +atk. 蛮力穿刺: each attack prob1 (prob2 while the skill
-  // runs) for ATK +atk on that attack. Elite module (CHG-Y): vs enemies below hp_ratio HP, ATK ×atk_scale.
+  // runs) for ATK +atk on that attack. Elite module (CHG-Y): vs enemies at or below hp_ratio HP, ATK ×atk_scale.
   char_290_vigna: (bb, chess) => {
     const t = talentBb(chess, 0);
     const tb = traitBb(chess);
@@ -29,7 +29,7 @@ export default {
         // melee hits resolve synchronously inside the attack: the one-attack buff is dropped right after it
         battle.on('attack', (ctx) => { if (ctx.attacker === unit && unit.findBuff(key)) battle.removeBuff(unit, key); }, { owner: unit });
         if (tb.hp_ratio != null && num(tb.atk_scale, 1) !== 1) {
-          onHitBy(battle, unit, ({ target, dmg }) => { if (dmg.isAttack && target.hpRatio < num(tb.hp_ratio)) dmg.amount *= num(tb.atk_scale, 1); });
+          onHitBy(battle, unit, ({ target, dmg }) => { if (!dmg.noCalc && target.hpRatio <= num(tb.hp_ratio)) dmg.amount *= num(tb.atk_scale, 1); }, 0, true); // vigna_e_atkscaleup ON_CALCULATE_DAMAGE (LE), no filter of the damage
         }
       } }],
     };

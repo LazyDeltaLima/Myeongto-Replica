@@ -1728,8 +1728,8 @@ test('elite modules: burst ×1.1 (烛煌/妮芙), heal ×1.15 below 50 % (华法
   }
   for (const id of ['chess_char_5_08_b']) {
     const u = h.unit(id);
-    assert.equal(u.profile.dmgMul(h.b, u, { blockedBy: a }), u.def.traitBb.atk_scale, id);
-    assert.equal(u.profile.dmgMul(h.b, u, { blockedBy: null }), 1, id);
+    assert.equal(u.profile.calcMul(h.b, u, { blockedBy: a }), u.def.traitBb.atk_scale, id);
+    assert.equal(u.profile.calcMul(h.b, u, { blockedBy: null }), 1, id);
   }
   // 百炼嘉维尔 CEN-X: her attacks on an enemy blocked by anyone (here another operator), not only by her
   const g = h.unit('chess_char_5_18_b');

@@ -57,9 +57,9 @@ export default {
       },
       talents: [{ install(battle, unit) {
         onHitBy(battle, unit, ({ target, dmg }) => {
-          if (!dmg.isAttack) return;
+          if (dmg.noCalc) return;   // (narant_e_001, critical_atkscale: no filter of the damage)
           if (near !== 1 && cheb(unit, target) <= 1) dmg.amount *= near;
-          if (!dmg.isSplash && num(t.prob) > 0 && battle.rng.chance(num(t.prob))) {
+          if (num(t.prob) > 0 && battle.rng.chance(num(t.prob))) {
             dmg.amount *= num(t.atk_scale, 1);
             battle.fx('crit', { x: target.x, y: target.y, id: unit.id });
           }

@@ -43,7 +43,7 @@ test('T1: each new enemy id she fells adds × (1 + damage_scale × stacks) up to
     const e = h.spawn('enemy_dummy', { pos: FRONT, def: 0 });
     const was = hits(h, u, e).length;
     h.b.dealDamage(u, e, { amount: 1000, type: 'phys', ignoreSelect: true });
-    near(hits(h, u, e)[was].amount, 1000 * (1 + t.damage_scale * t.max_stack_cnt), `${id}: any damage of hers`, 0.01);
+    near(hits(h, u, e)[was].amount, 1000 * u.def.traitBb.atk_scale * (1 + t.damage_scale * t.max_stack_cnt), `${id}: any damage of hers (on her front row: the trait too)`, 0.01);
     h.b.retreat(u);
     h.step();
     h.b.getPlayer(u.ownerId).dp = 99;

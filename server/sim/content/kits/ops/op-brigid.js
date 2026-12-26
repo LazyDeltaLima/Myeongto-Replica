@@ -9,7 +9,7 @@
 //   (../shared/bouncing.js, the one 娜仁图亚 S1 has), each at atk_scale. It comes back from the last hit.
 // - S2 可驯服的 (mode S2): ATK +atk. The hit gives sluggish for attack@sluggish s and brigid_s2[cut]: every attack@interval s for attack@cut_duration s attack@cut_scale × her ATK of physical
 //   damage while the enemy is one she can select (VertifyTarget, else it ends); the projectile stays attack@projectile_delay_time s on it before coming back.
-// - LPS-X: on an enemy on the 8 tiles around her an attack has ATK × atk_scale (trait; as 跃跃's LPS-X).
+// - LPS-X: on an enemy on the 8 tiles around her every damage calculated from her has ATK × atk_scale (narant_e_001, as 跃跃's and 娜仁图亚's LPS-X).
 
 import { canTargetEnemy } from '../../../targeting.js';
 import { bouncing } from '../shared/bouncing.js';
@@ -79,7 +79,7 @@ export default {
       } }],
       install(battle, unit) {
         if (near === 1) return;
-        battle.on('hit', (c) => { if (c.source === unit && c.dmg?.isAttack && c.target && cheb(unit, c.target) <= 1) c.dmg.amount *= near; }, { owner: unit, priority: 10 });
+        battle.on('hit', (c) => { if (c.source === unit && !c.dmg.noCalc && c.target?.side === 'enemy' && cheb(unit, c.target) <= 1) c.dmg.amount *= near; }, { owner: unit, priority: 10, calc: true }); // narant_e_001
       },
     };
   },

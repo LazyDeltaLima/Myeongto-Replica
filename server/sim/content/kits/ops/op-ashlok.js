@@ -32,7 +32,7 @@ export default {
           const v = ground ? num(t['ashlok_t_1.atk'], num(t.atk)) : num(t.atk);
           if (v) battle.addBuff(unit, { key: 'talent:ashlok', mods: { atkPct: v }, data: { ground }, tags: ['talent'] });
         }, { owner: unit });
-        if (num(tb.atk_scale, 1) !== 1) onHitBy(battle, unit, ({ target, dmg }) => { if (dmg.isAttack && target.blockedBy) dmg.amount *= num(tb.atk_scale, 1); });
+        if (num(tb.atk_scale, 1) !== 1) onHitBy(battle, unit, ({ target, dmg }) => { if (!dmg.noCalc && target.blockedBy) dmg.amount *= num(tb.atk_scale, 1); }, 0, true); // ashlok_e_002[passive] ON_CALCULATE_DAMAGE, no filter of the damage
       } }],
     };
   },

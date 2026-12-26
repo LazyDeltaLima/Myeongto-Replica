@@ -171,14 +171,14 @@ test('S3 旋臂: 3 targets, a double hit on each, 风坠 at 30 / 35 % (25 % befo
     h.run(3);
     assert.ok(hits(h, u, t1).some((c) => c.target === low && c.dmg.isAttack), 'the low target is still attacked');
     assert.equal(hits(h, u, t1).filter((c) => c.target === low && (c.dmg.tags || []).includes(EXTRA)).length, 0, `${id}: no extra below 90 %`);
-    // 风坠 on: the attack hits ×1.8 / 1.9, the extra stays at 100 %
+    // 风坠 on: the attack hits ×1.8 / 1.9, the extra too (AdvancedApplyDamage calculates it from her)
     h.b.rng.chance = () => true;
     const t2 = h.b.time;
     h.run(2);
     const scale = u.def.raw.talents.find((t) => t.index === 0).bb.atk_scale;
     const crit = hits(h, u, t2);
     assert.ok(crit.filter((c) => c.dmg.isAttack).every((c) => Math.abs(c.amount - u.s.atk * scale) < 1e-6), `${id}: 风坠 ×${scale}`);
-    assert.ok(crit.filter((c) => (c.dmg.tags || []).includes(EXTRA)).every((c) => Math.abs(c.amount - u.s.atk) < 1e-6), `${id}: never on the extra`);
+    assert.ok(crit.filter((c) => (c.dmg.tags || []).includes(EXTRA)).every((c) => Math.abs(c.amount - u.s.atk * scale) < 1e-6), `${id}: on the extra`);
     assert.ok(h.runUntil(() => !u.skill.active, 40));
     close(h.b.time - start, sk.duration, `${id}: ${sk.duration} s`, 0.05);
     done(h);

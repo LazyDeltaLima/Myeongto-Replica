@@ -557,7 +557,7 @@ export default {
             if (ctx.source !== unit || !ctx.target || ctx.target.side !== 'enemy') return;
             if (traitScale !== 1 && !ctx.dmg.noCalc && ctx.target.blockedBy && stateOf(unit).skels.includes(ctx.target.blockedBy)) ctx.dmg.amount *= traitScale;
             if (lowHp > 0 && lowMul !== 1 && ctx.target.hpRatio < lowHp) ctx.dmg.mul = (ctx.dmg.mul ?? 1) * lowMul;
-          }, { owner: unit });
+          }, { owner: unit, calc: true }); // (necras_e_002_tr ON_CALCULATE_DAMAGE)
         } },
       ],
       install(battle, unit) {

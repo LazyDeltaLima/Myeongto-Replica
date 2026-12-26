@@ -27,7 +27,7 @@ export default {
     const n = textNum(d.skill?.description, /至多(\d+)个/, 5);
     const flyMul = (/** @type {Unit} */ unit, /** @type {Unit} */ t) => (t.isFlying ? (/** @type {Profile} */ (unit.profile).flyScale ?? 1) * num(t0.atk_scale, 1) : 1);
     return {
-      trait: { dmgMul: (battle, unit, target) => flyMul(unit, target) },
+      trait: { calcMul: (battle, unit, target) => flyMul(unit, target) },   // (airforce_enhance, the talent's and the module's)
       skills: {
         skchr_shotst_2: {
           kind: 'instant',
@@ -41,7 +41,7 @@ export default {
               battle.addProjectile({ from: unit, target: e, speed, ends, visual: 'none', source: unit, onHit: (/** @type {{ target: Unit | null }} */ { target }) => {
                 if (!target?.alive) return;
                 shred(battle, unit, target, bb);
-                battle.dealDamage(unit, target, { amount: unit.s.atk * num(bb.atk_scale, 1) * flyMul(unit, target), type: 'phys', isSkill: true, tags: ['skill', 'burst'] });
+                battle.dealDamage(unit, target, { amount: unit.s.atk * num(bb.atk_scale, 1), type: 'phys', isSkill: true, tags: ['skill', 'burst'] });
               } });
             }
           },

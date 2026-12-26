@@ -50,7 +50,7 @@ function field({ tier = 5, elite = false, mod = null, skill = 0, row = 10, col =
     setup(b) {
       b.on('damaged', (c) => {
         const u = b.allyUnits.find((a) => a.uid === 1);
-        if (c.source === u) log.push({ t: b.time, e: c.target, amount: c.amount, type: c.type, atk: u.s.atk, mul: u.s.atkScaleMul, tags: c.dmg?.tags || [], isAttack: !!c.dmg?.isAttack, isSplash: !!c.dmg?.isSplash, attackId: c.dmg?.attackId });
+        if (c.source === u) log.push({ t: b.time, e: c.target, amount: c.amount, type: c.type, atk: u.s.atk, mul: skillUp(u), tags: c.dmg?.tags || [], isAttack: !!c.dmg?.isAttack, isSplash: !!c.dmg?.isSplash, attackId: c.dmg?.attackId });
       }, { priority: 1000 });
     },
   });
@@ -65,6 +65,9 @@ function done(h) {
   assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0]));
 }
 const label = ([tier, elite, mod]) => `T${tier} ${elite ? 'elite' : 'normal'} ${mod ?? 'none'}`;
+
+/** T1's × on her damage now. @param {any} u */
+const skillUp = (u) => (u.findBuff('talent:leizi2:skillUp') ? u.def.raw.talents.find((t) => t.index === 0).bb['atk_scale[skill_up]'] : 1);
 
 test('司霆惊蛰 in every 自选 form: her operator kit (all three skills authored), the form\'s stats + module attributes, 1-2, a 解放者 (no attack, block 0 while no skill runs), 起飞, melee physical ground-only, 炎, no 特质', () => {
   assert.equal(typeof KITS[LEIZI2], 'function');
@@ -180,23 +183,23 @@ test('T1 明断 strikes go on while she is stunned: the thunder ability counts f
   done(h);
 });
 
-test('T1: ×1.11 (LIB-X stage 3: ×1.17) on everything she deals while a skill runs — an atkScaleMul buff for the skill\'s time', () => {
+test('T1: ×1.11 (LIB-X stage 3: ×1.17) on everything she deals while a skill runs (its buff leizi2_t_1[on_calcul])', () => {
   for (const f of [[5, false, null], [6, true, null], [5, true, LIBX], [6, true, LIBX]]) {
     const [tier, elite, mod] = f;
     const up = tOf(tier, elite, mod, 0)['atk_scale[skill_up]'];
     assert.equal(up, elite && mod === LIBX && tier === 6 ? 1.17 : 1.11, label(f));
     const { h, u, log } = field({ tier, elite, mod, skill: 1 });
-    approx(u.s.atkScaleMul, 1, `${label(f)}: off`);
+    approx(skillUp(u), 1, `${label(f)}: off`);
     u.skill.gainSp(999);
     h.spawn('enemy_dummy', { pos: [10, 6] });
     assert.ok(h.runUntil(() => u.skill.active, 2));
-    approx(u.s.atkScaleMul, up, `${label(f)}: on`);
+    approx(skillUp(u), up, `${label(f)}: on`);
     h.run(4);
     const atk = log.filter((x) => x.isAttack);
     assert.ok(atk.length > 0, `${label(f)}: attacks`);
     for (const x of atk) approx(x.amount, x.atk * skillOf(tier, elite, S2).bb['attack@atk_scale_s2'] * up, `${label(f)}: S2 attack × ${up}`);
     h.runUntil(() => !u.skill.active, 40);
-    approx(u.s.atkScaleMul, 1, `${label(f)}: off again`);
+    approx(skillUp(u), 1, `${label(f)}: off again`);
     done(h);
   }
 });

@@ -106,7 +106,7 @@ export default {
           battle.on('beforeAttack', (c) => { if (c.attacker === unit) unit.mem.surtrSolo = !!unit.skill?.active && c.targets.filter((/** @type {Unit | null} */ t) => t && t.alive).length === 1; }, { owner: unit, priority: -100 });
           battle.on('hit', (c) => {
             if (c.source === unit && unit.mem.surtrSolo && unit.skill?.active && c.dmg.isAttack && !c.dmg.isSplash) c.dmg.amount *= solo;
-          }, { owner: unit });
+          }, { owner: unit, calc: true }); // surtr_s_2[critical] ON_CALCULATE_DAMAGE: FilterAbilityValidCastTargetCnt asks the damage's ability, so her attack only
         }
       },
     };
