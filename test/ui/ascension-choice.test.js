@@ -54,8 +54,9 @@ test('every enemy card and relic has a whole text, from its own record', () => {
   }
   // an 编成 card says what it does instead in the rounds of a type that weakens it (shared/ascensionCards.js ruleInType)
   const said = (id) => enemyCardText(enemyCard(id)).text.split('。').slice(1).join('。');
-  assert.equal(said('asc1_2_elite_half'), '特训敌人为折射、元素的回合数量按替换后的敌人调整');
-  assert.equal(said('asc1_1_elite_all'), '特训敌人为折射的回合仅替换半数');
+  // the 精英 cards also say what they do in a round whose normal and elite enemies are one (ONE_KIND_COUNT)
+  assert.equal(said('asc1_2_elite_half'), '特训敌人为折射、元素的回合数量按替换后的敌人调整。普通敌人与精英敌人相同的回合敌人增加1~3名');
+  assert.equal(said('asc1_1_elite_all'), '特训敌人为折射的回合仅替换半数。普通敌人与精英敌人相同的回合敌人增加1~3名');
   assert.equal(said('asc3_3_count'), '特训敌人为频次的回合仅增加2~3名');
   assert.equal(said('asc1_3_count'), '');
   for (const id of ['asc1_2_upgrade', 'asc1_2_upgrade_half']) assert.equal(said(id), '特训敌人为折射的回合仅替换精英敌人');

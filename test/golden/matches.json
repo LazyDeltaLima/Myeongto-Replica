@@ -2750,7 +2750,7 @@
         {
           "round": 9,
           "ai_0": [1,400,11,0,4,6,8,"ebdb1a24",2230,"arcaneShip 1/324, deputShip 1/319, egirShip 0/300, emptyShip 1/306, indomShip 0/300, investShip 0/300, kazimierzShip 0/308, kjeragShip 0/300, lateranoShip 0/300, maniShip 0/300, miraShip 0/300, preciShip 0/316, raidShip 0/300, sargonShip 0/300, siracusaShip 1/314, skillfulShip 0/317, soloShip 1/314, steadShip 0/300, suntShip 1/306, swiftShip 1/347, victoriaShip 0/300, visiShip 0/300, yanShip 0/300",12,19,7,112],
-          "ai_1": [1,400,11,0,0,4,8,"c49d1a27",2275,"arcaneShip 0/302, deputShip 1/318, egirShip 0/300, emptyShip 0/300, indomShip 1/367, investShip 0/300, kazimierzShip 0/311, kjeragShip 0/300, lateranoShip 0/300, maniShip 0/300, miraShip 0/300, preciShip 1/309, raidShip 0/300, sargonShip 0/300, siracusaShip 0/300, skillfulShip 1/306, soloShip 1/320, steadShip 0/300, suntShip 1/318, swiftShip 1/337, victoriaShip 0/300, visiShip 0/300, yanShip 0/310",19,19,0,69]
+          "ai_1": [1,400,11,0,0,4,8,"c49d1a27",2275,"arcaneShip 0/302, deputShip 1/318, egirShip 0/300, emptyShip 0/300, indomShip 1/367, investShip 0/300, kazimierzShip 0/311, kjeragShip 0/300, lateranoShip 0/300, maniShip 0/300, miraShip 0/300, preciShip 1/309, raidShip 0/300, sargonShip 0/300, siracusaShip 0/300, skillfulShip 1/306, soloShip 1/320, steadShip 0/300, suntShip 1/318, swiftShip 1/337, victoriaShip 0/300, visiShip 0/300, yanShip 0/310",21,21,0,69]
         },
         {
           "round": 10,
@@ -2798,7 +2798,7 @@
           "title": {"id":"comment_3","name":"坚若磐石","picId":"comment_icon_3","text":"目标生命值损失最少"},
           "trophies": 8,
           "reward": 425,
-          "stats": {"activatedLayers":2517,"bossDamage":6726925,"dmgDealt":19307496,"gold":141,"itemsEquipped":15,"kills":244,"leaks":17,"lpLost":0,"merges":3,"perfectRounds":7,"refreshes":28},
+          "stats": {"activatedLayers":2517,"bossDamage":6726925,"dmgDealt":19354511,"gold":141,"itemsEquipped":15,"kills":246,"leaks":17,"lpLost":0,"merges":3,"perfectRounds":7,"refreshes":28},
           "lineup": ["4_21_a@11,3","6_16_a@11,4[2_04_e_b+4_08_e_a]","4_14_a@11,5[3_07_e_a+3_06_e_b]","5_06_a@11,8[4_02_e_a]","1_13_b@10,3","1_19_b@10,8[3_04_e_a+1_05_e_a]","1_17_a@9,8","4_07_a@9,9"],
           "bonds": ["arcaneShip 1/334","deputShip 1/336","egirShip 0/300","emptyShip 0/300","indomShip 1/413","investShip 0/300","kazimierzShip 0/317","kjeragShip 0/300","lateranoShip 0/300","maniShip 0/300","miraShip 0/300","preciShip 1/359","raidShip 0/310","sargonShip 0/300","siracusaShip 0/310","skillfulShip 1/348","soloShip 0/320","steadShip 0/300","suntShip 1/336","swiftShip 1/391","victoriaShip 0/300","visiShip 0/300","yanShip 0/310"]
         }

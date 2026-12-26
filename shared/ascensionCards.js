@@ -45,7 +45,8 @@ export const pickPlaysIn = (pick, round) => { const span = ASCENSION_PICKS[pick 
  *          (test/ui/ascension-choice.test.js holds the two together)
  *   elite  that `share` of the normal (N / NF) actions spawns the round's elite instead — with the normal enemy's own
  *          count (`keep`) or the official count formula (waves.js replacedCount); `chain`: the elite (E / EF) actions
- *          spawn the round's special enemy too
+ *          spawn the round's special enemy too. A card without `chain` plays ONE_KIND_COUNT in a round whose normal and
+ *          elite enemies are one
  *   raid   `add`: `count` units of `enemy` join the wave the way a bounty's do; `swap`: `count` normal actions of the
  *          enemy's motion spawn it instead (the count by the formula), of the other motion in a round that has none
  *   grant  the enemies of `who` (elite: E / EF; eliteGround: E; normalElite: N / NF too; all: S / SF too) carry the effect `grant`
@@ -77,6 +78,15 @@ const ELITE_IN_TYPE = Object.freeze({
   REFLECTION: (rule) => (rule.chain ? { ...rule, share: 0 } : { ...rule, share: 0.5, keep: false }),
   ELEMENT: (rule) => (rule.keep ? { ...rule, keep: false } : rule),
 });
+
+/**
+ * What an `elite` card without `chain` (精英, both of them) plays in a round whose normal and elite enemies are the same one
+ * — five 特训敌人 have a single companion, 2 to 9 % of a pick's rounds —, where nothing is left to replace: `share` of the
+ * normal actions `add` units more, up to the count formula's cap; `from`–`to`: how many units that is in any such round, for
+ * the card's text (test/match/ascension-cards.test.js holds it to the waves). Maintainer decision 2026-12-26: of what was
+ * measured the closest to what the card costs in its other rounds (docs/BALANCE.md §4).
+ */
+export const ONE_KIND_COUNT = Object.freeze({ add: 1, share: 0.5, from: 1, to: 3 });
 
 /** The rule a card plays in a round of the 特训敌人 type `type`: its own, or the weaker one. @param {EnemyCard['rule']} rule @param {string | null | undefined} type */
 export const ruleInType = (rule, type) => {

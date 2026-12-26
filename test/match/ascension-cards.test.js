@@ -6,7 +6,7 @@
 // A card is put into ps.enemyCards here: the tests rely on what a player holds, not on what it was offered.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ASCENSION_PICKS, ENEMY_CARDS, enemyCard } from '../../shared/ascensionCards.js';
+import { ASCENSION_PICKS, ENEMY_CARDS, ONE_KIND_COUNT, enemyCard } from '../../shared/ascensionCards.js';
 import { enemyCardPool } from '../../server/match/match/ascension.js';
 import { fieldModel } from '../../server/match/bot.js';
 import { bountySpawns, buildNormalWave, cardWave, grantSpawns, isFlyKey, replacedCount, setupMatchWaves, withBounties } from '../../server/match/waves.js';
@@ -115,6 +115,8 @@ test('编成：精英 and 编成：升格: which actions change, into what, and 
       const share = refracted ? (chain ? 0 : 0.5) : all ? 1 : 0.5;
       const keep = keepUnits && !refracted && type !== 'ELEMENT';
       let normals = 0;
+      // nothing to replace: a card without the chain adds units there (its own test)
+      if (!chain && wave.pick?.normal === wave.pick?.elite) return;
       out.spawns.forEach((s, i) => {
         const was = wave.spawns[i], a = act(wave, was), c = cls(wave, was);
         const to = c === 'normal' ? (share === 1 || (share && ++normals % 2 === 0) ? wave.pick.elite : null) : c === 'elite' && chain ? wave.pick.key : null;
@@ -127,6 +129,34 @@ test('编成：精英 and 编成：升格: which actions change, into what, and 
     });
   }
   assert.ok(changed.REFLECTION > 100 && changed.ELEMENT > 100, `the rounds of both types ran: ${JSON.stringify(changed)}`);
+});
+
+test('编成：精英 in a round whose normal and elite enemies are one: every second normal action below five gets a unit', () => {
+  const cards = ENEMY_CARDS.filter((c) => c.rule.kind === 'elite' && !c.rule.chain);
+  assert.equal(cards.length, 6, 'both 精英 cards of every pick');
+  /** @type {Record<string, number>} rounds seen by the 特训敌人 */
+  const seen = {};
+  const gains = new Set();
+  for (const { r, wave, at } of waves(300)) {
+    if (!wave.pick || wave.pick.normal !== wave.pick.elite) continue;
+    const before = structuredClone(wave);
+    for (const c of cards.filter((x) => r >= ASCENSION_PICKS[x.pick - 1].round && r <= ASCENSION_PICKS[x.pick - 1].to)) {
+      const out = cardWave(gd, wave, c.rule);
+      let open = 0;
+      out.spawns.forEach((s, i) => {
+        const was = wave.spawns[i], more = cls(wave, was) === 'normal' && was.count < 5 && open++ % 2 === 1;
+        assert.ok(s.enemyKey === was.enemyKey && s.count === was.count + (more ? 1 : 0), `${at} ${c.id}: action ${i}`);
+        if (more) assert.equal(s.preview.added, 1, `${at} ${c.id}: the preview says the unit is added`);
+      });
+      const n = total(out.spawns) - total(wave.spawns);
+      assert.ok(n > 0, `${at} ${c.id}: the card changes nothing in a round of ${wave.pick.key}, whose normal and elite enemies are one (waves.js cardWave, ONE_KIND_COUNT; docs/rules/sim.md 「임계 세 회차의 카드」)`);
+      gains.add(n);
+      seen[wave.pick.key] = (seen[wave.pick.key] || 0) + 1;
+    }
+    assert.deepEqual(wave, before, `${at}: the shared wave is not edited`);
+  }
+  assert.equal(Object.keys(seen).length, 5, `the five 特训敌人 with one companion were seen: ${JSON.stringify(seen)}`);
+  assert.deepEqual([Math.min(...gains), Math.max(...gains)], [ONE_KIND_COUNT.from, ONE_KIND_COUNT.to], 'the card\'s text (ui/ascensionPicks.js enemyCardText) says how many: set `from` and `to` of ONE_KIND_COUNT');
 });
 
 test('来袭, swapped in: one normal action, the count by the formula — of the enemy\'s motion, and in a round of flyers one of theirs, on the route a walking bounty takes', () => {

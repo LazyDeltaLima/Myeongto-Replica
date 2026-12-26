@@ -359,7 +359,12 @@ grade 1: 150 runs, average luck, ±3–5). The other cards of grade 1 are from b
 `delay` no 寒霜 elite either) — 189 to 228 of the 300 runs, `stealth` of pick 3 only 38 of 150. `count` of
 pick 3 is offered over a 频次 round too, where it gives a quarter: over the 286 matches of 900 with one in rounds 10–13 it costs
 −4.2 / −4.9, LP +2.0 / +2.4 (the row above is over the others). The `_swap` cards were measured while they changed nothing
-in a round of flyers (a tenth of the rounds; they play there since 2026-12-26). The cards were first
+in a round of flyers (a tenth of the rounds; they play there since 2026-12-26). `elite_half` and `elite_all` likewise changed
+nothing in a round whose normal and elite enemies are one (2.4 / 6.5 / 8.9 % of the rounds of picks 1 / 2 / 3); since
+2026-12-26 half of the normal actions get a unit there (`ONE_KIND_COUNT`), which costs +0.74 / +0.45 / +0.01 LP such a round,
+where `elite_half` costs +0.64 / +0.73 / +0.25 and `elite_all` +0.13 / +0.27 / +0.1 in its other rounds (150 runs a pick with
+such a round, average luck, ±0.1–0.3). Not taken: the elite actions spawning the special (−0.12 / +1.18 / +0.57), half of the normal
+ones spawning it (+0.13 / +1.42 / +0.73). The cards were first
 measured by a tool that changed the waves itself; on the same runs (2026-12-23, 100 a card) the match's own cards end every
 run the same for seven of ten cards, and `herald_add` and `sentinel_swap` differ by nothing measurable (−0.7 ± 1.6 over 300
 runs: the sentinel's alarm comes 0.1–0.3 s after the hit). `regen` is measured with the match's own card: the tool also

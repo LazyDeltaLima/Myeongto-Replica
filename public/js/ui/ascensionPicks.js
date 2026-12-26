@@ -13,7 +13,7 @@ import { enemyIconUrl, uiUrl } from './assetUrls.js';
 import { enemyTypeName } from './gameLogic.js';
 import { data, artUrls } from '../data.js';
 import { N_, t } from '../../../shared/i18n.js';
-import { ASCENSION_GRADES, ASCENSION_PICKS, eliteRuleTypes, enemyCard, pickPlaysIn } from '../../../shared/ascensionCards.js';
+import { ASCENSION_GRADES, ASCENSION_PICKS, ONE_KIND_COUNT, eliteRuleTypes, enemyCard, pickPlaysIn } from '../../../shared/ascensionCards.js';
 import { ENEMY_RELIC_COOP_NOTE, ascensionRelic, relicDescParams } from '../../../shared/ascensionRelics.js';
 
 /** @import { EliteRule, EnemyCard, GrantRule } from '../../../shared/ascensionCards.js' */
@@ -77,7 +77,8 @@ export function enemyCardText({ rule }) {
         return { text: withTypeRounds(all ? t('普通敌人替换为精英敌人，精英敌人替换为特训敌人（数量按替换后的敌人调整）')
           : t('半数普通敌人替换为精英敌人，精英敌人替换为特训敌人（数量按替换后的敌人调整）'), rule), enemy: null };
       }
-      return { text: withTypeRounds(all ? t('所有普通敌人替换为精英敌人（数量按替换后的敌人调整）') : t('半数普通敌人替换为精英敌人（数量不减少）'), rule), enemy: null };
+      const text = withTypeRounds(all ? t('所有普通敌人替换为精英敌人（数量按替换后的敌人调整）') : t('半数普通敌人替换为精英敌人（数量不减少）'), rule);
+      return { text: t('{text}。普通敌人与精英敌人相同的回合敌人增加{from}~{to}名', { text, from: ONE_KIND_COUNT.from, to: ONE_KIND_COUNT.to }), enemy: null };
     }
     case 'raid': {
       const rec = data.lookup('enemies', rule.enemy);

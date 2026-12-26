@@ -50,7 +50,7 @@ import { gateOf } from '../../shared/constants.js';
 import { widenRoute, wideHalves } from '../sim/wideStage.js';
 import { keepUnbanned, customStagePool, customEnemyTypes, CUSTOM_FIRST_HALF_STAGES, CUSTOM_FIRST_HALF_WEIGHT_OF } from '../../shared/ruleset.js';
 import { seasonFeature } from '../../shared/seasons.js';
-import { ruleInType } from '../../shared/ascensionCards.js';
+import { ONE_KIND_COUNT, ruleInType } from '../../shared/ascensionCards.js';
 /** @import { EnemyCard } from '../../shared/ascensionCards.js' */
 /** @import { GameData } from './gamedata.js' */
 /** @import { Rng } from './pool.js' */
@@ -603,7 +603,9 @@ const inShare = (i, share) => Math.floor((i + 1) * share) > Math.floor(i * share
  *          type of `inType` plays that share (ruleInType)
  *   elite  the `share` of the normal actions, spread evenly in the wave's order (½ = every second one), spawns the round's
  *          elite of the same motion; `keep`: no fewer units than the action had; `chain`: every elite action spawns the special.
- *          A 折射 or 元素 round plays the weaker rule of ruleInType
+ *          A 折射 or 元素 round plays the weaker rule of ruleInType. Without `chain`, a round whose normal and elite enemies are
+ *          one has nothing to replace: ONE_KIND_COUNT's share of the normal actions gets units instead (maintainer decision
+ *          2026-12-26)
  *   raid   `swap`: `count` normal actions of the enemy's motion, spread evenly, spawn it; in a wave without one — every
  *          enemy of a round flies when its 特训敌人 does — a walker takes the place of flying ones, at their time, on the
  *          ground route an added walker takes (addedRoute; maintainer decision 2026-12-26);
@@ -636,11 +638,13 @@ export function cardWave(gd, wave, cardRule) {
     spawns[at] = { ...spec, enemyKey: key, count, interval, routeIndex, preview: { ...previewInfo(gd, key, wave.routes[routeIndex]), ...mark } };
     actions[actions.indexOf(act)] = { ...act, key, count, routeIndex };
   };
-  if (rule.kind === 'count') {
-    const max = intOr(gen(gd).maxReplacedEnemyCount, 5);
-    let open = 0;
-    for (const s of slots) if (s.spec.count < max && inShare(open++, rule.share)) put(s, s.spec.enemyKey, Math.min(max, s.spec.count + rule.add));
-  } else if (rule.kind === 'raid') {
+  const max = intOr(gen(gd).maxReplacedEnemyCount, 5);
+  /** `share` of the actions of `list` that have room, spread evenly, `add` units more. @param {typeof slots} list @param {{ add: number, share: number }} more */
+  const grow = (list, { add, share }) => list.filter((s) => s.spec.count < max)
+    .forEach((s, i) => { if (inShare(i, share)) put(s, s.spec.enemyKey, Math.min(max, s.spec.count + add)); });
+  if (rule.kind === 'count') grow(slots, rule);
+  else if (rule.kind === 'elite' && !rule.chain && pick && pick.normal === pick.elite) grow(slots.filter((s) => s.cls === 'normal'), ONE_KIND_COUNT);
+  else if (rule.kind === 'raid') {
     const fly = isFlyKey(gd, rule.enemy);
     const normals = slots.filter((s) => s.cls === 'normal'), same = normals.filter((s) => isFlyKey(gd, s.spec.enemyKey) === fly);
     const own = same.length ? same : normals;
