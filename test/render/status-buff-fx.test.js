@@ -4,7 +4,6 @@
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { makeBattle, enemyRec } from '../helpers/battleHarness.js';
 import * as F from '../../public/js/render/fxstatus.js';
 import { statusIconKey } from '../../public/js/render/style.js';
@@ -14,6 +13,7 @@ import { PLAYS } from '../helpers/fxPlays.js';
 import { activationEffects } from '../../public/js/render/fxmap.js';
 import { keyPlays } from '../helpers/fxBindings.js';
 import { bindingRows } from '../../tools/build-fx-plays.mjs';
+import { blockOf, familySource } from '../helpers/sourceFamily.js';
 import { SAND_SLOW_FX, SAND_BIND_FX } from '../../server/sim/content/bonds/nation/sargon.js';
 
 const DUMMY = enemyRec({ key: 'enemy_dummy', hp: 1e9, speed: 0, atk: 0 });
@@ -163,9 +163,12 @@ describe('client: status → the official buff effect', () => {
     assert.deepEqual(aspd(1, -1), ['monstr_token/token_monstr_prosts_buff_01_2'], '[eff_1] facing left');
     assert.deepEqual(aspd(2, 1), ['monstr_token/token_monstr_prosts_buff_02']);
     assert.deepEqual(aspd(2, -1), ['monstr_token/token_monstr_prosts_buff_02_2']);
-    // The keyed ones need the client binding rows (extracted locally): the template rows alone give 老鲤's lmlee_t_1[self]
-    // only under its conditions and no held effect for the 重构体's aura, so nothing is drawn.
-    if (!bindingRows().local) return;
+  });
+
+  // The keyed ones need the client binding rows (extracted locally): the template rows alone give 老鲤's lmlee_t_1[self]
+  // only under its conditions and no held effect for the 重构体's aura, so nothing is drawn.
+  test('the talent and skill marks a status key binds: 老鲤 T1, the 重构体\'s ATK aura, 외드레르, 올가, 메커니스트, 시데로카', { skip: !bindingRows().local && 'no client binding rows' }, () => {
+    const tpl = (v) => [...F.wantedStatusFx(v, undefined, null, keyPlays()).values()].map((s) => `${s[0]}/${s[1]}`).sort();
     // 老鲤 T1 while he blocks, and the 重构体's ATK aura on an ally it covers (2026-11-04)
     assert.deepEqual(tpl(unit('char_322_lmlee', { statuses: new Set(['talent:lmlee:self']) })), ['lmlee/lmlee_buff_01_start']);
     assert.deepEqual(tpl(unit('enemy_1007_slime', { statuses: new Set(['talent:lmlee:foe:7']) })), ['lmlee/lmlee_debuff_01_start']);
@@ -409,8 +412,7 @@ describe('status effects: sortingOrder < 0 behind the unit', () => {
 
   test("a kit's play on a unit splits the same way: 灵知 S2 charge 1's dark backdrop `andi` behind him", async (t) => {
     const fs = await import('node:fs');
-    const src = fs.readFileSync(new URL('../../public/js/render/fxgame.js', import.meta.url), 'utf8');
-    const body = src.slice(src.indexOf('async function spawn('), src.indexOf('// ---- 卫戍协议 template effects'));
+    const body = blockOf(familySource('public/js/render/fxgame.js'), 'async function spawn(');
     assert.match(body, /const split = !over \? splitOn\(\) : unit && splitOn\(\) && mod\.fxp\.hasBackOrder\(def\) \? 'backOnly' : false;/);
     assert.match(body, /addLive\(inst, e, split \? layers\.split : over \? layers\.over : layers\.under\)/);
     const f = new URL('../../public/assets/local/fx/gnosis/gnosis_skill_02_buff_01.json', import.meta.url);
@@ -426,7 +428,7 @@ test('키치세이 S2: her bind draws skchr_kichi_02[unmovable], the name rules 
   assert.deepEqual(SOURCE_FX.bind.kichi.slice(0, 1), ['kichi']);
   assert.equal(SOURCE_FX.bind.kichi[1].tpl, 'skchr_kichi_02[unmovable]');
   assert.equal(SOURCE_FX.stun?.kichi, undefined);
-  const game = readFileSync(new URL('../../public/js/render/fxgame.js', import.meta.url), 'utf8');
-  assert.match(game.slice(game.indexOf('const KIT_OWNED = new Set(['), game.indexOf('let ownedOf = null')), /'kichi_skill_02_buff_02'/);
+  const owned = /const KIT_OWNED = new Set\(\[([\s\S]*?)\]\)/.exec(familySource('public/js/render/fxgame.js'));
+  assert.match(owned?.[1] ?? '', /'kichi_skill_02_buff_02'/);
 });
 

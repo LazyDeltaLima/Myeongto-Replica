@@ -810,8 +810,8 @@
   절차 부메랑(두 갈래 그림)이었다. 손에는 바퀴가 한 번도 안 보였다(`Bullet` 스킨을 안 씀).
 - 수정: `fxgame.js` — `'boomerang'` 꼬리는 맞은 자리에서 돌아서 그녀의 hit 점으로 `projSpeed('boomerangReturn')`로 돌아오고(진행률 k를 1→0, 방향은
   그녀 쪽 = `_rotateToTarget`; 돌아오는 점은 아래 「돌아오는 점」), 받거나 그녀가 없어지면 즉시 지운다(`stop(true)`), `clear()`는 날던 것을 돌려준다. 새 `render/heldWheel.js` —
-  그려진 비행(공식 꼬리, `fx/projectiles.js` 절차 부메랑)이 `view._boomOut`을 세고, `units.js`가 하나도 없을 때 `Bullet` 스킨을 켠다(`heldStats()`는
-  확인용). S2 `caper_skill_02_trail`도 같은 길.
+  그려진 비행(공식 꼬리, `fx/projectiles.js` 절차 부메랑)이 `view._boomOut`을 세고, `units.js`가 하나도 없을 때 `Bullet` 스킨을 켠다.
+  S2 `caper_skill_02_trail`도 같은 길.
 - 확인: 디버그 아레나(Chrome, 수정 전·후 캡처 — 바퀴가 돌아오고 한 번에 하나, 대상 없을 때 손에 바퀴 front·back, S2) + 실제 솔로 판(상점에서
   산 跃跃: 던짐/잡음 전환, 꼬리 복귀). 테스트 `test/local-patch-status-boomerang.test.js`(스킨 데이터 고정 포함).
 - **돌아오는 점** (2026-12-09, 공식 클라에서 확인): 回环射手의 투사체가 돌아올 때 부르는 `Comeback`(跃跃 일반·S1과 나란투야 일반·S2·브리지드 일반의 `AdvancedMovement`, 나란투야·브리지드 S1의 `BouncedWithParacurveMovement`가 튕김을 마치면 `DoComeBack` 뒤 같은 `AdvancedMovement.Comeback`, 跃跃 S2의 `ParacurveMovement`·브리지드 S2의 `BrigidS2ParacurveMovement`(그 하위, `Comeback`을 따로 두지 않음), 나란투야 S3의 `NarantS3Movement`)은 모두 시전자가 있으면 그 `Entity.hitMountPoint`를 새 대상으로 `OnInit`을 다시 부른다 — 던진 자리(Muzzle)가 아니라 그녀의 hit 점으로, 그 점을 따라가며 돌아온다(시전자가 없어지면 멈춤 — 우리 자취도 2026-12-11부터 같다: `sim.md` 「던진 사람이 쓰러진 부메랑」; 던진 마운트 점이 무효이면 처음 자리로). 우리는 전에 Muzzle로 돌아왔다. 이제 `fxgame.js stepTrails`가 돌아오는 길의 끝을 `backTo`(그녀의 `shotTo`, 그녀가 움직였을 때만 다시 잼)로 두고, 튕기거나 나아간 꼬리(`boomerangOn`, `flown`)는 돌아서는 자리에서 그 점까지의 거리로 돌아오는 시간을 다시 잰다. 시뮬은 그대로(받는 시각은 시뮬 `ai.js throwBoomerang`). 재발 방지: `test/local-patch-status-boomerang.test.js` 「fxgame.js: an official boomerang trail turns back…」. [화면 미확인]
@@ -1156,7 +1156,7 @@
 - **되돌리기**(예전 동작: 2026-10-05~2026-10-11 「왼쪽을 볼 때 모든 이펙트를 거울」 + 위 예외, 시전 이펙트 = 능력 재생 속도 그대로, 지연 없음): `FxInstance`의 `mirror`를
   `facing`으로, `faceTurn` 호출을 null로 하면 거울만 남고(`fxgame.js play()`의 `turnOld`·`aimAlong` 분기가 예전 돌림), `playSpeed`를 받은 속도 그대로, `FxInstance` 옵션
   `delays: false`면 지연이 없다.
-- 확인: 단위 `test/render/fx-face-delay.test.js`(`faceTurn`·`playSpeed`·`startLead`, 거울/회전, 루트·가지 지연, 지연 중 끝, 텍사스 디 오메르토사 S2 0.17/0.30초 ÷ 속도, 소스 고정),
+- 확인: 단위 `test/render/fx-face-delay.test.js`(`faceTurn`·`playSpeed`·`rootWait`, 거울/회전, 루트·가지 지연, 지연 중 끝, 텍사스 디 오메르토사 S2 0.17/0.30초 ÷ 속도, 소스 고정),
   `test/render/texas2-skill-fx.test.js`(S3 범위 시작의 루트 지연 0.5초 뒤 낙하 검). [실제 판 이상 없음 2026-10-28] — 왼쪽을 보는 비대칭 이펙트(크루스 더 킨 글린트·실버애쉬 더 레인프로스트·
   스카디·아스카론 일반 공격 시작 등 rotate 0), 지연이 긴 시전 이펙트(로즈몬티스·페페·아스카론·시).
 
@@ -5478,7 +5478,8 @@ CN 11-08 갱신으로 바뀐 이펙트 번들 중 우리 추출물(EN)이 있는
   라이브러리가 사는 동안 없는 것으로 둔다. 상태 이펙트와 음표 궤적의 대역은 요청 실패면 다음 전투·정비까지(`noPrefabNow`),
   없는 파일이면 라이브러리가 사는 동안(`noPrefab`) 쓴다. 전에는 한 번 못 받으면 그 라이브러리 내내 꺼졌다. [화면 미확인]
 - 재발 방지: `test/render/fx-battle-state.test.js` — 층의 모든 `Map`·`Set`·목록이 둘 가운데 하나로 선언됐거나 까닭과 함께 예외 표에
-  있는지 훑고, 두 전투·늦은 로드·다시 올린 층·실패한 요청을 가짜 WebGL 층(`test/helpers/fxLiveLayer.js`)으로 돌린다.
+  있는지 훑고(`render/fx/game/`으로 뗀 조각의 `create…()`와 모듈 최상위의 빈 모음까지), 두 전투·늦은 로드·다시 올린 층·실패한 요청을
+  그리지 않는 무대의 층(`test/helpers/fxLiveLayer.js`)으로 돌린다.
 
 ## 임계 유물의 이펙트 (2026-12-26, 관리자 결정 2026-12-26)
 
@@ -5549,3 +5550,6 @@ CN 11-08 갱신으로 바뀐 이펙트 번들 중 우리 추출물(EN)이 있는
 - 이펙트가 없는 주기적 체력 유실은 `Battle.loseHp`에 `silent`를 준다. 안 주면 틱마다 `'dmg'`가 나가 트루 대미지의 흰 발광·입자를 초당 열 번 그린다 → 위 「효과 없는 주기적 유실」. 재발 방지: `eslint.config.js`의 `loseHp` 규칙(모든 호출이 `silent`를 적음), `test/render/op-sweep-fx.test.js`(전 선발 × 스킬, 초당 3번 넘는 유실), `test/content/hp-loss-silent.test.js`.
 - 이펙트를 추출한 뒤 `node tools/build-browser-resources.mjs`를 돌린다. 리소스 워커는 목록의 해시가 캐시와 같으면 캐시의 파일을 주므로, 그 페이지를 열어 본 브라우저는 서버를 다시 띄우고 강력 새로고침을 해도 옛 파일을 본다(처음 여는 브라우저는 멀쩡하다). 재발 방지: `test/render/browser-resources-current.test.js`.
 - Unity 문서나 기본 플레이어의 식을 공식 동작이라고 적기 전에 공식 화면으로 확인한다 → 「메시 입자 pivot」.
+- 이펙트가 끝나는 때·멈춤·자리를 시험할 때 소스의 글자를 보지 않는다: `test/helpers/fxDryLayer.js` `withPlayingLayer`가 추출된 프리팹을 진짜
+  `FxInstance`와 `update()`로 Node에서 돌린다(그리지 않는 무대 `test/helpers/fxStage.js`를 `createFxLayer`의 `stage`로 넣음). 무엇이 뜨는지만 보면
+  되면 `withLayer`(프리팹을 안 받음)가 빠르다.

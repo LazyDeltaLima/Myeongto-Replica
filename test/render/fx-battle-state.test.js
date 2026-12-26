@@ -57,7 +57,7 @@ test('an effect still loading as its battle ends is not drawn in the next', () =
 test('a stage tile effect cleared while it loads is laid again', () => withLiveLayer(FILES, async ({ layer, page, settle, live }) => {
   let answer = null;
   page.net = (u) => (u.endsWith('/tile_grass.json') ? new Promise((r) => { answer = () => r(null); }) : null);
-  const frame = () => { try { layer.update(0.03, IDLE, { width: 300, height: 150 }); } catch { /* nothing to draw with here */ } };
+  const frame = () => layer.update(0.03, IDLE, { width: 300, height: 150 });
   layer.setStageTiles([{ bundle: 'map', name: 'tile_grass', x: 1, y: 1 }]);
   frame();
   await settle(50);
@@ -81,7 +81,7 @@ test('a layer made again flies its first shot as a new one does: the procedural 
   };
   assert.deepEqual([await shot(), await shot()], [false, true]);
   page.quality = 'low';
-  try { layer.update(0.03, IDLE, { width: 300, height: 150 }); } catch { /* as above */ }
+  layer.update(0.03, IDLE, { width: 300, height: 150 });
   page.quality = 'high';
   assert.equal(layer.stats().loaded, false, 'the layer went down');
   assert.deepEqual([await shot(), await shot()], [false, true], RULE);
@@ -93,7 +93,7 @@ test('a status prefab whose request failed is asked for again in the next battle
   try {
     for (const [answer, again] of [[() => new Error('offline'), true], [() => 503, true], [() => 404, false]]) {
       page.quality = 'low';
-      try { layer.update(0.03, IDLE, { width: 300, height: 150 }); } catch { /* as above */ }
+      layer.update(0.03, IDLE, { width: 300, height: 150 });
       page.quality = 'high';
       layer.clear();
       page.net = (u) => (u.endsWith('/buff_mark.json') ? answer() : null);
@@ -149,18 +149,35 @@ const LASTING = {
   stageCams: 'the stage\'s: replaced by setStageCamera', stageTiles: 'the stage\'s: replaced by setStageTiles, its live entries dropped in clear()',
   heldFlights: 'filled anew every frame', tileInsts: 'filled anew every frame',
   perfBy: 'the perf HUD\'s, emptied as it is read', recent: 'the debug page\'s log, 24 long',
-  pulseAtk: 'never filled', occTiles: 'the occluders\' tiles, remade in teardown()',
+  occTiles: 'the occluders\' tiles, remade in teardown()',
   SHARED_BUNDLES: 'constant', STAND_IN: 'constant', TPL_BUNDLES: 'constant', XI_HIT: 'constant', ROCK_HIT: 'constant', SHATTERS: 'constant', BLOCK_SRC: 'constant', KIT_OWNED: 'constant',
   CHAIN_KINDS: 'constant', NO_VIEWS: 'constant', AC_NO_BORN: 'constant', SWITCH_ONLY: 'constant', SOUL_KINDS: 'constant',
 };
-test('every collection the effect layer keeps is declared with its lifetime', () => {
-  const src = familySource('public/js/render/fxgame.js');
-  const body = src.slice(src.indexOf('export function createFxLayer('));
+/**
+ * The collections a source keeps: those of a create…() function's own scope (the layer, or a piece of it in render/fx/game/),
+ * not of the functions inside, and an empty one at a module's top level (every layer of the page would share it).
+ */
+function collections(src) {
   const bare = [], kept = [];
-  for (const line of body.split('\n')) {
-    if (!/^ {2}(?:const|let) /.test(line)) continue;   // the layer's own scope, not a function's
-    for (const m of line.matchAll(/(\w+) = (?:\/\*\*.*?\*\/ )?\(?(perBattle\(|perLibrary\(|new (?:Map|Set)\b|\[)/g)) (m[2].startsWith('per') ? kept : bare).push(m[1]);
+  let head = '';   // the top-level function this line is in
+  for (const line of src.split('\n')) {
+    head = /^(?:export )?(?:async )?function (\w+)/.exec(line)?.[1] ?? (line === '}' ? '' : head);
+    const top = /^(?:export )?(?:const|let) /.test(line);
+    if (!top && !(head.startsWith('create') && /^ {2}(?:const|let) /.test(line))) continue;
+    for (const m of line.matchAll(/(\w+) = (?:\/\*\*.*?\*\/ )?\(?((?:\w+\.)?per(?:Battle|Library)\(|new (?:Map|Set)\b(?:\(\))?|\[\]?)/g)) {
+      if (/per\w+\($/.test(m[2])) kept.push(m[1]);
+      else if (!top || /\(\)$|^\[\]$/.test(m[2])) bare.push(m[1]);
+    }
   }
+  return { bare, kept };
+}
+test('the sweep sees a piece of the layer that keeps its own collection, and one at a module\'s top level', () => {
+  const piece = ['const shared = new Map();', 'const TABLE = new Set([1]);', 'export function createCannons(core) {', '  const shells = core.perBattle(new Map());', '  const loose = new Map();',
+    '  function step() {', '    const now = new Set();', '  }', '}', 'export function pure() {', '  const out = [];', '}'].join('\n');
+  assert.deepEqual(collections(piece), { bare: ['shared', 'loose'], kept: ['shells'] });
+});
+test('every collection the effect layer keeps is declared with its lifetime', () => {
+  const { bare, kept } = collections(familySource('public/js/render/fxgame.js'));
   assert.ok(kept.includes('charges') && kept.includes('trailReady') && kept.length > 70, `the sweep found ${kept.length} declared`);
   assert.deepEqual(bare.sort(), Object.keys(LASTING).sort(),
     `${RULE}: a Map, Set or list of the effect layer is declared as perBattle(…) (emptied by clear(): unit ids start again each battle) or perLibrary(…) (by teardown()), or listed here with why it outlives both`);

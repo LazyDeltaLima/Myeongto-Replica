@@ -53,9 +53,9 @@ const ARROW_KEY = 'projectile_arrow';
 const ARROW_SPEC = Object.freeze({ ...PROJ.arrow, look: 'sprite', muzzle: 0 });
 const ARROW_TILES_PER_PX = 0.4 / 100;
 
-/** The skill a view's unit has (UnitInfo `skillIndex`), 0 without one. @param {FxView} src */
-function skillIdx(src) {
-  const i = src.info?.skillIndex;
+/** The skill a view's unit has (UnitInfo `skillIndex`), 0 without one or without a view. @param {{ info?: { skillIndex?: unknown } | null } | null | undefined} src */
+export function skillIdx(src) {
+  const i = src?.info?.skillIndex;
   return typeof i === 'number' && Number.isInteger(i) ? i : 0;
 }
 

@@ -88,19 +88,3 @@ export function parseObj(text) {
 }
 
 /** @typedef {NonNullable<ReturnType<typeof parseObj>>} ObjMesh */
-
-/**
- * Uniformly transform a parsed mesh: `fn(x, y, z) → [x, y, z]` for positions, `nfn` for normals (optional).
- * @param {ObjMesh} mesh @param {(x: number, y: number, z: number) => ArrayLike<number>} fn
- * @param {((x: number, y: number, z: number) => ArrayLike<number>) | null} [nfn]
- */
-export function mapMesh(mesh, fn, nfn) {
-  const p = mesh.position, pos = new Float32Array(p.length);
-  for (let i = 0; i < p.length; i += 3) { const q = fn(p[i], p[i + 1], p[i + 2]); pos[i] = q[0]; pos[i + 1] = q[1]; pos[i + 2] = q[2]; }
-  let normal = mesh.normal;
-  if (normal && nfn) {
-    const n = /** @type {Float32Array} */ (mesh.normal); normal = new Float32Array(n.length);
-    for (let i = 0; i < n.length; i += 3) { const q = nfn(n[i], n[i + 1], n[i + 2]); normal[i] = q[0]; normal[i + 1] = q[1]; normal[i + 2] = q[2]; }
-  }
-  return { ...mesh, position: pos, normal };
-}

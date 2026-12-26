@@ -93,8 +93,6 @@ export const BOARD_REDRAW_MAX_S = 1;
 /** The focus falloff snaps to its target closer than this (tiles, summed over the 4 edges; a fraction of a pixel). */
 const FOCUS_SNAP = 0.002;
 
-/** Additive gain of the gate boxes at the curve's mean (tuned against the official screenshots). */
-export const GATE_GAIN = 0.6;
 /**
  * local patch (LOCAL-PATCH.md 「공식 맵 렌더링」): the gates as the client's tile effects draw them (battle/prefabs/effects/
  * tile.ab — the scene's Tile `_effect` "tile_start" / "tile_end"; [pack]map.ab's start_box / end_box are only the art):
@@ -107,12 +105,6 @@ export const GATE_ADD = Object.freeze({ start: 0.2, end: 0.5 });
 /** [추정] The start box's colour: the KR capture draws its warning triangle and corner dashes red as well (every
  *  merged_textures variant has them white) — a red tint fitted to its lines (≈ 253,47,62). */
 export const GATE_START_TINT = Object.freeze([1, 0.22, 0.25]);
-
-/** Gate pulse: the official clip's _TintColor.a curve (2 s loop, 0.134 → 0.229 → 0.134) scaled to our intensity. @param {number} t @param {number} [phase] */
-export function gatePulse(t, phase = 0) {
-  const k = 0.5 - 0.5 * Math.cos(((t / 2 + phase) % 1) * Math.PI * 2);
-  return 0.134 + (0.229 - 0.134) * k;
-}
 
 /** @param {readonly Rect[] | null | undefined} list */
 const areaKey = (list) => (list || []).map((a) => `${a.r0},${a.r1},${a.c0},${a.c1}`).sort().join(';');
@@ -1010,8 +1002,7 @@ export class BoardScene {
       if (off > 40 || off < FOCUS_SNAP) F.set(tg[0], tg[1], tg[2], tg[3]);
       else F.set(F.x + (tg[0] - F.x) * k, F.y + (tg[1] - F.y) * k, F.z + (tg[2] - F.z) * k, F.w + (tg[3] - F.w) * k);
     }
-    // gate pulses (official 2 s curve → additive intensity), objective leak flashes
-    // local patch: the client's tile_start / tile_end have no animated tint (GATE_ADD; gatePulse / GATE_GAIN were ours)
+    // the gates (the client's tile_start / tile_end have no animated tint: GATE_ADD), objective leak flashes
     if (this.mat.gateStartAdd) this.mat.gateStartAdd.uniforms.uPulse.value = GATE_ADD.start;
     if (this.mat.gateStartAb) this.mat.gateStartAb.uniforms.uPulse.value = 1;
     if (this.mat.gateEndAdd) this.mat.gateEndAdd.uniforms.uPulse.value = GATE_ADD.end;

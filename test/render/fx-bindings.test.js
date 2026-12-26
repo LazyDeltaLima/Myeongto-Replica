@@ -8,8 +8,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import path from 'node:path';
-import { ROOT, loadTables, handEntries, judge, unplayed, renderNames, planTpls } from '../helpers/fxBindings.js';
+import { familySource } from '../helpers/sourceFamily.js';
+import { loadTables, handEntries, judge, unplayed, renderNames, planTpls } from '../helpers/fxBindings.js';
 import { buildPlays, PLAYS_FILE } from '../../tools/build-fx-plays.mjs';
 import { KIT_OFFICIAL } from '../../public/js/render/fx/kitofficial.js';
 import { KEY_FX, HINT_FX, SOURCE_FX, LAYER_FX, STACK_FX, END_FX, STATUS_FX } from '../../public/js/render/fxstatus.js';
@@ -204,7 +204,7 @@ test("the cited keys' rows hold each entry's prefabs, lifetime and side (KNOWN a
 });
 
 test('the fxgame.js names are still in fxgame.js', () => {
-  const src = readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8');
+  const src = familySource('public/js/render/fxgame.js');
   const { patterns } = renderNames();
   for (const n of Object.keys(FXGAME)) assert.ok(src.includes(`'${n}'`) || patterns.some((r) => r.test(n)), n);
 });

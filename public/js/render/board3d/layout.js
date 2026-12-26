@@ -260,15 +260,6 @@ export function classifyStage(stage, area = null) {
   return grid;
 }
 
-/**
- * Top height of tile (r,c) of a classified grid (0 off-grid / not drawn), like tiles.js heightAt.
- * @param {readonly (readonly BoardTile[])[]} grid @param {number} r @param {number} c
- */
-export function heightOf(grid, r, c) {
-  const t = grid[r]?.[c];
-  return t && t.drawn ? t.h : 0;
-}
-
 // ---- builder ----------------------------------------------------------------------------------------------------
 
 /** @type {[string, number, number][]} */

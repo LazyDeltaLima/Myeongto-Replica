@@ -186,7 +186,7 @@ export function unlitMaterial(THREE, map, color = 0xffffff, opts = {}) {
 
 /**
  * Gate / objective box material ([opt]start_end_add: additive; [opt]start_end_ab: alpha blend). `uniforms.uPulse`
- * animates the intensity (the clip's _TintColor.a curve).
+ * is the intensity (scene.js GATE_ADD).
  * @param {any} THREE
  * @param {any} map
  * @param {{ additive?: boolean, tint?: readonly number[] }} [opts]

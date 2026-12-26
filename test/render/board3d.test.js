@@ -10,11 +10,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { SURFACES, SOURCES, surfaceUV, resolveUvTable, cleanSurface, sideRect, tintRgb } from '../../public/js/render/board3d/atlas.js';
-import { parseObj, mapMesh } from '../../public/js/render/board3d/obj.js';
+import { parseObj } from '../../public/js/render/board3d/obj.js';
 import {
-  buildBoard, classifyStage, heightOf, AREAS, areaFor, unionAreas, objToBoard, boxProjectUV, tube, Geom, uvAt, ROWS, COLS,
+  buildBoard, classifyStage, AREAS, areaFor, unionAreas, objToBoard, boxProjectUV, tube, Geom, uvAt, ROWS, COLS,
 } from '../../public/js/render/board3d/layout.js';
-import { BoardScene, gatePulse, DIR_TURNS, boxData, LIGHTING, GATE_ADD } from '../../public/js/render/board3d/scene.js';
+import { BoardScene, DIR_TURNS, boxData, LIGHTING, GATE_ADD } from '../../public/js/render/board3d/scene.js';
 import { loadBoardPack, resetBoardPack, PACK_IMAGES } from '../../public/js/render/board3d/load.js';
 import { parseStage } from '../../public/js/render/tiles.js';
 import { TILE_H } from '../../public/js/render/style.js';
@@ -74,8 +74,6 @@ describe('OBJ reader', () => {
     assert.ok(m.normal && m.uv);
     assert.equal(parseObj(''), null);
     assert.equal(parseObj('v 1 2 3\nf 1 2 9'), null, 'bad indices dropped');
-    const moved = mapMesh(m, (x, y, z) => [x + 1, y, z]);
-    assert.equal(moved.position[0], 1);
   });
 
   test('vertex colours (v x y z r g b) are read', () => {
@@ -108,7 +106,6 @@ describe('board geometry (layout.js)', () => {
         assert.equal(a.glyph, b.glyph, `${st.id} ${r},${c}`);
         if (a.drawn) assert.ok(near(a.h, b.h), `${st.id} ${r},${c} h ${a.h} vs ${b.h}`);
       }
-      assert.equal(heightOf(G, -1, 3), 0);
     }
     assert.equal(classifyStage(stages.act2autochess_m01)[10][4].h, TILE_H.wall, 'high ground');
   });
@@ -399,11 +396,7 @@ describe('BoardScene (three.js scene graph, stub renderer)', () => {
     board.destroy();
   });
 
-  test('gate pulse follows the official 2 s curve; device outlets turn with their dir', () => {
-    let lo = Infinity, hi = -Infinity;
-    for (let t = 0; t < 2; t += 0.01) { const v = gatePulse(t); lo = Math.min(lo, v); hi = Math.max(hi, v); }
-    assert.ok(near(lo, 0.134, 1e-3) && near(hi, 0.229, 1e-3));
-    assert.ok(near(gatePulse(0.3), gatePulse(2.3), 1e-9), 'periodic');
+  test('device outlets turn with their dir; the lights are on', () => {
     assert.deepEqual(new Set(Object.values(DIR_TURNS)), new Set([0, 1, 2, 3]));
     assert.ok(LIGHTING.key.intensity > 0 && LIGHTING.bg.z < 0);
   });

@@ -2907,7 +2907,7 @@ export async function createFieldView(host, options = {}) {
       objs, shown, tex: keys(P.utils?.TextureCache), base: keys(P.utils?.BaseTextureCache), ticker: app.ticker.count ?? null,
       views: views.size, pen: penViews.size, gone: gone.size, fxLive: fs.live, fxNotes: fs.notes, fxTrails: fs.trails,
       topUnits: costly, topFx: fxGame.perfTop?.(3) ?? [],
-      lodSec: lodSec.splice(0, 4, 0, 0, 0, 0), lodSteps: lodSteps.splice(0), fxSkip: fxGame.perfSkips?.() ?? null, // 2026-10-30
+      lodSec: lodSec.splice(0, 4, 0, 0, 0, 0), lodSteps: lodSteps.splice(0), fxSkip: fxGame.perfSkips?.() ?? null,
       b3, fxGl: fs.gl ?? null, fxLib: fs.lib ?? null, spine: sp ? { n: sp.size, mb: sp.weight / 2 ** 20, idleMb: sp.idleWeight / 2 ** 20 } : null,
     };
   }

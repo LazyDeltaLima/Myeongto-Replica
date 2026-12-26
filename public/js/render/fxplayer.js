@@ -431,7 +431,7 @@ function writeTrack(b, v) {
     case 'matComp': if (b.u.value?.isVector4 || b.u.value?.isVector2) b.u.value[b.axis] = v[0] * b.k; break;
     case 'width': b.ln.w = v[0]; break; // local patch
     case 'active': o.visible = v[0] > 0.5; break; // local patch: m_IsActive
-    case 'set': b.at[b.key] = b.bool ? v[0] > 0.5 : v[0] * (b.k || 1); break; // 2026-10-22
+    case 'set': b.at[b.key] = b.bool ? v[0] > 0.5 : v[0] * (b.k || 1); break;
     case 'visible': b.m.visible = v[0] > 0.5; break; // 2026-10-22: MeshRenderer.m_Enabled
     default: b.u.value = v[0];
   }
@@ -2262,7 +2262,7 @@ class ParticleSystem {
     this.q = opts.q;
     this.lod = opts.lod ?? null;   // (2026-10-23) its FxLODSetting percentage at quality 'medium' (rateK / burstK)
     this.world = ps.space === 1;
-    this.meshShape = ps.shape?.type === 6 ? meshShape(ps.shape, def.geoms?.[/** @type {string} */ (ps.shape.mesh)]) : null;   // 2026-10-22
+    this.meshShape = ps.shape?.type === 6 ? meshShape(ps.shape, def.geoms?.[/** @type {string} */ (ps.shape.mesh)]) : null;
     const max = Math.max(1, Math.min(ps.max || 1000, opts.cap || 400));
     this.max = max;
     // 2026-10-30: the per-particle arrays and instance buffers hold `room` particles, grown up to `max` as emission needs
@@ -3923,6 +3923,7 @@ export class FxInstance {
     this.aliveStep = 0.5;
     this.lived = 0;       // effect seconds since it was made (the alive check's clock)
     this.object = new THREE.Group();            // placed in board coordinates by the caller
+    this.object.name = def.name ?? '';
     const unity = new THREE.Group();            // Unity battle frame: mirror z (z = −height)
     const facing = opts.facing || 1;
     // (2026-10-21, official client) the client's FunnelHitEffect (fx_extract.py `jitter`): OnPlay turns the

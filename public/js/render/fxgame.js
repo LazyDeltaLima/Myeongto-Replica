@@ -84,8 +84,9 @@ import { STANDARD_PLACE, modelOffset } from './fxpoints.js'; // 2026-10-22: 望'
 import { SKIN_EFFECTS_URL, SKIN_POINTS_URL, skinEffect, skinFile, skinShot } from './fxskin.js'; // 2026-11-17: a unit drawn in a skin
 import { enemyProjSpeed, enemyShot } from './fx/speeds.js'; // 2026-10-10: an enemy shot's record / flight time (data/enemies.json `proj`)
 import { shotOf, MAX_SLOWED } from './fx/shotslow.js';
-import { shotSpeedOf, shotFlightOf, recFlightOf, enemyFlightOf, backFlightOf, shotLobOf, lobOf, shotKeyOf, shotGroundOf, lobZ, flightSink } from './fx/projectiles.js'; // 2026-10-16: an operator shot's flight time (data/chess.json `shot`); 2026-10-27 its key (bodyTurn)
+import { shotSpeedOf, shotFlightOf, recFlightOf, enemyFlightOf, backFlightOf, shotLobOf, lobOf, shotKeyOf, shotGroundOf, lobZ, flightSink, skillIdx } from './fx/projectiles.js'; // 2026-10-16: an operator shot's flight time (data/chess.json `shot`); 2026-10-27 its key (bodyTurn)
 import { opShot } from './fx/speeds.js'; // 2026-10-21: a skill's own shot record (skillShotOut)
+import { chanRec } from './units.js';   // an ability's channel record (echanFinishAt), the one its clips play by
 import { boomerangThrown, boomerangCaught } from './heldWheel.js'; // local patch: a 回环射手's boomerang leaves / is back in her hand
 import { sideOffset } from './fx/sidecurve.js'; // 2026-12-09: 娜仁图亚 S3's boomerangs swing to the side
 import { PROJ } from './style.js';
@@ -424,6 +425,32 @@ const webpOk = () => (webpPromise ||= new Promise((resolve) => {
   img.onerror = () => resolve(false);
   img.src = 'data:image/webp;base64,UklGRkoAAABXRUJQVlA4WAoAAAAQAAAAAAAAAAAAQUxQSAwAAAARBxAR/Q9ERP8DAABWUDggGAAAABQBAJ0BKgEAAQAAAP4AAA3AAP7mtQAAAA==';
 }));
+/**
+ * What an effect layer draws on (createFxLayer `stage`): `ready` = whether it can show the extracted textures, `canvas` =
+ * one of its two canvases with its renderer and scene, `lost` called when that canvas loses its context. The page's is
+ * WEBGL_STAGE; a test gives one that draws nothing (test/helpers/fxStage.js), and the layer loads, steps and ends its
+ * effects in node as on a page: it has no clock of its own, whoever calls update() is its ticker.
+ * @typedef {{ ready: () => Promise<boolean>, canvas: (three: typeof THREE, at: StageAt, lost: () => void) => FxCanvas }} FxStage
+ * @typedef {{ host: HTMLElement, above: HTMLCanvasElement, side: 'under' | 'over' }} StageAt under or over the units canvas `above`
+ */
+/** @type {FxStage} */
+const WEBGL_STAGE = {
+  // the extracted textures are WebP (tools/local-extract/fx_extract.py): a browser without it (iOS Safari < 14) keeps
+  // the procedural FX
+  ready: () => webpOk(),
+  canvas(THREE, { host, above, side }, lost) {
+    const canvas = document.createElement('canvas');
+    canvas.setAttribute('aria-hidden', 'true');
+    // under: z 1 like the units canvas and before it in the DOM (above the 3D board's z 0)
+    Object.assign(canvas.style, { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', display: 'none', pointerEvents: 'none', zIndex: side === 'under' ? '1' : '2' });
+    // premultiplied: the page adds an additive effect's light and lets the alpha (fxplayer.js blendSrcAlpha) cover
+    const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false, premultipliedAlpha: true, powerPreference: 'high-performance' });
+    renderer.setClearColor(0x000000, 0);
+    canvas.addEventListener('webglcontextlost', lost);
+    host.insertBefore(canvas, side === 'under' ? above : above.nextSibling);   // after the renderer: a context that cannot be made leaves no canvas behind
+    return { canvas, renderer, scene: new THREE.Scene(), n: 0 };
+  },
+};
 /** @param {string} url @returns {Promise<unknown>} a fetched JSON file (null when missing) */
 const getJson = (url) => fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 /**
@@ -955,7 +982,7 @@ export function lineTweenEnd(s, e, k, off) {
  *   rate?: () => number, fieldRect?: () => TileRect | null, grid?: () => GridTile[][] | null,
  *   enemyDef?: (id: string | undefined) => unknown, unitDef?: (info: unknown) => UnitDef | null | undefined,
  *   audio?: () => FxAudio | null, standIn?: (kind: string, x: number, y: number, extra?: Rec) => void,
- *   trace?: ((p: TraceRec) => void) | null, dry?: boolean }} o
+ *   trace?: ((p: TraceRec) => void) | null, dry?: boolean, stage?: FxStage }} o
  *   load: the view's adaptive load level 0–3 (render/app.js); under: whatever lies below the units canvas shows through
  *   it (the 3D board is on — the 2D board paints an opaque backdrop on the units canvas itself); fieldRect: the battle
  *   field's tile rect (local patch: 余 S3's wall runs across it, fx.js wallTiles); enemyDef: an enemy's data/enemies.json
@@ -964,7 +991,7 @@ export function lineTweenEnd(s, e, k, off) {
  *   previous mode)` when an enemy's official mode changes — stepEnemies); standIn: render/fx.js simFx(kind, x, y, extra) for a
  *   procedural stand-in this layer times itself (2026-10-10: the 冰凌's pillars tile by tile — ecolumnFx)
  */
-export function createFxLayer({ host, above, quality, load = () => 0, under = () => false, rate = () => 1, fieldRect = () => null, grid = () => null, enemyDef = () => null, unitDef = () => null, audio = () => null, standIn = () => {}, trace = null, dry = false }) {
+export function createFxLayer({ host, above, quality, load = () => 0, under = () => false, rate = () => 1, fieldRect = () => null, grid = () => null, enemyDef = () => null, unitDef = () => null, audio = () => null, standIn = () => {}, trace = null, dry = false, stage = WEBGL_STAGE }) {
   /** @type {FxIndex | null} */
   let index = null, /** @type {Record<string, ModeRow | undefined> | null} */ modes = null, /** @type {Record<string, ERow | undefined> | null} */ emodes = null, /** @type {Plays | null} */ plays = null;
   // 2026-11-15: whether the index fetch has ended (`index` stays null without extracted effects): until then the stand-ins
@@ -988,8 +1015,8 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   let variants = null, warmNext = 2, /** @type {ReturnType<typeof setTimeout> | 0} */ warmTimer = 0;   // 2026-10-27: the shader variants (ensure) and prewarm's next link
   const WARM_GAP_MS = 400;
   /** @type {boolean | null} */
-  let webp = null;   // the WebP probe's answer once known (the note layer decides synchronously)
-  if (typeof Image !== 'undefined') webpOk().then((/** @type {boolean} */ v) => { webp = v; });
+  let webp = null;   // the stage's answer once known (the note layer decides synchronously)
+  stage.ready().then((v) => { webp = v; });
   /** @type {THREE.PerspectiveCamera} */
   let camera = /** @type {never} */ (null), /** @type {FxLibrary} */ lib = /** @type {never} */ (null), /** @type {THREE.Vector2 | null} */ size = null;
   // 2026-12-26 (docs/rules/fx.md 「이펙트 층의 기록 수명」): what the layer keeps is declared with how long it lives —
@@ -1126,49 +1153,34 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   };
 
   async function ensure() {
-    // 2026-10-28: 'low' before a layer already made (update takes it down): switching to low used to keep it
     if (destroyed || q() === 'low') return false;
-    if (mod) return true;
+    if (mod) return true;   // (after 'low': update takes a layer already made down)
     if (failed || dry) return false;
-    // the extracted textures are WebP (tools/local-extract/fx_extract.py): a browser without it (iOS Safari < 14) keeps
-    // the procedural FX
-    if (!(await webpOk())) { failed = noWebp = true; return false; }
+    if (!(await stage.ready())) { failed = noWebp = true; return false; }
     if (!loading && !destroyed) {
       const g = gen;
       tries++;
       loading = Promise.all([import('../../vendor/three.module.js'), import('./fxplayer.js'), import('./fxsubmit.js')]).then(([THREE, fxp, fxs]) => {
-        if (g !== gen) return;   // 2026-10-28: taken down (destroy, quality low) while the modules loaded — it leaked two contexts
-        /** @param {Node | null} before @param {string} z */
-        const make = (before, z) => {
-          const canvas = document.createElement('canvas');
-          canvas.setAttribute('aria-hidden', 'true');
-          Object.assign(canvas.style, { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', display: 'none', pointerEvents: 'none', zIndex: z });
-          // local patch: premultiplied — the page adds an additive effect's light and lets the alpha (fxplayer.js blendSrcAlpha) cover
-          const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false, premultipliedAlpha: true, powerPreference: 'high-performance' });
-          renderer.setClearColor(0x000000, 0);
-          // 2026-10-28: a lost context (GPU memory, the browser's context limit, the app sent to the background) takes the
-          // layer down for the procedural FX; three.js alone kept drawing nothing until a restore that may never come
-          canvas.addEventListener('webglcontextlost', () => {
-            if (g !== gen || destroyed) return;   // our own forceContextLoss (teardown)
-            console.warn('[fx] effect context lost');
-            skips.lost++;
-            teardown();
-            failed = true;
-          });
-          host.insertBefore(canvas, before);   // after the renderer: a context that cannot be made leaves no canvas behind
-          return { canvas, renderer, scene: new THREE.Scene(), n: 0 };
+        if (g !== gen) return;   // taken down (destroy, quality low) while the modules loaded: contexts made now would leak
+        // a lost context (GPU memory, the browser's context limit, the app sent to the background) takes the layer down for
+        // the procedural FX: three.js alone draws nothing until a restore that may never come
+        const lost = () => {
+          if (g !== gen || destroyed) return;   // our own forceContextLoss (teardown)
+          console.warn('[fx] effect context lost');
+          skips.lost++;
+          teardown();
+          failed = true;
         };
-        // under: z 1 like the units canvas and before it in the DOM (above the 3D board's z 0)
-        layers.under = make(above, '1');
-        layers.over = make(above.nextSibling, '2');
-        layers.split = { scene: new THREE.Scene(), n: 0 }; // local patch
-        occ = makeOccluders(THREE, [layers.under.scene, layers.over.scene, layers.split.scene]); // local patch
+        layers.under = stage.canvas(THREE, { host, above, side: 'under' }, lost);
+        layers.over = stage.canvas(THREE, { host, above, side: 'over' }, lost);
+        layers.split = { scene: new THREE.Scene(), n: 0 };
+        occ = makeOccluders(THREE, [layers.under.scene, layers.over.scene, layers.split.scene]);
         camera = new THREE.PerspectiveCamera();
         size = new THREE.Vector2();
         lib = new fxp.FxLibrary('/assets/local/fx/');
-        const load0 = lib.load.bind(lib);   // 2026-10-30: the files fetched and their waits (perfSkips)
+        const load0 = lib.load.bind(lib);   // the files fetched and their waits (perfSkips)
         lib.load = (bundle, n) => {
-          const at = skinAt(bundle, n);   // 2026-11-17: a skin effect's prefab is in the skin folder (skinAt)
+          const at = skinAt(bundle, n);   // a skin effect's prefab is in the skin folder (skinAt)
           if (at) [bundle, n] = at;
           const fresh = !lib.defs.has(`${bundle}/${n}`), t = performance.now(), p = load0(bundle, n);
           if (fresh) {
@@ -1177,17 +1189,18 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
           }
           return p;
         };
-        // 2026-10-27: the effect shader linked before the first effect (compile() only queues the link: the browser links it
-        // while the effect's file loads), its other variants by prewarm(). Their materials are never disposed: three.js also
-        // drops a shader's source entry with its last material, and the next material's new entry id made a new program key,
-        // a pinned program or not
+        // the effect shader linked before the first effect (compile() only queues the link: the browser links it while the
+        // effect's file loads), its other variants by prewarm(). Their materials are never disposed: three.js also drops a
+        // shader's source entry with its last material, and the next material's new entry id makes a new program key, a
+        // pinned program or not
         try {
           variants = fxp.programVariants();
           for (const L of [layers.under, layers.over]) { L.renderer.compile(variants[0], camera); keepPrograms(L); }
         } catch (err) { variants = null; console.warn('[fx] shader precompile failed', err); }
         // load study C (docs/rules/render.md 「이펙트 그리기 전용 경로」): the canvases' draws without three.js's per-draw
         // path, three.js's own programs with the material values in one uniform block. Without the probes, three.js draws
-        if (variants) for (const L of [layers.under, layers.over]) { L.sub = new fxs.FxSubmit(THREE, L.renderer, { probes: variants, occMaterial: occ.meshes[0].material }); }
+        // (and a stage's renderer that is not WebGL draws by itself)
+        if (variants && layers.over.renderer.isWebGLRenderer) for (const L of [layers.under, layers.over]) { L.sub = new fxs.FxSubmit(THREE, L.renderer, { probes: variants, occMaterial: occ.meshes[0].material }); }
         mod = { THREE, fxp };
       }).catch((err) => {
         if (g !== gen) return;
@@ -5680,13 +5693,10 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
 
   /** @param {View | null | undefined} v */
   const isOp = (v) => v && v.info && v.info.side !== 'enemy';
-  /** @param {View | null | undefined} v */
-  const skillIdx = (v) => (Number.isInteger(v?.info?.skillIndex) ? /** @type {number} */ (/** @type {View} */ (v).info.skillIndex) : 0);
   /** @type {WeakMap<object, Map<string, ReadyFx | null>>} */
   const readyMemo = new WeakMap();   // modes.json → `charId:skill` → readySpecs
-  // local patch: the attack-mode bindings (modes.json). bound(v, n, role) = the extracted prefabs of mode n's role;
-  // skillMode(v) = the mode of its equipped skill (> 0) or -1; modeNow(v) = the mode its attacks use now (the running skill's,
-  // Default 0) — null when the operator is not listed, -1 for a running skill that switches no mode (the name mapping)
+  // the attack-mode bindings (modes.json). bound(v, n, role) = the extracted prefabs of mode n's role; modeNow(v) = the mode
+  // its attacks use now (the running skill's, Default 0) — null when the operator is not listed, -1 for a running skill that switches no mode (the name mapping)
   /** @param {View | null | undefined} v */
   const bindOf = (v) => { const id = v?.info?.spine || v?.info?.defId; return (id && modes?.[id]) || null; };
   /** @param {View | null | undefined} v @param {number | null} n @param {BindRole} role */
@@ -5698,8 +5708,6 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   // down_switches: 打字机's Default[D] / S3[D], whose cast effects are the `_down` copies)
   /** @param {View | null | undefined} v @param {number | null} n */
   const downOf = (v, n) => { const d = bindOf(v)?.downMode; return Array.isArray(d) && /** @type {number} */ (n) >= 0 && v?.dir === 'DOWN' && Number.isInteger(d[/** @type {number} */ (n)]) ? d[/** @type {number} */ (n)] : n; };
-  /** @param {View} v */
-  const skillMode = (v) => downOf(v, attackMode(bindOf(v), true, skillIdx(v), subOf(v)) ?? -1);
   /**
    * local patch (maintainer report 2026-10-07: 缄默德克萨斯 S2 / S3 drew her normal attacks): a deploy-time passive with a duration
    * runs with no 'skill' event (server/sim/skills.js) — its view's UF.SKILL flag is the only sign. Its start / loops / mode
@@ -6847,11 +6855,11 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   /**
    * An operator attack `a` (lastAtk / healAtk record) hitting `tgt`: its mode's hit effects (a 要塞's of the attack it made:
    * boundFor; a skill's shot: its projectile's, takeShot), else the name-mapped hit. One impact per attack: the record leaves
-   * `map` (a mark's / DoT's later ticks are no attack's hit; audio.js does the same).
+   * `map` (a mark's / DoT's later ticks are no attack's hit; audio.js does the same); null for a hit no record waits for.
    * @param {View} tgt
    * @param {AtkRec} a
    * @param {unknown} tid
-   * @param {Map<unknown, AtkRec>} map
+   * @param {Map<unknown, AtkRec> | null} map
    * @param {number | null} [strike]
    * @param {boolean} [landed]
    */
@@ -6863,7 +6871,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     const again = !!sg && (a.hitT === clockS || (strike != null && strike > (a.n ?? -1))); // a later strike of the same attack (strikeGroups)
     if (!again && clockS - (lastHit.get(key) ?? -9) < HIT_GAP_S) return;
     lastHit.set(key, clockS);
-    if (sg) { a.n = strike ?? (again ? /** @type {number} */ (a.n) + 1 : 0); a.hitT = clockS; } else map.delete(tid);
+    if (sg) { a.n = strike ?? (again ? /** @type {number} */ (a.n) + 1 : 0); a.hitT = clockS; } else map?.delete(tid);
     // (2026-10-21) a talent's own attack (`sig`): that ability's hits instead of the mode's (modePart `replace`)
     const tp = a.sig ? modePart(bindOf(a.src), bundleOf(a.src)?.prefabs, a.mode, a.sig, null) : null;
     // (2026-11-12) the attack's per-side child for this target (sideFx: 结城理 S1 俄耳甫斯's HealAlly_Lt50Per on an ally, its
@@ -6948,7 +6956,6 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * @type {Readonly<Record<string, number | undefined>>}
    */
   const PULSE_HEAL = Object.freeze({ char_202_demkni: 2 });
-  const pulseAtk = new Map();   // attackHit's record map for those hits (each played at once)
   /**
    * @param {Views} views
    * @param {unknown} tid
@@ -6958,7 +6965,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     const src = /** @type {View} */ (by != null ? views.get(by) : null), tgt = views.get(tid);
     if (!tgt || !isOp(src) || !src._fxSkillOn || PULSE_HEAL[src.info.spine || src.info.defId] !== skillIdx(src) || !bundleOf(src)) return;
     const mode = modeNow(src);
-    if (bound(src, mode, 'hit').length) attackHit({ src, t: clockS, mode, kind: null, shot: false }, tgt, tid, pulseAtk);   // never a name-mapped stand-in
+    if (bound(src, mode, 'hit').length) attackHit({ src, t: clockS, mode, kind: null, shot: false }, tgt, tid, null);   // never a name-mapped stand-in
   }
   /** @param {number} g */
   function stepZones(g) {
@@ -9100,14 +9107,6 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * @param {View} v @param {string} key @param {number} len
    */
   function echanFinishAt(v, key, len) {
-    /** @param {unknown} c @returns {Record<string, unknown> | null} */
-    const chanRec = (c) => {
-      if (!c || typeof c !== 'object') return null;
-      const r = /** @type {Record<string, unknown>} */ (c), ch = /** @type {{ loop?: unknown } | null | undefined} */ (r.chan);
-      if (ch && typeof ch.loop === 'string') return r;
-      for (const s of Array.isArray(r.subs) ? r.subs : []) { const x = chanRec(s); if (x) return x; }
-      return null;
-    };
     const r = len > 0 ? chanRec(unitDef(v.info)?.skillCast?.[key.toLowerCase()]) : null;
     if (!r || /** @type {{ wait?: unknown }} */ (r.chan).wait) return null;
     const dur = (/** @type {unknown} */ x) => { const d = Number(/** @type {{ dur?: unknown } | null | undefined} */ (x)?.dur); return d > 0 ? d : 0; };
@@ -10763,7 +10762,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
           if (e[1] === 'spGain' && e[4] && 'form' in e[4]) { const v = views.get(e[4].id); if (v && heldOf(v, e[4].form) > 0) defaultModeFx(v, false, e[4].form); }
           if (e[1] === 'parry' && e[4]) { parryFx(/** @type {ParryEv} */ (e), views); return; }
           if (e[1] === 'kitHit' && e[4]?.k === 'judge:barrier') judgeShield(e[4], views);
-          if (e[1] === 'kitHit' && EKIT_HIT_FX[/** @type {string} */ (e[4]?.k)]) { if (ekitHitFx(/** @type {FxRec} */ (e[4]), views)) ownFx.add(e); return; }   // 2026-11-12
+          if (e[1] === 'kitHit' && EKIT_HIT_FX[/** @type {string} */ (e[4]?.k)]) { if (ekitHitFx(/** @type {FxRec} */ (e[4]), views)) ownFx.add(e); return; }
           if (e[1] === 'shieldBreak' && e[4] && brokeOwn.delete(e[4].id)) { ownFx.add(e); return; } // 2026-10-23: its official break drew it (parryFx)
           // 2026-10-31: 巨大的丑东西's self-destruct — its rebirth ability bomb[reborning] draws the official range and blast
           // from the fake death (erebornAbility, ON_CAST_START): not the stand-in ring and blast as well
@@ -10863,29 +10862,29 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
         dt = t;
       }
       perfFrames++;
-      if (mod && q() === 'low') teardown();   // 2026-10-28: quality 'low' now, not only after a reload
+      if (mod && q() === 'low') teardown();   // (quality 'low' applies at once)
       // before the returns below: a channel's start waits on the clock with no effect live yet
       if (channels.size) stepChannels();
       if (stackInts.size) stepStackInts();
-      stepTrails(dt * gameRate()); // local patch
-      stepCasts(); // 2026-10-10: delayed first-attack cast effects
-      stepZones(dt * gameRate()); // 2026-10-10: moving projectile reach effects
-      if (lastViews && index) for (const v of lastViews.values()) if (isOp(v) && (v._fxSkillOn || ((/** @type {number} */ (v.flags) | 0) & UF.SKILL)) && bundleOf(v)) skillByFlag(v, lastViews); // local patch
+      stepTrails(dt * gameRate());
+      stepCasts(); // delayed first-attack cast effects
+      stepZones(dt * gameRate()); // moving projectile reach effects
+      if (lastViews && index) for (const v of lastViews.values()) if (isOp(v) && (v._fxSkillOn || ((/** @type {number} */ (v.flags) | 0) & UF.SKILL)) && bundleOf(v)) skillByFlag(v, lastViews);
       stepNotes(dt, lastViews);   // the notes fly on while their trails load
       stepWolves(dt);
-      flushStoneBirths(lastViews); // local patch
-      flushEnemyBirths(lastViews); stepEnemies(lastViews); // 2026-10-10: the enemies' born effects, modes, skill clips
-      stepStageTiles(); // 2026-11-12: the stage's tile effects (setStageTiles)
-      if (sandFloors.length) stepSand(); // 2026-11-16: 萨尔贡 6's 流沙 floors / stand-ins (sandFloors)
-      if (bindTiles.size) stepBindTiles(); // 2026-11-26: the tile-binding global buffs' tiles (bindTiles)
-      stepCannons(); // 2026-11-12: 规程 m10's 盐坨子炮 (setCannons)
-      if (lastViews && (soulBalls.size || soulLines.size)) stepSouls(lastViews, dt * gameRate()); // 2026-11-12: 魂灵法骸's fireballs
-      if (lastViews && boxLines.size) stepBoxLines(lastViews); // 2026-12-14: 冲击之械's 【威光冲击】 box
-      if (index) flushDeploys(lastViews); // 2026-10-11: the operators' / tokens' deploy effects
-      if (index) stepTokenAuras(lastViews); // 2026-10-22: the summons' skill auras
-      if (index) stepBountyMarks(lastViews); // 2026-11-14: 规程's 悬赏 mark over a bounty enemy's head
-      stepLines(); // 2026-10-10: buff line effects follow their units
-      if (bbSwitches.length) stepSwitchBB(); // 2026-11-20: SwitchableEffectByBlackboardValue
+      flushStoneBirths(lastViews);
+      flushEnemyBirths(lastViews); stepEnemies(lastViews); // the enemies' born effects, modes, skill clips
+      stepStageTiles(); // the stage's tile effects (setStageTiles)
+      if (sandFloors.length) stepSand(); // 萨尔贡 6's 流沙 floors / stand-ins (sandFloors)
+      if (bindTiles.size) stepBindTiles(); // the tile-binding global buffs' tiles (bindTiles)
+      stepCannons(); // 规程 m10's 盐坨子炮 (setCannons)
+      if (lastViews && (soulBalls.size || soulLines.size)) stepSouls(lastViews, dt * gameRate()); // 魂灵法骸's fireballs
+      if (lastViews && boxLines.size) stepBoxLines(lastViews); // 冲击之械's 【威光冲击】 box
+      if (index) flushDeploys(lastViews); // the operators' / tokens' deploy effects
+      if (index) stepTokenAuras(lastViews); // the summons' skill auras
+      if (index) stepBountyMarks(lastViews); // 规程's 悬赏 mark over a bounty enemy's head
+      stepLines(); // buff line effects follow their units
+      if (bbSwitches.length) stepSwitchBB(); // SwitchableEffectByBlackboardValue
       // a frame without effects costs them nothing: the means decay (they used to stand at the last effect frame's cost)
       if (!mod || !live.length) { perf.updateMs *= 0.9; perf.renderMs *= 0.9; perf.calls = 0; }
       if (!mod) return;
@@ -10933,15 +10932,15 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
           const f = r != null ? l.view.flip : null;
           if (f && l.inst.unity) l.inst.unity.scale.x = Math.abs(l.inst.unity.scale.x) * f;
         }
-        if (l.inst.turn && l.inst.def?.follow && !(l.followed && l.inst.def.follow.once)) stepFollow(l); // 2026-10-22: FollowDirection
-        if (/** @type {number} */ (l.inst.def?.tileH) > 0) stepTileHeight(l, dt * rate2); // 2026-10-22: FollowTileHeight
+        if (l.inst.turn && l.inst.def?.follow && !(l.followed && l.inst.def.follow.once)) stepFollow(l); // FollowDirection
+        if (/** @type {number} */ (l.inst.def?.tileH) > 0) stepTileHeight(l, dt * rate2); // FollowTileHeight
         // local patch (maintainer 2026-10-07: 蕾缪安's beams must come straight down from the sky wherever the target stands): the
         // effect's +y turned to the camera's up — a line along it projects to a screen-vertical line at any place
         if (l.skyward) {
           SKY_Y ||= new mod.THREE.Vector3(0, 1, 0); skyUp ||= new mod.THREE.Vector3();
           l.inst.object.quaternion.setFromUnitVectors(SKY_Y, skyUp.setFromMatrixColumn(camera.matrixWorld, 1).normalize());
         }
-        if (l.fly) stepFly(l, dt, dt * rate2); // 2026-10-21: FlyToPredefinedLocation
+        if (l.fly) stepFly(l, dt, dt * rate2); // FlyToPredefinedLocation
         // 2026-10-23: an end with a recycle (`finishAt`) is the client's FinishMe — its first system only (FxInstance.finish)
         if (l.until != null && clockS > l.until && !l.stopped) { l.stopped = true; if (l.finishAt != null) l.inst.finish(); else l.inst.stop(); }
         // 2026-10-27 (official client): the root ParticleEffect's `_maxLifetime` (fx_extract.py `maxLife`) — `_CheckIfAlive`, started
@@ -10952,15 +10951,15 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
         if (l.shotEnd != null && clockS >= l.shotEnd) { l.shotEnd = null; finishShot(l.inst, l); } // 2026-10-11: a flown main effect arrives
         if (l.finishAt != null && clockS >= l.finishAt) { l.finishAt = null; l.inst.stop(true); } // 2026-10-11: statusOff's delay
         if (l.backOf && (l.backOf.inst.stopping || !live.includes(l.backOf)) && !l.inst.stopping) l.inst.stop(); // 2026-10-10: a back copy ends with its front
-        if (l.inst.pausers?.length) stepPauses(l, dt * rate2); // 2026-10-21: the client's pause / finish behaviours
+        if (l.inst.pausers?.length) stepPauses(l, dt * rate2); // the client's pause / finish behaviours
         const mount = l.inst.def?.mount && l.view && typeof l.view.invalid === 'boolean';
         const tu = performance.now();   // the perf HUD's top effects (perfTop): mount, update and scale
-        if (mount) stepMount(l); // 2026-10-27: FollowMountPoint's pause
+        if (mount) stepMount(l); // FollowMountPoint's pause
         if ((!l.hidden && !l.held && !l.paused && !l.frozen) || l.inst.stopping) l.inst.update(dt * rate2 * (/** @type {number} */ (l.speed) > 0 ? /** @type {number} */ (l.speed) : 1));   // local patch: every effect on the battle clock (the notes did already: trail = speed × time); a front paused for its back copy (stepBackSwitches) waits
         if (mount && /** @type {NonNullable<FxDef['mount']>} */ (l.inst.def.mount).followScale && !/** @type {Anchor} */ (l.view).invalid) { const sc = /** @type {Anchor} */ (l.view).scale; if (sc && l.inst.nodes?.[0]) l.inst.nodes[0].scale.set(sc[0], sc[1], 1); } // 2026-10-27: `_followScale`, after the clips (LateUpdate)
         notePerf(l.inst.def?.name ?? '?', performance.now() - tu);
-        if (l.inst.emitters?.length) stepEmitters(l); // 2026-10-21: RandomEmitter copies
-        if (l.inst.onEmit?.length) stepOnEmit(l); // 2026-10-21: OnPlayEmitter / OnFinishEmitter
+        if (l.inst.emitters?.length) stepEmitters(l); // RandomEmitter copies
+        if (l.inst.onEmit?.length) stepOnEmit(l); // OnPlayEmitter / OnFinishEmitter
         if (ended(l) && l.status && l.again && l.unit?._fxStatusOn?.has(l.status) && l.unit.alive !== false) { const a = l.again; l.again = null; a(); } // local patch: a status loops
         // a kept effect (playAt `keep`: 望's stone activation) stays until its owner's 'die' stops it
         // 2026-10-24: a projectile's main effect stays while it flies (`flight`: its trail record) — the client finishes it when

@@ -165,6 +165,10 @@ This is a remake of the official mode; the official game decides.
   (`test/public-repo.test.js`). Notes that are not in the repository are referred to as the maintainer's notes. The same test refuses work-process wording — a decision is cited as "maintainer decision YYYY-MM-DD", never a "user" decision; no session names or internal decision numbers; client evidence without code addresses or wording about how the client was read (section 3) — and, through `SP_PUBLIC_SCAN_WORDS`, the maintainer's private names (`tools/public-scan.mjs`; the list stays outside the repository).
 - **`// local patch` comments** mark the fork's older changes and point at the `docs/rules/` section that justifies them.
   Do not add new ones; keep the existing ones, and drop a marker when the line it marks is rewritten (keep the reasoning).
+- **Comments say why the code is as it is**, not when it changed (maintainer decision 2026-12-25): a new comment does not
+  start with a date, and a change to a function takes the leading dates and the accounts of the old behaviour out of that
+  function's comments. What stays: "maintainer decision YYYY-MM-DD", the official evidence, the reason beside an
+  `[ASSUMED]`. No sweep over code you are not changing.
 - **Server-side hubs** of the fork's changes: `server/local-patch.js`, `shared/local.js`, `shared/local-diy.js`.
 
 ## 5. Pull requests

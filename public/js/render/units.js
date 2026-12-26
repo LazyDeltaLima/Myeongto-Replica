@@ -581,7 +581,7 @@ export const SKIN_FORMS = Object.freeze({ enemy_10159_mntrjn: Object.freeze({ ha
  */
 const CHAN_WAIT_MAX = 360;
 /** The record of cast record `c` (data `skillCast.*`: itself, else a child of its sequence) that plays a three-part channel, or null. @param {SkillCast | null | undefined} c @returns {SkillCast & { chan: EnemySkillChan } | null} */
-function chanRec(c) {
+export function chanRec(c) {
   if (!c || typeof c !== 'object') return null;
   if (c.chan && typeof c.chan.loop === 'string') return /** @type {SkillCast & { chan: EnemySkillChan }} */ (c);
   for (const s of Array.isArray(c.subs) ? c.subs : []) { const r = chanRec(s); if (r) return r; }
