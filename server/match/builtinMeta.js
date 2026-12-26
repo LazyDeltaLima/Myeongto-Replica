@@ -1,6 +1,6 @@
 // server/match/builtinMeta.js — engine built-in prep effects registered BEFORE content (content overrides a key by
 // registering it again). They cover the purely meta, data-driven pieces the match needs to be playable before the
-// content phase lands: consume-on-equip items, Arts, a few persistent EffectRefs used by 机变 defaults.
+// content phase lands: consume-on-equip items, Arts, a few persistent EffectRefs (some of them for the 机变 cards).
 //
 // Items are matched by their official buff key (data/items.json buffs[].key; a key another season renamed with the same
 // meaning reads as the default season's — content/items/aliases.js), numbers come from the item's params (normal `_a` /
@@ -287,7 +287,7 @@ const ITEM_HANDLERS = {
 };
 
 /**
- * Persistent EffectRef handlers used by built-ins and 机变 defaults.
+ * Persistent EffectRef handlers used by the built-ins and the 机变 cards (content/choices.js BUILTIN_REFS).
  * @type {Record<string, MetaHandlers>}
  */
 const EFFECT_HANDLERS = {

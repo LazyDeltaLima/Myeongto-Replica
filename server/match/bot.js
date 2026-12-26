@@ -1405,9 +1405,25 @@ export function rehearse(m, ps, chosen, plans) {
 // ---------------------------------------------------------------------------------------------------
 // prep routine
 
-/** Run a PlayerState / Match action: whether it answered ok (a throw counts as a refusal). @param {() => unknown} fn */
-function tryDo(fn) {
-  try { const r = fn(); return !!(r && /** @type {{ ok?: unknown }} */ (r).ok); } catch { return false; }
+/** @type {WeakMap<Match, Set<string>>} the messages tryDo reported, by match (an AI repeats a failing action every prep) */
+const reportedThrows = new WeakMap();
+
+/**
+ * Run a PlayerState / Match action: whether it answered ok. A throw counts as a refusal and is reported to the match,
+ * each message once.
+ * @param {Match} m @param {() => unknown} fn
+ */
+function tryDo(m, fn) {
+  try {
+    const r = fn();
+    return !!(r && /** @type {{ ok?: unknown }} */ (r).ok);
+  } catch (e) {
+    const seen = reportedThrows.get(m) ?? new Set();
+    reportedThrows.set(m, seen);
+    const text = e instanceof Error ? e.message : String(e);
+    if (!seen.has(text)) { seen.add(text); m.reportError('bot', e); }
+    return false;
+  }
 }
 
 /** @param {Match} m @param {PlayerState} ps @param {{ id: string }} item */
@@ -1489,7 +1505,7 @@ function sellWeakestHand(m, ps, { keepPairs = true, below = Infinity, handOnly =
     if (v < worstV) { worstV = v; worst = p; }
   }
   if (!worst || worstV >= below) return false;
-  return tryDo(() => ps.sell(worst.uid));
+  return tryDo(m, () => ps.sell(worst.uid));
 }
 
 /**
@@ -1546,8 +1562,8 @@ function sellJunk(m, ps) {
   }
   // bench budget: at most BENCH_BUDGET spare units beyond the lineup (pairs first)
   const all = keep.concat(junk).sort((a, b) => b.v - a.v);
-  for (const { p } of all.slice(BENCH_BUDGET)) tryDo(() => ps.sell(p.uid));
-  for (const { p } of junk.slice(0, 4)) if (m.round >= 5 && ps.find(p.uid)) tryDo(() => ps.sell(p.uid));
+  for (const { p } of all.slice(BENCH_BUDGET)) tryDo(m, () => ps.sell(p.uid));
+  for (const { p } of junk.slice(0, 4)) if (m.round >= 5 && ps.find(p.uid)) tryDo(m, () => ps.sell(p.uid));
 }
 
 /**
@@ -1574,7 +1590,7 @@ function takeOffers(m, ps) {
     // room in the pick's zone: selling a bench operator frees nothing in 规程's 装备区
     const kind = offer.slots[best].kind;
     if (ps.freeZoneSlot(kind) < 0 && ps.zoneOf(kind) === 'hand') sellWeakestHand(m, ps, { keepPairs: false });
-    if (!tryDo(() => ps.pickReward(best))) {
+    if (!tryDo(m, () => ps.pickReward(best))) {
       // could not take it (sold out / no room): drop the offer
       ps.offers.shift();
       ps.dirty();
@@ -1700,7 +1716,7 @@ export function useBandSkill(m, ps, step) {
     if (st.cost > 0 && st.cost * 2 > ps.funds) return;
     let done = false;
     for (const t of bandSkillTargets(m, ps, key, st.stage)) {
-      if (tryDo(() => m.useBandSkill(ps, t))) { done = true; break; }
+      if (tryDo(m, () => m.useBandSkill(ps, t))) { done = true; break; }
     }
     // once in the shop step (a second refresh would roll away the cards the first one brought, before the buying; the
     // DEFAULT 指令 with no use limit are all shop ones); the board step uses the round's uses (溃心领域)
@@ -1778,7 +1794,7 @@ export function* botPrepEndSteps(m, ps, job = null) {
   // what the next prep's bench shed may judge by value: what is owned now (later gains wait for a placement step)
   rememberOwned(ps);
   m.autoPickPersonalChoice(ps, 'bot');
-  tryDo(() => ps.setReady(true));
+  tryDo(m, () => ps.setReady(true));
 }
 
 /**
@@ -1790,7 +1806,7 @@ export function* botPrepEndSteps(m, ps, job = null) {
 function freeHandSlot(m, ps) {
   if (ps.isBot && !ps.autoplay) {
     const art = ps.hand.find((p) => p && p.kind === 'item' && isBountyArt(m.gd, p.id));
-    if (art && tryDo(() => ps.destroy(art.uid))) return true;
+    if (art && tryDo(m, () => ps.destroy(art.uid))) return true;
   }
   return sellWeakestHand(m, ps);
 }
@@ -1809,7 +1825,7 @@ export function botPrep(m, ps) {
  */
 function maybeFreeze(m, ps) {
   if (ps.shop.frozen) return;
-  if (ps.shop.slots.some((s) => s && !s.sold && s.kind === 'chess' && ps.priceOf(s) > ps.funds && ps.completesChessMerge(s.id))) tryDo(() => ps.freeze());
+  if (ps.shop.slots.some((s) => s && !s.sold && s.kind === 'chess' && ps.priceOf(s) > ps.funds && ps.completesChessMerge(s.id))) tryDo(m, () => ps.freeze());
 }
 
 /**
@@ -1845,7 +1861,7 @@ export function levelUp(m, ps, { spare = false } = {}) {
     if (!want && ps.shop.level < nextTarget && price <= 2 && boardReady) want = true;
     if (!want && spare && ps.funds >= price + 1 + fundsReserve(m, ps) && ps.shop.level < nextTarget + 1 && boardReady) want = true;
     if (!want && ps.funds >= price + 14) want = true;
-    if (!want || !tryDo(() => ps.levelUp())) return;
+    if (!want || !tryDo(m, () => ps.levelUp())) return;
   }
 }
 
@@ -1961,11 +1977,11 @@ function* buyLoopSteps(m, ps, { fillOnly = false, maxRefreshes = 0 } = {}) {
       if (bestS < refreshValue(m, ps, ctx) * price / Math.max(1, refreshCost)) buy = false;
     }
     if (buy) {
-      if (!tryDo(() => ps.buy(best))) return;
+      if (!tryDo(m, () => ps.buy(best))) return;
       continue;
     }
     if (canRefresh) {
-      if (!tryDo(() => ps.refresh())) return;
+      if (!tryDo(m, () => ps.refresh())) return;
       refreshes++;
       continue;
     }
@@ -1997,8 +2013,8 @@ export function* arrangeSteps(m, ps, { final = false, defer = false } = {}) {
   for (const [, p] of [...ps.board]) {
     if (p.kind !== 'chess' || chosenSet.has(p.uid)) continue;
     const idx = freeSlot(ps.hand);
-    if (idx >= 0) tryDo(() => ps.move(p.uid, { area: 'hand', idx }));
-    else tryDo(() => ps.sell(p.uid));
+    if (idx >= 0) tryDo(m, () => ps.move(p.uid, { area: 'hand', idx }));
+    else tryDo(m, () => ps.sell(p.uid));
   }
   yield;
   /** @type {LayoutPlan[]} */
@@ -2024,7 +2040,7 @@ export function* arrangeSteps(m, ps, { final = false, defer = false } = {}) {
  * @param {Match} m @param {PlayerState} ps @param {Piece[]} chosen @param {LayoutPlan} target
  */
 function* applyPlanSteps(m, ps, chosen, target) {
-  liftTokens(ps);
+  liftTokens(m, ps);
   // move pieces onto their targets (board → board moves swap; hand → board may swap an occupant back to the hand)
   for (let pass = 0; pass < 3; pass++) {
     let moved = false;
@@ -2036,7 +2052,7 @@ function* applyPlanSteps(m, ps, chosen, target) {
       if (!loc || (loc.area === 'board' && loc.key === k && pieceDir(loc.piece) === dir)) continue;
       const [r, c] = parseKey(k);
       // onto its own tile: an in-place re-orientation (not a move)
-      if (tryDo(() => ps.move(p.uid, { area: 'board', row: r, col: c }, dir)) && loc.key !== k) moved = true;
+      if (tryDo(m, () => ps.move(p.uid, { area: 'board', row: r, col: c }, dir)) && loc.key !== k) moved = true;
     }
     if (!moved) break;
   }
@@ -2052,20 +2068,20 @@ function* applyPlanSteps(m, ps, chosen, target) {
       const k = again.get(p.uid);
       if (!k || ps.deployCount >= ps.deployCap) continue;
       const [r, c] = parseKey(k);
-      if (!tryDo(() => ps.move(p.uid, { area: 'board', row: r, col: c }, planDir(again, p.uid)))) refused.add(k);
+      if (!tryDo(m, () => ps.move(p.uid, { area: 'board', row: r, col: c }, planDir(again, p.uid)))) refused.add(k);
     }
     if (!refused.size) break;
   }
   yield* placeTokensSteps(m, ps);
 }
 
-/** Board summons back to their hand stacks (or a free hand slot). @param {PlayerState} ps */
-function liftTokens(ps) {
+/** Board summons back to their hand stacks (or a free hand slot). @param {Match} m @param {PlayerState} ps */
+function liftTokens(m, ps) {
   for (const p of [...ps.board.values()]) {
     if (p.kind !== 'token') continue;
     const stack = ps.hand.findIndex((x) => x && x.kind === 'token' && x.ownerUid === p.ownerUid && x.id === p.id);
     const idx = stack >= 0 ? stack : freeSlot(ps.hand);
-    if (idx >= 0) tryDo(() => ps.move(p.uid, { area: 'hand', idx }));
+    if (idx >= 0) tryDo(m, () => ps.move(p.uid, { area: 'hand', idx }));
   }
 }
 
@@ -2123,7 +2139,7 @@ function* placeTokensSteps(m, ps) {
       yield;
       if (FRONT_SUPPORT_TOKENS.has(p.id)) {
         const spot = supportSpot(m, ps, p);
-        if (!spot || !tryDo(() => ps.move(p.uid, { area: 'board', row: spot[0], col: spot[1] }, spot[2]))) break;
+        if (!spot || !tryDo(m, () => ps.move(p.uid, { area: 'board', row: spot[0], col: spot[1] }, spot[2]))) break;
         continue;
       }
       const refused = new Set();
@@ -2133,7 +2149,7 @@ function* placeTokensSteps(m, ps) {
         const k = plan.get(p.uid);
         if (!k) break;
         const [r, c] = parseKey(k);
-        if (tryDo(() => ps.move(p.uid, { area: 'board', row: r, col: c }, planDir(plan, p.uid)))) placed = true;
+        if (tryDo(m, () => ps.move(p.uid, { area: 'board', row: r, col: c }, planDir(plan, p.uid)))) placed = true;
         else refused.add(k);
       }
       if (!placed) break;
@@ -2293,17 +2309,17 @@ function useArt(m, ps, item, ctx) {
   if (keys.includes('trap_copy_front_char')) {
     if (freeSlot(ps.hand) < 0) return;
     const spot = copySpot(m, ps, ctx);
-    if (spot) tryDo(() => ps.useArt(item.uid, spot[0], spot[1], spot[2]));
+    if (spot) tryDo(m, () => ps.useArt(item.uid, spot[0], spot[1], spot[2]));
     return;
   }
   const tile = legalTiles(ps.deployMap(), 'all').find(([r, c]) => !ps.board.has(tileKey(r, c)));
   if (!tile) return;
   if (keys.includes('trap_create_self_choice')) {
     if (!lastPerfect(m, ps) || ps.lp < 10) return; // kept
-    if (tryDo(() => ps.useArt(item.uid, tile[0], tile[1]))) m.autoPickPersonalChoice(ps, 'bot');
+    if (tryDo(m, () => ps.useArt(item.uid, tile[0], tile[1]))) m.autoPickPersonalChoice(ps, 'bot');
     return;
   }
-  tryDo(() => ps.useArt(item.uid, tile[0], tile[1]));
+  tryDo(m, () => ps.useArt(item.uid, tile[0], tile[1]));
 }
 
 /** Equip or use the items of the hand and temp (itemTarget, useArt). @param {Match} m @param {PlayerState} ps */
@@ -2319,7 +2335,7 @@ function equipItems(m, ps) {
     if (rec && rec.itemType === 'MAGIC') { useArt(m, ps, item, ctx); continue; }
     const target = itemTarget(m, ps, item, ctx);
     if (!target) continue;
-    tryDo(() => ps.equip(item.uid, target.uid));
+    tryDo(m, () => ps.equip(item.uid, target.uid));
   }
 }
 
@@ -2338,7 +2354,7 @@ function makeHandRoom(m, ps, piece = null) {
   const gd = ps?.gd || m.gd;
   const junk = ps.isBot && !ps.autoplay ? /** @type {Piece[]} */ (ps.hand.filter((p) => p && p.kind === 'item' && !isMutationCell(gd, p.id)))
     .sort((a, b) => ((gd.item(a.id) || {}).price || 0) - ((gd.item(b.id) || {}).price || 0) || a.uid - b.uid)[0] : null;
-  if (junk && tryDo(() => ps.destroy(junk.uid)) && room()) return true;
+  if (junk && tryDo(m, () => ps.destroy(junk.uid)) && room()) return true;
   return sellWeakestHand(m, ps, { handOnly: true, keepPairs: false }) && room();
 }
 
@@ -2354,9 +2370,9 @@ function resolveQueuedItem(m, ps, p) {
   if (isMutationCell(gd, p.id) && ps.isBot && !ps.autoplay) {
     const junk = /** @type {Piece[]} */ (ps.temp.filter((x, i) => x && ps.isBagSlot(i) && x.kind === 'item' && !isMutationCell(gd, x.id)))
       .sort((a, b) => ((gd.item(a.id) || {}).price || 0) - ((gd.item(b.id) || {}).price || 0) || a.uid - b.uid)[0];
-    if (junk && tryDo(() => ps.destroy(junk.uid)) && inBag()) return;
+    if (junk && tryDo(m, () => ps.destroy(junk.uid)) && inBag()) return;
   }
-  if (!inBag()) tryDo(() => ps.destroy(p.uid));
+  if (!inBag()) tryDo(m, () => ps.destroy(p.uid));
 }
 
 /**
@@ -2372,26 +2388,26 @@ function resolveTemp(m, ps) {
     if (!ps.temp.includes(p)) continue;
     if (ps.bagMode && p.kind === 'item') { resolveQueuedItem(m, ps, p); continue; }
     const idx = freeSlot(ps.hand); // (a recompute pulls it in; a state set up without one)
-    if (idx >= 0 && tryDo(() => ps.move(p.uid, { area: 'hand', idx }))) continue;
+    if (idx >= 0 && tryDo(m, () => ps.move(p.uid, { area: 'hand', idx }))) continue;
     if (p.kind === 'chess') {
-      if (!sellWeakestHand(m, ps)) tryDo(() => ps.sell(p.uid));
+      if (!sellWeakestHand(m, ps)) tryDo(m, () => ps.sell(p.uid));
     } else if (p.kind === 'item') {
       // 突变细胞 comes back after every transformation (昆图斯's strategy item), and a human's item under AI 托管 is theirs:
       // make room in the hand (sell a bench operator) rather than lose it — only a hand of nothing but items still drops it
       if ((isMutationCell(m.gd, p.id) || ps.autoplay) && makeHandRoom(m, ps, p)) {
         if (!ps.temp.includes(p)) continue;
         const j = freeSlot(ps.hand);
-        if (j >= 0 && tryDo(() => ps.move(p.uid, { area: 'hand', idx: j }))) continue;
+        if (j >= 0 && tryDo(m, () => ps.move(p.uid, { area: 'hand', idx: j }))) continue;
       }
-      tryDo(() => ps.destroy(p.uid));
+      tryDo(m, () => ps.destroy(p.uid));
     }
   }
   // anything left (e.g. sells failed): final sweep — tokens cannot be sold, they are dropped with the temp slot (and
   // come back at the next round start, PlayerState.startRound)
   for (const p of ps.overflowPieces()) {
     if (!p || !ps.temp.includes(p)) continue;
-    if (p.kind === 'chess') tryDo(() => ps.sell(p.uid));
-    else if (p.kind === 'item') tryDo(() => ps.destroy(p.uid));
+    if (p.kind === 'chess') tryDo(m, () => ps.sell(p.uid));
+    else if (p.kind === 'item') tryDo(m, () => ps.destroy(p.uid));
   }
   if (!ps.tempEmpty) ps.resolveTemp();
 }

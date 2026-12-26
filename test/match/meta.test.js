@@ -21,6 +21,13 @@ test('registry: key validation, function sugar, last registration wins, helpers'
   assert.ok(reg.has('item:chess_item_1_03_e'), 'item keys drop the _a/_b suffix');
   reg.global('g', {});
   assert.equal(reg.globals().length, 1);
+  // the list is kept between dispatches: a later register / unregister still shows, in registration order
+  const g1 = { onBuy() {} };
+  reg.global('late', g1);
+  assert.deepEqual(reg.globals().map(([k]) => k), ['global:g', 'global:late']);
+  assert.equal(reg.globals()[1][1], g1);
+  reg.unregister('global:g');
+  assert.deepEqual(reg.globals().map(([k]) => k), ['global:late']);
   assert.equal(reg.get('band:none'), null);
   assert.ok(HOOKS.includes('onBattleStart') && HOOKS.includes('onChoicePick'));
   assert.equal(GARRISON_HOOK.SERVER_PREP_FIN, 'onPrepEnd');

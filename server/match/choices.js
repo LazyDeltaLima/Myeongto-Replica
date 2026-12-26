@@ -51,16 +51,8 @@
 //   bounty → the picker's bounty list (waves.js adds the enemies to the next `rounds` battles; kill payout to the
 //            killer via the Battle, perfect payout at settlement when the picker's own battle was perfect)
 //   supply / shop → the item goes to the picker's hand (overflow temp)
-//   tactic → by effect buff key (data/effects.json):
-//     global_special_choice_gain_equip {count,pool}     `count` items from the server pool
-//     global_special_choice_bond_addlayer {count,bond_list} layers +count to each bond (无需激活)
-//     global_special_choice_gain_coin {count}           funds
-//     global_special_choice_refresh_free {count}        free refreshes (stack)
-//     single_special_choice_gloden_equip_chess {count}  next `count` bought items become golden   (EffectRef)
-//     single_special_choice_gloden_char_chess {count}   next `count` bought operators become elite (EffectRef)
-//     single_special_choice_gain_bond_chess {count,bond} `count` random chess of the bond (≤ shop level)
-//     auto_chess_change_map {alias: 0|1}                device toggles on the picker's board (deploy legality) + battle
-//     anything else (env_gbuff…, enemy_attribute_mul…)  a battle EffectRef for the sim content (playerEffects)
+//   tactic → none: every card's handler is content (server/sim/content/choices.js, by buff key); a card without one is
+//            a match error
 //   cards with `team: true` apply to the picker AND every alive teammate ("若存在其他队友则他们也获得").
 
 import { weightedPick } from './waves.js';
@@ -514,7 +506,10 @@ export function applyCard(m, ps, card) {
   }
 }
 
-/** @param {Match} m @param {PlayerState} ps @param {ChoiceCard} card */
+/**
+ * A picked card without a registry handler: a bounty or an item by its record; any other kind is an error.
+ * @param {Match} m @param {PlayerState} ps @param {ChoiceCard} card
+ */
 function applyDefault(m, ps, card) {
   const gd = m.gd;
   if (card.kind === 'bounty') {
@@ -526,86 +521,6 @@ function applyDefault(m, ps, card) {
     ps.acquireItem(String(card.id), { source: 'choice' });
     return;
   }
-  if (card.kind !== 'tactic') return;
-  const eff = gd.effect(card.id);
-  const buffs = eff && Array.isArray(eff.buffs) ? eff.buffs : [];
-  let handled = false;
-  let battle = false;
-  for (const b of buffs) {
-    const bb = b.bb || {};
-    const bs = b.bbStr || {};
-    const count = Number.isInteger(bb.count) ? bb.count : 1;
-    switch (b.key) {
-      case 'global_special_choice_gain_equip': {
-        for (let i = 0; i < count; i++) {
-          const id = m.rollItemId({ pool: bs.pool });
-          if (id) ps.acquireItem(id, { source: 'choice' });
-        }
-        handled = true;
-        break;
-      }
-      case 'global_special_choice_bond_addlayer': {
-        const bonds = String(bs.bond_list || '').split(',').map((s) => s.trim()).filter(Boolean);
-        for (const bid of bonds) ps.addLayers(bid, count, { requireActive: false, reason: 'choice' });
-        handled = true;
-        break;
-      }
-      case 'global_special_choice_gain_coin':
-        ps.addFunds(count, { reason: 'choice' });
-        handled = true;
-        break;
-      case 'global_special_choice_refresh_free':
-        ps.shop.freeRefreshes += count;
-        ps.dirty();
-        handled = true;
-        break;
-      case 'single_special_choice_gloden_equip_chess':
-        addRef(ps, card, eff, 'effect:builtin_next_buy_golden_item', { counter: count, battle: false });
-        handled = true;
-        break;
-      case 'single_special_choice_gloden_char_chess':
-        addRef(ps, card, eff, 'effect:builtin_next_buy_elite', { counter: count, battle: false });
-        handled = true;
-        break;
-      case 'single_special_choice_gain_bond_chess': {
-        // the player's 自选 stock joins the draw, its bonds read through the player's view (player/diy.js diyStockEntries)
-        const pgd = ps.gd || gd;
-        const hasBond = (/** @type {string} */ cid) => { const c = pgd.chess(cid); return !!(c && Array.isArray(c.bonds) && c.bonds.includes(bs.bond)); };
-        for (let i = 0; i < count; i++) {
-          const extra = typeof ps.diyStockEntries === 'function' ? ps.diyStockEntries() : null;
-          const id = m.pool.roll(m.rngMeta, { maxTier: Math.max(1, ps.shop.level), filter: hasBond, extra })
-            || m.pool.roll(m.rngMeta, { maxTier: 6, filter: hasBond, extra });
-          if (id) ps.acquireChess(id, { source: 'choice' });
-        }
-        handled = true;
-        break;
-      }
-      case 'auto_chess_change_map': {
-        for (const [alias, v] of Object.entries(bb)) if (alias.includes('#')) ps.deviceOverrides[alias] = Number(v) !== 0;
-        ps.invalidateDeployMap();
-        battle = true;
-        break;
-      }
-      case 'global_special_choice_all_activated':
-        break;
-      default:
-        battle = true;
-    }
-  }
-  if (battle || !handled) addRef(ps, card, eff, `choice:${card.id}`, { battle: true });
-}
-
-/**
- * @param {PlayerState} ps @param {ChoiceCard} card @param {Record<string, unknown> | null} eff the card's effect record
- * @param {string} key @param {{ counter?: number | null, battle?: boolean }} [opts]
- */
-function addRef(ps, card, eff, key, { counter = null, battle = true } = {}) {
-  const c = /** @type {{ id: string, name?: string, desc?: string, team?: unknown, tacticKind?: string | null }} */ (card);
-  const e = /** @type {{ decoIconId?: string, params?: Record<string, unknown> } | null} */ (eff);
-  const id = `${c.id}#${ps.m.nextUid()}`;
-  ps.effects.push({
-    id, key, name: c.name, desc: c.desc, iconKind: c.team ? 'team' : 'choice', iconId: e && e.decoIconId ? e.decoIconId : c.id,
-    counter, battle, params: e && e.params && typeof e.params === 'object' ? { ...e.params } : {}, data: { effectId: c.id, tacticKind: c.tacticKind ?? null },
-  });
-  ps.dirty();
+  // a 战术决策 card is all handler (server/sim/content/choices.js registers one per card of the season's data)
+  m.reportError(`choice ${card.id}`, new Error(`a ${card.kind} card without a choice:<id> handler`));
 }

@@ -261,6 +261,17 @@ test('layout planner: legal distinct tiles; blockers on the enemy road, ranged u
   m.dispose();
 });
 
+test('a throw inside an AI action counts as a refusal and is reported to the match, each message once', () => {
+  const h = soloBot({ seed: 4 }).start();
+  const m = h.m;
+  let threw = 0;
+  m.order[0].buy = () => { threw++; throw new Error('broken buy'); };
+  h.run(() => m.phase === PHASE.PREP && m.round === 4);
+  assert.ok(threw > 1, `the AI tried to buy ${threw} times`);
+  assert.deepEqual(m.errors.map((e) => [e.label, e.message]), [['bot', 'broken buy']]);
+  m.dispose();
+});
+
 test('rehearsal: candidate layouts are simulated without side effects; the chosen plan is one of them', () => {
   const h = soloBot({ seed: 4, botRehearsal: 3 }).start();
   const m = h.m;

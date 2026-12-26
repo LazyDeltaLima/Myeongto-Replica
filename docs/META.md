@@ -26,7 +26,7 @@ server/match/
                    reading order (boardOrder), a merge's elite tile in deployment order (mergeTile)
   bondsMeta.js     bond counting modes, tiers, 调和 / 独行 / 助力 / 绝技, layers
   effectsMeta.js   MetaRegistry + EffectDispatcher + the handler ctx (this document, §2)
-  builtinMeta.js   engine built-ins (consume-on-equip items, Arts, EffectRefs used by 机变 defaults)
+  builtinMeta.js   engine built-ins (consume-on-equip items, Arts, EffectRefs used by 机变 cards)
   choices.js       机变 draft cards + family defaults
   waves.js         stage / factions / bosses per match, per-round spawns, bounties, 联防 wave, preview
   unite.js         联防 planning and LP attribution
@@ -119,7 +119,7 @@ untimed. The UI picks a card with two taps (select → 确认选择, DESIGN §18
 (`global_special_choice_bond_addlayer`) card is offered only while one of its bonds is live (`Match.bondLive`: not in
 the mode's static `inactiveBondIds` — 标准 has no 拉特兰 / 阿戈尔 / 卡西米尔 / 奥术 … — and with chess in the pool), so
 玛恩纳的盟誓 / 莫斯提马的盟誓 / 卡西米尔驰援 never show up in 标准. Card generation and the
-family defaults are documented in `choices.js` (bounty / supply / shop / tactic). 机密商店 cards are **free** (official
+family defaults are documented in `choices.js` (bounty / supply / shop; a tactic card is its content handler's, §2.6). 机密商店 cards are **free** (official
 text "无需消耗资金") and follow the 4 official 机密商店 (choices.json `shopDraft`, build-data `SHOP_DRAFT`; the user:
 "机密商店按官方改成可以重复吧"): six slots drawn with replacement — VI, VI, V, 盟约之币 and twice V / IV / III / 盟约之币,
 an item within its tier weighted by the official cards it showed on — so the same item can be offered twice (official:
@@ -574,9 +574,10 @@ EffectRefs: `effect:builtin_round_coin`, `effect:builtin_gift`, `effect:builtin_
 
 ### 2.6 机变 card application
 `choice:<effectId>` handler (content) → else the family default (choices.js): bounty → `ctx.addBounty`; supply/shop →
-item to the hand; tactic by buff key (`global_special_choice_gain_equip`, `_bond_addlayer`, `_gain_coin`, `_refresh_free`,
+item to the hand; a tactic card has no default (without a handler the match reports an error). The content's tactic handler
+works by buff key (`global_special_choice_gain_equip`, `_bond_addlayer`, `_gain_coin`, `_refresh_free`,
 `single_special_choice_gloden_equip_chess`, `_gloden_char_chess`, `_gain_bond_chess`, `auto_chess_change_map`); every
-other buff becomes a battle EffectRef (`key: 'choice:<effectId>'`, `params` = effect params) for the sim content.
+other buff becomes a battle EffectRef (`key: 'choice:<effectId>'`) for the sim content.
 Team cards (`team: true`) apply to every alive teammate as well.
 
 ```js

@@ -7,7 +7,9 @@ import assert from 'node:assert/strict';
 import { makeMatch, give, giveItem, chessOfTier, legalTileFor, checkInvariants as matchInvariants, DATA } from '../match/harness.js';
 import { FakeBattle } from '../match/fakeBattle.js';
 import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
-import { createRegistry } from '../../server/match/effectsMeta.js';
+import { createRegistry, registryFor } from '../../server/match/effectsMeta.js';
+import { getData } from '../../server/data.js';
+import { SEASONS } from '../../shared/seasons.js';
 import { applyCard, generateDraft, tacticCard } from '../../server/match/choices.js';
 import { withBounties } from '../../server/match/waves.js';
 import { Battle } from '../../server/sim/Battle.js';
@@ -127,6 +129,21 @@ test('coverage: every 悬赏 / 战术决策 effect and every 道具补给 / 机�
     for (const b of e.buffs) assert.ok(known.has(b.key), `${id}: unknown buff key ${b.key}`);
     if (hasBattlePart(e)) assert.ok(battlePlanOf(refOf(id)) || Object.keys(mapAliases(e)).length, `${id}: battle part not implemented`);
   }
+});
+
+test('every season: each 悬赏 / 战术决策 card has a handler; a 战术决策 card without one is a match error, not a silent no-op', () => {
+  for (const season of Object.keys(SEASONS)) {
+    const data = getData({ season });
+    const reg = registryFor(data);
+    const { bounty, tactic } = data.choices.cards;
+    assert.ok(bounty.length > 0 && tactic.length > 0, season);
+    for (const c of [...bounty, ...tactic]) assert.equal(typeof reg.get(`choice:${c.effectId}`)?.onChoicePick, 'function', `${season} choice:${c.effectId}`);
+  }
+  const { m } = makeMatch({ mode: 'solo', seed: 1, registry: createRegistry({ content: false, log: QUIET }), fake: true });
+  const card = { ...tacticCard(DATA.choices.cards.tactic[0]), idx: 0, family: 'tactic' };
+  applyCard(m, m.order[0], card);
+  assert.deepEqual(m.errors.map((e) => e.label), [`choice ${card.id}`]);
+  m.dispose();
 });
 
 test('悬赏 data: the bounty read from each effect blackboard matches its card (count, coin, payout, rounds, enemy)', () => {

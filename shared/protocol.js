@@ -775,6 +775,9 @@ export const S2C = [
   'm.trait',
   // m.unitStats { seq, round, units: [unitStatsEntry] } — the answer to g.unitStats (the requester only)
   'm.unitStats',
+  // m.roundDmg { round, units: [[uid, dmg, heal, phys, arts, true, elemental], …] } — the round damage panel's settled numbers (server/match/match/
+  // settle.js _sendRoundDamage), to the player whose pieces they are; sent again on a resync
+  'm.roundDmg',
   // client-side combat (DESIGN §14): b.start { battleId, fieldId, kind, spec, authoritative, startAt, serverNow, elapsed,
   // speed, watch? } · b.pool { hp, max, teamLp, acked: { [fieldId]: cumulative boss damage counted },
   // gt: { [fieldId]: game s its authority has simulated (client-run fields only) } } ·

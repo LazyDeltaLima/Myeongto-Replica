@@ -13,8 +13,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 import { startServer, parseRange, acceptsGzip, parseTrustProxy } from '../server/index.js';
 import { contentTag } from '../server/http/static.js';
-import { loadData, lookup, getChess, getBond, getBand, getMode, getConfig, INDEXED_FILES } from '../server/data.js';
-import * as dataModule from '../server/data.js';
+import { loadData, lookup, getMode, getConfig } from '../server/data.js';
 import { createSessionStack } from '../server/http/websocket.js';
 import { CODE_ALPHABET, BOT_NAMES, LOBBY_DEFAULTS } from '../server/lobby.js';
 import { QUEUE_DEFAULTS } from '../server/matchmaking.js';
@@ -2261,38 +2260,37 @@ describe('platform units', () => {
     }
   });
 
-  test('data index getters: own-property lookups only, null for unknown ids / missing files', () => {
+  test('data record getters: own-property lookups only, null for unknown ids / missing files', () => {
     const data = loadData('/nonexistent-dir', { log: { warn() {}, error() {} } });
-    assert.equal(getChess('chess_char_1_01_a', data), null, 'missing file');
+    assert.equal(lookup('chess', 'chess_char_1_01_a', data), null, 'missing file');
     const fake = Object.freeze({
       chess: { x_a: { chessId: 'x_a' }, n: 5 },
       bonds: [{ bondId: 'arr' }],
       config: { modes: { mode_multi_hard: { lastRound: 14 } } },
     });
-    assert.deepEqual(getChess('x_a', fake), { chessId: 'x_a' });
-    assert.equal(getChess('n', fake), null, 'non-object record');
+    assert.deepEqual(lookup('chess', 'x_a', fake), { chessId: 'x_a' });
+    assert.equal(lookup('chess', 'n', fake), null, 'non-object record');
     for (const bad of ['constructor', '__proto__', 'toString', 'hasOwnProperty', '', null, undefined, 5, {}]) {
-      assert.equal(getChess(bad, fake), null, String(bad));
+      assert.equal(lookup('chess', bad, fake), null, String(bad));
       assert.equal(getMode(bad, fake), null, String(bad));
     }
-    assert.equal(getBond('0', fake), null, 'arrays are not id maps');
+    assert.equal(lookup('bonds', '0', fake), null, 'arrays are not id maps');
     assert.equal(lookup('constructor', 'x', fake), null);
     assert.equal(lookup('chess', 'x_a', null), null);
     assert.equal(getMode('mode_multi_hard', fake).lastRound, 14);
     assert.equal(getConfig({ config: [] }), null);
-    for (const fn of Object.values(INDEXED_FILES)) assert.equal(typeof dataModule[fn], 'function', fn);
 
     // real generated data (when present): every record of every id-keyed file resolves to itself
     const real = loadData(path.join(ROOT, 'data'), { log: { warn() {}, error() {} } });
     let checked = 0;
-    for (const [file, fn] of Object.entries(INDEXED_FILES)) {
+    for (const file of ['chess', 'bonds', 'garrisons', 'items', 'bands', 'effects', 'enemies', 'waves', 'stages', 'bosses', 'tokens']) {
       if (!real[file]) continue;
       for (const [id, rec] of Object.entries(real[file])) {
-        assert.equal(dataModule[fn](id, real), rec, `${file}/${id}`);
+        assert.equal(lookup(file, id, real), rec, `${file}/${id}`);
         checked++;
       }
     }
-    if (real.bands) assert.equal(getBand('band_bldsk', real)?.name, '华法琳');
+    if (real.bands) assert.equal(lookup('bands', 'band_bldsk', real)?.name, '华法琳');
     if (real.config) assert.equal(getMode('mode_single_funny', real)?.lastRound, 9);
     assert.ok(checked === 0 || checked > 500, `checked ${checked}`);
   });

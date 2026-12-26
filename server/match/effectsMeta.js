@@ -119,6 +119,8 @@ export class MetaRegistry {
   constructor() {
     /** @type {Map<string, MetaHandlers>} */
     this._h = new Map();
+    /** @type {ReadonlyArray<[string, MetaHandlers]> | null} globals(), until the next register / unregister */
+    this._globals = null;
     /** @type {string[]} registration problems that do not throw (unknown hook names — usually a typo) */
     this.warnings = [];
   }
@@ -138,11 +140,12 @@ export class MetaRegistry {
       }
     }
     this._h.set(key, h);
+    this._globals = null;
     return this;
   }
 
   /** @param {string} key */
-  unregister(key) { return this._h.delete(key); }
+  unregister(key) { this._globals = null; return this._h.delete(key); }
   /** @param {string} key */
   get(key) { return this._h.get(key) ?? null; }
   /** @param {string} key */
@@ -167,11 +170,14 @@ export class MetaRegistry {
   /** @param {string} name @param {MetaHandlers | MetaHook} h */
   global(name, h) { return this.register(`global:${name}`, h); }
 
+  /**
+   * The global:<name> handlers in registration order. The list is kept: every dispatch reads it (a price query per shop
+   * slot is one), and only a handful of the registry's hundreds of keys are global.
+   * @returns {ReadonlyArray<[string, MetaHandlers]>}
+   */
   globals() {
-    /** @type {Array<[string, MetaHandlers]>} */
-    const out = [];
-    for (const [k, h] of this._h) if (k.startsWith('global:')) out.push([k, h]);
-    return out;
+    this._globals ??= Object.freeze([...this._h].filter(([k]) => k.startsWith('global:')));
+    return this._globals;
   }
 }
 
