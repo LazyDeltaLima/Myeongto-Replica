@@ -1120,6 +1120,47 @@ test('叙拉古 6: 隐匿 for the same time; attacks while hidden / ≤ 10 s aft
   checkInvariants(h.b);
 });
 
+// both graphs run at ON_OUTPUT_DAMAGE, before the target's shields and HP take the hit (docs/rules/sim.md 「act2 맹약·장비 템플릿 대조」)
+for (const [name, bond, tag] of [['叙拉古 6', 'siracusaShip', 'bond:siracusa'], ['卡西米尔 6', 'kazimierzShip', 'bond:kazimierz']]) {
+  test(`${name}: the added true damage lands before the hit that carries it — the shield first, a killing hit too, nothing of a cancelled one`, () => {
+    const list = [];
+    for (let i = 0; i < 6; i++) list.push([`o${i}_a`, [bond]]);
+    const h = makeBattle({
+      defs: defsOf(list), units: lineup(list.map((x) => x[0])), enemies: [{ key: 'e_dummy', count: 2, interval: 0, pos: [12, 9] }],
+      bonds: { [bond]: bondOn(6, 0, null, [3, 6]) }, autoFinish: false, timeLimit: 60, hooks: ['damaged', 'statusApplied'], captureNoisy: true,
+    });
+    h.step(1);
+    h.b.rng = Object.assign(() => 0, h.b.rng, { chance: () => true });   // every 叙拉古 roll procs
+    const a = h.unit('o0_a'), [e, e2] = h.enemies(), sira = bond === 'siracusaShip';
+    const order = [];
+    h.b.on('takeDamage', (c) => { if (c.credit === a) order.push([c.dmg.tags.includes(tag), c.target.hp, e.findBuff('probe:shield')?.shield ?? 0]); });
+    const added = sira ? 5000 : 0.3 * a.s.atk;
+    const hit = (t, amount) => { order.length = 0; h.b.dealDamage(a, t, { amount, type: 'true', canDodge: false }); };
+    h.b.addBuff(e, { key: 'probe:shield', shield: added + 40 });
+    const hp = e.hp;
+    hit(e, 100);
+    assert.deepEqual(order.map((o) => o[0]), [true, false]);
+    assert.equal(order[0][1], hp);
+    close(order[1][2], 40);
+    close(hp - e.hp, 60);
+    // the target cancels both; 叙拉古's graph stops at its cancelled damage: no fear, no effect, no sound
+    h.b.addBuff(e, { key: 'probe:inv', flags: { invulnerable: true } });
+    const seen = () => h.eventsOf('tplfx').length + h.eventsOf('fx').filter((x) => x[1] === 'bondProc').length;
+    const n = seen();
+    hit(e, 100);
+    assert.deepEqual(order, []);
+    assert.equal(seen(), n);
+    // a hit that kills its target carries it, on the target still alive
+    const lived = e2.hp;
+    hit(e2, lived);
+    assert.deepEqual(order.map((o) => o.slice(0, 2)), [[true, lived], [false, lived - added]]);
+    assert.ok(!e2.alive);
+    if (sira) assert.ok(h.hooksOf('statusApplied').some((c) => c.status === 'fear' && c.target === e2));
+    assert.deepEqual(h.b.errors, []);
+    checkInvariants(h.b);
+  });
+}
+
 test('叙拉古 6: the PRD count is one for the battle — both players of a pair field roll it (client DicePRD global blackboard)', () => {
   const list = [];
   for (let i = 0; i < 12; i++) list.push([`r${i}_a`, ['siracusaShip']]);
@@ -1203,7 +1244,7 @@ test('卡西米尔 6: blocking members pulse 120 % ATK true damage + 0.1 s stun 
   assert.ok(h.runUntil(() => z0.blocking.length > 0, 30), 'blocked');
   const t0 = h.b.time;
   h.run(4.1);
-  const pulses = tagged(h, 'bond:kazimierz').filter((c) => c.source === z0 && c.dmg.isSplash && c.t >= t0 - 0.1);
+  const pulses = tagged(h, 'bond:kazimierz').filter((c) => c.source === z0 && !c.dmg.tags.includes('addition') && c.t >= t0 - 0.1);
   // client kazimierz[ex][damage]: created as the block starts, ticks at once (waitFirstTriggerInterval false), then every 2 s
   assert.equal(pulses.length, 3, `pulses at the block's start, +2 s, +4 s (${pulses.map((c) => (c.t - t0).toFixed(2))})`);
   assert.ok(Math.abs(pulses[0].t - t0) < 0.05, 'the first pulse as the block starts');
@@ -1213,7 +1254,7 @@ test('卡西米尔 6: blocking members pulse 120 % ATK true damage + 0.1 s stun 
   // (묶음 S12) the pulse's [ex_damage_effect] common_071_bond_kazimierz_hit_01_new on each enemy it hits
   const hitFx = h.eventsOf('tplfx').filter((x) => x[2] === 'common_071_bond_kazimierz_hit_01_new' && x[3] === z0.id);
   assert.ok(hitFx.length >= pulses.length, `one per enemy hit (${hitFx.length})`);
-  const onHitExtra = tagged(h, 'bond:kazimierz').filter((c) => c.credit === z0 && !c.dmg.isSplash && c.t >= t0);
+  const onHitExtra = tagged(h, 'bond:kazimierz').filter((c) => c.credit === z0 && c.dmg.tags.includes('addition') && c.t >= t0);
   assert.equal(onHitExtra.length, 0, 'no on-hit true damage while blocking');
   // z1 does not block: its attacks add 30 % ATK true damage
   const e = h.enemies()[0];

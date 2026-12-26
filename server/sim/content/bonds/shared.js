@@ -2,12 +2,13 @@
 // the per-battle hook plumbing of the battle side.
 //
 // Two plumbing families, kept apart because each one's hook registration order is part of the battle's determinism:
-//   onLayers / onUnitHit / onUnitDamaged   one hook per event for every bond that uses them (store 'bonds:core'):
+//   onLayers / onUnitHit / onUnitOutput    one hook per event for every bond that uses them (store 'bonds:core'):
 //                                          the default season's 8 core bonds
 //   onOwnLayers / onDealt                  卫戍协议：规程's own templates: a layerGain hook per call, one damaged hook
 //                                          (store 'bonds:act3:dealt')
 
 import * as S from '../support/index.js';
+import { ORIGIN_ATK_PRIORITY } from '../items/shared.js';
 /** @import { Battle } from '../../Battle.js' */
 /** @import { Unit } from '../../units.js' */
 /** @import { HitEv, DamagedEv, LayerGainEv } from '../support/index.js' */
@@ -128,7 +129,7 @@ export const isDot = (/** @type {Record<string, any> | null | undefined} */ dmg)
 export const isElement = (/** @type {{ type?: string, dmg?: Record<string, any> | null }} */ c) => c.type === 'element' || c.dmg?.type === 'element' || c.dmg?.type === 'elemental';
 
 // =====================================================================================================================
-// the core bonds' plumbing: layer refreshers, one hit / damaged dispatch per battle
+// the core bonds' plumbing: layer refreshers, one hit / output dispatch per battle
 
 /** @param {Battle} battle */
 function core(battle) {
@@ -136,7 +137,7 @@ function core(battle) {
     refreshers: new Map(), // `${pid}|${bondId}` → [fn]
     pending: new Set(),
     hitFns: new Map(),     // source unit → [fn(ctx)]
-    dmgFns: new Map(),     // source unit → [fn(ctx)]
+    outFns: new Map(),     // source unit → [fn(ctx)]
     hooked: new Set(),
   }));
 }
@@ -175,17 +176,21 @@ export function onUnitHit(battle, unit, fn) {
   });
 }
 
-/** @param {Battle} battle @param {Unit} unit @param {(c: DamagedEv) => void} fn */
-export function onUnitDamaged(battle, unit, fn) {
+/**
+ * The unit's ON_OUTPUT_DAMAGE: `fn` runs once its damage is calculated and before the target may cancel it, its shields or
+ * its HP take it — so on a hit that kills, is dodged or meets a 无敌 / 沉睡 target too (`calc`; items/shared.js onDamageEnemies).
+ * @param {Battle} battle @param {Unit} unit @param {(c: HitEv) => void} fn
+ */
+export function onUnitOutput(battle, unit, fn) {
   const st = core(battle);
-  if (!st.dmgFns.has(unit)) st.dmgFns.set(unit, []);
-  st.dmgFns.get(unit).push(fn);
-  if (st.hooked.has('damaged')) return;
-  st.hooked.add('damaged');
-  battle.on('damaged', (/** @type {DamagedEv} */ c) => {
-    const list = c.source ? st.dmgFns.get(c.source) : undefined;
+  if (!st.outFns.has(unit)) st.outFns.set(unit, []);
+  st.outFns.get(unit).push(fn);
+  if (st.hooked.has('output')) return;
+  st.hooked.add('output');
+  battle.on('hit', (/** @type {HitEv} */ c) => {
+    const list = c.source ? st.outFns.get(c.source) : undefined;
     if (list) for (let i = 0; i < list.length; i++) list[i](c);
-  });
+  }, { priority: ORIGIN_ATK_PRIORITY, calc: true });
 }
 
 // =====================================================================================================================

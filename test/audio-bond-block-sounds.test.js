@@ -128,7 +128,7 @@ describe('卡西米尔 [ex] pulse', () => {
     const z0 = h.unit('z0');
     assert.ok(h.runUntil(() => z0.blocking.length > 0, 30), 'blocked');
     h.run(4.1);
-    const hits = h.hooksOf('damaged').filter((c) => c.dmg?.tags?.includes('bond:kazimierz') && c.dmg.isSplash).length;
+    const hits = h.hooksOf('damaged').filter((c) => c.dmg?.tags?.includes('bond:kazimierz') && !c.dmg.tags.includes('addition')).length;
     assert.ok(hits >= 3, `pulses at the block's start, +2 s, +4 s (${hits})`);
     const a = manager();
     a.setFieldUnits([...h.b.allyUnits, ...h.b.enemies].map((u) => ({ id: u.id, kind: u.side === 'enemy' ? 'enemy' : 'op', side: u.side, spine: 'x', defId: 'x' })));

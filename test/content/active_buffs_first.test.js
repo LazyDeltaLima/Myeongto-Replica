@@ -153,7 +153,7 @@ test('卡西米尔 6: the pulse\'s stun (AOEDamage `_buffs`) is on before its tr
     units: [{ uid: 1, chessId: piece.chessId, row: 10, col: 5 }], bonds: { kazimierzShip: { count: 6, active: true, tier: 2, layers: 0 } } });
   h.step();
   const u = h.unit(1), e = h.spawn('dummy', { pos: [10, 5] });
-  const met = metAt(h, u, 'stun', (d) => d.tags.includes('bond:kazimierz') && d.isSplash);
+  const met = metAt(h, u, 'stun', (d) => d.tags.includes('bond:kazimierz') && !d.tags.includes('addition'));
   assert.ok(until(h, () => met.has(e)), 'it pulsed');
   assert.equal(met.get(e), true, WHY);
   checkInvariants(h.b);

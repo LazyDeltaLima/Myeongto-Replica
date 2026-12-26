@@ -38,7 +38,8 @@ test('叙拉古 6: which damage rolls — attacks, skill hits, drone attacks yes
     ['持续 (periodic)', { type: 'true', canDodge: false, tags: ['dot', 'periodic'] }, 0],
     ['附加 (拉普兰德 module, 忍冬 追凶)', { type: 'arts', tags: ['module', 'addition'] }, 0],
     ['an item proc', { type: 'true', canDodge: false, tags: ['item', 'item:pegasus'] }, 0],
-    ['another bond\'s rider', { type: 'true', canDodge: false, tags: ['bond:kazimierz'] }, 0],
+    ['another bond\'s rider', { type: 'true', canDodge: false, tags: ['bond:kazimierz', 'addition'] }, 0],
+    ['卡西米尔 6\'s pulse (`_attackType` NORMAL)', { type: 'true', canDodge: false, tags: ['bond:kazimierz'] }, 1],
     ['element damage', { type: 'element', element: 'burn' }, 0],
     ['无来源 damage', { type: 'arts', canDodge: false, sourceless: true }, 0],
   ];

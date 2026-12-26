@@ -331,8 +331,8 @@ export function isHpLoss(dmg) {
  * sword rain, 阿罗玛 S1 / S2, 忍冬 S1 / S2, 伺夜 S3 — and so do 荒芜拉普兰德's S3 drone attacks (PRTS 备注 "不属于普通攻击/
  * 技能直接伤害": neither an attack nor skill damage, still 普通伤害). Not: 溅射 (`isSplash`); 持续伤害 (tags dot / periodic:
  * 荒芜拉普兰德's S3 pulse, PRTS 备注 "持续法术伤害"; 缄默德克萨斯 S1, "伤害分类为法术持续伤害"); 附加伤害 (tag `addition`:
- * 拉普兰德's module, 忍冬's 追凶 — PRTS "法术附加伤害"; item procs and the bonds' riders, own proc included [ASSUMED: 附加,
- * PRTS gives no class]); element damage; 无来源 damage (坚守's thorns); 流失.
+ * 拉普兰德's module, 忍冬's 追凶 — PRTS "法术附加伤害"; the bonds' riders, 叙拉古's own proc included: `_attackType` ADDITION in their
+ * graphs, where 卡西米尔 6's pulse is NORMAL) and item procs (tag `item`); element damage; 无来源 damage (坚守's thorns); 流失.
  * @param {DamageIn | null | undefined} dmg
  */
 export function isNormalDamage(dmg) {
@@ -340,13 +340,13 @@ export function isNormalDamage(dmg) {
 }
 
 /**
- * Is this DamageInfo what a buff's graph deals beside its source's attacks and skills — 持续伤害, 附加伤害, an item's or a
- * bond's, a 流失: not the attack type NORMAL (isNormalDamage)? It says nothing of the source's ON_CALCULATE_DAMAGE, which
+ * Is this DamageInfo what a buff's graph deals beside its source's attacks and skills — 持续伤害, 附加伤害, an item's,
+ * a 流失: not the attack type NORMAL (isNormalDamage)? It says nothing of the source's ON_CALCULATE_DAMAGE, which
  * goes by the node that deals the damage (makeDamageInfo `noCalc`).
  * @param {DamageIn} dmg
  */
 export function isBuffDamage({ tags }) {
-  return Array.isArray(tags) && tags.some((t) => t === 'dot' || t === 'periodic' || t === 'addition' || t === 'item' || t === 'hpLoss' || (typeof t === 'string' && t.startsWith('bond:')));
+  return Array.isArray(tags) && tags.some((t) => t === 'dot' || t === 'periodic' || t === 'addition' || t === 'item' || t === 'hpLoss');
 }
 
 /**

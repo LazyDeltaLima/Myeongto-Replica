@@ -5,7 +5,8 @@
 //                                      +atk_when_born, total ≤ base_max_atk_when_born + max_atk_when_born_per_stack·L;
 //                                      6: blocking members pulse damage_atk_scale×ATK true damage + stun around them as
 //                                      they start blocking, then every damage_interval s while they block; non-blocking
-//                                      members' 普通伤害 (isNormalDamage: skill hits too) adds pure_atk_scale×ATK true damage
+//                                      members' 普通伤害 (isNormalDamage: skill hits too) adds pure_atk_scale×ATK true damage,
+//                                      before the hit itself lands
 //   act3autochess_bond_eff_kazimierz   (卫戍协议：规程, bondeffect_kazimierz_2) the same deploy count and ATK; 6: for
 //                                      ex_damage_duration s after its deployment or a skill's cast, each damage a member
 //                                      deals but an 附加 one adds ATK × ex_atk_scale 真实 (附加); a ground member knocked
@@ -14,7 +15,7 @@
 
 import * as S from '../../support/index.js';
 import { isNormalDamage, isHpLoss } from '../../../damage.js';
-import { num, reached, onLayers, onOwnLayers, onUnitDamaged, onDealt, isEnemyTarget, isFoe, isAddition, isElement } from '../shared.js';
+import { num, reached, onLayers, onOwnLayers, onUnitOutput, onDealt, isEnemyTarget, isFoe, isAddition, isElement } from '../shared.js';
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BondInstaller, BondTemplate } from '../shared.js' */
@@ -66,7 +67,8 @@ function installKazimierz(battle, pid, bb, members) {
         for (const e of hits) {
           if (!e.alive) continue;
           if (stun > 0) battle.applyStatus(e, 'stun', { duration: stun, source: m });   // the AOEDamage `_buffs`: before its damage
-          battle.dealDamage(m, e, { amount, type: 'true', canDodge: false, isSplash: true, tags: ['bond:kazimierz'] });
+          // (the AOEDamage's `_attackType` is NORMAL, not SPLASH: 普通伤害 of the member's)
+          battle.dealDamage(m, e, { amount, type: 'true', canDodge: false, tags: ['bond:kazimierz'] });
           // the AOEDamage `_buffs` [ex_damage_effect] (0.5 s, overrideEffectKey common_071_bond_kazimierz_hit_01_new) on each enemy
           if (e.alive) S.tplFx(battle, e, 'common_071_bond_kazimierz_hit_01_new', m);
         }
@@ -76,23 +78,19 @@ function installKazimierz(battle, pid, bb, members) {
   }
   const pure = num(bb.pure_atk_scale, 0);
   if (!(pure > 0)) return;
-  const onDmg = (/** @type {DamagedEv} */ ctx) => {
-    const u = /** @type {Unit} */ (ctx.source), t = ctx.target, dmg = ctx.dmg;
+  const onOutput = (/** @type {HitEv} */ ctx) => {
+    const u = /** @type {Unit} */ (ctx.source), t = ctx.target;
     // kazimierz[ex] ON_OUTPUT_DAMAGE: every 普通伤害 instance (attack type NORMAL — skill hits too, not 溅射 / 持续 / 附加)
-    // while the member blocks nobody. Its `_filterModifierCancelled` leaves out only a damage cancelled before
-    // ON_OUTPUT_DAMAGE: every cancelled hit of ours carries it too ('voidHit' — dodged, 无敌 / 沉睡, a barrier's or 限伤,
-    // all cancelled after it; items/shared.js onDamageEnemies), its own true damage then cancelled or not by itself
-    if (!isEnemyTarget(t) || !isNormalDamage(dmg)) return;
+    // while the member blocks nobody, before that instance reaches the target. Its `_filterModifierCancelled` leaves out only
+    // a damage cancelled before that event: every hit its target cancels carries it too, its own true damage then cancelled
+    // or not by itself
+    if (!isEnemyTarget(t) || !isNormalDamage(ctx.dmg)) return;
     if (u.blocking && u.blocking.length) return;
     // its AdvancedApplyDamage: attack type ADDITION ('addition': 有限加速器 counts no 附加伤害, items/battle.js) and
     // `_noSource` — 无来源, so nothing the member does with its own damage (ON_CALCULATE_DAMAGE / ON_OUTPUT_DAMAGE) follows it
     battle.dealDamage(u, t, { amount: pure * u.s.atk, type: 'true', canDodge: false, sourceless: true, tags: ['bond:kazimierz', 'addition'] });
   };
-  for (const u of members) onUnitDamaged(battle, u, onDmg);
-  const memberSet = new Set(members);
-  battle.on('voidHit', (/** @type {HitEv} */ c) => {
-    if (c.source && memberSet.has(c.source)) onDmg({ ...c, amount: 0, type: c.dmg.type });
-  });
+  for (const u of members) onUnitOutput(battle, u, onOutput);
 }
 
 const benchKey = (/** @type {string} */ pid) => `bond:kazimierz:bench:${pid}`;

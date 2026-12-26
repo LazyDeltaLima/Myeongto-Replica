@@ -3,7 +3,7 @@
 //   act2autochess_bond_eff_siracusa   every member deployment: ASPD +(base + per·L) for (base_duration + per·L) s; 6:
 //                                     隐匿 for the same time, and while hidden / end_duration s after, every 普通伤害 hit
 //                                     (isNormalDamage) procs (PRD, nominal `prob`, one count per battle) base_damage +
-//                                     damage_per_stack·L true damage + fear `fear` s
+//                                     damage_per_stack·L true damage + fear `fear` s, before the hit itself lands
 //   act3autochess_bond_eff_siracusa   (卫戍协议：规程, bondeffect_siracusa_2) a member's deployment: ASPD +(base + per·L) for
 //                                     (base_duration + per·L) s; 6: an attack's damage (攻击 / 技能 ability family, not
 //                                     持续; ≤ 1 per 0.2 s per member) rolls `prob`: one random status of 6 — 晕眩 · 恐惧 ·
@@ -15,7 +15,7 @@
 import * as S from '../../support/index.js';
 import { isNormalDamage, isHpLoss } from '../../../damage.js';
 import { dicePRD } from '../addon/battle.js';
-import { num, reached, onUnitDamaged, onDealt, fieldMaxLayers, isEnemyTarget, isFoe, isAddition, isDot, isElement } from '../shared.js';
+import { num, reached, onUnitOutput, onDealt, fieldMaxLayers, isEnemyTarget, isFoe, isAddition, isDot, isElement } from '../shared.js';
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BondInstaller, BondTemplate } from '../shared.js' */
@@ -43,29 +43,25 @@ function installSiracusa(battle, pid, bb, members) {
   // the [ex][buff] DicePRD keeps its count on the battle's global blackboard ("prd#" + the template key): one count for
   // the battle, both players of a pair field included (like 不屈's, bonds/addon/battle.js dicePRD)
   const prd = S.battleStore(battle, 'bond:siracusa:prd', () => ({ n: 0 }));
-  const onDmg = (/** @type {DamagedEv} */ ctx) => {
-    const u = /** @type {Unit} */ (ctx.source), t = ctx.target, dmg = ctx.dmg;
-    if (!isEnemyTarget(t) || !isNormalDamage(dmg)) return;
+  // [ex][buff] ON_OUTPUT_DAMAGE: the damage and the fear reach the target before the hit that rolled them does. Its
+  // FilterDamageModifer `_filterModifierCancelled` leaves out only a damage cancelled before that event: every hit its target
+  // cancels rolls too
+  const onOutput = (/** @type {HitEv} */ ctx) => {
+    const u = /** @type {Unit} */ (ctx.source), t = ctx.target;
+    if (!isEnemyTarget(t) || !isNormalDamage(ctx.dmg)) return;
     const hidden = u.s.flags.stealth || battle.time <= num(u.mem.siraStealthEnd, -Infinity) + end + 1e-9;
     if (!hidden || !dicePRD(battle, prd, prob)) return;
     const amount = num(bb.base_damage, 0) + num(bb.damage_per_stack, 0) * S.bondLayers(battle, pid, 'siracusaShip');
-    S.fxOn(battle, 'bondProc', t, 'bond:siracusaShip', 'assassin', { from: u.id, amount });
     // 'addition': act2autochess_bond_eff_siracusa[ex][buff]'s damage is attackType ADDITION (有限加速器, items/battle.js)
     // its FixedValueDamage returns false when that true damage is cancelled (无敌 / 沉睡, a barrier that takes it whole,
-    // 转译基底·α): the graph stops there — no fear, no effect
+    // 转译基底·α): the graph stops there — no fear, no effect, no sound
     if (amount > 0 && !(battle.dealDamage(u, t, { amount, type: 'true', canDodge: false, noCalc: true, tags: ['bond:siracusa', 'addition'] }) > 0)) return;
     if (t.alive && num(bb.fear, 0) > 0) battle.applyStatus(t, 'fear', { duration: num(bb.fear, 0), source: u });
-    // client buff template act2autochess_bond_eff_siracusa[ex][buff] ON_OUTPUT_DAMAGE: CreateEffect on the target after
-    // the damage and the fear (display only)
+    // CreateEffect on the target after the damage and the fear, then PlayAudio ('bondProc') (display only)
     S.tplFx(battle, t, 'common_071_bond_siracusa_hit_01', u);
+    S.fxOn(battle, 'bondProc', t, 'bond:siracusaShip', 'assassin', { from: u.id, amount });
   };
-  for (const u of members) onUnitDamaged(battle, u, onDmg);
-  // Its FilterDamageModifer `_filterModifierCancelled` leaves out only a damage cancelled before ON_OUTPUT_DAMAGE: every
-  // cancelled hit of ours rolls too ('voidHit' — dodged, 无敌 / 沉睡, a barrier's or 限伤, all cancelled after it;
-  // items/shared.js onDamageEnemies)
-  battle.on('voidHit', (/** @type {HitEv} */ c) => {
-    if (c.source && memberSet.has(c.source)) onDmg({ ...c, amount: 0, type: c.dmg.type });
-  });
+  for (const u of members) onUnitOutput(battle, u, onOutput);
 }
 
 /** 叙拉古's random status (abnormal_buff[random_creator] AssignRandomKeyToBlackboard order). */
