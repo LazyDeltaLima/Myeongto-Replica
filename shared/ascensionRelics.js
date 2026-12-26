@@ -172,7 +172,7 @@ const TABLE = {
     rogue_1_relic_a19: [N_('损坏的左轮弹巢'), TEXT.RANGED_ATK, { atk: 0.35 }],
     rogue_1_relic_a22: [N_('未知仪器'), TEXT.MAX_HP, { hp: 0.4, members: 1 }],
     rogue_1_relic_a13: [N_('古旧的蒸汽甲胄'), TEXT.DEF, { def: 0.35, members: 1 }],
-    rogue_3_relic_fight_8: [N_('凝冰砥石'), N_('每场战斗开始时，随机一名干员最终最大生命值、攻击力、防御力与法术抗性+{stat}%，阻挡数与初始技力变为{mul}倍'), { stat: 1, mul: 2 }],
+    rogue_3_relic_fight_8: [N_('凝冰砥石'), N_('每场战斗开始时，随机一名干员最终最大生命值、攻击力、防御力与法术抗性+{stat}%，阻挡数、初始技力与部署费用变为{mul}倍'), { stat: 1, mul: 2 }],
     rogue_1_relic_n04: [N_('“迷醉荷谟伊”'), TEXT.REGEN, { regen: 0.02 }],
     rogue_1_relic_q17: [N_('迷梦香精'), TEXT.SP_RECOVERY, { sp: 0.5 }],
     rogue_1_relic_a25: [N_('“复仇者”'), TEXT.ENEMY_PHYS, { phys: 0.35 }],

@@ -197,7 +197,7 @@ test('无惧之刃: the operator of the highest tier alone, among equals the one
   assert.ok(high.some((c) => c !== low && c !== over && taken([c, low]) === low.charId && taken([c, low], SOLVENT) === c.charId), 'equipment counts');
 });
 
-test('凝冰砥石: the drawn operator has its block twice and deploys with its initial SP once more', () => {
+test('凝冰砥石: the drawn operator has its block and its deployment cost twice and deploys with its initial SP once more', () => {
   const { m, ps } = atPrep();
   let moreSp = 0, moreBlock = 0;
   for (let seed = 1; seed <= 12; seed++) {
@@ -214,6 +214,7 @@ test('凝冰砥石: the drawn operator has its block twice and deploys with its 
       const max = u.skill.spCost * u.skill.maxCharges, grows = i === drawn && u.skill.kind !== 'passive' && max > 0;
       near(got.sp[i], grows ? Math.min(max, plain.sp[i] + u.skill.initSp) : plain.sp[i], `seed ${seed}: the SP of operator ${i}`);
       assert.equal(u.s.blockCnt, plain.ops[i].s.blockCnt + (i === drawn ? u.base.blockCnt : 0), `seed ${seed}: the block of operator ${i}`);
+      assert.equal(u.base.cost, plain.ops[i].base.cost * (i === drawn ? V(WHETSTONE).mul : 1), `seed ${seed}: the deployment cost of operator ${i}`);
       if (grows && got.sp[i] > plain.sp[i]) moreSp++;
       if (i === drawn && u.base.blockCnt > 0) moreBlock++;
     });

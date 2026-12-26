@@ -2521,7 +2521,7 @@
   "每场战斗开始时，随机一名干员最终攻击力与防御力+{stat}%，此后每经过一场战斗，该加成再+{step}%": "At the start of every battle, a random operator gains final ATK and DEF +{stat}%; the bonus grows by {step}% after every battle",
   "未知仪器": "Unknown Instrument",
   "凝冰砥石": "Frozen Whetstone",
-  "每场战斗开始时，随机一名干员最终最大生命值、攻击力、防御力与法术抗性+{stat}%，阻挡数与初始技力变为{mul}倍": "At the start of every battle, a random operator gains final Max HP, ATK, DEF and RES +{stat}%, and {mul}× block and initial SP",
+  "每场战斗开始时，随机一名干员最终最大生命值、攻击力、防御力与法术抗性+{stat}%，阻挡数、初始技力与部署费用变为{mul}倍": "At the start of every battle, a random operator gains final Max HP, ATK, DEF and RES +{stat}%, and {mul}× block, initial SP and deployment cost",
   "“迷醉荷谟伊”": "'Intoxicated Hymnoi'",
   "迷梦香精": "Dreaming Essence",
   "“复仇者”": "'Avenger'",
