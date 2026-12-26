@@ -250,20 +250,20 @@ test('E3 卡涅利安 S3 食噬之印 charged: each attack stacks the mark BEFOR
     assert.ok(h.runUntil(() => r.length >= 7, 20), `${id}: 7 hits (${r.length})`);
     const want = [1, 2, 3, 4, 5, 5, 5].map((n) => 1 + per * n);
     for (let i = 0; i < want.length; i++) assert.ok(Math.abs(r[i] - want[i]) < 1e-6, `${id}: hit ${i + 1} ×${r[i].toFixed(4)}, want ×${want[i].toFixed(2)}`);
-    assert.equal(e.findBuff('billro:mark').stacks, 5);
+    assert.equal(e.findBuff(`billro:mark:${u.id}`).stacks, 5);
     h.runUntil(() => !u.skill.active, 25);
-    assert.ok(!e.findBuff('billro:mark'), `${id}: the mark ends with her skill`);
+    assert.ok(!e.findBuff(`billro:mark:${u.id}`), `${id}: the mark ends with her skill`);
     // uncharged: no mark, no bonus
     u.skill.gainSp(u.skill.spCost);
     assert.ok(h.runUntil(() => u.skill.active, 10));
     const n0 = r.length;
     assert.ok(h.runUntil(() => r.length >= n0 + 2, 10));
     for (const x of r.slice(n0)) assert.ok(Math.abs(x - 1) < 1e-6, `${id}: uncharged ×${x}`);
-    assert.ok(!e.findBuff('billro:mark'));
+    assert.ok(!e.findBuff(`billro:mark:${u.id}`));
   }
 });
 
-test('E3 卡涅利安 S3 charged: one mark per enemy — a second 卡涅利安 adds stacks without the bonus, the setter keeps it (PRTS 备注 popup)', () => {
+test('E3 卡涅利安 S3 charged: each 卡涅利安 stacks a mark of her own on the enemy (independentCharacterSource)', () => {
   const A = 'chess_char_4_24_a', B = 'chess_char_4_24_b';
   const h = makeBattle({
     defs: { enemies: { enemy_dummy: dummy({ res: 0 }) } }, timeLimit: 120, hooks: [], captureNoisy: true,
@@ -274,24 +274,19 @@ test('E3 卡涅利安 S3 charged: one mark per enemy — a second 卡涅利安 a
   const e = h.spawn('enemy_dummy', { pos: [10, 6] }); // on both ranges
   const ra = ratios(h, a, e), rb = ratios(h, b, e);
   const charge = (u) => { u.skill.addCharge(2); assert.ok(u.skill.activate('test')); u.skill.charges = 0; u.skill.sp = 0; };
+  const mark = (u) => e.findBuff(`billro:mark:${u.id}`);
   charge(a);
-  assert.ok(h.runUntil(() => ra.length >= 1, 5));
-  assert.equal(e.findBuff('billro:mark').source, a, 'set by the first');
+  assert.ok(h.runUntil(() => ra.length >= 2, 5));
+  assert.equal(mark(a).source, a);
   charge(b);
-  assert.ok(h.runUntil(() => rb.length >= 4 && ra.length >= 4, 15));
-  const m = e.findBuff('billro:mark');
-  assert.equal(e.buffs.filter((x) => x.key === 'billro:mark').length, 1, 'one mark');
-  assert.equal(m.source, a, 'still the setter\'s');
-  assert.equal(m.stacks, 5, 'both stacked it');
-  for (const x of rb) assert.ok(Math.abs(x - 1) < 1e-6, `the second 卡涅利安 gets no bonus (×${x})`);
-  assert.ok(Math.abs(ra[ra.length - 1] - 2) < 1e-6, `the setter ×${ra[ra.length - 1]} with 5 stacks`);
-  // the setter's skill ends: her mark goes; the next charged hit of the other sets a mark of its own
+  assert.ok(h.runUntil(() => rb.length >= 6, 25));
+  assert.equal(mark(a).stacks, 5);
+  assert.equal(mark(b).stacks, 5);
+  rb.slice(0, 6).forEach((x, i) => assert.ok(Math.abs(x - (1 + 0.2 * Math.min(5, i + 1))) < 1e-6, `the second's own hit ${i + 1} ×${x}`));
+  assert.ok(Math.abs(ra[ra.length - 1] - 2) < 1e-6, `the first ×${ra[ra.length - 1]}`);
   a.skill.stop();
-  assert.ok(!e.findBuff('billro:mark'), 'the mark ends with the setter\'s skill');
-  const n0 = rb.length;
-  assert.ok(h.runUntil(() => rb.length > n0, 5));
-  assert.equal(e.findBuff('billro:mark').source, b);
-  assert.ok(Math.abs(rb[n0] - 1.2) < 1e-6, `its own mark ×${rb[n0]}`);
+  assert.ok(!mark(a), 'her mark ends with her skill');
+  assert.equal(mark(b).stacks, 5, 'the other one\'s stays');
   checkInvariants(h.b);
 });
 

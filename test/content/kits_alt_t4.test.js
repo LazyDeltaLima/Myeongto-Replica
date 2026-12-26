@@ -228,7 +228,7 @@ test('莫斯提马 S1 攻击力强化·γ型: ATK +45 %/+60 %; talent 2 slow is 
   }
 });
 
-test('莫斯提马 S2 荒时之锁: every enemy in range stunned until the skill ends, atk_scale arts per second', () => {
+test('莫斯提马 S2 荒时之锁: each pulse stuns every selectable enemy in range for 1 s, atk_scale arts per second', () => {
   for (const id of pair('chess_char_4_02_a')) {
     const sk = D(id, 1).skill, bb = sk.bb;
     const h = battle([U(id, 10, 3, 1)]);
@@ -237,8 +237,13 @@ test('莫斯提马 S2 荒时之锁: every enemy in range stunned until the skill
     const es = [h.spawn('enemy_dummy', { pos: [10, 4] }), h.spawn('enemy_dummy', { pos: [9, 5] }), h.spawn('enemy_dummy', { pos: [11, 5] })];
     const far = h.spawn('enemy_dummy', { pos: [10, 9] });
     assert.ok(castNow(u.skill, 'test', { free: true }));
-    h.run(0.2);
+    const hidden = h.spawn('enemy_dummy', { pos: [10, 4] });
+    h.b.addBuff(hidden, { key: 'test:hide', flags: { stealth: true } });
+    h.run(0.4);
+    for (const e of es) assert.ok(!e.s.flags.stun, `${id}: no stun before the first pulse (0.567 s)`);
+    h.run(0.4);
     for (const e of es) assert.ok(e.s.flags.stun, `${id}: enemy in range stunned`);
+    assert.ok(!hidden.s.flags.stun, 'a 隐匿 enemy is no target');
     assert.ok(!far.s.flags.stun, 'enemy out of range not stunned');
     h.runUntil(() => !u.skill.active, 20);
     const lock = dmgBy(h, u, tagged('timeLock'));
@@ -247,10 +252,10 @@ test('莫斯提马 S2 荒时之锁: every enemy in range stunned until the skill
       assert.equal(mine.length, Math.floor(sk.duration + 1e-6), `${id}: one tick per second (${sk.duration} s)`);
       approx(mine[0].amount, u.s.atk * bb.atk_scale, 1e-6, 'arts tick');
     }
-    assert.ok(!lock.some((c) => c.target === far));
+    assert.ok(!lock.some((c) => c.target === far || c.target === hidden));
     assert.equal(h.hooksOf('attack').filter((c) => c.attacker === u).length, 0, `${id}: no normal attack while it runs`);
-    h.run(0.2);
-    for (const e of es) assert.ok(!e.s.flags.stun, 'stun ends with the skill');
+    h.run(1);
+    for (const e of es) assert.ok(!e.s.flags.stun, 'the last stun is over');
     checkInvariants(h.b);
   }
 });
@@ -300,12 +305,12 @@ test('伊内丝 S1 淬影突袭: next attack +2 DP and a 3 s non-stacking arts D
     assert.ok(h.runUntil(() => !u.skill.active, 10));
     h.run(0.4); // the bolt lands
     assert.equal(h.b.getPlayer('p1').dp, dp0 + bb.cost, `${id}: +${bb.cost} DP`);
-    assert.ok(e.findBuff(`ines:bleed:${u.id}`), 'DoT applied');
+    assert.ok(e.findBuff('ines:bleed'), 'DoT applied');
     h.run(bb.bleed_duration + 0.5);
     const dot = dmgBy(h, u, tagged('dot'));
     assert.equal(dot.length, bb.bleed_duration, `${id}: ${bb.bleed_duration} ticks`);
     for (const c of dot) approx(c.amount, u.s.atk * bb.bleed_atk_scale, 1e-6, 'arts per second');
-    assert.ok(e.buffs.filter((b) => b.key === `ines:bleed:${u.id}`).length <= 1, '不叠加');
+    assert.ok(e.buffs.filter((b) => b.key === 'ines:bleed').length <= 1, '不叠加');
   }
 });
 
@@ -1357,13 +1362,13 @@ test('卡涅利安 S3 食噬之印: wider range, ATK ramps to +atk over the skil
     assert.ok(u.rangeKeys.length > n0);
     h.run(sk.duration / 2);
     approx(u.findBuff('billro:s3atk').mods.atkPct, bb.atk * 0.5, 0.02, `${id}: half-way ramp`);
-    const m = e.findBuff('billro:mark');
+    const m = e.findBuff(`billro:mark:${u.id}`);
     assert.ok(m && m.stacks === 5 && m.source === u, `${id}: marks capped at 5 (${m?.stacks})`);
     const hits = dmgBy(h, u, (c) => c.dmg.isAttack && c.target === e);
     const last = hits[hits.length - 1];
     approx(last.amount / (u.s.atk), 1 + bb['attack@damage_scale'] * 5, 0.05, '+100 % with 5 marks');
     h.runUntil(() => !u.skill.active, sk.duration);
-    assert.ok(!e.findBuff('billro:mark'), 'marks end with the skill');
+    assert.ok(!e.findBuff(`billro:mark:${u.id}`), 'marks end with the skill');
     assert.ok(!u.findBuff('billro:s3atk'));
   }
 });

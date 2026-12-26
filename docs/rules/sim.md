@@ -6403,8 +6403,16 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   - 매복자 모듈 AMB-X의 이동 속도 감소(×0.8, FINAL_SCALER): 넷 모두 지상 적만(전: 공중 적도). 미즈키(`char_437_mizuki`)·아스카론(`char_4132_ascln`)은 주인마다 따로라 둘이면 ×0.64. 에단(`char_355_ethan`)·테리토리야(`char_4246_dminon`, CN 프리팹)는 표시가 없어 같은 오퍼레이터 둘이면 ×0.8 하나(전: 곱함). 다른 매복자끼리는 키가 달라 곱해진다(PRTS 비고 「多个伏击客X模组之间的减速效果可叠加」).
   - 프라마닉스(`char_174_slbell`) S1 공격 속도 감소·S2 방어력·마법 저항 감소: 주인마다 따로(전: 하나). S2의 방어력 감소는 최종 배율(FINAL_SCALER, × (1 + `def`); 전: 다른 방어력 비율과 더함).
   - 스와이어(`char_308_swire`) 재능 근거리 공격력, 민트(`char_388_mint`) 재능 방어력: 자신은 빼고(`_selfOption` 2; 전: 자신도 받음), 여럿이면 가장 센 하나(전: 나중에 갱신한 것). 루실라 S2의 감속(`haini_s_2[move_speed]`)·에어스카르페(`char_294_ayer`) 재능 공격 속도도 여럿이면 하나.
+- **은신한 적도 받는 오라** (2026-12-26, 공식 클라에서 확인): 검사에 `ignoreTargetFree`가 켜져 있거나 `enableAdvancedOptions`가 꺼져 있으면 은신·대상 불가 적도 들어올 때부터 받는다. 이 오라들은 `aura()`가 아니라 `kits/shared/tier4.js enemiesOnRange`로 거는 것이 맞다.
+  - 모스티마(`char_213_mostma`) 재능 '시간인지둔화'의 이동 속도 감소, 이네스(`char_4087_ines`) 재능 '그림자 파수꾼'(본인의 오라와 남긴 파수꾼 `projectile_chr_ines_guard` 둘 다): `ignoreTargetFree` 1. 버프에 `independentCharacterSource`가 없어 같은 오퍼레이터 여럿이면 가장 센 하나만 켜진다(전: 주인마다 곱해짐). 이네스 본인의 것과 파수꾼의 것도 같은 키라 한 번이다.
+  - 미즈키(`char_437_mizuki`) 재능 2의 공격력 증가를 켜는 적 검사(`mizuki_t_2`): `ignoreTargetFree` 1. 체력 조건은 50% 이하다(`FilterByTargetHpRatio` LE; 전: 미만).
+  - 노시스(`char_206_gnosis`) 재능 '단단한 얼음'의 취약, 모듈 UMD-Y의 정예·우두머리 검사, S3이 빙결을 붙드는 오라: `enableAdvancedOptions` 꺼짐.
+- **카넬리안(`char_426_billro`) 모듈 PLX-Y**: 피해 증가는 오라(`billro_e_003_tr`)가 받은 적의 수(최대 5)다. 이 오라는 고를 수 있는 적만 받으므로 은신한 적은 들어올 때 안 세고, 한 번 센 적은 다시 은신해도 나갈 때까지 센다(전: 은신한 적도 처음부터 셈). 코드: `aura()`의 `count()`.
+- **오라가 아니라 선택자인 것**: 모스티마 S2 '혼돈의 시간의 자물쇠'는 1초마다(첫 타 0.567초) 범위 안의 고를 수 있는 적을 새로 골라, 적마다 기절 1초(`mostma_s_1`, `lifeTime` 1) → 마법 피해 차례다. 그래서 은신한 적은 기절도 피해도 없고, 타격 사이에 들어온 적은 다음 타격에 기절하며, 마지막 기절은 스킬이 끝난 뒤까지 남는다(전: 시전 순간부터 스킬 끝까지 기절, 은신한 적 포함).
+- **노시스 S3 '저체온증'**: 범위 안에서 빙결된 적에게 제 빙결을 따로 붙들어 둔다(`gnosis_s_3[check_freeze]`의 파생 버프). 적이 범위를 나가거나 노시스가 쓰러지면 붙든 것만 사라지고, 원래 빙결은 남은 시간만큼 간다. 마지막 타격(`FinalAttack`)은 그때 범위 안에 있고 고를 수 있는 빙결된 적만 맞는다(전: 한 번 붙든 적은 범위 밖·은신이어도 끝까지 얼고 맞음).
+- **카넬리안 S3 충전 표식은 저마다**: `billro_s_3[charge][enhance]`에 `independentCharacterSource`가 있어 카넬리안마다 제 표식을 5중첩까지 쌓고 제 피해만 늘린다(전: PRTS 비고대로 적마다 하나를 함께 쌓고 처음 건 쪽만 이득). 화면에는 표식 하나로 보이고 중첩은 가장 많은 쪽이다.
 - **취약(脆弱)은 한 묶음**: 버프 표의 `weak[inf]`·`weak[limit]`는 덮어쓰기 키가 `weak[bonus]`로 같고 우선순위가 `damage_scale`이다. 프라마닉스·샤마르(`char_254_vodfox`)·루실라(`char_4079_haini`)·노시스(`char_206_gnosis`)의 재능과 `fragile` 상태는 서로 곱해지지 않고 가장 센 하나만 켜진다(전: 키트 셋의 것이 따로 곱해짐). `buffs.js WEAK`.
-- 재발 방지: `test/content/kit_auras.test.js`, `test/content/op_ethan.test.js`, `test/content/op_dminon.test.js`, `test/local-patch-diy-ascln.test.js`(A1)
+- 재발 방지: `test/content/kit_auras.test.js`, `test/sim/feedback1e-aoe.test.js`(카넬리안 표식), `test/content/op_ethan.test.js`, `test/content/op_dminon.test.js`, `test/local-patch-diy-ascln.test.js`(A1)
 
 ## 타격의 버프는 그 피해보다 먼저 붙는다 (2026-12-25, 공식 클라에서 확인)
 
@@ -6454,6 +6462,7 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   - 출혈의 피해(`enemy_nhstlk_t[bleeding]`)와 '폼페이'의 화상(`periodic_magic_damage`)은 `NoSourceDamage`라 출처가 없다. 출혈은 `_isUndeadable`이라 마지막 HP 1은 남긴다(임계의 부여 카드 `출혈`도 같은 모듈). 전에는 그 적이 출처였고 출혈로도 쓰러졌다.
   - 튀는 탄(`ChainLightningHitBehaviour`, 함락의 제사장·살카즈 후예 체인 캐스터 `enemy_1225_dkmage`)은 첫 대상이 피해도 튄다: `ChainedSelector`가 튈 대상을 피해 결과와 상관없이 모두 고른다. 전에는 첫 타격이 맞아야 튀었다.
   - 코드: 적의 평타는 프로필 `onHitStatus`·`onEachHit`(`ai.js enemyHit`), 그 밖의 공격 버프는 `archetypes.js beforeHit`(계산 앞의 `hitOut`)이다. 무적인 대상에게는 `beforeHit`의 버프가 안 붙는다. 재발 방지: `test/content/enemy_buffs_first.test.js`(자폭·子代·고치의 독은 이 시험에 없음).
+- **이네스 S1 '그림자 습격'**(2026-12-26, 공식 클라에서 확인): 배치 코스트와 지속 피해(`ines_s_1[damage]`)는 탄의 버프라 피해보다 먼저 붙고, 피한 타격과 쓰러뜨리는 타격도 준다. 지속 피해의 값은 붙는 순간의 공격력으로 정해지고(전: 초마다 그때의 공격력), 첫 피해는 0.9초, 그 뒤 1초마다다(전: 1초). `independentCharacterSource`가 없는 EXTEND라 적마다 하나다: 다른 이네스가 다시 걸면 처음 것의 시간과 값만 바뀐다(전: 이네스마다 따로). 재발 방지: `test/content/kit_auras.test.js`.
 - 재발 방지: `test/content/active_buffs_first.test.js`(위 스킬을 첫 타격의 계산 때 적의 능력치로, 엔진·맹약·키트의 상태는 그 타격 때 붙어 있는지로 본다), `test/content/items_act3_battle.test.js`(쓰러지는 적의 상태), `test/content/tokens_devices.test.js`(포탑).
 
 ## 아스트젠 더 라이트체이서 S3의 잠금과 연결 피해 (2026-12-26, 공식 클라에서 확인)

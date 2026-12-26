@@ -22,6 +22,16 @@ const SECOND_SHOT = 0.2;
 /** Enemy leaders / elites (精英或领袖敌人). */
 const isEliteEnemy = (/** @type {Unit} */ e) => !!e && (e.isBoss || e.def?.rank === 'ELITE' || e.def?.rank === 'BOSS');
 
+/**
+ * S3 no longer holds `e`'s freeze: the one it had goes on until its own end.
+ * @param {Map<Unit, { f: BuffRec, until: number }>} held @param {Unit} e @param {number} now
+ */
+function letGo(held, e, now) {
+  const { f, until } = /** @type {{ f: BuffRec, until: number }} */ (held.get(e));
+  held.delete(e);
+  if (e.alive && e.findBuff('freeze') === f) f.timeLeft = Math.min(f.timeLeft, Math.max(0, until - now));
+}
+
 export default withDefaults({
   // ===== 灵知 (underminer) S2 零度爆发 — charges: 130 % arts + cold to all in range, charged ⇒ 2nd cold; 坚冰 / 殊途同归
   //       S1 高速思考 (next attack: 2 shots of 135 %/150 % arts, 0.2 s apart); S3 失温症 (ASPD up, 2 targets — unfrozen first; frozen enemies
@@ -55,25 +65,30 @@ export default withDefaults({
             kind: 'duration',
             mods: { aspd: num(bb.attack_speed) },
             targeting: { maxTargets: Math.max(1, Math.floor(num(bb.max_target, 2))) },
-            onStart({ battle, unit }) { unit.mem.hypothermia = new Set(); battle.fx('coldWind', { x: unit.x, y: unit.y, id: unit.id }); },
+            onStart({ battle, unit }) { unit.mem.hypothermia = new Map(); battle.fx('coldWind', { x: unit.x, y: unit.y, id: unit.id }); },
             onTick({ battle, unit, skill }) {
               const H = unit.mem.hypothermia;
               if (!H) return;
-              // 范围内所有敌人的冻结延长至技能结束
-              for (const e of enemiesOnRange(battle, unit)) {
+              // 范围内所有敌人的冻结延长至技能结束 (gnosis_s_3[check_freeze], an aura that takes 隐匿 enemies too: a freeze of its own
+              // held on the frozen, gone as they leave her range: the freeze they had goes on for what is left of it)
+              const on = enemiesOnRange(battle, unit);
+              for (const e of H.keys()) if (!on.includes(e)) letGo(H, e, battle.time);
+              for (const e of on) {
                 const f = /** @type {BuffRec | null} */ (e.findBuff('freeze'));
                 if (!f) continue;
-                H.add(e.id);
+                if (H.get(e)?.f !== f) H.set(e, { f, until: battle.time + f.timeLeft });
                 if (f.timeLeft < skill.timeLeft) { f.timeLeft = skill.timeLeft; f.duration = Math.max(f.duration, skill.timeLeft); }
               }
             },
             onEnd({ battle, unit, reason }) {
               const H = unit.mem.hypothermia;
               unit.mem.hypothermia = null;
-              if (!H || reason === 'death' || !unit.alive) return;
-              // 技能结束时对所有冻结的敌人造成N%的法术伤害并结束冻结 (the frozen enemies of her range)
-              const list = enemiesOnRange(battle, unit).filter(frozen);
-              for (const id of H) { const e = battle.unitById(id); if (e && e.alive && frozen(e) && !list.includes(e)) list.push(e); }
+              if (!H) return;
+              if (reason === 'death' || !unit.alive) { for (const e of H.keys()) letGo(H, e, battle.time); return; }
+              // 技能结束时对所有冻结的敌人造成N%的法术伤害并结束冻结 (FinalAttack's selector: the selectable frozen
+              // enemies of her range; the held freeze of any other just ends)
+              const list = targetsInRange(battle, unit).filter(frozen);
+              for (const e of H.keys()) if (!list.includes(e)) letGo(H, e, battle.time);
               for (const e of list) {
                 battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 3), type: 'arts', isSkill: true, tags: ['skill', 'shatter'] });
                 if (e.alive) battle.removeStatus(e, 'freeze');
@@ -144,7 +159,8 @@ export default withDefaults({
         }
       },
       talents: [
-        { install(battle, unit) { // 坚冰: attacks chill 1 s; cold enemies in range fragile 25 %, frozen 50 %
+        { install(battle, unit) { // 坚冰: attacks chill 1 s; cold enemies in range fragile 25 %, frozen 50 % (an AuraAbility without
+          // `enableAdvancedOptions`: 隐匿 enemies too)
           // (c2e_cold is his attacks' `_additiveActiveBuffs`: on before the damage, so on a cancelled hit too)
           onHitBy(battle, unit, (c) => {
             if (c.dmg.isAttack && !c.dmg.isSplash && c.target.alive) battle.applyStatus(c.target, 'cold', { duration: num(t0.cold, 1), source: unit });

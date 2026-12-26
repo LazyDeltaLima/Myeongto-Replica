@@ -63,7 +63,11 @@ const batFlat = (def, v) => { const b = num(def?.stats?.bat, 1) || 1; return Mat
 const enemyHasTag = (e, tag) => !!e && e.side === 'enemy' && Array.isArray(e.def?.tags) && e.def.tags.includes(tag);
 /** @param {Unit} unit */
 const keySet = (unit) => unit.rangeKeySet || new Set(unit.rangeKeys || []);
-/** Every living, visible enemy standing on the unit's range (ignores stealth/untargetable: auras, reveals). @param {Battle} battle @param {Unit} unit @param {Set<number> | null} [keys] */
+/**
+ * Every living, visible enemy standing on the unit's range, 隐匿 / untargetable ones too: reveals, and the client's auras whose
+ * `_targetValidator` lets them in (`ignoreTargetFree`, or no `enableAdvancedOptions`); an aura that takes selectable enemies
+ * only is tier3.js aura() (docs/rules/sim.md 「키트의 범위 오라」).
+ * @param {Battle} battle @param {Unit} unit @param {Set<number> | null} [keys] */
 function enemiesOnRange(battle, unit, keys = null) {
   const set = keys || keySet(unit);
   /** @type {Unit[]} */

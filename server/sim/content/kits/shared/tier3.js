@@ -174,7 +174,7 @@ const modsPriority = (mods) => autoPriority(Object.entries(mods).reduce((n, [k, 
 /**
  * Tile aura (the client's AuraAbility): every `interval` s (0 ⇒ call the returned update() yourself, e.g. from a skill
  * onTick) buffs the units of `side` standing on `tiles()` (filter/mods per unit, mods null ⇒ skipped) and drops the buff from
- * units that left. update.clear() removes everything this aura applied.
+ * units that left. update.clear() removes everything this aura applied, update.count() is how many living units wear its buff.
  * An enemy is checked (its `_targetValidator`: selectable — no 隐匿 / untargetable one —, `ground`: walking ones only) as it
  * enters; one that fails is tried again while it stays, one that passed keeps the aura until it leaves the tiles, hidden again or not.
  * Each source's buff is its own, `<key>:<unit id>`. `independent` (the client buff's `independentCharacterSource`): several
@@ -225,6 +225,7 @@ function aura(battle, unit, o) {
     cur = next;
     entered = inside;
   };
+  update.count = () => { let n = 0; for (const x of cur) if (x.alive) n++; return n; };
   update.clear = () => { for (const x of cur) drop(x); cur = new Set(); entered = new Set(); };
   // immediate: installed at construction ⇒ first runs right after the initial deployment (t = 0), not 1 interval later
   if (iv > 0) battle.every(iv, update, { owner: unit, immediate: true });

@@ -4,6 +4,7 @@
 import { bodyDist } from '../../../body.js';
 import { hypot } from '../../../detmath.js';
 import { TICK } from '../../../constants.js';
+import { autoPriority } from '../../../buffs.js';
 import { canTargetEnemy } from '../../../targeting.js';
 import { AURA, num, tbb, grid, enemiesOnRange, pulse, isSel, alt, instantKind, withDefaults } from '../shared/tier4.js';
 import { onDamagedOrVoid, namedRec, shotCollider } from '../shared/tier1.js';
@@ -11,9 +12,12 @@ import { onDamagedOrVoid, namedRec, shotCollider } from '../shared/tier1.js';
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { SkillRuntime } from '../../../skills.js' */
+/** @import { Buff } from '../../../battle/status.js' */
 
 /** S3's recalled sentry (named by her S3 attack's `_extraProjectileKeys`). */
 const RECALL = 'projectile_chr_ines_guard_back';
+/** S1's DoT: its first damage, s, the next ones each second (ines_s_1[damage]: `firstTriggerInterval`, `triggerInterval`). */
+const BLEED_FIRST = 0.9;
 
 export default withDefaults({
   // ===== 伊内丝 (agent) S2 暗夜无明 — stealth, +ATK, +1 DP & steal ASPD per attack; talents 影织 / 影哨
@@ -39,13 +43,18 @@ export default withDefaults({
           skchr_ines_1: () => ({
             kind: instantKind(def),
             attack: {
-              onHit({ battle, unit, target }) {
+              // ines_s_1[damage], the shot's `_activeBuffs`: on before the damage, so a dodged or a killing hit gives the DP and the DoT too
+              beforeEachHit({ battle, unit, target }) {
                 battle.addDp(unit.ownerId, num(bb.cost, 2));
-                if (!target || !target.alive || target.side !== 'enemy') return;
-                const scale = num(bb.bleed_atk_scale, 0.4);
-                // （不叠加）: a new DoT replaces the running one
-                battle.addBuff(target, { key: `ines:bleed:${unit.id}`, duration: num(bb.bleed_duration, 3) + 1e-6, interval: 1, source: unit, visible: true, refresh: 'extend',
-                  onTick: ({ unit: t }) => battle.dealDamage(unit, t, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, noCalc: true, tags: ['skill', 'dot'] }) });   // (ines_s_1[damage]: FixedValueDamage)
+                if (target.side !== 'enemy') return;
+                const value = unit.s.atk * num(bb.bleed_atk_scale, 0.4);   // (her ATK as it lands)
+                // （不叠加）: one per enemy, whichever 伊内丝 set it (EXTEND): a new one gives the running one its time and its damage
+                const cur = /** @type {Buff | null} */ (target.findBuff('ines:bleed'));
+                const b = /** @type {Buff | null} */ (battle.addBuff(target, { key: 'ines:bleed', duration: num(bb.bleed_duration, 3) + 1e-6, interval: 1, source: unit, visible: true, refresh: 'extend',
+                  onTick: ({ unit: t, buff }) => battle.dealDamage(unit, t, { amount: buff.data.value, type: 'arts', isSkill: true, noCalc: true, tags: ['skill', 'dot'] }) }));   // (FixedValueDamage)
+                if (!b) return;
+                b.data.value = value;
+                if (!cur) b._acc = 1 - BLEED_FIRST;
               },
             },
           }),
@@ -151,6 +160,9 @@ export default withDefaults({
         } },
         { install(battle, unit) { // 影哨: reveal + −30 % move speed in range; a sentry keeps it after she leaves (max 1)
           const mods = { moveMul: Math.max(0, 1 + num(t1.move_speed, -0.3)) };
+          // (ines_t_2[enemy], hers and the sentry's: `ignoreTargetFree`, so 隐匿 enemies too; no `independentCharacterSource`: of
+          // several 伊内丝 one slow counts)
+          const group = 'ines:sentry', groupPrio = autoPriority(num(t1.move_speed, -0.3));
           // priority 20: before 不屈's redeploy (death priority 10), whose deployment starts S3 and its recall
           battle.on('death', (c) => {
             if (c.unit !== unit || c.reason === 'expired') return;
@@ -162,7 +174,7 @@ export default withDefaults({
             if (unit.alive && unit.deployed) for (const k of unit.rangeKeys || []) set.add(k);
             if (unit.mem.sentry) for (const k of unit.mem.sentry) set.add(k);
             if (!set.size) return;
-            for (const e of enemiesOnRange(battle, unit, set)) pulse(battle, e, `ines:sentry:${unit.id}`, mods, { flags: { reveal: true } });
+            for (const e of enemiesOnRange(battle, unit, set)) pulse(battle, e, `ines:sentry:${unit.id}`, mods, { flags: { reveal: true }, group, groupPrio });
           }, { owner: unit });
         } },
       ],

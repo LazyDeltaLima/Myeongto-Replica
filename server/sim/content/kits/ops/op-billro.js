@@ -2,18 +2,26 @@
 // Conventions of the tier-4 kits: ../shared/tier4.js; kit contract and rules: ../README.md.
 
 import {
-  num, tbb, moduleBb, grid, batFlat, enemiesOnRange, whileDeployed, toggleBuff, skillActive, isSel, alt, withDefaults,
+  num, tbb, moduleBb, grid, batFlat, whileDeployed, toggleBuff, skillActive, isSel, alt, withDefaults,
 } from '../shared/tier4.js';
 import { onDamagedOrVoid } from '../shared/tier1.js';
+import { aura } from '../shared/tier3.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { SkillRuntime } from '../../../skills.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
+/** @import { Unit } from '../../../units.js' */
+/** @import { Buff } from '../../../battle/status.js' */
 
 /** 卡涅利安 S3 食噬之印: the ATK bonus climbs in 1 s steps over 20 s (PRTS 备注; the blackboard has no ramp time). */
 const BILLRO_S3_RAMP = 20;
-/** 卡涅利安 S3 charged mark: one buff per enemy, shared by every 卡涅利安 (PRTS 备注), ≤ 5 stacks (skill text). */
+/**
+ * 卡涅利安 S3 charged mark (billro_s_3[charge][enhance]: STACK, `maxStackCnt` 5): each 卡涅利安's own (`independentCharacterSource`),
+ * under this key and her id; the view shows them as one, by the most stacks.
+ */
 const BILLRO_MARK = 'billro:mark';
 const BILLRO_MARK_MAX = 5;
+/** The most stacks of any 卡涅利安's mark on `e`. @param {Unit} e */
+const markStacks = (e) => /** @type {Buff[]} */ (e.buffs).reduce((n, b) => (b.status === BILLRO_MARK ? Math.max(n, b.stacks) : n), 0);
 
 /**
  * 卡涅利安's charge stages' sounds (2026-10-22, docs/rules/audio.md 「버프·커스텀 트리거 소리」): billro_s_N[eff_cond] (every
@@ -43,8 +51,8 @@ export default withDefaults({
   //       S3 食噬之印 (wider range — data rule the 阵法术师 row's SEARCH: an enemy in her initial range; the owner's
   //       ACTIVE_RANGE on the x-2 ended with maintainer decision 2026-10-11 —, ATK +0 % → +140 %/+200 % in 1 s steps over 20 s — PRTS 备注; charged: each attack adds a
   //       stack of the mark BEFORE its damage — PRTS 备注 "于攻击造成伤害前生效，多层效果之间加算叠加" — +20 % damage from
-  //       her per stack, ≤ 5, so ×1.2 on the first hit and ×2.0 from the 5th, until the skill ends; one mark per enemy:
-  //       another 卡涅利安 only adds stacks to it, the bonus is the setter's — PRTS 备注 popup). Talent 生命之餐 heals on
+  //       her per stack, ≤ 5, so ×1.2 on the first hit and ×2.0 from the 5th, until the skill ends; each 卡涅利安 has a
+  //       mark of her own). Talent 生命之餐 heals on
   //       every skill; module PLX-X keeps part of the guard during any skill, PLX-Y (乡音): +3 % damage per enemy in range
   //       (≤ 5)
   char_426_billro: (bb, chess, def) => {
@@ -96,10 +104,12 @@ export default withDefaults({
             },
             onEnd({ battle, unit }) {
               battle.removeBuff(unit, 'billro:s3atk');
-              // "持续至技能结束": the marks she set end with her skill (stacks another 卡涅利安 added to them included)
+              // "持续至技能结束": the marks she set end with her skill
               for (const id of unit.mem.billroMarked || []) {
                 const e = battle.unitById(id);
-                if (e && /** @type {BuffRec | null} */ (e.findBuff(BILLRO_MARK))?.source === unit) battle.removeBuff(e, BILLRO_MARK);
+                if (!e || !battle.removeBuff(e, `${BILLRO_MARK}:${unit.id}`)) continue;
+                const n = markStacks(e);   // (another 卡涅利安's still there)
+                if (n > 0) battle.fx('stacks', { x: e.x, y: e.y, id: e.id, src: unit.id, buff: BILLRO_MARK, n });
               }
               unit.mem.billroMarked = null;
               unit.mem.billroCharged = false;
@@ -158,30 +168,35 @@ export default withDefaults({
         // module PLX-Y: 范围内敌人越多造成的伤害越高（每个 +3 %，最多 5 个）
         const per = num(mb.damage_scale, 0), cap = num(mb.max_valid_stack_cnt, 5);
         if (per > 0) {
+          // billro_e_003_tr: an aura that takes selectable enemies only as they enter; each gives her one stack while it wears it
+          const near = aura(battle, unit, { key: 'billro_e_003_tr', side: 'enemy', tiles: () => unit.rangeKeys, interval: 0.1, independent: true, mods: {} });
           battle.on('hit', (c) => {
             if (c.source !== unit || c.target.side !== 'enemy') return;
-            const n = Math.min(cap, enemiesOnRange(battle, unit).length);
+            near();
+            const n = Math.min(cap, near.count());
             if (n > 0) c.dmg.mul *= 1 + per * n;
           }, { owner: unit });
         }
         if (S3) {
           // charged S3 食噬之印: each attack adds a stack BEFORE its damage (PRTS 备注 "于攻击造成伤害前生效"); stacks add up,
-          // +20 % damage taken from the mark's setter per stack. One mark per enemy (PRTS 备注 popup: "存在则为已有的BUFF叠加
-          // 一次加成，不存在则给与敌人仅对此卡涅利安的伤害生效的一个食噬之印BUFF"): another 卡涅利安 stacks it without the bonus
+          // +20 % damage taken from the mark's setter per stack. Each 卡涅利安 stacks her own (the client's buff; PRTS 备注 has one
+          // shared by all)
+          const key = `${BILLRO_MARK}:${unit.id}`;
           const per = num(bb['attack@damage_scale'], 0.2);
           battle.on('hit', (c) => {
             const e = c.target;
             if (c.source !== unit || e.side !== 'enemy') return;
-            let m = /** @type {BuffRec | null} */ (e.findBuff?.(BILLRO_MARK) || null);
+            let m = /** @type {BuffRec | null} */ (e.findBuff?.(key) || null);
             if (c.dmg.isAttack && skillActive(unit) && unit.mem.billroCharged) {
-              const was = m ? m.stacks : 0;
-              if (m) battle.addBuff(e, { key: BILLRO_MARK, refresh: 'stack', maxStacks: BILLRO_MARK_MAX, duration: m.timeLeft });
+              const was = markStacks(e);
+              if (m) battle.addBuff(e, { key, refresh: 'stack', maxStacks: BILLRO_MARK_MAX, duration: m.timeLeft });
               else {
-                m = battle.addBuff(e, { key: BILLRO_MARK, refresh: 'stack', maxStacks: BILLRO_MARK_MAX, duration: Math.max(0.1, (unit.skill?.timeLeft ?? 0) + 0.1), source: unit, visible: true });
+                m = battle.addBuff(e, { key, status: BILLRO_MARK, refresh: 'stack', maxStacks: BILLRO_MARK_MAX, duration: Math.max(0.1, (unit.skill?.timeLeft ?? 0) + 0.1), source: unit, visible: true });
                 if (m) unit.mem.billroMarked?.add(e.id);
               }
               // the stack count for billro_s_3[mark_effect] (render/fxstatus.js STACK_FX: [full] at 5)
-              if (m && m.stacks !== was) battle.fx('stacks', { x: e.x, y: e.y, id: e.id, src: unit.id, buff: BILLRO_MARK, n: m.stacks });
+              const n = markStacks(e);
+              if (n !== was) battle.fx('stacks', { x: e.x, y: e.y, id: e.id, src: unit.id, buff: BILLRO_MARK, n });
             }
             if (m && m.source === unit) c.dmg.mul *= 1 + per * (m.stacks || 1);
           }, { owner: unit });
