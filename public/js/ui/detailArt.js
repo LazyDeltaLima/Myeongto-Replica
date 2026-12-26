@@ -225,7 +225,7 @@ export function ChessDetailArt(props) {
           <${Line} k=${t('防御')} ...${st.def} />
           <${Line} k=${t('法抗')} ...${st.res} />
           <${Line} k=${t('阻挡')} ...${st.blockCnt} cls="is-white" />
-          <${Line} k=${t('费用')} v=${s.cost ?? '—'} cls="is-white" />
+          <${Line} k=${t('费用')} ...${liveStat(live, 'cost', s.cost, (v) => String(v))} cls="is-white" />
           <${Line} k=${t('攻击间隔')} ...${st.interval} cls="is-extra" />
           <${Line} k=${t('再部署')} v=${s.respawnTime != null ? `${s.respawnTime}s` : '—'} cls="is-extra" />
         </div>

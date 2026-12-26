@@ -283,6 +283,13 @@ export const DOWN_STATE = Object.freeze({ COUNTING: 0, WAIT_DP: 1, WAIT_TILE: 2 
  */
 export const FORCED_EXIT = 'forcedExit';
 
+/**
+ * The deployment cost of an operator that comes back (the client's `Deck.Card`: `CHARACTER_RESPAWN_COST_MULTIPLIER`,
+ * `CHARACTER_RESPAWN_COST_MAX_MULTIPLIER`): × (1 + STEP × the times it left the field), at most × MAX (Unit.cardCost).
+ */
+export const RESPAWN_COST_STEP = 0.5;
+export const RESPAWN_COST_MAX = 2;
+
 /** Safety cap for battles with an infinite time limit (boss rounds are force-ended by the match). */
 export const MAX_BATTLE_TIME = 3600;
 /** A battle that raised this many internal errors is force-ended as a timeout. */

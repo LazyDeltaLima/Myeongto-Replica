@@ -248,7 +248,7 @@ test('“打字机”: her placed piece runs its kit (not the generic one) — t
   h.b.kill(u, null);
   h.run(60);
   assert.ok(!t.alive, 'not while 鸿雪 is down');
-  h.b.players[0].dp = 25;
+  h.b.players[0].dp = u.cardCost + 5;
   assert.ok(h.runUntil(() => u.alive, 30), '鸿雪 back');
   assert.ok(h.runUntil(() => t.alive, 1), 'then the typewriter');
   done(h);

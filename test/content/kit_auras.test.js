@@ -672,10 +672,10 @@ test('可露希尔 极限调度: every player may pay down to the lowered limit 
     const a = us.at(-1), p = h.b.getPlayer(a.ownerId);
     assert.deepEqual(h.b.players.map((x) => x.dpMin), [lim, lim], DECK_WHY);
     fall(h, a);
-    p.dp = a.base.cost + lim - 1;
+    p.dp = a.cardCost + lim - 1;
     h.run(a.base.respawnTime + 2);
     assert.ok(!a.alive, 'one DP short');
-    p.dp = a.base.cost + lim;
+    p.dp = a.cardCost + lim;
     h.run(1);
     assert.ok(a.alive, `redeployed — ${DECK_WHY}`);
     assert.equal(p.dp, lim);

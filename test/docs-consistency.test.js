@@ -754,7 +754,7 @@ test('batch 6 after 0.1.0 (DESIGN §21.21–§21.25): the hammer per deployment,
   // F5: bodies keep their tile (§5.5 = §18.3 = SIM = Battle)
   const { Battle } = await import('../server/sim/Battle.js');
   for (const f of ['downOn', 'restTile', 'moveBoardPos', 'isReservedTile']) assert.equal(typeof Battle.prototype[f], 'function', f);
-  assert.match(sec(5), /if the tile it lies on is free and DP ≥ cost ⇒ redeploy there/);
+  assert.match(sec(5), /if the tile it lies on is free and DP ≥ cost — × 1\.5 the first time, × 2 from the second, `Unit\.cardCost` — ⇒ redeploy there/);
   assert.match(sec(18), /a safeguard since §21\.24/);
   assert.ok(!/2 timer done but the home tile is taken/.test(DESIGN), '§18.3: no home-tile wording');
   // PR #2: the dispatcher's item snapshot (§6.4 = META = effectsMeta header)

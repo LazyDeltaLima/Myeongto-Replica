@@ -403,6 +403,7 @@ export default {
               if (!unit.skill?.active || unit.skill.id !== S2 || !up(unit)) return;
               const inRange = basesOf(battle, unit).some((t) => up(t) && (t.rangeKeySet ?? new Set(t.rangeKeys)).has(tileKey(a.tileR, a.tileC)));
               if (!inRange) return;
+              // (closur_s_2[friend] AssignAttributeToBB COST: the operator's own cost, not the card's raised one)
               const back = Math.ceil(num(a.base.cost) * ret - 1e-9);
               if (back > 0) { battle.addDp(unit.ownerId, back); }
             }, { owner: unit });

@@ -97,16 +97,16 @@ export default {
     const waitingArea = (battle, unit) => {
       const eye = unit.mem.eyeCost ?? 0;
       const waiting = battle.allyUnits.filter((a) => isOp(a) && a !== unit && a.ownerId === unit.ownerId && !a.alive && !a.removed);
-      const right = waiting.filter((a) => a.base.cost >= eye).sort((a, b) => a.base.cost - b.base.cost || a.id - b.id);
-      const left = waiting.filter((a) => a.base.cost < eye).sort((a, b) => b.base.cost - a.base.cost || a.id - b.id);
+      // (the deck is sorted by the cards' present cost: raised by their redeployments, card buffs in)
+      const right = waiting.filter((a) => a.cardCost >= eye).sort((a, b) => a.cardCost - b.cardCost || a.id - b.id);
+      const left = waiting.filter((a) => a.cardCost < eye).sort((a, b) => b.cardCost - a.cardCost || a.id - b.id);
       const pick = right.find((a) => PREF.includes(a.def?.profession)) ?? right[0] ?? left[0] ?? null;
       return { waiting, right, left, pick };
     };
     /** @param {Unit | null | undefined} a @param {number} v */
     const cutCost = (a, v) => {
       if (!a || !(v > 0)) return;
-      a.mem.svashCostBase ??= a.base.cost;
-      a.base.cost = Math.max(0, a.base.cost - v);
+      a.costDelta -= v;
     };
     /** @param {Battle} battle @param {Unit} caster @param {number} atk */
     const slash = (battle, caster, atk) => {
@@ -242,16 +242,16 @@ export default {
               seq: 0, left: 0, count: 0, need: 0, seen: new Map(), idleAt: null });
             if (!unit.mem.svashSwapped) { // 首次开启时交换…基础部署费用
               const { waiting } = waitingArea(battle, unit);
-              const baseCost = (/** @type {Unit} */ a) => a.mem.svashCostBase ?? a.base.cost;
+              const baseCost = (/** @type {Unit} */ a) => a.costSwap ?? a.base.cost;
               const byCost = waiting.slice().sort((a, b) => baseCost(b) - baseCost(a) || a.id - b.id);
               const hi = byCost.find((a) => PREF.includes(a.def?.profession)) ?? byCost[0];
               const lo = byCost.filter((a) => a !== hi).pop();
               if (hi && lo) unit.mem.svashSwapped = true;   // (too few waiting: not used up — Svash2LRCardPositionSwap fails)
               if (hi && lo && baseCost(hi) !== baseCost(lo)) {
+                // until their next deployment (svash2_s_3[deck_build] takes the override off as the operator stands)
                 const ch = baseCost(hi), cl = baseCost(lo);
-                for (const [a, v] of [[hi, cl], [lo, ch]]) {
-                  if (a.mem.svashCostBase != null) { a.base.cost = Math.max(0, v - (a.mem.svashCostBase - a.base.cost)); a.mem.svashCostBase = v; } else a.base.cost = v;
-                }
+                hi.costSwap = cl;
+                lo.costSwap = ch;
               }
             }
           },
@@ -282,7 +282,7 @@ export default {
       talents: [
         { install(battle, unit) { // 开放性开局
           const sp = num(t0.sp), mul = num(t0.respawn_time, 1);
-          const left = (/** @type {Unit} */ a) => isOp(a) && a.ownerId === unit.ownerId && (a === unit || a.base.cost < num(unit.mem.eyeCost));
+          const left = (/** @type {Unit} */ a) => isOp(a) && a.ownerId === unit.ownerId && (a === unit || (a.alive ? a.deployCost : a.cardCost) < num(unit.mem.eyeCost));
           battle.on('battleStart', () => {
             if (!on(unit) || !(sp > 0)) return;
             for (const a of battle.allies(unit.ownerId)) if (left(a) && a.skill) a.skill.gainSp(sp, 'talent');
@@ -341,7 +341,6 @@ export default {
         battle.on('deploy', (c) => {
           const a = c.unit;
           if (!isOp(a) || a.ownerId !== unit.ownerId) return;
-          if (a.mem.svashCostBase != null) { a.base.cost = a.mem.svashCostBase; a.mem.svashCostBase = null; }
           if (num(a.mem.svashShield) > 0 && !c.initial) { // S1: 部署后获得…屏障
             battle.addBuff(a, { key: 'svash2:barrier', shield: a.mem.svashShield, visible: true, blockFx: true });
             a.mem.svashShield = 0;

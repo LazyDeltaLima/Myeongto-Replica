@@ -1208,8 +1208,8 @@ test('凛御银灰 S1 周旋的谋略: +10 DP; the waiting op nearest to the eye
     assert.equal(h.b.getPlayer(u.ownerId).dp, dp0, 'periodic_cost: its trigger is a frame after the strike');
     h.step();
     assert.equal(h.b.getPlayer(u.ownerId).dp, Math.min(h.b.flags.dpMax, dp0 + bb.cost), '+cost DP');
-    assert.equal(g.base.cost, 20 - bb['svash2_s_1[deck].cost'], 'right of the eye, guard');
-    assert.equal(c.base.cost, 8);
+    assert.equal(g.cardCost, 30 - bb['svash2_s_1[deck].cost'], 'right of the eye, guard: 20 × 1.5 for its knock-out, the cut after it');
+    assert.equal(c.cardCost, 12);
     h.b.redeploy(g);
     const bar = g.findBuff('svash2:barrier');
     assert.ok(bar, 'barrier');
@@ -1219,7 +1219,7 @@ test('凛御银灰 S1 周旋的谋略: +10 DP; the waiting op nearest to the eye
     h.b.dealDamage(null, g, { amount: 1, type: 'phys' });
     h.step();
     assert.ok(h.eventsOf('fx').some((e) => e[1] === 'parry' && e[4].id === g.id && e[4].buff === 'svash2:barrier' && e[4].whole === 1), 'its block effect');
-    assert.equal(g.base.cost, 20, 'the cut applied to that redeploy');
+    assert.deepEqual([g.base.cost, g.cardCost], [20, 30], 'the cut applied to that redeploy');
     done(h);
   }
 });
@@ -1255,7 +1255,7 @@ test('凛御银灰 S3 变革已至: skill range, line attacks bird_atk_scale × 
     cast(h, u);
     const t0 = h.b.time;
     assert.equal(h.b.getPlayer(u.ownerId).dp, bb['svash2_s_3[start_cost].cost']);
-    assert.deepEqual([hi.base.cost, lo.base.cost], [6, 30], 'costs swapped');
+    assert.deepEqual([hi.cardCost, lo.cardCost], [9, 45], 'their own costs swapped, each × 1.5 for its knock-out');
     assert.ok(u.rangeKeySet.has(10 * COLS + 6), 'skill range');
     assert.ok(h.runUntil(() => dealt(h, u, (c) => c.dmg.isAttack && c.target === e2).length > 0, 5));
     const hit = dealt(h, u, (c) => c.dmg.isAttack);
@@ -1271,7 +1271,9 @@ test('凛御银灰 S3 变革已至: skill range, line attacks bird_atk_scale × 
     // second cast: no second swap
     h.run(60);
     cast(h, u);
-    assert.deepEqual([hi.base.cost, lo.base.cost], [6, 30], 'first activation only');
+    assert.deepEqual([hi.cardCost, lo.cardCost], [9, 45], 'first activation only');
+    h.b.redeploy(hi);
+    assert.deepEqual([hi.base.cost, hi.cardCost], [30, 45], 'the swap ends with that deployment (svash2_s_3[deck_build])');
     done(h);
   }
 });

@@ -15,7 +15,7 @@
  * @typedef {{ enemyKey: string, mods: object | null, lpr: number, sourcePlayerId: string | null,
  *   tag: string | null, counted: boolean, boss?: boolean, spawned: boolean, uniteRuntime?: boolean }} LeakEntry
  */
-import { COLS } from '../constants.js';
+import { COLS, FORCED_EXIT } from '../constants.js';
 import { unitInfo } from '../snapshot.js';
 import { soundsOf } from '../damage.js';
 import { fin } from './util.js';
@@ -27,6 +27,12 @@ const LR_BOUNDARY_COL = 10;
 
 /** A unit's `delayToRecycle` without a specific 「Die」 clip: the `Character` / `Enemy` constructors' 1 s. */
 const RECYCLE_DELAY = 1;
+
+/**
+ * The ends that raise no deployment cost: the 突袭 jump, which the client ends with MOVE_LIKE_RESPAWN_SELF (its card is not
+ * recycled; a 【移动】 is no exit here at all), and the 联防 forced exit (PRTS 卫戍协议/帮助 §联防阶段 "部署费用回归初始部署费用").
+ */
+const COST_FREE_EXITS = new Set(['raid', FORCED_EXIT]);
 
 /**
  * How long (s) after `u` ended it stays in the battle's unit lists (`_allUnits`, `_chars`): the official game mode's
@@ -101,6 +107,9 @@ export class BattleDeploy {
       if (u.alive || u.removed) return false;   // (a finish that deployed it, or took it off for good)
     }
     const first = u.deploySeq === 0;
+    u.deployCost = u.cardCost;   // (what the card buffs until its next deployment made of it: they end here)
+    u.costDelta = 0;
+    u.costSwap = null;
     u.alive = true;
     u.deployed = true;
     u.removed = false;
@@ -249,6 +258,9 @@ export class BattleDeploy {
       unit._clearOnLeave = true;
       unit.markDirty();
       if (unit.kind === 'op' && !permanent) {
+        // Card.OnRecycle: the next deployment costs more (Unit.cardCost). Before the `death` handlers: a free revival in one
+        // (不屈, 阿戈尔, 复活: a card buff that makes the next deployment free) is an exit like any other
+        if (!COST_FREE_EXITS.has(reason)) unit.respawnCostCnt++;
         if (reason === 'killed') { const pp = this._pp(unit.ownerId); if (pp) pp.deaths++; }
         // the redeploy timer as it stands, so the `death` handlers find the body down (isDown); set again once its buffs
         // ended, below (opRespawnAt)
@@ -367,7 +379,7 @@ export class BattleDeploy {
 
   /**
    * Immediately redeploy a dead (or retreated) ally on its rest tile (restTile: its home). opts:
-   *   free=true   no DP cost (false: pays `base.cost`, refused when the player lacks the DP)
+   *   free=true   no DP cost (false: pays `cardCost`, refused when the player lacks the DP)
    *   tile=[r,c]  land on this in-rect tile instead (the home stays the board tile); refused (false) when the tile is
    *               outside the rect, a living unit stands there or another knocked-out operator lies there — no fallback
    *   keepSp      keep the SP the unit had (保留技力): its SP total added to the initial SP, before the `deploy` hook fires
@@ -391,7 +403,7 @@ export class BattleDeploy {
     if (occ && occ.alive && occ !== unit) return false;
     if (this.downOn(r, c, unit)) return false;
     const ps = this.getPlayer(unit.ownerId);
-    const cost = unit.base.cost;
+    const cost = unit.cardCost;
     let paid = 0;
     if (!free) {
       if (!ps || !this.canPayDp(unit.ownerId, cost)) return false;
@@ -484,7 +496,7 @@ export class BattleDeploy {
    */
   _opRedeployReady(u) {
     if (this.time + 1e-9 < u.respawnAt) return false;
-    return this.canPayDp(u.ownerId, u.base.cost);
+    return this.canPayDp(u.ownerId, u.cardCost);
   }
 
   /**
@@ -500,7 +512,7 @@ export class BattleDeploy {
     if (this.downOn(r, c, u)) return false;
     const ps = this.getPlayer(u.ownerId);
     if (!ps) return false;
-    const cost = u.base.cost;
+    const cost = u.cardCost;
     const paid = Math.min(ps.dp - ps.dpMin, cost);
     ps.dp -= paid;
     if (this._deploy(u, { initial: false })) return true;

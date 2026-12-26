@@ -82,7 +82,7 @@ test('耀骑士临光 garrison_58: no candidate — she lies down and still gain
   assert.deepEqual(gains(h), {}, 'the 突袭 retreat is no finish of hers');
   h.run(1);
   for (let i = 0; i < 3; i++) {
-    if (!near.alive) h.run(8);
+    if (!near.alive) { b.getPlayer(near.ownerId).dp = 99; h.run(8); }
     assert.ok(near.alive, `deployed again (${i})`);
     b.kill(near);
     assert.ok(b.isDown(near), 'no candidate: knocked out as usual');

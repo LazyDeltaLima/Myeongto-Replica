@@ -176,8 +176,8 @@ const STAT_EPS = { interval: 0.005, res: 0.05, moveSpeed: 0.005 };
 
 /**
  * How a live stat compares with the unit's base (the official card's colours): 'up' (green) when it helps — higher,
- * or a shorter attack interval —, 'down' (red) when it hurts, null when equal or unknown.
- * @param {string} key maxHp | atk | def | res | interval | blockCnt | moveSpeed
+ * or a shorter attack interval, a lower cost —, 'down' (red) when it hurts, null when equal or unknown.
+ * @param {string} key maxHp | atk | def | res | interval | blockCnt | moveSpeed | cost
  * @param {number | null | undefined} cur @param {number | null | undefined} base
  * @returns {'up'|'down'|null}
  */
@@ -185,7 +185,7 @@ export function statTone(key, cur, base) {
   if (!Number.isFinite(cur) || !Number.isFinite(base)) return null;
   const d = /** @type {number} */ (cur) - /** @type {number} */ (base);
   if (Math.abs(d) < (STAT_EPS[key] ?? 0.5)) return null;
-  return (key === 'interval' ? d < 0 : d > 0) ? 'up' : 'down';
+  return (key === 'interval' || key === 'cost' ? d < 0 : d > 0) ? 'up' : 'down';
 }
 
 /**
@@ -464,7 +464,7 @@ export function chessStatsBlock({ rec: r, chess, live = null }) {
         <${Stat} k=${t('法术抗性')} ...${st.res} />
         <${Stat} k=${t('攻击间隔')} ...${st.interval} />
         <${Stat} k=${t('阻挡数')} ...${st.blockCnt} />
-        <${Stat} k=${t('部署费用')} v=${s.cost ?? '—'} />
+        <${Stat} k=${t('部署费用')} ...${liveStat(live, 'cost', s.cost, (v) => String(v))} />
         <${Stat} k=${t('再部署')} v=${s.respawnTime != null ? `${s.respawnTime}s` : '—'} />
       </div>
       <div class="drange"><span class="dstat__k">${t('攻击范围')}</span><${RangeGrid} grid=${cardRangeGrid(live, rec, chess)} /></div>

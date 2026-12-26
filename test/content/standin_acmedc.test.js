@@ -298,6 +298,7 @@ test('S2 宛如天启 of several Touches: every 医疗 operator of the field, an
   for (const u of [strong, weak, lone]) at(u, 0.3, `${u.uid}: the stronger one alone`);
   at(tank, 0, 'not a non-medic');
   medic.respawnAt = 0;
+  h.b.getPlayer(medic.ownerId).dp = medic.cardCost;
   assert.ok(h.runUntil(() => medic.deployed, 5), 'back on the field');
   h.step();
   at(medic, 0.3, 'one that comes while it runs');

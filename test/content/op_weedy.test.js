@@ -397,9 +397,9 @@ test('PUS-X trait: redeployed on a 高台 she gets half her cost back (not at th
       assert.equal(u.ground, !ranged, `${tile}: ground`);
       approx(h.b.players[0].dp, 0, 'nothing at the start');
       h.b.dealDamage(null, u, { amount: 1e9, type: 'true' });
-      h.b.players[0].dp = u.base.cost;
+      h.b.players[0].dp = u.cardCost;
       assert.ok(h.runUntil(() => u.alive, 80), 'redeployed');
-      approx(h.b.players[0].dp, mod === X && ranged ? u.base.cost * 0.5 : 0, `${mod ?? 'none'} on ${ranged ? 'a 高台' : 'the ground'}`);
+      approx(h.b.players[0].dp, mod === X && ranged ? Math.floor(u.base.cost * 0.5) : 0, `${mod ?? 'none'} on ${ranged ? 'a 高台' : 'the ground'}`);
       done(h);
     }
   }

@@ -322,6 +322,6 @@ export class BattleTiles {
     const [r, c] = this.restTile(u);
     const occ = this._occ[r * COLS + c];
     if ((occ && occ.alive && occ !== u) || this.downOn(r, c, u)) return DOWN_STATE.WAIT_TILE;
-    return !this.canPayDp(u.ownerId, u.base.cost) ? DOWN_STATE.WAIT_DP : DOWN_STATE.COUNTING;
+    return !this.canPayDp(u.ownerId, u.cardCost) ? DOWN_STATE.WAIT_DP : DOWN_STATE.COUNTING;
   }
 }

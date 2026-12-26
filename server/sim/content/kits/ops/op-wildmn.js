@@ -51,12 +51,11 @@ export default {
             for (const a of battle.allyUnits) {
               if (a === unit || a.kind !== 'op' || a.ownerId !== unit.ownerId || a.alive || a.removed || a.def.profession !== 'WARRIOR') continue;
               const done = a.mem.wildmnCut ?? 0;
-              const d = Math.min(cut, cap - done, a.base.cost);
-              if (d > 0) { a.base.cost -= d; a.mem.wildmnCut = done + d; }
+              const d = Math.min(cut, cap - done);
+              if (d > 0) { a.costDelta -= d; a.mem.wildmnCut = done + d; }
             }
           } else if (u.mem.wildmnCut > 0) {
-            // the discount is consumed by this deployment
-            u.base.cost += u.mem.wildmnCut;
+            // the discount is consumed by this deployment (battle/deploy.js _deploy ended it)
             u.mem.wildmnCut = 0;
           }
         }, { owner: unit });

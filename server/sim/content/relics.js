@@ -670,7 +670,7 @@ export const BATTLE_RELICS = Object.freeze({
   rogue_1_relic_m10: randomOp((v) => ({ own: { atk: v.stat, hp: v.stat } })),
   // 凝冰砥石: 集成战略 doubles the drawn operator's Max HP, ATK, DEF, RES, block, initial SP and deployment cost (maintainer
   // decision 2026-12-26: all of it). The block and the SP are the operator's own, × (mul − 1) more; the cost is what its
-  // redeployment pays (battle/deploy.js _redeployOp)
+  // redeployment pays (Unit.cardCost: doubled before the rise per redeployment)
   rogue_3_relic_fight_8(battle, h) {
     const more = h.relic.values.mul - 1;
     const drawn = randomOp((v, _battle, _h, unit) => ({ own: { atk: v.stat, def: v.stat, hp: v.stat, res: v.stat }, blockCnt: more * unit.base.blockCnt }))(battle, h);

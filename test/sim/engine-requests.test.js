@@ -411,7 +411,7 @@ test('redeploy: { tile } lands on another tile (home unchanged; knocked out ther
   h.b.retreat(u);
   const dp = p.dp;
   assert.equal(h.b.redeploy(u, { free: false, tile: [9, 5] }), true);
-  approx(p.dp, dp - u.base.cost, 1e-9, 'paid');
+  approx(p.dp, dp - u.cardCost, 1e-9, 'paid');
   checkInvariants(h.b);
 });
 

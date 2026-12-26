@@ -213,7 +213,7 @@ test('锏 garrison_240: each deployment → own active bonds +8 / +16, at most 2
     for (let i = 0; i < 3; i++) { // redeploys: each one more, up to the cap
       h.b.kill(u);
       u.respawnAt = h.b.time;
-      h.b.getPlayer(u.ownerId).dp += u.base.cost;
+      h.b.getPlayer(u.ownerId).dp += u.cardCost;
       h.run(1);
       assert.ok(u.alive && u.deployed, `${q}: redeployed`);
       assert.deepEqual(gains(h), Object.fromEntries(['kazimierzShip', 'kjeragShip'].map((b) => [b, Math.min(cap, n * (i + 2))])), `${q}: redeploy ${i + 1}`);

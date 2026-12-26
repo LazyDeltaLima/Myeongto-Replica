@@ -34,16 +34,16 @@ test('a knocked-out operator is `down` until it redeploys: its timer, then waiti
   assert.deepEqual(d.slice(4), [9, 5], 'the tile it lies on (player report F5 after 0.1.0)');
   assert.ok(h.b.fieldMeta().units.some((u) => u.id === a.id), 'a client joining now gets its UnitInfo');
   h.run(6.5);
-  assert.equal(downOf(h, a.id)[3], DOWN_STATE.WAIT_DP, 'timer done, 6.5 DP < cost 12');
+  assert.equal(downOf(h, a.id)[3], DOWN_STATE.WAIT_DP, 'timer done, 6.5 DP < cost 12 × 1.5');
   // "倒地干员所在地块视为可部署，但所有我方单位在此处的部署行为将被阻止" (PRTS 卫戍协议/帮助): WAIT_TILE (its tile taken)
   // is a safeguard only — no summon (or any ally) is deployed on the tile it lies on
   assert.equal(h.b.spawnToken('p1', 'token_test', 9, 5, { def: TOKEN }), null, 'no summon on its tile');
   assert.equal(h.b.isReservedTile(9, 5), true);
-  h.run(5);
-  assert.ok(!a.alive, 'no redeploy while the DP is short (11.5 < 12)');
+  h.run(11);
+  assert.ok(!a.alive, 'no redeploy while the DP is short (17.5 < 18)');
   assert.equal(downOf(h, a.id)[3], DOWN_STATE.WAIT_DP);
   h.run(1);
-  assert.ok(a.alive && a.deployed, 'redeployed on its tile once the DP is there (12.5 ≥ 12)');
+  assert.ok(a.alive && a.deployed, 'redeployed on its tile once the DP is there (18.5 ≥ 18)');
   assert.deepEqual([a.tileR, a.tileC], [9, 5]);
   assert.equal(downOf(h, a.id), null);
   assert.equal(h.snapshot().down, undefined);

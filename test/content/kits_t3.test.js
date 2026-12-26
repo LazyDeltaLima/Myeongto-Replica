@@ -288,8 +288,9 @@ test('3_07 见行者: 惊爆射击 pushes enemies forward + stun (wall / collisi
   const p = r.b.getPlayer('p1');
   r.b.dealDamage(null, g, { type: 'true', amount: 1e7 });
   p.dp = 50;
+  const paid = g.cardCost;
   r.b.redeploy(g, { free: false });
-  approx(p.dp, 50 - g.base.cost + g.base.cost * TR(gid).value, 1e-6, 'half the cost back on a ranged tile');
+  approx(p.dp, 50 - paid + Math.floor(g.base.cost * TR(gid).value), 1e-6, 'half its own cost back on a ranged tile, rounded down, not of the raised one');
   done(r);
 });
 
@@ -1052,7 +1053,7 @@ test('3_07 见行者: 惊爆射击 fires on an enemy inside the skill range only
   const p = r.b.getPlayer('p1');
   p.dp = 50;
   assert.ok(r.b.redeploy(g, { free: false }));
-  approx(p.dp, 50 - g.base.cost, 1e-6, 'ground tile: no refund');
+  approx(p.dp, 50 - g.cardCost, 1e-6, 'ground tile: no refund');
   done(r);
 });
 

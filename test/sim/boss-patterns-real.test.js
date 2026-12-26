@@ -253,7 +253,10 @@ test('real boss_6 field: the first 防护背心 阿利斯泰尔 animates guards 
   // the first vest FRONT (maintainer decision 2026-10-15)
   const b = realBossField('boss_6', { extra: [{ chessId: 'chess_char_1_02_a', row: 10, col: 8 }, { chessId: 'chess_char_1_02_a', row: 9, col: 7 }] });
   const lion = () => b.enemies.find((e) => e.alive && e.defId === 'enemy_9032_aclionk');
-  for (let i = 0; i < 30 * 600 && !b.finished && !(lion() && lion().findBuff('boss:vest')); i++) b.step();
+  for (let i = 0; i < 30 * 600 && !b.finished && !(lion() && lion().findBuff('boss:vest')); i++) {
+    for (const p of b.players) p.dp = 99;   // (the operators come back in time to fell what he animates)
+    b.step();
+  }
   const v = lion() && lion().findBuff('boss:vest');
   assert.ok(v, 'a vest was animated');
   assert.equal(v.data.side, -1);

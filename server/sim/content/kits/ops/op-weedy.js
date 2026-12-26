@@ -370,7 +370,7 @@ export default {
         if (back > 0) {
           battle.on('deploy', (ctx) => {
             if (ctx.unit !== unit || ctx.initial || unit.ground) return;
-            const n = unit.base.cost * back;
+            const n = Math.floor(unit.base.cost * back);   // ReturnDeployCost: the operator's COST attribute, not what the card cost
             battle.addDp(unit.ownerId, n);
           }, { owner: unit });
         }

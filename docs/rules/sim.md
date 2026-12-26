@@ -6526,6 +6526,22 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
 - 아미야(`skchr_amiya3_2`) `S2Attack`의 대상은 주문 프레임에 고른다 [추정·엔진: 공식은 한 프레임 뒤; `onStart`가 주문에 불려서].
 - 재발 방지: 원인 제거 — 프레임 수는 추출기가 프리팹에서 읽고, 모르는 꼴이면 멈춘다. 엔진은 `test/sim/timed-skill-spell.test.js`.
 
+## 다시 배치할 때의 배치 코스트 (2026-12-27, 공식 클라에서 확인)
+
+- **규칙**: 오퍼레이터의 카드는 필드에서 퇴장할 때마다 횟수를 1 올리고(`Deck.Card.OnRecycle`), 배치 코스트는 내림(기본 × min(2, 1 + 0.5 × 횟수))이다(`Deck.Card.get_rawCost`, `CHARACTER_RESPAWN_COST_MULTIPLIER` 0.5·`CHARACTER_RESPAWN_COST_MAX_MULTIPLIER` 2). 첫 재배치는 1.5배, 두 번째부터 2배다. 전: 늘 기본 코스트.
+- **차례**: 기본에는 편성 보정(「키트의 범위 오라」의 편성 버프)과 임계의 유물 「얼음 숫돌」의 2배가 이미 들어 있다. 다음 배치까지 가는 카드 버프의 증감은 오른 값 뒤에 든다(`get_cost`).
+- **세는 퇴장**: 쓰러짐과 퇴각 모두(행상인의 퇴각, 스킬이 시킨 퇴각 포함). 곧바로 무료로 다시 서는 부활도 센다: 【에기르】·【불굴】·'M3 고치 갑옷'·전략 '에르망가르드'는 다음 배치의 코스트와 재배치 시간을 0으로 만드는 카드 버프(`CreateCardBuff` `UNTIL_NEXT_SPAWN`)일 뿐이고 카드는 보통처럼 회수된다. 그래서 무료로 선 뒤 다시 쓰러지면 두 번째다.
+- **안 세는 퇴장**: 카드를 회수하지 않는 퇴장 둘(`BattleController.OnCharacterFinished`: `RESPAWN_SELF`, `MOVE_LIKE_RESPAWN_SELF`). 이 서버에서는 【이동】(`Battle.moveRedeploy`, 퇴장이 아님)과 【기습】의 점프(`raid`)가 뒤의 것이고, 앞의 것을 쓰는 자리는 없다.
+- **연합 방어**: 코스트가 처음 값에서 다시 시작한다(PRTS 「卫戍协议/帮助」 联防阶段 「部署费用回归初始部署费用」). 쓰러진 채 들어와 시작 때 강제 퇴장하는 오퍼레이터도 처음 값이다 [ASSUMED·CN: 한국·글로벌 클라의 강제 퇴장은 보통 회수라 1.5배가 될 것으로 읽히지만, 같은 문장의 「남은 재배치 시간 상속」도 그 클라에 없어 규정의 새 코드로 보고 PRTS를 따른다].
+- **소환물**은 오르지 않는다(`TokenCard.get_rawCost`에 배율이 없음). 횟수를 끄는 버프(`not_add_respawn_cost_cnt`)는 이 모드에 없다: 전역 버프 프리팹(EN 914개·CN 990개)·버프 템플릿·표·레벨 전수에서 `char_1048_orchd2`만 쓴다.
+- **코드**: 셈은 `server/sim/units.js Unit.cardCost` 하나다. 횟수는 `battle/deploy.js _remove`가 올리고, 카드 버프 자리(`costDelta`·`costSwap`)는 `_deploy`가 비운다. 코스트를 내는 자리, 쓰러진 상태 표시(`_downState`), 정보 창이 모두 이것을 읽는다.
+- **키트가 보는 코스트**:
+  - 오퍼레이터의 능력치 코스트(안 오름): 위디(`char_400_weedy`) PUS-X와 인포서(`char_4036_forcer`) 특성의 환급(`return_deploy_cost`, 내림; 전: 소수까지 줌), 클로저(`char_4228_closur`) S2의 환급(`closur_s_2[friend]`, 올림).
+  - 카드의 지금 코스트(오름): 실버애쉬 더 레인프로스트(`char_1045_svash2`)의 <눈보라의 눈> 왼쪽·오른쪽 나누기와 가장 가까운 카드(대기 줄은 코스트가 바뀌면 다시 정렬됨). S1·S2의 감소는 오른 값에서 뺀다. S3의 첫 발동이 맞바꾸는 것은 오르기 전의 코스트이고 다음 배치에서 끝난다(`svash2_s_3[deck_build]`; 전: 전투 끝까지 남음).
+  - 와일드메인(`char_496_wildmn`) 재능의 감소도 오른 값에서 뺀다.
+- **정보 창**: 쓰러진 오퍼레이터는 지금 다시 배치하는 코스트, 서 있는 오퍼레이터는 자기 코스트(`unitStatsEntry` `cost`). 쓰러진 오퍼레이터 위의 표시는 숫자가 아니라 「DP」라 그대로다.
+- 재발 방지: `test/match/redeploy-cost.test.js`
+
 ## 공격 배율과 피해 배율 (2026-12-26, 공식 클라에서 확인)
 
 - **규칙**: 버프가 피해를 키우거나 줄이는 자리는 그 노드가 도는 사건으로 갈린다. 계산 사건(ON_CALCULATE_DAMAGE·ON_BEING_CALCULATE_DAMAGE)의 `AtkScaleUp`(곱함)·`AtkAdditionUpBeforeCalcDamage`(더함)는 **공격값**을 바꾼다: 방어력·마법 저항 앞이고, 피해의 `originAtk`에 든다. 그 뒤 사건(ON_OUTPUT_DAMAGE·ON_TAKE_DAMAGE·ON_APPLYING_MODIFIER 등)의 `DamageScale`·`ModifierScaleUp`·`DamageScaleBaseOnDistance`와 `BlockDamage`는 **셈이 끝난 피해**를 바꾼다: `originAtk`에는 안 든다. 근거: `BattleFormula.CalculateDamage`, `AttackInfo.GetFinalAtk`, `BattleUtil.CalculateDamageBySource`.

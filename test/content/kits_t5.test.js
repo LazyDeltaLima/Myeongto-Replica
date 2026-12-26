@@ -864,7 +864,7 @@ test('凛御银灰 S2: the cost cut and the slash of the waiting ops come as the
   const h = makeBattle({
     defs: {
       enemies: { enemy_dummy: dummy() },
-      chess: { t_dear: { ...chessRec({ id: 't_dear', stats: { cost: 20, atk: 500, maxHp: 1000, respawnTime: 60 }, skill: null }) } },
+      chess: { t_dear: { ...chessRec({ id: 't_dear', stats: { cost: 12, atk: 500, maxHp: 1000, respawnTime: 60 }, skill: null }) } },
     },
     units: [{ chessId: 'chess_char_5_14_a', row: 9, col: 3 }, { chessId: 't_dear', row: 12, col: 5 }],
     autoFinish: false, timeLimit: 120,
@@ -872,14 +872,14 @@ test('凛御银灰 S2: the cost cut and the slash of the waiting ops come as the
   const u = h.unit('chess_char_5_14_a'), op = h.unit('t_dear');
   h.step();
   const eye = u.mem.eyeCost, cut = bbOf(u).cost;
-  assert.ok(op.base.cost >= eye && op.base.cost - cut < eye, 'right of the eye, left of it once cut');
-  const c0 = op.base.cost;
   h.b.dealDamage(null, op, { amount: 1e6, type: 'true' });
+  const c0 = op.cardCost;
+  assert.ok(op.base.cost < eye && c0 >= eye && c0 - cut < eye, 'right of the eye by its raised cost, left of it once cut');
   h.spawn('enemy_dummy', { pos: [9, 4] });
   u.skill.gainSp(1000);
   assert.ok(h.runUntil(() => u.skill.activations > 0, 3));
   assert.ok(u.skill._castStage, 'its strike is still to come');
-  assert.equal(op.base.cost, c0 - cut, 'the cut at the cast');
+  assert.equal(op.cardCost, c0 - cut, 'the cut at the cast');
   assert.equal(op.mem.svashCasts, 1, 'the slash too');
   h.strike(u);
   assert.equal(op.mem.svashCasts, 1);

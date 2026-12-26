@@ -714,13 +714,13 @@ test('1_19 野鬃: 夹枪冲锋 wider range, ATK +atk, pushes targets away; elit
   const h2 = run({ units: [{ chessId: idb, row: 9, col: 4 }, { chessId: 'chess_char_1_12_a', row: 9, col: 6 }], flags: { dpInit: 99 } });
   h2.step();
   const wm = h2.unit(idb), est = h2.unit('chess_char_1_12_a');
-  const cost0 = est.base.cost;
   h2.b.kill(est, null);
+  const cost0 = est.cardCost;
   h2.b.kill(wm, null);
   h2.b.redeploy(wm);
-  assert.equal(est.base.cost, cost0 + t.value, 'undeployed 近卫 costs 1 less');
+  assert.equal(est.cardCost, cost0 + t.value, 'undeployed 近卫 costs 1 less');
   h2.b.redeploy(est);
-  assert.equal(est.base.cost, cost0, 'the discount is consumed by the deployment');
+  assert.equal(est.cardCost, cost0, 'the discount is consumed by the deployment');
   done(h2);
 });
 
@@ -1541,11 +1541,11 @@ test('1_19 野鬃 normal: 一致向前 only on the first deployment', () => {
   const h = run({ units: [{ chessId: id, row: 9, col: 4 }, { chessId: 'chess_char_1_12_a', row: 9, col: 6 }], flags: { dpInit: 99 } });
   h.step();
   const wm = h.unit(id), est = h.unit('chess_char_1_12_a');
-  const cost0 = est.base.cost;
   h.b.kill(est, null);
+  const cost0 = est.cardCost;
   h.b.kill(wm, null);
   h.b.redeploy(wm);
-  assert.equal(est.base.cost, cost0, 'a redeployment gives no discount');
+  assert.equal(est.cardCost, cost0, 'a redeployment gives no discount');
   done(h);
 });
 

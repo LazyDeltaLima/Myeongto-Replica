@@ -13,7 +13,7 @@
 
 import { aggregateMods } from './buffs.js';
 import { flagsOf } from './snapshot.js';
-import { ASPD_MIN, ASPD_MAX, MOVE_SPEED_MIN, ELEMENT_GAUGE_MAX, ELEMENT_GAUGE_MAX_LEADER } from './constants.js';
+import { ASPD_MIN, ASPD_MAX, MOVE_SPEED_MIN, ELEMENT_GAUGE_MAX, ELEMENT_GAUGE_MAX_LEADER, RESPAWN_COST_MAX, RESPAWN_COST_STEP } from './constants.js';
 import { DIR_VEC, normDir } from './dir.js';
 import { faceOf } from '../../shared/faceTurn.js';
 import { runeMul } from '../../shared/potential.js';
@@ -191,6 +191,12 @@ export class Unit {
     this.deployedAt = -Infinity;
     this.deathAt = -Infinity;
     this.respawnAt = Infinity;
+    // its card's deployment cost (cardCost): how often it left the field in this battle (battle/deploy.js _remove), and what
+    // lasts until its next deployment (the client's card buffs UNTIL_NEXT_SPAWN; battle/deploy.js _deploy ends them)
+    this.respawnCostCnt = 0;
+    this.costDelta = 0;                                            // added after the rise
+    this.costSwap = /** @type {number | null} */ (null);           // in the place of its own cost, before the rise
+    this.deployCost = 0;                                           // the card's cost as it was last deployed
     // a summon piece's wait in the automatic deployment pass (battle/deploy.js awaitRedeploy): true when it deployed it
     this.redeployTry = /** @type {((battle: import('./Battle.js').Battle) => boolean) | null} */ (null);
     this.deploySeq = 0;         // deployment counter; also the identity of one deployment (content: `seq === u.deploySeq`)
@@ -232,6 +238,17 @@ export class Unit {
   }
 
   markDirty() { this._dirty = true; }
+
+  /**
+   * What its next deployment costs (the client's `Deck.Card.get_cost`), the one place this is counted: its own cost — the
+   * deck changes and the relic 凝冰砥石 are in `base.cost` — × min(2, 1 + 0.5 × the times it left the field), rounded down; the card
+   * buffs until its next deployment (`costDelta`) come on top. A summon's never rises: only operators count their exits
+   * (`TokenCard.get_rawCost` has no multiplier). docs/rules/sim.md 「다시 배치할 때의 배치 코스트」.
+   */
+  get cardCost() {
+    const raw = (this.costSwap ?? this.base.cost) * Math.min(RESPAWN_COST_MAX, 1 + RESPAWN_COST_STEP * this.respawnCostCnt);
+    return Math.max(0, Math.floor(raw + 1e-9) + this.costDelta);
+  }
 
   /** Horizontal sign of the direction (LEFT ⇒ −1, else +1): sprite flip only — geometry uses `dir` / `fwd`. */
   get facing() { return this.dir === 'LEFT' ? -1 : 1; }

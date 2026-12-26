@@ -38,7 +38,7 @@ test('initial deployment order: by column from the left, top to bottom within a 
   assert.deepEqual(order, [['a', 3, 17, -1], ['c', 5, 14, -1], ['b', 3, 14, -1]]);
 });
 
-test('DP: starts at 10, +1/s, cap 99; dead operator redeploys after respawnTime when DP ≥ cost', () => {
+test('DP: starts at 10, +1/s, cap 99; dead operator redeploys after respawnTime when DP ≥ cost (its first redeployment: × 1.5)', () => {
   const h = makeBattle({
     defs: { chess: { t_guard: guard({ stats: { respawnTime: 5, cost: 20 } }) } },
     units: [{ chessId: 't_guard', row: 9, col: 5 }], content: 'none', timeLimit: 200,
@@ -50,10 +50,10 @@ test('DP: starts at 10, +1/s, cap 99; dead operator redeploys after respawnTime 
   h.b.dealDamage(null, g, { amount: 1e9, type: 'true' });
   assert.equal(g.alive, false);
   assert.equal(h.result().perPlayer.p1.deaths, 1);
-  h.run(5.2);
-  assert.equal(g.alive, false, 'respawn time elapsed but DP (≈15) < cost 20');
+  h.run(15.2);
+  assert.equal(g.alive, false, 'respawn time elapsed but DP (≈25) < cost 20 × 1.5');
   h.run(5);
-  assert.equal(g.alive, true, 'redeployed once DP reached 20');
+  assert.equal(g.alive, true, 'redeployed once DP reached 30');
   assert.ok(pl.dp < 2, `dp spent (${pl.dp})`);
   approx(g.hp, g.s.maxHp);
   h.run(150);

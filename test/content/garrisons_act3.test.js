@@ -213,6 +213,7 @@ test('浊心斯卡蒂 garrison_64: each deployment of an operator in her attack 
     const a = h.unit('a');
     h.b.kill(a);
     a.respawnAt = h.b.time;
+    h.b.getPlayer(a.ownerId).dp += a.cardCost;
     h.run(1);
     assert.ok(a.alive && a.deployed);
     assert.equal(gains(h).egirShip, 3 * n, `${q}: the redeploy`);
@@ -227,7 +228,7 @@ test('浊心斯卡蒂 garrison_64: each deployment of an operator in her attack 
     const s = h.unit('s');
     h.b.kill(s);
     s.respawnAt = h.b.time;
-    h.b.getPlayer(s.ownerId).dp += s.base.cost;   // a's redeploy spent the DP
+    h.b.getPlayer(s.ownerId).dp += s.cardCost;   // a's redeploy spent the DP
     h.run(1);
     assert.ok(s.alive && s.deployed);
     assert.equal(gains(h).egirShip, 5 * n, `${q}: her own redeploy`);
@@ -451,6 +452,7 @@ test('深巡 142: a summon and a walking ally of the range take the attribute bu
   isolate(h, i);
   h.b.kill(s);
   s.respawnAt = h.b.time;
+  h.b.getPlayer(s.ownerId).dp += s.cardCost;
   h.run(1);
   assert.ok(s.alive && s.findBuff(ASPD), 'she deploys again (the case ran)');
   assert.equal(t.findBuff(ASPD)?.mods.aspd, 2, 'the summon');
@@ -508,11 +510,13 @@ test("a teammate's operators on a shared field are in the ranges of 深巡 142, 
   const was = gains(h).egirShip;
   h.b.kill(q);
   q.respawnAt = h.b.time;
+  h.b.getPlayer(q.ownerId).dp += q.cardCost;
   h.run(1);
   assert.ok(q.alive && q.deployed);
   assert.equal(gains(h).egirShip - was, 2, 'the deployment');
   h.b.kill(s);
   s.respawnAt = h.b.time;
+  h.b.getPlayer(s.ownerId).dp += s.cardCost;
   h.run(1);
   assert.ok(q.findBuff(ASPD), 'the attribute buff');
   const e = foes(h)[0];
