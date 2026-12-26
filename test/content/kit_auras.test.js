@@ -202,3 +202,94 @@ test('伊内丝 S1: the DoT and the DP come before the hit (a dodged one too), i
   for (const [, amount] of dots) near(amount, atk * CHESS[ID].skills[0].bb.bleed_atk_scale, 'her ATK at the hit');
   done(h);
 });
+
+const PICK_WHY = 'docs/rules/sim.md 「아군 한 명을 고르는 오라」';
+const ANGEL = 'chess_char_3_01_a', BLESS = 'talent:angel_bless_ally';
+/** Who wears `angel`'s blessing. */
+const blessed = (h, angel) => h.b.allyUnits.filter((a) => a.findBuff(`${BLESS}:${angel.id}`));
+const fall = (h, u) => h.b.dealDamage(null, u, { amount: 1e9, type: 'true' });
+
+test('能天使 天使的祝福: alone at first, the first ally that comes gets it; it is not given again until she comes back, and ends with her', () => {
+  const h = makeBattle({ autoFinish: false, timeLimit: 900, defs: { enemies: ENEMIES }, flags: { prebuiltInterval: 0.2, dpPerSec: 0, dpMax: 999 },
+    units: [[ANGEL, 3], ['chess_char_1_01_a', 4], ['chess_char_1_02_a', 5]].map(([chessId, col], i) => ({ uid: i + 1, chessId, row: 10, col })) });
+  const [angel, second, third] = [1, 2, 3].map((i) => h.unit(i));
+  h.run(0.15);
+  assert.ok(angel.deployed && !second.deployed);
+  h.run(0.25);
+  assert.deepEqual(blessed(h, angel), [second], `the one after her — ${PICK_WHY}`);
+  h.run(1);
+  near(second.s.atk, second.base.atk * (1 + second.findBuff(`${BLESS}:${angel.id}`).mods.atkPct), 'ATK');
+  assert.ok(third.deployed);
+  fall(h, second);
+  h.run(0.5);
+  assert.deepEqual(blessed(h, angel), [], `nobody else takes it — ${PICK_WHY}`);
+  h.b.redeploy(second);
+  h.run(0.5);
+  assert.deepEqual(blessed(h, angel), [], `nor the one back — ${PICK_WHY}`);
+  fall(h, angel);
+  h.b.redeploy(angel);
+  h.run(0.5);
+  assert.equal(blessed(h, angel).length, 1, 'a new pick with her new deployment');
+  fall(h, angel);
+  h.run(0.1);
+  assert.deepEqual(blessed(h, angel), [], `gone with her — ${PICK_WHY}`);
+  done(h);
+});
+
+test('能天使 天使的祝福: a random operator of any player — no summon, no 孤立 one until it can be selected; two of hers both count', () => {
+  const picks = new Set();
+  for (let seed = 1; seed <= 12; seed++) {
+    const h = makeBattle({ seed, autoFinish: false, timeLimit: 900, defs: { enemies: ENEMIES }, units: [[ANGEL, 3], ['chess_char_1_01_a', 4], ['chess_char_1_02_a', 5]].map(([chessId, col], i) => ({ uid: i + 1, chessId, row: 10, col })) });
+    h.run(0.2);
+    const got = blessed(h, h.unit(1));
+    assert.equal(got.length, 1);
+    picks.add(got[0].uid);
+  }
+  assert.deepEqual([...picks].sort(), [2, 3], 'either of the two');
+
+  const side = (playerId, seat, units) => ({ playerId, seat, side: seat ? 'R' : 'L', colOffset: 0, bonds: {}, bandId: null, playerEffects: [], units });
+  const h = makeBattle({ autoFinish: false, timeLimit: 900, defs: { enemies: ENEMIES }, players: [
+    side('p1', 0, [{ uid: 1, kind: 'chess', chessId: ANGEL, row: 10, col: 3 }]), side('p2', 1, [{ uid: 2, kind: 'chess', chessId: ANGEL, row: 10, col: 6 }])] });
+  h.run(0.2);
+  const [a, b] = [h.unit(1), h.unit(2)];
+  assert.notEqual(a.ownerId, b.ownerId);
+  assert.deepEqual([blessed(h, a), blessed(h, b)], [[b], [a]], `the other player's operator — ${PICK_WHY}`);
+  near(a.s.atk, a.base.atk * (1 + 2 * a.findBuff('talent:angel_bless').mods.atkPct), 'her own and the other 能天使\'s (disableOverride)');
+
+  const { h: h2, us: [angel, only] } = (() => {
+    const x = makeBattle({ autoFinish: false, timeLimit: 900, defs: { enemies: ENEMIES }, units: [ANGEL, 'chess_char_1_01_a'].map((chessId, i) => ({ uid: i + 1, chessId, row: 10, col: 3 + i })),
+      setup: (bt) => bt.on('deploy', ({ unit: u }) => { if (u.uid === 2) bt.addBuff(u, { key: 'test:iso', flags: { isolated: true } }); }, { priority: 1e6 }) });
+    return { h: x, us: [x.unit(1), x.unit(2)] };
+  })();
+  h2.run(0.5);
+  assert.deepEqual(blessed(h2, angel), [], '孤立: not selectable');
+  only.kind = 'token';
+  h2.b.removeBuff(only, 'test:iso');
+  h2.run(0.2);
+  assert.deepEqual(blessed(h2, angel), [], 'a summon: not in its profession mask');
+  only.kind = 'op';
+  h2.run(0.2);
+  assert.deepEqual(blessed(h2, angel), [only], `tried again while it stays — ${PICK_WHY}`);
+});
+
+test('能天使 天使的祝福 on the real match path: the first piece of the deployment gives it to the second', async () => {
+  const { makeMatch } = await import('../match/harness.js');
+  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats: [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }], seed: 3 }).start();
+  h.toPrep(3);
+  const m = h.m, ps = h.ps('p_0');
+  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
+  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  [[ANGEL, 3], ['chess_char_1_02_a', 4]].forEach(([id, col]) => {
+    const p = ps.acquireChess(id, { source: 'buy' });
+    assert.ok(m.handle('p_0', { t: 'g.move', uid: p.uid, to: { area: 'board', row: 10, col }, dir: 'RIGHT' }).ok, id);
+  });
+  const b = createBattleFromSpec(JSON.parse(JSON.stringify(buildBattleSpec({ ...m._normalOpts(ps), battleId: 'ra', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent }))), m.ds);
+  let started = false;
+  b.on('battleStart', () => { started = true; });
+  while (!started && b.time < 10) b.step();
+  const [angel, second] = b.allyUnits.filter((u) => u.kind === 'op').sort((x, y) => x.deploySeq - y.deploySeq);
+  assert.equal(angel.defId, ANGEL, 'she comes first');
+  assert.deepEqual(blessed({ b }, angel).map((u) => u.id), [second.id], PICK_WHY);
+  m.dispose?.();
+});

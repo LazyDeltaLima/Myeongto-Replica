@@ -2021,15 +2021,11 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   2 = 시전 시작에 표시, `OnTick`이 능력이 끝난 뒤 `AddBuff`)이 그 클립이 끝난 뒤 `*_switchend`(보호 버프를 지우는 ClearAllBuffs + SwitchMode)를 건다 →
   `professions.js DOLL_SWITCH` 2(전엔 추정 1 s). 몸을 바꾸는 오퍼레이터는 풀(선발 포함)에 이 둘(카제마루·스펙터 디 언체인드)뿐이고 둘 다 위 클립을 읽었다 — 파투스(远牙)의 주둔지 `garrison_108_a/b`는
   맹약 층만 주고 특질을 주지 않는다(2026-11-03 확인, 그 전에 추정으로 적었던 「远牙가 준 특질로 바뀌는 다른 오퍼레이터」는 해당 없음).
-- **로즈몬티스(迷迭香) 재능 「感知稳定」은 오라** (2026-10-16 프리팹, 2026-12-03 공식 클라에서 확인, charpack `char_391_rosmon/Talents/2`): `ToggleablePassiveWrapperAbility`의
-  `ProfessionCntToggleChecker`(professionMask 32 = 캐스터, minCount 1)가 유닛이 나거나 끝날 때마다 그녀 편 캐스터를 세어, 하나 이상이면
-  `RandomAuraAbility`를 붙이고 0이 되면 뗀다. 오라(반지름 30 트리거 — 필드 전체)는 붙을 때 그녀(`_selfOption` INCLUDE)와 캐스터 하나(`_maxNum` 1)에
-  `rosmon_t_2`를 준다: 첫 프레임에 닿은 캐스터들을 모아 한 고정 프레임 뒤 uid 순으로 정렬하고 전투 난수로 섞어 앞의 하나 — **무작위 하나**. 고른 수
-  (`m_affectTargetNum`)는 붙을 때만 0이 되고 줄지 않아, 고른 캐스터가 떠나면 그 버프만 빠지고(`_removeBuffWhenTargetLeave`) **오라가 붙어 있는 동안 다른
-  캐스터는 받지 않는다**(그 캐스터가 다시 와도). 마지막 캐스터가 떠나 오라가 떨어진 뒤 캐스터가 오면 다시 붙어 새로 고른다; 첫 프레임 뒤 아무도 못 골랐을
-  때 오는 캐스터는 바로 받는다. 그녀가 떠나면 모두 빠짐(`_removeBuffWhenAbilityDetached`). 그 전엔 0.25 s마다 확인해 고른 캐스터가 떠나면 다른
-  캐스터에 무작위로 다시 붙였다(2026-10-16 프리팹 필드 이름만 보고 짐작한 것) → `op-rosmon.js`(배치·퇴장 때 확인). 그보다 전엔 배치 순간 한 번 골라
-  지우지 않아 그녀가 떠나도 남았다. 테스트 `kits_t6.test.js` 「感知稳定 is an aura」.
+- **로즈몬티스(迷迭香) 재능 「感知稳定」은 오라** (2026-10-16 프리팹, 2026-12-03·2026-12-26 공식 클라에서 확인, charpack `char_391_rosmon/Talents/2`): `ToggleablePassiveWrapperAbility`의
+  `ProfessionCntToggleChecker`(professionMask 32 = 캐스터, minCount 1)가 유닛이 나거나 끝날 때마다 그녀 플레이어의 캐스터를 세어, 하나 이상이면 `RandomAuraAbility`를 붙이고 0이 되면 뗀다. 오라는
+  그녀(`_selfOption` INCLUDE)와 캐스터 하나에 `rosmon_t_2`를 준다. 고르는 법과 빠지는 때는 아래 「아군 한 명을 고르는 오라」와 같다. 마지막 캐스터가 떠나 오라가 떨어진 뒤 캐스터가 오면 다시 붙어 새로 고른다.
+  세는 것은 자기 플레이어의 캐스터만, 받는 것은 어느 플레이어의 캐스터든이다(전: 받는 것도 자기 것만). `rosmon_t_2`에 `independentCharacterSource`가 있어 둘이면 따로 센다(전: 키가 하나라 나중 것만).
+  테스트 `kits_t6.test.js` 「感知稳定 is an aura」.
 - **风笛 精密填弹은 타격마다 굴리는 추가 피해** (2026-10-16, 버프 템플릿 `bpipe_t_1`): ON_CALCULATE_DAMAGE마다(한 공격의 타격마다 — S2 2타·S3 3타가
   각각) `prob` → 그 타격 ×`atk_scale`(AtkScaleUp) + SplashDamage(: 그녀 공격의 대상 선택기로 맞은 적을 뺀 한 명, 물리·NORMAL 공격, 그녀 공격
   배율 ×`atk_scale`, `effect` `bpipe_attack_02_hit`; `avoid_dup_trigger_lock`으로 그 피해는 다시 안 굴림). 그 전엔 공격마다 한 번 굴려 둘째 적을 **공격 대상**에
@@ -6412,6 +6408,12 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
 - **노시스 S3 '저체온증'**: 범위 안에서 빙결된 적에게 제 빙결을 따로 붙들어 둔다(`gnosis_s_3[check_freeze]`의 파생 버프). 적이 범위를 나가거나 노시스가 쓰러지면 붙든 것만 사라지고, 원래 빙결은 남은 시간만큼 간다. 마지막 타격(`FinalAttack`)은 그때 범위 안에 있고 고를 수 있는 빙결된 적만 맞는다(전: 한 번 붙든 적은 범위 밖·은신이어도 끝까지 얼고 맞음).
 - **카넬리안 S3 충전 표식은 저마다**: `billro_s_3[charge][enhance]`에 `independentCharacterSource`가 있어 카넬리안마다 제 표식을 5중첩까지 쌓고 제 피해만 늘린다(전: PRTS 비고대로 적마다 하나를 함께 쌓고 처음 건 쪽만 이득). 화면에는 표식 하나로 보이고 중첩은 가장 많은 쪽이다.
 - **취약(脆弱)은 한 묶음**: 버프 표의 `weak[inf]`·`weak[limit]`는 덮어쓰기 키가 `weak[bonus]`로 같고 우선순위가 `damage_scale`이다. 프라마닉스·샤마르(`char_254_vodfox`)·루실라(`char_4079_haini`)·노시스(`char_206_gnosis`)의 재능과 `fragile` 상태는 서로 곱해지지 않고 가장 센 하나만 켜진다(전: 키트 셋의 것이 따로 곱해짐). `buffs.js WEAK`.
+- **아군 한 명을 고르는 오라** (2026-12-26, 공식 클라에서 확인): `RandomAuraAbility`(`_maxNum` 1). 엑시아(`char_103_angel`) 재능 「천사의 축복」과 로즈몬티스 재능 「안정된 감지」. 코드: `kits/shared/tier3.js randomAura()`.
+  - 고르기: 필드 전체(반지름 30). 처음 닿은 아군부터 한 고정 프레임 동안 모인 이들 가운데 무작위 하나다. 배치 때 이미 있던 아군이 있으면 그중에서, 아무도 없었으면 그 뒤 처음 오는 아군이 받는다. 시작 배치는 0.2초에 하나씩이라 맨 먼저 놓인 엑시아는 다음 오퍼레이터에게 준다.
+  - 다시 고르지 않음: 고른 수(`m_affectTargetNum`)는 붙을 때만 0이 된다. 받은 아군이 떠나면 그 버프만 빠지고 다른 아군도, 돌아온 그 아군도 받지 않는다. 주인이 떠나면 빠지고, 다시 배치되면 새로 고른다.
+  - 대상(`TargetValidator`): 아군, 고급 옵션 켜짐, 엑시아는 직업 마스크 639(오퍼레이터만: 소환물·걷는 아군 제외), 로즈몬티스는 32(캐스터). 고립(孤立)인 아군은 못 받고, 고립이 풀리면 다시 본다. 플레이어 쪽은 안 본다(`BattleUtil.VerifyTarget`은 이동과 분류만 봄): 두 사람의 필드에서는 다른 사람의 오퍼레이터도 받는다.
+  - 여럿이면: 엑시아의 `angel_t_2`는 `disableOverride`, 로즈몬티스의 `rosmon_t_2`는 `independentCharacterSource`라 주인마다 따로 세고, 이미 받은 아군도 다시 뽑힐 수 있다. 엑시아끼리 주고받으면 제 것과 더해진다.
+  - 전: 엑시아는 배치 순간 한 번만 골라 맨 먼저 놓이면 아무도 못 받았고, 쓰러져도 버프가 남았고, 자기 플레이어의 아직 안 받은 오퍼레이터만 골랐다.
 - 재발 방지: `test/content/kit_auras.test.js`, `test/sim/feedback1e-aoe.test.js`(카넬리안 표식), `test/content/op_ethan.test.js`, `test/content/op_dminon.test.js`, `test/local-patch-diy-ascln.test.js`(A1)
 
 ## 타격의 버프는 그 피해보다 먼저 붙는다 (2026-12-25, 공식 클라에서 확인)

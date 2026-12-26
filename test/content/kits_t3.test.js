@@ -47,7 +47,7 @@ test('3_01 能天使: 过载模式 5-hit bursts at a shorter interval; talents A
   approx(u.s.aspd, 100 + t0.attack_speed);
   approx(u.s.atk, u.base.atk * (1 + t1.atk));
   approx(u.s.maxHp, u.base.maxHp * (1 + t1.max_hp));
-  assert.ok(ally.findBuff('talent:angel_bless_ally'), 'the only other operator got the blessing');
+  assert.ok(ally.findBuff(`talent:angel_bless_ally:${u.id}`), 'the only other operator got the blessing');
   approx(ally.s.maxHp, ally.base.maxHp * (1 + t1.max_hp));
   assert.ok(h.runUntil(() => u.skill.active, 60));
   approx(u.s.interval, u.base.bat * (1 + bb.base_attack_time) * 100 / u.s.aspd);

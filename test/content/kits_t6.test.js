@@ -1478,7 +1478,7 @@ test('tier-6 talent auras: 铳弹协约, 诸王的叹息, 感知稳定, 孤卒, 
   assert.ok(near(g.s.physTakenMul, 1 - vina.def.talents[0].bb.damage_resistance), '诸王的叹息 phys reduction');
   assert.ok(near(vina.findBuff('siege2:kings').mods.atkPct, vina.def.talents[0].bb.atk * 1), '+5 % per ally around');
   const ros = u('chess_char_6_12_a'), pas = u('chess_char_6_05_a');
-  assert.ok(ros.findBuff('rosmon:stable') && pas.findBuff('rosmon:stable'), '感知稳定 on 迷迭香 and the caster');
+  assert.ok(ros.findBuff(`rosmon:stable:${ros.id}`) && pas.findBuff(`rosmon:stable:${ros.id}`), '感知稳定 on 迷迭香 and the caster');
   assert.ok(near(pas.findBuff('pasngr:lone').mods.atkPct, pas.def.talents[1].bb.atk), '孤卒');
   assert.ok(shown(pas, 'pasngr:lone'));
   assert.ok(g.findBuff('pepe:lotus') === null, 'no 佩佩 on the field');
@@ -1491,7 +1491,7 @@ test('tier-6 talent auras: 铳弹协约, 诸王的叹息, 感知稳定, 孤卒, 
 });
 
 test('感知稳定 is an aura: one 术师 holds it; when it falls no other takes it until the last 术师 has gone and one comes back; it ends with her', () => {
-  // client RandomAuraAbility under a ProfessionCntToggleChecker (docs/rules/sim.md 「迷迭香 感知稳定은 오라」): the taken-count
+  // client RandomAuraAbility under a ProfessionCntToggleChecker (docs/rules/sim.md 「아군 한 명을 고르는 오라」): the taken-count
   // only grows while the aura stays attached, so a second 术师 standing by never takes it
   const h = battle({
     units: [
@@ -1502,32 +1502,32 @@ test('感知稳定 is an aura: one 术师 holds it; when it falls no other takes
   });
   h.run(1);
   const ros = h.unit('chess_char_6_12_a'), casters = [h.unit('chess_char_6_05_a'), h.unit('test_caster_a')];
-  const held = () => casters.filter((c) => c.alive && c.findBuff('rosmon:stable'));
-  assert.ok(ros.findBuff('rosmon:stable'), 'on her');
+  const KEY = `rosmon:stable:${ros.id}`, held = () => casters.filter((c) => c.alive && c.findBuff(KEY));
+  assert.ok(ros.findBuff(KEY), 'on her');
   assert.equal(held().length, 1, 'one caster (_maxNum 1)');
   const first = held()[0], other = casters.find((c) => c !== first);
   h.b.dealDamage(null, first, { amount: 1e9, type: 'true' });
   h.run(0.5);
   assert.deepEqual(held(), [], 'the other 术师 does not take it while the aura stays (taken-count not given back)');
-  assert.ok(ros.findBuff('rosmon:stable'), 'she keeps hers while a 术师 stands');
+  assert.ok(ros.findBuff(KEY), 'she keeps hers while a 术师 stands');
   h.b.redeploy(first);
   h.run(0.5);
   assert.deepEqual(held(), [], 'nor the fallen one when it comes back');
   h.b.dealDamage(null, first, { amount: 1e9, type: 'true' });
   h.b.dealDamage(null, other, { amount: 1e9, type: 'true' });
   h.run(0.1);
-  assert.equal(ros.findBuff('rosmon:stable'), null, 'no 术师 left: the aura detaches, hers goes too');
+  assert.equal(ros.findBuff(KEY), null, 'no 术师 left: the aura detaches, hers goes too');
   h.b.redeploy(other);
   h.run(0.1);
-  assert.ok(ros.findBuff('rosmon:stable') && other.findBuff('rosmon:stable'), 'a 术师 back: attached again, a new pick');
+  assert.ok(ros.findBuff(KEY) && other.findBuff(KEY), 'a 术师 back: attached again, a new pick');
   h.b.dealDamage(null, ros, { amount: 1e9, type: 'true' });
   h.run(0.5);
-  assert.equal(other.findBuff('rosmon:stable'), null, 'gone with her (_removeBuffWhenAbilityDetached)');
+  assert.equal(other.findBuff(KEY), null, 'gone with her (_removeBuffWhenAbilityDetached)');
   checkInvariants(h.b);
   // no 术师 on her side: the aura is not attached (`_checker` minCount 1)
   const lone = battle({ units: [{ chessId: 'chess_char_6_12_a', row: 12, col: 7 }, { chessId: 'test_guard_a', row: 10, col: 5 }] });
   lone.run(1);
-  assert.equal(lone.unit('chess_char_6_12_a').findBuff('rosmon:stable'), null);
+  assert.equal(lone.unit('chess_char_6_12_a').buffs.filter((b) => b.key.startsWith('rosmon:stable')).length, 0);
 });
 
 // --------------------------------------------------------------------------------------------------------------------

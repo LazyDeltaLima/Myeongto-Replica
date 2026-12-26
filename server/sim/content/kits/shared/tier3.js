@@ -232,6 +232,68 @@ function aura(battle, unit, o) {
   return update;
 }
 
+/**
+ * Whole-field aura that gives one operator its buff (the client's RandomAuraAbility with `_maxNum` 1, `_removeBuffWhenTargetLeave`
+ * and `_removeBuffWhenAbilityDetached`: 能天使 天使的祝福, 迷迭香 感知稳定). It attaches as `unit` is deployed (`active` given: while
+ * that holds, checked at each deployment and exit) and ends with her. The first operators it finds, then or later, are its first
+ * batch: a frame later one of them is picked by the battle's random. The taken-count only grows until the next attach, so when the picked one
+ * leaves nobody else takes the buff, nor does that one back on the field. Taken: an operator (profession mask 639: no summon, no
+ * walking ally) of any player of the field, the source aside, that Battle.allySelectable passes and `takes` accepts.
+ * The buff's key is `<key>:<unit id>`: several sources' all count. `self`: the source wears it too while the aura is attached.
+ * docs/rules/sim.md 「아군 한 명을 고르는 오라」.
+ * @param {Battle} battle @param {Unit} unit
+ * @param {{ key: string, mods: Bb, active?: () => unknown, takes?: (a: Unit) => unknown, self?: boolean, onTake?: (a: Unit) => void }} o
+ */
+function randomAura(battle, unit, o) {
+  const key = `${o.key}:${unit.id}`;
+  const here = (/** @type {Unit | null} */ u) => alive(u) && !u?.removed;
+  const found = () => battle.allies().filter((a) => a !== unit && a.kind === 'op' && here(a) && battle.allySelectable(a, unit) && (!o.takes || o.takes(a)));
+  let seq = 0, attached = false, taken = false, first = true;
+  let batch = /** @type {{ cancel(): void } | null} */ (null);
+  let pick = /** @type {Unit | null} */ (null), pickSeq = 0;
+  const give = (/** @type {Unit} */ a) => battle.addBuff(a, { key, mods: { ...o.mods }, visible: true, source: unit });
+  const take = (/** @type {Unit} */ a) => {
+    taken = true;
+    pick = a; pickSeq = a.deploySeq;
+    give(a);
+    o.onTake?.(a);
+  };
+  const detach = () => {
+    attached = false;
+    if (batch) { batch.cancel(); batch = null; }
+    if (pick) battle.removeBuff(pick, key);
+    pick = null;
+    if (o.self) battle.removeBuff(unit, key);
+  };
+  const look = () => {
+    if (!attached || taken || batch || battle.flags.statsPreview) return;   // (the prep's stats card names nobody the battle draws)
+    const list = found();
+    if (!list.length) return;
+    if (!first) { take(list[0]); return; }
+    batch = battle.after(0, () => {
+      batch = null; first = false;
+      const c = found();
+      if (c.length) take(battle.rng.pick(c));
+    }, { owner: unit });
+  };
+  const check = () => {
+    const on = here(unit) && unit.deploySeq === seq && (!o.active || !!o.active());
+    if (attached && !on) detach();
+    if (pick && !(here(pick) && pick.deploySeq === pickSeq)) { battle.removeBuff(pick, key); pick = null; }
+    if (on && !attached) {
+      attached = true; taken = false; first = true;
+      if (o.self) give(unit);
+    }
+    look();
+  };
+  battle.on('deploy', ({ unit: u }) => {
+    if (u === unit) { if (attached) detach(); seq = unit.deploySeq; }
+    check();
+  }, { owner: unit });
+  battle.on('death', check, { owner: unit });
+  battle.on('tick', look, { owner: unit });   // one that could not be selected as it came (a 傀儡师 switching) is tried again while it stays
+}
+
 /** Buff present exactly while `cond()` holds (checked every tick). @param {Battle} battle @param {Unit} unit @param {string} key @param {() => unknown} cond @param {Bb | (() => Bb)} mods */
 function whileTrue(battle, unit, key, cond, mods) {
   battle.on('tick', () => {
@@ -259,6 +321,6 @@ function giveSp(u, n, reason = 'talent') {
 
 export {
   num, defOf, talentBb, traitBb, moduleTalentBb, selectedId, altSkills, instantKindOf, statSkill, groundAspd, alive,
-  onTiles, gridKeys, fx, copyGrid, NINE, textNum, freeTile, groundTile, tacticalPoint, enemiesOn, aura, whileTrue,
+  onTiles, gridKeys, fx, copyGrid, NINE, textNum, freeTile, groundTile, tacticalPoint, enemiesOn, aura, randomAura, whileTrue,
   isLeader, giveSp,
 };

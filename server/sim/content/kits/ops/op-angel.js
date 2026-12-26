@@ -1,7 +1,7 @@
 // server/sim/content/kits/ops/op-angel.js — 能天使 (char_103_angel) kit, tier 3.
 // Conventions of the tier-3 kits: ../shared/tier3.js; kit contract and rules: ../README.md.
 
-import { num, defOf, talentBb, traitBb, altSkills, instantKindOf, groundAspd, alive, fx } from '../shared/tier3.js';
+import { num, defOf, talentBb, traitBb, altSkills, instantKindOf, groundAspd, randomAura, fx } from '../shared/tier3.js';
 /** @import { KitFns, KitSpec } from '../shared/tier1.js' */
 
 /** @type {KitFns} */
@@ -32,18 +32,11 @@ export default {
         { install(battle, unit) { battle.addBuff(unit, { key: 'talent:angel_mag', mods: { aspd: num(t0.attack_speed) }, persist: true, allowDead: true }); } },
         { install(battle, unit) {
           battle.addBuff(unit, { key: 'talent:angel_bless', mods: { ...bless }, persist: true, allowDead: true });
-          battle.on('deploy', (ctx) => {
-            if (ctx.unit !== unit || battle.flags.statsPreview) return;   // (the prep's stats card names nobody the battle draws)
-            // after the whole board is deployed (the initial deployment goes one unit after another)
-            battle.after(0, () => {
-              if (!alive(unit)) return;
-              const cands = battle.allies(unit.ownerId).filter((a) => a !== unit && a.kind === 'op' && !a.findBuff('talent:angel_bless_ally'));
-              const pick = battle.rng.pick(cands);
-              if (!pick) return;
-              battle.addBuff(pick, { key: 'talent:angel_bless_ally', mods: { ...bless }, persist: true, source: unit, visible: true });
-              fx(battle, 'buff', pick, { src: unit.id, talent: 'angel_bless' });
-            }, { owner: unit });
-          }, { owner: unit });
+          // client Talents/2: RandomAuraAbility — her own copy is the buff above; the ally's angel_t_2 is `disableOverride` (two 能天使's both count)
+          randomAura(battle, unit, {
+            key: 'talent:angel_bless_ally', mods: bless,
+            onTake: (a) => fx(battle, 'buff', a, { src: unit.id, talent: 'angel_bless' }),
+          });
         } },
       ],
     };

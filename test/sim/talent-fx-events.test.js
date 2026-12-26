@@ -43,8 +43,8 @@ test('迷迭香 感知稳定: her and the 术师\'s ATK buff are statuses (rosmo
   h.run(0.5);
   const u = h.unit(id), c = h.unit(caster);
   assert.equal(c.def.profession, 'CASTER');
-  assert.deepEqual(statusOf(h, u.id, 'rosmon:stable'), [1]);
-  assert.deepEqual(statusOf(h, c.id, 'rosmon:stable'), [1]);
+  assert.deepEqual(statusOf(h, u.id, `rosmon:stable:${u.id}`), [1]);
+  assert.deepEqual(statusOf(h, c.id, `rosmon:stable:${u.id}`), [1]);
 });
 
 test('夕 点睛: pending from the deploy until the summon', () => {
