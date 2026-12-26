@@ -1460,8 +1460,8 @@
       ],
       "enemies": {"enemy_1249_lysdb_2":[7,7,0,6840,229607],"enemy_1251_lysyta":[20,20,0,3389,300676],"enemy_1329_cbshld":[5,5,0,6706,273342],"trap_196_cnnon":[1,0,0,0,0]},
       "hooks": [1,46,2596,380,380,622,612,4,33,37,34,31,14,7110,724,28,33,0,1,36,0,0,3],
-      "events": {"atk":477,"castHit":2,"deploy":13,"die":37,"dmg":612,"engage":8,"face":23,"fx":112,"heal":3,"hide":4,"skill":65,"spawn":42,"status":277,"swing":402,"text":2,"tplfx":30,"voidHit":12},
-      "fx": {"aoe":1,"blink":3,"bombard":2,"bombardShell":2,"buff":2,"cannon":8,"charges":9,"dilemma":3,"dodge":3,"explode":4,"frostNova":2,"garrison":2,"kitHit":1,"link":2,"shieldBreak":7,"stacks":59,"substitute":1,"swap":1},
+      "events": {"atk":477,"castHit":2,"deploy":13,"die":37,"dmg":612,"engage":8,"face":23,"fx":119,"heal":3,"hide":4,"skill":65,"spawn":42,"status":277,"swing":402,"text":2,"tplfx":30,"voidHit":12},
+      "fx": {"aoe":1,"blink":3,"bombard":2,"bombardShell":2,"buff":2,"cannon":8,"charges":9,"dilemma":3,"dodge":3,"explode":4,"frostNova":2,"garrison":2,"kitHit":1,"link":2,"parry":7,"shieldBreak":7,"stacks":59,"substitute":1,"swap":1},
       "snaps": "078a455c b06f58d3 b4f0ce69 932c4c21 5413f434 b6528fed 5babada2 784741ff ff9dcfed"
     },
     "bond-sargonShip-low": {

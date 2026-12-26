@@ -175,8 +175,8 @@
         "enemy_1329_cbshld": [12,9,1,31878,80909]
       },
       "hooks": [1,118,5700,1643,1643,1988,1984,227,93,103,29,29,0,31560,2745,96,101,10,1,93,0,2,19],
-      "events": {"atk":1792,"bounty":4,"castHit":5,"deploy":17,"die":93,"dmg":1982,"engage":11,"face":43,"fx":147,"heal":172,"leak":10,"skill":61,"spawn":113,"status":590,"swing":1706,"text":85,"tplfx":4,"voidHit":50},
-      "fx": {"aoe":60,"burst":2,"dodge":25,"enemySkill":3,"haul":2,"phase":1,"shieldBreak":21,"slash":33},
+      "events": {"atk":1792,"bounty":4,"castHit":5,"deploy":17,"die":93,"dmg":1982,"engage":11,"face":43,"fx":168,"heal":172,"leak":10,"skill":61,"spawn":113,"status":590,"swing":1706,"text":85,"tplfx":4,"voidHit":50},
+      "fx": {"aoe":60,"burst":2,"dodge":25,"enemySkill":3,"haul":2,"parry":21,"phase":1,"shieldBreak":21,"slash":33},
       "snaps": "ab56bf03 ccd184c4 dc841694 28b12639 abfa4608 3610dc13 f56dab48 bf2c2b92 043db40d 51e6d460 3f5f43c9 f39f7d90 d3f7ee8a a884d281 aa0a6ecb 49277756 49561ad8 767c8fbe 1e976dce"
     },
     "standin-04": {
