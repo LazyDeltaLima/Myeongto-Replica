@@ -505,6 +505,15 @@ export const KEY_FX = Object.freeze(/** @type {Record<string, FxSpec | readonly 
   'terrain:sandstorm': cite('sand_storm[ally]', (v, from) => [['map', `map_desert_03_${STORM_FROM[/** @type {string} */ (from?.fx)] || 'up'}`, OWN], ['buff', 'buff_desert_01', OWN]]),
   // … and on an enemy: sand_storm[enemy] creates sand_storm[slow_down], which names no effect (not the 'slow' fallback)
   'terrain:sandstormSlow': cite('sand_storm[enemy]', () => null),
+  // the 临界 relics whose 集成战略 original stands on its operator from every deployment on (content/relics.js showsOn; docs/rules/fx.md
+  // 「임계 유물의 이펙트」): “刀舞”, 凝冰砥石, 生还者合约 and 无惧之刃 give their one operator the ability EmptyEffect, whose buff
+  // override_effect holds the prefab the relic's blackboard names (`effect`); 仇名录's global buff makes its own on every operator
+  // deployed from 500 knock-outs on
+  'relic:rogue_1_relic_m10:shown': cite('override_effect', ['relic', 'relic_1_m17_buff_01_start', OWN]),
+  'relic:rogue_3_relic_fight_8:shown': cite('override_effect', ['rogue', 'rogue_3_relic_fight_8', OWN]),
+  'relic:rogue_2_relic_fight_158:shown': cite('override_effect', ['rogue', 'rogue_2_relic_fight_158', OWN]),
+  'relic:rogue_4_relic_fight_20:shown': cite('override_effect', ['rogue', 'rogue_4_relic_fight_20', OWN]),
+  'relic:rogue_6_relic_artifact_7:shown': cite('rogue6_relic_fight_63', ['rogue', 'rogue_6_relic_artifact_7_buff', OWN]),
 }));
 /**
  * A catalogue status whose buff names the client buff it is (its `fxTag`, sent as the status's `fx` hint) → that buff's

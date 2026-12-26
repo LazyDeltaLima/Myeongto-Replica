@@ -5480,6 +5480,26 @@ CN 11-08 갱신으로 바뀐 이펙트 번들 중 우리 추출물(EN)이 있는
 - 재발 방지: `test/render/fx-battle-state.test.js` — 층의 모든 `Map`·`Set`·목록이 둘 가운데 하나로 선언됐거나 까닭과 함께 예외 표에
   있는지 훑고, 두 전투·늦은 로드·다시 올린 층·실패한 요청을 가짜 WebGL 층(`test/helpers/fxLiveLayer.js`)으로 돌린다.
 
+## 임계 유물의 이펙트 (2026-12-26, 관리자 결정 2026-12-26)
+
+공식 위수 협의에는 유물이 없다. 임계 유물(sim.md 「임계의 유물」)이 전투에서 띄우는 그림은 통합전략의 같은 소장품이 띄우는 것이고, 원본에 이펙트가 없는 유물(무용수 인형 포함)은 비워 둔다. 여러 유닛에 계속 도는 것도 휴대폰에서 줄이지 않고 원본대로 유닛마다 그린다. 이펙트가 있는 24장 가운데 지금 그리는 것은 배치된 내내 도는 다섯 장이다. 나머지 19장의 프리팹은 뽑아 두었고 아직 잇지 않았다.
+
+| 유물 | 프리팹 | 누구에게 | 원본의 길 (공식 클라에서 확인) |
+|---|---|---|---|
+| '칼춤' `rogue_1_relic_m10` | `relic/relic_1_m17_buff_01_start` | 전투가 뽑은 한 명 | 뽑힌 캐릭터에 동적 능력 `EmptyEffect`를 붙이고, 그 버프 템플릿 `override_effect`가 소장품 블랙보드 `effect`의 프리팹을 무기한 버프로 건다 |
+| 얼음 숫돌 `rogue_3_relic_fight_8` | `rogue/rogue_3_relic_fight_8` | 〃 | 〃 |
+| 생존자 협약 `rogue_2_relic_fight_158` | `rogue/rogue_2_relic_fight_158` | 〃 | 〃 |
+| 담대함의 칼날 `rogue_4_relic_fight_20` | `rogue/rogue_4_relic_fight_20` | 단계가 가장 높은 한 명(원본은 배치 코스트가 가장 높은 한 명) | 〃 |
+| 살생부 `rogue_6_relic_artifact_7` | `rogue/rogue_6_relic_artifact_7_buff` | 쓰러뜨린 수가 500 이상일 때 배치되는 모든 오퍼레이터 | 전역 버프 `rogue6_relic_fight_63`의 ON_BUFF_START가 `stack_layer` ≥ `stack_layer_effect`(500)이면 `CreateEffect` |
+
+- **때**: 배치될 때마다 붙고 전장을 떠나면(쓰러짐·퇴각) 꺼진다. 재배치하면 다시 붙는다. 【이동】은 그대로 이어진다. 뽑힌 한 명은 그 전투 동안 같다.
+- 살생부는 전투 중에 500마리를 넘으면 이미 선 오퍼레이터에게는 없고 다음 배치부터 붙는다. 전역 버프가 다시 걸리는 순간(훅 `rejoin`: 블레이즈 디 이그나이팅 스파크의 쓰러짐·일어남)에도 다시 본다. 공격력 상한(+200%)은 1000마리라 그 절반에서 켜진다.
+- 두 사람이 한 전장에 서는 보스전에서는 각자의 유물이 각자의 오퍼레이터에게 붙고, 좌우가 뒤집힌 반쪽도 같다. 다섯 프리팹은 모두 발밑(`_spawnLocation` 1)에 붙고 방향을 따라 돌지 않는다.
+- **길**: `server/sim/content/relics.js showsOn`이 배치 때 수치 없는 버프 `relic:<id>:shown`을 붙이고 `status` 사건으로 보낸다 → `public/js/render/fxstatus.js KEY_FX`. 능력치 버프(`relic:own`은 유물끼리 하나, `relic:<id>`)와 따로라 전투 결과와 난수는 그대로다. 이펙트 유물을 더할 때는 `KEY_FX`에 한 줄.
+- 전투를 만들 때 붙이면 안 된다: 화면은 전투를 보이기 시작할 때 그때까지 쌓인 사건을 버린다(`public/js/battle/runner.js show`). 그래서 첫 배치부터 붙인다. 진행 중인 전장을 도중에 열면(관전·재접속) 이미 붙은 상태의 이펙트는 이 다섯도 다른 상태처럼 안 나온다.
+- 프리팹 23개(`rogue` 15, `relic` 8)는 EN 클라 `battle/prefabs/effects/rogue.ab`·`relic.ab`에서 뽑았다(`fx_extract.py --bundle rogue --bundle relic --prefab …`).
+- 재발 방지: `test/render/relic-fx.test.js`(실제 매치 경로: 한 명·쓰러짐·재배치·499/500마리·두 사람의 보스 전장, 추출물; 전투를 만들 때 붙이면 실패). [화면 미확인]
+
 ## 함정 (2026-11-14, 관리자 결정 「회귀 방지」)
 
 이펙트 코드(`public/js/render/fxgame.js`·`fxplayer.js`·`fx/`)를 고치기 전에 읽는 목록. 한 번 값을 치른 원인만 적고, 시험이 지키는 것은 그 시험을 적는다(시험이 실패하면 메시지가 원인을 말한다). 새 줄은 시험·린트로 못 잡는 것만 더한다(`CONTRIBUTING.md` 2절 「Regression guards」).

@@ -6,8 +6,10 @@ blackboard defaults from the client's buff table (class `Torappu.Battle.BuffDB`)
 its `templateKey` there may be `empty`. The table is the TextAsset `dyn/gamedata/buff_table<hash>.bytes` in one of the
 anonymous bundles (`anon/*.bin`, the name changes with each client update): a 128-byte signature, then a FlatBuffer whose
 root table's field 0 is the entry vector {0: key, 1: BuffData}; BuffData's fields are numbered in the order the EN client's
-class `Torappu.BuffData` declares them (NAMES). The CN client's class has more fields (`isGroundBoundable`,
-`remainingTimeKey` …), so its table is numbered otherwise: read the EN client only — a CN folder stops with an error.
+class `Torappu.BuffData` declares them (FIELDS): a client update that adds a field in the middle moves every number after it,
+so FIELDS gets the new field at its place (the EN client of 2026-12-18 added `isGroundBoundable`). The CN client's class has
+more fields (`remainingTimeKey` …), so its table is numbered otherwise: read the EN client only — a CN folder stops with an
+error.
 
     from buff_db import buff_db
     buff_db('<Arknights_Data>')['peak_performance[inf]']['templateKey']   # 'peak_performance'
@@ -18,18 +20,17 @@ import struct
 
 from client_path import bundle_glob
 
-NAMES = ['attributes', 'buffKey', 'loadFromDB', 'isDurableBuff', 'isDamageMissable', 'isSilenceable', 'isStunnable',
-         'isFreezable', 'isLevitatable', 'statusResistable', 'templateKey', 'disableOverride', 'overrideKey', 'overrideType',
-         'maxStackCnt', 'refreshRemainingTimeWhenStackMax', 'clearAllStackCntWhenTimeUp', 'maxValidStackCnt',
-         'independentCharacterSource', 'overrideEffectKey', 'overrideOnEventPriority', 'onEventPriority', 'audioSignal',
-         'lifeTimeType', 'takeSnapshotWhenExtend', 'durationKey', 'lifeTime', 'triggerLifeType', 'triggerCnt',
-         'triggerInterval', 'waitFirstTriggerInterval', 'firstTriggerInterval', 'priority', 'priorityBBKeys',
-         'stripBlackboardParamsWithBuffKey', 'blackboard', 'enableInitDirectionFromSource']
-STRINGS = {1, 10, 12, 19, 22, 25}
-FLOATS = {26, 29, 31}
-INTS = {14, 17, 28, 32}
-BOOLS = {2, 3, 4, 5, 6, 7, 8, 11, 15, 16, 18, 20, 24, 30, 34, 36}
-BYTES = {9, 13, 21, 23, 27}   # enums stored as one byte
+# (name, how the table stores it), in the class's order; a None kind is not read
+FIELDS = [('attributes', None), ('buffKey', 'str'), ('loadFromDB', 'bool'), ('isDurableBuff', 'bool'), ('isDamageMissable', 'bool'),
+          ('isSilenceable', 'bool'), ('isStunnable', 'bool'), ('isFreezable', 'bool'), ('isLevitatable', 'bool'),
+          ('isGroundBoundable', 'bool'), ('statusResistable', 'byte'), ('templateKey', 'str'), ('disableOverride', 'bool'),
+          ('overrideKey', 'str'), ('overrideType', 'byte'), ('maxStackCnt', 'int'), ('refreshRemainingTimeWhenStackMax', 'bool'),
+          ('clearAllStackCntWhenTimeUp', 'bool'), ('maxValidStackCnt', 'int'), ('independentCharacterSource', 'bool'),
+          ('overrideEffectKey', 'str'), ('overrideOnEventPriority', 'bool'), ('onEventPriority', 'byte'), ('audioSignal', 'str'),
+          ('lifeTimeType', 'byte'), ('takeSnapshotWhenExtend', 'bool'), ('durationKey', 'str'), ('lifeTime', 'float'),
+          ('triggerLifeType', 'byte'), ('triggerCnt', 'int'), ('triggerInterval', 'float'), ('waitFirstTriggerInterval', 'bool'),
+          ('firstTriggerInterval', 'float'), ('priority', 'int'), ('priorityBBKeys', 'strings'),
+          ('stripBlackboardParamsWithBuffKey', 'bool'), ('blackboard', 'blackboard'), ('enableInitDirectionFromSource', 'bool')]
 HEADER = 128
 
 
@@ -54,7 +55,7 @@ def table_bytes(client):
 
 
 def decode(raw):
-    """{key: row} of the table's bytes (the BuffData fields NAMES, the ones written; `attributes` left out)."""
+    """{key: row} of the table's bytes (the BuffData fields FIELDS, the ones written; `attributes` left out)."""
     B = raw[HEADER:]
     u32 = lambda o: struct.unpack_from('<I', B, o)[0]
     i32 = lambda o: struct.unpack_from('<i', B, o)[0]
@@ -83,30 +84,18 @@ def decode(raw):
             out.append({'key': string(k) if k else None, 'value': f32(val) if val else 0.0, **({'valueStr': string(sv)} if sv else {})})
         return out
 
+    read = {'str': string, 'float': lambda q: round(f32(q), 6), 'int': i32, 'bool': lambda q: bool(B[q]), 'byte': lambda q: B[q],
+            'strings': lambda q: [string(x) for x in vector(q)], 'blackboard': blackboard}
     table = {}
     for e in vector(field(u32(0), 0)):
         t = e + u32(e)
         p = field(t, 1)
         d = p + u32(p)
         row = {}
-        for i, n in enumerate(NAMES):
+        for i, (n, kind) in enumerate(FIELDS):
             q = field(d, i)
-            if q is None or n == 'attributes':
-                continue
-            if i in STRINGS:
-                row[n] = string(q)
-            elif i in FLOATS:
-                row[n] = round(f32(q), 6)
-            elif i in INTS:
-                row[n] = i32(q)
-            elif i in BOOLS:
-                row[n] = bool(B[q])
-            elif i in BYTES:
-                row[n] = B[q]
-            elif n == 'blackboard':
-                row[n] = blackboard(q)
-            elif n == 'priorityBBKeys':
-                row[n] = [string(x) for x in vector(q)]
+            if q is not None and kind:
+                row[n] = read[kind](q)
         table[string(field(t, 0))] = row
     return table
 

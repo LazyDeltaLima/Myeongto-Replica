@@ -161,12 +161,22 @@ const perOps = (howMany, mods, who = isOp) => (/** @type {Battle} */ battle, /**
   const ops = playerOps(battle, h.playerId), v = h.relic.values, n = Math.min(v.max ?? Infinity, howMany(ops, battle, h));
   if (n > 0) (who === isOp ? eachUnit : eachTaker)(battle, h, who, (u) => buffOps(battle, h, [u], mods(v, n)));
 };
-/** One operator of the holder, drawn anew in every battle, gets `mods`; returns it, null on an empty board. @param {(v: Values, battle: Battle, h: Holding, unit: Unit) => RelicMods} mods */
+/**
+ * The relic's effect as its 集成战略 original has it (docs/rules/fx.md 「임계 유물의 이펙트」): on the operators `wears` takes, made anew
+ * at each deployment and there until the operator leaves the field — a buff without a number, sent as the status
+ * `relic:<id>:shown` (render/fxstatus.js KEY_FX). Not made before the battle: a client's view of it starts with the first tick.
+ * @param {Battle} battle @param {Holding} h @param {(u: Unit) => boolean} wears @param {string[]} [events]
+ */
+function showsOn(battle, h, wears, events = ['deploy']) {
+  for (const ev of events) battle.on(ev, (/** @type {{ unit: Unit }} */ { unit }) => { if (wears(unit)) battle.addBuff(unit, { key: `relic:${h.relic.id}:shown`, visible: true }); });
+}
+/** One operator of the holder, drawn anew in every battle, gets `mods` and wears the relic's effect; returns it, null on an empty board. @param {(v: Values, battle: Battle, h: Holding, unit: Unit) => RelicMods} mods */
 const randomOp = (mods) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
   const ops = playerOps(battle, h.playerId);
   if (!ops.length) return null;
   const unit = battle.rng.pick(ops);
   buffOps(battle, h, [unit], mods(h.relic.values, battle, h, unit));
+  showsOn(battle, h, (u) => u === unit);
   return unit;
 };
 /**
@@ -366,6 +376,8 @@ const dodgeAtk = (dodge) => (/** @type {Battle} */ battle, /** @type {Holding} *
 const opKills = (result) => (/** @type {Partial<PlayerResult> | null | undefined} */ (result)?.unitStats ?? []).reduce((n, u) => n + (u.kind === 'op' ? count(u.kills) : 0), 0);
 /** 仇名录, whose knock-outs are counted through the match (PREP_RELICS, battleHeld). */
 const GRUDGES = 'rogue_6_relic_artifact_7';
+/** … and from how many on its effect shows (its global buff's `stack_layer_effect`, official client). */
+const GRUDGES_SHOWN = 500;
 const isRangedOp = (/** @type {Unit} */ u) => isOp(u) && !isGroundOp(u);
 /** Did the unit's exit run ON_OWNER_KILLED: a knock-out, or an exit that is a death (Battle.retreat `dying`)? @param {{ reason: string, dying?: boolean }} ev */
 const isDeath = ({ reason, dying }) => reason === 'killed' || !!dying;
@@ -680,7 +692,9 @@ export const BATTLE_RELICS = Object.freeze({
     const id = (/** @type {Unit} */ u) => String(u.def?.charId ?? '').replaceAll('_', ' '); // “_” sorts before a digit there
     const [top] = [...playerOps(battle, h.playerId)].sort((a, b) => tierOf(b) - tierOf(a) || b.s.atk - a.s.atk || prof(a) - prof(b)
       || (id(a) < id(b) ? -1 : id(a) > id(b) ? 1 : 0));
-    if (top) buffOps(battle, h, [top], { own: { atk: stat, def: stat } });
+    if (!top) return;
+    buffOps(battle, h, [top], { own: { atk: stat, def: stat } });
+    showsOn(battle, h, (u) => u === top);
   },
   // 艺影: the leftmost operator of the holder's board, the lowest of its column, where 集成战略 takes the leftmost card of the
   // deployment bar (maintainer decision 2026-12-26). The board as its owner lays it out: the right half of a leaders' field
@@ -804,6 +818,9 @@ export const BATTLE_RELICS = Object.freeze({
     buffOps(battle, h, ops, { own: { atk: v.atkFinal } });
     if (n) put();
     onKnockOut(battle, h, () => { if (v.atk * n++ < v.max) put(); });
+    // its effect is made as the global buff starts on an operator (rogue6_relic_fight_63 ON_BUFF_START): one on the field as
+    // the count gets there has none before its next deployment
+    showsOn(battle, h, (u) => n >= GRUDGES_SHOWN && ops.includes(u), ['deploy', 'rejoin']);
   },
   // 得胜琴: the LP lost since the pick (PREP_RELICS counts them)
   rogue_5_relic_legacy_162(battle, h) {
