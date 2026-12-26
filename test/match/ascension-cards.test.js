@@ -57,9 +57,15 @@ function sweep(rule, check) {
 
 test('编成：增援: one unit more in the card\'s share of the placeholder actions below five', () => {
   // which of every four such actions grow, in the wave's order
-  const grows = { 1: [1, 1, 1, 1], 0.75: [0, 1, 1, 1], 0.5: [0, 1, 0, 1] };
+  const grows = { 1: [1, 1, 1, 1], 0.75: [0, 1, 1, 1], 0.5: [0, 1, 0, 1], 0.25: [0, 0, 0, 1] };
   assert.deepEqual(['asc1_3_count', 'asc3_3_count'].map((id) => enemyCard(id).rule.share), [1, 0.5], 'maintainer decision 2026-12-26');
-  for (const share of [1, 0.75, 0.5]) sweep({ kind: 'count', add: 1, share }, (wave, out, at) => {
+  // the card of the third pick gives a quarter in a 频次 round
+  const third = enemyCard('asc3_3_count').rule;
+  assert.equal(third.inType.TIMES.share, 0.25);
+  let byHits = 0;
+  for (const rule of [1, 0.75, 0.5, third].map((r) => (typeof r === 'number' ? { kind: 'count', add: 1, share: r } : r))) sweep(rule, (wave, out, at) => {
+    const hits = !!rule.inType && wave.pick?.type === 'TIMES', share = hits ? 0.25 : rule.share;
+    if (hits) byHits++;
     let open = 0;
     out.spawns.forEach((s, i) => {
       const was = wave.spawns[i];
@@ -67,17 +73,19 @@ test('编成：增援: one unit more in the card\'s share of the placeholder act
       assert.equal(s.count, cls(wave, s) && was.count < 5 ? was.count + grows[share][open++ % 4] : was.count, `${at} share ${share}`);
     });
   });
+  assert.ok(byHits > 50, `频次 rounds ${byHits}`);
 });
 
 test('编成：增援: the card says how many enemies a round of its pick gains', () => {
   const cards = ENEMY_CARDS.filter((c) => c.rule.kind === 'count');
   assert.ok(cards.length > 0);
-  for (const c of cards) {
-    const { round, to } = ASCENSION_PICKS[c.pick - 1];
+  // a type with a share of its own has its own range in the text
+  for (const [c, only] of cards.flatMap((c) => [null, ...Object.keys(c.rule.inType ?? {})].map((type) => /** @type {const} */ ([c, type])))) {
+    const { round, to } = ASCENSION_PICKS[c.pick - 1], says = only ? c.rule.inType[only] : c.rule;
     /** @type {number[]} rounds by the units they gained */
     const gains = [];
     // the waves of the matches that may offer it
-    for (const { r, wave, factions } of waves(300)) if (r >= round && r <= to && enemyCardPool(c.pick, { types: factions, ...factions.schedule }).includes(c)) { const n = total(cardWave(gd, wave, c.rule).spawns) - total(wave.spawns); gains[n] = (gains[n] || 0) + 1; }
+    for (const { r, wave, factions } of waves(300)) if (r >= round && r <= to && (only ? wave.pick?.type === only : !c.rule.inType?.[wave.pick?.type]) && enemyCardPool(c.pick, { types: factions, ...factions.schedule }).includes(c)) { const n = total(cardWave(gd, wave, c.rule).spawns) - total(wave.spawns); gains[n] = (gains[n] || 0) + 1; }
     const rounds = gains.reduce((a, n) => a + n, 0);
     assert.ok(rounds > 100);
     // the narrowest range of gains that holds three quarters of the rounds (of equally narrow ones, the fullest)
@@ -90,7 +98,7 @@ test('编成：增援: the card says how many enemies a round of its pick gains'
         break;
       }
     }
-    assert.ok(c.rule.from === best.from && c.rule.to === best.to, `${c.id}: the card's text (ui/ascensionPicks.js enemyCardText) says ${c.rule.from}~${c.rule.to} more enemies a round, `
+    assert.ok(says.from === best.from && says.to === best.to, `${c.id}${only ? ` in ${only}` : ''}: the card's text (ui/ascensionPicks.js enemyCardText) says ${says.from}~${says.to} more enemies a round, `
       + `three quarters of the waves of rounds ${round}–${to} gain ${best.from}~${best.to}: set \`from\` and \`to\` of shared/ascensionCards.js reinforce to it (docs/rules/ui.md 「임계 고르기 화면」)`);
   }
 });

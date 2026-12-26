@@ -56,6 +56,8 @@ test('every enemy card and relic has a whole text, from its own record', () => {
   const said = (id) => enemyCardText(enemyCard(id)).text.split('。').slice(1).join('。');
   assert.equal(said('asc1_2_elite_half'), '特训敌人为折射、元素的回合数量按替换后的敌人调整');
   assert.equal(said('asc1_1_elite_all'), '特训敌人为折射的回合仅替换半数');
+  assert.equal(said('asc3_3_count'), '特训敌人为频次的回合仅增加2~3名');
+  assert.equal(said('asc1_3_count'), '');
   for (const id of ['asc1_2_upgrade', 'asc1_2_upgrade_half']) assert.equal(said(id), '特训敌人为折射的回合仅替换精英敌人');
   for (const relic of ASCENSION_RELICS) {
     assert.ok(!/[{}]|undefined|NaN/.test(relicText(relic, { solo: true }).text), relic.id);

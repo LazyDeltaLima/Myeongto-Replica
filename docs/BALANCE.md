@@ -348,15 +348,17 @@ by the LP in picks 1 and 2, by the clear rate in pick 3 (maintainer decision 202
 | 2 (7–9) | 3 | `upgrade` −5.7 / −2.7, LP +3.2 / +3.4 | — | `delay` −6.5 / −4.7, LP +3.8 / +4.0 |
 | | 2 | `elite_half` −5.3 / −4.7, LP +2.4 / +2.6 | `breadwinner_add` −5.3 / −4.3, LP +2.3 / +2.7 · `sentinel_swap` −1.7 / −3.3, LP +1.7 / +1.7 | `delay` −3.3 / −1.9, LP +1.9 / +2.1 · `dodge_all` −4.4 / −4.4, LP +2.4 / +2.8 |
 | | 1 | `elite_all` −2.0 | `breadwinner_swap` −2.0 · `sentinel_add` −1.3 · `herald_swap` −1.3 | `stealth` −2.5 · `dodge` −2.7 · `resUp` −2.7 · `revenge` −2.0 · `regen` −1.7 · `defUp` −1.3 · `bleed` −0.7 · `refraction` 0.0 |
-| 3 (10–13) | 3 | `count` −6.3 / −4.9, LP +2.1 / +2.5 · `upgrade` −4.7 / −2.3, LP +1.8 / +1.9 | — | `delay` −8.5 / −4.8, LP +2.9 / +3.0 |
-| | 2 | — | `sentinel_swap` −4.0 / −3.0, LP +1.5 / +1.8 | `delay` −5.3 / −4.2, LP +2.0 / +2.1 · `dodge_all` −4.9 / −2.9, LP +1.5 / +1.9 |
+| 3 (10–13) | 3 | `count` −6.3 / −4.9, LP +2.1 / +2.5 | — | `delay` −8.5 / −4.8, LP +2.9 / +3.0 |
+| | 2 | `upgrade` −4.7 / −2.3, LP +1.8 / +1.9 | `sentinel_swap` −4.0 / −3.0, LP +1.5 / +1.8 | `delay` −5.3 / −4.2, LP +2.0 / +2.1 · `dodge_all` −4.9 / −2.9, LP +1.5 / +1.9 |
 | | 1 | `elite_half` −1.3 · `elite_all` −1.3 | `sentinel_add` −2.0 · `herald_swap` −2.0 | `stealth` 0.0 · `delay` 0.0 · `dodge` −0.7 · `bleed` −0.7 · `defUp` 0.0 · `refraction` 0.0 · `regen` 0.0 |
 
 Every value of the grades 2 and 3, and `elite_all`, `elite_half` and `stealth` of grade 1, were measured on 2026-12-26 with the
 weaker rules of a 折射 / 元素 round in the match (`ruleInType`): 300 runs a luck, ±1.96 SE 2–4, base 70.0 % / 49.0 % (those of
 grade 1: 150 runs, average luck, ±3–5). The other cards of grade 1 are from before 2026-12-25, over a base of 69.3 %. `count`,
 `delay`, `dodge_all` and `stealth` are counted over the matches that may offer them (`notIn`: no 频次 round in the card's rounds; for
-`delay` no 寒霜 elite either) — 189 to 228 of the 300 runs, `stealth` of pick 3 only 38 of 150. The cards were first
+`delay` no 寒霜 elite either) — 189 to 228 of the 300 runs, `stealth` of pick 3 only 38 of 150. `count` of
+pick 3 is offered over a 频次 round too, where it gives a quarter: over the 286 matches of 900 with one in rounds 10–13 it costs
+−4.2 / −4.9, LP +2.0 / +2.4 (the row above is over the others). The cards were first
 measured by a tool that changed the waves itself; on the same runs (2026-12-23, 100 a card) the match's own cards end every
 run the same for seven of ten cards, and `herald_add` and `sentinel_swap` differ by nothing measurable (−0.7 ± 1.6 over 300
 runs: the sentinel's alarm comes 0.1–0.3 s after the hit). `regen` is measured with the match's own card: the tool also

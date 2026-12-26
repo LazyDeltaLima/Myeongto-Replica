@@ -51,9 +51,15 @@ function withTypeRounds(text, rule) {
   const byChange = new Map();
   for (const { type, rule: there } of eliteRuleTypes(rule)) {
     const change = !there.share ? t('仅替换精英敌人') : there.share < rule.share ? t('仅替换半数') : t('数量按替换后的敌人调整');
-    byChange.set(change, [...(byChange.get(change) ?? []), enemyTypeName(data.get('factions')?.types?.[type]?.name ?? type)]);
+    byChange.set(change, [...(byChange.get(change) ?? []), type]);
   }
-  return [...byChange].reduce((s, [change, types]) => t('{text}。特训敌人为{types}的回合{change}', { text: s, types: types.join(t('、')), change }), text);
+  return [...byChange].reduce((s, [change, types]) => inTypeRounds(s, types, change), text);
+}
+
+/** `text` with what happens instead in the rounds of the 特训敌人 types. @param {string} text @param {string[]} types @param {string} change */
+function inTypeRounds(text, types, change) {
+  const names = types.map((type) => enemyTypeName(data.get('factions')?.types?.[type]?.name ?? type));
+  return t('{text}。特训敌人为{types}的回合{change}', { text, types: names.join(t('、')), change });
 }
 
 /**
@@ -63,7 +69,8 @@ function withTypeRounds(text, rule) {
  */
 export function enemyCardText({ rule }) {
   switch (rule.kind) {
-    case 'count': return { text: t('每回合敌人增加{from}~{to}名（增加的敌人在预览中标为「追加」）', { from: rule.from, to: rule.to }), enemy: null };
+    case 'count': return { text: Object.entries(rule.inType ?? {}).reduce((s, [type, there]) => inTypeRounds(s, [type], t('仅增加{from}~{to}名', { from: there.from, to: there.to })),
+      t('每回合敌人增加{from}~{to}名（增加的敌人在预览中标为「追加」）', { from: rule.from, to: rule.to })), enemy: null };
     case 'elite': {
       const all = rule.share >= 1;
       if (rule.chain) {

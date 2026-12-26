@@ -2611,6 +2611,7 @@
   "半数普通敌人替换为精英敌人，精英敌人替换为特训敌人（数量按替换后的敌人调整）": "Half of the normal enemies are replaced by elite enemies, and elite enemies by Tactical Training enemies (numbers adjusted to the new enemies)",
   "所有普通敌人替换为精英敌人（数量按替换后的敌人调整）": "All normal enemies are replaced by elite enemies (numbers adjusted to the new enemies)",
   "半数普通敌人替换为精英敌人（数量不减少）": "Half of the normal enemies are replaced by elite enemies (numbers not reduced)",
+  "仅增加{from}~{to}名": "only {from}–{to} more",
   "{text}。特训敌人为{types}的回合{change}": "{text}. In rounds whose Tactical Training enemies are {types}: {change}",
   "仅替换精英敌人": "only the elite enemies are replaced",
   "仅替换半数": "only half are replaced",

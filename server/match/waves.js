@@ -586,7 +586,8 @@ const inShare = (i, share) => Math.floor((i + 1) * share) > Math.floor(i * share
  * shared by the players and is never edited. Only the placeholder actions change (R1's literal enemies and the tokens stay), and an
  * action keeps its window: its units are spread over it as templateSpawns does.
  *   count  the `share` of the actions that have room, spread evenly in the wave's order (¾ = all but the first of every
- *          four), +`add` units each, up to the most the count formula gives (generation.maxReplacedEnemyCount)
+ *          four), +`add` units each, up to the most the count formula gives (generation.maxReplacedEnemyCount); a round of a
+ *          type of `inType` plays that share (ruleInType)
  *   elite  the `share` of the normal actions, spread evenly in the wave's order (½ = every second one), spawns the round's
  *          elite of the same motion; `keep`: no fewer units than the action had; `chain`: every elite action spawns the special.
  *          A 折射 or 元素 round plays the weaker rule of ruleInType

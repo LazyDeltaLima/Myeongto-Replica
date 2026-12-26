@@ -49,7 +49,9 @@ export const pickPlaysIn = (pick, round) => { const span = ASCENSION_PICKS[pick 
  *   raid   `add`: `count` units of `enemy` join the wave the way a bounty's do; `swap`: `count` normal actions of the
  *          enemy's motion spawn it instead (the count by the formula)
  *   grant  the enemies of `who` (elite: E / EF; eliteGround: E; normalElite: N / NF too) carry the effect `grant`
- * @typedef {{ kind: 'count', add: number, share: number, from: number, to: number }} CountRule
+ *          (`inType`: another share, with its own `from`–`to`, in a round of a 特训敌人 type)
+ * @typedef {{ kind: 'count', add: number, share: number, from: number, to: number,
+ *   inType?: Readonly<Record<string, { share: number, from: number, to: number }>> }} CountRule
  * @typedef {{ kind: 'elite', share: number, keep: boolean, chain: boolean }} EliteRule
  * @typedef {{ kind: 'raid', mode: 'add' | 'swap', enemy: string, count: number }} RaidRule
  * @typedef {{ kind: 'grant', grant: keyof typeof GRANTS, who: 'elite' | 'eliteGround' | 'normalElite', value?: number,
@@ -77,7 +79,11 @@ const ELITE_IN_TYPE = Object.freeze({
 });
 
 /** The rule a card plays in a round of the 特训敌人 type `type`: its own, or the weaker one. @param {EnemyCard['rule']} rule @param {string | null | undefined} type */
-export const ruleInType = (rule, type) => (rule.kind === 'elite' && type && Object.hasOwn(ELITE_IN_TYPE, type) ? ELITE_IN_TYPE[type](rule) : rule);
+export const ruleInType = (rule, type) => {
+  if (!type) return rule;
+  if (rule.kind === 'count') return rule.inType && Object.hasOwn(rule.inType, type) ? { ...rule, ...rule.inType[type] } : rule;
+  return rule.kind === 'elite' && Object.hasOwn(ELITE_IN_TYPE, type) ? ELITE_IN_TYPE[type](rule) : rule;
+};
 
 /** The types whose rounds change a rule, each with what plays there (the card's text). @param {EliteRule} rule @returns {Array<{ type: string, rule: EliteRule }>} */
 export const eliteRuleTypes = (rule) => Object.entries(ELITE_IN_TYPE).map(([type, lower]) => ({ type, rule: lower(rule) })).filter((x) => x.rule !== rule);
@@ -117,8 +123,13 @@ const RAIDERS = Object.freeze({
 
 /** @typedef {{ key: string, axis: EnemyCardAxis, name: string, rule: EnemyCard['rule'], notIn?: readonly string[] }} CardDraft */
 
-/** `share` of the actions +1 unit. @param {number} share @param {number} from @param {number} to the units most rounds of the pick gain @returns {CardDraft} */
-const reinforce = (share, from, to) => ({ key: 'count', axis: 'formation', name: N_('编成：增援'), rule: { kind: 'count', add: 1, share, from, to }, notIn: HIT_COUNT });
+/**
+ * `share` of the actions +1 unit. @param {number} share @param {number} from @param {number} to the units most rounds of the pick gain
+ * @param {{ share: number, from: number, to: number }} [byHits] what it does in a 频次 round; none: not offered over one
+ * @returns {CardDraft}
+ */
+const reinforce = (share, from, to, byHits) => ({ key: 'count', axis: 'formation', name: N_('编成：增援'),
+  rule: { kind: 'count', add: 1, share, from, to, ...(byHits ? { inType: Object.freeze({ TIMES: Object.freeze(byHits) }) } : {}) }, notIn: byHits ? [] : HIT_COUNT });
 /** Half of the normal actions with their count kept, or all of them by the formula. @param {boolean} all @returns {CardDraft} */
 const elites = (all) => ({ key: all ? 'elite_all' : 'elite_half', axis: 'formation', name: N_('编成：精英'),
   rule: { kind: 'elite', share: all ? 1 : 0.5, keep: !all, chain: false } });
@@ -158,8 +169,8 @@ const TABLE = [
       stealth(), give('dodge'), give('resUp'), give('regen'), give('revenge'), give('defUp'), give('bleed'), give('refraction')],
   },
   { // rounds 10–13
-    3: [reinforce(0.5, 4, 6), upgrade(1), delay(-0.5)],
-    2: [raid('sentinel', 'swap'), delay(-0.4), dodgeAll()],
+    3: [reinforce(0.5, 4, 6, { share: 0.25, from: 2, to: 3 }), delay(-0.5)],
+    2: [upgrade(1), raid('sentinel', 'swap'), delay(-0.4), dodgeAll()],
     1: [elites(false), elites(true), raid('sentinel', 'add'), raid('herald', 'swap'),
       delay(-0.2), stealth(), give('dodge'), give('bleed'), give('defUp'), give('refraction'), give('regen')],
   },
