@@ -6702,6 +6702,7 @@
    "char_322_lmlee attackHit lmlee_attack_01_hit → foe",
    "char_322_lmlee attackStart lmlee_attack_01_start",
    "char_322_lmlee attackStart lmlee_attack_01_start_02",
+   "char_322_lmlee skillBuff lmlee_skill_01_buff",
    "char_322_lmlee skillBuff lmlee_skill_02_buff+lmlee_skill_02_buff_02+lmlee_skill_02_range+lmlee_skill_02_debuff",
    "char_322_lmlee skillStart lmlee_skill_02_start+lmlee_skill_02_start_02",
    "char_322_lmlee spawn:born common_char_birth_01 → self",
@@ -6712,7 +6713,10 @@
   ],
   "diy-041": [
    "- spawn hammer_attack_01_hit → ally",
+   "- spawn hammer_skill_01_range → ally",
    "- spawn laxe_attack_01_hit → ally",
+   "- spawn:dead common_char_die_01",
+   "- spawn:dead common_enemy_die_01 → enemy",
    "- status lmlee_debuff_01_start → enemy",
    "char_322_lmlee attackHit lmlee_attack_01_hit → foe",
    "char_322_lmlee attackStart lmlee_attack_01_start",
@@ -6723,7 +6727,10 @@
    "char_322_lmlee spawn:born uniequip_002_lmlee_01 → self",
    "char_322_lmlee spawn:slot lmlee_buff_02_start → self",
    "char_322_lmlee status lmlee_buff_01_start",
+   "enemy_1045_hammer_2 readyEnd hammer_skill_01_buff",
+   "enemy_1045_hammer_2 spawn:cast hammer_attack_01_start → self",
    "enemy_1045_hammer_2 spawn:cast hammer_attack_02_start → self",
+   "enemy_1045_hammer_2 spawn:ready:stuncombat hammer_skill_01_buff → self",
    "enemy_1061_zomshd spawn:castLoop laxe_attack_01_start → self"
   ],
   "diy-042": [
@@ -6739,6 +6746,8 @@
    "char_322_lmlee attackStart lmlee_attack_01_start",
    "char_322_lmlee attackStart lmlee_attack_01_start_02",
    "char_322_lmlee skillBuff lmlee_skill_01_buff",
+   "char_322_lmlee skillBuff lmlee_skill_02_buff+lmlee_skill_02_buff_02+lmlee_skill_02_range+lmlee_skill_02_debuff",
+   "char_322_lmlee skillStart lmlee_skill_02_start+lmlee_skill_02_start_02",
    "char_322_lmlee spawn:born common_char_birth_01 → self",
    "char_322_lmlee spawn:born equipment_system_merchant_buff_y → self",
    "char_322_lmlee spawn:born uniequip_002_lmlee_01 → self",
