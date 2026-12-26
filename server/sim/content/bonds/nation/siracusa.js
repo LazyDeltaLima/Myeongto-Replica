@@ -5,17 +5,17 @@
 //                                     (isNormalDamage) procs (PRD, nominal `prob`, one count per battle) base_damage +
 //                                     damage_per_stack·L true damage + fear `fear` s, before the hit itself lands
 //   act3autochess_bond_eff_siracusa   (卫戍协议：规程, bondeffect_siracusa_2) a member's deployment: ASPD +(base + per·L) for
-//                                     (base_duration + per·L) s; 6: an attack's damage (攻击 / 技能 ability family, not
-//                                     持续; ≤ 1 per 0.2 s per member) rolls `prob`: one random status of 6 — 晕眩 · 恐惧 ·
-//                                     诱导 · 寒冷 · 麻痹 · 缚地 — for min(max, base + per·L) s; every 1 s an enemy with 2
-//                                     or more of them deals damage_value_base + per·L 真实 (无来源) to itself and the
-//                                     enemies within 1.1
+//                                     (base_duration + per·L) s; 6: a normal attack's damage and what rides on it (not
+//                                     a skill's own strike, not a buff's tick; ≤ 1 per 0.2 s per member) rolls `prob`:
+//                                     one random status of 6 — 晕眩 · 恐惧 · 诱导 · 寒冷 · 麻痹 · 缚地 — for min(max,
+//                                     base + per·L) s; every 1 s an enemy with 2 or more of them deals
+//                                     damage_value_base + per·L 真实 (无来源) to itself and the enemies within 1.1
 // Two players in one field: the act-2 PRD count is the battle's (the client's global blackboard).
 
 import * as S from '../../support/index.js';
 import { isNormalDamage, isHpLoss } from '../../../damage.js';
 import { dicePRD } from '../addon/battle.js';
-import { num, reached, onUnitOutput, onDealt, fieldMaxLayers, isEnemyTarget, isFoe, isAddition, isDot, isElement } from '../shared.js';
+import { num, reached, onUnitOutput, onDealt, fieldMaxLayers, isEnemyTarget, isFoe, isElement } from '../shared.js';
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BondInstaller, BondTemplate } from '../shared.js' */
@@ -81,9 +81,9 @@ function installSiracusaAct3(battle, pid, bb, members) {
   const next = new Map();
   const onDmg = (/** @type {DamagedEv} */ c) => {
     const u = /** @type {Unit} */ (c.source), t = c.target, dmg = c.dmg;
-    // FilterAbilityFamily ATTACK_OR_COMBAT: the member's attacks and skills, not a bond's / an item's rider; not 持续
-    if (!isFoe(t) || !dmg || isElement(c) || isDot(dmg) || isAddition(dmg) || isHpLoss(dmg) || dmg.sourceless) return;
-    if (dmg.tags?.some((/** @type {unknown} */ x) => typeof x === 'string' && x.startsWith('bond:'))) return;
+    // FilterAbilityFamily ATTACK_OR_COMBAT is its only filter of the damage (`_filterSharedMask` off: 持续 is not asked): riders
+    // of an attack — a talent's, an item's, a bond's — roll, a skill ability's own damage does not (damage.js byAttackOf)
+    if (!isFoe(t) || !dmg?.byAttack || isElement(c) || isHpLoss(dmg)) return;
     if (battle.time < (next.get(u) ?? -Infinity) - 1e-9) return;
     if (!battle.rng.chance(num(bb.prob))) return;
     next.set(u, battle.time + 0.2);

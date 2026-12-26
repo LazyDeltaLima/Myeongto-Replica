@@ -191,7 +191,7 @@ function whitw2(bb, chess, def) {
     const hit = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {FreeDrone} */ d, /** @type {Unit} */ t) => {
       const scale = funnelHitScale(unit, d.i, t), k = o.k(d.i);
       battle.fx('drone', { x: t.x, y: t.y, id: unit.id, i: d.i, ...(k ? { k } : null) });
-      battle.dealDamage(unit, t, { amount: unit.s.atk * unit.s.atkScaleMul * scale, type: 'arts', isSkill: true, tags: ['skill', 'drone', FREE_TAG], k: [] });   // its HIT: the fx `drone`
+      battle.dealDamage(unit, t, { amount: unit.s.atk * unit.s.atkScaleMul * scale, type: 'arts', isSkill: true, byAttack: true, tags: ['skill', 'drone', FREE_TAG], k: [] });   // its HIT: the fx `drone`; the mode's attack releases it (`_funnelActions` take its options)
       if (t.alive) o.onHit?.(battle, unit, t);
     };
     return {

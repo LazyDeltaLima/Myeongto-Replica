@@ -1010,7 +1010,7 @@ const reachTargets = (b, e, n) => {
  */
 const spSkillHit = (b, e, u, scale, isProjectile = false) => {
   const t = (e.profile && e.profile.dmgType) || e.def.dmgType;
-  return b.dealDamage(e, u, { amount: e.s.atk * scale, type: t === 'heal' ? 'arts' : t, isAttack: true, isProjectile, tags: [SP_SKILL_HIT] });
+  return b.dealDamage(e, u, { amount: e.s.atk * scale, type: t === 'heal' ? 'arts' : t, isAttack: true, byAttack: false, isProjectile, tags: [SP_SKILL_HIT] });
 };
 
 /** The unit blocking enemy `e`, the only one its MeleeAttack takes (spSkill's `pick`). @param {Battle} _b @param {Unit} e @returns {Unit[]} */

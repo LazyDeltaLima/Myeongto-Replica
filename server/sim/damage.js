@@ -250,6 +250,8 @@ export function makeDamageInfo(d = {}) {
     isSkill: !!d.isSkill,
     isSplash: !!d.isSplash,
     isAttack: !!d.isAttack,
+    // a unit's normal attack made it (byAttackOf); null = dealDamage reads it from the rest, a kit gives it where that is wrong
+    byAttack: typeof d.byAttack === 'boolean' ? d.byAttack : /** @type {boolean | null} */ (null),
     isProjectile: !!d.isProjectile,
     tags: d.tags ?? [],
     cancel: false,
@@ -347,6 +349,33 @@ export function isNormalDamage(dmg) {
  */
 export function isBuffDamage({ tags }) {
   return Array.isArray(tags) && tags.some((t) => t === 'dot' || t === 'periodic' || t === 'addition' || t === 'item' || t === 'hpLoss');
+}
+
+/**
+ * Is a damage of a unit's normal attack being dealt right now? The client keeps the running ability on a stack
+ * (`Battle.Context`): every graph that runs inside an ability's damage — the rider a buff adds to it, the reflection of
+ * the unit it hits — still sees that ability, whoever deals it; a buff's own tick runs with none. dealDamage is
+ * synchronous, so one variable restored on the way out is that stack.
+ */
+let attackRuns = false;
+
+/** Skills whose own ability counts as the normal attack: 灵知 S1 (`ReplacementSkillAsAttack`), 慕斯 S1 (`NextAtkAdditionSkill`: the attack itself, with the skill's buff). */
+const ATTACK_SKILLS = new Set(['skchr_gnosis_1', 'skchr_frncat_1']);
+
+/**
+ * Does the client's `FilterAbilityFamily` ATTACK_OR_COMBAT let this damage through (docs/rules/sim.md 「능력 계열」)? The attack of
+ * a unit's mode does (`UnitMode.OnInit`: ATTACK / COMBAT), during a lasting skill too; a skill's own ability — a next-attack
+ * or an instant skill's strike, its bursts — does not (`BasicSkill.familyGroup` SKILL), nor a talent's. What is dealt inside
+ * another damage goes by that one (attackRuns).
+ * @param {Unit | null} source @param {DamageInfo} dmg @returns {boolean}
+ */
+function byAttackOf(source, dmg) {
+  if (dmg.byAttack != null) return dmg.byAttack;
+  // an attached drone: its attack ability's own with several (荒芜拉普兰德, profile `funnelOnce`), else a GENERAL ability its trait casts
+  if (!dmg.isAttack) return dmg.tags.includes('funnel') ? !!source?.profile?.funnelOnce : attackRuns;
+  if (dmg.tags.includes('skill')) return false;
+  const sk = dmg.isSkill ? source?.skill : null;
+  return !sk || sk.isTimed || sk.kind === 'passive' || ATTACK_SKILLS.has(sk.id);
 }
 
 /**
@@ -609,6 +638,13 @@ function landHit(battle, source, target, amount, dmg) {
 export function dealDamage(battle, source, target, dmgIn) {
   if (!target || !target.alive || target.removed || target.hidden || !target.deployed) return 0;
   const dmg = /** @type {DamageInfo} */ (dmgIn && dmgIn._norm ? dmgIn : makeDamageInfo(dmgIn));
+  const outer = attackRuns;
+  attackRuns = dmg.byAttack = byAttackOf(source, dmg);
+  try { return resolveDamage(battle, source, target, dmg); } finally { attackRuns = outer; }
+}
+
+/** dealDamage of a normalised DamageInfo. @param {Battle} battle @param {Unit | null} source @param {Unit} target @param {DamageInfo} dmg @returns {number} */
+function resolveDamage(battle, source, target, dmg) {
   // 远程途径: damage dealt as a projectile lands (an engine shot or a content one) flew (PRTS 作战机制 远近途径 "有弹道的攻击固定为10")
   if (battle.projectiles?.landing > 0) dmg.isProjectile = true;
   if (dmg.type === 'element') return applyElement(battle, source, target, dmg);
