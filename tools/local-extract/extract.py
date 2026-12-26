@@ -141,6 +141,8 @@ JOBS = [
      r'|sprite_ep_break_spread|sprite_ep_break_hint'
      # the stored-charge mark over an AUTO charge skill's unit (char_skill_mark_panel auto_skill_ready)
      r'|sprite_auto|sprite_circle'
+     # the plate of a hunter's rounds beside the unit (hunter_bullet_bar_plugin)
+     r'|sprite_hunter_bullet'
      # the class glyph of every TRAP / TOKEN character (UICharacterInfoStatusSubPanelInAutochess `_professionIcons`:
      # TOKEN and TRAP share it, and it is the prefab's default `image_profession` sprite) — the class box of the device,
      # item and summon cards (ui/detailArt.js, maintainer decision 2026-10-14)

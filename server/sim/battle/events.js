@@ -160,7 +160,7 @@ export class BattleEvents {
     if (stand) snap.stand = stand;
     if (standCut) snap.standCut = standCut;
     if (walk) snap.walk = walk;
-    Object.assign(snap, hudLists(this.units)); // local patch: official bullet bar / boss SP (local-hud.js `ammo`, `bsp`)
+    Object.assign(snap, hudLists(this.units, this.time)); // the official HUD's own lists (local-hud.js)
     return snap;
   }
 

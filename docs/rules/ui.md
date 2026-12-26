@@ -874,7 +874,10 @@ UI를 만들거나 고치는 사람이 모두 같은 기준으로 만들게 하�
 - 탄환형 스킬(관리자 제보): `char_bullet_bar` 받침 `#e56d00` α.31 위에 남은 탄환마다 칸. 칸은 코드(UIBulletBar)가 만든다(프리팹에 칸 없음).
   칸의 색은 머티리얼 `ui_battle_ally_bullet_bar`의 `_BulletColor` `#ebaa2d` — 셰이더 `Torappu/UI/BulletBar`는 그 색을 그대로 내고(알파 = 칸
   가장자리 부드럽게 × `_BulletColor` α × 정점 α, 정점 색 RGB는 칸 수·간격 값을 나를 뿐), `fill` Image는 흰색 불투명 — 공식 클라에서 확인 2026-11-01
-  (그 전엔 캡처로 잰 `#ffa800`, G 168만 맞았다). [추정·화면: 캡처 측정] 간격 2단위(7발: 16~17px 칸 2px 간격, 19발: 약 4.5px 칸 같은 간격). 칸이 1px보다 좁아지면 남은 비율 한 줄.
+  (그 전엔 캡처로 잰 `#ffa800`, G 168만 맞았다).
+  칸 나누기는 셰이더의 식(2026-12-27, 공식 클라에서 확인 — `UIBulletBar.ShowBulletCount`, `hud-bars.js bulletCells`): 간격 몫 g = (최대/5 + 1) × 프리팹 `_gapFactor`
+  (아군 0.06, 적 0.04, 사냥꾼 0.09; 한 발이거나 40발부터 0), 한 칸의 주기 = 길이 / (최대 − g), 그중 g만큼 빔 — 마지막 칸이 막대 끝에 닿는다(7발: 15.6단위 칸, 2.6 간격;
+  전의 2단위 [추정]은 걷어냄). 10~39발은 칸 가장자리가 부드러워(`USE_SMOOTH_COUNT`) 절반 그려지는 자리인 주기의 0.025만큼 안쪽에 그린다. 칸이 1px보다 좁아지면 남은 비율 한 줄.
   탄환 수는 시뮬레이션이 `b.snap.ammo = [[id, 남은, 최대]]`로 넘긴다(`server/sim/local-hud.js`; 시뮬레이션은 브라우저에서 돈다 — `battle/runner.js`).
   - **언제 탄환 칸인가 = 스킬 프리팹의 `_showSpAsBulletMode`** (upstream 0.2.4 이식 2차, 관리자 결정 2026-10-11 「공식대로」): 공식 클라
     `Character.get_hudPluginMask`가 HUD 줄을 고른다 — 스킬이 효과 중(`BasicSkill.isAffecting`)이면 플래그
@@ -892,10 +895,17 @@ UI를 만들거나 고치는 사람이 모두 같은 기준으로 만들게 하�
   - 탄환형인데 플래그가 꺼진 스킬은 탄환 칸이 아니라 남은 비율 막대(`#ffa800`, 스냅숏 SP 그대로): 新约能天使(엑시아 더 뉴 커버넌트) S2 开火成瘾症·S3
     使命必达！, 予愿安洁莉娜(안젤리나 더 멜로우 위시) S3. 전에는 칸으로 그렸다. 플래그를 못 읽은 스킬(`bulletMode` 없음)은 예전처럼 탄환형이면 칸.
   - 칸 그리기(`UIBulletBar.ShowBulletCount`): 40발부터(`IGNORE_GAP_COUNT`) 간격 없음 → 남은 비율 한 줄(`hud-bars.js BULLET_NO_GAP`; 우리 풀에서는
-    信仰搅拌机(산크타 믹사파라토) S2 八臂电锯侠 42·45발 — 30발인 S3는 칸). 간격 값은 `(최대/5 + 1) × _gapFactor`를 셰이더에 넘기는 방식이라 우리 2단위 [추정]은 그대로, 10~39발의
-    「부드러운 칸」(`USE_SMOOTH_COUNT`, 셰이더) 차이도 안 옮김.
+    信仰搅拌机(산크타 믹사파라토) S2 八臂电锯侠 42·45발 — 30발인 S3는 칸).
   - 테스트 `test/render/sp-bullets.test.js`. 스와이어 디 엘리건트 위트의 금화 칸(2/2)·S3 충전 중 SP 막대 → 켜진 뒤 10칸은 Windows Chrome 실제 화면으로 확인(2026-10-11).
     **[실제 판 이상 없음 2026-10-28]** 엑시아 더 뉴 커버넌트 S2·S3 비율 막대(코드 근거만 — 공식 화면을 볼 기회가 있을 때).
+- **사냥꾼의 탄 막대**(2026-12-27, 공식 클라에서 확인 — `HunterBulletBarPluginTalent`·`UIFollowHunterBulletSlider`, 프리팹 `hunter_bullet_bar_plugin`; 관리자 결정
+  2026-11-17 「공식 플러그인·스크린샷대로」): 스노우헌터의 남은 탄을 유닛 오른쪽의 세로 막대로 보인다. `hud_unit` 중심에서 오른쪽 52.9·아래 6.7단위에 받침 `sprite_hunter_bullet`
+  22.1×52.38, 그 안 14.73×45.02에 남은 탄이 아래부터 흰 α.6 칸(위 칸 나누기 식). 공식 1920×1080 화면(2/6발)과 받침·칸 자리가 2px 안(그 화면의 UI 배율 0.965와 유닛 높이 차이).
+  - 언제: 등장 상태(BORN)가 끝난 뒤부터, 탄약 스킬이 도는 동안은 빼고(`get_needDisplay`). 나타남·사라짐 모두 0.2초 — 프리팹의 사라짐 1초(`_fadeOutTime`)는 클라가 고르지 않는다(막대가 보일지가
+    아니라 재능이 있는지를 봄). 탄 늘기 0.7초(`_targetAddTime`)도 다음 프레임에 끝내져 보이지 않는다: 탄 수는 바로 바뀐다.
+  - 길: `local-hud.js hunterRounds` → `b.snap.hunt = [[id, 남은, 최대]]` → `interp.js` → `units.js` → `hud-bars.js HunterBar`. 그림은 `extract.py --only ui/battlecommon`, 없으면 어두운 받침.
+  - 마지막 탄이 들어 가득 찰 때 막대에 트는 `common_hunter_bullet_01`(`_effectKey` — 탄마다가 아니다)은 아직 안 그림(`fx-unplayed-local-list.js FOREIGN_LOCAL`).
+  - 테스트 `test/render/hunter-bar.test.js`.
 - **과부하 스킬**(관리자 요청 2026-11-01 「과부하 모드에 들어가면 SP 바가 붉은색 — 공식 클라대로」): 스킬 프리팹의 `_isOverloadSkill`
   (`CastSkillWithLimitTimes`·`CastSkillWithSuspendable`의 `get_isOverloadSkill`)이 켜진 스킬은 진행이 과부하 비율(`BasicSkill.get_overloadRatio`
   0.5)에 닿으면 HUD 줄이 바뀐다 — 공식 클라에서 확인. 우리 풀에서는 혼(포트리스) S2·S3, 락락(메카 캐스터) S2, 위셔델 S2, 탈룰라 S3(`char_4247_oxi`, CN

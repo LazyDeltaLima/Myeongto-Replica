@@ -129,7 +129,7 @@ describe('the view: the overload bar', () => {
     const shown = () => b.blocks.filter((x) => x.visible);
     b.update(1000, 500, 1, { hp: 1, ghost: 1, sp: 0.8, cast: true, ammo: [8, 10], overload: true });
     assert.equal(shown().length, 3, 'left − ½·max');
-    assert.ok(near(shown()[0].width, (W - 2 * 4) / 5), 'out of (1 − ½)·max');
+    assert.ok(near(shown()[0].width, W * HB.bulletCells(5, 0.06).size), 'out of (1 − ½)·max');
     assert.equal(b.ammoTrack.tint, B.ammoTrack);
     assert.ok(shown().every((x) => x.tint === B.ammo));
     assert.equal(B.ammo, 0xebaa2d, 'ui_battle_ally_bullet_bar _BulletColor, output as is by Torappu/UI/BulletBar');

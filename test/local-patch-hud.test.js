@@ -80,13 +80,13 @@ describe('ally bars (char_hp_slider / char_sp_slider / char_bullet_bar)', () => 
     assert.ok(Math.abs(v.lpBars.sp.width - 125 * HB.hudUnit(VP) * 0.5) < 1e-6);
   });
 
-  test('an ammo skill: one block per bullet left with 2-unit gaps on the #e56d00 track', () => {
+  test('an ammo skill: one block per bullet left, the gaps by the shader (bulletCells), on the #e56d00 track', () => {
     const v = view({});
     v.lpBars.update(1000, 500, 1, { hp: 1, ghost: 1, sp: 0.5, cast: true, ammo: [3, 7] });
     const blocks = v.lpBars.blocks.filter((b) => b.visible);
     assert.equal(blocks.length, 3);
-    const bw = (125 - 6 * 2) / 7;
-    assert.ok(Math.abs(blocks[0].width - bw) < 1e-9 && Math.abs(blocks[1].position.x - blocks[0].position.x - bw - 2) < 1e-9);
+    const c = HB.bulletCells(7, 0.06), bw = c.size * 125;
+    assert.ok(Math.abs(blocks[0].width - bw) < 1e-9 && Math.abs(blocks[1].position.x - blocks[0].position.x - c.pitch * 125) < 1e-9);
     assert.ok(v.lpBars.ammoTrack.visible && !v.lpBars.sp.visible);
     assert.equal(v.lpBars.ammoTrack.tint, 0xe56d00);
     // too many for 1-px blocks: the bullets left as one bar

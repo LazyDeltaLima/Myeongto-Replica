@@ -49,9 +49,9 @@ import { ANIM, UF } from '../../../shared/constants.js';
  * @typedef {number | string} UnitId
  * @typedef {[id: UnitId, x: number, y: number, hp: number, maxHp: number, sp: number, spMax: number, flags: number,
  *   anim: number, el?: string, elFill?: number, elUntil?: number, elDur?: number]} UnitTupleBase a normalised unit tuple
- * @typedef {UnitTupleBase & { ammo?: number[], bsp?: number[], shield?: number, charge?: number, ovl?: number, walk?: number }} UnitTuple
+ * @typedef {UnitTupleBase & { ammo?: number[], bsp?: number[], hunt?: number[], shield?: number, charge?: number, ovl?: number, walk?: number }} UnitTuple
  * @typedef {[id: UnitId, respawnAt: number, respawnTime: number, state: number, row?: number, col?: number]} DownEntry
- * @typedef {{ gt?: unknown, t?: unknown, units?: unknown, elem?: unknown, ammo?: unknown, bsp?: unknown, shield?: unknown,
+ * @typedef {{ gt?: unknown, t?: unknown, units?: unknown, elem?: unknown, ammo?: unknown, bsp?: unknown, hunt?: unknown, shield?: unknown,
  *   charge?: unknown, ovl?: unknown, walk?: unknown, down?: unknown, stand?: unknown, standCut?: unknown, [key: string]: unknown }} SnapIn
  *   a b.snap payload as received
  * @typedef {{ t: number, units: Map<UnitId, UnitTuple>, down: DownEntry[] | null, stand: Map<UnitId, number> | null,
@@ -61,7 +61,7 @@ import { ANIM, UF } from '../../../shared/constants.js';
  * @typedef {{ t: number, at: number }} Arrival a snapshot's game time and real arrival time
  * @typedef {{ id: UnitId, x: number, y: number, hp: number, maxHp: number, sp: number, spMax: number, flags: number,
  *   anim: number, vx: number, vy: number, seen: number, el: string | null, elFill: number, elUntil: number, elDur: number,
- *   ammo?: number[] | null, bsp?: number[] | null, shield?: number, charge?: number, ovl?: number, walk?: number }} UnitSample
+ *   ammo?: number[] | null, bsp?: number[] | null, hunt?: number[] | null, shield?: number, charge?: number, ovl?: number, walk?: number }} UnitSample
  */
 
 export const TUPLE = Object.freeze({ ID: 0, X: 1, Y: 2, HP: 3, MAXHP: 4, SP: 5, SPMAX: 6, FLAGS: 7, ANIM: 8, EL: 9, EL_FILL: 10, EL_UNTIL: 11, EL_DUR: 12 });
@@ -145,8 +145,8 @@ export function normalizeSnapshot(snap) {
     }
   }
   // local patch (LOCAL-PATCH.md 「전투 화면 UI」): b.snap `ammo` [[id, left, max]] rides on the tuple as `.ammo` (sample `ammo`)
-  // and `bsp` [[id, sp, max]] (a boss's official SP) as `.bsp`
-  for (const [key, list] of /** @type {Array<['ammo' | 'bsp', unknown]>} */ ([['ammo', snap.ammo], ['bsp', snap.bsp]])) if (Array.isArray(list)) for (const e of list) { const tu = Array.isArray(e) && units.get(e[0]); if (tu && finite(e[2]) > 0) tu[key] = [Math.max(0, finite(e[1])), finite(e[2])]; }
+  // and `bsp` [[id, sp, max]] (a boss's official SP) as `.bsp`, `hunt` [[id, left, max]] (a 猎手's rounds) as `.hunt`
+  for (const [key, list] of /** @type {Array<['ammo' | 'bsp' | 'hunt', unknown]>} */ ([['ammo', snap.ammo], ['bsp', snap.bsp], ['hunt', snap.hunt]])) if (Array.isArray(list)) for (const e of list) { const tu = Array.isArray(e) && units.get(e[0]); if (tu && finite(e[2]) > 0) tu[key] = [Math.max(0, finite(e[1])), finite(e[2])]; }
   // b.snap `shield` [[id, amount]] (an ally's barrier HP, sim local-hud.js) rides on the tuple as `.shield`
   if (Array.isArray(snap.shield)) for (const e of snap.shield) { const tu = Array.isArray(e) && units.get(e[0]); if (tu && finite(e[1]) > 0) tu.shield = finite(e[1]); }
   // b.snap `charge` [[id, n]] (an AUTO charge skill's stored charges, sim local-hud.js chargeMark) rides on it as `.charge`
@@ -453,6 +453,7 @@ export class SnapshotBuffer {
       o.anim = a[8];
       if (a.length > 9) { o.el = /** @type {string} */ (a[9]); o.elFill = /** @type {number} */ (a[10]); o.elUntil = /** @type {number} */ (a[11]); o.elDur = /** @type {number} */ (a[12]); } else if (o.el !== null) { o.el = null; o.elFill = 0; o.elUntil = 0; o.elDur = 0; }
       o.ammo = a.ammo || null; o.bsp = a.bsp || null; // local patch: official bullet bar, boss SP
+      o.hunt = a.hunt || null; // a 猎手's rounds (hud-bars.js HunterBar)
       o.shield = a.shield || 0; // the barrier on the official HP bar
       o.charge = a.charge || 0; // the stored charges of the official skill mark (hud-bars.js SkillMark)
       o.ovl = a.ovl || 0; // a running 过载 skill (2: overloaded): the official overload bar (hud-bars.js overloadBar)

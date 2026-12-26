@@ -88,7 +88,7 @@ import { syncHeldWeapon } from './heldWheel.js'; // local patch: a 回环射手'
 import { loadPlaces, modelPlace, placesVersion, GRAPHIC_TILT } from './fxpoints.js'; // a model's place and shadow in its battle prefab
 import { TILE_STEALTH_FX } from './fxstatus.js'; // a tile's 隐匿 effect leaves the model's colour
 import { HomeMark, HOME_MARK } from './home-mark.js'; // a dragged piece's greyed, outlined picture left on its tile
-import { ElementRing, epRingState, AllyBars, EnemyBars, giantBossOf, hudUnit, hudAnchorY, HUD_ANCHOR, prepChip, PREP_CHIP, PREP_TOKEN, tokenCountPlate, EquipBar, equipTextures, RespawnHud, respawnTextures, shieldedBar, SkillMark } from './hud-bars.js'; // local patch: official battle HUD
+import { ElementRing, epRingState, AllyBars, EnemyBars, giantBossOf, hudUnit, hudAnchorY, HUD_ANCHOR, prepChip, PREP_CHIP, PREP_TOKEN, tokenCountPlate, EquipBar, equipTextures, RespawnHud, respawnTextures, shieldedBar, SkillMark, HunterBar } from './hud-bars.js'; // local patch: official battle HUD
 
 /** @type {(v: number, lo: number, hi: number) => number} */
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -1853,6 +1853,10 @@ export class UnitView {
     this.lpBars.anchor = /** @type {number} */ (this.hudAnchor);
     if (this.lpMark) this.lpMark.anchor = /** @type {number} */ (this.hudAnchor);
     this.ammo = null;
+    /** @type {readonly number[] | null} */
+    this.hunt = null;
+    /** @type {HunterBar | null} */
+    this.lpHunter = null;
     this.charge = 0;
     this.overload = false;
     this.overloaded = false;
@@ -2031,6 +2035,7 @@ export class UnitView {
     this.overloaded = s.ovl === 2; // … that has overloaded
     this.barrier = Number(s.shield) > 0 ? Number(s.shield) : 0; // the barrier on the HP bar (b.snap `shield`, hud-bars.js shieldedBar)
     this.bsp = s.bsp || null;   // local patch: a boss's official SP (b.snap `bsp`)
+    this.hunt = s.hunt || null; // a 猎手's rounds (b.snap `hunt`, hud-bars.js HunterBar)
     // the speed its walk clip is asked for (b.snap `walk`: its move speed buffs and slows — the client's Enemy.PlayMoveAnim)
     this.walkScale = s.walk ?? 1;
     if (this.enemyModel && this.actor) this.actor.setWalkScale(this.walkScale);
@@ -3330,6 +3335,9 @@ export class UnitView {
     else if (shielded) { this.shieldBar.position.set(x0, cy - bh / 2 - 1); this.shieldBar.width = bw; this.shieldBar.height = Math.max(1.5, bh * 0.35); }
     // the official stored-charge mark over the unit (hud-bars.js SkillMark): an AUTO skill of several charges, while one is stored
     if (this.lpMark) { if (showBars && /** @type {number} */ (this.charge) > 0) this.lpMark.update(hs.x + sx, hs.y, hudU(this.ctx), /** @type {number} */ (this.charge), this.ctx.assets, this); else this.lpMark.hide(); }
+    // a 猎手's rounds beside it (hud-bars.js HunterBar), made with the first ones it shows
+    if (this.hunt && !this.lpHunter) { this.lpHunter = new HunterBar(this.P, this.hud); this.lpHunter.anchor = /** @type {number} */ (this.hudAnchor); }
+    if (this.lpHunter) { if (showBars) this.lpHunter.update(hs.x + sx, hs.y, hudU(this.ctx), dt * (this.ctx.animRate?.() || 1), this.hunt, this.ctx.assets); else this.lpHunter.hide(); }
     // SP
     const showSp = showBars && this.spMax > 0 && !this.noSp; // local patch: an enemy sends SP only for 圣堂剑士's bullets (sim/content/local-patch.js)
     this.spBg.visible = this.spFill.visible = showSp && !lp; // local patch: allies' SP is in their official bars

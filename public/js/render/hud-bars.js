@@ -24,8 +24,8 @@
 //   bulletView — a running ammo skill's bullets left, or a bullet-mode skill's SP such as 琳琅诗怀雅's coins) replaces the SP
 //   row: one block per bullet on a #e56d00 α.31 track (`char_bullet_bar`), the blocks laid out by code (UIBulletBar) —
 //   their colour the material's _BulletColor #ebaa2d (`ui_battle_ally_bullet_bar`; the shader Torappu/UI/BulletBar outputs
-//   it as is, the fill Image is white — official client), [추정] 2-unit gaps from the captures (7 bullets: 16–17 px blocks
-//   2 px apart; 19 bullets: ~4.5 px blocks, the same gaps — many bullets make thin blocks). From BULLET_NO_GAP (40) bullets the client draws no gaps
+//   it as is, the fill Image is white — official client), their gaps by the shader's rule (bulletCells; captures: 7 bullets
+//   16–17 px blocks 2 px apart, 19 bullets ~4.5 px blocks). From BULLET_NO_GAP (40) bullets the client draws no gaps
 //   (UIBulletBar.ShowBulletCount: IGNORE_GAP_COUNT), i.e. one bar of the share left; so does a block under 1 px. No glow when
 //   the SP is full (maintainer decision 2026-10-07: none in the captures, the skills fire at once).
 //   A 过载 skill (data `overload`: the prefab's `_isOverloadSkill`; b.snap `ovl`) splits its run at the client's overload
@@ -106,7 +106,7 @@ export const ALLY_BAR = Object.freeze({
   w: 125, h: 7, y: 54.5, grow: Object.freeze([8.6, 10.32]),
   hp: 0x49b2e3, sp: 0xcaec46, cast: 0xffa800, alpha: 0.7, ghost: 0xffffff,
   plateAlpha: 0.5,
-  ammoTrack: 0xe56d00, ammoTrackAlpha: 0.31, ammo: 0xebaa2d, ammoAlpha: 1, ammoGap: 2,
+  ammoTrack: 0xe56d00, ammoTrackAlpha: 0.31, ammo: 0xebaa2d, ammoAlpha: 1, gapFactor: 0.06,
   // 过载 (see header): char_overload_sp_cast_slider, char_sp_overload_tint_cast_slider, char_overload_bullet_bar
   over: 0xd04500, overAlpha: 1, overTint: 0xbd5a00, overTintAlpha: 0.4, overTrack: 0x4b4b4b, overTrackAlpha: 0.31,
   shield: 0xbcdbdf, shieldAlpha: 1,
@@ -168,11 +168,11 @@ export const RESPAWN_HUD = Object.freeze({ y: 105 * 1.25, size: 85 * 0.7 * 1.25,
  * @typedef {{ name: string, grow: readonly number[], alpha: number, border: readonly number[] }} BarFrame
  * @typedef {{ name: string, grow: readonly number[], tint: number, alpha: number, border: readonly number[] }} BarHit
  * @typedef {{ w: number, h: number, y: number, hp: number, alpha: number, plateAlpha: number, grow: readonly number[],
- *   hard?: boolean, emblem?: BarEmblem, sp?: BarSp, frame?: BarFrame, hit?: BarHit }} EnemyBarStyle
+ *   hard?: boolean, gapFactor?: number, emblem?: BarEmblem, sp?: BarSp, frame?: BarFrame, hit?: BarHit }} EnemyBarStyle
  */
 
 /** Enemy bars (see header), in HUD units; y: below hud_unit's centre (normal / boss) or from the feet (giant). @type {EnemyBarStyle} */
-export const ENEMY_BAR = Object.freeze({ w: 105, h: 7, y: 55.3, hp: 0xea4700, alpha: 0.7, plateAlpha: 0.5, grow: Object.freeze([8, 8.55]) });
+export const ENEMY_BAR = Object.freeze({ w: 105, h: 7, y: 55.3, hp: 0xea4700, alpha: 0.7, plateAlpha: 0.5, grow: Object.freeze([8, 8.55]), gapFactor: 0.04 });
 /** @type {EnemyBarStyle} */
 export const BOSS_BAR = Object.freeze({
   w: 130, h: 9, y: 43, hp: 0xea2727, alpha: 0.85, plateAlpha: 0.5, grow: Object.freeze([10, 8]),
@@ -210,6 +210,25 @@ export const OVERLOAD_RATIO = 0.5;
 const AMMO_BLOCK_MIN = 1;
 /** From this many bullets the client's bullet bar has no gaps (UIBulletBar IGNORE_GAP_COUNT): one bar of the share left. */
 export const BULLET_NO_GAP = 40;
+
+/**
+ * The blocks of a bullet bar of `max` bullets, as shares of its length: block i fills [i × pitch + from, i × pitch + from +
+ * size]. UIBulletBar.ShowBulletCount hands the shader (Torappu/UI/BulletBar) gap = (max / 5 + 1) × the prefab's `_gapFactor`
+ * — none for one bullet or from BULLET_NO_GAP — which is the share of a pitch left empty, the last block ending at the bar's
+ * end; from 10 bullets (USE_SMOOTH_COUNT) the blocks' edges are soft, half drawn 0.025 pitch inside.
+ * @param {number} max @param {number} gapFactor
+ */
+export function bulletCells(max, gapFactor) {
+  const key = max * 100 + gapFactor, kept = cellsOf.get(key);   // (asked every frame by every bar shown)
+  if (kept) return kept;
+  const gap = max === 1 || max >= BULLET_NO_GAP ? 0 : Math.min(1, (max / 5 + 1) * gapFactor);
+  const pitch = 1 / (max - gap), soft = max >= 10 && max < BULLET_NO_GAP ? 0.025 : 0;
+  const c = Object.freeze({ pitch, from: soft * pitch, size: (1 - gap - 2 * soft) * pitch });
+  cellsOf.set(key, c);
+  return c;
+}
+/** @type {Map<number, { pitch: number, from: number, size: number }>} */
+const cellsOf = new Map();
 
 /** A tinted white rect sprite anchored at its left middle. @param {typeof PIXI} P @param {PIXI.Container} parent @param {number} color @param {number} alpha @returns {PIXI.Sprite} */
 function rect(P, parent, color, alpha) {
@@ -344,7 +363,7 @@ export class AllyBars {
       if (over && fits) this.overShown = left;
       bullets = over ? (left > 0 ? [fits ? left : this.overShown ?? half, half] : null) : [Math.max(0, left - half), /** @type {readonly number[]} */ (bullets)[1] - half];
     }
-    drawBullets(this, bullets, x0, sy, w, h, u, over);
+    drawBullets(this, bullets, x0, sy, w, h, over);
     this.box = { x0, w, top: hy - h / 2 };
     return hy - h / 2 + rows * h;
   }
@@ -352,12 +371,13 @@ export class AllyBars {
 
 /**
  * Bullet blocks (see header) on `o.ammoTrack` / `o.blocks` (made on use in `o.root`): `ammo` [left, max] or null (hidden),
- * the row's left `x0`, centre `y`, size `w` × `h` px; `over`: the overload bullet bar's track and colour.
+ * the row's left `x0`, centre `y`, size `w` × `h` px; `over`: the overload bullet bar's track and colour; `gapFactor`: the
+ * bar prefab's (bulletCells).
  * @param {{ P: typeof PIXI, root: PIXI.Container, ammoTrack: PIXI.Sprite, blocks: PIXI.Sprite[] }} o
  * @param {readonly number[] | null | undefined} ammo
- * @param {number} x0 @param {number} y @param {number} w @param {number} h @param {number} u @param {boolean} [over]
+ * @param {number} x0 @param {number} y @param {number} w @param {number} h @param {boolean} [over] @param {number} [gapFactor]
  */
-function drawBullets(o, ammo, x0, y, w, h, u, over = false) {
+function drawBullets(o, ammo, x0, y, w, h, over = false, gapFactor = ALLY_BAR.gapFactor) {
   const B = ALLY_BAR;
   o.ammoTrack.visible = !!ammo;
   let used = 0;
@@ -366,7 +386,7 @@ function drawBullets(o, ammo, x0, y, w, h, u, over = false) {
     if (o.ammoTrack.tint !== track) { o.ammoTrack.tint = track; o.ammoTrack.alpha = trackAlpha; }
     o.ammoTrack.position.set(x0, y); o.ammoTrack.width = w; o.ammoTrack.height = h;
     const max = Math.max(1, Math.round(ammo[1])), left = clamp(Math.round(ammo[0]), 0, max);
-    const gap = B.ammoGap * u, bw = (w - gap * (max - 1)) / max;
+    const c = bulletCells(max, gapFactor), bw = c.size * w;
     const color = over ? B.over : B.ammo;
     const block = (/** @type {number} */ i) => {
       let b = o.blocks[i];
@@ -376,7 +396,7 @@ function drawBullets(o, ammo, x0, y, w, h, u, over = false) {
       return b;
     };
     if (bw >= AMMO_BLOCK_MIN && max < BULLET_NO_GAP) {
-      for (let i = 0; i < left; i++) { const b = block(i); b.position.set(x0 + i * (bw + gap), y); b.width = bw; b.height = h; }
+      for (let i = 0; i < left; i++) { const b = block(i); b.position.set(x0 + (i * c.pitch + c.from) * w, y); b.width = bw; b.height = h; }
       used = left;
     } else if (left > 0) {
       const b = block(0); b.position.set(x0, y); b.width = (w * left) / max; b.height = h;
@@ -492,7 +512,7 @@ export class EnemyBars {
     }
     // an enemy's bullets (圣堂剑士, `enemy_bullet_bar` 105×7 [추정] right under the HP bar, the allies' blocks)
     if (ammo && !this.ammoTrack) this.ammoTrack = rect(this.P, this.root, ALLY_BAR.ammoTrack, ALLY_BAR.ammoTrackAlpha);
-    if (this.ammoTrack) drawBullets(this, ammo, x0, bottom + h / 2, w, h, u);
+    if (this.ammoTrack) drawBullets(this, ammo, x0, bottom + h / 2, w, h, false, ENEMY_BAR.gapFactor);
     if (ammo) bottom += h;
     this.box = { x0, w, top: cy - h / 2 };
     return bottom;
@@ -666,6 +686,66 @@ export class RespawnHud {
     this.bg.texture = t.bg; this.bg.width = this.bg.height = R.size * u;
     this.fillRoot.scale.set(u);
     this.fill.update(t.fill, R.fill, Number(amount) || 0);
+  }
+}
+
+// ---- the hunter's bullets --------------------------------------------------------------------------------------------
+// A 猎手's rounds stand beside the unit on a bar of their own (client HunterBulletBarPluginTalent → UIFollowHunterBulletSlider,
+// arts/ui/[uc]battlecommon.ab `hunter_bullet_bar_plugin`, put into hud_unit's `pluginFromTalents` at its centre): sprite_hunter_bullet
+// 22.1 × 52.38 centred 52.9 right of and 6.7 under hud_unit's centre, and in it, 14.73 × 45.02 on the same centre, the
+// rounds left as blocks from the bottom up (UIBulletBar upright: material ui_battle_ally_hunter_bullet_bar `_UseVertical`,
+// white α .6, `_gapFactor` .09). Checked on an official 1920×1080 capture: frame 51 px high, blocks 6 px at a 7.5 px pitch
+// for 2 of 6. It fades in as the born state ends and out when the plugin needs no display, both over `_fadeInTime`: the
+// prefab's `_fadeOutTime` 1 is never picked (the client asks whether its talent is there, not whether the bar shows), nor
+// does `_targetAddTime` .7 hold the last round back (its tween is finished by the next frame's update).
+export const HUNTER_BAR = Object.freeze({ x: 56.5 - 3.6, y: 6.7, w: 22.1, h: 52.38, barW: 14.73, barH: 45.02, color: 0xffffff, alpha: 0.6, gapFactor: 0.09, fade: 0.2, bareAlpha: 0.55 });
+
+/** The rounds of one 猎手 (see above), drawn into `parent`; its sprites are made with the first rounds. */
+export class HunterBar {
+  /** @param {typeof PIXI} P @param {PIXI.Container} parent */
+  constructor(P, parent) {
+    this.P = P;
+    this.anchor = HUD_ANCHOR;
+    this.root = new P.Container();
+    this.bg = new P.Sprite(P.Texture.EMPTY); this.bg.anchor.set(0.5);
+    this.root.addChild(this.bg);
+    /** @type {PIXI.Sprite[]} */
+    this.blocks = [];
+    this.k = 0;   // the fade, 0..1
+    this.root.visible = false;
+    parent.addChild(this.root);
+  }
+
+  /** Off the field: the next deployment fades in anew. */
+  hide() { this.k = 0; this.root.visible = false; }
+
+  /**
+   * Draw for feet at (x, y), `u` px per unit: `rounds` [left, max], or null (no display: what was drawn last fades out);
+   * `dt` = battle seconds since the last call.
+   * @param {number} x @param {number} y @param {number} u @param {number} dt @param {readonly number[] | null | undefined} rounds
+   * @param {HudAssets} [assets]
+   */
+  update(x, y, u, dt, rounds, assets = null) {
+    const H = HUNTER_BAR;
+    this.k = clamp(this.k + (rounds ? dt : -dt) / H.fade, 0, 1);
+    this.root.visible = this.k > 0;
+    if (!this.root.visible) return;
+    this.root.alpha = this.k * (2 - this.k);   // (DOTween's default ease, OutQuad)
+    const cx = x + H.x * u, cy = hudAnchorY(y, u, this.anchor) + H.y * u;
+    const t = texOf(this.P, localUrl(assets, 'ui/battlecommon', 'sprite_hunter_bullet'));
+    const tex = t || this.P.Texture.WHITE;     // without the client's sprite a plain dark plate
+    if (this.bg.texture !== tex) { this.bg.texture = tex; this.bg.tint = t ? 0xffffff : 0x000000; this.bg.alpha = t ? 1 : H.bareAlpha; }
+    this.bg.position.set(cx, cy); this.bg.width = H.w * u; this.bg.height = H.h * u;
+    if (rounds) { this.max = Math.max(1, Math.round(rounds[1])); this.left = clamp(Math.round(rounds[0]), 0, this.max); }
+    const max = this.max ?? 1, left = this.left ?? 0;
+    const c = bulletCells(max, H.gapFactor), len = H.barH * u, bottom = cy + len / 2;
+    for (let i = 0; i < Math.max(left, this.blocks.length); i++) {
+      const b = this.blocks[i] || (this.blocks[i] = rect(this.P, this.root, H.color, H.alpha));
+      b.visible = i < left;
+      if (!b.visible) continue;
+      b.position.set(cx - (H.barW * u) / 2, bottom - (i * c.pitch + c.from + c.size / 2) * len);
+      b.width = H.barW * u; b.height = c.size * len;
+    }
   }
 }
 

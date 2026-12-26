@@ -27,6 +27,9 @@
 //         / bullet bar at the client's overload ratio (render/hud-bars.js overloadBar); the share left rides on the unit
 //         tuple's SP and `ammo` as for any skill. The second field: the skill has overloaded (`BasicSkill.m_isOverloaded`,
 //         one way: 号角 S2's `mem.hornS2Over`), which bullets refilled above the ratio do not undo. overloadMark().
+//   hunt: [[id, left, max]] — the rounds of a 猎手 (professions.js installHunter), for the official bar beside it (client
+//         HunterBulletBarPluginTalent.get_needDisplay: once the trait shows its rounds — from its start —, but not in the
+//         born state nor while an ammo skill runs; render/hud-bars.js HunterBar). hunterRounds().
 //   bsp:  [[id, sp, max]] — an enemy's official SP (`e.mem.lpSp`, content/bosses.js: 管 / 弦 skillSp, 阿利斯泰尔) for the
 //         boss SP bar (render/hud-bars.js; only bosses draw it).
 // The sim runs in the browser (public/js/battle/runner.js serves server/sim at /sim/), so this is client-side data.
@@ -40,10 +43,10 @@ export function ammoList(units) {
   return hudLists(units).ammo || null;
 }
 
-/** `{ ammo?, shield?, charge?, ovl?, bsp? }` of a snapshot — each only when non-empty — in one pass over the units.
- * @param {Iterable<Unit>} units */
-export function hudLists(units) {
-  /** @type {{ ammo?: number[][], shield?: number[][], charge?: number[][], ovl?: number[][], bsp?: number[][] }} */
+/** `{ ammo?, shield?, charge?, ovl?, hunt?, bsp? }` of a snapshot — each only when non-empty — in one pass over the units; `now` = battle time.
+ * @param {Iterable<Unit>} units @param {number} [now] */
+export function hudLists(units, now = Infinity) {
+  /** @type {{ ammo?: number[][], shield?: number[][], charge?: number[][], ovl?: number[][], hunt?: number[][], bsp?: number[][] }} */
   const out = {};
   for (const u of units) {
     if (!u.alive || !u.deployed || u.hidden) continue;
@@ -55,6 +58,8 @@ export function hudLists(units) {
       if (bar) (out.ammo || (out.ammo = [])).push([u.id, bar[0], bar[1]]);
       const n = chargeMark(u.skill);
       if (n) (out.charge || (out.charge = [])).push([u.id, n]);
+      const r = hunterRounds(u, now);
+      if (r) (out.hunt || (out.hunt = [])).push([u.id, r[0], r[1]]);
       if (overloadMark(u.skill)) (out.ovl || (out.ovl = [])).push(u.mem?.hornS2Over ? [u.id, 1] : [u.id]);
     } else {
       const v = u.mem && u.mem.lpSp;
@@ -73,6 +78,17 @@ export function chargeMark(sk) {
   if (!sk || sk.noSkill || sk.kind === 'passive' || !(sk.maxCharges > 1)) return 0;
   if (String(sk.def?.skillType ?? '').toUpperCase() !== 'AUTO') return 0;
   return Math.max(0, Math.min(sk.maxCharges, sk.charges | 0));
+}
+
+/**
+ * `[left, max]` of the rounds a 猎手 shows at `now` (see the header `hunt`), or null.
+ * @param {Unit} u @param {number} now
+ * @returns {[number, number] | null}
+ */
+export function hunterRounds(u, now) {
+  if (!u.trait?.reload || now < (u.bornUntil ?? -Infinity) - 1e-9) return null;
+  if (u.skill && !u.skill.noSkill && u.skill.kind === 'ammo' && u.skill.active) return null;
+  return [Math.max(0, Number(u.trait.ammo) || 0), Number(u.profile?.ammoMax ?? 8)];
 }
 
 /** Whether a unit's skill `sk` is a 过载 skill running now (see the header `ovl`). @param {SkillRuntime | null} sk */
