@@ -1643,7 +1643,7 @@
       "hooks": [1,24,5100,16,16,46,119,3535,10,14,8,7,7,10303,27,0,11,0,1,10,0,0,0],
       "events": {"atk":19,"bounty":1,"castHit":2,"deploy":13,"die":14,"dmg":46,"engage":2,"face":8,"fx":48,"skill":15,"spawn":20,"status":132,"swing":20,"text":4},
       "fx": {"bombard":7,"bombardShell":7,"kitHit":5,"lock":7,"scorchBurst":8,"snow":5,"stacks":4,"talent":1,"tide":4},
-      "snaps": "6180ef9a baa4a856 b08bc811 e839ff7e b7abcb78 3d33a736 b209bd92 78ae5a40 3ca1251b b2a9af57 c913e732 adce8320 ee46021c 85e0e005 7a0c59c0 4cc5e011 de2f894c"
+      "snaps": "6180ef9a baa4a856 b08bc811 e839ff7e b7abcb78 3d33a736 b209bd92 7ef31f79 746ce2d8 08779aed 80d6097d 426b726a 3aecdd46 882a4bcf ef3328c6 aef504bb 99812e06"
     },
     "unite-2": {
       "about": "联防 2 helper(s), 11 leaked: chess_char_6_15_b chess_char_6_17_b chess_char_6_09_b chess_char_6_11_b chess_char_6_12_b chess_char_6_13_b chess_char_6_14_b chess_char_6_16_b token_10030_mlyss_wtrman | chess_char_6_19_b chess_char_5_01_b chess_char_5_05_b chess_char_5_06_b chess_char_6_18_b chess_char_6_20_b chess_char_5_02_b chess_char_5_03_b",
@@ -1695,7 +1695,7 @@
       "hooks": [1,38,6900,157,167,210,435,352,10,16,11,9,0,22321,110,10,11,0,1,10,0,0,0],
       "events": {"atk":292,"bounty":1,"deploy":23,"die":16,"dmg":207,"engage":4,"face":78,"fx":1035,"heal":183,"skill":20,"spawn":33,"status":83,"swing":177,"text":2,"voidHit":3},
       "fx": {"blink":3,"copy":1,"drone":397,"drones":4,"garrisonGrant":1,"manifoldUp":1,"parry":3,"radiantSword":1,"shieldBreak":3,"summon":1,"sunBurst":1,"talent":3,"whitw2Drones":616},
-      "snaps": "37dae5c0 55e03242 e3590eae b73449f9 d86eb3eb 22a546f2 16d02dba 372aa2a7 eb8074cd 06a4d857 771e0141 7fe598e1 b7d2b692 17577dc7 39ea54ac df3260bf c154f689 06f9701a 30ca8e4d f3947281 bca647d5 7af2f4d0 31763ac5"
+      "snaps": "37dae5c0 55e03242 e3590eae b73449f9 d86eb3eb 22a546f2 b132eb41 2ebf74c6 244ea469 5e16e239 d570868e e9d421f3 6c21490f 0b377a32 5e2a86cd c1fef8e2 6f973718 c82c0c03 f692388c b0b9b3d0 b9c94c24 80704df1 d3e5ec04"
     },
     "unite-4-wide": {
       "about": "联防 4 helper(s), 11 leaked: chess_char_5_08_b chess_char_5_11_b chess_char_5_13_b chess_char_5_14_b chess_char_5_07_b chess_char_5_10_b chess_char_5_12_b chess_char_5_15_b | chess_char_5_19_b chess_char_4_01_b chess_char_5_17_b chess_char_5_20_b chess_char_5_21_b chess_char_5_22_b chess_char_5_23_b chess_char_4_02_b | chess_char_4_11_b chess_char_4_04_b chess_char_4_07_b chess_char_4_09_b chess_char_4_06_b chess_char_4_10_b chess_char_4_12_b chess_char_4_13_b token_10041_cathy_catsld token_10041_cathy_catsld | chess_char_4_17_b chess_char_4_18_b chess_char_4_19_b chess_char_4_22_b chess_char_4_16_b chess_char_4_14_b chess_char_4_20_b chess_char_4_21_b",
@@ -1830,7 +1830,7 @@
       "hooks": [1,54,10350,266,266,1261,1745,5841,15,27,22,21,5,45334,185,9,11,0,1,15,0,0,0],
       "events": {"atk":674,"bounty":1,"deploy":43,"die":27,"dmg":1261,"engage":3,"face":102,"fx":1965,"heal":732,"skill":43,"spawn":37,"status":684,"swing":275,"text":4},
       "fx": {"airstrike":2,"blink":3,"bombard":5,"bombardShell":5,"camouflage":3,"charges":2,"drone":635,"drones":5,"garrisonGrant":2,"kitHit":1,"link":2,"lock":5,"manifoldDown":5,"manifoldUp":6,"mote":103,"motes":118,"redistribute":60,"reweave":4,"snow":5,"stacks":21,"sunBurst":2,"talent":4,"tide":7,"whitw2Drones":960},
-      "snaps": "f86c187d 0f09ebc4 adca761c 055f9ff6 53d16f8a 0dc7e4a7 d90fb116 004bc8ad 8ad7ad4c d84149c1 f72e7464 ebd0bb09 ee84ef28 27e13179 93d94aec f0202851 31e86725 3f40ebcc 9c73e2be 1ce38626 d4d1d52a 21a79ce2 2be1a804 6a80b552 1bdf95e3 3ae568c0 4cabb625 94e99df8 58701a96 36279400 01b0a199 99c1660f f1145077 6af5f4c0 80ef92c8"
+      "snaps": "f86c187d 0f09ebc4 ac237a63 933d40cf 9ce77394 58f1e56f ccb9ad1a 3f31924e 063d6595 237debf8 0a9f6f91 158705c9 b031c33b 41168056 acdd1d43 61c6a2b6 4fc32c3a d7ce955f 83e51df5 0cff5e39 c15b4c15 458bcc0d 96e01a17 2f819005 87f7bbcc 6c72144b acf6abae 32dba113 248fb649 a0dc8433 ca85e05a bf1e5624 abb7d8f8 8cbf90cb 366b5873"
     }
   }
 }

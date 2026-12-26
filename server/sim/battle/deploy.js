@@ -21,6 +21,7 @@ import { soundsOf } from '../damage.js';
 import { fin } from './util.js';
 import { roundHalfEven } from '../detmath.js';
 import { tickLinkCast } from '../linkcast.js';
+import { seasonFeature } from '../../../shared/seasons.js';
 
 /** `AutoChessMapAreaManager.mapLRBoundaryCol` (`player_map_lr_boundary_col`, 10 on every act2autochess map): chessInstCompare. */
 const LR_BOUNDARY_COL = 10;
@@ -29,10 +30,12 @@ const LR_BOUNDARY_COL = 10;
 const RECYCLE_DELAY = 1;
 
 /**
- * The ends that raise no deployment cost: the 突袭 jump, which the client ends with MOVE_LIKE_RESPAWN_SELF (its card is not
- * recycled; a 【移动】 is no exit here at all), and the 联防 forced exit (PRTS 卫戍协议/帮助 §联防阶段 "部署费用回归初始部署费用").
+ * Whether an operator's exit raises the cost of its next deployment (the client's `Deck.Card.OnRecycle`): every one but
+ * the 突袭 jump, which the client ends with MOVE_LIKE_RESPAWN_SELF (its card is not recycled; a 【移动】 is no exit here at
+ * all), and the 联防 forced exit in a season whose 联防 starts from the operator's own cost (shared/seasons.js uniteResetsCost).
+ * @param {string} reason @param {string} season
  */
-const COST_FREE_EXITS = new Set(['raid', FORCED_EXIT]);
+const raisesCost = (reason, season) => reason !== 'raid' && !(reason === FORCED_EXIT && seasonFeature(season, 'uniteResetsCost'));
 
 /**
  * How long (s) after `u` ended it stays in the battle's unit lists (`_allUnits`, `_chars`): the official game mode's
@@ -260,7 +263,7 @@ export class BattleDeploy {
       if (unit.kind === 'op' && !permanent) {
         // Card.OnRecycle: the next deployment costs more (Unit.cardCost). Before the `death` handlers: a free revival in one
         // (不屈, 阿戈尔, 复活: a card buff that makes the next deployment free) is an exit like any other
-        if (!COST_FREE_EXITS.has(reason)) unit.respawnCostCnt++;
+        if (raisesCost(reason, this.season)) unit.respawnCostCnt++;
         if (reason === 'killed') { const pp = this._pp(unit.ownerId); if (pp) pp.deaths++; }
         // the redeploy timer as it stands, so the `death` handlers find the body down (isDown); set again once its buffs
         // ended, below (opRespawnAt)

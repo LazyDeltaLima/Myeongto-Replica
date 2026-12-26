@@ -7,6 +7,7 @@ import { unitStatsEntry } from '../../shared/protocol.js';
 import { createBattleFromSpec } from '../../server/sim/spec.js';
 import { DataSource } from '../../server/sim/simdata.js';
 import { DOWN_STATE, FORCED_EXIT } from '../../server/sim/constants.js';
+import { getData } from '../../server/data.js';
 import { DATA, makeMatch, give, legalTileFor } from './harness.js';
 import { battleOf, normalSpec, opsOf } from './ascension-relics-board.js';
 
@@ -96,22 +97,34 @@ test('card buffs until the next deployment come after the rise, and end with tha
   done();
 });
 
-test('联防: the cost starts from the operator\'s own again, also for one forced out as it starts; an exit there counts', () => {
-  const dead = new Set();
-  const h = makeMatch({ mode: 'coop', modeId: 'mode_multi_normal', humans: 3, seed: 3702, fake: true, clientCombat: true,
-    script: (b) => (b.kind === 'normal' ? { leaks: { p_0: 3 }, deadUids: [...dead] } : {}) }).start();
-  const m = h.m;
-  h.toPrep(1);
-  for (const id of ['p_1', 'p_2']) dead.add(give(m, h.ps(id), OTHER, 'board', legalTileFor(m, h.ps(id), OTHER)).uid);
-  h.drive(() => m.phase === PHASE.UNITE);
-  const spec = m.fields[0].spec;
-  const b = createBattleFromSpec({ ...spec, spawns: (spec.spawns ?? []).map((x) => ({ ...x, time: x.time + 60 })) }, new DataSource(DATA, null), { recordEvents: false, quiet: true });
-  b.flags.dpPerSec = 0;
-  assert.ok(until(b, () => b.waveT0 != null, 60));
-  const u = b.allyUnits.find((x) => dead.has(x.uid) && x.ownerId === 'p_1'), p = b.getPlayer('p_1'), c = u.base.cost;
-  assert.ok(!u.alive && u.removeReason === FORCED_EXIT, 'the case ran: it entered down');
-  paysExactly(b, p, u, c, 'forced out');
-  b.kill(u, null);
-  paysExactly(b, p, u, Math.floor(c * 1.5), 'its first exit here');
-  m.dispose();
-});
+for (const [season, name, step] of /** @type {const} */ ([[undefined, '盟约', 1], ['act3autochess', '规程', 0]])) {
+  test(`${name} 联防: the exits of the own combat are not carried in; one forced out as it starts pays × ${1 + 0.5 * step} (season switch uniteResetsCost)`, () => {
+    const data = season ? getData({ season, log: { warn() {}, error() {}, info() {}, debug() {} } }) : DATA;
+    const dead = new Set();
+    const h = makeMatch({ mode: 'coop', modeId: 'mode_multi_normal', humans: 3, seed: 3702, fake: true, clientCombat: true, data, season,
+      script: (b) => (b.kind === 'normal' ? { leaks: { p_0: 3 }, deadUids: [...dead] } : {}) }).start();
+    const m = h.m;
+    h.toPrep(1);
+    // (each season has its own pieces)
+    const id = Object.values(data.chess).filter((c) => c.visible && !c.isGolden && c.tier === 1 && c.position === 'MELEE' && m.pool.has(c.chessId)).map((c) => c.chessId).sort()[0];
+    const put = (/** @type {string} */ pid) => give(m, h.ps(pid), id, 'board', legalTileFor(m, h.ps(pid), id)).uid;
+    dead.add(put('p_1'));
+    const upUid = put('p_2');
+    h.drive(() => m.phase === PHASE.UNITE);
+    const spec = m.fields[0].spec;
+    const b = createBattleFromSpec({ ...spec, spawns: (spec.spawns ?? []).map((x) => ({ ...x, time: x.time + 60 })) }, new DataSource(data, null), { recordEvents: false, quiet: true });
+    b.flags.dpPerSec = 0;
+    assert.ok(until(b, () => b.waveT0 != null, 60));
+    const of = (/** @type {string} */ pid, /** @type {(x: any) => boolean} */ f) => b.allyUnits.find((x) => x.ownerId === pid && x.kind === 'op' && f(x));
+    const down = of('p_1', (x) => dead.has(x.uid)), up = of('p_2', (x) => x.uid === upUid);
+    const costs = (/** @type {number} */ c, /** @type {number} */ n) => Math.floor(c * Math.min(2, 1 + 0.5 * n));
+    assert.ok(!down.alive && down.removeReason === FORCED_EXIT, 'the case ran: it entered down');
+    paysExactly(b, b.getPlayer('p_1'), down, costs(down.base.cost, step), 'forced out');
+    b.kill(down, null);
+    paysExactly(b, b.getPlayer('p_1'), down, costs(down.base.cost, step + 1), 'its first knock-out here');
+    assert.ok(up.alive, 'the case ran: this one entered standing');
+    b.kill(up, null);
+    paysExactly(b, b.getPlayer('p_2'), up, costs(up.base.cost, 1), 'entered standing');
+    m.dispose();
+  });
+}

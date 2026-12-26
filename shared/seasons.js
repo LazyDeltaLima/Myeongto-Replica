@@ -58,6 +58,12 @@ export const SEASON_FEATURES = Object.freeze({
    * 卫戍协议/帮助 §联防阶段 "自卫戍协议：规程·序列Ⅰ起，作战结束时为退场状态的干员在联防阶段将继承剩余再部署时间"; server/match/unite.js);
    * the 盟约 one starts its full redeploy time again (docs/rules/sim.md 「규정 연합 방어 — 남은 재배치 시간」). */
   uniteKeepsRedeploy: false,
+  /** An operator that enters the 联防 knocked out pays its own deployment cost for its first redeployment there (PRTS
+   * 卫戍协议/帮助v2 §联防阶段 "部署费用回归初始部署费用": the season's page only, the 盟约 one's text says nothing of the cost)
+   * [ASSUMED·CN: the page does not say it is new in this season, and the season's own client code was not checked].
+   * The 盟约 client carries only the HP and SP ratios into the 联防 and recycles the card of an operator it forces out like
+   * any other, so × 1.5 there (server/sim/battle/deploy.js; docs/rules/sim.md 「다시 배치할 때의 배치 코스트」). */
+  uniteResetsCost: false,
   /** A solo match splits the core bonds its mode keeps on into two random halves, and the briefing picks the half that
    * plays (g.bondGroup; the left one until the player picks): the other half is this match's absent core bonds, drawn
    * instead of the core count (server/match/pool.js drawDisabledBonds, match/phases.js pickBondGroup; the season's
@@ -137,7 +143,7 @@ export const SEASONS = {
   // from 2.0.0
   act3autochess: Object.freeze({ id: 'act3autochess', public: true, name: N_('规程'), mark: 'REGULATION',
     features: Object.freeze({ ...SEASON_FEATURES, noSideCamera: true, bondPhase: true, soloGrades: true, benchInBattle: true, stagePreview: true, bossLayerGains: true, coreBondBan: true, bountyMark: true, equipReport: true,
-      uniteKeepsRedeploy: true, soloBondGroups: true, avatarBubbles: true, pickBondPerPower: true }) }),
+      uniteKeepsRedeploy: true, uniteResetsCost: true, soloBondGroups: true, avatarBubbles: true, pickBondPerPower: true }) }),
 };
 
 /**

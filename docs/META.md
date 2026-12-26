@@ -838,7 +838,8 @@ at once, it lies on its tile with the redeploy ring and redeploys like after any
 playtest #5 item 2 — it used to stay out and vanish); its timer is its full redeploy time (the official setup carries
 only hp / tech per operator; confirmed by the user), with the redeploy-time effects that start with the battle (机变 征召) — in
 the 盟约; in 规程 it keeps the rest of its own combat's timer instead (`{ down: true, respawnLeft }`, season switch
-`uniteKeepsRedeploy`; PRTS "规程·序列Ⅰ起…继承剩余再部署时间"); summons are
+`uniteKeepsRedeploy`; PRTS "规程·序列Ⅰ起…继承剩余再部署时间"). Its first redeployment there costs × 1.5 in the 盟约 (the
+forced exit counts), its own cost in 规程 (season switch `uniteResetsCost`); summons are
 fielded as the board has them (their SP carried); `flags.layerGainsEnabled = false`; time limit = the round's combat limit.
 Every enemy still alive at the end (leaked again, or never spawned before the limit) costs its **source** player 1 LP.
 **Only what the escaped wave sent in is billable** ([ASSUMED] from a player's measurement cited by upstream PR #675;
