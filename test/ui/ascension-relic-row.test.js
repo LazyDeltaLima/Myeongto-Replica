@@ -80,6 +80,8 @@ test('the own popup of 坚守: one row with the held relics\' pictures, 藏品 +
   assert.equal(row.length, 1, WHY);
   assert.equal(row[0].type, 'div');
   assert.equal(row[0].props.role, 'note', 'not a button: nothing to tap');
+  const notes = byClass(popup(view), 'bpop__hnote').filter((x) => x.props['data-relic']);
+  assert.deepEqual(notes.map((x) => [x.props['data-relic'], textOf(x)]), [[2, '（含藏品 +2）']], 'the count in the head says the relics are in it, like 调和\'s');
   assert.equal(row[0].props['data-relic'], 2);
   assert.deepEqual(pics(row[0]), [['relic', HEMO], ['relic', KIT]], 'the 坚守 relics only, not the DEF one');
   assert.equal(textOf(row[0]).replace(/\s+/g, ' ').trim(), '藏品 +2持有难闻的止血剂、急救药箱：坚守激活人数 +2', WHY);

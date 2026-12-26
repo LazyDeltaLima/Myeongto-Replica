@@ -3159,6 +3159,7 @@ CN 11-01부터 들어온 전투 HUD 요소 넷(EN 10-14 클라에는 없음). �
 - **모양**(3단계, 우리 조화 줄을 따름): 구성원 칸 바로 위의 한 줄(`ui/bondStrip.js BondPopup`의 `.bpop__relic`). 조화 줄(`.bpop__harmony`)과 바탕·점선 테두리·글자 크기·굵은 금색 머리가 같은 규칙이고(`css/screens/game-panels.css`에서 선택자를 같이 씀), 맹약 문양 자리에 그 유물들의 그림 칸(`ui/ascensionPicks.js PickArt`, 등급 색 테두리, `max(.3rem, 20px)`, 간격 .04rem)이 온다. 글은 「유물 +n」과 「<유물 이름들> 보유: <맹약> 활성화 인원 수 +n」이다. 유물이 몇 장이어도 한 줄이고 좁으면 글만 줄을 바꾼다.
 - **누르는 칸이 아니다**(`role="note"`). 누르는 단추로 바꿀 때는 조화 줄처럼 휴대폰 터치 칸(`css/devices.css` 「touch targets」)을 같이 넣는다.
 - **읽는 곳**: 더한 수는 서버가 맹약 항목에 실은 `relic`이고, 화면은 가진 유물로 다시 세지 않는다(`relic`이 없으면 그 맹약의 유물을 들고 있어도 줄이 없다: 구성원이 보드에 없는 경우). 이름과 그림은 그 팝업의 플레이어가 가진 유물(`ui/watchBonds.js popupView`의 `relics`: 본인은 `m.private.relics`, 동료의 팝업은 `m.public.players[].relics`) 가운데 기록의 `bond`가 이 맹약인 것이다(`ascensionPicks.js bondRelics`). 어느 유물이 어느 맹약을 세는지는 `shared/ascensionRelics.js`의 `bond` 한 곳에 있고 서버의 핸들러도 그것을 읽는다. 가진 유물을 알 수 없으면 이름과 그림 없이 「유물 +n」과 「<맹약> 활성화 인원 수 +n」만 보인다.
+- **덧말**(관리자 결정 2026-12-26): 조화의 덧말이 붙는 두 자리에도 같은 꼴로 「(유물 +n 포함)」을 붙인다: 공식 그림이 없는 화면의 팝업 머리 「배치 n/m」 뒤(`.bpop__hnote`)와 상세 패널 맹약 칸의 설명(`ui/detailPanel.js`). 문구는 맹약 띠 툴팁의 것 하나를 같이 쓴다.
 - 이번 시뮬레이션에서 금지된 맹약의 팝업(`off`)에는 없다.
 - 개발용 화면: `dev/game-mock.html?relics=<유물 id들>`(구성원 1명 + 그 유물들).
 - 재발 방지: `test/ui/ascension-relic-row.test.js`(실제 경로: 본인·동료의 팝업, `relic` 없는 항목, 금지된 맹약), `test/content/ascension_relics.test.js`(표의 `bond`).
