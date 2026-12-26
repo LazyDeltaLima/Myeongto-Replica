@@ -128,7 +128,7 @@ export function BuffButton({ effects, theme = null, picks = null }) {
       ${sprite ? null : html`<${GIcon} name="bolt" class="buffs__ic" />`}<b class="buffs__n num">${total}</b>
     </button>
     ${open ? html`<div class="buffs__dlg" role="dialog" aria-label=${t('生效中的效果')} style=${bg ? `--buff-bg:url("${bg}")` : undefined}>
-      <ul class="buffs__list">${picks?.card ? html`<${PickRow} key=${`pick:${picks.card.id}`} kind="enemyCard" id=${picks.card.id} />` : null}${
+      <ul class="buffs__list">${picks?.card ? html`<${PickRow} key=${`pick:${picks.card.id}`} kind="enemyCard" id=${picks.card.id} solo=${picks.solo} />` : null}${
         (picks?.relics ?? []).map(({ relic, now }) => html`<${PickRow} key=${`pick:${relic.id}`} kind="relic" id=${relic.id} now=${now} />`)}${list.map((e, i) => html`<li key=${e.id ?? i} class=${`buffs__row buffs__row--${e.iconKind || 'x'}`}>
         <span class="buffs__icon"><${Img} src=${effectIconUrl(m, e)} fallback=${html`<${GIcon} name="bolt" />`} /></span>
         <div class="buffs__text">

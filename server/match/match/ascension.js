@@ -18,7 +18,7 @@
 /** @import { Rng } from '../pool.js' */
 /** @import { EnemyCard, EnemyCardAxis, AscensionGrade } from '../../../shared/ascensionCards.js' */
 /** @import { AscensionRelic } from '../../../shared/ascensionRelics.js' */
-import { ASCENSION_GRADES, ASCENSION_PICKS, ENEMY_CARDS, ENEMY_CARD_AXES, ascensionPickOf, enemyCard, pickPlaysIn } from '../../../shared/ascensionCards.js';
+import { ASCENSION_GRADES, ASCENSION_PICKS, ENEMY_CARDS, ENEMY_CARD_AXES, FROST_ELITE, ascensionPickOf, enemyCard, pickPlaysIn } from '../../../shared/ascensionCards.js';
 import { ASCENSION_RELICS, ascensionRelic } from '../../../shared/ascensionRelics.js';
 import { createRng, deriveSeed } from '../../sim/rng.js';
 import { RANDOM_RELICS, RELIC_USELESS, battleHeld, relicNow } from '../../sim/content/relics.js';
@@ -27,8 +27,6 @@ import { RANDOM_RELICS, RELIC_USELESS, battleHeld, relicNow } from '../../sim/co
 const RELIC_OFFER_SIZE = 3;
 /** The grants that are a 特训敌人 type's own effect: not offered in a match that has the type (maintainer decision). */
 const GRANT_TYPE = Object.freeze(/** @type {Record<string, string>} */ ({ stealth: 'INVISIBLE', refraction: 'REFLECTION', bleed: 'DOT' }));
-/** 寒霜: its own attack speed aura adds up with a 迟滞 card's. */
-const FROST_ELITE = 'enemy_1042_frostd';
 
 /**
  * The cards a pick may offer in a match: the table's without the grants of the match's own 特训敌人 types, without a card
@@ -149,10 +147,27 @@ export class MatchAscension {
     return pending.cards.reduce((low, c, i) => (c.grade < pending.cards[low].grade ? i : low), 0);
   }
 
-  /** The card that plays in the player's normal battle of `round`, null for none. @param {PlayerState} ps @param {number} round */
+  /**
+   * The card that plays in the player's battle of `round`, null for none; in a leader round the last pick's, on the escorts.
+   * @param {PlayerState} ps @param {number} round @this {Match}
+   */
   activeEnemyCard(ps, round) {
-    const held = ps.enemyCards.find((c) => pickPlaysIn(ascensionPickOf(c.round), round));
+    const leaders = round === this.gd.bossRound || round === this.gd.hiddenRound;
+    const held = ps.enemyCards.find((c) => pickPlaysIn(ascensionPickOf(c.round), round, leaders));
     return held ? enemyCard(held.id) : null;
+  }
+
+  /**
+   * The cards that play on the escorts of a boss field (waves.js escortWave, escortGrants), each with its holder's half
+   * (`side` null: the lone player's whole field).
+   * @param {readonly PlayerState[]} players the field's, left first @returns {import('../waves.js').EscortCard[]}
+   * @this {Match}
+   */
+  escortCards(players) {
+    return players.flatMap((ps, j) => {
+      const card = this.activeEnemyCard(ps, this.round);
+      return card ? [{ card, side: players.length < 2 ? null : j === 0 ? 'L' : 'R' }] : [];
+    });
   }
 
   /**

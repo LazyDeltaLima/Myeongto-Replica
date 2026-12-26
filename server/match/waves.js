@@ -39,8 +39,8 @@
 // (flyer) action (else action 0), inserted among that action's own units at floor((i+1)·len/(n+1)), and the whole list
 // is spread over the action window (client `_InsertSpActionToNormal` + `_CalculateActionPredelay`, decoded).
 // 临界 cards (cardWave; feat): a player's 编成 / 来袭 card changes that player's copy of a normal round's wave before the bounties
-//   join it — never a leader round's, never the 联防 one. A 赋予 card marks the finished list instead (grantSpawns), and its
-//   effect stays on a leaked enemy.
+//   join it — never the 联防 one. A 赋予 card marks the finished list instead (grantSpawns), and its effect stays on a
+//   leaked enemy. A leader round's escorts: escortWave and escortGrants.
 // 联防 (buildUniteWave): walkers → the escaped template's `lrsldr` action, flyers → `yokai`, tokens → `gopro_2` /
 // `lazerd` (else action 0); owner k starts 0.5·k s after the action, units step min(max(W/M, 0.05·W), 5 s) with M the
 // largest owner group (client `_CalculateActionPredelayConsiderUid`, decoded).
@@ -50,7 +50,7 @@ import { gateOf } from '../../shared/constants.js';
 import { widenRoute, wideHalves } from '../sim/wideStage.js';
 import { keepUnbanned, customStagePool, customEnemyTypes, CUSTOM_FIRST_HALF_STAGES, CUSTOM_FIRST_HALF_WEIGHT_OF } from '../../shared/ruleset.js';
 import { seasonFeature } from '../../shared/seasons.js';
-import { ONE_KIND_COUNT, ruleInType } from '../../shared/ascensionCards.js';
+import { ONE_KIND_COUNT, delayBarred, escortRule, oneEliteMore, ruleInType } from '../../shared/ascensionCards.js';
 /** @import { EnemyCard } from '../../shared/ascensionCards.js' */
 /** @import { GameData } from './gamedata.js' */
 /** @import { Rng } from './pool.js' */
@@ -88,7 +88,8 @@ import { ONE_KIND_COUNT, ruleInType } from '../../shared/ascensionCards.js';
  * @typedef {{ index: number, key: string | null, tplKey: string, slot: string | null, time: number, count: number, tplCount: number,
  *   window: number, routeIndex: number, valid: boolean, server: boolean }} WaveAction
  * @typedef {{ templateId?: string | null, spawns?: SpawnSpec[], routes?: WaveRoute[], actions?: WaveAction[],
- *   raiders?: Array<{ enemyKey: string, count: number }>, [key: string]: unknown }} RoundWave
+ *   raiders?: Raider[], [key: string]: unknown }} RoundWave
+ * @typedef {{ enemyKey: string, count: number, host?: ReturnType<typeof hostAction> }} Raider a card's added enemies; `host`: the action they join and whose route they walk, else a bounty's
  * @typedef {{ enemyKey?: string, count?: number, coin?: number, payout?: string, [key: string]: unknown }} BountyCard
  */
 /**
@@ -613,9 +614,10 @@ const inShare = (i, share) => Math.floor((i + 1) * share) > Math.floor(i * share
  * [ASSUMED·자료 없음: the cards are not the official game's — what was measured is what plays]
  * @template {ReturnType<typeof buildNormalWave>} W
  * @param {GameData} gd @param {W} wave @param {EnemyCard['rule'] | null | undefined} cardRule
- * @returns {W & { raiders?: Array<{ enemyKey: string, count: number }> }}
+ * @param {(route: WaveRoute | null | undefined) => boolean} [onRoute] only the actions of such a route (escortWave)
+ * @returns {W & { raiders?: Raider[] }}
  */
-export function cardWave(gd, wave, cardRule) {
+export function cardWave(gd, wave, cardRule, onRoute = () => true) {
   const { pick } = wave;
   const rule = cardRule && ruleInType(cardRule, pick?.type);
   if (!rule || rule.kind === 'grant') return wave;
@@ -626,7 +628,7 @@ export function cardWave(gd, wave, cardRule) {
   const slots = wave.spawns.flatMap((spec, at) => {
     const act = acts.get(spec.actionIndex ?? -1);
     const p = act && !spec.tag ? ph[act.tplKey] : null;
-    return act && p ? [{ at, spec, act, cls: p.cls }] : [];
+    return act && p && onRoute(wave.routes[spec.routeIndex]) ? [{ at, spec, act, cls: p.cls }] : [];
   });
   const spawns = wave.spawns.slice();
   const actions = wave.actions.slice();
@@ -713,17 +715,18 @@ function bountyPlan(gd, round, wave, bounties, playerId, side) {
   const routes = (wave && wave.routes) || [];
   const acts = wave?.actions ?? [];
   const leader = isLeaderTemplate(wave && wave.templateId ? gd.wave(wave.templateId) : null);
-  const groups = new Map(); // host action index → { host, items: [{ b, c, fly, count }] } (b null: a card's raider)
-  const raiders = (Array.isArray(wave?.raiders) ? wave.raiders : []).map((/** @type {{ enemyKey: string, count: number }} */ card) => ({ id: null, card }));
+  const groups = new Map(); // host action index → { host, items: [{ b, c, fly, at, count }] } (b.id null: a card's raider)
+  const raiders = (Array.isArray(wave?.raiders) ? wave.raiders : []).map((card) => ({ id: null, card, host: card.host }));
   for (const b of [...(bounties || []), ...raiders]) {
     /** @type {BountyCard} */
     const c = b && b.card ? b.card : {};
     if (!gd.enemy(c.enemyKey)) continue;
     const fly = isFlyKey(gd, c.enemyKey);
-    const host = hostAction(gd, wave, { fly });
+    const own = 'host' in b ? b.host : null;
+    const host = own ?? hostAction(gd, wave, { fly });
     const key = host ? host.index : -1;
     if (!groups.has(key)) groups.set(key, { host, items: [] });
-    groups.get(key).items.push({ b, c, fly, count: Math.max(1, Math.min(20, whole(c.count, 1))) });
+    groups.get(key).items.push({ b, c, fly, at: own?.s.routeIndex, count: Math.max(1, Math.min(20, whole(c.count, 1))) });
   }
   /** @type {SpawnSpec[]} */
   const specs = [];
@@ -752,8 +755,8 @@ function bountyPlan(gd, round, wave, bounties, playerId, side) {
     if (host && own > 0) retime.set(host.index, { time, step, ownRuns: runs.filter((r) => r.v === OWN) });
     for (const run of runs) {
       if (run.v === OWN) continue;
-      const { b, c, fly } = run.v;
-      const routeIndex = addedRoute(routes, hs, fly, side);
+      const { b, c, fly, at } = run.v;
+      const routeIndex = at ?? addedRoute(routes, hs, fly, side);
       /** @type {SpawnSpec} */
       const spec = {
         time: time + run.start * step,
@@ -799,6 +802,69 @@ export function grantSpawns(card, specs) {
   if (card?.rule.kind !== 'grant') return specs;
   const slots = GRANT_SLOTS[card.rule.who];
   return specs.map((s) => (slots.includes(/** @type {string} */ (s.mods?.slot)) ? { ...s, mods: { ...s.mods, grant: card.id } } : s));
+}
+
+/** @typedef {{ card: EnemyCard, side: 'L' | 'R' | null }} EscortCard a 临界 card on a boss field and its holder's half, null: the whole field */
+
+/**
+ * The half of a boss field a route crosses first. Every escort of a pair template comes out of the gate in the middle,
+ * walks one player's half, vanishes and walks the other's: it is the first one's (maintainer decision 2026-12-26).
+ * @param {WaveRoute | null | undefined} route
+ */
+function firstHalf(route) {
+  const points = /** @type {Array<number[] | undefined>} */ (route ? [route.start, ...(Array.isArray(route.checkpoints) ? route.checkpoints : []), route.end] : []);
+  const col = points.find((p) => Array.isArray(p) && p[1] !== BOSS_MID_COL)?.[1];
+  return col == null ? null : col < BOSS_MID_COL ? 'L' : 'R';
+}
+
+/** Is it an escort of a leader template — neither the leader nor its parts? @param {{ tag?: string | null }} s */
+const isEscort = (s) => s.tag !== 'boss' && s.tag !== 'part';
+
+/**
+ * A leader round's wave as the 临界 cards of the field's players change its escorts (maintainer decision 2026-12-26;
+ * docs/rules/sim.md 「리더 라운드의 카드」): each card plays shared/ascensionCards.js escortRule on the escorts that cross its
+ * holder's half first. An added enemy joins the first such escort of its motion — its time and route, not the leader's
+ * as a bounty may, which waits for minutes in some templates; a half without one takes the other's —, and stands in
+ * `spawns`: the wave is the field's, not a player's. The wave itself without a card.
+ * @template {ReturnType<typeof buildBossWave>} W
+ * @param {GameData} gd @param {number} round @param {W} wave @param {readonly EscortCard[]} cards @returns {W}
+ */
+export function escortWave(gd, round, wave, cards) {
+  const list = /** @type {NonNullable<ReturnType<typeof hostAction>>['s'][]} */ (gd.wave(wave.templateId)?.spawns ?? []);
+  const escorts = list.flatMap((s, index) => (s && isEscort(s) ? [{ index, s }] : []));
+  let out = wave;
+  /** @type {Raider[]} */
+  const added = [];
+  for (const { card, side } of cards) {
+    const mine = (/** @type {WaveRoute | null | undefined} */ route) => side === null || firstHalf(route) === side;
+    const rule = escortRule(card, wave.pick);
+    let next = cardWave(gd, out, rule, mine);
+    // a 增援 that found no action to grow
+    if (rule?.kind === 'count' && next.spawns.every((s, i) => s === out.spawns[i])) next = cardWave(gd, out, oneEliteMore(wave.pick));
+    if (next === out) continue;
+    const { raiders, ...rest } = next;
+    out = /** @type {W} */ (/** @type {unknown} */ (rest));
+    for (const r of raiders ?? []) {
+      const fits = escorts.filter(({ s }) => (wave.routes[s.routeIndex]?.motion === 'FLY') === isFlyKey(gd, r.enemyKey));
+      added.push({ ...r, host: fits.find(({ s }) => mine(wave.routes[s.routeIndex])) ?? fits[0] ?? null });
+    }
+  }
+  return added.length ? { ...out, spawns: [...out.spawns, ...bountyPlan(gd, round, { ...out, raiders: added }, [], '', null).specs] } : out;
+}
+
+/**
+ * A boss field's spawn specs with its players' 赋予 cards on the escorts that cross the holder's half first (grantSpawns):
+ * never on the leader or a part, and no 迟滞 in a round of the 频次 type or of 寒霜 (delayBarred). Run it on the finished list.
+ * @template {{ mods?: Record<string, unknown>, tag?: string | null, routeIndex?: number }} S
+ * @param {readonly EscortCard[]} cards @param {ReturnType<typeof buildBossWave>} wave @param {S[]} specs @returns {S[]}
+ */
+export function escortGrants(cards, wave, specs) {
+  const plays = cards.filter(({ card }) => card.rule.kind === 'grant' && !delayBarred(card, wave.pick));
+  if (!plays.length) return specs;
+  return specs.map((s) => {
+    const own = isEscort(s) && plays.find(({ side }) => side === null || firstHalf(wave.routes[s.routeIndex ?? -1]) === side);
+    return own ? grantSpawns(own.card, [s])[0] : s;
+  });
 }
 
 /**

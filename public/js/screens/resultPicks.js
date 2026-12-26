@@ -47,7 +47,7 @@ export function PicksTable({ players, myId = null, open = null, onOpen = () => {
         </div>`)}
         ${mine && rec && shown ? html`<ul class=${cx('rpk__pop buffs__list', i > 0 && i >= players.length / 2 && 'is-up')} role="dialog" aria-label=${t(rec.name)}
             style=${`--rpk-at:${last ? mine.pick / last : 0}`}>
-          <${PickRow} kind=${mine.kind} id=${rec.id} round=${shown.round} />
+          <${PickRow} kind=${mine.kind} id=${rec.id} round=${shown.round} solo=${players.length < 2} />
         </ul>` : null}
       </div>`;
     })}

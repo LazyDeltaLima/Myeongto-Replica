@@ -2042,7 +2042,7 @@ function MatchScreen() {
         live=${liveLpNow} spectator=${spectator} watchingOther=${watchingOther} effects=${watchingOther && field ? (field.effects ?? null) : priv?.effects}
         picks=${held} />
       ${/* the enemy preview names the card that changes it (docs/rules/ui.md 「임계 적 미리보기」) */ ''}
-      ${pen && held?.card ? html`<${PenCardBand} id=${held.card.id} />` : null}
+      ${pen && held?.card ? html`<${PenCardBand} id=${held.card.id} solo=${held.solo} />` : null}
       ${/* the in-match 重新开始 vote, under the bond strip (ui/restartVote.js) */ ''}
       <${RestartVoteBanner} pub=${pub} myId=${myId} />
       <${SurrenderVoteBanner} pub=${pub} myId=${myId} />

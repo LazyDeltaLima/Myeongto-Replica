@@ -320,7 +320,8 @@ test('a leader field: half of a relic one of the pair holds, all of one both hol
     h.drive(() => m.phase === 'PREP' && m.round === m.gd.bossRound);
     const all = m.alivePlayers();
     assert.equal(all.length, 4);
-    for (const p of all) hold(p);
+    // (the last pick's card of the AI seats reaches the escorts: one that changes nothing measured here)
+    for (const p of all) { hold(p); p.enemyCards = p.enemyCards.map((c) => (c.round === 10 ? { ...c, id: 'asc3_1_bleed' } : c)); }
     const pair = m.bossWaves[0].players.map((id) => m.players.get(id));
     for (const p of pair.slice(0, holders)) hold(p, SILENCE, TOKEN, STATUE, AVENGER, TOTEM, FIRE, RITE);
     h.drive(() => m.phase === 'FINAL_ASSAULT');

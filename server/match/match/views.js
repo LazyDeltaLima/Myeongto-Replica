@@ -14,7 +14,7 @@ import { PHASE, GEO } from '../../../shared/constants.js';
 import { boardOrder, pieceDir } from '../board.js';
 import { bondList, offBondCounts } from '../bondsMeta.js';
 import { cardView } from '../choices.js';
-import { bountySpawns, grantSpawns, previewOf } from '../waves.js';
+import { bountySpawns, escortGrants, grantSpawns, previewOf } from '../waves.js';
 import { timelineAt } from '../fields.js';
 import { bossFieldPlacement } from '../finalAssault.js';
 import { bossFieldPaths } from '../bossPath.js';
@@ -430,7 +430,9 @@ export class MatchViews {
     if (this.bossWaves) {
       const g = this.bossGroupOf(ps);
       if (!g) return [];
-      const list = previewOf([...g.wave.spawns, ...bountySpawns(this.gd, this.round, g.wave, ps.bounties, ps.playerId, { solo: this.isSolo, side: g.side })]);
+      // the escorts as the players' 临界 cards change them (phases.js _planBossWaves), a 赋予 card's marked as the battle does
+      const cards = this.escortCards(/** @type {PlayerState[]} */ (g.players.map((id) => this.players.get(id))));
+      const list = previewOf(escortGrants(cards, g.wave, [...g.wave.spawns, ...bountySpawns(this.gd, this.round, g.wave, ps.bounties, ps.playerId, { solo: this.isSolo, side: g.side })]));
       // a walking leader's paths (LOCAL-PATCH.md 「보스 경로 미리보기」) on this field (server/match/bossPath.js) — only
       // when the ruleset turns the preview on (shared/ruleset.js bossRoutePreview: 休闲); classic sends no path at all
       if (!this.ruleset.options.bossRoutePreview) return list;

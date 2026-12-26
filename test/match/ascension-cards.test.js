@@ -1,7 +1,7 @@
 // test/match/ascension-cards.test.js — what the enemy cards of a 临界 match do to a player's own waves (feat;
 // server/match/waves.js cardWave / grantSpawns, match/combat.js waveFor, sim/content/enemies/grants.js; docs/rules/sim.md
 // 「임계 세 회차의 카드」): every rule over many drawn waves, a card's units beside a bounty's, and the real match — the
-// preview and the battle of the holder only, in the card's own rounds only, never on a leader round; a 赋予 card's effect
+// preview and the battle of the holder only, in the card's own rounds only (the leader rounds: ascension-leader-cards.test.js); a 赋予 card's effect
 // on the enemies it is for, and still on them in 联防; the field model an AI-played seat plans on.
 // A card is put into ps.enemyCards here: the tests rely on what a player holds, not on what it was offered.
 import { test } from 'node:test';
@@ -60,13 +60,13 @@ function sweep(rule, check) {
 test('编成：增援: one unit more in the card\'s share of the placeholder actions below five', () => {
   // which of every four such actions grow, in the wave's order
   const grows = { 1: [1, 1, 1, 1], 0.75: [0, 1, 1, 1], 0.5: [0, 1, 0, 1], 0.25: [0, 0, 0, 1] };
-  assert.deepEqual(['asc1_3_count', 'asc3_3_count'].map((id) => enemyCard(id).rule.share), [1, 0.5], 'maintainer decision 2026-12-26');
-  // the card of the third pick gives a quarter in a 频次 round
+  assert.deepEqual(['asc1_3_count', 'asc3_3_count'].map((id) => enemyCard(id).rule.share), [1, 1], 'maintainer decision 2026-12-26');
+  // the card of the third pick gives half in a 频次 round
   const third = enemyCard('asc3_3_count').rule;
-  assert.equal(third.inType.TIMES.share, 0.25);
+  assert.equal(third.inType.TIMES.share, 0.5);
   let byHits = 0;
   for (const rule of [1, 0.75, 0.5, third].map((r) => (typeof r === 'number' ? { kind: 'count', add: 1, share: r } : r))) sweep(rule, (wave, out, at) => {
-    const hits = !!rule.inType && wave.pick?.type === 'TIMES', share = hits ? 0.25 : rule.share;
+    const hits = !!rule.inType && wave.pick?.type === 'TIMES', share = hits ? 0.5 : rule.share;
     if (hits) byHits++;
     let open = 0;
     out.spawns.forEach((s, i) => {
@@ -500,7 +500,7 @@ test('the AI playing a seat plans on that seat\'s own wave: its field model has 
   }
 });
 
-test('solo: a card plays in the rounds of its pick, and never in a leader round', () => {
+test('solo: a card plays in the rounds of its pick, and the wave of a normal round is none in a leader round', () => {
   const h = makeMatch({ seed: 7, ...ASC });
   h.start().toPrep(4);
   const ps = h.m.alivePlayers()[0];
@@ -514,17 +514,7 @@ test('solo: a card plays in the rounds of its pick, and never in a leader round'
   assert.deepEqual([3, 4, 5, 6, 7, 13].map(changed), [false, true, true, true, false, false]);
   ps.enemyCards.push({ id: 'asc3_3_count', round: 10 });
   assert.deepEqual([6, 7, 9, 10, 13].map(changed), [true, false, false, true, true]);
-  const boss = (cards) => {
-    ps.enemyCards = cards;
-    h.m.round = h.m.gd.bossRound;
-    h.m.wave = null;
-    h.m.rngWaves = createRng(3);
-    h.m.rngPairs = createRng(3);
-    h.m._planBossWaves();
-    return h.m.nextEnemiesFor(ps);
-  };
-  const plain = boss([]);
-  assert.ok(plain.length > 0);
-  assert.deepEqual(boss([{ id: 'asc3_3_count', round: 10 }]), plain);
+  h.m.round = h.m.gd.bossRound;
+  h.m.wave = null;
   assert.equal(h.m.waveFor(ps), null);
 });

@@ -172,7 +172,7 @@ function Picks({ held, up }) {
       </button>`;
     })}
     ${shown ? html`<ul class=${cx('pdetail__pickpop buffs__list', up && 'is-up')} role="dialog" aria-label=${t(shown.rec.name)}>
-      <${PickRow} kind=${shown.kind} id=${shown.rec.id} now=${shown.now} />
+      <${PickRow} kind=${shown.kind} id=${shown.rec.id} now=${shown.now} solo=${!!held?.solo} />
     </ul>` : null}
   </div>`;
 }

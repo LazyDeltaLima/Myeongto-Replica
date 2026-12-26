@@ -44,8 +44,27 @@ const regen = (perSec) => ({
   },
 });
 
+/**
+ * An effect that is one lasting buff `key`, as `give` (an ability's `spawn`) puts it on. In a leader round it is off while
+ * the enemy dies by hits taken, as regen's (maintainer decision 2026-12-26): the third pick's card plays there over the 频次
+ * type too, whose rounds are not offered it before (shared/ascensionCards.js `notIn`).
+ * @param {string} key @param {NonNullable<EnemyAbility['spawn']>} give @returns {EnemyAbility}
+ */
+const offByHits = (key, give) => {
+  let again = () => {}, off = false;
+  return {
+    spawn(b, e, a, ab) { again = () => { give(b, e, a, ab); }; again(); },
+    tick(b, e) {
+      if ((b.kind !== 'boss' && b.kind !== 'hidden') || off === isHitCount(e)) return;
+      off = !off;
+      if (off) b.removeBuff(e, key);
+      else again();
+    },
+  };
+};
+
 /** @param {number} p @returns {EnemyAbility} */
-const dodge = (p) => ({ spawn(b, e) { b.addBuff(e, { key: 'card:dodge', persist: true, mods: { dodgePhys: p, dodgeArts: p } }); } });
+const dodge = (p) => offByHits('card:dodge', (b, e) => { b.addBuff(e, { key: 'card:dodge', persist: true, mods: { dodgePhys: p, dodgeArts: p } }); });
 
 /** The abilities of the card `id` (`mods.grant`), none for an id that is no 赋予 card. @param {unknown} id @returns {AbList} */
 export function grantAbilities(id) {
@@ -54,7 +73,7 @@ export function grantAbilities(id) {
   const { value = 0, radius = 0, duration = 0, hpBelow = 0 } = rule;
   switch (rule.grant) {
     case 'delay': return [delay(radius, value)];
-    case 'stealth': return [stealth()];
+    case 'stealth': return [offByHits('ab:stealth', /** @type {NonNullable<EnemyAbility['spawn']>} */ (stealth().spawn))];
     case 'regen': return [regen(value)];
     case 'defUp': return [enemyAura(radius, 'card:defUp', { defFlat: value }, BUFF_OF.defUp)];
     case 'resUp': return [enemyAura(radius, 'card:resUp', { resFlat: value })];

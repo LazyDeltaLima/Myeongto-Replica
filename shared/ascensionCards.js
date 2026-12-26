@@ -1,8 +1,10 @@
 // shared/ascensionCards.js — the enemy cards of a 临界 match (feat, maintainer decisions 2026-12-12 … 2026-12-23; the
 // official game has no such cards): the preps of rounds 4, 7 and 10 open with one card of every grade, and the one a player
-// takes changes that player's own normal rounds until the next pick (rounds 4–6, 7–9, 10–13) — never the leader rounds'
-// escorts, never a 联防 wave. What the round's 特训敌人 type changes stands here too: the cards not offered over a round of a
-// type (`notIn`) and the weaker rule an 编成 card plays in one (ruleInType; maintainer decision 2026-12-25).
+// takes changes that player's own normal rounds until the next pick (rounds 4–6, 7–9, 10–13), never a 联防 wave. In the
+// leader rounds (最终攻势, 隐秘核心) the card of the third pick plays on the escorts too (escortRule), and every card a player
+// took makes the leaders' HP pool larger by its grade (leaderHpOf; maintainer decision 2026-12-26). What the round's 特训敌人
+// type changes stands here too: the cards not offered over a round of a type (`notIn`) and the weaker rule an 编成 card
+// plays in one (ruleInType; maintainer decision 2026-12-25).
 // One table: the server draws and plays the cards from it (server/match/match/ascension.js), the screens and the
 // measurement tools read the same records. docs/rules/sim.md 「임계 세 회차의 카드」.
 // Pure ESM: shared by the server and the browser.
@@ -30,8 +32,15 @@ export const ASCENSION_PICKS = Object.freeze([
 /** The pick (1–3) the prep of `round` opens, 0 for none. @param {number} round */
 export const ascensionPickOf = (round) => ASCENSION_PICKS.findIndex((p) => p.round === round) + 1;
 
-/** Is `round` one of the rounds the card of `pick` (1–3) plays in? @param {number} pick @param {number} round */
-export const pickPlaysIn = (pick, round) => { const span = ASCENSION_PICKS[pick - 1]; return !!span && round >= span.round && round <= span.to; };
+/**
+ * Is `round` one of the rounds the card of `pick` (1–3) plays in? `leaders`: it is a leader round, whose escorts the last
+ * pick's card changes. @param {number} pick @param {number} round @param {boolean} [leaders]
+ */
+export const pickPlaysIn = (pick, round, leaders = false) => {
+  if (leaders) return pick === ASCENSION_PICKS.length;
+  const span = ASCENSION_PICKS[pick - 1];
+  return !!span && round >= span.round && round <= span.to;
+};
 
 /**
  * What a card does to the wave.
@@ -97,6 +106,53 @@ export const ruleInType = (rule, type) => {
 
 /** The types whose rounds change a rule, each with what plays there (the card's text). @param {EliteRule} rule @returns {Array<{ type: string, rule: EliteRule }>} */
 export const eliteRuleTypes = (rule) => Object.entries(ELITE_IN_TYPE).map(([type, lower]) => ({ type, rule: lower(rule) })).filter((x) => x.rule !== rule);
+
+/** 寒霜: its own attack speed aura adds up with a 迟滞 card's. */
+export const FROST_ELITE = 'enemy_1042_frostd';
+
+/** @typedef {{ type?: string | null, elite?: string | null } | null | undefined} LeaderPick a leader round's 特训敌人 and elite (waves.js roundPick) */
+
+/** Is `card` a 迟滞 that gives nothing in a leader round of `pick`: the round is of the 频次 type or its elite is 寒霜. @param {EnemyCard} card @param {LeaderPick} pick */
+export const delayBarred = (card, pick) => card.rule.kind === 'grant' && card.rule.grant === 'delay' && (HIT_COUNT.includes(pick?.type ?? '') || pick?.elite === FROST_ELITE);
+
+/** One elite escort more: what a card plays in a leader round that leaves it nothing to replace. @param {LeaderPick} pick @returns {RaidRule | null} */
+export const oneEliteMore = (pick) => (pick?.elite ? { kind: 'raid', mode: 'add', enemy: pick.elite, count: 1 } : null);
+
+/**
+ * What the third pick's card plays on the escorts of a leader round (maintainer decision 2026-12-26), whose template has no
+ * normal actions: 精英 one elite more, a swapped 来袭 one of its enemy more, any other card its own rule; null for a 迟滞
+ * that does not play there (delayBarred: leaderHpOf has what it does instead). A 增援 that finds no action to grow is
+ * oneEliteMore too (waves.js escortWave).
+ * @param {EnemyCard} card @param {LeaderPick} pick @returns {EnemyCard['rule'] | null}
+ */
+export function escortRule(card, pick) {
+  const { rule } = card;
+  if (rule.kind === 'elite' && !rule.chain) return oneEliteMore(pick);
+  if (rule.kind === 'raid' && rule.mode === 'swap') return { ...rule, mode: 'add', count: 1 };
+  return delayBarred(card, pick) ? null : rule;
+}
+
+/**
+ * What a card adds to the leaders' HP pool, by its grade (maintainer decision 2026-12-26): `solo` measured, `coop` set
+ * before it was measured, `delay` the more a third-pick 迟滞 adds, alone or in co-op, in a leader round where it gives nothing
+ * (delayBarred; not measured). [ASSUMED·자료 없음: the cards are not the official game's]
+ * @type {Readonly<Record<'solo' | 'coop' | 'delay', Readonly<Record<AscensionGrade, number>>>>}
+ */
+export const LEADER_HP = Object.freeze({
+  solo: Object.freeze({ 1: 0, 2: 0.025, 3: 0.1 }),
+  coop: Object.freeze({ 1: 0, 2: 0.05, 3: 0.15 }),
+  delay: Object.freeze({ 1: 0, 2: 0.05, 3: 0.15 }),
+});
+
+/**
+ * The leaders' HP × of the cards one player took: their shares added up.
+ * @param {readonly { id: string }[]} held @param {{ solo: boolean, pick: LeaderPick }} o
+ */
+export const leaderHpOf = (held, { solo, pick }) => held.reduce((mul, { id }) => {
+  const card = enemyCard(id);
+  if (!card) return mul;
+  return mul + LEADER_HP[solo ? 'solo' : 'coop'][card.grade] + (pickPlaysIn(card.pick, 0, true) && delayBarred(card, pick) ? LEADER_HP.delay[card.grade] : 0);
+}, 1);
 
 /**
  * The effects a 赋予 card gives, each the one of an official enemy:
@@ -173,13 +229,13 @@ const TABLE = [
       delay(-0.2), give('resUp'), give('defUp'), stealth(), give('revenge'), give('dodge'), give('bleed'), give('refraction')],
   },
   { // rounds 7–9
-    3: [upgrade(1), delay(-0.45)],
+    3: [upgrade(1), raid('breadwinner', 'add', 2), delay(-0.6)],
     2: [elites(false), raid('breadwinner', 'add'), raid('sentinel', 'swap'), delay(-0.3), dodgeAll()],
     1: [elites(true), raid('breadwinner', 'swap'), raid('sentinel', 'add'), raid('herald', 'swap'),
       stealth(), give('dodge'), give('resUp'), give('regen'), give('revenge'), give('defUp'), give('bleed'), give('refraction')],
   },
   { // rounds 10–13
-    3: [reinforce(0.5, 4, 6, { share: 0.25, from: 2, to: 3 }), raid('breadwinner', 'add', 3), delay(-0.5)],
+    3: [reinforce(1, 8, 13, { share: 0.5, from: 4, to: 6 }), raid('breadwinner', 'add', 4), delay(-0.5)],
     2: [upgrade(1), raid('sentinel', 'swap'), delay(-0.4), dodgeAll(), give('revenge', { who: 'all' })],
     1: [elites(false), elites(true), raid('sentinel', 'add'), raid('herald', 'swap'),
       delay(-0.2), stealth(), give('dodge'), give('bleed'), give('defUp'), give('refraction'), give('regen')],

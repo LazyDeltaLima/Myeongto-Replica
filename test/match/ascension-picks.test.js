@@ -34,7 +34,7 @@ test('the table: ids, names and cells of the three picks', () => {
   const cells = ASCENSION_PICKS.map((_, i) => ASCENSION_GRADES.map((g) => ENEMY_CARD_AXES.map((a) => ENEMY_CARDS.filter((c) => c.pick === i + 1 && c.grade === g && c.axis === a).length)));
   assert.deepEqual(cells, [
     [[1, 2, 8], [3, 1, 1], [1, 3, 2]],
-    [[1, 3, 8], [1, 2, 2], [1, 0, 1]],
+    [[1, 3, 8], [1, 2, 2], [1, 1, 1]],
     [[2, 2, 7], [1, 1, 3], [1, 1, 1]],
   ]);
   const ko = JSON.parse(readFileSync(new URL('../../public/i18n/ko.json', import.meta.url), 'utf8'));
@@ -87,7 +87,7 @@ test('the draw over 3000 matches: always one card of every grade on three axes, 
   }
   assert.ok(noDelay > 1000 && typed > 1000 && hits > 1000, `the filters ran (${noDelay}, ${typed}, ${hits})`);
   assert.deepEqual(ENEMY_CARDS.filter((c) => !seen.has(c.id)).map((c) => c.id), [], 'every card can come up');
-  assert.equal(dealt.size, 6 + 4 + 6, 'every deal of the axes comes up (the second pick has four)');
+  assert.equal(dealt.size, 6 * 3, 'every deal of the axes comes up in every pick');
   assert.deepEqual([...pairs].sort(), ['asc3_3_breadwinner_add + asc3_2_revenge_every', 'asc3_3_breadwinner_add + asc3_2_upgrade', 'asc3_3_count + asc3_2_revenge_every', 'asc3_3_count + asc3_2_sentinel_swap'], 'over a 频次 round of the third pick');
 });
 

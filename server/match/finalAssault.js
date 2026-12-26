@@ -15,7 +15,7 @@
 //     @qingjingshenghuo, which replaces the fixed pool of 「保持固定血量」 (config bossHpScale perPlayer false / solo 0.25
 //     restores it); × the tuning bossHpMul when data/tuning.json still has one (docs/BALANCE.md); bosses are never scaled
 //     by enemyScale and their parts / escorts keep their own HP; in a 临界 match × what the players' relics leave of it
-//     (leaderHpMul).
+//     and their enemy cards add (leaderHpMul).
 //   * Overtime: the level's 120 s maxPlayTime counts REAL seconds and the battle goes on past it; from the moment it
 //     runs out (240 game s on the 2× field clock) the team loses bossOvertimeDrainPerSec (1) LP per real second
 //     (gamedata.js bossOvertimeStartReal / bossOvertimeDue — maintainer decision 2026-10-09 from official footage, no grace; the
@@ -39,6 +39,7 @@ import { BOSS_ROW_OFFSET, STAGE_COLS, BOSS_POOL_MIN_HP } from '../sim/constants.
 import { MAX_SEATS } from '../../shared/constants.js';
 import { mirrorDir, normDir } from '../sim/dir.js';
 import { bossBloodPoint } from './gamedata.js';
+import { leaderHpOf } from '../../shared/ascensionCards.js';
 import { ascensionRelic } from '../../shared/ascensionRelics.js';
 import { ENEMY_HP_RELICS } from '../sim/content/relics.js';
 /** @import { AscensionRelic } from '../../shared/ascensionRelics.js' */
@@ -106,7 +107,7 @@ export function pairPlayers(alive, rng) {
  * @param {Pick<GameData, 'boss' | 'modeId' | 'difficulty' | 'bossHpMul' | 'bossPoolShare'>} gd
  * @param {string | null} bossId
  * @param {number} [aliveCount] alive players at the Final Assault / Hidden Core start (co-op)
- * @param {number} [relicMul] what the players' 临界 relics leave of it (leaderHpMul)
+ * @param {number} [relicMul] what the players' 临界 relics and cards make of it (leaderHpMul)
  */
 export function bossPoolHp(gd, bossId, aliveCount, relicMul = 1) {
   const base = bossBloodPoint(gd.boss(bossId), gd.modeId, gd.difficulty) ?? 500000;
@@ -114,12 +115,13 @@ export function bossPoolHp(gd, bossId, aliveCount, relicMul = 1) {
 }
 
 /**
- * What the players' 临界 relics leave of the leader pool: the geometric mean over the players still in, whose pool it is
- * (maintainer decision 2026-12-23).
- * @param {readonly { relics: readonly { id: string }[] }[]} alive
+ * What the players' 临界 relics leave of the leader pool and their enemy cards add to it (leaderHpOf): the geometric mean
+ * over the players still in, whose pool it is (maintainer decisions 2026-12-23, 2026-12-26).
+ * @param {readonly { relics: readonly { id: string }[], enemyCards: readonly { id: string }[] }[]} alive
+ * @param {{ solo: boolean, pick: import('../../shared/ascensionCards.js').LeaderPick }} round `pick`: the leader round's
  */
-export function leaderHpMul(alive) {
-  let mul = 1;
+export function leaderHpMul(alive, round) {
+  let mul = alive.reduce((m, ps) => m * leaderHpOf(ps.enemyCards, round), 1);
   for (const { id } of alive.flatMap((ps) => ps.relics)) if (ENEMY_HP_RELICS.includes(id)) mul *= 1 - /** @type {AscensionRelic} */ (ascensionRelic(id)).values.hp;
   return mul ** (1 / Math.max(1, alive.length));
 }

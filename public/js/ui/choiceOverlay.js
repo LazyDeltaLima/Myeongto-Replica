@@ -162,7 +162,7 @@ function resolveAscensionCard(card, kind, solo) {
   const base = { kind, tier: null, icon: null, team: false, coin: null, pickId: card.id };
   const enemy = kind === 'enemyCard' ? enemyCard(card.id) : null;
   if (enemy) {
-    const { text, enemy: sub } = enemyCardText(enemy);
+    const { text, enemy: sub } = enemyCardText(enemy, { solo });
     return { ...base, name: t(enemy.name), desc: text, sub, grade: enemy.grade, rounds: enemyCardRounds(enemy) };
   }
   const relic = kind === 'relic' ? ascensionRelic(card.id) : null;

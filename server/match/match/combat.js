@@ -57,7 +57,7 @@ export class MatchCombat {
 
   /**
    * The player's wave of the running normal round: the shared one, changed by the player's own 临界 card
-   * (match/ascension.js activeEnemyCard, waves.js cardWave); null in a leader round.
+   * (match/ascension.js activeEnemyCard, waves.js cardWave); null in a leader round (bossWaves: waves.js escortWave).
    * @param {PlayerState} ps @this {Match}
    */
   waveFor(ps) { return this.wave && cardWave(this.gd, this.wave, this.activeEnemyCard(ps, this.round)?.rule); }

@@ -13,8 +13,8 @@
 /** @import { SpawnSpec } from '../waves.js' */
 import { PHASE, GEO } from '../../../shared/constants.js';
 import { deriveSeed } from '../../sim/rng.js';
-import { buildBossWave, bountySpawns, markBounties } from '../waves.js';
-import { pairPlayers, bossPoolHp, leaderHpMul, SharedBossPool, CreditPool, hiddenEligible, BOSS_HIT_STEPS, bossHitSteps } from '../finalAssault.js';
+import { bountySpawns, escortGrants, markBounties } from '../waves.js';
+import { bossPoolHp, leaderHpMul, SharedBossPool, CreditPool, hiddenEligible, BOSS_HIT_STEPS, bossHitSteps } from '../finalAssault.js';
 import { FieldRunner, HeadlessPacer, syntheticResult, BOSS_SILENCE_MS, CATCHUP_TICKS_PER_INTERVAL } from '../fields.js';
 import { FLOW_TICKER_PRIORITY, BOSS_CLOCK_MS, DELAYS } from './common.js';
 import { tallyBattle } from '../unitTally.js';
@@ -65,7 +65,12 @@ export class MatchBoss {
     const steps = bossHitSteps(alive.length);
     const scaled = steps[0] !== BOSS_HIT_STEPS[0];
     const hitSteps = new Map();
-    const pool = new SharedBossPool(bossPoolHp(this.gd, bossId, alive.length, leaderHpMul(alive)), {
+    // the pairs the prep showed (bossWaves, planned at the round's start and again when a player left before the fight);
+    // drawn now only when the players still in are not the planned ones
+    const planned = this.bossWaves ? this.bossWaves.flatMap((w) => w.players) : [];
+    if (planned.length !== alive.length || !alive.every((p) => planned.includes(p.playerId))) this._planBossWaves();
+    const waves = /** @type {BossWave[]} */ (this.bossWaves);
+    const pool = new SharedBossPool(bossPoolHp(this.gd, bossId, alive.length, leaderHpMul(alive, { solo: this.isSolo, pick: waves[0].wave.pick })), {
       onHit: (pid, dmg) => {
         const ps = this.players.get(/** @type {string} */ (pid)); // a hit nobody dealt (null) finds no seat
         if (!ps) return;
@@ -83,15 +88,8 @@ export class MatchBoss {
       },
     });
     this.bossPool = pool;
-    // the pairs the prep showed (bossWaves, planned at the round's start and again when a player left before the fight);
-    // drawn now only when the players still in are not the planned ones
-    const planned = this.bossWaves ? this.bossWaves.flatMap((w) => w.players) : [];
-    const reuse = planned.length === alive.length && alive.every((p) => planned.includes(p.playerId));
-    // (`reuse`: the planned pairs, every one of them alive)
-    const groups = reuse ? /** @type {PlayerState[][]} */ (/** @type {BossWave[]} */ (this.bossWaves).map((w) => w.players.map((id) => this.players.get(id)))) : pairPlayers(alive, this.rngPairs);
-    this.fields = groups.map((g, i) => {
-      const solo = this.isSolo || g.length === 1;
-      const wave = reuse ? /** @type {BossWave[]} */ (this.bossWaves)[i].wave : buildBossWave(this.gd, this.rngWaves, this.factions, this.round, { bossId, solo });
+    this.fields = waves.map(({ players, wave }, i) => {
+      const g = /** @type {PlayerState[]} */ (players.map((id) => this.players.get(id))); // every one of them alive
       // one spawn list per field, shared by the field's players' onBattleStart handlers (edit it in place)
       /** @type {SpawnSpec[]} */
       const spawns = /** @type {SpawnSpec[]} */ (wave.spawns).map((s) => ({ ...s, mods: s.mods ? { ...s.mods } : undefined }));
@@ -118,7 +116,7 @@ export class MatchBoss {
         rect: { ...GEO.BOSS_RECT },
         timeLimit: Infinity,
         players: inputs,
-        spawns: this._sanitizeSpawns(spawns),
+        spawns: escortGrants(this.escortCards(g), wave, this._sanitizeSpawns(spawns)),
         routes: wave.routes,
         sharedBoss: this.bossPool,
         // the round's enemy effects for the leaders' mid-fight summons (server/sim/content/bosses.js summonMods: the

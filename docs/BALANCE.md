@@ -345,19 +345,32 @@ by the LP in picks 1 and 2, by the clear rate in pick 3 (maintainer decision 202
 | 1 (4–6) | 3 | `count` −7.0 / −4.8, LP +3.5 / +3.6 | `breadwinner_add` −8.7 / −4.7, LP +4.4 / +4.6 · `breadwinner_swap` −6.7 / −4.0, LP +3.2 / +3.4 · `sentinel_swap` −7.0 / −4.7, LP +3.0 / +3.0 | `delay` −7.0 / −5.7, LP +3.7 / +3.9 · `dodge_all` −5.3 / −5.3, LP +3.3 / +3.6 |
 | | 2 | `elite_half` −3.0 / −2.3, LP +2.0 / +2.1 · `upgrade` −4.3 / −3.7, LP +2.1 / +2.3 · `upgrade_half` −4.3 / −3.3, LP +1.7 / +1.9 | `herald_add` −5.0 / −4.0, LP +2.8 / +3.0 | `delay` −5.7 / −3.9, LP +2.9 / +3.1 |
 | | 1 | `elite_all` −2.0 | `herald_add` −1.3 · `sentinel_add` −1.3 | `delay` −1.7 · `resUp` −2.7 · `defUp` −2.7 · `stealth` −2.2 · `revenge` −2.0 · `dodge` −1.3 · `bleed` −1.3 · `refraction` −1.3 |
-| 2 (7–9) | 3 | `upgrade` −5.7 / −2.7, LP +3.2 / +3.4 | — | `delay` −6.5 / −4.7, LP +3.8 / +4.0 |
+| 2 (7–9) | 3 | `upgrade` −5.7 / −2.7, LP +3.2 / +3.4 | `breadwinner_add` (below) | `delay` at −45 %: −6.5 / −4.7, LP +3.8 / +4.0 |
 | | 2 | `elite_half` −5.3 / −4.7, LP +2.4 / +2.6 | `breadwinner_add` −5.3 / −4.3, LP +2.3 / +2.7 · `sentinel_swap` −1.7 / −3.3, LP +1.7 / +1.7 | `delay` −3.3 / −1.9, LP +1.9 / +2.1 · `dodge_all` −4.4 / −4.4, LP +2.4 / +2.8 |
 | | 1 | `elite_all` −2.0 | `breadwinner_swap` −2.0 · `sentinel_add` −1.3 · `herald_swap` −1.3 | `stealth` −2.5 · `dodge` −2.7 · `resUp` −2.7 · `revenge` −2.0 · `regen` −1.7 · `defUp` −1.3 · `bleed` −0.7 · `refraction` 0.0 |
-| 3 (10–13) | 3 | `count` −6.3 / −4.9, LP +2.1 / +2.5 | `breadwinner_add` −8.3 / −6.3, LP +3.0 / +3.6 | `delay` −8.5 / −4.8, LP +2.9 / +3.0 |
+| 3 (10–13) | 3 | `count` at half of the actions: −6.3 / −4.9, LP +2.1 / +2.5 | `breadwinner_add` with 3: −8.3 / −6.3, LP +3.0 / +3.6 | `delay` −8.5 / −4.8, LP +2.9 / +3.0 |
 | | 2 | `upgrade` −4.7 / −2.3, LP +1.8 / +1.9 | `sentinel_swap` −4.0 / −3.0, LP +1.5 / +1.8 | `delay` −5.3 / −4.2, LP +2.0 / +2.1 · `dodge_all` −4.9 / −2.9, LP +1.5 / +1.9 · `revenge_every` −2.3 / −5.7, LP +1.8 / +1.9 |
 | | 1 | `elite_half` −1.3 · `elite_all` −1.3 | `sentinel_add` −2.0 · `herald_swap` −2.0 | `stealth` 0.0 · `delay` 0.0 · `dodge` −0.7 · `bleed` −0.7 · `defUp` 0.0 · `refraction` 0.0 · `regen` 0.0 |
 
-Every value of the grades 2 and 3, and `elite_all`, `elite_half` and `stealth` of grade 1, were measured on 2026-12-26 with the
+**The strong cards raised on 2026-12-26** (maintainer decision 2026-12-26: a player who took the strong cards and their relics lost
+less than one with the weak ones) were measured another way: solo A10 with a strong card and a relic of grade 3 at every pick, one
+card changed, against the same runs with the card before — LP in the card's own rounds, clear rate in %p (average luck, ±1.96 SE).
+Pick 2: `delay` −45 → −60 % LP +1.6 ± 0.6, −6.5 ± 3.8 (214 runs); `breadwinner_add` with 2, against `upgrade`, LP +1.2 ± 0.5,
+−4.7 ± 3.2 (300). Pick 3, both against `breadwinner_add` with 3 (150 runs): with 4 LP +0.5 ± 0.4, −4.0 ± 4.1; `count` over every
+action (half in a 频次 round) LP +0.9 ± 0.6, −2.7 ± 4.5.
+
+**The leader rounds** (`LEADER_HP`, `escortRule`; docs/rules/sim.md 「임계 세 회차의 카드」), measured the same way on the Final Assault:
+three strong cards (HP × 1.30) −7.0 ± 2.9 %p of the clear rate at A10 and −2.7 ± 1.8 at A1, three medium ones (× 1.075)
+−4.3 ± 2.3 at A10. The third pick's card on the escorts: medium `upgrade` −1.7 ± 2.4, strong `breadwinner_add` with 3 0.0 ± 1.6, strong
+`delay` −4.0 ± 3.9 (99 runs). Not measured: the co-op shares, what stands in for a card on the escorts, a `delay` that does not play there,
+the raised cards and the leader rounds together.
+
+Every value of the grades 2 and 3 in the table, and `elite_all`, `elite_half` and `stealth` of grade 1, were measured on 2026-12-26 with the
 weaker rules of a 折射 / 元素 round in the match (`ruleInType`): 300 runs a luck, ±1.96 SE 2–4, base 70.0 % / 49.0 % (those of
 grade 1: 150 runs, average luck, ±3–5). The other cards of grade 1 are from before 2026-12-25, over a base of 69.3 %. `count`,
 `delay`, `dodge_all` and `stealth` are counted over the matches that may offer them (`notIn`: no 频次 round in the card's rounds; for
 `delay` no 寒霜 elite either) — 189 to 228 of the 300 runs, `stealth` of pick 3 only 38 of 150. `count` of
-pick 3 is offered over a 频次 round too, where it gives a quarter: over the 286 matches of 900 with one in rounds 10–13 it costs
+pick 3 is offered over a 频次 round too, where it gave a quarter then (half since the raise): over the 286 matches of 900 with one in rounds 10–13 it costs
 −4.2 / −4.9, LP +2.0 / +2.4 (the row above is over the others). The `_swap` cards were measured while they changed nothing
 in a round of flyers (a tenth of the rounds; they play there since 2026-12-26). `elite_half` and `elite_all` likewise changed
 nothing in a round whose normal and elite enemies are one (2.4 / 6.5 / 8.9 % of the rounds of picks 1 / 2 / 3); since

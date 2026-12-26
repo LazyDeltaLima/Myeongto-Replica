@@ -42,7 +42,7 @@ const text = (v) => [...walk(v)].flatMap((n) => [n.props?.children].flat(Infinit
 
 test('every enemy card and relic has a whole text, from its own record', () => {
   for (const c of ENEMY_CARDS) {
-    const { text: words, enemy } = enemyCardText(c);
+    const { text: words, enemy } = enemyCardText(c, { solo: true });
     assert.ok(words && !/[{}]|undefined|NaN/.test(words), `${c.id}: ${words}`);
     const r = c.rule;
     if (r.kind === 'raid') {
@@ -53,13 +53,23 @@ test('every enemy card and relic has a whole text, from its own record', () => {
     if (r.kind === 'grant' && r.value) assert.ok(words.includes(String(Math.abs(r.value) <= 1 ? Math.round(Math.abs(r.value) * 100) : r.value)), `${c.id}: ${words}`);
   }
   // an 编成 card says what it does instead in the rounds of a type that weakens it (shared/ascensionCards.js ruleInType)
-  const said = (id) => enemyCardText(enemyCard(id)).text.split('。').slice(1).join('。');
+  const said = (id, solo = true) => enemyCardText(enemyCard(id), { solo }).text.split('。').slice(1).join('。');
   // the 精英 cards also say what they do in a round whose normal and elite enemies are one (ONE_KIND_COUNT)
-  assert.equal(said('asc1_2_elite_half'), '特训敌人为折射、元素的回合数量按替换后的敌人调整。普通敌人与精英敌人相同的回合敌人增加1~3名');
+  assert.equal(said('asc1_2_elite_half'), '特训敌人为折射、元素的回合数量按替换后的敌人调整。普通敌人与精英敌人相同的回合敌人增加1~3名。最终攻势与隐秘核心的领袖生命值+2.5%');
   assert.equal(said('asc1_1_elite_all'), '特训敌人为折射的回合仅替换半数。普通敌人与精英敌人相同的回合敌人增加1~3名');
-  assert.equal(said('asc3_3_count'), '特训敌人为频次的回合仅增加2~3名');
-  assert.equal(said('asc1_3_count'), '');
-  for (const id of ['asc1_2_upgrade', 'asc1_2_upgrade_half']) assert.equal(said(id), '特训敌人为折射的回合仅替换精英敌人');
+  const { from, to } = enemyCard('asc3_3_count').rule.inType.TIMES;
+  assert.equal(said('asc3_3_count'), `特训敌人为频次的回合仅增加${from}~${to}名。最终攻势与隐秘核心的护卫同样适用。最终攻势与隐秘核心的领袖生命值+10%`);
+  assert.equal(said('asc1_3_count'), '最终攻势与隐秘核心的领袖生命值+10%');
+  for (const id of ['asc1_2_upgrade', 'asc1_2_upgrade_half']) assert.equal(said(id), '特训敌人为折射的回合仅替换精英敌人。最终攻势与隐秘核心的领袖生命值+2.5%');
+  // the leader rounds (docs/rules/sim.md 「리더 라운드의 카드」): the leaders' HP by the grade, the third pick's on the escorts
+  assert.equal(said('asc1_1_bleed'), '', 'a weak card adds no leader HP');
+  assert.equal(said('asc2_3_delay', false), '最终攻势与隐秘核心的领袖生命值+15%（按存活全队平均）');
+  assert.ok(said('asc3_1_elite_all').endsWith('最终攻势与隐秘核心中改为增加1名精英护卫'));
+  assert.equal(said('asc3_1_herald_swap'), `最终攻势与隐秘核心中改为额外出现1名${data.lookup('enemies', 'enemy_1080_sotidp').name}`);
+  const frost = `其中特训敌人为频次或精英敌人为${data.lookup('enemies', 'enemy_1042_frostd').name}时，对护卫无效`;
+  assert.equal(said('asc3_1_delay'), `最终攻势与隐秘核心的护卫同样适用。${frost}`);
+  assert.equal(said('asc3_2_delay'), `最终攻势与隐秘核心的护卫同样适用。最终攻势与隐秘核心的领袖生命值+2.5%。${frost}，领袖生命值改为+7.5%`);
+  assert.equal(said('asc3_3_delay', false), `最终攻势与隐秘核心的护卫同样适用。最终攻势与隐秘核心的领袖生命值+15%（按存活全队平均）。${frost}，领袖生命值改为+30%`);
   for (const relic of ASCENSION_RELICS) {
     assert.ok(!/[{}]|undefined|NaN/.test(relicText(relic, { solo: true }).text), relic.id);
     assert.equal(relicText(relic, { solo: true }).note, null);

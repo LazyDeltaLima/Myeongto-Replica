@@ -745,12 +745,15 @@ const LEADER_WEIGHT = 10;
 const LEADER_HP = 40000;
 
 /**
- * The boss-round wave of a player's group and its side ('L' | 'R'), or null (Match.bossGroupOf).
+ * The boss-round wave of a player's group, its side ('L' | 'R') and the 临界 cards that changed it, by which two pairs'
+ * waves differ (waves.js escortWave), or null (Match.bossGroupOf).
  * @param {Match} m @param {PlayerState | null} ps
  */
 function bossWaveOf(m, ps) {
   const g = typeof m.bossGroupOf === 'function' ? m.bossGroupOf(ps) : null;
-  return g && g.wave ? { wave: g.wave, side: g.side } : null;
+  if (!g || !g.wave) return null;
+  const cards = m.escortCards(/** @type {PlayerState[]} */ (g.players.map((id) => m.players.get(id))));
+  return { wave: g.wave, side: g.side, cards: cards.map(({ card, side }) => `|${side}:${card.id}`).join('') };
 }
 
 /**
@@ -770,7 +773,7 @@ export function fieldModel(m, ps = null) {
   const boss = m.wave ? null : bossWaveOf(m, ps);
   const shared = m.wave || (boss && boss.wave);
   const card = m.wave && ps ? m.activeEnemyCard(ps, m.round) : null;
-  const cacheKey = `${m.round}|${m.stageId}|${shared ? shared.templateId : 'boss'}|${boss ? boss.side : ''}${card ? `|${card.id}` : ''}`;
+  const cacheKey = `${m.round}|${m.stageId}|${shared ? shared.templateId : 'boss'}|${boss ? `${boss.side}${boss.cards}` : ''}${card ? `|${card.id}` : ''}`;
   if (m._botPath && m._botPath.key === cacheKey) return m._botPath;
   const wave = card && ps ? m.waveFor(ps) : shared;
   const gd = ps?.gd || m.gd;

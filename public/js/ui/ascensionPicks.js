@@ -13,7 +13,7 @@ import { enemyIconUrl, uiUrl } from './assetUrls.js';
 import { enemyTypeName } from './gameLogic.js';
 import { data, artUrls } from '../data.js';
 import { N_, t } from '../../../shared/i18n.js';
-import { ASCENSION_GRADES, ASCENSION_PICKS, ONE_KIND_COUNT, eliteRuleTypes, enemyCard, pickPlaysIn } from '../../../shared/ascensionCards.js';
+import { ASCENSION_GRADES, ASCENSION_PICKS, FROST_ELITE, LEADER_HP, ONE_KIND_COUNT, eliteRuleTypes, enemyCard, pickPlaysIn } from '../../../shared/ascensionCards.js';
 import { ENEMY_RELIC_COOP_NOTE, ascensionRelic, relicDescParams } from '../../../shared/ascensionRelics.js';
 
 /** @import { EliteRule, EnemyCard, GrantRule } from '../../../shared/ascensionCards.js' */
@@ -58,16 +58,49 @@ function withTypeRounds(text, rule) {
 
 /** `text` with what happens instead in the rounds of the 特训敌人 types. @param {string} text @param {string[]} types @param {string} change */
 function inTypeRounds(text, types, change) {
-  const names = types.map((type) => enemyTypeName(data.get('factions')?.types?.[type]?.name ?? type));
-  return t('{text}。特训敌人为{types}的回合{change}', { text, types: names.join(t('、')), change });
+  return t('{text}。特训敌人为{types}的回合{change}', { text, types: typeNames(types), change });
+}
+
+/** The names of 特训敌人 types, as a list. @param {string[]} types */
+const typeNames = (types) => types.map((type) => enemyTypeName(data.get('factions')?.types?.[type]?.name ?? type)).join(t('、'));
+
+/** `text` and one sentence more. @param {string} text @param {string} more */
+const andSo = (text, more) => t('{text}。{more}', { text, more });
+
+/**
+ * A card's text with what it does in the leader rounds (docs/rules/sim.md 「리더 라운드의 카드」): the third pick's to the
+ * escorts (shared/ascensionCards.js escortRule), any card's to the leaders' HP (LEADER_HP).
+ * @param {EnemyCard} card @param {string} text @param {boolean} solo
+ */
+function withLeaderRounds({ pick, grade, rule, notIn }, text, solo) {
+  const hp = LEADER_HP[solo ? 'solo' : 'coop'][grade];
+  let out = text;
+  if (pickPlaysIn(pick, 0, true)) {
+    if (rule.kind === 'elite' && !rule.chain) out = andSo(out, t('最终攻势与隐秘核心中改为增加1名精英护卫'));
+    else if (rule.kind === 'raid' && rule.mode === 'swap') out = andSo(out, t('最终攻势与隐秘核心中改为额外出现1名{name}', { name: data.lookup('enemies', rule.enemy)?.name || rule.enemy }));
+    else out = andSo(out, t('最终攻势与隐秘核心的护卫同样适用'));
+  }
+  if (hp) out = andSo(out, solo ? t('最终攻势与隐秘核心的领袖生命值+{value}%', { value: pct(hp) }) : t('最终攻势与隐秘核心的领袖生命值+{value}%（按存活全队平均）', { value: pct(hp) }));
+  if (pickPlaysIn(pick, 0, true) && rule.kind === 'grant' && rule.grant === 'delay') {
+    const at = { types: typeNames([...notIn]), enemy: data.lookup('enemies', FROST_ELITE)?.name || FROST_ELITE };
+    const more = LEADER_HP.delay[grade];
+    out = andSo(out, more ? t('其中特训敌人为{types}或精英敌人为{enemy}时，对护卫无效，领袖生命值改为+{value}%', { ...at, value: pct(hp + more) }) : t('其中特训敌人为{types}或精英敌人为{enemy}时，对护卫无效', at));
+  }
+  return out;
 }
 
 /**
- * What an enemy card does, from its rule; `enemy` is the official description of the enemy a 来袭 card brings (the enemy
+ * What an enemy card does, from its rule, and in the leader rounds, whose HP share differs in co-op; `enemy` is the official description of the enemy a 来袭 card brings (the enemy
  * record's own text), null for any other card.
- * @param {EnemyCard} card @returns {{ text: string, enemy: string | null }}
+ * @param {EnemyCard} card @param {{ solo: boolean }} o @returns {{ text: string, enemy: string | null }}
  */
-export function enemyCardText({ rule }) {
+export function enemyCardText(card, { solo }) {
+  const { text, enemy } = ruleText(card);
+  return { text: withLeaderRounds(card, text, solo), enemy };
+}
+
+/** What a card does in its own rounds. @param {EnemyCard} card @returns {{ text: string, enemy: string | null }} */
+function ruleText({ rule }) {
   switch (rule.kind) {
     case 'count': return { text: Object.entries(rule.inType ?? {}).reduce((s, [type, there]) => inTypeRounds(s, [type], t('仅增加{from}~{to}名', { from: there.from, to: there.to })),
       t('每回合敌人增加{from}~{to}名（增加的敌人在预览中标为「追加」）', { from: rule.from, to: rule.to })), enemy: null };
@@ -102,10 +135,10 @@ export function grantText(id) {
 /**
  * The card that plays in the round, as a band at the bottom of the enemy preview (the pen camera): its picture, name,
  * grade, rounds and what it does — the words of the active-effects row (PickRow), on the list's plate. Hookless; nothing
- * for an unknown id.
- * @param {{ id: string | null | undefined }} props
+ * for an unknown id. `solo`: a solo match (enemyCardText).
+ * @param {{ id: string | null | undefined, solo?: boolean }} props
  */
-export function PenCardBand({ id }) {
+export function PenCardBand({ id, solo = false }) {
   const card = enemyCard(id);
   if (!card) return null;
   return html`<div class="penband" data-pick=${card.id} role="note">
@@ -113,7 +146,7 @@ export function PenCardBand({ id }) {
     <div class="penband__text">
       <p class="penband__head"><b class="penband__name">${t(card.name)}</b><${GradeMark} grade=${card.grade} class="penband__grade" />
         <span class="penband__kind">${enemyCardRounds(card)}</span></p>
-      <p class="penband__desc">${enemyCardText(card).text}</p>
+      <p class="penband__desc">${enemyCardText(card, { solo }).text}</p>
     </div>
   </div>`;
 }
@@ -176,22 +209,22 @@ const NOW_TEXT = Object.freeze({ aspd: N_('当前攻击速度+{value}'), atk: N_
 
 /**
  * What a player holds in a 临界 match now: the enemy card that plays in the round (the card of the last pick, through its
- * rounds; none in a leaders' round — the Final Assault and the Hidden Core play no card) and the relics, each with its
- * value now. null outside a 临界 match (the fields are absent) and for a player who holds nothing yet.
- * @typedef {{ card: EnemyCard | null, relics: Array<{ relic: AscensionRelic, now: RelicNow | null }>, size: number }} HeldPicks
+ * rounds; in a leaders' round — the Final Assault and the Hidden Core — the last pick's, on the escorts) and the relics,
+ * each with its value now; `solo`: a solo match. null outside a 临界 match (the fields are absent) and for a player who holds nothing yet.
+ * @typedef {{ card: EnemyCard | null, relics: Array<{ relic: AscensionRelic, now: RelicNow | null }>, size: number, solo: boolean }} HeldPicks
  * @param {Record<string, unknown> | null | undefined} holder m.private or a row of m.public players (`enemyCards`, `relics`, `relicNow`)
- * @param {{ round?: number, bossRound?: number, hiddenRound?: number } | null | undefined} pub
+ * @param {{ round?: number, bossRound?: number, hiddenRound?: number, modeId?: string } | null | undefined} pub
  * @returns {HeldPicks | null}
  */
 export function heldPicks(holder, pub) {
   if (!holder || !Array.isArray(holder.enemyCards) || !Array.isArray(holder.relics)) return null;
   const round = Number(pub?.round);
   const leaders = round === pub?.bossRound || round === pub?.hiddenRound;
-  const card = leaders ? null : holder.enemyCards.map(enemyCard).find((c) => c && pickPlaysIn(c.pick, round)) ?? null;
+  const card = holder.enemyCards.map(enemyCard).find((c) => c && pickPlaysIn(c.pick, round, leaders)) ?? null;
   const nows = /** @type {Record<string, RelicNow>} */ (holder.relicNow && typeof holder.relicNow === 'object' ? holder.relicNow : {});
   const relics = holder.relics.map(ascensionRelic).filter((r) => !!r).map((relic) => ({ relic, now: nows[relic.id] ?? null }));
   const size = (card ? 1 : 0) + relics.length;
-  return size ? { card, relics, size } : null;
+  return size ? { card, relics, size, solo: String(pub?.modeId || '').includes('single') } : null;
 }
 
 /**
@@ -220,10 +253,10 @@ export function takenPicks(row) {
  * A held card or relic as a row of the active-effects list (the official autochess_hud_buff_item, ui/effectsList.js): the
  * picture cell in its grade's colour, the name, the grade's bars, what it is (a card: with its rounds), what it does, and
  * under it a relic's value now. `round`: the round a relic was taken in, said after what it is (the settlement, where
- * the match is over). Nothing for an unknown id.
- * @param {{ kind: string, id: string | null | undefined, now?: RelicNow | null, round?: number | null }} props kind: 'enemyCard' | 'relic'
+ * the match is over). `solo`: a solo match, for a card (enemyCardText). Nothing for an unknown id.
+ * @param {{ kind: string, id: string | null | undefined, now?: RelicNow | null, round?: number | null, solo?: boolean }} props kind: 'enemyCard' | 'relic'
  */
-export function PickRow({ kind, id, now = null, round = null }) {
+export function PickRow({ kind, id, now = null, round = null, solo = false }) {
   const card = kind === 'enemyCard' ? enemyCard(id) : null;
   const relic = kind === 'relic' ? ascensionRelic(id) : null;
   const rec = card || relic;
@@ -234,7 +267,7 @@ export function PickRow({ kind, id, now = null, round = null }) {
     <div class="buffs__text">
       <p class="buffs__head"><b class="buffs__name">${t(rec.name)}</b><${GradeMark} grade=${rec.grade} class="buffs__grade" />
         <span class="buffs__kind">${card ? `${t('敌人强化卡')} / ${enemyCardRounds(card)}` : round ? `${t('藏品')} / ${t('第{round}回合获得', { round })}` : t('藏品')}</span></p>
-      <p class="buffs__desc">${card ? enemyCardText(card).text : relicText(/** @type {AscensionRelic} */ (relic), { solo: true }).text}</p>
+      <p class="buffs__desc">${card ? enemyCardText(card, { solo }).text : relicText(/** @type {AscensionRelic} */ (relic), { solo: true }).text}</p>
       ${worth ? html`<p class="buffs__now">${worth.text}</p>` : null}
     </div>
   </li>`;

@@ -81,7 +81,7 @@ test('the views carry the value now of the relics that add up, from the holder\'
   assert.deepEqual(plain.m.ascensionView(plain.ps('p_0')), {}, 'any other match: nothing');
 });
 
-test('heldPicks: the card of the round\'s pick, none in a leaders\' round, the relics with their values; null outside 临界 or with nothing held', () => {
+test('heldPicks: the card of the round\'s pick, the last pick\'s in a leaders\' round, the relics with their values; null outside 临界 or with nothing held', () => {
   const pub = { round: 11, bossRound: 14, hiddenRound: 15 };
   const holder = { enemyCards: ['asc1_1_bleed', 'asc3_2_delay'], relics: [FRISTON, PLAIN, 'no_such'], relicNow: { [FRISTON]: { stat: 'aspd', value: 45, n: 3, max: 5 } } };
   const held = heldPicks(holder, pub);
@@ -90,8 +90,8 @@ test('heldPicks: the card of the round\'s pick, none in a leaders\' round, the r
   assert.equal(held.size, 3);
   assert.equal(heldPicks(holder, { ...pub, round: 5 }).card.id, 'asc1_1_bleed');
   assert.equal(heldPicks(holder, { ...pub, round: 3 }).card, null);
-  assert.deepEqual([14, 15].map((round) => heldPicks(holder, { ...pub, round }).card), [null, null], 'the Final Assault and the Hidden Core play no card');
-  assert.equal(heldPicks({ ...holder, relics: [] }, { ...pub, round: 13, bossRound: 13 }), null, 'a leaders\' round inside the span: no card, nothing held');
+  assert.deepEqual([14, 15].map((round) => heldPicks(holder, { ...pub, round }).card?.pick), [3, 3], 'the Final Assault and the Hidden Core: the last pick\'s, on the escorts');
+  assert.equal(heldPicks({ ...holder, enemyCards: ['asc1_1_bleed'], relics: [] }, { ...pub, round: 14 }), null, 'a leaders\' round without the last pick\'s card: nothing held');
   assert.equal(heldPicks({ bandId: 'x' }, pub), null, 'no fields: not a 临界 match');
   assert.equal(heldPicks({ enemyCards: [], relics: [] }, pub), null);
   assert.equal(heldPicks(null, pub), null);
