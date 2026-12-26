@@ -577,12 +577,16 @@ function hostAction(gd, wave, { fly, token = false }) {
   return first >= 0 ? { index: first, s: list[first] } : null;
 }
 
+/** Is the `i`-th action (from 0) one of the `share` of them a card changes, spread evenly? @param {number} i @param {number} share */
+const inShare = (i, share) => Math.floor((i + 1) * share) > Math.floor(i * share);
+
 /**
  * A normal round's wave as a player's 临界 card changes it (feat, shared/ascensionCards.js; docs/rules/sim.md 「임계 세
  * 회차의 카드」): the wave itself when the card leaves it as it is (赋予 — grantSpawns —, or nothing to change), else a copy — the wave is
  * shared by the players and is never edited. Only the placeholder actions change (R1's literal enemies and the tokens stay), and an
  * action keeps its window: its units are spread over it as templateSpawns does.
- *   count  +`add` units an action, up to the most the count formula gives (generation.maxReplacedEnemyCount)
+ *   count  the `share` of the actions that have room, spread evenly in the wave's order (¾ = all but the first of every
+ *          four), +`add` units each, up to the most the count formula gives (generation.maxReplacedEnemyCount)
  *   elite  the `share` of the normal actions, spread evenly in the wave's order (½ = every second one), spawns the round's
  *          elite of the same motion; `keep`: no fewer units than the action had; `chain`: every elite action spawns the special.
  *          A 折射 or 元素 round plays the weaker rule of ruleInType
@@ -618,7 +622,8 @@ export function cardWave(gd, wave, cardRule) {
   };
   if (rule.kind === 'count') {
     const max = intOr(gen(gd).maxReplacedEnemyCount, 5);
-    for (const s of slots) if (s.spec.count < max) put(s, s.spec.enemyKey, Math.min(max, s.spec.count + rule.add));
+    let open = 0;
+    for (const s of slots) if (s.spec.count < max && inShare(open++, rule.share)) put(s, s.spec.enemyKey, Math.min(max, s.spec.count + rule.add));
   } else if (rule.kind === 'raid') {
     const own = slots.filter((s) => s.cls === 'normal' && isFlyKey(gd, s.spec.enemyKey) === isFlyKey(gd, rule.enemy));
     const n = Math.min(rule.count, own.length);
@@ -632,8 +637,7 @@ export function cardWave(gd, wave, cardRule) {
     for (const s of slots) {
       let to = null;
       if (s.cls === 'normal') {
-        if (Math.floor((normals + 1) * rule.share) > Math.floor(normals * rule.share)) to = pick?.elite;
-        normals++;
+        if (inShare(normals++, rule.share)) to = pick?.elite;
       } else if (s.cls === 'elite' && rule.chain) to = pick?.key;
       if (!to || to === s.spec.enemyKey || !gd.enemy(to) || isFlyKey(gd, to) !== isFlyKey(gd, s.spec.enemyKey)) continue;
       const count = replacedCount(gd, s.act.tplKey, s.act.tplCount, to);

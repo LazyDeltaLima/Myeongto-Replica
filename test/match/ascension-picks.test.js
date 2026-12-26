@@ -43,7 +43,7 @@ test('the table: ids, names and cells of the three picks', () => {
     assert.match(ko[c.name] ?? '', /^(구성|내습|부여): \S/, `${c.id}: a Korean name 「XX: XXX」`);
   }
   const rule = (id) => enemyCard(id).rule;
-  assert.deepEqual(rule('asc1_3_delay'), { kind: 'grant', grant: 'delay', who: 'elite', radius: 2.5, value: -0.5, rangeOf: 'enemy_1042_frostd' });
+  assert.deepEqual(rule('asc1_3_delay'), { kind: 'grant', grant: 'delay', who: 'elite', radius: 2.5, value: -0.45, rangeOf: 'enemy_1042_frostd' });
   assert.deepEqual(rule('asc1_3_dodge_all'), { kind: 'grant', grant: 'dodge', who: 'normalElite', value: 0.4 });
   assert.equal(rule('asc3_2_stealth').who, 'eliteGround');
   assert.deepEqual(rule('asc1_2_herald_add'), { kind: 'raid', mode: 'add', enemy: 'enemy_1080_sotidp', count: 2 });

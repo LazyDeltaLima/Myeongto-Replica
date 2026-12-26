@@ -341,17 +341,21 @@ does stands in the table of that file alone.
 
 | pick (rounds) | grade | 编成 | 来袭 | 赋予 |
 |---|---|---|---|---|
-| 1 (4–6) | 3 | `count` −8.3 / −5.7 · `elite_half` −6.7 / −7.0 · `upgrade` −6.7 / −6.0 | `breadwinner_add` −8.0 / −8.7 · `sentinel_swap` −6.3 / −4.7 · `breadwinner_swap` −6.0 / −5.0 | `delay` −10.5 / −9.2 · `dodge_all` −8.0 / −6.3 |
+| 1 (4–6) | 3 | `count` −5.3 / −4.4 · `elite_half` −6.7 / −7.0 · `upgrade` −6.7 / −6.0 | `breadwinner_add` −8.0 / −8.7 · `sentinel_swap` −6.3 / −4.7 · `breadwinner_swap` −6.0 / −5.0 | `delay` −7.0 / −5.7 · `dodge_all` −8.0 / −6.3 |
 | | 2 | `upgrade_half` −5.0 / −4.7 | `herald_add` −5.3 / −5.3 | `delay` −4.8 / −5.7 |
 | | 1 | `elite_all` −2.0 | `herald_add` −1.3 · `sentinel_add` −1.3 | `delay` −1.7 · `resUp` −2.7 · `defUp` −2.7 · `stealth` −2.0 · `revenge` −2.0 · `dodge` −1.3 · `bleed` −1.3 · `refraction` −1.3 |
 | 2 (7–9) | 3 | `elite_half` −7.0 / −5.0 | `breadwinner_add` −6.0 / −4.3 | `delay` −7.9 / −8.4 |
 | | 2 | `upgrade` −4.7 | `sentinel_swap` −5.0 / −4.7 | `delay` −4.2 / −4.2 · `dodge_all` −5.7 / −5.7 |
 | | 1 | `elite_all` −0.7 | `breadwinner_swap` −2.0 · `sentinel_add` −1.3 · `herald_swap` −1.3 | `stealth` −2.7 · `dodge` −2.7 · `resUp` −2.7 · `revenge` −2.0 · `regen` −1.7 · `defUp` −1.3 · `bleed` −0.7 · `refraction` 0.0 |
-| 3 (10–13) | 3 | `count` −13.0 / −13.0 · `upgrade` −6.0 / −6.0 | — | `delay` −5.3 / −3.7 |
+| 3 (10–13) | 3 | `count` −6.3 / −4.9 · `upgrade` −6.0 / −6.0 | — | `delay` −5.3 / −3.7 |
 | | 2 | — | `sentinel_swap` −3.3 / −4.0 | `delay` −4.8 / −2.6 · `dodge_all` −5.0 / −4.3 · `stealth` −2.7 |
 | | 1 | `elite_half` −2.0 · `elite_all` −1.3 | `sentinel_add` −2.0 · `herald_swap` −2.0 | `delay` 0.0 · `dodge` −0.7 · `bleed` −0.7 · `defUp` 0.0 · `refraction` 0.0 · `regen` 0.0 |
 
-`delay` is counted over the matches that may offer it (no 寒霜 elite and no 频次 round in the card's rounds). Every other value
+`delay` and `count` are counted over the matches that may offer them (no 频次 round in the card's rounds, and for `delay` no
+寒霜 elite). `count` of both picks and `delay` of pick 1's grade 3 were measured on 2026-12-26 (300 runs a luck, base 70.0 % /
+49.0 %) for the numbers they play since (maintainer decision 2026-12-26): `count` gives +1 unit to ¾ of the actions in pick 1 and
+½ in pick 3, `delay` is −45 %. On the same runs the earlier numbers cost −7.0 / −4.8 and −12.1 / −11.7 (every action) and
+−6.6 / −6.6 (−50 %). Every other value
 is from before 2026-12-25 and over every match: since then `count`, `dodge_all` and `stealth` are not offered either when
 the card's rounds have a 频次 one, and `elite_half` / `elite_all` / `upgrade` / `upgrade_half` play a weaker rule in a 折射
 round (`elite_half` in a 元素 one too; `shared/ascensionCards.js` `notIn`, `ruleInType`), so these cards now cost less than
