@@ -73,12 +73,16 @@ test('the SP row stands without the HP bar, in its place, and moves under it onc
   assert.ok(Math.abs(v.lpBars.hp.position.y - y) < 1e-6 && Math.abs(v.lpBars.sp.position.y - y - h) < 1e-6);
 });
 
-test('an ally built from an enemy record (莱塔尼亚\'s and 谢拉格\'s walkers): HP once hurt, never SP', () => {
-  for (const id of ['enemy_9024_acsgnt', 'enemy_9025_aclts', 'enemy_9026_acltm']) {
-    const v = ally(id, { walks: true });
+test('an ally built from an enemy record (炎佑, 莱塔尼亚\'s and 谢拉格\'s walkers): HP while hurt, however long ago, never SP', () => {
+  for (const id of ['enemy_9012_acloon', 'enemy_9024_acsgnt', 'enemy_9025_aclts', 'enemy_9026_acltm']) {
+    const v = ally(id, { walks: id !== 'enemy_9012_acloon' });
     at(v, 1000, 3, 10);
     assert.equal(v.lpBars.root.visible, false, `${id} at full HP`);
     at(v, 500, 3, 10);
     assert.deepEqual([hpShown(v), spShown(v)], [true, false], `${id} hurt`);
+    for (let i = 0; i < 300; i++) v.update(1 / 60, cam(), 0.1 + i / 60);
+    assert.equal(hpShown(v), true, `${id} 5 s after the hit: no timer in the client's mask`);
+    at(v, 1000, 3, 10);
+    assert.equal(v.lpBars.root.visible, false, `${id} healed to full`);
   }
 });

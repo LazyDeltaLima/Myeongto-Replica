@@ -76,7 +76,6 @@ import { isStepCast } from './fxmap.js';
 import { diamondTexture, shadowTexture, fxAtlas, tierChip, statusTexture, itemTexture, hudRings, ringArc, downLabel, HUD_DISC, ELEMENT_RING } from './textures.js';
 import { COLORS, TIER_COLORS, ENEMY_FRAME, UNIT, PROJ, statusIconKey, statusIconSuppressed } from './style.js';
 import { drawCrate, rowDepthKey, ROW_KEY, deviceBoxOf, DEVICE_BOX } from './tiles.js';
-import { flashHpBar } from '../../../shared/trap-tokens.js';
 import { CANNON_KEY } from '../../../shared/stage-cannon.js';
 import { UF_CAMOU, UF_LIFTOFF } from '../../../shared/local.js'; // local patch: 迷彩 icon; 起飞
 import { FacingMarker, facingTextures } from './facing.js'; // local patch: official facing marker
@@ -223,8 +222,6 @@ export const HELD_REDRAW_FRAMES = 240;
  *  frozen gate. */
 const ICE_TOKENS = new Set(['token_10058_sbell2_icetgt']);
 const ICE_FRAME = 0x9fe6ff;
-/** A FLASH_HP_TOKENS summon's HP bar after its HP moves: shown this many seconds, then gone at once, no fade [ASSUMED time]. */
-const HP_FLASH = 2;
 /** How long a view waits for its avatar before showing the image-less placeholder diamond. */
 const PIC_WAIT_MS = 400;
 /**
@@ -1314,7 +1311,6 @@ export class UnitView {
     this.noSp = !!rec?.hideSp || (enemyRecord && !this.isEnemy);
     // a summon's life on its SP bar drawn as a running skill's (the official cast slider: 机动盾牌; sim snapshot.js unitInfo lifeBar)
     this.lifeCast = info.lifeBar === 'cast';
-    this.hpFlash = flashHpBar(info.defId) ? 0 : -1; // ≥ 0: the HP bar shows only this many seconds more (HP_FLASH)
     this.golden = !!info.golden;
     this.tier = clamp(Number(info.tier) || 1, 1, 6);
     this.x = Number(info.x) || 0; this.y = Number(info.y) || 0; this.z = 0;
@@ -1361,7 +1357,7 @@ export class UnitView {
     this.noDir = !!rec?.noDir;
     // no model and no avatar diamond: its prefab draws no skeleton (the record's `noModel` — an EmptyAnimator: 刺胄之弹,
     // 淤困之茧, 一会儿见！'s marker …), or the 3D board draws its mesh (盐坨子炮); its shadow is the prefab's (modelPlace: none
-    // for 刺胄之弹 and the marker), its bars as shared/trap-tokens.js says (docs/rules/render.md 「규정 새 적 모델」)
+    // for 刺胄之弹 and the marker), its bars as the record says (`hideHp` / `hideSp`; docs/rules/render.md 「규정 새 적 모델」)
     this.noModel = !!rec?.noModel || info.defId === CANNON_KEY;
     this.dir = this.enemyModel ? null : unitDir(info);
     // whether the direction is known (UnitInfo / piece `dir`), not just the legacy ±1: battle and scouting views show
@@ -2027,7 +2023,6 @@ export class UnitView {
     const hp = clamp(s.hp, 0, this.maxHp);
     if (hp < this.hp - 0.5 && this.isBoss) this.shake = 0.25;
     if (hp < this.hp - 0.5 && /** @type {{ hit?: () => void } | undefined} */ (this.lpBars)?.hit) /** @type {EnemyBars} */ (this.lpBars).hit(); // local patch: a giant boss's hit flash
-    if (this.hpFlash >= 0 && Math.abs(hp - this.hp) > 0.5) this.hpFlash = HP_FLASH;
     this.hp = hp;
     this.sp = s.sp; this.spMax = s.spMax;
     this.ammo = s.ammo || null; // local patch: official bullet bar (b.snap `ammo`)
@@ -3287,9 +3282,8 @@ export class UnitView {
     const hs = this.hudPt;   // hud_unit's point: the unit's, or its body's (uiPoint)
     const showBars = !prep && this.alive && this.info.kind !== 'item';
     const damaged = this.hp < this.maxHp - 0.5;
-    if (this.hpFlash > 0) this.hpFlash = Math.max(0, this.hpFlash - dt);
     const epDown = this.isToken && !!this.el && this.elementLeft() < 1;   // (`Token.get_showHpSlider`; an enemy's asks its HP alone)
-    const showHp = showBars && (damaged || epDown || this.fullHpBar) && !this.noHp && this.hpFlash !== 0;
+    const showHp = showBars && (damaged || epDown || this.fullHpBar) && !this.noHp;
     // an ally's SP row stands without its HP bar too (the client's mask turns the two on apart: a summon at full HP)
     const spAlone = showBars && !showHp && !this.isEnemy && !this.noSp && (this.spMax > 0 || !!this.ammo);
     const bw = clamp(s * (this.isBoss ? UNIT.bossBarWidth : UNIT.barWidth), 24, this.isBoss ? 260 : 96);
