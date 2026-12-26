@@ -380,6 +380,8 @@ function buildState() {
     phase: PHASE.PREP, round: 6, lastRound: 14, bossRound: 14, hiddenRound: 15, deadline: Date.now() + 74000, serverNow: Date.now(), modeId: 'mode_multi_hard', difficulty: 'HARD',
     stageId: STAGE_ID, factions: ['FLY', 'TIMES', 'SPECIAL'], disabledBonds: [...disabled], bannedChess: banned, bossId: 'boss_5',
     hiddenBossId: 'boss_8', teamLp: null, bossHp: null, draft: null, sp: null, players, fields: [],
+    // client-side combat, as a real match: the battle HUD draws the official 观战 caption (panel_ob_info), not the server pill
+    combatMode: 'client',
   };
   if (VARIANTS.has('boss') || VARIANTS.has('bossR')) pub.round = pub.bossRound;
   if (COMMAND) { priv.personalChoice = mockCommandChoice(priv, COMMAND, pub.round); priv.canReady = false; }
@@ -761,7 +763,10 @@ function startCombat(phase) {
       && d.pos[0] >= rect.r0 && d.pos[0] <= rect.r1 && d.pos[1] >= rect.c0 && d.pos[1] <= rect.c1)
     .map((d) => ({ id: id++, kind: 'device', side: 'ally', ownerId: null, defId: d.key, name: d.name, x: d.pos[1], y: d.pos[0], facing: 1, maxHp: 100, hp: 100, deadAt: null }));
   // every field — 联防 too — is fought on the round's battlefield (server unite.js; 0.2.0's escaped-level map withdrawn)
-  const field = { fieldId, kind, rect, stageId: pub.stageId, units: units.map((u) => ({ ...u })) };
+  // as the battle runner's field meta: a two-half field (联防, boss pair) is `local` and names its players — the screen
+  // offers the ‹ › halves of those only (battle/observe.js cameraLayers)
+  const halves = kind === 'normal' ? {} : { local: true, players: fields[0].players };
+  const field = { fieldId, kind, rect, stageId: pub.stageId, units: units.map((u) => ({ ...u })), ...halves };
   store.patch('match', { field });
   const allyState = units.map((u) => ({ ...u, hp: u.maxHp * (0.55 + rnd() * 0.45), sp: rnd() * 20, spMax: 20 }));
   const t0 = performance.now();
@@ -815,6 +820,20 @@ function startCombat(phase) {
     return true;
   } };
   setTimeout(tick, 60);
+}
+
+/**
+ * The field meta on screen again, under `fieldId`. Server Battle.fieldMeta: the meta of a running battle names the units
+ * standing now — the stage devices among them, whose 'spawn' events a screen still mounting has missed (the battle's
+ * first tick can come before it listens).
+ */
+function resendField(fieldId) {
+  const cur = store.get().match.field;
+  if (!cur) return;
+  const have = new Set((cur.units || []).map((u) => u.id));
+  const standing = (S.battle?.devices || []).filter((d) => d.deadAt == null && !have.has(d.id)).map((d) => ({ ...d }));
+  const players = cur.players && S.pub.fields.find((x) => x.fieldId === fieldId)?.players;
+  store.patch('match', { field: { ...cur, fieldId, ...(players ? { players } : {}), units: [...cur.units, ...standing] } });
 }
 
 // ---- mock server --------------------------------------------------------------------------------------------------------
@@ -1103,13 +1122,8 @@ async function mockRequest(t, f = {}) {
       const target = (pub.fields || []).find((x) => x.fieldId === f.fieldId);
       if (!target && String(f.fieldId).startsWith('n:') && pub.players.find((x) => x.playerId === f.fieldId.slice(2))?.alive === false) fail('BAD_TARGET');
       if ([PHASE.COMBAT, PHASE.UNITE, PHASE.FINAL_ASSAULT, PHASE.HIDDEN_CORE, PHASE.SETTLE].includes(pub.phase)) {
-        const cur = store.get().match.field;
         if (S.battle?.fieldRef) S.battle.fieldRef.id = f.fieldId;
-        // server Battle.fieldMeta: the meta of a running battle names the units standing now — the stage devices among them,
-        // whose 'spawn' events a screen still mounting has missed (the battle's first tick can come before it listens)
-        const have = new Set((cur?.units || []).map((u) => u.id));
-        const standing = (S.battle?.devices || []).filter((d) => d.deadAt == null && !have.has(d.id)).map((d) => ({ ...d }));
-        if (cur) store.patch('match', { field: { ...cur, fieldId: f.fieldId, units: [...cur.units, ...standing] } });
+        resendField(f.fieldId);
       } else {
         const who = f.fieldId.replace(/^n:/, '');
         if (who !== ME) {
@@ -1245,6 +1259,8 @@ async function boot() {
   renderBar();
   store.subscribe(() => renderBar());
   mockRoundDamage();
+  // a replaced view asks the runner for the `local` field again (ui/fieldHost.js retry): the mock answers for it
+  if (battleRunner) battleRunner.reshow = () => { if (S.battle) resendField(S.battle.fieldRef.id); };
   globalThis.__MOCK__ = { store, S: () => S, setPhase, mutate: (fn) => { fn(S); refreshPrivate(); }, pushPublic: () => pushPublic(),
     hurtDevice: (i, dmg) => S?.battle?.hurtDevice?.(i, dmg) ?? false };
 }

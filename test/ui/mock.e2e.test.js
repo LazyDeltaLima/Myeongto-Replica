@@ -26,6 +26,9 @@ const OUT = path.join(ROOT, 'test/e2e/out');
 const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const ENABLED = process.env.SP_E2E === '1' && existsSync(CHROME);
 const RENDER = process.env.SP_RENDER === 'fallback' ? 'fallback' : 'engine';
+// the bottom-centre part of a two-half field: the official 观战 caption with its arrows (panel_ob_info), or the ‹ › pill without its art
+const FIELD_CAPTION = '.chud__layers, .obinfo__bar:has(.obinfo__arrow)';
+const FIELD_NAME = '.chud__layers .vswitch__label, .obinfo__bar:has(.obinfo__arrow) .obinfo__text';
 
 const SHOTS = [
   ['briefing', 'phase=INFO_CHECK'], ['draft', 'phase=BAND_DRAFT'], ['draft-solo', 'phase=BAND_DRAFT&variant=solo'],
@@ -912,16 +915,18 @@ describe('in-match UI (mock harness, headless Chrome)', { skip: !ENABLED && 'set
       assert.deepEqual(problems, []);
       await page.close();
 
-      ({ page, problems } = await open('phase=COMBAT', { w, h }));
+      // a two-half field: the 观战 caption's arrows (a normal field has none, as in a real match)
+      ({ page, problems } = await open('phase=FINAL_ASSAULT', { w, h }));
       // 'closed', not 'reconnecting': with the local art a reconnecting match shows the official mask in place of the banner
       await page.evaluate(() => globalThis.__MOCK__.store.set({ connection: { status: 'closed', ping: 0, attempt: 0, retryAt: 0, lastError: null, everOnline: true } }));
       await page.waitForSelector('.conn-banner');
       await sleep(900);
       const banner = await rectOf(page, '.conn-banner');
-      const vs = await rectOf(page, '.vswitch');
+      await page.waitForSelector(FIELD_CAPTION);
+      const vs = await rectOf(page, FIELD_CAPTION);
       assert.ok(!overlaps(banner, vs), `banner ${JSON.stringify(banner)} over the switcher ${JSON.stringify(vs)}`);
       assert.ok(!overlaps(banner, await rectOf(page, '.gtop__center')), 'banner clear of the capsule');
-      const hit = await page.evaluate((x, y) => !!document.elementFromPoint(x, y)?.closest('.vswitch'), (vs.left + vs.right) / 2, (vs.top + vs.bottom) / 2);
+      const hit = await page.evaluate((x, y, sel) => !!document.elementFromPoint(x, y)?.closest(sel), (vs.left + vs.right) / 2, (vs.top + vs.bottom) / 2, FIELD_CAPTION);
       assert.ok(hit, 'the switcher stays clickable');
       await page.evaluate(() => import('/js/ui/toasts.js').then((m) => m.toast('连接中断', 'error')));
       await sleep(500);
@@ -958,7 +963,7 @@ describe('in-match UI (mock harness, headless Chrome)', { skip: !ENABLED && 'set
 
   test('watch: the other pair of the Final Assault may be watched (maintainer decision 2026-11-20) and 返回战场 brings the own field back', async () => {
     const { page, problems } = await open('phase=FINAL_ASSAULT');
-    assert.equal(await page.$eval('.vswitch__label', (el) => el.textContent), '全景');
+    assert.equal(await page.$eval(FIELD_NAME, (el) => el.textContent.trim()), '全景');
     const SURRENDER = '[data-testid="surrender-button"]';
     assert.ok(await page.$(SURRENDER), '放弃战斗 on the own pair field');
     const rows = await page.$$('.team__row');
@@ -971,13 +976,13 @@ describe('in-match UI (mock harness, headless Chrome)', { skip: !ENABLED && 'set
     const watched = await page.$$eval('.team__row.is-watched .team__name', (els) => els.map((e) => e.textContent));
     assert.ok(watched.includes('Doctor·B') && watched.includes('灰烬'), `the other pair marked watched (${watched})`);
     assert.equal(await page.$('.toast'), null, 'no refusal toast');
-    assert.notEqual(await page.$eval('.vswitch__label', (el) => el.textContent), '全景', 'the other pair\'s field on screen');
+    assert.notEqual(await page.$eval(FIELD_NAME, (el) => el.textContent.trim()), '全景', 'the other pair\'s field on screen');
     // 放弃战斗 ends the viewer's own field, so it is hidden while another field is on screen (maintainer decision
     // 2026-11-20; docs/rules/ui.md 「전투 중 팀원 전장 보기」)
     assert.equal(await page.$(SURRENDER), null, '放弃战斗 hidden while the other pair is watched');
     await page.click('.team__back');
     await sleep(500);
-    assert.equal(await page.$eval('.vswitch__label', (el) => el.textContent), '全景', 'back on the own pair field');
+    assert.equal(await page.$eval(FIELD_NAME, (el) => el.textContent.trim()), '全景', 'back on the own pair field');
     assert.ok(await page.$(SURRENDER), '放弃战斗 back with the own field');
     assert.deepEqual(problems, []);
     await page.close();
