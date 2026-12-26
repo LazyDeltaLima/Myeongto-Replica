@@ -292,18 +292,22 @@ export function toggleBond(open, id, ownerId, from) {
 /**
  * The bond popup's data, for the player it was opened for (never simply the strip's: a chip of the other half's unit
  * opens THAT player's bond): their entry with the live layers (as the strip and the chips show it), the member list's
- * board (your pieces, or their operators on the field on screen — ownerBoard) and their name (null for your own).
+ * board (your pieces, or their operators on the field on screen — ownerBoard), their name (null for your own) and the
+ * 临界 relics they hold (`relics`: your m.private.relics, their m.public players[].relics; null outside 临界 — the popup's
+ * relic row).
  * @param {{ open: { id: string, ownerId?: string }|null, pub: Pub | null | undefined, priv?: WbPriv | null, myId: string,
  *   field?: unknown, units?: unknown[]|null, live?: LayersByPlayer|null, temp?: LayersByPlayer|null }} o — units: the owner's operators in the
  *   battle on screen (battle/runner.js ownerOps; null outside client-side combat); live / temp: the runner's bondLayers /
  *   bondTemp (null outside a battle)
  * @returns {{ bondId: string, ownerId: string, self: boolean, name: string|null, entry: BondEntry | null,
- *   priv: WbPriv | OwnerBoard | null }|null}
+ *   priv: WbPriv | OwnerBoard | null, relics: unknown[] | null }|null}
  */
 export function popupView({ open, pub, priv = null, myId, field = null, units = null, live = null, temp = null }) {
   if (!isObj(open) || typeof open.id !== 'string' || !open.id) return null;
   const ownerId = typeof open.ownerId === 'string' && open.ownerId ? open.ownerId : myId;
   const self = ownerId === myId;
   const entry = playerBonds({ pub, priv, myId, ownerId, live, temp }).find((b) => isObj(b) && b.bondId === open.id) || null;
-  return { bondId: open.id, ownerId, self, name: self ? null : nameOf(pub, ownerId), entry, priv: self ? priv : ownerBoard(field, ownerId, units) };
+  const held = self && Array.isArray(priv?.relics) ? priv.relics : playersOf(pub).find((p) => p.playerId === ownerId)?.relics;
+  return { bondId: open.id, ownerId, self, name: self ? null : nameOf(pub, ownerId), entry, priv: self ? priv : ownerBoard(field, ownerId, units),
+    relics: Array.isArray(held) ? held : null };
 }

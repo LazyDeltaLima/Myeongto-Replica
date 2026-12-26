@@ -45,6 +45,7 @@ import { ASCENSION_DEPUT, ascensionDeputAspd } from '../../../shared/ruleset.js'
 import { data } from '../data.js';
 import { bondBoardStyle, bondBoardOf, hudArt } from './hudArt.js'; // local patch
 import { fitLinesRef } from './fitLine.js';
+import { PickArt, bondRelics } from './ascensionPicks.js';
 import { t, tc, tParts, tName } from '../../../shared/i18n.js';
 
 const cx = (/** @type {unknown[]} */ ...p) => p.flat().filter(Boolean).join(' ');
@@ -267,7 +268,7 @@ export function ascensionDeputLines(bondId, step, layers, name) {
  * @param {{ bondId: string, entry?: StripBond | null, priv?: PopupPriv | null, banned?: string[], onClose: () => void,
  *   onMember?: (chessId:string, items?:string[]|null, standInFor?:string|null, diy?:unknown)=>void,
  *   place?: 'left'|'beside'|'besideR'|'right'|null, over?: boolean, beside?: 'left'|'right'|null, owner?: string|null, off?: boolean,
- *   skins?: Record<string, string>|null, theme?: import('./prefab/hud.js').BondBacks|null }} props —
+ *   skins?: Record<string, string>|null, theme?: import('./prefab/hud.js').BondBacks|null, relics?: unknown }} props —
  *   `place`: where it opens (gameLogic bondPopupPlace; `beside: 'left'` = the older spelling of 'beside'); `over`: above the
  *   detail card; `owner`: the watched teammate's name (`entry` / `priv` are then theirs: ui/watchBonds.js); `onMember`
  *   gets a 变形同构体 row's item ids too (its card shows the pair and the granted chip), null for a plain member, and a
@@ -278,9 +279,11 @@ export function ascensionDeputLines(bondId, step, layers, name) {
  *   `skins`: the watched teammate's published skin choice (ui/skins.js playerSkins — null with 其他玩家的皮肤 off), which their
  *   rows' icons wear (the own rows wear this browser's); `entry.harmony` (the server's bond views: the +1 调和 added to
  *   `count`): 在场 n（含调和 +1） and the 调和 row; `theme`: the disc board of the theme the bond's player wears (a teammate's:
- *   their m.public players[].theme), null = the default look
+ *   their m.public players[].theme), null = the default look; `relics`: the ids of the 临界 relics the bond's player
+ *   holds (ui/watchBonds.js popupView) — with `entry.relic` (what the relics added to `count`) the relic row shows the
+ *   ones whose record names this bond
  */
-export function BondPopup({ bondId, entry, priv, banned = [], onClose, onMember, place = null, over = false, beside = null, owner = null, off = false, skins = null, theme = null }) {
+export function BondPopup({ bondId, entry, priv, banned = [], onClose, onMember, place = null, over = false, beside = null, owner = null, off = false, skins = null, theme = null, relics = null }) {
   const base = data.lookup('bonds', bondId);
   if (!base) return null;
   const swapTo = priv?.bandSkill?.bondSwaps?.[bondId] || null;
@@ -321,6 +324,12 @@ export function BondPopup({ bondId, entry, priv, banned = [], onClose, onMember,
   const harmonyName = data.lookup('bonds', HARMONY_BOND)?.name || tName('调和');
   const harmonyText = harmonyBy.length ? t('{names} 在场：核心盟约激活人数 +{harmony}', { names: harmonyBy.map((x) => x.name), harmony })
     : t('{harmonyName}已激活：核心盟约激活人数 +{harmony}', { harmonyName, harmony });
+  // 临界's relics that count as members of this bond (the entry's `relic`, in `count`): the row names the ones the
+  // bond's player holds (docs/rules/ui.md 「맹약 팝업의 유물 줄」)
+  const relic = !off && Number.isInteger(entry?.relic) && (/** @type {{ relic: number }} */ (entry)).relic > 0 ? (/** @type {{ relic: number }} */ (entry)).relic : 0;
+  const relicBy = relic ? bondRelics(relics, bondId) : [];
+  const relicText = relicBy.length ? t('持有{names}：{bond}激活人数 +{relic}', { names: relicBy.map((r) => t(r.name)), bond: b.name, relic })
+    : t('{bond}激活人数 +{relic}', { bond: b.name, relic });
   const board = bondBoardOf(th, count, active, theme);
   const asc = off ? null : ascensionDeputLines(bondId, store.get().match?.public?.ascension, layers, b.name);
   return html`<div class=${cx('bpop', 'brackets', `bpop--${at}`, over && 'is-over', owner && 'is-other', theme && 'bpop--pf')} data-place=${at} data-owner=${owner || null}
@@ -362,6 +371,9 @@ export function BondPopup({ bondId, entry, priv, banned = [], onClose, onMember,
           <${BondGlyph} bondId=${HARMONY_BOND} /><b>${harmonyName} +${harmony}</b><span>${harmonyText}</span></button>`
         : html`<div class="bpop__harmony" role="note" data-harmony=${harmony} title=${harmonyText}>
           <${BondGlyph} bondId=${HARMONY_BOND} /><b>${harmonyName} +${harmony}</b><span>${harmonyText}</span></div>`) : null}
+      ${relic ? html`<div class="bpop__relic" role="note" data-relic=${relic}>
+        ${relicBy.length ? html`<span class="bpop__relicpics">${relicBy.map((r) => html`<${PickArt} key=${r.id} kind="relic" id=${r.id} class="bpop__relicpic" />`)}</span>` : null}
+        <b>${t('藏品 +{relic}', { relic })}</b><span>${relicText}</span></div>` : null}
       <div class="bpop__members">
         ${members.map((mb) => {
           const si = siOf(mb);

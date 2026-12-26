@@ -25,6 +25,10 @@ test('the table: 126 relics, three grades, names of their own, texts whose numbe
   assert.deepEqual([1, 2, 3].map((g) => ASCENSION_RELICS.filter((r) => r.grade === g).length), [47, 42, 37]);
   for (const key of ['id', 'name']) assert.equal(new Set(ASCENSION_RELICS.map((r) => r[key])).size, 126, key);
   assert.equal(ASCENSION_RELICS.filter((r) => r.weakensEnemies).length, 21);
+  // `bond`: the relics that count as members name their bond here and nowhere else (the server's handler and the bond
+  // popup's relic row read it); every other relic has none
+  assert.deepEqual(Object.fromEntries(ASCENSION_RELICS.filter((r) => r.bond !== null || 'members' in r.values).map((r) => [r.id, r.bond])),
+    { rogue_1_relic_a20: 'steadShip', rogue_1_relic_a21: 'steadShip', rogue_1_relic_a22: 'steadShip', rogue_1_relic_a11: 'deputShip', rogue_1_relic_a12: 'deputShip', rogue_1_relic_a13: 'deputShip' });
   const packs = { zh: null, en: pack('en'), ko: pack('ko') };
   for (const [lang, dict] of Object.entries(packs)) {
     if (dict) assert.ok(dict[ENEMY_RELIC_COOP_NOTE], lang);

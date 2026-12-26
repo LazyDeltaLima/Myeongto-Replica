@@ -38,6 +38,10 @@ const ASC = (params.get('asc') || '').split(',').filter(Boolean); // ?asc=<ids>:
 const TOOK = params.get('took');
 const CARD = params.get('card'); // with ?held: the own card (an id of shared/ascensionCards.js) in place of the first of MOCK_HELD
 const HELD = params.get('held'); // ?held=1: a 临界 match at round 11, every player holding a card and three relics (mockAscensionHeld); 8 = an 8-player room
+// ?relics=<ids>: the own player holds these 临界 relics (m.private.relics and their public row); with one that counts as a
+// member of a bond (shared/ascensionRelics.js `bond`) the board holds exactly one real member of that bond, so the
+// bond's entry carries `relic` (computeBonds) and its popup shows the relic row: ?relics=rogue_1_relic_a20,rogue_1_relic_a21
+const RELICS = (params.get('relics') || '').split(',').filter((id) => ascensionRelic(id));
 const STAGE_ID = params.get('stage') || (SEASON === 'act3autochess' ? 'act3autochess_m01' : 'act2autochess_m01'); // local patch: ?stage= (e.g. a desert stage)
 // ?theme=ac_n_iron: the official UI theme (settings.uiTheme; it shows in a 规程 room: ?season=act3autochess), ?themeMotion=0
 // still (ui/prefab/, docs/rules/ui.md 「우르수스 단결단 테마 HUD」)
@@ -90,7 +94,8 @@ function itemPiece(it) { return { uid: nextUid(), kind: 'item', id: it.id, golde
 
 // the mock server's bond counts: BOARD distinct members, plus 调和 (maniShip) like server/match/bondsMeta.js — a 调和
 // operator on the board adds 1 to every core bond that has a member and marks the entry `harmony: 1` (the server sends it);
-// the mode's inactive bonds (标准) are left out, as the server does
+// the mode's inactive bonds (标准) are left out, as the server does. 临界's relics the same way (`relicMembers` there): the
+// held relics' `members` are added to their bond's count while it has a real member, the entry marked `relic: n`
 function computeBonds(priv) {
   const counts = new Map();
   const seen = new Set();
@@ -104,17 +109,20 @@ function computeBonds(priv) {
     for (const b of c?.bonds || []) if (!inactive.has(b)) counts.set(b, (counts.get(b) || 0) + 1);
   }
   const harmony = counts.get('maniShip') > 0;
+  const relicMembers = new Map();
+  for (const r of (priv.relics || []).map(ascensionRelic)) if (r?.bond) relicMembers.set(r.bond, (relicMembers.get(r.bond) || 0) + r.values.members);
   const out = [];
   for (const [bondId, raw] of counts) {
     const b = data.lookup('bonds', bondId);
     const plus = harmony && b?.isCore ? 1 : 0;
-    const count = raw + plus;
+    const relic = relicMembers.get(bondId) || 0;
+    const count = raw + plus + relic;
     const thresholds = b?.thresholds || [2];
     let tier = 0;
     for (const t of thresholds) if (count >= t) tier++;
     const layers = S?.layers?.[bondId] ?? (tier ? Math.floor(rnd() * 40) + 4 : Math.floor(rnd() * 6));
     if (S) S.layers[bondId] = layers;
-    out.push({ bondId, count, active: tier > 0, tier, layers, ...(plus ? { harmony: plus } : {}), thresholds, countsHand: !!b?.countsHand });
+    out.push({ bondId, count, active: tier > 0, tier, layers, ...(plus ? { harmony: plus } : {}), ...(relic ? { relic } : {}), thresholds, countsHand: !!b?.countsHand });
   }
   // ?variant=idlebond: a bond whose members all left the board but whose layers stay (0/N, inactive, no lit segment) —
   // with 9 layers it leads the inactive bonds of the strip
@@ -402,6 +410,26 @@ function applyGapVariants() {
     const mani = visibleChess().find((c) => c.bonds.includes('maniShip'));
     const at = S.priv.board[1];
     if (mani && at) S.priv.board[1] = { ...chessPiece(mani), row: at.row, col: at.col };
+  }
+  if (RELICS.length) {
+    S.priv.relics = [...RELICS];
+    const own = S.pub.players.find((p) => p.playerId === S.priv.playerId);
+    if (own) own.relics = [...RELICS];
+    const bond = RELICS.map((id) => ascensionRelic(id).bond).find(Boolean);
+    const one = bond ? visibleChess().filter((c) => c.bonds.length === 1 && c.bonds[0] === bond).sort((a, b) => a.tier - b.tier)[0] : null;
+    if (one) { // every member of the bond leaves the board and the hand, then one comes in: 1 real member + the relics
+      const has = (/** @type {string} */ id) => (data.lookup('chess', id)?.bonds || []).includes(bond);
+      const held = new Set([...S.priv.board, ...S.priv.hand].filter(Boolean).map((p) => p.id));
+      const spare = visibleChess().filter((c) => !c.bonds.includes(bond) && !held.has(c.chessId) && c.tier <= 3 && c.bonds.length);
+      const swap = (/** @type {{ kind: string, id: string, tier: number, golden: boolean } | null} */ p) => {
+        const c = p && p.kind === 'chess' && has(p.id) ? spare.shift() : null;
+        if (c) Object.assign(p, { id: c.chessId, tier: c.tier, golden: false });
+      };
+      S.priv.board.forEach(swap); S.priv.hand.forEach(swap);
+      const at = S.priv.board.find((p) => p.kind === 'chess' && !p.golden && !(p.items || []).length);
+      if (at) Object.assign(at, { id: one.chessId, tier: one.tier });
+      S.layers[bond] = 12;
+    }
   }
 }
 

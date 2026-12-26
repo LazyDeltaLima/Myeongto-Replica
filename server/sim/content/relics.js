@@ -976,17 +976,16 @@ export const BATTLE_RELICS = Object.freeze({
 const fundsNow = { onRelicTake: (ctx) => { ctx.addFunds(valuesOf(ctx).funds, 'relic'); } };
 
 /**
- * Max HP → 坚守, DEF → 助力: the relic counts as `members` more members of the bond once the holder has a real one on the
- * board (maintainer decision 2026-12-26; server/match/bondsMeta.js `relicMembers`).
- * @param {string} bondId @returns {MetaHandlers}
+ * Max HP → 坚守, DEF → 助力: the relic counts as `members` more members of its record's `bond` (shared/ascensionRelics.js)
+ * once the holder has a real one on the board (maintainer decision 2026-12-26; server/match/bondsMeta.js `relicMembers`).
+ * @type {MetaHandlers}
  */
-const countsFor = (bondId) => ({ onRelicTake: (ctx) => { ctx.addRelicMembers(bondId, valuesOf(ctx).members); } });
-const steadMembers = countsFor('steadShip'), deputMembers = countsFor('deputShip');
+const countsForBond = { onRelicTake: (ctx) => { const { bond, values } = /** @type {AscensionRelic} */ (ctx.source.relic); if (bond) ctx.addRelicMembers(bond, values.members); } };
 
 /** @type {Readonly<Record<string, MetaHandlers>>} */
 export const PREP_RELICS = Object.freeze({
-  rogue_1_relic_a20: steadMembers, rogue_1_relic_a21: steadMembers, rogue_1_relic_a22: steadMembers,
-  rogue_1_relic_a11: deputMembers, rogue_1_relic_a12: deputMembers, rogue_1_relic_a13: deputMembers,
+  rogue_1_relic_a20: countsForBond, rogue_1_relic_a21: countsForBond, rogue_1_relic_a22: countsForBond,
+  rogue_1_relic_a11: countsForBond, rogue_1_relic_a12: countsForBond, rogue_1_relic_a13: countsForBond,
   rogue_1_relic_r11: fundsNow,
   rogue_1_relic_r13: fundsNow,
   // 幸运硬币

@@ -318,14 +318,19 @@
 /* a count that holds 调和's +1 (the server's bond entry `harmony`, DESIGN §21.26): 在场 n（含调和 +1） and the 调和 row that
    heads the member list, naming the 调和 operators on the board (px floors: readable on phones) */
 .bpop__facts small.bpop__hnote { font-size: max(.12rem, 8px); color: var(--gold-2); }
-.bpop__harmony { display: flex; align-items: center; gap: .08rem; width: 100%; margin: 0; padding: .05rem .1rem; text-align: left;
+.bpop__harmony, .bpop__relic { display: flex; align-items: center; gap: .08rem; width: 100%; margin: 0; padding: .05rem .1rem; text-align: left;
   font: inherit; font-size: max(.14rem, 9px); line-height: 1.45; color: var(--text-md); background: rgba(242, 189, 62, .08); border: 1px dashed rgba(242, 189, 62, .5); }
 button.bpop__harmony { cursor: pointer; }
 button.bpop__harmony:hover { border-style: solid; color: #fff; }
-.bpop__harmony b { flex: none; color: var(--gold-2); font-weight: 700; white-space: nowrap; }
-.bpop__harmony span { min-width: 0; }
+.bpop__harmony b, .bpop__relic b { flex: none; color: var(--gold-2); font-weight: 700; white-space: nowrap; }
+.bpop__harmony span, .bpop__relic > span { min-width: 0; }
 .bpop__harmony .bglyph { width: max(.24rem, 14px); height: max(.24rem, 14px); }
 .bpop__harmony .bglyph img { filter: brightness(0) invert(.78) sepia(1) saturate(3) hue-rotate(5deg); }
+/* the relic row (临界's relics counted as members; docs/rules/ui.md 「맹약 팝업의 유물 줄」): the 调和 row's plate, the held
+   relics' pictures (.pickart, the grade's frame) where the bond glyph is */
+.bpop__relic > .bpop__relicpics { display: inline-flex; flex: none; gap: .04rem; }
+.bpop__relic .bpop__relicpic { width: max(.3rem, 20px); height: max(.3rem, 20px); border-width: max(1px, .015rem); }
+.bpop__relic > span:last-child { word-break: keep-all; }
 
 /* ---- a special terrain tile's toast (ui/tileToast.js, GitHub #184 / #3): the client's tile toast at the top of the screen
    (TileInfoController._SelectTile → UIToastController.Show: name + description) — not a card. It never takes a press, so

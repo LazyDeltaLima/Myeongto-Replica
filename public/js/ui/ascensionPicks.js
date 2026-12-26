@@ -194,6 +194,13 @@ export function heldPicks(holder, pub) {
 }
 
 /**
+ * The relics among a player's (`ids`: m.private.relics, a teammate's m.public players[].relics) that count as members of
+ * the bond — their record's `bond` (shared/ascensionRelics.js) —, for the bond popup's relic row (ui/bondStrip.js).
+ * @param {unknown} ids @param {string} bondId @returns {AscensionRelic[]}
+ */
+export const bondRelics = (ids, bondId) => (Array.isArray(ids) ? ids : []).map(ascensionRelic).filter((r) => !!r).filter((r) => r.bond === bondId);
+
+/**
  * What a player took in a 临界 match, as the settlement shows it (docs/rules/ui.md 「임계 결산의 카드와 유물」): one entry
  * a pick (ASCENSION_PICKS), the enemy card and the relic taken at that pick's round — null for a pick the player never
  * reached (eliminated before it) and for an id this build does not know. null outside a 临界 match (the fields are absent).

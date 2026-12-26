@@ -19,10 +19,12 @@ import { ASCENSION_GRADES } from './ascensionCards.js';
  * `values`: the numbers of the effect, as magnitudes — the description says which way each goes. A ratio is a fraction
  * (0.15 = 15 %). A ratio of the operators' ATK / DEF / Max HP whose text says 最终 (`atkFinal` where a record has both)
  * multiplies the final value, the relics' of them added up; every other one adds up in the ordinary percentage. `t` seconds, `radius` / `dist` / `from` / `to` tiles, `max` the cap of what
- * adds up. `members`: what the relic adds to the member count of the bond its text names (server/match/bondsMeta.js
- * `relicMembers`). `weakensEnemies`: ENEMY_RELIC_COOP_NOTE holds for it.
+ * adds up. `members`: what the relic adds to the member count of `bond` (server/match/bondsMeta.js `relicMembers`).
+ * `bond`: the id of the bond the description names for `members` (MEMBERS_BOND, the one place that says which: the
+ * server's handler and the bond popup's relic row read it here), null for a relic without `members`.
+ * `weakensEnemies`: ENEMY_RELIC_COOP_NOTE holds for it.
  * @typedef {{ id: string, grade: import('./ascensionCards.js').AscensionGrade, name: string, desc: string,
- *   values: Readonly<Record<string, number>>, weakensEnemies: boolean }} AscensionRelic
+ *   values: Readonly<Record<string, number>>, bond: string | null, weakensEnemies: boolean }} AscensionRelic
  */
 
 /** The descriptions more than one relic has: the same effect in another size. */
@@ -45,6 +47,19 @@ const TEXT = Object.freeze({
   SKILL_END_SP: N_('干员的技能结束时，回复{sp}点技力'),
   STATUS_DAMAGE: N_('处于晕眩、冻结、束缚的敌人每秒受到{dmg}点法术伤害，层数最高的核心盟约每有1层，该伤害+{layer}%'),
 });
+
+/** The bond a description's `members` counts for (【坚守】 = steadShip, 【助力】 = deputShip), by the description that names it. @type {Map<string, string>} */
+const MEMBERS_BOND = new Map([[TEXT.MAX_HP, 'steadShip'], [TEXT.DEF, 'deputShip']]);
+
+/**
+ * The bond of a record's `members`; stops on a record that has one of the two without the other.
+ * @param {string} id @param {string} desc @param {Record<string, number>} values @returns {string | null}
+ */
+function membersBond(id, desc, values) {
+  const bond = MEMBERS_BOND.get(desc) ?? null;
+  if (!bond !== !('members' in values)) throw new Error(`ascensionRelics: ${id} has ${bond ? 'a bond without `members`' : '`members` without a bond (MEMBERS_BOND)'}`);
+  return bond;
+}
 
 /** grade → id → [name, description, values]. @type {Record<number, Record<string, [string, string, Record<string, number>]>>} */
 const TABLE = {
@@ -202,7 +217,7 @@ export const ENEMY_RELIC_COOP_NOTE = N_('合作模式：对敌人的削弱在联
 
 /** Every relic, by grade. @type {readonly AscensionRelic[]} */
 export const ASCENSION_RELICS = Object.freeze(ASCENSION_GRADES.flatMap((grade) => Object.entries(TABLE[grade])
-  .map(([id, [name, desc, values]]) => Object.freeze({ id, grade, name, desc, values: Object.freeze(values), weakensEnemies: WEAKENS_ENEMIES.has(id) }))));
+  .map(([id, [name, desc, values]]) => Object.freeze({ id, grade, name, desc, values: Object.freeze(values), bond: membersBond(id, desc, values), weakensEnemies: WEAKENS_ENEMIES.has(id) }))));
 
 const BY_ID = new Map(ASCENSION_RELICS.map((r) => [r.id, r]));
 /** The relic of an id, null for none. @param {unknown} id @returns {AscensionRelic | null} */

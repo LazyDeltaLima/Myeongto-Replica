@@ -2108,7 +2108,7 @@ function MatchScreen() {
         bandId=${scoutBandId} bandOwner=${scoutBandOwner}
         onEnemy=${(/** @type {string} */ k, /** @type {number} */ n, /** @type {string | null | undefined} */ grant) => setDetail({ kind: 'enemy', id: k, count: n, grant: grant ?? null, from: 'drawer' })} onChess=${(/** @type {string} */ id) => setDetail({ kind: 'chess', id, foreign: true, from: 'drawer' })} />` : null}
 
-      ${bondPop ? html`<${BondPopup} bondId=${bondPop.bondId} entry=${bondPop.entry} priv=${bondPop.priv} banned=${pub?.bannedChess || []} owner=${bondPop.name}
+      ${bondPop ? html`<${BondPopup} bondId=${bondPop.bondId} entry=${bondPop.entry} priv=${bondPop.priv} banned=${pub?.bannedChess || []} owner=${bondPop.name} relics=${bondPop.relics}
         skins=${bondPop.self ? null : playerSkins(pub?.players, bondPop.ownerId, settingsStore.get().otherSkins !== false)}
         off=${offBonds.has(bondPop.bondId)} theme=${bondPop.self ? bondTheme : seatBacks(bondPop.ownerId)}
         place=${bpPlace} over=${!!resolved && bpPlace === dSide}
