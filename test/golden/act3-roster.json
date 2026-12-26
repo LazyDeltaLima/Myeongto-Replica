@@ -3808,7 +3808,7 @@
         "enemy_9039_acrefm": [24,24,0,10814,403108]
       },
       "hooks": [1,137,5589,735,724,1690,1638,328,104,108,62,59,0,27034,883,84,102,0,1,115,8,0,46],
-      "events": {"atk":813,"bounty":4,"castHit":33,"deploy":33,"die":108,"dmg":1638,"endScale":33,"engage":9,"face":105,"fx":213,"heal":102,"layer":8,"num":1,"skill":121,"spawn":120,"status":1318,"swing":795,"text":52,"tplfx":23,"voidHit":54},
+      "events": {"atk":813,"bounty":4,"castHit":33,"deploy":33,"die":108,"dmg":1638,"endScale":33,"engage":9,"face":105,"fx":213,"heal":102,"layer":8,"skill":121,"spawn":120,"status":1318,"swing":795,"text":52,"tplfx":23,"voidHit":54},
       "fx": {"aoe":11,"dodge":46,"enemyShot":16,"enemySkill":1,"explode":1,"garrison":8,"haul":30,"link":10,"parry":8,"phase":1,"shield":8,"shieldBreak":8,"stacks":5,"summon":3,"summonStun":4,"telegraph":1,"teleport":16,"tockaFx":32,"wake":4},
       "snaps": "1e6d7d28 96bdfc3f af77430b 303a746b 36e4f560 ae883eee 23d33023 94f85162 fffca569 4006a857 6f1db679 3d2f062b bae9f89a e3c3920a 77c1bfc4 80e488a5 a142de33 7372ff10 1d8cc1a6"
     },

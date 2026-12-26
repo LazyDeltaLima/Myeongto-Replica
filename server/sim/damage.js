@@ -733,7 +733,7 @@ function numberLeft(source, dmg, left) {
  * @param {Battle} battle @param {Unit | null} source @param {Unit} target @param {DamageInfo} dmg
  */
 function countedNumber(battle, source, target, dmg) {
-  if (dmg.silent) return;
+  if (dmg.silent || target.mem.hitReplaced) return;   // hitReplaced: its buff cancels the hit instead, before the event (刺胄之弹)
   const value = Math.round(calculated(source, target, dmg));
   if (dmg.lpNum > 0 && value > 0) battle._ev(['num', target.id, value, dmg.lpNum]);
   dmg.lpNum = 0;

@@ -72,7 +72,7 @@
         "enemy_9016_acstmr": [7,6,0,0,239]
       },
       "hooks": [1,65,6000,1240,1241,3195,3572,3515,27,35,82,78,70,52700,3093,8,28,0,1,27,0,23,0],
-      "events": {"atk":1500,"castHit":38,"deploy":31,"die":35,"dmg":3271,"engage":15,"face":67,"fx":1566,"heal":303,"num":3,"skill":160,"spawn":60,"status":931,"swing":1275,"text":59,"voidHit":19},
+      "events": {"atk":1500,"castHit":38,"deploy":31,"die":35,"dmg":3271,"engage":15,"face":67,"fx":1566,"heal":303,"skill":160,"spawn":60,"status":931,"swing":1275,"text":59,"voidHit":19},
       "fx": {
         "beam": 43,
         "blink": 1,

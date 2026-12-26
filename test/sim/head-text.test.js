@@ -176,6 +176,13 @@ test('频次: a critical hit on a hit-count unit shows its calculated value, tho
   h.b.on('enemySpawn', (/** @type {any} */ { enemy }) => { h.b.addBuff(enemy, { key: 'test:fragile', persist: true, mods: { dmgTakenMul: 1.6 } }); });
   h.run(8);
   assert.ok(h.eventsOf('num').length > 0 && h.eventsOf('num').every((x) => x[2] > 1 && x[3] === 1), 'her hits on it are red');
+  // 刺胄之弹 is no PropLikeEnemy: its buff cancels the hit before the UI event
+  const s = field([{ uid: 1, chessId: EXUSIAI, row: 10, col: 4 }], [{ key: 'enemy_9016_acstmr', time: 0, pos: [3, 10], count: 1 }]);
+  s.step();
+  const shell = s.b.enemies[0];
+  assert.ok(shell.s.flags.hitCount, 'hit-counted');
+  s.b.dealDamage(s.unit(1), shell, { amount: 1000, type: 'true', tags: FORCED });
+  assert.deepEqual(s.eventsOf('num'), []);
   assert.deepEqual(run({}, 1.6, { hitCount: true }, { shieldHits: 1 }), { lost: 0, num: [], dmg: [] }, 'blocked whole: no number');
 });
 
