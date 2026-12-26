@@ -62,7 +62,7 @@ describe('in-match restart vote', () => {
     await a.waitFor('room.state', (s) => s.inMatch && s.matchNo === 2, W);
     await briefing(a);
     await briefing(b);
-    assert.notEqual(room.match, first, 'a new match');
+    assert.ok(room.match !== first, 'a new match');
     assert.notEqual(room.match.seed, first.seed, 'with a new seed');
     assert.equal(first.disposed, true);
     assert.equal(room.replay, null);
@@ -103,7 +103,7 @@ describe('in-match restart vote', () => {
     await restart(ps.slice(0, 4));
     const back = await host.waitFor('room.state', (s) => !s.inMatch && s.matchNo === 2, W); // (the inbox still holds the pre-start states)
     assert.equal(back.seats.filter(Boolean).length, 4);
-    assert.equal(room.match, null);
+    assert.ok(room.match === null, 'no match');
     assert.equal(room.replay, null);
     assert.equal(stats.length, 0);
   });
@@ -134,7 +134,7 @@ describe('in-match restart vote', () => {
     assert.deepEqual(back.ruleset, st.ruleset);
     assert.deepEqual(back.seats.filter(Boolean).map((s) => s.playerId), [a.id, b.id]);
     assert.ok(back.seats.filter(Boolean).every((s) => !s.ready), 'ready is cleared');
-    assert.equal(room.match, null);
+    assert.ok(room.match === null, 'no match');
     assert.equal(room.lastSummary, null);
     assert.equal(room.replay, null);
     assert.equal(a.log.filter((m) => m.t === 'm.result').length, 0);

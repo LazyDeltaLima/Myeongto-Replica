@@ -61,7 +61,7 @@ describe('briefing reroll vote', () => {
     const next = await a.waitFor('room.state', (s) => s.inMatch && s.matchNo === 2, W);
     assert.equal(next.inMatch, true);
     await briefing(a);
-    assert.notEqual(room.match, first, 'a new match');
+    assert.ok(room.match !== first, 'a new match');
     assert.notEqual(room.match.seed, first.seed, 'with a new seed');
     assert.equal(first.disposed, true);
     assert.equal(room.replay, null);

@@ -169,7 +169,7 @@ export function unitTuple(u, t) {
       sp = spMax * (sk.timeLeft / sk.duration);
     }
   }
-  if (u.lpAmmo) { sp = u.lpAmmo.left; spMax = u.lpAmmo.max; } // local patch: 圣堂剑士 bullets (content/local-patch.js)
+  if (u.lpAmmo) { sp = u.lpAmmo.left; spMax = u.lpAmmo.max; } // 圣堂剑士's bullets (content/enemies.js kitForeverEnhance)
   // a summon's life bar (机动盾牌: content/tokens.js startCountdown) takes the SP bar, as the official HUD's SpShowBuff does
   // (Character.get_hudPluginMask: a shown buff before the skill) — the seconds left of its whole life
   const cd = u.alive ? u.countdown : null;

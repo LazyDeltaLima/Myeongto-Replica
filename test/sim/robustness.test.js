@@ -752,7 +752,7 @@ test('determinism: identical event streams regardless of battle order / interlea
 test('determinism: shared defs are frozen — a kit that mutates its blackboard / range cannot leak into later battles', () => {
   const chessId = 'chess_char_1_02_a';
   const def = ds.getChess(chessId);
-  if (!def) return;
+  assert.ok(def, 'in the data');
   assert.ok(Object.isFrozen(def) && Object.isFrozen(def.stats) && Object.isFrozen(def.rangeGrid));
   if (def.skill) assert.ok(Object.isFrozen(def.skill.bb));
   const evil = (bb, chess, d) => { bb.atk = 99; d.rangeGrid.push([0, 9]); d.stats.atk *= 10; return null; };
@@ -772,7 +772,7 @@ test('determinism: shared defs are frozen — a kit that mutates its blackboard 
 const BOSS_FIELD_MS_PER_TICK = process.env.CI ? 1.0 : 0.5;
 test(`performance: heavy 2-player boss field (18 ops, ~130 enemies alive) averages < ${BOSS_FIELD_MS_PER_TICK} ms/tick (best of 3)`, async () => {
   const P = realPools();
-  if (!ds.getStage('act2autochess_m01') || !ds.getWave('act1autochess_h07_01')) return;
+  assert.ok(ds.getStage('act2autochess_m01') && ds.getWave('act1autochess_h07_01'), 'in the data');
   const keys = ['enemy_1422_lrsldr', 'enemy_1427_lrnazg', 'enemy_1005_yokai', 'enemy_1042_frostd', 'enemy_1425_lrcmra', 'enemy_1040_bombd'].filter((k) => ds.getEnemy(k));
   const extra = (routes) => Array.from({ length: 120 }, (_, i) => ({ time: (i % 20) * 0.25, enemyKey: keys[i % keys.length], routeIndex: i % routes.length, mods: { hpMul: 20 } }));
   const mk = (seed) => realBattle(P, seed, { stageId: 'act2autochess_m01', waveId: 'act1autochess_h07_01', extra, units: 9 }).b;

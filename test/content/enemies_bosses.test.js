@@ -2366,14 +2366,6 @@ test(`${nm('enemy_10045_parrot')}: 近地悬浮; sprints when first hit (final �
   approx(e.s.moveSpeed, v);
 });
 
-test(`${nm('enemy_10087_hlchgr')}: spends ammo every ${tb('enemy_10087_hlchgr', 'SkillTrigger.interval')} s for permanent speed and ATK`, () => {
-  const h = arena();
-  h.step();
-  const e = put(h, 'enemy_10087_hlchgr', [10, 7]);
-  h.run(2 * tb('enemy_10087_hlchgr', 'SkillTrigger.interval') + 0.1);
-  approx(e.s.atk, E.enemy_10087_hlchgr.stats.atk * (1 + 2 * skb('enemy_10087_hlchgr', 'ForeverEnhance').bb.atk_add));
-});
-
 test(`${nm('enemy_10097_crshd')}: neural damage to its blocker every second`, () => {
   const h = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }] });
   h.step();

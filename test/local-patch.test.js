@@ -952,13 +952,10 @@ describe('“帝国的甲胄” barrage and charged triple (docs/rules/sim.md �
   });
 });
 
-// ---- 胄 drone link vs 限伤 (server/sim/content/local-patch.js) -------------------------------------------------------
+// ---- 圣堂剑士 ammo (server/sim/content/enemies.js kitForeverEnhance) ------------------------------------------------
 
-
-// ---- 圣堂剑士 ammo (server/sim/content/local-patch.js) --------------------------------------------------------------
-
-describe('圣堂剑士 spends ammo for 赐我力量！ (server/sim/content/local-patch.js)', () => {
-  const KEY = simPatch.HLCHGR;
+describe('圣堂剑士 spends ammo for 赐我力量！ (server/sim/content/enemies.js kitForeverEnhance)', () => {
+  const KEY = 'enemy_10087_hlchgr';
   const WALL = chessRec({ id: 't_wall', profession: 'TANK', stats: { atk: 0, maxHp: 2e7, def: 0, res: 0, blockCnt: 3 }, rangeGrid: [[0, 0]], skill: null });
   const arena = (extra) => makeBattle({
     content: 'generic', extraContent: extra, seed: 7, autoFinish: false, timeLimit: 600,
@@ -968,21 +965,10 @@ describe('圣堂剑士 spends ammo for 赐我力量！ (server/sim/content/local
   const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} ≈ ${b}`);
   const ATK = 400;
 
-  test('upstream: the 6 s timer enhances even while stunned and shows no ammo (drop the patch when this fails)', async () => {
-    const { unitTuple } = await import('../server/sim/snapshot.js');
-    const h = arena([enemiesMod]);
-    h.step();
-    const e = put(h);
-    h.b.applyStatus(e, 'stun', { duration: 99 });
-    h.run(6.1);
-    near(e.s.atk, ATK * 1.2);
-    assert.equal(unitTuple(e, h.b.time)[6], 0, 'no SP / ammo bar');
-  });
-
   test('5 ammo shown as its SP; every 6 s one cast: ammo −1, ATK +20 %, move speed ×(1 + 20 % × casts), Skill clip; stops at 0 ammo', async () => {
     const { unitTuple } = await import('../server/sim/snapshot.js');
     const { ANIM } = await import('../shared/constants.js');
-    const h = arena([enemiesMod, simPatch]);
+    const h = arena([enemiesMod]);
     h.step();
     const e = put(h);
     const t0 = h.b.time;
@@ -991,7 +977,7 @@ describe('圣堂剑士 spends ammo for 赐我力量！ (server/sim/content/local
     h.run(5.9);
     near(e.s.atk, ATK);
     h.runUntil(() => e.s.atk > ATK, 1);
-    // (cast at 6 s; the ATK comes at its Skill clip's attack event, 0.333 s in — content/local-patch.js foreverEnhance)
+    // (cast at 6 s; the ATK comes at its Skill clip's attack event, 0.333 s in — content/enemies.js kitForeverEnhance)
     assert.ok(Math.abs(h.b.time - t0 - 6.333) < 0.06, `first cast at 6 s, its ATK 0.333 s later (${h.b.time - t0})`);
     tu = unitTuple(e, h.b.time);
     assert.equal(tu[5], 4, 'one bullet spent');
@@ -1007,7 +993,7 @@ describe('圣堂剑士 spends ammo for 赐我力量！ (server/sim/content/local
 
   test('a trigger while stunned fails: no bullet spent, tried again 6 s later', async () => {
     const { unitTuple } = await import('../server/sim/snapshot.js');
-    const h = arena([enemiesMod, simPatch]);
+    const h = arena([enemiesMod]);
     h.step();
     const e = put(h);
     h.run(5);

@@ -60,13 +60,11 @@ test('盟约·辅助干员: S1 ASPD +70 & 2 targets, attacks carry 18 % ATK neur
   assert.equal(u.s.aspd, 100 + bb.attack_speed);
   const t0 = h.b.time;
   h.run(4);
-  const hitters = h.hooksOf('attack');
   assert.ok(u.skill.active);
   const neural = h.dmg.filter((d) => d.src === u.id && d.element === 'neural' && d.t > t0);
   const tgts = new Set(neural.map((d) => d.tgt));
   assert.equal(tgts.size, 2, 'both targets hit during the skill');
   assert.ok(near(neural[0].amount, u.s.atk * u.def.talents[0].bb.ep_damage_ratio, 1e-3), 'neural = 18 % ATK');
-  assert.ok(hitters.length >= 0);
   checkInvariants(h.b);
 });
 

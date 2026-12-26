@@ -18,6 +18,7 @@ import { doctorNo } from '../shared/doctorNo.js';
 import { doctorNo as clientDoctorNo } from '../public/js/ui/components.js';
 
 const W = 4000;
+const AUTO_START_MS = 2000;
 // a 名片干员 of 맹약 (act2autochess) that is an operator of that season, so a seat's skins keep it, and another operator
 const OPS = operatorCharIds(getData());
 const CARD = getData().cards?.operators?.find((o) => o.seasons.includes('act2autochess') && OPS.has(o.charId))?.charId;
@@ -82,7 +83,7 @@ describe('공개방 (server/lobby.js, server/matchmaking.js)', () => {
   const cap = quietLog();
   before(async () => {
     srv = await startServer({ port: 0, host: '127.0.0.1', log: cap.log, MatchClass: StubMatch, lobbyGraceMs: 60_000,
-      queueConfirmMs: 1200, queueGraceMs: 10_000, publicSkipMs: 900, kickBlockMs: 1500, autoStartMs: 400, joinRateMax: 3, joinRateWindowMs: 60_000 });
+      queueConfirmMs: 1200, queueGraceMs: 10_000, publicSkipMs: 900, kickBlockMs: 1500, autoStartMs: AUTO_START_MS, joinRateMax: 3, joinRateWindowMs: 60_000 });
     pool = clientPool(() => `ws://127.0.0.1:${srv.port}/ws`);
   });
   afterEach(async () => {
@@ -465,8 +466,8 @@ describe('공개방 (server/lobby.js, server/matchmaking.js)', () => {
     assert.ok(counting.autoStartAt > Date.now() - 50);
     await ok(guest, { t: 'room.ready', ready: false });
     await host.waitFor('room.state', (s) => s.autoStartAt == null && !s.inMatch, W);
-    await wait(500);
-    assert.equal(srv.lobby.getRoom(code).match, null, 'the count stopped');
+    await wait(AUTO_START_MS + 100);
+    assert.ok(srv.lobby.getRoom(code).match === null, 'the count stopped');
     await ok(guest, { t: 'room.ready', ready: true });
     const st = await host.waitFor('room.state', (s) => s.inMatch, W);
     assert.equal(st.autoStartAt, undefined);

@@ -1372,13 +1372,15 @@ describe('websocket lobby', () => {
     await createRoom(c, 'solo', 'NORMAL');
     await expectOk(c, { t: 'room.start' });
     await c.waitFor('m.public');
-    const replies = [];
+    const replies = [], t0 = performance.now();
     for (let i = 0; i < 20; i++) replies.push(c.request({ t: 'g.watch', fieldId: 'f0' }));
     const got = await Promise.all(replies);
+    const refilled = Math.ceil((performance.now() - t0) / 1000 * NET_DEFAULTS.heavyPerSec);   // (a loaded machine: the bucket refills meanwhile)
     const oks = got.filter((r) => r.t === 'ok').length;
     const rated = got.filter((r) => r.t === 'error' && r.code === ERR.RATE).length;
     assert.equal(oks + rated, 20);
-    assert.ok(oks >= 6 && oks <= 8, `burst of ~6 accepted, got ${oks}`);
+    const burst = NET_DEFAULTS.heavyBurst;
+    assert.ok(oks >= burst && oks <= burst + refilled, `the burst of ${burst} accepted (+ ${refilled} refilled at most), got ${oks}`);
     await expectOk(c, { t: 'g.emote', id: 'autochess_battle_happy' }); // other intents are unaffected
     await delay(600);
     await expectOk(c, { t: 'g.watch', fieldId: 'f0' });
@@ -1964,7 +1966,7 @@ describe('match result replay', () => {
       await a.terminate();
       await delay(30);
       m.finish({ victory: true, reason: 'victory' });
-      assert.equal(room.match, null, 'room back in LOBBY');
+      assert.ok(room.match === null, 'room back in LOBBY');
       // the reconnect window drops the reserved seat: no active human is left, the room goes and its replay with it
       real.lobby.removeMember(room, a.id);
       assert.equal(room.disposed, true, 'no active human was left, so the room is gone');
@@ -2093,19 +2095,19 @@ describe('per-network limits', () => {
 
 describe('heartbeat and shutdown', () => {
   test('dead sockets are terminated by the heartbeat; silent sockets hit the hello timeout', async () => {
-    const srv = await startServer({ port: 0, host: '127.0.0.1', quiet: true, heartbeatMs: 80, helloTimeoutMs: 150 });
+    const srv = await startServer({ port: 0, host: '127.0.0.1', quiet: true, heartbeatMs: 500, helloTimeoutMs: 2000 });
     try {
       const url = `ws://127.0.0.1:${srv.port}/ws`;
       const deaf = await TestClient.connect(url, { wsOptions: { autoPong: false } });
       await deaf.hello('Deaf');
       const healthy = await TestClient.connect(url);
       await healthy.hello('Healthy');
-      const info = await Promise.race([deaf.closed, delay(2000).then(() => null)]);
+      const info = await Promise.race([deaf.closed, delay(10_000, null, { ref: false })]);
       assert.ok(info, 'deaf socket closed');
       assert.equal(info.code, 1006, 'terminated without a close frame');
 
       const silent = await TestClient.connect(url);
-      const silentInfo = await Promise.race([silent.closed, delay(2000).then(() => null)]);
+      const silentInfo = await Promise.race([silent.closed, delay(10_000, null, { ref: false })]);
       assert.equal(silentInfo?.code, 4002);
 
       assert.ok(healthy.isOpen, 'healthy socket survives heartbeats');

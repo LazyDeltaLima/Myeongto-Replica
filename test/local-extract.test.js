@@ -411,10 +411,13 @@ describe('extracted board-scene files (when a local client was extracted)', { sk
   const onDisk = (p) => path.join(ROOT, 'public', p);
   const hasFiles = existsSync(path.join(ROOT, 'public/assets/local/mesh'));
 
-  test('map/autochess materials.json: the official material parameters, textures present in the group', { skip: !manifest?.groups?.['map/autochess']?.materials && 'not extracted' }, () => {
+  test('map/autochess materials.json: in the manifest as the group\'s materials', { skip: !manifest?.groups?.['map/autochess']?.materials && 'not extracted' }, () => {
     const g = manifest.groups['map/autochess'];
     assert.equal(g.materials.kind, 'Materials');
-    if (!hasFiles) return;
+  });
+
+  test('map/autochess materials.json: its materials, their textures and shaders', { skip: (!manifest?.groups?.['map/autochess']?.materials && 'not extracted') || (!hasFiles && 'no extracted files') }, () => {
+    const g = manifest.groups['map/autochess'];
     const mats = JSON.parse(readFileSync(onDisk(g.materials.path), 'utf8'));
     assert.deepEqual(Object.keys(mats), ['MT_autochess', 'MT_autochess_Transparent', 'MT_autochess_common', 'MT_autochessi_BG']);
     assert.equal(mats.MT_autochess.textures._MainTex.texture, 'TX_autochessi_D');
@@ -428,14 +431,13 @@ describe('extracted board-scene files (when a local client was extracted)', { sk
     for (const m of Object.values(mats)) for (const t of Object.values(m.textures)) assert.ok(g[t.texture], `${t.texture} extracted`);
   });
 
-  test('mesh/*: OBJ files with their vertex counts and a prefab.json each', { skip: !Object.keys(manifest?.groups || {}).some((k) => k.startsWith('mesh/')) && 'not extracted' }, () => {
+  test('mesh/*: OBJ files with their vertex counts and a prefab.json each', { skip: !Object.keys(manifest?.groups || {}).some((k) => k.startsWith('mesh/')) ? 'not extracted' : !hasFiles && 'no extracted files' }, () => {
     const groups = Object.entries(manifest.groups).filter(([k]) => k.startsWith('mesh/'));
     assert.deepEqual(groups.map(([k]) => k).sort(), ['mesh/map_autochess_bkg', 'mesh/s_background_common', 'mesh/s_common_box_01', 'mesh/s_wind_device']);
     for (const [name, g] of groups) {
       assert.equal(g.prefab?.kind, 'Prefab', name);
       const meshes = Object.values(g).filter((x) => x.kind === 'Mesh');
       assert.ok(meshes.length >= 1, name);
-      if (!hasFiles) continue;
       const prefab = JSON.parse(readFileSync(onDisk(g.prefab.path), 'utf8'));
       assert.equal(prefab.length, g.prefab.count);
       for (const node of prefab) {

@@ -25,6 +25,11 @@ function connected() {
   return { net, ws, seen, binary, done: () => net.close() };
 }
 const settle = () => new Promise((r) => setTimeout(r, 50));
+/** Wait until `n` frames were handled (the inflate runs on another thread) and the queue behind them is empty. */
+async function arrived(seen, n) {
+  for (const end = performance.now() + 5000; seen.length < n && performance.now() < end;) await new Promise((r) => setTimeout(r, 5));
+  await new Promise((r) => setTimeout(r, 0));   // (the last frame's place in the queue is given up in a later microtask)
+}
 
 test('INFLATES: Node, like a current browser, has DecompressionStream; the server\'s frame inflates to its text', async () => {
   assert.equal(INFLATES, true);
@@ -42,7 +47,7 @@ test('a binary frame is handled as its text, and a text frame after it waits for
   c.ws.onmessage({ data: c.binary({ t: 'lobby.rooms', rooms: [1, 2] }) });
   c.ws.onmessage({ data: JSON.stringify({ t: 'a.after', n: 1 }) });
   assert.deepEqual(c.seen, [], 'nothing handled before the inflate');
-  await settle();
+  await arrived(c.seen, 2);
   c.ws.onmessage({ data: JSON.stringify({ t: 'b.later', n: 2 }) });
   assert.deepEqual(c.seen, ['lobby.rooms:[1,2]', 'a.after:1', 'b.later:2'], 'in the order they came; with nothing waiting a text frame is handled at once');
   assert.ok(c.net.rx.n === 3 && c.net.rx.bytes > 0);
@@ -54,7 +59,7 @@ test('a binary frame that does not inflate is dropped; the frames behind it stil
   const warn = t.mock.method(console, 'warn', () => {});
   c.ws.onmessage({ data: new Uint8Array([1, 2, 3, 4]).buffer });
   c.ws.onmessage({ data: JSON.stringify({ t: 'a.after', n: 1 }) });
-  await settle();
+  await arrived(c.seen, 1);
   assert.deepEqual(c.seen, ['a.after:1']);
   assert.equal(warn.mock.callCount(), 1);
 });

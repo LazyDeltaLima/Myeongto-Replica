@@ -111,7 +111,7 @@ describe('seat reservation', () => {
     assert.ok(seated(st, s.id), 'in the new match');
     assert.equal(seated(st, s.id).seat, 2, 'the freed seat');
     assert.equal(st.spectators.length, 0);
-    assert.notEqual(r.match, first);
+    assert.ok(r.match !== first, 'a new match');
     await briefing(s);
     assert.ok(r.match.players.has(s.id), 'a player of the new match');
     assert.equal(r.match.spectators.has(s.id), false);

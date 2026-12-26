@@ -45,12 +45,15 @@ async function joinRoom(c, code) {
   return c.waitFor('room.state', (s) => s.code === code && !!seatOf(s, c.id));
 }
 
+/** The block after a kick: long enough for the refused join to arrive within it on a loaded machine. */
+const KICK_BLOCK_MS = 2000;
+
 describe('room.kick (lobby)', () => {
   let srv;
   let pool;
   const cap = quietLog();
   before(async () => {
-    srv = await startServer({ port: 0, host: '127.0.0.1', log: cap.log, MatchClass: StubMatch, lobbyGraceMs: 60_000, kickBlockMs: 400 });
+    srv = await startServer({ port: 0, host: '127.0.0.1', log: cap.log, MatchClass: StubMatch, lobbyGraceMs: 60_000, kickBlockMs: KICK_BLOCK_MS });
     pool = clientPool(() => `ws://127.0.0.1:${srv.port}/ws`);
   });
   afterEach(async () => { await pool.closeAll(); });
@@ -85,7 +88,7 @@ describe('room.kick (lobby)', () => {
     // blocked for kickBlockMs (KICKED, no seat summary), then the same player joins again (lowest free seat)
     const refused = await err(guest, { t: 'room.join', code: st.code }, ERR.KICKED);
     assert.equal(refused.room, undefined);
-    await new Promise((r) => setTimeout(r, 450));
+    await new Promise((r) => setTimeout(r, KICK_BLOCK_MS + 50));
     const back = await joinRoom(guest, st.code);
     assert.equal(seatOf(back, guest.id).seat, 1);
     assert.equal(seatOf(back, guest.id).ready, false);

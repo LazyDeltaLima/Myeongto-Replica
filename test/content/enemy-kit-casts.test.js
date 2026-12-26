@@ -34,7 +34,7 @@ const casts = (h, e, ability) => h.eventsOf('fx').filter((x) => x[1] === 'enemyS
 const near = (a, b, eps = 0.07) => assert.ok(Math.abs(a - b) < eps, `${a} ≈ ${b}`);
 
 test('圣堂剑士 赐我力量！: every 6 s a forced ForeverEnhance cast — it stands for its Skill clip (1 s), ATK at the clip\'s attack event, none when cut', () => {
-  if (!E.enemy_10087_hlchgr) return;
+  assert.ok(E.enemy_10087_hlchgr, 'in the data');
   const h = arena(['enemy_10087_hlchgr']);
   const e = h.spawn('enemy_10087_hlchgr', { pos: [10, 8], routeIndex: 0, mods: { speedMul: 0 } });
   const atk0 = e.s.atk, t0 = h.b.time;
@@ -55,7 +55,7 @@ test('圣堂剑士 赐我力量！: every 6 s a forced ForeverEnhance cast — i
 });
 
 test('假想敌：鳍 ShieldGen: unblocked, it casts Skill2 and stands; the shield comes at the clip\'s attack event', () => {
-  if (!E.enemy_9037_aceel) return;
+  assert.ok(E.enemy_9037_aceel, 'in the data');
   const h = arena(['enemy_9037_aceel']);
   const e = h.spawn('enemy_9037_aceel', { pos: [10, 8], routeIndex: 0, mods: { speedMul: 0 } });
   h.runUntil(() => casts(h, e, 'ShieldGen').length > 0, 1);
@@ -69,7 +69,7 @@ test('假想敌：鳍 ShieldGen: unblocked, it casts Skill2 and stands; the shie
 });
 
 test('阿利斯泰尔 【莫非王土】: a piece on the field — store cast at its attack slot (Skill_2), the vest taken at the attack event', () => {
-  if (!E.enemy_9032_aclionk || !E.enemy_10029_vtshld) return;
+  assert.ok(E.enemy_9032_aclionk && E.enemy_10029_vtshld, 'in the data');
   const h = arena(['enemy_9032_aclionk', 'enemy_10029_vtshld'], { row: 1, col: 1 });
   const e = h.spawn('enemy_9032_aclionk', { pos: [10, 8], routeIndex: 0, mods: { speedMul: 0 } });
   const q = h.spawn('enemy_10029_vtshld', { pos: [8, 8], route: { motion: 'FLY', start: [8, 8], end: [8, 8], steps: [{ t: 'wait', s: 99999 }] } });
@@ -82,7 +82,7 @@ test('阿利斯泰尔 【莫非王土】: a piece on the field — store cast at
 
 for (const [key, skill] of [['enemy_9013_acstmk_2', '3'], ['enemy_9014_acstma', '2'], ['enemy_9015_acstmb', '2']]) {
   test(`${key} skill ${skill}: its entrance cast (Revive, 4.433 s) at its first attack slot; no attack meanwhile`, () => {
-    if (!E[key]) return;
+    assert.ok(E[key], 'in the data');
     const h = arena([key], { row: 10, col: 7 });
     const e = h.spawn(key, { pos: [10, 8], routeIndex: 0, mods: { speedMul: 0 } });
     const t0 = h.b.time;

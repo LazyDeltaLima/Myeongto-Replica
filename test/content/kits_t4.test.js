@@ -432,9 +432,9 @@ test('凯瑟琳: 2 placed support devices shield allies (20 % of her HP), 6 %/s 
   h.runUntil(() => u.skill.active, 2);   // (after its begin clip: skills.js _beginCast)
   approx(u.s.maxHp, u.base.maxHp * (1 + bb.max_hp), 1e-9);
   const a0 = noisy(h, 'attack').filter((c) => c.attacker === u).length;
-  h.b.dealDamage(null, ally, { amount: 1e5, type: 'phys' }); // breaks the shield (and more)
+  h.b.dealDamage(null, ally, { amount: ally.findBuff('cathy:shield').shield + 10, type: 'true' }); // breaks the shield (and a little more)
   h.run(0.05);
-  if (!ally.alive) return;
+  assert.ok(ally.alive, 'the ally survives the hit');
   h.run(1.05);
   const s1 = ally.findBuff('cathy:shield')?.shield ?? 0;
   approx(s1, u.s.maxHp * bb.overwrite_ratio, 0.01, 'S2: +6 % even right after a hit');
@@ -975,11 +975,9 @@ test('泥岩 S2: after 5 hits the next attack heals 4 % and deals 190 % phys to 
   const first = noisy(h, 'damaged').find((c) => c.source === hitter && c.target === u);
   assert.equal(first.amount, 0, 'first hit absorbed by the layer');
   assert.ok(noisy(h, 'heal').some((c) => c.source === u && c.target === u), 'broken layer heals');
-  const second = noisy(h, 'damaged').filter((c) => c.source === hitter && c.target === u && c.amount > 0);
   h.runUntil(() => noisy(h, 'damaged').filter((c) => c.source === hitter && c.target === u && c.amount > 0).length >= 1, 5);
   const hit = noisy(h, 'damaged').find((c) => c.source === hitter && c.target === u && c.amount > 0);
   approx(hit.amount, Math.max(300 - u.s.def, 15) * (1 - t1.damage_resistance), 1e-6, 'sarkaz −30 %');
-  assert.ok(second.length >= 0);
   assert.ok(h.runUntil(() => u.skill.activations >= 1 && !u.skill._spell, 30));
   h.run(u.s.interval + 0.1);
   const slam = dmgBy(h, u, (c) => c.dmg.isSkill);

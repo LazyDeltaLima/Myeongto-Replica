@@ -118,7 +118,7 @@
 
 import { TICK, BUFF_PRIO } from '../constants.js';
 import { blockHit } from '../damage.js';
-import { afterCast, stOf, abOf, attach, safe, dispatch, canCast, elem, alliesInTiles, castLength, castView, castStrikeAt, castClip, strikeOver, NO_TARGET, BLEED_TAG } from './enemies/helpers.js';
+import { afterCast, stOf, abOf, attach, safe, dispatch, canCast, elem, alliesInTiles, castLength, castView, castStrikeAt, castClip, strikeOver, NO_TARGET, BLEED_TAG, T } from './enemies/helpers.js';
 import { INVISIBLE_KITS } from './enemies/invisible.js';
 import { TIMES_KITS } from './enemies/times.js';
 import { ELEMENT_KITS } from './enemies/element.js';
@@ -750,6 +750,48 @@ function onSkillCut(b, c) {
   if (k.a.onCut) safe(b, e, () => k.a.onCut(b, e, k.a));
 }
 
+/**
+ * 圣堂剑士 (enemy_10087_hlchgr, 悬赏·特异II) — 赐我力量！ spends ammo (docs/rules/sim.md 「성당 검사」, 공식 클라에서 확인: prefab
+ * Skills/ForeverEnhance, buff templates hlchgr_t / hlchgr_s). The bullets are its SP (spData maxSp / initSp, increment 0; prefab
+ * `_showSpAsBulletMode`), sent as its SP bar (`e.lpAmmo`, snapshot.js unitTuple). Every SkillTrigger.interval s
+ * (hlchgr_t[skill_trigger], while hlchgr_t[stack_mark] < max_stack_cnt) a forced cast of ForeverEnhance (TriggerEnemySkill
+ * `_checkSkillReady` — a bullet left, not while it casts —, `_interruptCurAbility`, `_clearPalsyingBuffBeforeTrigger`;
+ * triggerEnemySkill — stunned / frozen / asleep: no cast, no bullet, no count): it stands for the Skill clip (`_timeMode` 1,
+ * 1 s; BuffDuringCastingFixed holds 缴械 meanwhile) and spends its bullet as the cast starts; at the clip's attack event (its
+ * BuffToOwner `_runActionOnEvent` ON_SPELL_ON) hlchgr_s[enhance] adds one stack — atk_add to the stored atk (MULTIPLIER),
+ * move_speed_add to the stored move_speed (start 1, FINAL_SCALER) —, a cast cut before it (a stun) none.
+ * Kept here, not in enemies/special.js: that file cannot import triggerEnemySkill from this one.
+ * @type {EnemyKit}
+ */
+const kitForeverEnhance = (ab) => {
+  const sk = ab.sk.ForeverEnhance;
+  if (!sk) return [];
+  const maxCasts = T(ab, 'SkillTrigger.max_stack_cnt') ?? Infinity;
+  const cost = Math.max(0, sk.sp ?? 1);
+  const atk0 = T(ab, 'AttributeStorage.atk') ?? 0, move0 = T(ab, 'AttributeStorage.move_speed') ?? 1;
+  const ammo = { left: 0, max: 0 };
+  let n = 0;   // the stacks so far
+  return [{
+    name: sk.name,
+    iv: T(ab, 'SkillTrigger.interval') ?? 6,
+    spawn(b, e) {
+      const sp = e.def?.raw?.sp || {};
+      ammo.max = Math.max(1, Math.floor(Number(sp.maxSp) || 0));
+      ammo.left = Math.min(ammo.max, Math.max(0, Math.floor(Number(sp.initSp ?? ammo.max) || 0)));
+      e.lpAmmo = ammo;
+    },
+    tick(b, e, a) {
+      if (n >= maxCasts || !(ammo.left >= cost)) return;
+      triggerEnemySkill(b, e, a, { clearPalsy: true });
+    },
+    fire() { ammo.left -= cost; },
+    atStrike(b, e) {
+      n++;
+      b.addBuff(e, { key: 'ab:enhance', persist: true, mods: { atkPct: atk0 + n * (sk.bb.atk_add ?? 0), moveMul: move0 + n * (sk.bb.move_speed_add ?? 0) } });
+    },
+  }];
+};
+
 // ---------------------------------------------------------------------------------------------------------------
 // KITS: enemyKey → (ab, e, battle) => ability list. One line per key (name · what), in the family files
 // (enemies/*.js); spread here in the original order — the same keys in the same order as before the split.
@@ -766,6 +808,7 @@ export const KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (Object.fr
   ...SPECIAL_KITS,
   ...BOUNTY_KITS,
   ...LEADER_KITS,
+  enemy_10087_hlchgr: kitForeverEnhance,                             // 圣堂剑士 · spends ammo (every 6 s, 5 bullets) for permanent speed/ATK
 }));
 
 /** Keys deliberately left to their data stats (reason). */

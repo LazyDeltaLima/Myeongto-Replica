@@ -1835,7 +1835,7 @@ test('soak: random tier-5 lineups (normal + elite) on real stages/waves — norm
   const waves = ds.waveIds().filter((id) => { const w = ds.getWave(id); return w && (w.kind === 'normal' || (!w.kind && /_0\d$|_h0[1-6]$/.test(id))); });
   const boss = ds.waveIds().filter((id) => ['boss', 'hidden'].includes(ds.getWave(id)?.kind));
   const escaped = ds.waveIds().filter((id) => ds.getWave(id)?.kind === 'escaped');
-  if (!stages.length || !waves.length) return;
+  assert.ok(stages.length && waves.length, 'stages and waves in the data');
   const rng = createRng(Number(process.env.SIM_T5_SEED) || 2026);
   const place = (stage, n, where) => {
     const dt = stage.raw.deployTiles?.[where] ?? (where === 'normal' ? { melee: stage.raw.normalDeployTiles?.melee_or_any, rangedOnly: stage.raw.normalDeployTiles?.rangedOnly } : null);

@@ -173,10 +173,10 @@ describe('board geometry (layout.js)', () => {
     assert.ok(!buildBoard(stages.act1autochess_m02).devices.some((d) => d.kind === 'crate'));
   });
 
-  test('malformed stages never throw and still build an island', () => {
+  test('malformed stages never throw; one with rows still builds an island, one without builds none', () => {
     for (const st of [null, {}, { rows: ['xyz'] }, { rows: Array(19).fill('r'.repeat(21)), devices: [{ role: 'crate', pos: [3, 3] }, { role: 'crate', pos: 'x' }] }]) {
       const b = buildBoard(st, { area: AREAS.all });
-      assert.ok(b.buckets.board.index.length >= 0);
+      assert.equal(b.buckets.board.index.length > 0, !!st?.rows, JSON.stringify(st)?.slice(0, 40));
     }
   });
 

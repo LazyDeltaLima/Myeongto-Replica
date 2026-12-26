@@ -229,7 +229,6 @@ test('error isolation: a battle that throws is force-ended as a timeout; a const
   h.toPrep(1);
   h.drive(() => m.phase === PHASE.SETTLE);
   assert.ok(m.errorCount >= 2, 'both failures reported');
-  assert.equal(h.ps('p_1').lp, h.ps('p_1').lp, 'still alive');
   assert.ok(h.ps('p_0').alive && h.ps('p_1').alive);
   h.drive(() => m.phase === PHASE.PREP && m.round === 2);
   assert.equal(m.round, 2, 'the match continues');

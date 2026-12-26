@@ -92,8 +92,7 @@ test('GPL-3.0-or-later: LICENSE, package metadata and notices', () => {
   assert.match(aklz4, /Copyright \(c\) 2022, Harry Huang/);
 });
 
-test('a development build says so everywhere a player or a host looks, and never packages as a release', () => {
-  if (!DEV_BUILD) return;
+test('a development build says so everywhere a player or a host looks, and never packages as a release', { skip: !DEV_BUILD && 'a release version' }, () => {
   const readme = read('README.md');
   assert.match(readme.split('\n').slice(0, 8).join('\n'), /开发版（dev 分支）：不稳定，请勿用于公开服务器/, 'the README warns right under the title');
   assert.match(read('public/js/screens/title.js'), /DEV_BUILD \? html`<span class="title-dev"/, 'the title screen footer carries the dev tag');
