@@ -47,4 +47,3 @@
 .uframe__btn.ufa__hit { position: absolute; z-index: 1; transform: none; padding: 0; margin: 0; background: transparent; border: 0;
   filter: none; animation: none; display: block; }
 .uframe__btn.ufa__hit:focus-visible { outline: 2px solid #ffe2b0; outline-offset: 2px; }
-.ufa__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

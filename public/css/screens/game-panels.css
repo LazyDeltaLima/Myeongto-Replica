@@ -689,7 +689,7 @@ button.bpop__harmony:hover { border-style: solid; color: #fff; }
   position: absolute; left: 50%; top: 100%; transform: translate(-50%, .08rem); white-space: nowrap; pointer-events: none;
   padding: .04rem .16rem; background: rgba(8, 11, 10, .9); border: 1px solid rgba(255, 156, 51, .6); color: #ffc27a; font-size: .15rem; letter-spacing: .08em;
 }
-.fwheel__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.fwheel__sr, .ufa__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* ---- the temp overflow row's notice (ui/underframe.js TempRowNotice, user playtest #3 item 3): a dashed red frame
    around 临时整备区 and a label at its end. Over the field, under every HUD panel (.gm__hud z 3), never takes the
@@ -1098,7 +1098,7 @@ button.bpop__harmony:hover { border-style: solid; color: #fff; }
 /* the row's light: soft_light (149 × 65, rank_3 149 × 53) in its colour, alpha 0 → 1 at 26 % → 1 at 38 % → 0, the n glows of
    a rank evenly through one life; the triangles start beside the centre and drift 10–30 a second outwards as they shrink */
 .bdmg__light { position: absolute; left: calc(var(--bu) * 122.89); top: calc(var(--bu) * 51.7); width: 0; height: 0; pointer-events: none; }
-.bdmg__light i { position: absolute; display: block; }
+.bdmg__light :where(i) { position: absolute; display: block; }
 .bdmg__glow { --gh: 65; left: calc(var(--bu) * -74.5); top: calc(var(--bu) * var(--gh) / -2); width: calc(var(--bu) * 149); height: calc(var(--bu) * var(--gh)); background: var(--lc); opacity: .3;
   -webkit-mask: var(--bd-glow, radial-gradient(closest-side, #000, transparent)) center / 100% 100%; mask: var(--bd-glow, radial-gradient(closest-side, #000, transparent)) center / 100% 100%;
   animation: bdmg-glow var(--ll) linear calc(var(--ll) * var(--i) / var(--n) * -1) infinite; }
@@ -1107,8 +1107,8 @@ button.bpop__harmony:hover { border-style: solid; color: #fff; }
 .is-r2 .bdmg__light { --lc: rgba(205, 65, 50, .65); --ll: 2s; }
 .is-r3 .bdmg__light { --lc: rgb(205, 65, 50); --ll: 3s; }
 .is-r3 .bdmg__glow { --gh: 53; }
-.bdmg__tri, .bdmg__dec { display: none !important; }
-.has-art .bdmg__tri { display: block !important; --x: -20; --y: 4; --s: 18; --d: -1; left: calc(var(--bu) * (var(--x) - var(--s) / 2)); top: calc(var(--bu) * (var(--y) - var(--s) / 2)); width: calc(var(--bu) * var(--s)); height: calc(var(--bu) * var(--s));
+.bdmg__tri, .bdmg__dec { display: none; }
+.has-art .bdmg__tri { display: block; --x: -20; --y: 4; --s: 18; --d: -1; left: calc(var(--bu) * (var(--x) - var(--s) / 2)); top: calc(var(--bu) * (var(--y) - var(--s) / 2)); width: calc(var(--bu) * var(--s)); height: calc(var(--bu) * var(--s));
   background: #d55c2c; opacity: 0; mix-blend-mode: plus-lighter; rotate: calc(90deg * var(--d)); -webkit-mask: var(--bd-tri) center / 100% 100%; mask: var(--bd-tri) center / 100% 100%;
   animation: bdmg-tri .8s linear calc(.8s * var(--i) / var(--n) * -1) infinite; }
 .has-art .bdmg__tri.is-right { --d: 1; --x: 17; --y: -4; }
@@ -1120,7 +1120,7 @@ button.bpop__harmony:hover { border-style: solid; color: #fff; }
   0% { opacity: 0; translate: 0 0; scale: 1; } 15%, 37% { opacity: var(--ta, 1); } 64% { scale: .858; }
   100% { opacity: 0; translate: calc(var(--bu) * 16 * var(--d)) 0; scale: .549; }
 }
-.has-art .bdmg__dec { display: block !important; left: calc(var(--bu) * -20); top: calc(var(--bu) * -17.92); width: calc(var(--bu) * 40); height: calc(var(--bu) * 36); background: var(--bd-dec) center / 100% 100%; }
+.has-art .bdmg__dec { display: block; left: calc(var(--bu) * -20); top: calc(var(--bu) * -17.92); width: calc(var(--bu) * 40); height: calc(var(--bu) * 36); background: var(--bd-dec) center / 100% 100%; }
 /* group_char_avatar: the plate, the picture, the frame over it (an elite's in gold with the gradient at its foot), the tier */
 .bdmg__op { position: absolute; left: calc(var(--bu) * 165.69); top: calc(var(--bu) * 3.49); width: calc(var(--bu) * 62.88); height: calc(var(--bu) * 63.64); }
 .bdmg__op .uthumb { --ut: calc(var(--bu) * 63.26); }

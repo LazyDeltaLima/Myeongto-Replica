@@ -512,54 +512,7 @@
 .gm__corner.is-over-choice .gm__more { display: grid; }
 .gm__corner.is-over-choice .gm__tools:not(.is-open) { display: none; }
 
-.ewheel { position: relative; }
-.ewheel__btn {
-  display: flex; align-items: center; gap: .08rem; height: .56rem; padding: 0 .2rem 0 .14rem;
-  background: rgba(8, 11, 10, .85); border: 1px solid var(--line-2); color: var(--text-md); font-size: .18rem; font-weight: 700; letter-spacing: .1em;
-  transition: color var(--t-fast), border-color var(--t-fast);
-}
-.ewheel__btn .icon { width: .3rem; height: .3rem; color: var(--mint-500); }
-.ewheel__btn:hover, .ewheel__btn.is-on { color: var(--mint-400); border-color: var(--mint-700); }
-.ewheel__btn:disabled { opacity: .5; cursor: not-allowed; }
-.ewheel__panel {
-  position: absolute; left: 0; bottom: calc(100% + .12rem); width: 4.1rem; padding: .14rem .16rem .16rem;
-  background: linear-gradient(180deg, rgba(20, 26, 24, .97), rgba(10, 14, 12, .97)); border: 1px solid var(--line-2);
-  box-shadow: 0 .1rem .3rem rgba(0, 0, 0, .6);
-  animation: pop-in var(--t-med) var(--ease-out);
-}
-.ewheel__grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: .08rem; margin-top: .12rem; }
-.ewheel__item {
-  position: relative; display: flex; flex-direction: column; align-items: center; gap: .02rem; padding: .06rem .02rem .05rem;
-  background: rgba(255, 255, 255, .025); border: 1px solid var(--line); font-size: .12rem; color: var(--text-lo);
-  transition: background var(--t-fast), border-color var(--t-fast), transform var(--t-fast), color var(--t-fast);
-}
-.ewheel__item:hover:not(:disabled) { background: var(--mint-a10); border-color: var(--mint-700); color: var(--mint-400); transform: translateY(-.02rem); }
-.ewheel__item:disabled { opacity: .45; cursor: default; }
-.ewheel__art { width: .6rem; height: .6rem; display: grid; place-items: center; }
-.ewheel__art:empty { display: none; }
-.ewheel__art .eart { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 0 .06rem rgba(23, 249, 183, .25)); }
-.ewheel__txt { white-space: nowrap; }
-.ewheel__panel.is-text .ewheel__grid { grid-template-columns: repeat(3, 1fr); }
-.ewheel__panel.is-text .ewheel__item { padding: .12rem .04rem; font-size: .15rem; color: var(--text-md); }
 @keyframes pop-in { from { opacity: 0; transform: translateY(.08rem) scale(.97); } }
-
-/* speech bubble next to a team row: official emote art (+ phrase), or the phrase alone */
-.ebubble {
-  display: flex; align-items: center; gap: .06rem; padding: .05rem .14rem .05rem .2rem; white-space: nowrap;
-  background: rgba(22, 28, 26, .96); color: var(--text-hi); font-size: .15rem; font-weight: 700;
-  border: 1px solid rgba(78, 216, 175, .45);
-  clip-path: polygon(.1rem 0, 100% 0, 100% 100%, .1rem 100%, .1rem 62%, 0 50%, .1rem 38%);
-  animation: bubble-in 150ms var(--ease-out), bubble-out 300ms var(--ease-in-out) 2.7s forwards;
-  filter: drop-shadow(0 .04rem .1rem rgba(0, 0, 0, .55));
-  z-index: 2;
-}
-.ebubble--art { padding: .02rem .14rem .02rem .16rem; }
-.ebubble .eart { width: .62rem; height: .62rem; object-fit: contain; }
-.ebubble__txt { color: var(--mint-400); }
-.ebubble--text { background: rgba(236, 244, 241, .96); border: 0; }
-.ebubble--text .ebubble__txt { color: #0b1310; }
-@keyframes bubble-in { from { opacity: 0; transform: translateY(-50%) scale(.6); } }
-@keyframes bubble-out { to { opacity: 0; } }
 
 /* ---- ticker -------------------------------------------------------------------------------------------- */
 /* a slim strip hugging the bottom of the top bar; the bond strip starts right below it (.gm__bonds top) */

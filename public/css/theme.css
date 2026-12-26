@@ -32,7 +32,6 @@
   --bg-2: #1e2421;
   --bg-3: #252c29;
   --bg-4: #2d3632;
-  --bg-glass: rgba(16, 20, 18, .82);
   --line: #2f3a35;
   --line-2: #3e4b45;
   --line-3: #58675f;
@@ -55,9 +54,7 @@
   --amber-a20: rgba(246, 163, 41, .2);
   --orange: #e85a1a;
   --orange-hi: #ff7a33;
-  --orange-a20: rgba(232, 90, 26, .22);
   --red: #e73118;
-  --red-abyss: #ff0024;
   --ascension: #ff1fce; /* the 临界 rule mode (feat, maintainer decisions 2026-12-21, 2026-12-24): tags, its rule boxes, its step names */
   --ascension-a: rgba(255, 31, 206, .3);
   /* the grades of the 临界 enemy cards and relics, weakest first (maintainer decision 2026-12-24): never as a word */
@@ -67,7 +64,6 @@
   --red-premium: #ff5454;
   --red-a20: rgba(231, 49, 24, .22);
   --ice: #9fd4ff;
-  --ice-a20: rgba(159, 212, 255, .2);
   --ice-900: #14283a;
 
   /* text */
@@ -77,12 +73,6 @@
   --text-dim: #5d6863;
   --text-on-mint: #06110d;
 
-  /* difficulty (shared/constants.js DIFFICULTY_COLORS) */
-  --diff-funny: #f6a329;
-  --diff-normal: #e85a1a;
-  --diff-hard: #e73118;
-  --diff-abyss: #ff0024;
-
   /* chess tier accents (I–VI), sampled from the official tier chips (img_chess_level_1..6) */
   --tier-1: #a8a8a8;
   --tier-2: #f2f2f2;
@@ -90,14 +80,6 @@
   --tier-4: #34b8d8;
   --tier-5: #f8bf00;
   --tier-6: #f88000;
-
-  /* shop level tag colours (shopLevelDisplayDataDict) */
-  --lv-1: #434343;
-  --lv-2: #626654;
-  --lv-3: #445760;
-  --lv-4: #615b74;
-  --lv-5: #6c5e41;
-  --lv-6: #5d341e;
 
   /* type */
   /* the Han / Hangul faces follow <html lang> (ui/lang.js htmlLang; the :lang() rules below): Simplified Chinese by default */
@@ -234,22 +216,6 @@ h1, h2, h3, h4, p { margin: 0; }
   transition: opacity var(--t-med) var(--ease-out);
 }
 
-/* ---- texture overlays -------------------------------------------------------------------------- */
-.fx-scan { position: relative; }
-.fx-scan::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, .028) 0 1px, transparent 1px 3px);
-  mix-blend-mode: screen;
-  z-index: 0;
-}
-
-.fx-noise {
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .8  0 0 0 0 .9  0 0 0 0 .85  0 0 0 .55 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)' opacity='.5'/></svg>");
-}
-
 /* ---- global app backdrop (behind every screen) ------------------------------------------------- */
 .app-root {
   position: fixed;
@@ -303,12 +269,6 @@ h1, h2, h3, h4, p { margin: 0; }
 }
 /* Opacity only: a transform here would become the containing block of fixed overlays. */
 @keyframes screen-in { from { opacity: 0; } }
-
-.screen__scroll {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: auto;
-}
 
 /* crosshair "+" marks used as decoration */
 .cross {

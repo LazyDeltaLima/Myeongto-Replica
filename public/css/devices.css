@@ -64,8 +64,8 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
    not vertically; --tap-top 0% + --tap-ty 0% = downwards only, 100% + -100% = upwards only (--tap-left / --tap-tx the
    same sideways). The groups are listed after this rule; test/ui/devices.e2e.test.js 「touch areas never take a neighbour's press」 sweeps every screen. */
 :where(.sp-coarse) :where(.tapx, .gtop__iconbtn, .enemybtn, .readybtn, .gm__gear, .fsbtn, .ewheel__btn, .ewheel__nav,
-  .toolbtn, .funds__collapse, .team__btn, .bslot .bond, .bpop__member, .vswitch__arrow, .edrawer__close, .dpanel__close, .bpop__close,
-  .modal__close, .tabs__tab, .btn, .dchoose__btn, .pill-btn, .title-guide, .stephead__guide, .set-toggle, .set-seg button,
+  .toolbtn, .funds__collapse, .team__btn, .bslot .bond, .bpop__member, .vswitch__arrow, .edrawer__close, .bpop__close,
+  .tabs__tab, .btn, .dchoose__btn, .title-guide, .stephead__guide, .set-toggle, .set-seg button,
   .dpick__opt, .guide__close, .bdmg__toggle, .dd__btn, .crx-seg button, .crx-step button, .crx-tri button, .crx-sw, .crx-pickbtn,
   .crx-fxcard, .rwtag__later, .lo-mod, .dart__tab, .hub-plate, .hub-ach, .tips__tab, .tips__nav, .tips__more, .proto-back, .ally-guide,
   .ally-key__spec, .ally-card__bar, .sw-back, .sw-info, .sw-tab, .sw-look, button.sw-eth--sm, .sw-scope, .sw-ranks button, .lo-tab, .lo-info, .lo-tbtn, .lo-confirm, .lo-seg button, .lo-toggle, .lo-card__pick, .lo-q, .own-card, .diy-opt__det,
@@ -78,8 +78,8 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
 }
 .sp-coarse :is(.readybtn, .toolbtn, .lo-bbar__tier)::after,
 .sp-coarse :is(.tapx, .gtop__iconbtn, .enemybtn, .gm__gear, .fsbtn, .ewheel__btn, .ewheel__nav,
-  .funds__collapse, .team__btn, .bslot .bond, .bpop__member, .vswitch__arrow, .edrawer__close, .dpanel__close, .bpop__close,
-  .modal__close, .tabs__tab, .btn, .dchoose__btn, .pill-btn, .title-guide, .stephead__guide, .set-toggle, .set-seg button,
+  .funds__collapse, .team__btn, .bslot .bond, .bpop__member, .vswitch__arrow, .edrawer__close, .bpop__close,
+  .tabs__tab, .btn, .dchoose__btn, .title-guide, .stephead__guide, .set-toggle, .set-seg button,
   .dpick__opt, .guide__close, .bdmg__toggle, .dd__btn, .crx-seg button, .crx-step button, .crx-tri button, .crx-sw, .crx-pickbtn,
   .crx-fxcard, .rwtag__later, .lo-mod, .dart__tab, .hub-plate, .hub-ach, .tips__tab, .tips__nav, .tips__more, .proto-back, .ally-guide,
   .ally-key__spec, .ally-card__bar, .sw-back, .sw-info, .sw-tab, .sw-look, button.sw-eth--sm, .sw-scope,
@@ -454,15 +454,8 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
 @media (max-height: 460px) {
   .dhead__art { height: 1.66rem; }
   .dhead__en { display: none; }
-  .lobby-body { padding-top: .2rem; padding-bottom: .2rem; gap: .36rem; }
-  .mode-cards { margin-bottom: .2rem; }
   .mode-card { min-height: 0; gap: .12rem; padding: .22rem .26rem .2rem; }
-  .mode-card__icon { width: .66rem; height: .66rem; }
-  .mode-card__name { font-size: .34rem; }
-  .mode-cards { gap: .14rem; }
   .mode-card { padding: .2rem .18rem .18rem; }
-  .mode-card__points, .diff-card__effects, .create-box__hint { display: none; }
-  .diff-list { gap: .1rem; }
   .diff-card { padding-top: .12rem; padding-bottom: .12rem; }
   .create-box { margin-top: .18rem; }
   .create-box .btn--xl { height: .8rem; }

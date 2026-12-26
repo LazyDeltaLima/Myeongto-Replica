@@ -11,7 +11,8 @@
 .parb.is-leaving { animation: parb-out .26s var(--ease-in-out) both; }
 @keyframes parb-in { from { opacity: 0; transform: scale(1.06); } to { opacity: 1; transform: none; } }
 @keyframes parb-out { from { opacity: 1; } to { opacity: 0; transform: scale(.98); } }
-.parb i, .parb span, .parb div { position: absolute; display: block; }
+/* (:where(): a part's own class below wins by order, no !important) */
+.parb :where(i, span, div) { position: absolute; display: block; }
 .parb .parb__c { overflow: visible; }
 /* 9-sliced plates are drawn by a ::before over the whole box (a border on the box itself would shrink the box its children
    are placed in). The dark plate: round_bg (border 79 / 82 / 75 / 79 — its soft edge), the contour lines round_bg_line #31543b */
@@ -45,17 +46,17 @@
   border-image: var(--pa-box) 8 6 6 4 fill / calc(var(--pu) * 8) calc(var(--pu) * 6) calc(var(--pu) * 6) calc(var(--pu) * 4); }
 .parb__bracket { background: rgba(150, 150, 150, .6); -webkit-mask: var(--pa-bracket) center / 100% 100% no-repeat; mask: var(--pa-bracket) center / 100% 100% no-repeat; }
 .parb__box.is-gold .parb__bracket { background: rgba(255, 177, 53, .6); }
-.parb__title { display: flex !important; align-items: center; justify-content: center; white-space: nowrap; font-family: var(--font-cjk); font-weight: 500;
+.parb__title { display: flex; align-items: center; justify-content: center; white-space: nowrap; font-family: var(--font-cjk); font-weight: 500;
   font-size: calc(var(--pu) * 22); color: #acacac; line-height: 1; }
 .parb__box.is-gold .parb__title { color: #ffbc09; }
 /* text_round 40 / text_num 26: Novecentowide-Medium → Lexend Exa 500 (docs/rules/ui.md 「HUD 숫자 글꼴」). The client's
    MiddleCenter line holds Novecento's digits .09 em under the line's middle, the web line holds Lexend's .02 em under
    it: both counts go .07 em down to sit where the prefab puts them (the 获得 icons stay on the group's middle) */
-.parb__round { display: flex !important; align-items: center; justify-content: center; font-family: 'Lexend Exa', 'Novecento Wide', var(--font-num);
+.parb__round { display: flex; align-items: center; justify-content: center; font-family: 'Lexend Exa', 'Novecento Wide', var(--font-num);
   font-weight: 500; font-size: calc(var(--pu) * 40); color: #dfdfdf; line-height: 1; letter-spacing: -.06em; transform: translateY(.07em); }
 /* 获得: round_sources_icon (32 × 25) and round_plus (14.7 × 14) left of the count (#ffba00, 26) */
-.parb__src { display: flex !important; align-items: center; justify-content: center; }
-.parb__num { position: relative !important; top: .07em; font-family: 'Lexend Exa', 'Novecento Wide', var(--font-num); font-weight: 500;
+.parb__src { display: flex; align-items: center; justify-content: center; }
+.parb__num { position: relative; top: .07em; font-family: 'Lexend Exa', 'Novecento Wide', var(--font-num); font-weight: 500;
   font-size: calc(var(--pu) * 26); color: #ffba00; line-height: 1; letter-spacing: -.06em; text-shadow: 0 0 calc(var(--pu) * 6) rgba(255, 186, 0, .35); }
 .parb__gold { left: calc(var(--pu) * (-37.7 - 16)); top: calc(50% - .07em); width: calc(var(--pu) * 32); height: calc(var(--pu) * 25); margin-top: calc(var(--pu) * (-12.5 + 1.5));
   background: var(--pa-gold) center / 100% 100% no-repeat; }
@@ -68,11 +69,11 @@
 @keyframes parb-dot { 0% { opacity: 0; transform: translateY(calc(var(--pu) * 6)); } 30% { opacity: .9; } 100% { opacity: 0; transform: translateY(calc(var(--pu) * -10)); } }
 /* the boss trailer line (round_countdown, 2026-10-10): round_countdown_bg 322 × 64 (9-sliced; dark pill without the local
    art), 剩余 N 回合 20 #a6a6a6 with the number #ff682d, opening out from the middle (round_start_dialog_in 0.1–0.47 s) */
-.parb__remain { display: flex !important; align-items: center; justify-content: center; background: var(--pa-remain, none) center / 100% 100% no-repeat;
+.parb__remain { display: flex; align-items: center; justify-content: center; background: var(--pa-remain, none) center / 100% 100% no-repeat;
   animation: parb-remain .4s var(--ease-out) .1s both; }
 .parb__remain:not([style*="--pa-remain"]) { background: radial-gradient(closest-side, rgba(20, 20, 20, .85), transparent); }
 @keyframes parb-remain { from { opacity: 0; transform: translateY(calc(var(--pu) * 80)) scaleX(.7); } to { opacity: 1; transform: none; } }
-.parb__remain-text { position: static !important; white-space: nowrap; font-size: calc(var(--pu) * 20); color: #a6a6a6; font-weight: 500; }
+.parb__remain-text { position: static; white-space: nowrap; font-size: calc(var(--pu) * 20); color: #a6a6a6; font-weight: 500; }
 .parb__remain-text b { color: #ff682d; font-weight: 700; margin: 0 .2em; }
 @media (prefers-reduced-motion: reduce) { .parb, .parb *, .pcturn, .pcturn * { animation: none !important; } }
 
@@ -206,7 +207,7 @@
 /* "轮到你了" (panel_player_select): bg_circle, three rings, the four plus marks (#18e6b8), the glow glow_behind, the cube
    square_1 and its spark square_2, 轮到你了 (49, #00ffc4) over the bottom bar, the glow glow_front on top */
 .pcturn { position: absolute; inset: 0; z-index: 30; pointer-events: none; animation: pcturn 1.333s linear both; }
-.pcturn i, .pcturn b, .pcturn div { position: absolute; display: block; }
+.pcturn :where(i, b, div) { position: absolute; display: block; }
 /* every part follows the clip panel_your_turn_show (t / 1.333 s = keyframe %, each key's Hermite tangents as the
    cubic-bézier of its span; a value before its first key holds that key). The base styles are the last keys, which is
    what reduced motion shows. The root has no scale key: its alpha holds 1 to 1.167 s and fades to 0 at the end */
@@ -309,7 +310,7 @@
   10% { translate: 0 calc(var(--pu) * -6.48); animation-timing-function: cubic-bezier(.333, .445, .667, .762); }
   12.5% { translate: 0 calc(var(--pu) * -.5984); animation-timing-function: cubic-bezier(.333, .558, .667, 1); }
   15% { translate: 0 calc(var(--pu) * 1.9057); animation-timing-function: cubic-bezier(.333, 0, .667, 1); } 20%, 100% { translate: 0 0; } }
-.pcturn__text { display: flex !important; align-items: center; justify-content: center; white-space: nowrap; font-size: calc(var(--pu) * 49); font-weight: 900;
+.pcturn__text { display: flex; align-items: center; justify-content: center; white-space: nowrap; font-size: calc(var(--pu) * 49); font-weight: 900;
   color: #00ffc4; text-shadow: 0 0 calc(var(--pu) * 10) rgba(0, 255, 196, .4); line-height: 1; animation: pcturn-text 1.333s linear both; }
 @keyframes pcturn-text { 0%, 12.5% { color: rgb(171 255 236); animation-timing-function: cubic-bezier(.333, 0, .667, 1); } 37.5%, 100% { color: #00ffc4; } }
 .pcturn__bar { background: var(--pc-bottom) center / 100% 100% no-repeat; }
@@ -346,10 +347,10 @@
 @keyframes prb-spark { from { opacity: 0; } to { opacity: 1; } }
 .prb__body { background: #1aad88; -webkit-mask: var(--pr-body) center / 100% 100% no-repeat; mask: var(--pr-body) center / 100% 100% no-repeat; }
 .prb__hand { background: #1aad88; }
-.prb__title { display: flex !important; align-items: center; justify-content: center; white-space: nowrap; font-size: calc(var(--pu) * 40); font-weight: 900;
+.prb__title { display: flex; align-items: center; justify-content: center; white-space: nowrap; font-size: calc(var(--pu) * 40); font-weight: 900;
   color: #d0d0d0; line-height: 1; letter-spacing: .04em; }
-.prb__desc { display: flex !important; align-items: center; gap: calc(var(--pu) * 6); white-space: nowrap; font-size: calc(var(--pu) * 22); font-weight: 900; color: #2ce3b8; line-height: 1; }
+.prb__desc { display: flex; align-items: center; gap: calc(var(--pu) * 6); white-space: nowrap; font-size: calc(var(--pu) * 22); font-weight: 900; color: #2ce3b8; line-height: 1; }
 .prb.is-miss .prb__desc { font-size: calc(var(--pu) * 19); font-weight: 500; color: #f24549; }
-.prb__desc > * { position: static !important; }
-.prb__blood { display: inline-block !important; width: calc(var(--pu) * 13); height: calc(var(--pu) * 21); background: var(--pr-blood) center / 100% 100% no-repeat; margin-left: calc(var(--pu) * 4); }
+.prb__desc > * { position: static; }
+.prb__blood { display: inline-block; width: calc(var(--pu) * 13); height: calc(var(--pu) * 21); background: var(--pr-blood) center / 100% 100% no-repeat; margin-left: calc(var(--pu) * 4); }
 .prb__lost { font-family: 'Novecento Wide', var(--font-display); font-size: calc(var(--pu) * 26); font-weight: 400; color: #ff3b3b; }

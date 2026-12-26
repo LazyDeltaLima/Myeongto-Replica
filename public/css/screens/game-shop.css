@@ -125,7 +125,6 @@
   background: linear-gradient(90deg, var(--mint-400), transparent 30%, transparent 70%, var(--mint-400));
 }
 .shopbar__cards { display: flex; gap: .08rem; }
-.shopbar__item { display: flex; gap: .08rem; padding-left: .08rem; border-left: 1px dashed var(--line-2); }
 .shopbar.is-frozen .shopbar__row { border-color: rgba(159, 212, 255, .5); border-top-color: var(--ice); }
 .shopbar.is-locked .scard:not(.scard--sold) { filter: saturate(.55) brightness(.8); }
 

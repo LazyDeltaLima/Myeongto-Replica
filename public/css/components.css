@@ -1063,17 +1063,13 @@ img.dd__i { opacity: .85; }
 .conn-banner__sub { color: var(--text-lo); font-family: var(--font-num); letter-spacing: -.06em; font-size: .15rem; }
 
 /* ---- misc shared bits ------------------------------------------------------------------------------ */
-.kv { display: flex; align-items: baseline; gap: .08rem; }
-.kv__k { color: var(--text-lo); font-size: .14rem; }
-.kv__v { font-family: var(--font-num); letter-spacing: -.06em; font-weight: 700; }
-.divider { height: 1px; background: linear-gradient(90deg, transparent, var(--line-2) 15%, var(--line-2) 85%, transparent); }
 .status-dot { width: .09rem; height: .09rem; border-radius: 50%; background: var(--text-dim); flex: none; display: inline-block; }
 .status-dot.is-on { background: var(--mint-400); box-shadow: 0 0 6px var(--mint-glow); }
 .status-dot.is-warn { background: var(--amber); box-shadow: 0 0 6px var(--amber); animation: blink 1s steps(2) infinite; }
 .status-dot.is-bad { background: var(--red-premium); box-shadow: 0 0 6px var(--red-premium); }
 @keyframes blink { 50% { opacity: .35; } }
 
-/* ---- shared screen chrome: top bar, section labels, player chip, crash screen ------------------------ */
+/* ---- shared screen chrome: top bar, tab strip, note line, crash screen ------------------------------- */
 .topbar {
   position: relative;
   z-index: 3;
@@ -1097,28 +1093,47 @@ img.dd__i { opacity: .85; }
   background: linear-gradient(90deg, var(--mint-700), transparent 26%, transparent 74%, var(--mint-700));
 }
 .topbar__left { justify-self: start; display: flex; align-items: center; gap: .18rem; min-width: 0; }
-.topbar__center { display: flex; flex-direction: column; align-items: center; gap: .03rem; text-align: center; }
 /* the NEW mark of a 卫戍协议 season other than the default (ui/season.js: the title's tabs, the lobby's season menu) */
 .season-new { display: inline-block; margin-left: .06rem; padding: 0 .05rem; font: 800 max(.11rem, 9px)/1.5 var(--font-num);
   color: #111; background: var(--gold); letter-spacing: .02em; vertical-align: middle; }
-.topbar__title { display: flex; align-items: center; gap: .18rem; font-size: .3rem; font-weight: 700; letter-spacing: .1em; line-height: 1.2; }
 .topbar__sep { width: 1px; height: .28rem; background: var(--line-2); }
-.topbar__right { justify-self: end; display: flex; align-items: center; gap: .16rem; min-width: 0; }
+.topbar__right, .lo-top__right, .st-top__right { justify-self: end; display: flex; align-items: center; gap: .16rem; min-width: 0; }
 
-.section-label { display: flex; align-items: baseline; gap: .12rem; margin: 0 0 .14rem; font-size: .2rem; font-weight: 700; letter-spacing: .08em; }
-.section-label__idx { font-size: .15rem; color: var(--mint-500); padding: 0 .06rem; border: 1px solid var(--mint-800); line-height: 1.35; letter-spacing: .06em; }
-
-.me-chip { display: flex; align-items: center; gap: .12rem; padding: .06rem .14rem .06rem .06rem; border: 1px solid var(--line); background: rgba(0, 0, 0, .35);
-  text-align: left; transition: border-color var(--t-fast) var(--ease-out), background-color var(--t-fast) var(--ease-out), transform var(--t-fast) var(--ease-out); }
-/* the lobby's chip is the 统计数据 entry (screens/lobby.js): the chart mark at its end says it opens something */
-.me-chip:hover { border-color: var(--mint-700); background: rgba(20, 30, 26, .6); }
-@media (hover: none) { .me-chip:hover { border-color: var(--line); background: rgba(0, 0, 0, .35); } }
-.me-chip:active { transform: translateY(1px); }
-.me-chip__go { display: flex; align-items: center; align-self: stretch; padding-left: .12rem; margin-left: .02rem; border-left: 1px solid var(--line); color: var(--text-md); transition: color var(--t-fast) var(--ease-out); }
-.me-chip__go .icon { width: .22rem; height: .22rem; }
-.me-chip:hover .me-chip__go, .me-chip:focus-visible .me-chip__go { color: var(--mint-400); }
-.me-chip__text { display: flex; flex-direction: column; line-height: 1.3; min-width: 0; }
-.me-chip__name { font-weight: 700; font-size: .18rem; max-width: 2.4rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the flat bar of 干员调配 (screens/loadout.css) and 统计数据 (screens/stats.css), its tabs and the note line under it.
+   The tabs stay centred while both sides fit in equal halves beside them; a wider side keeps its own width and shifts
+   the tabs instead (0.2.0: three tabs and the co-op countdown ran the right column into the tabs on phones and in
+   English), and only when nothing else is left does the tab strip scroll (.lo-tabs, .st-tabs). */
+.lo-top, .st-top {
+  flex: none; display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); align-items: center; gap: .2rem;
+  height: max(1rem, 48px); padding: 0 .36rem;
+  background: var(--bar-bg);
+  border-bottom: 1px solid var(--line);
+}
+.lo-top__left, .st-top__left { justify-self: start; display: flex; align-items: center; gap: .14rem; }
+.lo-top__center, .st-top__center { display: flex; flex-direction: column; align-items: center; gap: .02rem; min-width: 0; }
+.lo-tabs, .st-tabs { display: flex; align-items: stretch; gap: .04rem; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.lo-tab, .st-tab {
+  display: inline-flex; align-items: center; padding: .02rem .16rem; font: inherit; font-size: max(.24rem, 13px); font-weight: 900;
+  letter-spacing: .12em; line-height: 1.2; color: var(--text-lo); background: transparent; border: 0; border-bottom: 2px solid transparent; cursor: pointer;
+  touch-action: manipulation; white-space: nowrap;
+}
+.lo-tab:hover, .st-tab:hover { color: var(--text-hi); }
+.lo-tab.is-on, .st-tab.is-on { color: var(--text-hi); border-bottom-color: var(--mint-500); }
+.lo-note, .st-note {
+  flex: none; display: flex; align-items: center; gap: .08rem; margin: 0; padding: .07rem .36rem;
+  font-size: max(.15rem, 10px); color: var(--text-lo);
+  background: rgba(255, 255, 255, .03);
+  border-bottom: 1px solid rgba(47, 58, 53, .6);
+}
+.lo-note .icon, .st-note .icon { width: max(.16rem, 11px); height: max(.16rem, 11px); color: var(--text-lo); flex: none; }
+.lo-note.is-locked, .st-note.is-warn { color: var(--amber); background: rgba(246, 163, 41, .1); }
+.lo-note.is-locked .icon, .st-note.is-warn .icon { color: var(--amber); }
+/* phones in landscape (up to 932 px wide): 返回 and the reset buttons show their icon only, the text staying their name */
+@media (max-width: 1000px) {
+  .lo-top .btn__icon + .btn__label, .st-top .btn__icon + .btn__label {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+}
 
 .crash { align-items: center; justify-content: center; }
 .crash__box {

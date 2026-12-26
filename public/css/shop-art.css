@@ -30,8 +30,7 @@
 .shopbar.has-shop-art .shopbar__row { pointer-events: none; }
 .shopbar.has-shop-art .shopbar__row > * { pointer-events: auto; }
 .shopbar.has-shop-art .shopbar__row::before { display: none; }
-.shopbar.has-shop-art .shopbar__cards, .shopbar.has-shop-art .shopbar__item, .shopbar.has-shop-art .shopbar__rwcards { gap: calc(var(--u) * 6); }
-.shopbar.has-shop-art .shopbar__item { padding-left: 0; border-left: 0; }
+.shopbar.has-shop-art .shopbar__cards, .shopbar.has-shop-art .shopbar__rwcards { gap: calc(var(--u) * 6); }
 .shopbar.has-shop-art.is-frozen .shopbar__row { border: 0; }
 
 /* ---- 剩余可放置角色 + 冻结 / 刷新 (panel_ctrl_btn) ---- */

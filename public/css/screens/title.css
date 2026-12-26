@@ -41,7 +41,8 @@
 .title-bg.has-season .cross {
   display: none;
 }
-.title-bg__season {
+/* a later season's own picture, behind the title and behind the hub (ui/seasonArt.js) */
+.title-bg__season, .hub-bg__season {
   position: absolute;
   inset: 0;
   width: 100%;

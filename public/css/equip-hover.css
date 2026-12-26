@@ -9,7 +9,8 @@
    .4 s, scale →.942, y 120→94; equipped — the slot pops 1→1.333 (.017 s)→.95 (.133 s)→1 (.183 s) with a teal fill
    flash and the glow. */
 .eqh { --eh: calc(var(--ui-u, .015rem) * .72 * .8); position: fixed; width: 0; height: 0; z-index: var(--z-banner); pointer-events: none; }
-.eqh i, .eqh span { position: absolute; display: block; }
+/* (:where(): a part's own class below wins by order, no !important) */
+.eqh :where(i, span) { position: absolute; display: block; }
 .eqh { --eqh-n: 2; }
 /* --eqh-n: the operator's equipment slots; past two the pill grows by one 108-unit slot each [추정·화면] */
 .eqh__p { --eqh-w: calc(334 + (var(--eqh-n) - 2) * 108); position: absolute; left: calc(var(--eh) * var(--eqh-w) * -.5); bottom: calc(var(--eh) * 120); width: calc(var(--eh) * var(--eqh-w)); height: calc(var(--eh) * 152);
@@ -57,15 +58,15 @@
 @keyframes eqh-glow { 0% { opacity: 0; } 20% { opacity: 1; } 100% { opacity: 0; } }
 /* Root_Matte_Full (both slots used — the drop replaces): img_EquipSlot_glow α .71 + its loop light α 0 ↔ .5 / 1 s,
    the swap icon (53 × 46) and the label (30, white ↔ 1, .794, .794 / 1 s), centred, spacing 6, padding-left 8 */
-.eqh__matte { inset: 0; display: flex !important; align-items: center; justify-content: center; gap: calc(var(--eh) * 6); padding-left: calc(var(--eh) * 8); }
+.eqh__matte { inset: 0; display: flex; align-items: center; justify-content: center; gap: calc(var(--eh) * 6); padding-left: calc(var(--eh) * 8); }
 .eqh__matte-bg, .eqh__matte-loop { inset: 0; background: var(--eqh-glow) center / 100% 100% no-repeat; }
 .eqh__matte-bg { opacity: .71; }
 .eqh__matte-loop { animation: eqh-matte 1s ease-in-out infinite alternate; }
 @keyframes eqh-matte { from { opacity: 0; } to { opacity: .5; } }
-.eqh__swap { position: relative !important; display: flex !important; align-items: center; gap: calc(var(--eh) * 6); animation: eqh-pink 1s ease-in-out infinite alternate; }
-.eqh__swap-icon { position: relative !important; width: calc(var(--eh) * 53); height: calc(var(--eh) * 46); background: currentColor;
+.eqh__swap { position: relative; display: flex; align-items: center; gap: calc(var(--eh) * 6); animation: eqh-pink 1s ease-in-out infinite alternate; }
+.eqh__swap-icon { position: relative; width: calc(var(--eh) * 53); height: calc(var(--eh) * 46); background: currentColor;
   -webkit-mask: var(--eqh-icon) center / 100% 100% no-repeat; mask: var(--eqh-icon) center / 100% 100% no-repeat; }
 /* the prefab's Text box is 38 high for its 30 font: a line of 1 cut the Korean glyphs 2 px (centred in .eqh__swap, so the
    taller line box moves nothing) */
-.eqh__label { position: relative !important; font-size: calc(var(--eh) * 30); line-height: calc(38 / 30); font-weight: 500; white-space: nowrap; }
+.eqh__label { position: relative; font-size: calc(var(--eh) * 30); line-height: calc(38 / 30); font-weight: 500; white-space: nowrap; }
 @keyframes eqh-pink { from { color: #fff; } to { color: #ffcaca; } }
