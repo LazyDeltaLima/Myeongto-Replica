@@ -19,8 +19,9 @@ import { powi } from './detmath.js';
  * @typedef {{ battle: Battle, unit: Unit, buff: Buff }} BuffEndCtx
  */
 
-/** 抵抗: "麻痹等状态每5秒流失1层" — tick of the resist buff. @param {{ battle: Battle, unit: Unit }} c */
-function resistPalsyDecay({ battle, unit }) {
+/** 抵抗: "麻痹等状态每5秒流失1层" — tick of the resist buff; of several 抵抗 buffs (each source's own) one alone does it. @param {{ battle: Battle, unit: Unit, buff: Buff }} c */
+function resistPalsyDecay({ battle, unit, buff }) {
+  if (/** @type {Buff[]} */ (unit.buffs).find((b) => b.onTick === resistPalsyDecay) !== buff) return;
   const p = /** @type {{ stacks: number } | null} */ (unit.findBuff('palsy'));
   if (!p) return;
   if (--p.stacks <= 0) battle.removeBuff(unit, p);
@@ -263,6 +264,18 @@ export function makeBuff(b) {
     data: b.data ?? {},
     seq: ++buffSeq,
   };
+}
+
+/**
+ * Is `b` the buff of its override group that counts on its wearer: the highest `groupPrio`, the first of equals (as aggregateMods
+ * picks it)? What a grouped buff does besides its mods — a tick, a damage hook — asks this first.
+ * @param {ReadonlyArray<Record<string, any>>} buffs any: as aggregateMods @param {Record<string, any>} b
+ */
+export function leadsGroup(buffs, b) {
+  if (!b.group) return true;
+  let top = null;
+  for (const x of buffs) if (x.group === b.group && !(top && top.groupPrio >= x.groupPrio)) top = x;
+  return top === b;
 }
 
 /**

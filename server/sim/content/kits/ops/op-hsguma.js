@@ -1,8 +1,10 @@
 // server/sim/content/kits/ops/op-hsguma.js — 星熊 (char_136_hsguma) kit, tier 4.
 // Conventions of the tier-4 kits: ../shared/tier4.js; kit contract and rules: ../README.md.
 
-import { AURA, num, tbb, whileDeployed, pulse, toggleBuff, isSel, alt, channel, withDefaults } from '../shared/tier4.js';
+import { num, tbb, whileDeployed, toggleBuff, isSel, alt, channel, withDefaults } from '../shared/tier4.js';
 import { byEnemyAttack, onDamagedOrVoid } from '../shared/tier1.js';
+import { globalAura } from '../shared/tier3.js';
+import { PROF_BITS, professionTakes } from '../../../targeting.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
 
@@ -47,8 +49,9 @@ export default withDefaults({
             if (battle.rng.chance(num(t0.prob, 0.25))) { c.dmg.cancel = true; battle.fx('block', { x: unit.x, y: unit.y, id: unit.id }); }
           }, { owner: unit });
         } },
-        { install(battle, unit) { // 特种作战策略: 重装 allies DEF +6 %
-          whileDeployed(battle, unit, AURA, () => { for (const a of battle.allies(unit.ownerId)) if (a.def?.profession === 'TANK') pulse(battle, a, 'hsguma:def', { defPct: num(t1.def, 0.06) }); });
+        { install(battle, unit) { // 特种作战策略: 重装 allies DEF +6 % (hsguma_t_2[aura]: a whole-field aura, several 星熊 count once)
+          const v = num(t1.def, 0.06);
+          globalAura(battle, unit, { key: 'hsguma:def', mods: { defPct: v }, value: v, takes: (a) => professionTakes(PROF_BITS.TANK, a) });
         } },
       ],
       install(battle, unit) {

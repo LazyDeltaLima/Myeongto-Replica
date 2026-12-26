@@ -1,13 +1,14 @@
 // server/sim/content/kits/ops/op-gnosis.js — 灵知 (char_206_gnosis) kit, tier 4.
 // Conventions of the tier-4 kits: ../shared/tier4.js; kit contract and rules: ../README.md.
 
-import { WEAK } from '../../../buffs.js';
+import { STATUS, WEAK } from '../../../buffs.js';
 import { sortEnemyTargets } from '../../../targeting.js';
 import {
-  AURA, AURA_DUR, num, tbb, hasPower, enemiesOnRange, targetsInRange, whileDeployed, toggleBuff, skillActive, isSel,
+  num, tbb, hasPower, enemiesOnRange, targetsInRange, whileDeployed, toggleBuff, skillActive, isSel,
   alt, instantKind, withDefaults,
 } from '../shared/tier4.js';
 import { chargeStageKey, onHitBy } from '../shared/tier1.js';
+import { globalAura } from '../shared/tier3.js';
 import { effectiveProfile, performAttack } from '../../../ai.js';
 import { linkShot } from '../../../linkcast.js';
 import { stopSteps } from '../../../projectiles.js';
@@ -182,15 +183,21 @@ export default withDefaults({
           // engine `resist` status (applied before a new status lands, so a longer one already running is never
           // shortened; 同名效果不叠加: several 灵知 — or 流明's 抵抗 — never compound)
           const value = Math.min(1, Math.max(0, -num(t1.one_minus_status_resistance, -0.5)));
-          whileDeployed(battle, unit, AURA, () => {
-            if (battle.time - unit.deployedAt < num(t1.interval, 10) - 1e-9 || !(value > 0)) return;
-            // the talent ability goes off once per deployment (official sound ON_ABILITY_START.char_206_gnosis.T.2: kitHit, docs/SIM.md)
-            if (unit.mem.gnosisT2 !== unit.deployedAt) {
-              unit.mem.gnosisT2 = unit.deployedAt;
+          if (!(value > 0)) return;
+          // gnosis_t_2_buff, a whole-field aura cast then (its validator has no `enableAdvancedOptions`: a 孤立 operator too) with the buff
+          // status_resistance[inf]
+          const aura = globalAura(battle, unit, { key: 'gnosis:resist', value, manual: true, takes: (a) => hasPower(a, 'kjerag'), opts: { ignoreAllyTargetFree: true },
+            buff: { ...STATUS.resist.buff, status: 'resist', visible: true, data: { value } } });
+          battle.on('deploy', (c) => {
+            if (c.unit !== unit) return;
+            const seq = unit.deploySeq;
+            battle.after(num(t1.interval, 10), () => {
+              if (!unit.alive || !unit.deployed || unit.deploySeq !== seq) return;
+              // the talent ability goes off once per deployment (official sound ON_ABILITY_START.char_206_gnosis.T.2: kitHit, docs/SIM.md)
               battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, k: 'gnosis:t2' });
-            }
-            for (const a of battle.allies(unit.ownerId)) if (a.kind === 'op' && hasPower(a, 'kjerag')) battle.applyStatus(a, 'resist', { duration: AURA_DUR, value, source: unit });
-          });
+              aura.attach();
+            }, { owner: unit });
+          }, { owner: unit });
         } },
       ],
     };

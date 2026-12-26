@@ -3,10 +3,12 @@
 
 import { bodyDist } from '../../../body.js';
 import {
-  AURA, num, tbb, moduleBb, grid, batFlat, enemyHasTag, targetsInRange, whileDeployed, pulse, alt, instantKind,
+  num, tbb, moduleBb, grid, batFlat, enemyHasTag, targetsInRange, alt, instantKind,
   withDefaults,
 } from '../shared/tier4.js';
 import { dragDamage } from '../shared/tier1.js';
+import { globalAura } from '../shared/tier3.js';
+import { leadsGroup } from '../../../buffs.js';
 import { hasPower } from '../shared/powers.js';
 import { canUseAttack } from '../shared/funnel.js';
 import { hypot } from '../../../detmath.js';
@@ -186,11 +188,13 @@ export default withDefaults({
       },
       talents: [
         { install(battle, unit) { // 阿戈尔的波涛: 深海猎人 regen 2.5 %/s, −25 % phys/arts damage from 海怪
-          whileDeployed(battle, unit, AURA, () => {
-            for (const a of battle.allies(unit.ownerId)) if (isAbyssal(a)) pulse(battle, a, 'glady:tide', { hpRegenRatio: num(t0.hp_recovery_per_sec_by_max_hp_ratio, 0.025) });
-          });
+          // glady_t_1, a whole-field aura (its validator: `ignoreAllyTargetFree`, `targetCategory` 3): both effects are the one buff's,
+          // so several 歌蕾蒂娅 count once
+          const regen = num(t0.hp_recovery_per_sec_by_max_hp_ratio, 0.025);
+          globalAura(battle, unit, { key: 'glady:tide', mods: { hpRegenRatio: regen }, value: regen, takes: isAbyssal, opts: { ignoreAllyTargetFree: true, trapCategory: true } });
           battle.on('hit', (c) => {
-            if (!c.target.findBuff?.('glady:tide') || !enemyHasTag(c.source, 'seamonster') || (c.dmg.type !== 'phys' && c.dmg.type !== 'arts')) return;
+            const tide = c.target.findBuff?.(`glady:tide:${unit.id}`);
+            if (!tide || !leadsGroup(c.target.buffs, tide) || !enemyHasTag(c.source, 'seamonster') || (c.dmg.type !== 'phys' && c.dmg.type !== 'arts')) return;
             c.dmg.mul *= 1 - num(t0.damage_resistance, 0.25);
           }, { owner: unit });
         } },

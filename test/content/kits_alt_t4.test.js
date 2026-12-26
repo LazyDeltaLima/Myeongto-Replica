@@ -899,7 +899,7 @@ test('星熊 S1 战意 (TAKE_DAMAGE: DEF/ATK up, no thorns) and S3 力之锯 (AT
     u.skill.gainSp(1000);
     h.spawn('enemy_hitter', { pos: [10, 4] });
     assert.ok(h.runUntil(() => u.skill.active, 5), `${id}: armed by a hit`);
-    approx(u.s.def, u.base.def * (1 + b1.def + (u.findBuff('hsguma:def') ? D(id, 0).talents[1].bb.def : 0)), 1e-6, 'DEF');
+    approx(u.s.def, u.base.def * (1 + b1.def + D(id, 0).talents[1].bb.def), 1e-6, 'DEF');
     approx(u.s.atk, u.base.atk * (1 + b1.atk), 1e-6, 'ATK');
     h.run(3);
     assert.equal(dmgBy(h, u, tagged('counter')).length, 0, 'thorns belong to S2 only');

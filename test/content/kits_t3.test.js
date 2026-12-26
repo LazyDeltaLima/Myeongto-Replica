@@ -892,7 +892,7 @@ test('3_21 空弦: 箭矢·暴风 3 hits × 2 targets, range +1; 铁弦 shield �
   assert.ok(h.hooksOf('spGain').some((c) => c.unit === u && c.reason === 'talent' && c.amount === t1.sp), '+SP when it breaks');
   const tact = h.hooksOf('spGain').filter((c) => c.unit === met && c.reason === 'talent');
   assert.ok(tact.length >= 1 && tact[0].amount === t0.sp, '兰登战术 on an attack-SP sniper');
-  approx(tact[0].t % t0.interval, 0, 0.05);
+  approx(tact[0].t, t0.interval, 0.05);
   const wide = u.rangeKeys.length;
   fill(u);
   assert.ok(h.runUntil(() => u.skill.active, 5));

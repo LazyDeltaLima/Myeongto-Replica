@@ -1,11 +1,12 @@
 // server/sim/content/kits/ops/op-flamtl.js — 焰尾 (char_420_flamtl) kit, tier 4.
 // Conventions of the tier-4 kits: ../shared/tier4.js; kit contract and rules: ../README.md.
 
-import { canTargetEnemy, sortEnemyTargets } from '../../../targeting.js';
+import { PROF_OPERATORS, canTargetEnemy, professionTakes, sortEnemyTargets } from '../../../targeting.js';
 import {
-  AURA, num, tbb, grid, hasPower, targetsInGrid, whileDeployed, pulse, toggleBuff, skillActive, isSel, alt,
+  num, tbb, grid, hasPower, targetsInGrid, whileDeployed, toggleBuff, skillActive, isSel, alt,
   withDefaults,
 } from '../shared/tier4.js';
+import { globalAura } from '../shared/tier3.js';
 import { laterSpell } from '../../../ai.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 
@@ -147,8 +148,9 @@ export default withDefaults({
             battle.fx('riposte', { x: unit.x, y: unit.y, id: unit.id, signal: 'riposte', strike: 1 });
           }, { owner: unit });
         } },
-        { install(battle, unit) { // 红松骑士团团长: 卡西米尔 operators +22 % physical dodge
-          whileDeployed(battle, unit, AURA, () => { for (const a of battle.allies(unit.ownerId)) if (hasPower(a, 'kazimierz')) pulse(battle, a, 'flamtl:dodge', { dodgePhys: num(t1.prob, 0.22) }); });
+        { install(battle, unit) { // 红松骑士团团长: 卡西米尔 operators +22 % physical dodge (flamtl_t_2: a whole-field aura, several 焰尾 count once)
+          const prob = num(t1.prob, 0.22);
+          globalAura(battle, unit, { key: 'flamtl:dodge', mods: { dodgePhys: prob }, value: prob, takes: (a) => professionTakes(PROF_OPERATORS, a) && hasPower(a, 'kazimierz') });
         } },
       ],
     };

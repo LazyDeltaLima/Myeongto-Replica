@@ -14,7 +14,7 @@ const CHESS = JSON.parse(fs.readFileSync(new URL('../../data/chess.json', import
 const ETHAN = 'chess_char_3_18_b', isAct3 = (id) => id === ETHAN;
 const near = (a, b, m) => assert.ok(Math.abs(a - b) < 1e-6 * Math.max(1, Math.abs(b)), `${m}: ${a} vs ${b} — ${WHY}`);
 const foe = (key, o = {}) => enemyRec({ key, hp: 1e8, speed: 1, def: 1000, res: 50, atk: 0, mass: 0, ...o });
-const ENEMIES = { ground: foe('ground'), fly: foe('fly', { motion: 'FLY' }) };
+const ENEMIES = { ground: foe('ground'), fly: foe('fly', { motion: 'FLY' }), sea: { ...foe('sea'), tags: ['seamonster'] } };
 
 /** `units` ([id, skillIndex, row, col, moduleId?]) on the field, their skills never charging by themselves. */
 function field(units) {
@@ -403,4 +403,106 @@ test('技力光环: an ally that is 孤立 as it comes is asked once and never g
   h.run(0.5);
   assert.equal(h.unit(2).s.spRecovery, h.unit(2).base.spRecovery, FIELD_WHY);
   assert.ok(h.unit(1).s.spRecovery > h.unit(1).base.spRecovery, 'her own (the case ran)');
+});
+
+// ---- the whole-field auras of 焰尾, 星熊, 歌蕾蒂娅, 灵知, 空弦 and 凯瑟琳 (kits/shared/tier3.js globalAura)
+const [FLAMETAIL, HOSHIGUMA, GLADIIA, GNOSIS, ARCHETTO, CATHERINE] = ['chess_char_4_19_a', 'chess_char_4_17_a', 'chess_char_4_12_a', 'chess_char_4_13_a', 'chess_char_3_21_a', 'chess_char_4_11_a'];
+const KJERAG = 'chess_char_1_02_a', ABYSSAL = 'chess_char_2_07_a', METEOR = 'chess_char_3_17_a';
+const GLOBAL_WHY = 'docs/rules/sim.md 「필드 전체의 오라」';
+const talent = (id, i) => CHESS[id].talents[i].bb;
+/** Two players' boards on one field: `left` / `right` [chessId, row, col, skillIndex?], uids in that order. */
+function shared(left, right, o = {}) {
+  const side = (playerId, seat, list, uid0) => ({ playerId, seat, side: seat ? 'R' : 'L', colOffset: 0, bonds: {}, bandId: null, playerEffects: [],
+    units: list.map(([chessId, row, col, skillIndex], i) => ({ uid: uid0 + i, kind: 'chess', chessId, row, col, ...(skillIndex == null ? {} : { skillIndex }) })) });
+  const h = makeBattle({ autoFinish: false, timeLimit: 900, captureNoisy: true, defs: { enemies: ENEMIES }, flags: { dpPerSec: 0, dpMax: 999 }, players: [side('p1', 0, left, 1), side('p2', 1, right, 1 + left.length)], ...o });
+  h.step();
+  return { h, us: [...left, ...right].map((_, i) => h.unit(i + 1)) };
+}
+const ofKey = (u, key) => u.buffs.filter((b) => b.key.startsWith(`${key}:`));
+
+test('the auras of 焰尾, 星熊, 歌蕾蒂娅 and 灵知 reach the operators of the other player of the field, and end as she falls', () => {
+  for (const [id, key, taker, other, wait] of [[FLAMETAIL, 'flamtl:dodge', FLAMETAIL, KJERAG, 0], [HOSHIGUMA, 'hsguma:def', HOSHIGUMA, METEOR, 0],
+    [GLADIIA, 'glady:tide', ABYSSAL, KJERAG, 0], [GNOSIS, 'gnosis:resist', KJERAG, ABYSSAL, talent(GNOSIS, 1).interval]]) {
+    const { h, us: [src, a, b] } = shared([[id, 10, 3]], [[taker, 10, 6], [other, 12, 6]]);
+    assert.notEqual(src.ownerId, a.ownerId);
+    if (wait) { h.run(wait - 0.5); assert.equal(ofKey(a, key).length, 0, `${id}: not before ${wait} s`); h.run(0.5); }
+    assert.ok(a.findBuff(`${key}:${src.id}`), `${id}: an operator of the other player — ${GLOBAL_WHY}`);
+    assert.equal(ofKey(b, key).length, 0, `${id}: not one its validator refuses`);
+    fall(h, src);
+    assert.equal(a.findBuff(`${key}:${src.id}`), null, `${id}: gone at once with her — ${GLOBAL_WHY}`);
+    done(h);
+  }
+});
+
+test('two of the same source count once: the dodge of 焰尾, the DEF of 星熊, the damage cut of 歌蕾蒂娅, the 抵抗 of 灵知', () => {
+  const two = (id, taker) => shared([[id, 10, 3], [taker, 12, 3]], [[id, 10, 6]]);
+  const { us: [hoshi] } = two(HOSHIGUMA, KJERAG);
+  assert.equal(ofKey(hoshi, 'hsguma:def').length, 2);
+  assert.equal(hoshi.skill.id, 'skchr_hsguma_2');
+  near(hoshi.s.def, hoshi.base.def * (1 + talent(HOSHIGUMA, 1).def + CHESS[HOSHIGUMA].skill.bb.def), 'one DEF buff');
+  const { us: [flame] } = two(FLAMETAIL, KJERAG);
+  near(flame.s.dodgePhys, talent(FLAMETAIL, 1).prob, 'one dodge');
+
+  const { h, us: [, ghost] } = two(GLADIIA, ABYSSAL);
+  const e = h.spawn('sea', { pos: [12, 9] });
+  h.b.dealDamage(e, ghost, { amount: 100, type: 'arts' });
+  near(ghost.s.maxHp - ghost.hp, 100 * (1 - ghost.s.res / 100) * (1 - talent(GLADIIA, 0).damage_resistance), 'one damage cut');
+
+  const { h: k, us: [, kj, g2] } = two(GNOSIS, KJERAG);
+  const r = -talent(GNOSIS, 1).one_minus_status_resistance;
+  k.run(talent(GNOSIS, 1).interval);
+  near(k.b.resistOf(kj), r, 'one 抵抗');
+  k.b.applyStatus(kj, 'palsy', { value: 5, duration: 100 });
+  const n0 = kj.findBuff('palsy').stacks;
+  k.run(5);
+  assert.equal(kj.findBuff('palsy').stacks, n0 - 1, 'one 麻痹 layer per period, not one per 灵知');
+  fall(k, g2);
+  near(k.b.resistOf(kj), r, 'the other one goes on');
+});
+
+test('孤立: 歌蕾蒂娅, 灵知 and 空弦 give theirs to such an operator (their validators), 焰尾 and 星熊 do not', () => {
+  for (const [id, key, taker, takes, wait] of [[GLADIIA, 'glady:tide', ABYSSAL, true, 0], [GNOSIS, 'gnosis:resist', KJERAG, true, talent(GNOSIS, 1).interval],
+    [ARCHETTO, 'archet:tactics', METEOR, true, 0], [FLAMETAIL, 'flamtl:dodge', FLAMETAIL, false, 0], [HOSHIGUMA, 'hsguma:def', HOSHIGUMA, false, 0]]) {
+    const { h, us: [src, a] } = shared([[id, 10, 3]], [[taker, 10, 6]], { setup: (bt) => bt.on('deploy', ({ unit: u }) => { if (u.uid === 2) bt.addBuff(u, { key: 'test:iso', flags: { isolated: true } }); }, { priority: 1e6 }) });
+    h.run(wait);
+    assert.ok(a.s.flags.isolated);
+    assert.equal(!!a.findBuff(`${key}:${src.id}`), takes, `${id} — ${GLOBAL_WHY}`);
+  }
+});
+
+test('空弦 兰登战术: each sniper of either player counts its own interval; of two 空弦 one counts, the other goes on as she falls', () => {
+  const { interval, sp } = talent(ARCHETTO, 0);
+  const { h, us: [a1, met, a2] } = shared([[ARCHETTO, 10, 3], [METEOR, 12, 3]], [[ARCHETTO, 10, 6]], { hooks: ['spGain'] });
+  assert.notEqual(met.ownerId, a2.ownerId);
+  assert.equal(ofKey(met, 'archet:tactics').length, 2);
+  const got = () => h.hooksOf('spGain').filter((c) => c.unit === met && c.reason === 'talent').map((c) => c.amount);
+  h.run(interval * 2 + 0.1);
+  assert.deepEqual(got(), [sp, sp], `one of the two — ${GLOBAL_WHY}`);
+  h.b.removeBuff(a1, 'talent:archet_shield');
+  fall(h, a1);
+  assert.deepEqual(ofKey(met, 'archet:tactics').map((b) => b.source.id), [a2.id]);
+  h.run(interval - 0.2);
+  assert.equal(got().length, 2, 'the count of the other one starts as it takes over');
+  h.run(0.3);
+  assert.equal(got().length, 3);
+  done(h);
+});
+
+test('凯瑟琳 S1 岁月锻打: the holders of a device shield, of either player, once whoever gives it, and only while they hold it', () => {
+  const { h, us: [c1, a, c2, b] } = shared([[CATHERINE, 10, 3, 0], [HOSHIGUMA, 12, 3]], [[CATHERINE, 10, 6, 0], [KJERAG, 12, 6]]);
+  const atk = CHESS[CATHERINE].skills.find((s) => s.skillId === 'skchr_cathy_1').bb.s1_atk;
+  const forged = (u) => u.buffs.filter((x) => x.key.startsWith('cathy:forge')).length;
+  near(c1.s.atk, c1.base.atk * (1 + atk), 'her own');
+  assert.equal(forged(a) + forged(b), 0);
+  for (const u of [a, b, c2]) h.b.addBuff(u, { key: 'cathy:shield', shield: 100, source: c1 });
+  h.run(0.25);
+  for (const u of [a, b, c2]) { assert.equal(forged(u), 1, `${u.defId}: one buff — ${GLOBAL_WHY}`); near(u.s.atk, u.base.atk * (1 + atk), 'ATK'); }
+  for (const u of [b, c2]) h.b.removeBuff(u, 'cathy:shield');
+  h.run(0.25);
+  assert.deepEqual([forged(a), forged(b), forged(c2)], [1, 0, 1], 'gone with the shield; her own stays');
+  done(h);
+  const { h: h2, us: [c, other] } = shared([[CATHERINE, 10, 3, 0]], [[KJERAG, 12, 6]]);
+  h2.b.addBuff(other, { key: 'cathy:shield', shield: 100, source: c });
+  h2.run(0.25);
+  assert.ok(other.findBuff(`cathy:forge:${c.id}`), `an operator of the other player — ${GLOBAL_WHY}`);
 });

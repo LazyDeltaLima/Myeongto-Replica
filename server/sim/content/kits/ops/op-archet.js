@@ -1,10 +1,10 @@
 // server/sim/content/kits/ops/op-archet.js — 空弦 (char_332_archet) kit, tier 3.
 // Conventions of the tier-3 kits: ../shared/tier3.js; kit contract and rules: ../README.md.
 
-import { canTargetEnemy } from '../../../targeting.js';
+import { PROF_BITS, canTargetEnemy, professionTakes } from '../../../targeting.js';
 import { hypot } from '../../../detmath.js';
 import {
-  num, defOf, talentBb, moduleTalentBb, altSkills, instantKindOf, groundAspd, alive, fx, enemiesOn, isLeader, giveSp,
+  num, defOf, talentBb, moduleTalentBb, altSkills, instantKindOf, groundAspd, fx, enemiesOn, globalAura, giveSp,
 } from '../shared/tier3.js';
 import { shotPath } from '../shared/tier1.js';
 /** @import { KitFns, KitSpec, KitSkill } from '../shared/tier1.js' */
@@ -152,13 +152,12 @@ export default {
       },
       talents: [
         { install(battle, unit) { // 兰登战术
-          unit.mem.archetTactics = true;
-          battle.every(num(t0.interval, 2.5), () => {
-            if (!alive(unit) || !isLeader(battle, unit, 'archetTactics')) return;
-            for (const a of battle.allies(unit.ownerId)) {
-              if (a.kind === 'op' && a.def?.profession === 'SNIPER' && a.skill?.spType === 'attack') giveSp(a, num(t0.sp, 1), 'talent');
-            }
-          }, { owner: unit });
+          // arhcet_t_1[advanced], a whole-field aura (its validator: `ignoreAllyTargetFree`): each sniper counts its own interval from when it
+          // has the buff. Of several 空弦's one counts, the shortest interval (`archet_priority` = `bound` 1000 − interval); the client's
+          // ModifySp takes the attack-SP skills alone (`_spMask`)
+          const every = num(t0.interval, 2.5), sp = num(t0.sp, 1);
+          globalAura(battle, unit, { key: 'archet:tactics', value: 1000 - every, takes: (a) => professionTakes(PROF_BITS.SNIPER, a), opts: { ignoreAllyTargetFree: true },
+            tick: { every, run: (a) => { if (a.skill?.spType === 'attack') giveSp(a, sp, 'talent'); } } });
         } },
         { install(battle, unit) { // 铁弦
           battle.on('deploy', (ctx) => {

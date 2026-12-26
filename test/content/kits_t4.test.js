@@ -680,7 +680,7 @@ test('歌蕾蒂娅 阿戈尔的波涛: 深海猎人 regen 2.5 %/s and −25 % da
   const h = makeBattle({ defs: { enemies: { enemy_sea: sea } }, units: [{ chessId: id, row: 10, col: 3 }, { chessId: 'chess_char_2_07_a', row: 9, col: 5 }], timeLimit: 30, hooks: ['damaged'], captureNoisy: true });
   h.run(0.3);
   const ghost = h.unit('chess_char_2_07_a');
-  approx(ghost.findBuff('glady:tide').mods.hpRegenRatio, t0.hp_recovery_per_sec_by_max_hp_ratio, 1e-9);
+  approx(ghost.findBuff(`glady:tide:${h.unit(id).id}`).mods.hpRegenRatio, t0.hp_recovery_per_sec_by_max_hp_ratio, 1e-9);
   const e = h.spawn('enemy_sea', { pos: [12, 9] });
   const n0 = noisy(h, 'damaged').length;
   h.b.dealDamage(e, ghost, { amount: 1000, type: 'arts' });
@@ -706,7 +706,7 @@ test('灵知 S2: 130 % ATK arts + 2.5 s cold to all in range; fully charged cast
   const u = h.unit(id), kj = h.unit('chess_char_1_02_a');
   // 殊途同归: after 10 s a 谢拉格 operator halves negative statuses
   h.run(t1.interval + 0.3);
-  assert.ok(kj.findBuff('resist'), 'the engine 抵抗 status');
+  assert.ok(kj.findBuff(`gnosis:resist:${u.id}`), 'the engine 抵抗 status');
   h.b.applyStatus(kj, 'stun', { duration: 4 });
   approx(kj.findBuff('stun').timeLeft, 4 * (1 + t1.one_minus_status_resistance), 1e-9);
   // both charges stored (no enemy for a while) ⇒ the first cast is a charged one
@@ -749,7 +749,7 @@ test('灵知 殊途同归 抵抗: scales the incoming status (never shortens a l
   const h = makeBattle({ units: [{ chessId: id, row: 10, col: 3 }, { chessId: 'chess_char_4_13_b', row: 11, col: 3 }, { chessId: 'chess_char_1_02_a', row: 12, col: 3 }], timeLimit: 300, hooks: [] });
   const kj = h.unit('chess_char_1_02_a');
   h.run(t1.interval + 0.3);
-  assert.ok(kj.findBuff('resist'));
+  assert.equal(kj.buffs.filter((b) => b.status === 'resist').length, 2);
   h.b.applyStatus(kj, 'stun', { duration: 10 });
   approx(kj.findBuff('stun').timeLeft, 10 * mul, 1e-9, 'one 抵抗 for two 灵知');
   // a shorter resisted re-application never cuts the running one (8 s → 4 s < 5 s left)
@@ -763,8 +763,8 @@ test('灵知 殊途同归 抵抗: scales the incoming status (never shortens a l
   k2.hp = k2.s.maxHp * 0.5;
   assert.ok(g.runUntil(() => k2.hp > k2.s.maxHp * 0.5 + 1, 10), '流明 healed the 谢拉格 operator');
   const r = k2.findBuff('resist');
-  assert.ok(r && r.timeLeft > 1, '凡人之愿 抵抗 (outlasts the 灵知 pulse) — one single engine status');
-  assert.equal(k2.buffs.filter((b) => b.status === 'resist').length, 1);
+  assert.ok(r && r.timeLeft > 1, '凡人之愿 抵抗 beside 灵知\'s');
+  assert.equal(k2.buffs.filter((b) => b.status === 'resist').length, 2);
   g.b.applyStatus(k2, 'stun', { duration: 4 });
   approx(k2.findBuff('stun').timeLeft, 4 * mul, 1e-9, 'a single ×0.5');
   checkInvariants(g.b);

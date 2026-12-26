@@ -31,7 +31,7 @@
 
 import { absoluteRangeKeys, canTargetEnemy, professionTakes, sortEnemyTargets } from '../../../targeting.js';
 import { COLS } from '../../../constants.js';
-import { autoPriority } from '../../../buffs.js';
+import { autoPriority, leadsGroup } from '../../../buffs.js';
 import { bodyInRange } from '../../../body.js';
 import { normalizeChess, normalizeSkill } from '../../../simdata.js';
 import { tacticalPoint as sharedTacticalPoint } from '../../tokens.js';
@@ -305,30 +305,57 @@ function randomAura(battle, unit, o) {
  * 孤立 at that moment (Battle.allySelectable, `opts`) is not tried again, one that has the buff keeps it. Allies of every player of the field: the
  * validator never reads the player side. All the buffs go at once when it detaches or the source leaves. Each source's buff is its own,
  * `<key>:<unit id>`; of one override group (`group`, default the key) only the strongest `value` counts, and the next one takes over at once.
- * It attaches as `unit` is deployed; `manual`: only through the returned attach() / detach() (an ability of a skill's mode).
+ * It attaches as `unit` is deployed; `manual`: only through the returned attach() / detach() (an ability of a skill's mode, or one
+ * cast later). `every` (`_forceTick`, `_interval`): it asks every ally again that often, so one that `takes` no longer accepts loses the
+ * buff and one it accepts by now gets it. `unique` (the buff's `overrideType` UNIQUE): an ally that has a buff of the group gets none, and
+ * is not tried again while `takes` accepts it. `tick`: the buff's own trigger, `run(a)` on its wearer every `every` s from when it is on,
+ * counted only while it is the one of its group that counts. `buff`: more fields of the buff.
  * docs/rules/sim.md 「필드 전체의 오라」.
  * @param {Battle} battle @param {Unit} unit
- * @param {{ key: string, mods: Bb, value: number, takes: (a: Unit) => unknown, group?: string, opts?: { ignoreAllyTargetFree?: boolean },
- *   manual?: boolean, tags?: string[] }} o
+ * @param {{ key: string, mods?: Bb, value: number, takes: (a: Unit) => unknown, group?: string, opts?: { ignoreAllyTargetFree?: boolean, trapCategory?: boolean },
+ *   manual?: boolean, tags?: string[], every?: number, unique?: boolean, tick?: { every: number, run: (a: Unit) => unknown }, buff?: Bb }} o
  */
 function globalAura(battle, unit, o) {
   const key = `${o.key}:${unit.id}`, group = o.group ?? o.key, groupPrio = autoPriority(o.value);
   let attached = false;
+  let poll = /** @type {{ cancel(): void } | null} */ (null);
+  /** The allies whose buff a `unique` group refused. @type {Set<Unit>} */
+  const refused = new Set();
+  const takes = (/** @type {Unit} */ a) => battle.allySelectable(a, unit, o.opts) && o.takes(a);
+  const onTick = (/** @type {{ unit: Unit, buff: BuffRec, dt: number }} */ { unit: a, buff, dt }) => {
+    const { every, run } = /** @type {NonNullable<typeof o.tick>} */ (o.tick);
+    if (!leadsGroup(a.buffs, buff)) return;
+    buff._acc += dt;
+    while (buff._acc >= every - 1e-9) { buff._acc -= every; run(a); }
+  };
   const deal = (/** @type {Unit} */ a) => {
-    if (a.side !== 'ally' || !alive(a) || a.kind === 'device' || a.findBuff(key) || !battle.allySelectable(a, unit, o.opts) || !o.takes(a)) return;
-    battle.addBuff(a, { key, mods: { ...o.mods }, source: unit, group, groupPrio, tags: o.tags ?? ['aura'] });
+    if (a.side !== 'ally' || !alive(a) || a.kind === 'device' || a.findBuff(key) || refused.has(a) || !takes(a)) return;
+    if (o.unique && /** @type {BuffRec[]} */ (a.buffs).some((b) => b.group === group)) { refused.add(a); return; }
+    battle.addBuff(a, { key, mods: o.mods ? { ...o.mods } : null, source: unit, group, groupPrio, tags: o.tags ?? ['aura'], ...(o.tick ? { onTick } : null), ...o.buff });
+  };
+  const look = () => {
+    for (const a of battle.allies()) {
+      if (!(a.findBuff(key) || refused.has(a)) || takes(a)) continue;
+      battle.removeBuff(a, key);
+      refused.delete(a);
+    }
+    for (const a of battle.allies()) deal(a);
   };
   const attach = () => {
     if (attached) return;
     attached = true;
     for (const a of battle.allies()) deal(a);
+    if (o.every) poll = battle.every(o.every, look, { owner: unit });
   };
   const detach = () => {
     if (!attached) return;
     attached = false;
+    if (poll) { poll.cancel(); poll = null; }
+    refused.clear();
     for (const a of battle.allyUnits) if (a.findBuff(key)) battle.removeBuff(a, key);
   };
   battle.on('deploy', ({ unit: u }) => {
+    refused.delete(u);
     if (u === unit && !o.manual) attach();
     if (attached) deal(u);
   }, { owner: unit });
