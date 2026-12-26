@@ -447,20 +447,34 @@ export function rollAttackMiss(battle, rolls, { source: e, target, dmg: d }, cha
   }
   if (!miss) return null;
   d.cancel = true;
-  d.missed = 'hitFailed';
+  d.cancelBy = 'hitFailed';
   if (target) battle.fx('dodge', { x: target.x, y: target.y, id: target.id });
   return prev && prev.id === d.attackId ? 'again' : 'first';
 }
 
 /**
  * A hit evaded by its target's own buff, from a kit's `hit` handler (the client's `Evade` node: cancel reason MISS): cancels it
- * and names the reason for the head text (`voided`). The caller emits the `dodge` hook where its evade counts as one.
+ * and names the reason for the head text (`voided`). A buff whose template is a BlockDamage calls blockHit instead. The caller emits the `dodge` hook where its evade counts as one.
  * @param {Battle} battle @param {Unit} target @param {DamageIn} dmg
  */
 export function evadeHit(battle, target, dmg) {
-  if (!dmg.cancel) dmg.missed = 'miss';   // (Modifier.Cancel: the first reason stays)
+  if (!dmg.cancel) dmg.cancelBy = 'miss';   // (Modifier.Cancel: the first reason stays)
   dmg.cancel = true;
   battle.fx('dodge', { x: target.x, y: target.y, id: target.id });
+}
+
+/**
+ * A hit blocked whole by its target's own buff, from a `hit` handler (the client's `BlockDamage` node without a barrier value:
+ * cancel reason BLOCKED): cancels it, plays the node's block effect and sound on the holder (fx 'parry', as a shield's layer) and
+ * names the reason for the head text (`voided`). A hit cancelled before is left alone, as the node does.
+ * @param {Battle} battle @param {Unit} target @param {DamageIn} dmg @param {string | null} key the block's buff key; null: a
+ * `CancelModifier` with the reason BLOCKED — no effect or sound, and the hit's value stays
+ */
+export function blockHit(battle, target, dmg, key) {
+  if (dmg.cancel) return;
+  dmg.cancelBy = key === null ? 'blockedOnly' : 'block';
+  dmg.cancel = true;
+  if (key !== null) battle.fx('parry', { x: target.x, y: target.y, id: target.id, buff: key });
 }
 
 /**
@@ -601,10 +615,12 @@ export function absorbShields(battle, target, amount, type = null, info = null) 
 function voided(battle, hs, target, dmg, source, why) {
   voidHitEvent(battle, target, dmg, source);
   // 「miss」 over its head, where the hit would have shown a red number (UIUnitHUD._ShowDamageText; docs/rules/ui.md 「머리 위 SP·코스트 글자」)
-  const missed = why === 'dodge' ? 'miss' : why === 'cancel' ? dmg.missed : null;
-  if (missed && !dmg.silent) {
-    calculated(source, target, dmg);
-    if (dmg.lpNum > 0) battle.headText(target, missed);
+  const by = why === 'dodge' ? 'miss' : why === 'cancel' ? dmg.cancelBy : null;
+  if (by && !dmg.silent) {
+    const value = calculated(source, target, dmg);
+    if (by === 'block') numberLeft(source, dmg, 0);
+    if (by === 'block' || by === 'blockedOnly') blockedEvent(battle, target, value, dmg.lpNum, null);
+    else if (dmg.lpNum > 0) battle.headText(target, by);
   }
   if (battle._hooks.voidHit) battle.emit('voidHit', { source: hs, target, dmg, credit: source, why });
   if (target._finishedBuffs) battle._checkFinishedBuffs(target);   // BuffContainer.OnTakeDamage ends with its buff check
@@ -695,8 +711,19 @@ function calculated(source, target, dmg) {
   // local patch: official damage numbers (local-hud.js) — a crit is ≥ 1.5 × the expected damage (no 穿透, no multipliers)
   // (an attack multiplier of the calculation is not expected: BattleUtil.CalculateDamageBySource computes the expected value without
   // the source's ON_CALCULATE_DAMAGE — 锏's 天生的武者 165 %, maintainer video 2026-10-07: every S3 slash red)
-  dmg.lpNum = damageNumberFlag(dmg, ss, mitigate(dmg.baseAmount, type, ts, { elementalRes: type === 'elemental' ? (target.def?.epDamageResistance ?? 0) : 0 }), final);
+  dmg.lpExpected = mitigate(dmg.baseAmount, type, ts, { elementalRes: type === 'elemental' ? (target.def?.epDamageResistance ?? 0) : 0 });
+  dmg.lpNum = damageNumberFlag(dmg, ss, dmg.lpExpected, final);
   return final;
+}
+
+/**
+ * The number flag of a hit whose value the target's ON_TAKE_DAMAGE graphs changed to `left`: the client judges a critical by the
+ * value they leave (`Modifier.get_isCritical` reads `value`, the UI event comes after them), and BlockDamage writes what it
+ * leaves — 0 for a hit it took whole — so only a forced number still says anything there (docs/rules/ui.md 「머리 위 SP·코스트 글자」).
+ * @param {Unit | null} source @param {DamageInfo} dmg @param {number} left
+ */
+function numberLeft(source, dmg, left) {
+  dmg.lpNum = damageNumberFlag(dmg, source && source.s && !dmg.sourceless ? source.s : null, dmg.lpExpected, left);
 }
 
 /**
@@ -760,6 +787,7 @@ function resolveDamage(battle, source, target, dmg) {
     return landHit(battle, source, target, absorbShields(battle, target, counts ? 1 : 0, type), dmg);
   }
   let final = calculated(source, target, dmg);
+  const value = final;
   // ON_TAKE_DAMAGE on the calculated value (header): a handler may change `amount` (a DamageScale: 镜匠 S2's 30 % less)
   // or derive from it before it does (ApplyElementDamageBasedOnDamageValue: her S2's 狂躁 from the value before that cut)
   if (final > 0 && battle._hooks.takeDamage) {
@@ -769,9 +797,10 @@ function resolveDamage(battle, source, target, dmg) {
     final = Number.isFinite(tctx.amount) && tctx.amount > 0 ? tctx.amount : 0;
   }
   /** @type {{ key?: string }} */
-  const lpShield = {}, lpBefore = final; // local patch: a red number stopped by a shield → blue / BLOCK (local-hud.js)
+  const lpShield = {}, lpBefore = final; // local patch: a forced number stopped by a shield → blue / BLOCK (local-hud.js)
   final = absorbShields(battle, target, final, type, lpShield);
-  if (lpBefore > 0 && !(final > 0)) blockedEvent(battle, target, lpBefore, dmg.lpNum, /** @type {string} */ (lpShield.key)); // local patch
+  if (final !== value) numberLeft(source, dmg, final);
+  if (lpBefore > 0 && !(final > 0)) blockedEvent(battle, target, lpBefore, dmg.lpNum, lpShield.key ?? null); // local patch
   // 伤判效果 after the barriers (header): a handler may lower what reaches the HP — never raise it (a 流失 skips this)
   if (final > 0 && battle._hooks.hpDamage) {
     const hctx = { source: hs, target, amount: final, dmg, credit: source, mul: 1 };

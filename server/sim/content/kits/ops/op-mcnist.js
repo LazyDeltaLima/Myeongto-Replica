@@ -65,6 +65,8 @@ import { COLS, TICK } from '../../../constants.js';
 import { lifeTurns } from '../../../projectiles.js';
 import { dirVec } from '../../../dir.js';
 import { hypot } from '../../../detmath.js';
+import { blockHit } from '../../../damage.js';
+import { blockedEvent } from '../../../local-hud.js';
 import { atPotential } from '../../../../../shared/potential.js';
 /** @import { KitFns, KitChess, KitSpec, Bb } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -355,10 +357,12 @@ export default {
           before.set(c.dmg, barrierLeft(h, unit));
         }, { owner: unit, priority: -1000 });
         // S2's break effect is running: the holder takes nothing meanwhile ("冷却期间强制格挡受到的所有伤害")
-        battle.on('hit', (c) => { if (holds(c.target) && c.target.mem.mcnistLock && c.dmg) c.dmg.cancel = true; }, { owner: unit, priority: 1000 });
+        battle.on('hit', (c) => { if (holds(c.target) && c.target.mem.mcnistLock && c.dmg) blockHit(battle, c.target, c.dmg, null); }, { owner: unit, priority: 1000 });
         battle.on('hpDamage', (c) => {
           if (!holds(c.target) || !(before.get(c.dmg) > 0)) return;
-          if (barrierLeft(c.target, unit) <= 1e-9) c.amount = 0;
+          if (barrierLeft(c.target, unit) > 1e-9) return;
+          blockedEvent(battle, c.target, c.amount, c.dmg.lpNum, null);   // CancelModifier BLOCKED on what the 屏障 left
+          c.amount = 0;
         }, { owner: unit });
         // S2: a 屏障 broken while the skill runs — the burst around its holder, then a bullet buys a new one
         battle.on('damaged', (c) => {

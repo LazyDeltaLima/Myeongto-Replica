@@ -98,7 +98,7 @@ import { hypot, powi } from '../detmath.js';
 import { eventSteps, lifeTurns, pulseTurns, stopSteps } from '../projectiles.js';
 import { hitRect, bodyInRadius } from '../body.js';
 import { effectRecord } from './support/index.js';
-import { isNormalDamage } from '../damage.js';
+import { blockHit, isNormalDamage } from '../damage.js';
 import { boomLife, beforeHit } from './enemies/archetypes.js';
 /** @import { Battle } from '../Battle.js' */
 /** @import { Unit } from '../units.js' */
@@ -1273,7 +1273,7 @@ function kitSpring(ab, e) {
         } else { // 频次护盾: negates N hits of ANY damage — actrpc_t_1's BlockDamage has `_filterDamageType` false, so its
           // PHYSICAL_AND_MAGICAL mask is never read (BlockDamage.Execute: any isDamage modifier): 元素伤害 too (until
           // 2026-10-17 it passed). [ASSUMED] an element gauge hit (元素损伤) is no damage modifier — it never reaches 'hit'
-          c.dmg.cancel = true;
+          blockHit(b, e2, c.dmg, 'actrpc_t_1');
           if (--P.hits <= 0) drop(b);
         }
       },

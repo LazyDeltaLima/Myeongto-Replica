@@ -1016,12 +1016,12 @@ CN 플레이 제보, 관리자 결정 2026-11-14(2026-11-12의 「칸 둘마다 
   치명타 = PRTS 作战机制 「伤害红字（暴击）」 「单位在造成的伤害不低于预期伤害的1.5倍时，会在造成伤害后弹出红色的数字…官方称呼为Critical」 —
   예상 피해 = ATK × 배율을 대상 방어/법저로 깎은 값(穿透 제외), 실제 피해 = 脆弱·피해 배율·穿透까지 넣은 값 → 빨간 숫자는 사실상 脆弱·增伤·穿透와 함께 나온다
   (처음 커밋 ab74515a은 「ATK × 1.5 이상」으로 잘못 봤다 → 고침). 강제 표시는 PRTS 「强制红字」의 蕾缪安 归乡邀约(瞄准射击时 — 우리 S3 'snipe'·'bombard' 태그).
-  보호막: PRTS 「强制红字与蓝字」 — 빨간 숫자가 될 타격이 屏障/护盾을 못 뚫으면 그 막기 방식이 허용하면 파란 숫자(클라 `block_text` `#3a35d9`, 나머지는
+  보호막: PRTS 「强制红字与蓝字」 — 강제로 빨간 숫자를 띄우는 타격이 屏障/护盾을 못 뚫으면 그 막기 방식이 허용하면 파란 숫자(클라 `block_text` `#3a35d9`, 나머지는
   damage_text와 같음), 거부하면 글자 「BLOCK」 → 막힌 타격에 빨간 숫자는 없다(관리자 기억과 같음). 허용 플래그 = `BlockDamage._showDamageNumber`(115개 중 17개,
-  로스터에선 xi·mdrock·mousek 보호막). **구현(관리자 결정 「파란 숫자랑 BLOCK 넣어줘」)**: 시뮬레이션이 빨간 숫자감(치명타·강제) 타격을 보호막이 전부 막으면
+  로스터에선 xi·mdrock·mousek 보호막). **구현(관리자 결정 「파란 숫자랑 BLOCK 넣어줘」)**: 시뮬레이션이 강제 표시 타격을 보호막이 전부 막으면(보통 치명타는 2026-12-26부터 아무것도 안 띄움 — 아래 「머리 위 SP·코스트 글자」 막힘)
   'blk' 이벤트 [id, 피해, 1 파란 / 0 BLOCK] — `damage.js absorbShields`(흡수한 버프 키를 `info`로 돌려줌)와 `enemies.js artsBarrier`(법술 장벽, 취소 시);
   허용 키 = `local-hud.js BLOCK_SHOWN`(`ab:xiShield`, `ab:sandDef` 鼠王, `ab:rockPower` 泥岩). 렌더: `num-official.js` 파란 숫자 `#3a35d9`(block_text),
-  「BLOCK」은 아래 「머리 위 SP·코스트 글자」의 글자(주황 `#ffa500`), 공식 숫자 방식에서만. 보호막을 뚫은 타격은 그대로 빨간 숫자(흡수 뒤 HP 감소량).
+  「BLOCK」은 아래 「머리 위 SP·코스트 글자」의 글자(주황 `#ffa500`), 공식 숫자 방식에서만. 보호막을 뚫은 타격은 남은 값이 예상 피해의 1.5배 이상일 때만 치명타 숫자(흡수 뒤 HP 감소량).
   「卫戍协议：盟约」 전 동시 10개 제한은 안 함(그 뒤 버전은 제한 없음). 회복 `+n`은 데이터에 끄는 플래그가 없어 늘 표시 [추정;
   PRTS·나무위키 언급 없음]. 전투 공식 정리는 관리자 노트.
 - 시뮬레이션: `server/sim/local-hud.js damageNumberFlag(dmg, ss, 예상, 실제)` → `damage.js`(피해 배율까지 계산한 뒤)가 'dmg' 이벤트 5번째 칸(0 / 1 치명타 / 2 강제).
@@ -1056,7 +1056,10 @@ CN 플레이 제보, 관리자 결정 2026-11-14(2026-11-12의 「칸 둘마다 
 - SP: `UIUnitHUD._OnAppliedModifier`가 받은 유닛 위에 청록 (0, 1, 1) 「SP n」. 버프 노드 `ModifySp`의 지급이 실제로 SP를 늘렸을 때만이고, n은 늘어난 양이 아니라 지급량이다. 자연·공격·피격 회복은 `SpController`가 바로 더해 글자가 없다. 노드의 `_dontShowSpUI`가 켜진 지급도 없다: 토가와 사키코(`char_4182_oblvns`) S1 피버, 위셔델의 영혼의 잔영(`token_wisdel_skill_end`·`wisdel_s_3_token[add_sp]`), 유물 「얼음 숫돌」(`rogue_3_relic_fight_8`, `double_Initial_sp`), 대상이 없어 취소된 시전이 돌려주는 SP(`CastSkill`이 코드로 숨김).
 - 코스트: `ModifyCost`의 `_forceToDisplayNumber`가 켜진 템플릿만 지급한 유닛 위에 주황 「Cost n」. 우리 풀에서는 돌격수의 처치(`kill_to_add_cost`), 이네스(`char_4087_ines`) S1·S2·S3, 비질(`char_427_vigil`) S2의 늑대 무리(글자는 늑대 위). 스킬로 바로 얻는 코스트(`charge_cost` 등)는 꺼져 있어 유닛 위에 아무 표시도 없다.
 - 코스트를 내는 쪽: `_forceToDisplayNegativeNumber`가 켜진 행상인의 특성(`strong_tr`·`nothin_tr`·`lmlee_tr`·`swire2_tr`)과 스와이어 디 엘리건트 위트의 부활 재능(`swire2_t_2`)은 빨강 「Cost -n」.
-- 막힘: `UIController.ShowModifierText`가 치명타·강제 표시 타격이 통째로 막힌 이유에 따라 파란 숫자나 같은 글자 「block」(`_color` 그대로 주황)을 고른다. 전에는 `#ff9000`에 피해 숫자처럼 커졌다 떨어졌다.
+- 막힘: `UIController.ShowModifierText`가 통째로 막힌 이유(3 `BLOCKED`·4 `BLOCKED_WITH_DAMAGE_NUMBER`)에 따라 같은 글자 「block」(`_color` 그대로 주황)이나 파란 숫자를 고른다. 전에는 `#ff9000`에 피해 숫자처럼 커졌다 떨어졌다.
+- **보통 치명타가 막히면 글자가 없다**(2026-12-26, 공식 클라에서 확인): `BlockDamage`는 막고 남은 값을 타격에 되쓰고(통째로 막으면 0), 표시는 그 뒤에 `Modifier.isCritical`(남은 값 ≥ 예상 피해 × 1.5)을 묻는다. 그래서 통째로 막힌 타격은 강제 표시(`FORCE_TO_DISPLAY_CRITICAL_NUMBER` — 우리 풀에서는 르무엔(`chess_char_6_01`) S3 포탄)일 때만 「block」·파란 숫자가 뜨고, 보호막이 일부만 깎은 타격은 남은 값으로 치명타를 다시 본다(`damage.js numberLeft`, 피해를 깎는 `takeDamage` 처리기 뒤도 같음). PRTS 「强制红字与蓝字」도 강제 표시 타격의 이야기다. 그 전에는 보호막이 막은 모든 치명타에 띄웠다.
+- 키트·적의 막기: 템플릿이 `BlockDamage`인 것은 `damage.js blockHit` 하나로 취소한다 — 호시구마(`hsguma_e_002_t`), 리스캄 S1(`liskam_s_1[b]`, `damage_block_once`), 비비아나(`vvana_t_2[block_melee]`), 적의 횟수 방패(`enemy_lysdb[damage_block_once]`·`enemy_acpupp[aura][interval]`), `actrpc_t_1`. 글자와 별개로 막을 때마다 막기 이펙트·소리(사건 `parry` → `common_buff_parry_01`·`ON_DAMAGE_BLOCK`)가 나고, 호시구마의 우리 줄 그림(`block`)은 뺐다. 메커니스트의 보호막을 깬 타격의 나머지는 `CancelModifier`(이유 `BLOCKED`)라 값이 남아, 그 나머지가 치명타면 「block」이 뜬다(이펙트 없음).
+- 라플란드(`char_140_whitew`) S1은 막기가 아니라 회피다: 스킬 글은 「막는다」지만 버프 `whitew_s_1`의 템플릿이 `evade_physical`(`Evade`)이라 「miss」.
 - 빗나감: 같은 `ShowModifierText`가 치명타·강제 표시 타격이 빗나가면 맞을 뻔한 유닛 위에 「miss」를 띄운다. 색은 취소 이유에 따른다. 대상이 회피(버프 노드 `Evade`, 이유 `MISS`)하면 글자 원래 색인 주황 `#ffa500`, 공격한 쪽의 명중률이 깎여 빗나가면(`AbstractBasicAttack.OnCastStart`가 굴린 `damageMissFlag`, 이유 `HIT_FAILED`) 노랑 (1, .92, .016)이다. 취소는 먼저 걸린 이유 하나만 남는다. 보통 타격의 회피에는 아무 글자도 그림도 없다: 흰 점과 줄은 뺐다. 플레임테일의 회피 이펙트는 공식 것이라 그대로다.
 - 빗나간 타격이 치명타인지는 난수 없이 안다: 공식도 피해를 다 계산한 뒤 취소하므로, `damage.js voided`가 빗나간 타격에 같은 계산(`calculated`)을 해 `lpNum`을 본다. 키트의 회피는 `evadeHit`, 명중률은 `rollAttackMiss`가 이유를 `dmg.missed`에 적는다. 명중률로 빗나간 공격에는 적 자신의 공격 배율(`hit` 우선순위 200)이 아직 안 들어가 있어, 그 배율로만 치명타가 되는 공격의 노란 「miss」는 안 뜬다(sim.md 「명중률 감소는 한 우선순위에서 굴리고 멈춘다」).
 - 코드: `Battle.headText` → 사건 'text' [id, 'sp' | 'cost', n] · [id, 'miss' | 'hitFailed'] → `num-official.js message`. SP는 `skills.js gainSp` 한곳에서 나오고 숨김 지급만 `noText`를 준다. 새 키트의 코스트 지급은 템플릿의 `_forceToDisplayNumber`를 보고 켜져 있으면 `headText`를 부른다. 「대미지 숫자 표시」를 끄면 안 뜨고, 「대미지 숫자 방식」과는 무관하다. 전의 대체 그림(SP의 파란 점, 코스트의 파편과 `+n`)은 뺐다.

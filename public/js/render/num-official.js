@@ -26,7 +26,7 @@ export const OFFICIAL_NUM = Object.freeze({
   popup: 150, size: 30, life: 0.5, spread: Object.freeze([10, 5]), pop: 1.5, crit: 1.1, up: 30, down: 30,
   dmg: Object.freeze({ color: '#ff3a00', font: 'sp-num-off-dmg' }),
   heal: Object.freeze({ color: '#00ff95', rise: 40, font: 'sp-num-off-heal' }),
-  // a red number stopped by a 屏障 / 护盾 (PRTS 「强制红字与蓝字」, sim 'blk' event): blue (block_text #3a35d9, else as
+  // a forced red number stopped by a 屏障 / 护盾 (PRTS 「强制红字与蓝字」, sim 'blk' event): blue (block_text #3a35d9, else as
   // damage_text) where the block allows it, else the word 「block」
   blue: Object.freeze({ color: '#3a35d9', font: 'sp-num-off-blue' }),
   // message_text (UIMessageText), the words: the same font, Shadow and spread, `_color` #ffa500, `_lifeTime` 0.5, `_floatOffset`
@@ -104,7 +104,7 @@ export class OfficialNumbers {
   heal(view, amount) { this._spawn(view, amount, 'heal', false); }
 
   /**
-   * A red number stopped by a shield: `shown` → the blue number of `amount`, else 「BLOCK」.
+   * A forced red number stopped by a block: `shown` → the blue number of `amount`, else 「BLOCK」.
    * @param {NumView | null | undefined} view @param {number} amount @param {unknown} shown
    */
   blocked(view, amount, shown) { this._spawn(view, amount, shown ? 'blue' : 'block', false); }

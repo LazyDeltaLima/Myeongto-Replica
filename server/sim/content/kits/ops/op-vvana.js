@@ -64,7 +64,7 @@
 
 import { num, talentBb, traitBb, skillRec, up, batMod } from '../shared/tier1.js';
 import { isElite, elementDmg, enemiesIn } from '../shared/tier6.js';
-import { hasHp } from '../../../damage.js';
+import { blockHit, hasHp } from '../../../damage.js';
 /** @import { KitFns, KitChess, Grid } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -247,7 +247,7 @@ export default {
             if (!s || s.side !== 'enemy' || c.dmg.isProjectile) return;
             const have = layers();
             if (!(have > 0)) return;
-            c.dmg.cancel = true;
+            blockHit(battle, unit, c.dmg, SHIELD_KEY);   // vvana_t_2[block_melee]
             setLayers(have - 1);
             battle.fx('shieldBreak', { x: unit.x, y: unit.y, id: unit.id });
           }, { owner: unit, priority: SHIELD_PRIORITY });

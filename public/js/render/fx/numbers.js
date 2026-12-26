@@ -93,7 +93,7 @@ export class FxNumbers {
   }
 
   /**
-   * local patch (LOCAL-PATCH.md 「전투 화면 UI」 ④): a red number stopped by a shield (sim 'blk'): blue / BLOCK, official style only.
+   * local patch (LOCAL-PATCH.md 「전투 화면 UI」 ④): a forced red number stopped by a block (sim 'blk'): blue / BLOCK, official style only.
    * @param {any} view @param {number} amount @param {boolean} shown
    * @this {FxSystem}
    */

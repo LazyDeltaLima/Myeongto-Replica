@@ -662,7 +662,7 @@ function artsBarrier(amount, { key = 'ab:artsBarrier', whileUp = null, fxTag = n
     hitIn(c, b, e, a0) {
       const a = /** @type {EnemyAbility & { left: number, layers: number[] | null }} */ (a0);
       if (!(/** @type {number} */ (a.left) > 0)) return;
-      const lpF = expectedFinal(c.source, e, /** @type {DamageRec} */ (c.dmg)); // local patch: a red number it stops → blue (local-hud.js)
+      const lpF = expectedFinal(c.source, e, /** @type {DamageRec} */ (c.dmg)); // local patch: a forced number it stops → blue (local-hud.js)
       const take = absorbArts(c, /** @type {number} */ (a.left));
       /** @type {number} */ (a.left) -= take;
       if (a.layers) {
@@ -677,7 +677,7 @@ function artsBarrier(amount, { key = 'ab:artsBarrier', whileUp = null, fxTag = n
           if (a.layers[i] <= 1e-6 && /** @type {number} */ (a.left) > 1e-6) { a.layers[i] = 0; b.removeBuff(e, layerKey(i)); }
         }
       }
-      if (c.dmg.cancel) blockedEvent(b, e, lpF, damageNumberFlag(c.dmg, c.source && c.source.s, mitigate(c.dmg.baseAmount, c.dmg.type, e.s, {}), lpF), key); // local patch
+      if (c.dmg.cancel) blockedEvent(b, e, lpF, damageNumberFlag(c.dmg, c.source && c.source.s, mitigate(c.dmg.baseAmount, c.dmg.type, e.s, {}), 0), key); // local patch (0: what it left of the hit, damage.js numberLeft)
       if (/** @type {number} */ (a.left) > 1e-6) return;
       a.left = 0;
       if (a.layers) a.layers.forEach((/** @type {number} */ x, /** @type {number} */ i) => { /** @type {number[]} */ (a.layers)[i] = 0; b.removeBuff(e, layerKey(i)); });

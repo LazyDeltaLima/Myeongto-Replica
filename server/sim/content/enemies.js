@@ -117,6 +117,7 @@
 // Every name this file exported before the split is still exported from here.
 
 import { TICK, BUFF_PRIO } from '../constants.js';
+import { blockHit } from '../damage.js';
 import { afterCast, stOf, abOf, attach, safe, dispatch, canCast, elem, alliesInTiles, castLength, castView, castStrikeAt, castClip, strikeOver, NO_TARGET, BLEED_TAG } from './enemies/helpers.js';
 import { INVISIBLE_KITS } from './enemies/invisible.js';
 import { TIMES_KITS } from './enemies/times.js';
@@ -311,7 +312,7 @@ function onHitIn(b, c) {
   const ty = c.dmg.type;
   if (ab.hitShield > 0 && (ty === 'phys' || ty === 'arts')) {
     // "可以抵挡一次物理或法术伤害" / 再生's aura shield: the whole instance is negated
-    c.dmg.cancel = true;
+    blockHit(b, t, c.dmg, 'ab:hitShield');   // enemy_lysdb[damage_block_once], enemy_acpupp[aura][interval]: BlockDamage
     ab.hitShield--;
     if (ab.hitShield <= 0) b.fx('shieldBreak', { x: t.x, y: t.y, id: t.id });
   }

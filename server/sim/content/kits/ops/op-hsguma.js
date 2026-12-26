@@ -4,6 +4,7 @@
 import { num, tbb, whileDeployed, toggleBuff, isSel, alt, channel, withDefaults } from '../shared/tier4.js';
 import { byEnemyAttack, onDamagedOrVoid } from '../shared/tier1.js';
 import { globalAura } from '../shared/tier3.js';
+import { blockHit } from '../../../damage.js';
 import { PROF_BITS, professionTakes } from '../../../targeting.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -46,7 +47,7 @@ export default withDefaults({
           // false). An element fill ('element') is no damage instance and is never blocked.
           battle.on('hit', (c) => {
             if (c.target !== unit || c.dmg.cancel || c.dmg.type === 'element') return;
-            if (battle.rng.chance(num(t0.prob, 0.25))) { c.dmg.cancel = true; battle.fx('block', { x: unit.x, y: unit.y, id: unit.id }); }
+            if (battle.rng.chance(num(t0.prob, 0.25))) blockHit(battle, unit, c.dmg, 'hsguma:block');
           }, { owner: unit });
         } },
         { install(battle, unit) { // 特种作战策略: 重装 allies DEF +6 % (hsguma_t_2[aura]: a whole-field aura, several 星熊 count once)

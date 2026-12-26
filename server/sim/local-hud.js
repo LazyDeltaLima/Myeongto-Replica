@@ -131,15 +131,17 @@ export function damageNumberFlag(dmg, ss, expected, final) {
 }
 
 /**
- * Blocked numbers (PRTS 作战机制 「强制红字与蓝字」: a hit that would show a red number but is stopped by a 屏障 / 护盾 shows
- * a blue number when that block allows it, else a yellow 「BLOCK」; maintainer decision 2026-10-07 「파란 숫자랑 BLOCK 넣어줘」):
+ * Blocked numbers (PRTS 作战机制 「强制红字与蓝字」: a hit whose red number is forced but is stopped by a 屏障 / 护盾 shows
+ * a blue number when that block allows it, else a yellow 「BLOCK」; maintainer decision 2026-10-07 「파란 숫자랑 BLOCK 넣어줘」).
+ * An ordinary critical hit stopped whole shows nothing: `flag` is read on what the block left (damage.js numberLeft).
  * the 'blk' event [id, damage, shown] (shown 1 = blue — client battle/[pack]common.ab `block_text` #3a35d9 —, 0 = BLOCK).
  * Allowed = the client's BlockDamage `_showDamageNumber` (17 of 115 block nodes): in our roster the shields of xi
- * (enemy_xi_s2), mdrock (enemy_mdrock_s_2) and mousek (mousek_shield) — their sim keys below.
+ * (enemy_xi_s2), mdrock (enemy_mdrock_s_2) and mousek (mousek_shield) — their sim keys below; `key` null: a block of a `hit`
+ * handler (damage.js blockHit), none of which shows its number.
  */
 export const BLOCK_SHOWN = new Set(['ab:xiShield', 'ab:xiShield[a]', 'ab:xiShield[b]', 'ab:xiShield[c]', 'ab:sandDef', 'ab:rockPower']);
-/** @param {Battle} battle @param {Unit | null} target @param {number} final @param {number} flag @param {string} key */
+/** @param {Battle} battle @param {Unit | null} target @param {number} final @param {number} flag @param {string | null} key */
 export function blockedEvent(battle, target, final, flag, key) {
   if (!(flag > 0) || !(final > 0) || !target) return;
-  battle._ev(['blk', target.id, Math.round(final), BLOCK_SHOWN.has(key) ? 1 : 0]);
+  battle._ev(['blk', target.id, Math.round(final), key !== null && BLOCK_SHOWN.has(key) ? 1 : 0]);
 }

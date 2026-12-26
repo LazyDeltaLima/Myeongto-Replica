@@ -5,6 +5,7 @@ import {
   num, talentBb, talentGrid, moduleOn, up, hurtSpDamage, giveSp, onDamagedOn, alliesInGridOf, statBuff, installReveal,
   skillBbOf,
 } from '../shared/tier1.js';
+import { blockHit } from '../../../damage.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 
 /** @type {KitFns} */
@@ -55,7 +56,7 @@ export default {
         if (unit.skill?.id !== S1) return;
         battle.on('hit', (ctx) => {
           if (ctx.target !== unit || ctx.dmg.cancel || !(ctx.dmg.amount > 0) || !unit.findBuff(blockKey)) return;
-          ctx.dmg.cancel = true;
+          blockHit(battle, unit, ctx.dmg, blockKey);   // liskam_s_1[b]: damage_block_once
           battle.removeBuff(unit, blockKey);
           battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id });
         }, { owner: unit, priority: 50 });

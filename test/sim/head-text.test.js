@@ -1,6 +1,7 @@
 // The client's words over a unit's head (docs/rules/ui.md 「머리 위 SP·코스트 글자」): 「SP n」 for a ModifySp gift that lands,
 // 「Cost n」 for a ModifyCost node with `_forceToDisplayNumber` — never for a natural recovery or a silent node.
 // 「miss」 for a hit that would have shown a red number and was evaded ('miss') or missed by the attacker's 命中率 ('hitFailed').
+// 「block」 ('blk') for a forced number a BlockDamage took whole.
 // Run: node --test test/sim/head-text.test.js
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -107,6 +108,106 @@ test('miss: a kit\'s own evade names its reason through damage.js evadeHit, the 
   h.b.addBuff(u, { key: 'test:fragile', persist: true, mods: { dmgTakenMul: 2 } });
   assert.equal(h.b.dealDamage(e, u, { amount: 1000, type: 'phys', isAttack: true }), 0, 'S1 evades the next physical attack');
   assert.deepEqual(words(h), [[u.id, 'miss']]);
+});
+
+const blocks = (h) => h.eventsOf('blk').map((e) => e.slice(1));
+const parries = (h) => h.eventsOf('fx').filter((e) => e[1] === 'parry').map((e) => [e[4].id, e[4].buff]);
+const FORCED = ['snipe'];   // local-hud.js damageNumberFlag 2: the client's FORCE_TO_DISPLAY_CRITICAL_NUMBER
+
+test('block: a BlockDamage of a kit or an enemy plays its effect at every block, and says it only for a forced number', () => {
+  const op = (chessId, extra = {}) => ({ uid: 1, chessId, row: 10, col: 4, ...extra }), pick = (charId, skillIndex) => ({ uid: 1, diy: { slot: 'chess_char_6_diy1_a', charId, skillIndex, uniEquipId: null }, row: 10, col: 4 });
+  /** @type {[string, object, string, string, (h: any, u: any, e: any) => void][]} the unit, the blocker's side, its buff key, what readies the block */
+  const cases = [
+    ['星熊', op('chess_char_4_17_a'), 'ally', 'hsguma:block', (h) => { h.b.rng.chance = () => true; }],
+    ['雷蛇 S1', op('chess_char_1_20_a', { skillIndex: 0 }), 'ally', 'liskam:block', (h, u) => h.b.addBuff(u, { key: 'liskam:block', persist: true })],
+    ['薇薇安娜', pick('char_4098_vvana', 0), 'ally', 'talent:vvana:shield', (h, u) => h.b.addBuff(u, { key: 'talent:vvana:shield', data: { n: 1 }, persist: true })],
+    ['an enemy hit shield', op(EXUSIAI), 'enemy', 'ab:hitShield', (h, u, e) => { e.mem.ab.hitShield = 1; }],
+  ];
+  for (const [name, unit, side, key, ready] of cases) {
+    for (const [tags, says] of [[[], false], [FORCED, true]]) {
+      const h = field([unit], [{ key: side === 'enemy' ? 'enemy_1249_lysdb_2' : 'e_wall', time: 0, pos: [3, 10], count: 1 }]);
+      h.step();
+      const u = h.unit(1), e = h.b.enemies[0], [from, to] = side === 'enemy' ? [u, e] : [e, u];
+      if (name === '雷蛇 S1') assert.equal(u.skill.id, 'skchr_liskam_1');
+      ready(h, u, e);
+      h.b.addBuff(to, { key: 'test:fragile', persist: true, mods: { dmgTakenMul: 1.6 } });
+      const n0 = blocks(h).length, p0 = parries(h).length;
+      assert.equal(h.b.dealDamage(from, to, { amount: 5000, type: 'phys', isAttack: true, tags }), 0, `${name}: blocked`);
+      assert.deepEqual(parries(h).slice(p0), [[to.id, key]], `${name}: common_buff_parry_01`);
+      const said = blocks(h).slice(n0);
+      assert.deepEqual(said.map((x) => [x[0], x[2]]), says ? [[to.id, 0]] : [], `${name}: ${says ? 'forced' : 'a critical hit: BlockDamage leaves its value 0'}`);
+      assert.deepEqual(words(h), []);
+    }
+  }
+});
+
+test('block: a critical number is judged on what a shield leaves of the hit', () => {
+  const run = (/** @type {number} */ shield, tags = []) => {
+    const h = field([{ uid: 1, chessId: EXUSIAI, row: 10, col: 4 }], [{ key: 'e_wall', time: 0, pos: [3, 10], count: 1 }]);
+    h.step();
+    const u = h.unit(1), e = h.b.enemies[0];
+    h.b.addBuff(e, { key: 'test:shield', persist: true, shield, mods: { dmgTakenMul: 2 } });
+    h.b.dealDamage(u, e, { amount: 1000, type: 'true', tags });   // 2000 on an expected 1000
+    return { blk: blocks(h).map((x) => x.slice(1)), dmg: h.eventsOf('dmg').map((x) => [x[2], x[4]]) };
+  };
+  assert.deepEqual(run(400), { blk: [], dmg: [[1600, 1]] });
+  assert.deepEqual(run(600), { blk: [], dmg: [[1400, 0]] }, 'under 1.5 × the expected damage once the shield took its part');
+  assert.deepEqual(run(600, FORCED), { blk: [], dmg: [[1400, 2]] });
+  assert.deepEqual(run(5000), { blk: [], dmg: [] });
+  assert.deepEqual(run(5000, FORCED), { blk: [[2000, 0]], dmg: [] });
+});
+
+test('miss: 拉普兰德 S1 evades (template evade_physical), it does not block', () => {
+  const h = field([{ uid: 1, chessId: 'chess_char_2_16_a', row: 10, col: 4, skillIndex: 0 }], [{ key: 'e_wall', time: 0, pos: [3, 10], count: 1 }]);
+  h.step();
+  const u = h.unit(1), e = h.b.enemies[0];
+  assert.equal(u.skill.id, 'skchr_whitew_1');
+  u.skill.gainSp(999, 'init', true);
+  assert.ok(h.runUntil(() => u.skill.active, 5), 'S1 on');
+  h.b.rng.chance = () => true;
+  h.b.addBuff(u, { key: 'test:fragile', persist: true, mods: { dmgTakenMul: 1.6 } });
+  assert.equal(h.b.dealDamage(e, u, { amount: 1000, type: 'phys', isAttack: true }), 0);
+  assert.deepEqual(words(h), [[u.id, 'miss']]);
+  assert.deepEqual([blocks(h), parries(h)], [[], []]);
+});
+
+test('block: 机械师 T2 cancels what is left of the hit that breaks her barrier (CancelModifier BLOCKED: its value stays), so a critical says it', () => {
+  const run = (/** @type {number} */ taken) => {
+    const h = field([{ uid: 1, diy: { slot: 'chess_char_6_diy1_a', charId: 'char_4230_mcnist', skillIndex: 0, uniEquipId: null }, row: 10, col: 4 }], [{ key: 'e_wall', time: 0, pos: [3, 10], count: 1 }]);
+    h.step();
+    const u = h.unit(1), e = h.b.enemies[0], left = u.buffs.filter((/** @type {any} */ b) => b.shield > 0).reduce((/** @type {number} */ n, /** @type {any} */ b) => n + b.shield, 0);
+    assert.ok(left > 0, 'her barrier');
+    h.b.addBuff(u, { key: 'test:fragile', persist: true, mods: { dmgTakenMul: taken } });
+    const hp = u.hp, p0 = parries(h).length;
+    h.b.dealDamage(e, u, { amount: left * 3, type: 'true', isAttack: true });
+    assert.deepEqual([u.hp, parries(h).length], [hp, p0], 'cancelled, without the block effect');
+    return { id: u.id, left, out: blocks(h) };
+  };
+  assert.deepEqual(run(1).out, []);
+  const red = run(2);
+  assert.deepEqual(red.out, [[red.id, Math.round(red.left * 5), 0]]);
+});
+
+// Content that cancels a damage by hand: its file and why no 「block」 or 「miss」 belongs there.
+const HAND_CANCEL = {
+  'enemies/fly.js': 'the attack takes a bullet instead of its damage: no hit',
+  'enemies/reborn.js': 'the shell lies there and blows up later: no hit',
+  'enemies/leaders.js': 'enemy_trtrsl_passive CancelModifier INTERRUPT',
+  'enemies/element.js': 'the immunity to the deep-water tick, a damage without a source',
+  'enemies/helpers.js': 'absorbArts: its caller artsBarrier sends the \'blk\' event itself',
+  'tokens.js': 'elementHit: 元素损伤, no damage number',
+  'kits/ops/op-philae.js': 'elementHit (BlockElementDamage)',
+  'kits/ops/op-agoat2.js': 'elementHit',
+  'kits/ops/op-etlchi.js': 'entlec_a[damage_etlchi_only] CancelModifier UNHURTABLE',
+  'kits/ops/op-ironmn.js': 'ironmn_pile3_trait CancelModifier UNHURTABLE',
+  'kits/ops/op-phatm2.js': 'the cage is no target of the others',
+  'kits/ops/op-yu.js': 'the wall stops the shot: none of her buff templates holds a BlockDamage or an Evade',
+};
+test('a damage cancelled by hand in the content is on the list above, else it goes through damage.js blockHit / evadeHit', () => {
+  const dir = new URL('../../server/sim/content/', import.meta.url);
+  const own = fs.readdirSync(dir, { recursive: true }).map((f) => String(f).replaceAll('\\', '/'))
+    .filter((f) => f.endsWith('.js') && /\b(?:dmg|d)\.cancel = true/.test(fs.readFileSync(new URL(f, dir), 'utf8')));
+  assert.deepEqual(own.sort(), Object.keys(HAND_CANCEL).sort(), 'a buff whose template is a BlockDamage calls blockHit, an Evade evadeHit (docs/rules/ui.md 「머리 위 SP·코스트 글자」)');
 });
 
 test('real match: the client events carry 空弦\'s SP to the attack-recovery snipers (herself) and 伊内丝 S2\'s cost', () => {
