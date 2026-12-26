@@ -8,7 +8,8 @@ import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildRecordOverlay, applyRecordOverlay, applyFileOverlay, walkOverlay, getPath, textHash2 } from '../shared/i18nData.js';
-import { buildOverlay, inverseFormat, shapeKey, DATA_FILES, stripRich, untranslatedTest, nativeCharset, skinNameRows } from '../tools/build-i18n.mjs';
+import { buildOverlay, inverseFormat, shapeKey, DATA_FILES, untranslatedTest, nativeCharset, skinNameRows } from '../tools/build-i18n.mjs';
+import { stripRich } from '../tools/gamedata-text.mjs';
 import { createDataStore } from '../public/js/data.js';
 import { parseRichText, richTextPlain } from '../public/js/ui/richText.js';
 

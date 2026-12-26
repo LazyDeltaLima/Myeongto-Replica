@@ -3,9 +3,10 @@
 // (anim-keys.mjs keyRoles / overlayKeyRoles) and these tables apply after; the rows the keys now give (宴 S2, 莫斯提马 S2 / S3,
 // 灵知 S3, 焰影苇草 S3, 缄默德克萨斯 S2 / S3, 银灰 S2, 安洁莉娜, 焰尾, 予愿安洁莉娜 S1, 塞雷娅 S1 / S2, 耀骑士临光 S2, 水月 S3;
 // 2026-10-23) are gone. What stays is what the keys cannot say: a model form, a strike per attack, a cast the official game
-// does not show. The same holds for the tables below it: the keys give the rows of ATTACK_ALTS, COMBAT_CLIPS, UP_CLIPS,
-// EQUIP_ROLES, SKILL_STATE_CLIPS, FIRST_ATTACK_BEGIN and MODE_STANCE (anim-keys.mjs keyTables, through the put* appliers
-// here; 2026-10-23), and the rows left in them are the keys' exceptions or the sim's own keys.
+// does not show. The same holds for the tables below it: the keys give the rows of COMBAT_CLIPS, SKILL_STATE_CLIPS and
+// FIRST_ATTACK_BEGIN (anim-keys.mjs keyTables, through the put* appliers here), and the rows left in them are the keys'
+// exceptions or the sim's own keys. The turns of an attack (putAlts), the facing-up clips (putUp), a skill's resting clips
+// (putEquip) and a mode's stance come from the keys alone.
 //
 // A clip object replaces the skill's clips outright (one with `via: 'attack'` keeps the attack role's clip for its attacks;
 // an `end` may be an array of clips played in a row; a row that names no `end` keeps the keys' end with its `endProj`):
@@ -60,7 +61,7 @@ export const SKILL_CLIP_OVERRIDES = Object.freeze({
   'op:char_4247_oxi:': Object.freeze({ 1: clips({ loop: 'Skill_2_Cambat' }) }),
   // 丰川祥子 (char_4182_oblvns): S2 满月的舞会's cast clip is skchr_oblvns_2 `_beginAnim "Skill_2_Trans_B"` (`_playSkillBeginAnim
   // 1), which the piano mode pairs Trans_B→Trans_A (SKILL_VARIANTS: from the organ, Trans_B); Skill_2_Start / _Idle_A / _Loop_A
-  // are the piano mode's (EQUIP_ROLES), _Idle_B / _Loop_B the organ's (render/units.js FORMS).
+  // are the piano mode's (its resting clips, putEquip), _Idle_B / _Loop_B the organ's (render/units.js FORMS).
   'op:char_4182_oblvns:': Object.freeze({
     1: clips({ loop: 'Skill_2_Trans_A' }),
   }),
@@ -86,17 +87,13 @@ export const SKILL_CLIP_OVERRIDES = Object.freeze({
  * is one clip without a Begin or an idle = its attacks are the plain attack clip and the skill's clip is its cast, played
  * once (`plainAttack`; 瑕光 S2, 归溟幽灵鲨 S1 …: every attack played the cast clip). A skill with Begin / Loop / End clips
  * and a mode on the plain key (乌尔比安 S3, 处刑者 S1) is left as it is [ASSUMED: its skill prefab channels the loop].
- * MODE_ATTACK_KEEP leaves a skill out, PLAIN_ATTACK adds one with no mode of its own, MODE_STANCE a stance the rule cannot
- * tell (the Default mode has no key to compare).
+ * MODE_ATTACK_KEEP leaves a skill out, PLAIN_ATTACK adds one with no mode of its own. A stance the rule cannot tell (the
+ * Default mode has no key to compare) comes from the keys (anim-keys.mjs overlayKeyRoles `stance`).
  */
 export const MODE_ATTACK_KEEP = Object.freeze({
   // 歌蕾蒂娅 S2: the mode's `_animKey ""`, but her S2 strikes through its own attack channel (Skill_2_Begin / _Loop / _End,
   // FIRST_ATTACK_BEGIN `attackBegin`)
   'op:char_474_glady:': Object.freeze([1]),
-});
-export const MODE_STANCE = Object.freeze({
-  // the stances the timing file cannot tell come from the keys (薄绿 S2, 信仰搅拌机 S3, 小满 S2: the mode's own `_animKey ""`
-  // attack; anim-keys.mjs overlayKeyRoles `stance`, 2026-10-23)
 });
 export const PLAIN_ATTACK = Object.freeze({
   // 焰影苇草 S2: no mode (her attacks stay the Default `Attack`); skchr_reed2_2's own ability plays Skill_2 once per skill
@@ -126,11 +123,10 @@ export function applyModeAttacks(key, anims, timing, charModes) {
   if (!anims.skills) return anims;
   const keep = Object.entries(MODE_ATTACK_KEEP).find(([p]) => key.startsWith(p))?.[1] || [];
   const plain = Object.entries(PLAIN_ATTACK).find(([p]) => key.startsWith(p))?.[1] || [];
-  const stance = Object.entries(MODE_STANCE).find(([p]) => key.startsWith(p))?.[1] || [];
   for (const [i, sk] of Object.entries(anims.skills)) {
     const n = Number(i);
     if (!sk || keep.includes(n)) continue;
-    let how = stance.includes(n) ? 'stance' : plain.includes(n) ? 'plain' : null;
+    let how = plain.includes(n) ? 'plain' : null;
     const m = t ? skillModeIndex(t.modes, n, charModes?.[id]?.skillMode ?? null) : -1;
     const a = m > 0 ? t.attack?.[m] : null;
     if (!how && a && typeof dflt === 'string' && dflt) {
@@ -147,29 +143,11 @@ export function applyModeAttacks(key, anims, timing, charModes) {
 }
 
 /**
- * Attack clips that take turns (docs/rules/render.md 「Spine 클립 커버리지」 B, EN client charpacks and skill prefabs,
- * maintainer's notes 2026-10-14): model key prefix → { [the role's loop clip]: { alts, pick } }. Every role clip (attack,
- * skill, skills[i]) whose loop is that clip gains `alts` (the clips, in the client's order) and `pick`; render/spine.js
- * chooses one per swing. `pick`: 'loop' = in turn (an UberAnimationEffectEmitter `_replaceGroup` with `_loopType` LOOP, an
- * AbilitySelectableGroup `_selectAbilitySequentially` — from the first; AbilityRandomGroup `_selectMethod` 1 — `from: 1`,
- * see below); 'random' = any (`_selectMethod` 0, `_loopType` RANDOM); 'other' = a random first, then never the clip just
- * played (`_diffFromLastOneIfNotFirst`). Official client (2026-10-21, docs/rules/render.md 「Spine 클립 커버리지」 B):
- * `AbilityRandomGroup._GetAbilityInternal` casts one child per attack; Loop adds 1 to `m_loopIndex` before
- * reading it and `Reset` (every attach — a mode switch) sets it to 0, so its first attack after an attach is the
- * second child (`from: 1`); `_SelectAbilityDifferentFromLastOne` leaves out the child just cast — by object, so
- * 山's [Attack_1, Attack_2, Attack_1] (the same Attack_1 twice) alternates.
- */
-export const ATTACK_ALTS = Object.freeze({
-  // every row comes from the keys now (the eleven of 2026-10-14: 维什戴尔, 迷迭香, 阿斯卡纶, 隐德来希 S3, 望 and its S3, 维娜·维多利亚,
-  // 凛御银灰, 圣聆初雪 S3, 伺夜 S3, 山; 2026-10-23)
-});
-
-/**
  * The clip an attack plays on an enemy the unit blocks (docs/rules/render.md 「Spine 클립 커버리지」 A, EN / CN client
  * charpacks, maintainer's notes 2026-10-14): a mode's `_combat` (UnitMode) is the ability of the COMBAT state, whose target
  * is the first enemy the unit blocks (Character._FetchCombatTarget); the sim marks such a swing (ai.js 'swing' 7th field).
  * Model key prefix → { attack?: combat, skills?: { [0-based skill index]: combat } } with combat = a clip name or
- * { alts, pick } (ATTACK_ALTS' turns) → the role clip's `combat` { loop, alts?, pick? } (render/spine.js _swingClip).
+ * { alts, pick } (putAlts' turns) → the role clip's `combat` { loop, alts?, pick? } (render/spine.js _swingClip).
  */
 export const COMBAT_CLIPS = Object.freeze({
   // 丰川祥子: Modes/Default Body/Combat "Combat" — her keys' attack is that Combat (Body/Combat before the resolver's Attack), so
@@ -250,28 +228,6 @@ export const FIRST_ATTACK_BEGIN = Object.freeze({
 });
 
 /**
- * Facing-up clips (docs/rules/render.md 「Spine 클립 커버리지」 U, EN client, maintainer's notes 2026-10-14): an ability with
- * `_upAnimKey` plays it when its unit faces up (`AbstractAnimatedAbility.GetAnimKey`: down, up, then its key; `_faceToTarget`
- * → the facing, else the deploy direction), and these clips live in the Back skeleton, which the renderer draws facing
- * up only. Charid → { attack?: clip, skills?: { [0-based skill index]: clip } } → the Back roles' `up` (render/spine.js
- * _loopOf, an instant skill's clip).
- */
-export const UP_CLIPS = Object.freeze({
-  // every row comes from the keys now (送葬人, 诗怀雅, 松果; 2026-10-23)
-});
-
-/**
- * The resting clips a skill sets for the whole battle (docs/rules/render.md 「Spine 클립 커버리지」 E, maintainer's notes
- * 2026-10-14): a skill whose prefab root has `_defaultModeIndex` ≥ 0 makes that charpack mode the operator's default mode
- * (`Character._GetDefaultModeIndex` → `Unit.OnInit` SwitchMode), so the mode's `_replaceAnimPairs` (Born → Start_n,
- * Idle → …, Attack → …) hold from the deployment on. Model key prefix → { [0-based skill index]: { deploy?, idle?,
- * attack? } } → anims.equip (render/spine.js setSkillIndex).
- */
-export const EQUIP_ROLES = Object.freeze({
-  // every row comes from the keys now (引星棘刺 S3, 望 S2, 丰川祥子 S2, 安洁莉娜 S2 / S3, 予愿安洁莉娜 S1's take-off mode; 2026-10-23)
-});
-
-/**
  * A cast's clip variants (docs/rules/render.md 「Spine 클립 커버리지」 G, maintainer's notes 2026-10-14): the sim names the
  * variant of a cast in its 'skill' event (a kit's `castVariant`, server/sim/skills.js _evOn) and the skill clip's
  * `variants[name]` overlays its clips for that cast (render/spine.js setSkill). Model key prefix → { [0-based skill
@@ -320,14 +276,25 @@ export const SKILL_STATE_CLIPS = Object.freeze({
   'op:char_4179_monstr:': { 2: { deploys: { back: 'Skill_3_Back' } } },
 });
 
-// The appliers of the tables below SKILL_CLIP_OVERRIDES, one row each (mutate `anims`; `names` = the skeleton's clips, null =
-// keep every clip): applyAnimOverrides runs them with the hand rows, anim-keys.mjs overlayKeyRoles first with the rows the
-// client's keys give.
+// The appliers, one row each (mutate `anims`; `names` = the skeleton's clips, null = keep every clip): anim-keys.mjs
+// overlayKeyRoles runs them with the rows the client's keys give, then applyAnimOverrides those of the hand tables above.
 const hasIn = (names) => (n) => typeof n === 'string' && (!names || names.includes(n));
 /** The role clips of skill index i: skills[i] and the `skill` role when it is that skill. */
 const skillClips = (anims, i) => [...new Set([anims.skills?.[i], anims.skill?.index === Number(i) ? anims.skill : null])].filter(Boolean);
 
-/** An ATTACK_ALTS row: every role clip whose loop is a row key gains its `alts` / `pick` (/ `from`). */
+/**
+ * Attack clips that take turns (docs/rules/render.md 「Spine 클립 커버리지」 B): every role clip (attack, skill, skills[i])
+ * whose loop is a key of `map` ({ [loop clip]: { alts, pick, from? } }) gains `alts` (the clips, in the client's order),
+ * `pick` and `from`; render/spine.js
+ * chooses one per swing. `pick`: 'loop' = in turn (an UberAnimationEffectEmitter `_replaceGroup` with `_loopType` LOOP, an
+ * AbilitySelectableGroup `_selectAbilitySequentially` — from the first; AbilityRandomGroup `_selectMethod` 1 — `from: 1`,
+ * see below); 'random' = any (`_selectMethod` 0, `_loopType` RANDOM); 'other' = a random first, then never the clip just
+ * played (`_diffFromLastOneIfNotFirst`). Official client (2026-10-21, docs/rules/render.md 「Spine 클립 커버리지」 B):
+ * `AbilityRandomGroup._GetAbilityInternal` casts one child per attack; Loop adds 1 to `m_loopIndex` before
+ * reading it and `Reset` (every attach — a mode switch) sets it to 0, so its first attack after an attach is the
+ * second child (`from: 1`); `_SelectAbilityDifferentFromLastOne` leaves out the child just cast — by object, so
+ * 山's [Attack_1, Attack_2, Attack_1] (the same Attack_1 twice) alternates.
+ */
 export function putAlts(anims, map, names = null) {
   for (const c of [anims.attack, anims.skill, ...Object.values(anims.skills || {})]) {
     const alt = c && map[c.loop];
@@ -425,7 +392,12 @@ export function putEnemyAttackKeys(entry, rec) {
   return done;
 }
 
-/** An EQUIP_ROLES row: anims.equip[i]. */
+/**
+ * The resting clips a skill sets for the whole battle (docs/rules/render.md 「Spine 클립 커버리지」 E): a skill whose prefab
+ * root has `_defaultModeIndex` ≥ 0 makes that charpack mode the operator's default mode (`Character._GetDefaultModeIndex` →
+ * `Unit.OnInit` SwitchMode), so the mode's `_replaceAnimPairs` (Born → Start_n, Idle → …, Attack → …) hold from the
+ * deployment on. `map` = { [0-based skill index]: { deploy?, idle?, attack? } } → anims.equip (render/spine.js setSkillIndex).
+ */
 export function putEquip(anims, map, names = null) {
   const has = hasIn(names);
   for (const [i, roles] of Object.entries(map)) {
@@ -443,7 +415,12 @@ export function putEquip(anims, map, names = null) {
   return anims;
 }
 
-/** A UP_CLIPS row (the Back model's): the role clips' `up`. */
+/**
+ * Facing-up clips (docs/rules/render.md 「Spine 클립 커버리지」 U): an ability with `_upAnimKey` plays it when its unit faces
+ * up (`AbstractAnimatedAbility.GetAnimKey`: down, up, then its key; `_faceToTarget` → the facing, else the deploy
+ * direction), and these clips live in the Back skeleton, which the renderer draws facing up only. `map` = { attack?: clip,
+ * skills?: { [0-based skill index]: clip } } → the Back roles' `up` (render/spine.js _loopOf, an instant skill's clip).
+ */
 export function putUp(anims, map, names = null) {
   const has = hasIn(names);
   if (anims.attack && has(map.attack)) anims.attack.up = map.attack;
@@ -517,10 +494,7 @@ export function applyAnimOverrides(key, anims, names = null) {
     }
   }
   const rows = (table) => Object.entries(table).filter(([prefix]) => key.startsWith(prefix)).map(([, map]) => map);
-  for (const map of rows(ATTACK_ALTS)) putAlts(anims, map, names);
   for (const map of rows(COMBAT_CLIPS)) putCombat(anims, map, names);
-  for (const map of rows(EQUIP_ROLES)) putEquip(anims, map, names);
-  for (const [id, map] of Object.entries(UP_CLIPS)) if (key === `op:${id}:back`) putUp(anims, map, names);
   for (const map of rows(FIRST_ATTACK_BEGIN)) putFirst(anims, map, names);
   for (const [prefix, map] of Object.entries(SIGNAL_CLIPS)) {
     if (!key.startsWith(prefix)) continue;

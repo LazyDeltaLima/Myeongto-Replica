@@ -13,7 +13,7 @@ import { KIT_OFFICIAL, tplPlays } from '../../public/js/render/fx/kitofficial.js
 import { rowsFor, buildPlays, isGuard } from '../../tools/build-fx-plays.mjs';
 import { judgeable, whenPlays } from '../../public/js/render/fx/conds.js';
 import { KEY_FX, HINT_FX, SOURCE_FX, LAYER_FX, STACK_FX, END_FX, STATUS_FX, SUMMON_FX } from '../../public/js/render/fxstatus.js';
-import { TALENT_ALWAYS, SKILL_HELD, SKILL_EDGE, CAST_END, NOTE_FX, DEPLOY_FX, noteEffects, effectsFor, isVariant, isDirectional, fxBundleOf, DOLL_SWITCH_FX } from '../../public/js/render/fxmap.js';
+import { TALENT_ALWAYS, SKILL_HELD, SKILL_EDGE, CAST_END, NOTE_FX, DEPLOY_FX, noteEffects, effectsFor, isVariant, isDirectional, DOLL_SWITCH_FX } from '../../public/js/render/fxmap.js';
 import { PLAYS as FIXED } from './fxPlays.js';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -391,5 +391,3 @@ export function unplayed(tables) {
   }
   return [...out.values()].sort((a, b) => (a.bundle + a.fx + a.key).localeCompare(b.bundle + b.fx + b.key));
 }
-
-export { fxBundleOf };

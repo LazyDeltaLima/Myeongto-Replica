@@ -60,6 +60,7 @@ import { basename, dirname, join, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildRecordOverlay, applyFileOverlay, OVERLAY_VERSION } from '../shared/i18nData.js';
 import { gamedataBase, translatedBase, TRANSLATED_CACHE } from './gamedata-url.mjs';
+import { cleanNum, PLACEHOLDER, resolvePlaceholders, stripRich, unescapeNewlines } from './gamedata-text.mjs';
 import { CARD_EXTRA_OPERATORS } from '../shared/cardOperators.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -202,7 +203,7 @@ export const DATA_FILES = Object.freeze(['chess', 'backups', 'tokens', 'bonds', 
  * Research / developer notes of the data files (English with Chinese terms; no screen shows them): never translated,
  * counted apart. A leaf is a note when one of these keys is on its path, or its own key is in NOTE_LEAF_KEYS.
  */
-const NOTE_KEYS = new Set(['spec', 'implFormula', 'assumed', 'notes', 'formula', 'helperOrder', '_why', '_doc', 'algorithm', 'titleRule']);
+const NOTE_KEYS = new Set(['spec', 'assumed', 'notes', 'formula', 'helperOrder', '_why', '_doc', 'algorithm', 'titleRule']);
 const NOTE_LEAF_KEYS = new Set(['cards', 'rule', 'note_dev']);
 
 /** Fields whose translation also feeds the `names` map (server ticker / toast args are data names). */
@@ -215,17 +216,8 @@ const CJK = /[\u3400-\u9fff\uf900-\ufaff]/;
 const RICH = /<[@$#][^<>]*>|<\/>/;
 const hasCjk = (s) => typeof s === 'string' && CJK.test(s);
 
-// ===== text helpers (kept identical to tools/build-data.mjs: the zh round trip in the report proves it) ============
+// ===== text helpers (the texts themselves: tools/gamedata-text.mjs, as tools/build-data.mjs) ========================
 
-export function unescapeNewlines(s) { return typeof s === 'string' ? s.replace(/\\n/g, '\n') : s; }
-export function stripRich(s) {
-  if (typeof s !== 'string') return s ?? null;
-  return unescapeNewlines(s)
-    .replace(/<[@$#][^<>]*>/g, '')
-    .replace(/<\/>/g, '')
-    .replace(/<\/?color[^<>]*>/gi, '')
-    .replace(/<\/?[bi]>/gi, '');
-}
 /**
  * A raw (marked-up) text from its plain translation: each simple span `<@tag>inner</>` (no markup inside) of the
  * Chinese raw text wraps the same inner text in the translation — a number or a Latin word as it is, a Chinese one
@@ -265,36 +257,6 @@ export function retagPlain(zhRaw, plain, translate = () => null) {
   let out = '', pos = 0;
   for (const w of wraps) { out += plain.slice(pos, w.at) + w.open + plain.slice(w.at, w.end) + '</>'; pos = w.end; }
   return out + plain.slice(pos);
-}
-function cleanNum(v) {
-  if (typeof v !== 'number' || !Number.isFinite(v)) return v;
-  if (Number.isInteger(v) || Math.abs(v) >= 1e6) return v;
-  return Math.round(v * 1e6) / 1e6;
-}
-export function formatValue(v, fmt) {
-  if (typeof v !== 'number' || !Number.isFinite(v)) return String(v);
-  if (!fmt) return String(cleanNum(v));
-  const pct = fmt.endsWith('%');
-  const core = pct ? fmt.slice(0, -1) : fmt;
-  const decimals = core.includes('.') ? core.split('.')[1].length : 0;
-  const x = pct ? v * 100 : v;
-  const rounded = Math.sign(x) * Math.round(Math.abs(x) * 10 ** decimals + 1e-9) / 10 ** decimals;
-  return rounded.toFixed(decimals) + (pct ? '%' : '');
-}
-const PH = /\{(-?)([^{}:]+)(?::([^{}]+))?\}/g;
-/** Resolve {key}, {-key}, {key:0%} against a blackboard (case-insensitive); unknown keys stay verbatim. */
-export function resolvePlaceholders(text, bb, bbStr = {}) {
-  if (typeof text !== 'string') return text ?? null;
-  const lower = new Map();
-  for (const [k, v] of Object.entries(bb || {})) lower.set(k.toLowerCase(), v);
-  const lowerStr = new Map();
-  for (const [k, v] of Object.entries(bbStr || {})) lowerStr.set(k.toLowerCase(), v);
-  return text.replace(PH, (m, neg, key, fmt) => {
-    const k = key.trim().toLowerCase();
-    if (lowerStr.has(k) && (!lower.has(k) || !fmt)) return lowerStr.get(k);
-    if (lower.has(k)) return formatValue(neg ? -lower.get(k) : lower.get(k), fmt);
-    return m;
-  });
 }
 const hasPlaceholder = (s) => typeof s === 'string' && /\{-?[A-Za-z_@][^{}:]*(?::[^{}]+)?\}/.test(s);
 
@@ -505,7 +467,7 @@ export function inverseFormat(template, text) {
   const parts = [];
   let last = 0;
   let re = '^';
-  for (const m of template.matchAll(PH)) {
+  for (const m of template.matchAll(PLACEHOLDER)) {
     re += escapeRe(template.slice(last, m.index)) + '([\\s\\S]*?)';
     parts.push({ neg: m[1] === '-', key: m[2].trim(), fmt: m[3] || null });
     last = m.index + m[0].length;

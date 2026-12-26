@@ -171,7 +171,7 @@ test('a channel holding the mode\'s Idle beside a clip ability; a held default m
     ],
   };
   const front = keyRoles(op, clips('Idle', 'Attack', 'Idle_2', 'Attack_2', 'Skill_Loop', 'Skill_3_Begin', 'Skill_3_Idle', 'Skill_3_End', 'Skill_3_Attack', 'Skill_4_Loop', 'Start_4'));
-  assert.equal(front.skills[0].via, 'attack', 'the default mode a skill holds from the deployment is not its clip (EQUIP_ROLES)');
+  assert.equal(front.skills[0].via, 'attack', 'the default mode a skill holds from the deployment is not its clip (putEquip)');
   assert.equal(front.skills[1].loop, 'Skill_Loop', 'the side facing mode on the front skeleton');
   assert.equal(keyRoles(op, clips('Idle', 'Attack', 'Skill_Loop_Up')).skills[1].loop, 'Skill_Loop_Up', 'the up one on the back');
   assert.deepEqual([front.skills[2].begin, front.skills[2].loop, front.skills[2].end, front.skills[2].idle], ['Skill_3_Begin', 'Skill_3_Attack', 'Skill_3_End', 'Skill_3_Idle']);

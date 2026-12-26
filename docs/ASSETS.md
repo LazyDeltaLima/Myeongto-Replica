@@ -326,7 +326,7 @@ Clip      = { begin: string|null, loop: string, end: string|string[]|null /* an 
               signals?: { [signal]: string } /* an 'atk' the sim marks as another ability, e.g. 'T.1' (SIGNAL_CLIPS) */,
               firstBegin?: true /* attack role: `begin` opens a spell of attacks only (FIRST_ATTACK_BEGIN) */,
               attackBegin?: string, attackEnd?: string /* skill clip: its spell of attacks' own begin / end */,
-              up?: string /* Back skeleton: the facing-up clip it attacks with (UP_CLIPS) */ }
+              up?: string /* Back skeleton: the facing-up clip it attacks with (putUp) */ }
 SkillClip = Clip & { index: number /* 0-based skill index */, idle: string|null /* Skill_n_Idle */,
                     die?: string, stun?: string /* its mode's Die / Stun pair (SKILL_STATE_CLIPS) */,
                     variants?: { [name]: { begin?, loop?, end?, idle? } } /* a cast's clip variant (SKILL_VARIANTS) */,
@@ -338,7 +338,7 @@ Roles = {
   skill: SkillClip|null,   // for the chess's default skill (primary index)
   skills?: { [index]: SkillClip },   // when the char is used with several default skills (backups)
   equip?: { [index]: { deploy?: string, idle?: string, attack?: Clip } },   // the resting clips while that skill is
-                           //   equipped (its `_defaultModeIndex` mode; tools/assets/anim-overrides.mjs EQUIP_ROLES)
+                           //   equipped (its `_defaultModeIndex` mode; tools/assets/anim-overrides.mjs putEquip)
   die: string|null,        // null ⇒ a Back model gives way to the Front model's Die (DESIGN §22.1); any other
                            //   skeleton holds its idle's first frame while it fades out
   move: Clip|null,         // enemies: Move_Begin|Move_Start + Move_Loop|Move + Move_End → Run_*
@@ -362,9 +362,9 @@ own around the plain attack.
 `alts` / `pick` (the client's AbilityRandomGroup / UberAnimationEffectEmitter `_replaceGroup` / sequential ability groups):
 every attack of that role plays one of `alts` — in turn from the first (`loop`, `from: 1` from the second), any (`random`),
 or a random first and then never the one just played (`other`) (`render/spine.js _nextAlt`).
-The table names in the comments above (`ATTACK_ALTS`, `COMBAT_CLIPS`, `UP_CLIPS`, `EQUIP_ROLES`, `SKILL_STATE_CLIPS`,
-`FIRST_ATTACK_BEGIN`) are the shapes of `tools/assets/anim-overrides.mjs`; where the client's clip keys are extracted their
-rows come from the keys (`tools/assets/anim-keys.mjs keyTables`) and the hand rows left there are what the keys cannot say.
+The names in the comments above are the hand tables (`COMBAT_CLIPS`, `SKILL_STATE_CLIPS`, `FIRST_ATTACK_BEGIN` …) and the
+appliers (`putUp`, `putEquip`) of `tools/assets/anim-overrides.mjs`; the rows come from the client's clip keys
+(`tools/assets/anim-keys.mjs keyTables`), and the hand rows left are what the keys cannot say.
 A skill clip may also come from directional-only animations when a model has no undirected ones: for example `Skill_Right_Loop` (`char_279_excu`) or `Skill_Loop_Up` (the Back model of `char_431_ashlok`).
 
 The resolver's full precedence list is in the header of `tools/assets/anim-roles.mjs`.

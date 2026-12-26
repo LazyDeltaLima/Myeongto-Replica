@@ -57,6 +57,7 @@ import { ENEMY_CARDS } from '../shared/ascensionCards.js';
 import { assertConfig } from '../server/match/configCheck.js';
 import { gamedataBase, SEASON_GAMEDATA } from './gamedata-url.mjs';
 import { normalizeFlat } from './gamedata-flat.mjs';
+import { cleanNum, resolvePlaceholders, stripRich, unescapeNewlines } from './gamedata-text.mjs';
 import { composeStageLevel, isFrameLevel, levelDrift, placeWaveLevel, subLevelPath, waveOrigin } from './level-fields.mjs';
 
 // ===== CLI & IO ==================================================================================
@@ -242,30 +243,8 @@ function levelPath(idOrLevelId) {
 
 // ===== text & blackboard helpers ================================================================
 
-/** Replace literal "\n" escape sequences used by skill texts with real newlines. */
-function unescapeNewlines(s) { return typeof s === 'string' ? s.replace(/\\n/g, '\n') : s; }
-
-/**
- * Strip official rich-text markup (<@ba.vup>…</>, <$ba.sluggish>…</>, <color=…>) but keep literal
- * trigger labels such as <获得时> / <在场6名…>.
- */
-function stripRich(s) {
-  if (typeof s !== 'string') return s ?? null;
-  return unescapeNewlines(s)
-    .replace(/<[@$#][^<>]*>/g, '')
-    .replace(/<\/>/g, '')
-    .replace(/<\/?color[^<>]*>/gi, '')
-    .replace(/<\/?[bi]>/gi, '');
-}
 /** Raw rich text with newlines normalized (markup kept). */
 function richRaw(s) { return typeof s === 'string' ? unescapeNewlines(s) : s ?? null; }
-
-/** Round away float noise; keep integers and huge values untouched. */
-function cleanNum(v) {
-  if (typeof v !== 'number' || !Number.isFinite(v)) return v;
-  if (Number.isInteger(v) || Math.abs(v) >= 1e6) return v;
-  return Math.round(v * 1e6) / 1e6;
-}
 
 /**
  * Flatten an official blackboard list [{key,value,valueStr}] into { bb, bbStr }.
@@ -292,43 +271,10 @@ function flattenBB(list, ctxLabel = '') {
   }
   return { bb, bbStr };
 }
-/** Format a number like the client's C#-style format strings ('0%', '0.0%', '0', '0.0'). */
-function formatValue(v, fmt) {
-  if (typeof v !== 'number' || !Number.isFinite(v)) return String(v);
-  if (!fmt) return String(cleanNum(v));
-  const pct = fmt.endsWith('%');
-  const core = pct ? fmt.slice(0, -1) : fmt;
-  const decimals = core.includes('.') ? core.split('.')[1].length : 0;
-  const x = pct ? v * 100 : v;
-  const rounded = Math.sign(x) * Math.round(Math.abs(x) * 10 ** decimals + 1e-9) / 10 ** decimals;
-  return rounded.toFixed(decimals) + (pct ? '%' : '');
-}
-
-/**
- * Resolve {key}, {-key}, {key:0%} placeholders against a flattened blackboard (case-insensitive).
- * Unknown keys are kept verbatim and reported.
- */
-function resolvePlaceholders(text, bb, bbStr = {}, label = '') {
-  if (typeof text !== 'string') return text ?? null;
-  const lower = new Map();
-  for (const [k, v] of Object.entries(bb || {})) lower.set(k.toLowerCase(), v);
-  const lowerStr = new Map();
-  for (const [k, v] of Object.entries(bbStr || {})) lowerStr.set(k.toLowerCase(), v);
-  return text.replace(/\{(-?)([^{}:]+)(?::([^{}]+))?\}/g, (m, neg, key, fmt) => {
-    const k = key.trim().toLowerCase();
-    if (lowerStr.has(k) && (!lower.has(k) || !fmt)) return lowerStr.get(k);
-    if (lower.has(k)) {
-      const v = lower.get(k);
-      return formatValue(neg ? -v : v, fmt);
-    }
-    if (label) warn(`unresolved placeholder ${m} in ${label}`);
-    return m;
-  });
-}
 
 /** Build the {desc, descRaw} pair for an official rich text (placeholders resolved when bb given). */
 function textPair(raw, bb, bbStr, label) {
-  const resolved = bb ? resolvePlaceholders(richRaw(raw), bb, bbStr, label) : richRaw(raw);
+  const resolved = bb ? resolvePlaceholders(richRaw(raw), bb, bbStr, label ? (m) => warn(`unresolved placeholder ${m} in ${label}`) : null) : richRaw(raw);
   return { desc: stripRich(resolved), descRaw: resolved };
 }
 
@@ -2555,7 +2501,6 @@ function buildEffects(ctx) {
     out[effectId] = {
       effectId, effectType: e.effectType, name: e.effectName || null,
       desc: stripRich(e.effectDesc), descRaw: richRaw(e.effectDesc),
-      counterType: e.effectCounterType || 'NONE', continuedRound: e.continuedRound ?? -1,
       decoIconId: e.effectDecoIconId || null, enemyPrice: e.enemyPrice || 0,
       buffs, params: effectParams(buffs),
     };
@@ -2664,7 +2609,8 @@ function buildBonds(ctx, chess, effects) {
       bb, bbStr, buffs: buffs.map((x) => ({ key: x.key, bb: x.bb, bbStr: x.bbStr })),
       baseParams: baseList, perStackParams: perList,
       members, visibleMembers: members.filter((id) => chess[id].visible),
-      spec: rb?.spec || null,
+      // (its howToPlay, advice to a player, stays in the research file)
+      spec: rb?.spec ? Object.fromEntries(Object.entries(rb.spec).filter(([k]) => k !== 'howToPlay')) : null,
     };
   }
   return out;
@@ -2758,7 +2704,7 @@ function specialHammerIds(effects) {
 
 /**
  * Rules the official item text leaves out, by normal item id (both qualities): `note` = a player-facing line shown under
- * the effect in the item card (items.json `note`), `implFormula` replaces research 04's formula.
+ * the effect in the item card (items.json `note`).
  *   突变细胞 — not consumed (player feedback after 0.1.0): PRTS 卫戍协议：盟约 下半/PRTS盟约记录 备注 "生效时，原干员销毁，
  *     获得一名高一阶的随机初始干员（最高六阶）", and a destroyed operator's equipment comes off (PRTS 卫戍协议/帮助 "佩戴的
  *     装备无法手动卸除，在失去该干员（干员出售、销毁、合并等）或装备合并为进阶品质时自动卸除"); the text never says 销毁 for
@@ -2771,10 +2717,6 @@ function specialHammerIds(effects) {
 const ITEM_RULES = Object.freeze({
   chess_item_5_08_e_a: {
     note: '生效时原干员销毁，突变细胞与其他装备退回整备区，可再次配发；随后获得一名高一阶的随机初始干员（最高6阶），进入整备区，需要重新部署',
-    implFormula: 'After the battle: the carrier is destroyed wherever it stands (a board tile is freed); its equipment, the '
-      + 'cell included, returns to the hand first (overflow temp; the cell is not consumed); then a random NORMAL operator '
-      + 'one tier higher (max 6; an elite carrier too) is gained like any gained operator: the hand, overflow temp, a '
-      + 'completed merge as usual (the elite on a consumed deployed copy\'s tile, never the carrier\'s). Never merges.',
   },
 });
 
@@ -2876,7 +2818,6 @@ function buildItems(ctx, effects) {
       // its category only steers the AI seats (bot.js: SURVIVAL goes to blockers first): from the text, an item that raises
       // the block count (阻挡数+) and its 组合 partner are SURVIVAL, the rest stays unclassified (to the damage dealers)
       category: ri?.category || (!ri && (raisesBlock(chessId) || (t.canFuse && t.fuseWith && raisesBlock(t.fuseWith))) ? 'SURVIVAL' : null), kind: ri?.kind || (!ri && t.trapDuration === 0 ? 'consume_on_equip' : null), family: ri?.family || null,
-      implFormula: rule?.implFormula || ri?.implFormula || null,
       note: rule?.note || null,
       rangeGrid: Array.isArray(ri?.rangeGrids) ? ri.rangeGrids.map((g) => [g.row, g.col]) : null,
       // used without the direction step (placeDirection: its trap prefab's build condition — 画卷 alone asks for one)
@@ -2915,7 +2856,6 @@ function buildBands(ctx, effects) {
       buffs: (eff?.buffs || []).map((x) => ({ key: x.key, bb: x.bb, bbStr: x.bbStr })),
       params: eff?.params || {},
       victorCount: b.victorCount, rewardModulus: b.bandRewardModulus ?? 1,
-      unlockDesc: meta.unlockDesc || null,
       ...(act.skillInfoDataDict ? bandSeasonFields(ctx, b, effects) : {}),
     };
   }
@@ -3027,7 +2967,7 @@ const ENEMY_STAT_FIELDS = {
   maxHp: 'maxHp', atk: 'atk', def: 'def', magicResistance: 'res', moveSpeed: 'moveSpeed',
   baseAttackTime: 'bat', attackSpeed: 'aspd', blockCnt: 'blockCnt', massLevel: 'massLevel',
   hpRecoveryPerSec: 'hpRecoveryPerSec', tauntLevel: 'tauntLevel', epDamageResistance: 'elementDmgRes',
-  epResistance: 'elementRes', damageHitratePhysical: 'hitRatePhys', damageHitrateMagical: 'hitRateArts',
+  epResistance: 'elementRes', damageHitrateMagical: 'hitRateArts',
   rangeRadius: 'rangeRadius', lifePointReduce: 'lpr',
 };
 const DMG_MAP = { PHYSIC: 'phys', MAGIC: 'arts', HEAL: 'heal', NO_DAMAGE: 'none', TRUE: 'true', ELEMENT: 'element' };
@@ -5002,11 +4942,6 @@ function buildEnemies(ctx) {
     typeOf.get(k).push(type);
   }
   const specialType = new Map(Object.values(act.specialEnemyInfoDict || {}).map((e) => [e.specialEnemyKey, e.type]));
-  const inactiveIn = new Map();
-  for (const m of Object.values(act.modeDataDict)) for (const k of m.inactiveEnemyKey || []) {
-    if (!inactiveIn.has(k)) inactiveIn.set(k, []);
-    inactiveIn.get(k).push(m.modeId);
-  }
   const out = {};
   const allKeys = collectEnemyKeys(ctx);
   for (const key of allKeys) {
@@ -5039,7 +4974,7 @@ function buildEnemies(ctx) {
       massLevel: mv(at.massLevel, 0), lpr: mv(data.lifePointReduce, 1),
       hpRecoveryPerSec: cleanNum(mv(at.hpRecoveryPerSec, 0)),
       elementRes: cleanNum(mv(at.epResistance, 0)), elementDmgRes: cleanNum(mv(at.epDamageResistance, 0)),
-      hitRatePhys: cleanNum(mv(at.damageHitratePhysical, 0)), hitRateArts: cleanNum(mv(at.damageHitrateMagical, 0)),
+      hitRateArts: cleanNum(mv(at.damageHitrateMagical, 0)),
       dmgType, dmgTypes, motion: mv(data.motion, 'WALK'),
       immunities: {
         stun: !!mv(at.stunImmune, false), silence: !!mv(at.silenceImmune, false), sleep: !!mv(at.sleepImmune, false),
@@ -5122,8 +5057,6 @@ function buildEnemies(ctx) {
       acTypes: typeOf.get(key) || [], acType: specialType.get(key) || (typeOf.get(key) || [])[0] || null,
       templateSlot: slots[key] || null,
       summons: rand?.extraEnemyKeyList || [],
-      inactiveIn: inactiveIn.get(key) || [],
-      seasonOverride: override ? Object.keys(definedFields(override)) : null,
       // a bond summon built from this enemy record (bonds/walker.js): the abnormal flags its prefab holds (tokenAbnormal)
       ...(ctx.tokenAbnormal.tokens?.[key] ? { abnormal: tokenAbnormal(ctx, key) } : {}),
       iconId: key, spine: mv(data.prefabKey) || key,
@@ -5318,13 +5251,6 @@ function buildWaves(ctx, enemies) {
     else if (/_tr\d+$/.test(id)) kind = 'training';
     else if (/_h08_/.test(id)) kind = 'hidden';
     else if (bossIds.length) kind = 'boss';
-    const slotCounts = {};
-    let total = 0;
-    for (const sp of spawns) {
-      if (sp.action) continue;
-      if (sp.slot) slotCounts[sp.slot] = (slotCounts[sp.slot] || 0) + sp.count;
-      if (!sp.unharmful) total += sp.count;
-    }
     out[id] = {
       id, kind, solo: /_s$/.test(id), bossId: bossIds.length === 1 ? bossIds[0] : bossIds.length ? bossIds : null,
       maxPlayTime: opt('maxPlayTime'),
@@ -5334,7 +5260,6 @@ function buildWaves(ctx, enemies) {
       routes: (lv.routes || []).map(resolveRoute),
       extraRoutes: (lv.extraRoutes || []).map(resolveRoute),
       spawns, branches, overrides, devices,
-      totalCount: total, slotCounts,
       usedBy: uses.sort((a, b) => naturalCmp(a.modeId, b.modeId) || a.round - b.round),
     };
     for (const sp of spawns) {
@@ -5620,20 +5545,19 @@ function buildStages(ctx, modesById) {
     const platformAt = new Set(activeBlocking.filter((d) => d.role === 'platform').map((d) => d.pos.join(',')));
     const waterPlatformAt = new Set(devices.filter((d) => d.active && d.role === 'waterPlatform').map((d) => d.pos.join(',')));
     const deployIn = (r0, r1, c0, c1) => {
-      const melee = [], rangedOnly = [], byDevice = [];
+      const melee = [], rangedOnly = [];
       for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
         const t = tileAt(r, c);
         if (!t) continue;
         const k = `${r},${c}`;
         const bt = effectiveBuildable(t);
-        const buildable = bt !== 'NONE';
-        if (platformAt.has(k)) { rangedOnly.push([r, c]); if (buildable) byDevice.push([r, c]); continue; }
-        if (blocked.has(k)) { if (buildable) byDevice.push([r, c]); continue; }
-        if (waterPlatformAt.has(k)) { melee.push([r, c]); if (!buildable) byDevice.push([r, c]); continue; }
+        if (platformAt.has(k)) { rangedOnly.push([r, c]); continue; }
+        if (blocked.has(k)) continue;
+        if (waterPlatformAt.has(k)) { melee.push([r, c]); continue; }
         if (t.heightType === 'LOWLAND' && (bt === 'ALL' || bt === 'MELEE')) melee.push([r, c]);
         else if (bt === 'RANGED' || (t.heightType === 'HIGHLAND' && bt === 'ALL' && !HAND_TILES.has(t.tileKey))) rangedOnly.push([r, c]);
       }
-      return { melee, rangedOnly, changedByDevices: byDevice };
+      return { melee, rangedOnly };
     };
 
     // Helper ground routes (the official flow field + smoothing, as crossed tiles), without / with the active devices.
@@ -5792,12 +5716,11 @@ function buildFactions(ctx, enemies) {
       beFactors: attrFactors(ctx),
       placeholders,
       powerFormula: 'P(k) = f32(f32(f32(atk*5) + f32(maxHp*1)) + f32(def*3)) + f32(3*res) — enemy_database level stats (enemies.json attrPower)',
-      countFormula: "n' = clamp(roundHalfEven(f32(f32(f32(n*P(tpl))/f(tpl)) / f32(P(new)/f(new)))), minReplacedEnemyCount, maxReplacedEnemyCount); f = beFactor",
       timingFormula: "unit i at preDelay + i*max(n*interval/n', minActionIntervalRatio*n*interval)",
       notes: [
         'Match start: shuffle the involveRandom types, keep specialEnemyNum (3); each owns `count` (3) of the maxLevelCnt (15) round slots, fillType (SPECIAL) the rest; the slots are shuffled (slot r = type of round r).',
         'Per round r: half = r <= firstHalfMaxRound; weighted (weight) pick among the entries of that type and half whose SPECIAL key is not in the mode inactiveEnemyKeys; normal/elite = a random attached key (never filtered).',
-        'Per SPAWN action whose key is a placeholder: skipped when isFly(new key) != placeholder fly flag (not spawned, not previewed); else the count follows countFormula and the units keep the action window (timingFormula). Literal keys and T/TF tokens are kept.',
+        'Per SPAWN action whose key is a placeholder: skipped when isFly(new key) != placeholder fly flag (not spawned, not previewed); else the count follows docs/DATA.md §10 `generation` and the units keep the action window (timingFormula). Literal keys and T/TF tokens are kept.',
         'Leader / hidden rounds use slot 14 / 15 (solo 标准: 9) with the same rule, so only the E or the EF escorts spawn.',
         'enemy_9012_acloon (炎佑) is never an enemy.',
       ],
@@ -6807,8 +6730,7 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
         combatTimeLimit: isBoss ? null : (waves[template]?.maxPlayTime ?? null),
         levelMaxPlayTime: waves[tplId]?.maxPlayTime ?? null,
         prepTime: multi || type === 'LOCAL' ? turn.normalPhaseTime ?? null : null,
-        prepTimeData: turn.normalPhaseTime ?? null,
-        isSpPrepare: entries.some((e) => e.isSpPrepare), isBoss, isHidden,
+        isBoss, isHidden,
         bossOvertimeAfter: isBoss ? required(turn, 'bossTurnHpReduceTime', `mode ${modeId} round ${r}`) : null,
       };
       enemyScale[r] = measured ? measured[roundNums.indexOf(r)] : enemyScaleFor(multipliers, type, m.modeDifficulty, r, isHidden, enemyStep);
@@ -6831,7 +6753,7 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
       specialPhaseTime: m.specialPhaseTime,
       activeBondIds: m.activeBondIdList || [], inactiveBondIds: m.inactiveBondIdList || [], inactiveEnemyKeys: m.inactiveEnemyKey || [],
       lastRound, bossRound, hiddenRound,
-      rounds, spRounds: roundNums.filter((r) => rounds[r].isSpPrepare),
+      rounds, spRounds: roundNums.filter((r) => battle[String(r)].some((e) => e.isSpPrepare)),
       combatTimeLimit, enemyScale, enemyEffects, enemyEffectsAssumed,
       // the pool rule's numbers live in the global bossHpScale below (one place restores the fixed pool); a key set here
       // would override it for this mode (match/gamedata.js bossPoolShareOf)
@@ -6839,7 +6761,6 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
       upgradePrices: levels.slice(0, -1).map((l) => shopLv[l].initialUpgradePrice),
       maxShopLevel: levels.length ? levels[levels.length - 1] : 6,
       shopSlots: Object.fromEntries(levels.map((l) => [l, { chess: shopLv[l].charChessCount, item: shopLv[l].itemCount }])),
-      levelTagColors: Object.fromEntries(levels.map((l) => [l, shopLv[l].levelTagBgColor])),
       stages: Object.values(stages).filter((s) => s.active && s.modes.includes(modeId)).map((s) => s.id),
       bossWeights: Object.fromEntries(Object.values(rounds).filter((x) => x.isBoss && !x.isHidden).flatMap((x) => Object.keys(x.bossTemplates)).map((b) => [b, act.bossInfoDict[b].weight])),
       hiddenBossWeights: Object.fromEntries(Object.values(rounds).filter((x) => x.isHidden).flatMap((x) => Object.keys(x.bossTemplates)).map((b) => [b, act.bossInfoDict[b].weight])),
@@ -6874,8 +6795,6 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
   const steps = Array.isArray(ac.enterStepList) ? ac.enterStepList : Object.values(ac.enterStepList || {});
   const step = (t, k) => required(steps.find((x) => x.stepType === t), k, `autoChessData.enterStepList ${t}`);
   const constant = (k) => required(ac.constData, k, 'autoChessData.constData');
-  const soloSpTimes = new Set(Object.values(act.modeDataDict).filter((m) => m.modeType === 'SINGLE').map((m) => m.specialPhaseTime));
-  if (soloSpTimes.size !== 1) throw new Error(`modeDataDict: the solo modes' specialPhaseTime differ (${[...soloSpTimes].join(', ')}) — config.timers.soloSpTimeData is one value`);
   return {
     season: SEASON,
     // the current season keeps its name as written; another one takes the activity table's (shared/seasons.js)
@@ -6883,12 +6802,11 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
     modes,
     economy: {
       income: incomeCurve(ROUND_INCOME),
-      leftoverFundsLost: true, leftoverFundsKeptByBands: constant('noMoneyTipsBand'),
+      leftoverFundsKeptByBands: constant('noMoneyTipsBand'),
       chessPrice, chessSell, chessStatus,
       refreshPrice: act.constData.shopRefreshPrice,
       freeze: { scope: 'allUnsoldSlots', price: 0, consumedAtRoundStart: true, refreshWhileFrozenRerollsAll: true, rewardOfferFreezable: false },
-      shopClearedAtCombatStart: 'unfrozenSlots',
-      itemSellable: false, itemDestroyRefund: 0,
+      itemDestroyRefund: 0,
       benchSize: act.constData.maxDeckChessCnt, tempSize: 5, deployCap: act.constData.maxBattleChessCnt,
       // 规程's 装备区 (none before it): the five temp tiles became equipment-only (map tile_acbag; PlayerState bagMode)
       ...(act.constData.maxDeckEquipmentChessCnt > 0 ? { equipHandSize: act.constData.maxDeckEquipmentChessCnt } : {}),
@@ -6905,7 +6823,6 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
       itemMergeCount: 2,
       rewardOffer: { count: 3, tierOffset: 1, maxTier: 6, price: 0, refreshable: false, freezable: false, expiresAtRoundEnd: true },
       handFillOrder: 'rightToLeft',
-      shopOdds: { model: 'copyWeighted', note: 'each slot draws 1 copy uniformly from remaining pool copies of unbanned visible chess with tier <= shop level; items: same tier shares, then uniform within tier [ASSUMED]' },
       borrowCount: act.constData.borrowCount,
       // 确定自选编队 (规程): how many of the player's 自选编队 each tier brings into a match ({ 5: 2, 6: 2 }); absent when the
       // season has none (盟约: every pick plays). The step itself is enterStepList's CUSTOM_CHECK (timers.enterSteps)
@@ -6960,8 +6877,7 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
       bandDraft: step('BAND_CHECK', 'time'), bandDraftHint: step('BAND_CHECK', 'hintTime'), bandTurn: 50,
       battleCheck: step('BATTLE_CHECK', 'time'),
       spFirst: 30, spTurn: required(act.modeDataDict.mode_multi_normal, 'specialPhaseTime', 'modeDataDict.mode_multi_normal'),
-      soloPrepTimeData: 300, soloSpTimeData: [...soloSpTimes][0],
-      chatCd: constant('chatCD'), chatBubble: constant('chatTime'), broadcastDelay: constant('broadcastBeginDelay'),
+      chatCd: constant('chatCD'), chatBubble: constant('chatTime'),
       enterSteps: (Array.isArray(ac.enterStepList) ? ac.enterStepList : Object.values(ac.enterStepList || {})).map((s) => ({ step: s.stepType, time: s.time, hint: s.hintTime, title: s.title })),
     },
     // the bonds drawn absent per match are no table field (a server rule): seasonBans

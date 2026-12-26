@@ -23,7 +23,8 @@ import {
 import { canonicalLang, computeChain, scriptOf, langFields, packMeta } from '../shared/i18nPacks.js';
 import { normalizeManifest, appVersionMatches, isVersionRange, readPackIndex, langMetaOf, PACK_TYPES, isPackPath, packIndexEntry } from '../shared/packs.js';
 import { buildRecordOverlay, applyFileOverlay, applyRecordOverlay } from '../shared/i18nData.js';
-import { buildOverlay, LANG_SOURCES, retagPlain, stripRich } from '../tools/build-i18n.mjs';
+import { buildOverlay, LANG_SOURCES, retagPlain } from '../tools/build-i18n.mjs';
+import { stripRich } from '../tools/gamedata-text.mjs';
 import { scanPacks, createPackRegistry, packIndexOf } from '../server/packs.js';
 import { createDataStore } from '../public/js/data.js';
 import { checkPack, packTemplate } from '../tools/i18n.mjs';

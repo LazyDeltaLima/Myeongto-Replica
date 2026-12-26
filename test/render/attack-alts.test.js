@@ -1,5 +1,5 @@
-// Attack clips taking turns (anims `alts` / `pick`, tools/assets/anim-overrides.mjs ATTACK_ALTS), the clip on a blocked
-// enemy (`combat`, COMBAT_CLIPS) and an equipped skill's resting clips (anims `equip`, EQUIP_ROLES) — docs/rules/render.md
+// Attack clips taking turns (anims `alts` / `pick`, tools/assets/anim-overrides.mjs putAlts), the clip on a blocked
+// enemy (`combat`, COMBAT_CLIPS) and an equipped skill's resting clips (anims `equip`, putEquip) — docs/rules/render.md
 // 「Spine 클립 커버리지」 A, B and E: every swing plays one
 // of the role's clips (in turn, at random, never the same twice). Real manifest entries, headless fake PIXI like
 // test/local-patch-skill-clips.test.js.
@@ -108,7 +108,7 @@ test('a model swapped mid-swing keeps the swing\'s clip (swingElapsed alt → sw
 });
 
 // A skill whose `_defaultModeIndex` sets the operator's default mode (anims.equip, tools/assets/anim-overrides.mjs
-// EQUIP_ROLES; docs/rules/render.md 「Spine 클립 커버리지」 E): its resting clips hold from the deployment on.
+// putEquip; docs/rules/render.md 「Spine 클립 커버리지」 E): its resting clips hold from the deployment on.
 test('望 with S2 equipped: deploys with Start_2, idles in Idle_2, attacks Attack_2_A / _B in turn; with S1 the plain set', () => {
   const a = actor('char_2027_wang', 1);
   assert.equal(a.current, 'Idle_2', 'repose on the equipped idle');

@@ -190,7 +190,7 @@ export function keyRoles(op, durations, info = null) {
       if (n != null) m = n;
     }
     // a skill whose prefab makes its mode the default one (`_defaultModeIndex`, 望 S2) holds that mode from the deployment on:
-    // its pairs are the operator's resting clips (anim-overrides.mjs EQUIP_ROLES), not the skill's — unless the skill's own
+    // its pairs are the operator's resting clips (anim-overrides.mjs putEquip), not the skill's — unless the skill's own
     // buff switches back to the Default mode (modeEndsWithSkill: 止颂 S2), when the mode is the skill's run
     const held = m > 0 && s?.defaultMode === m && !modeEndsWithSkill(s);
     const abs = s?.abilities || {};
@@ -405,7 +405,7 @@ export function keyRoles(op, durations, info = null) {
  * itself (`mode` 0: the switch_mode its buff names — 止颂 S2 `lessng_s2[switch_mode]`, a SwitchMode to 0 on ON_BUFF_FINISH):
  * the mode lasts the skill's run (the sim's skill window, a PASSIVE skill with a duration started by every deployment), so
  * its clips are the skill's roles — begin, idle, attack, the skin's mix back to Idle as its end, the Born pair as its deploy —
- * and not the unit's resting clips for the whole battle (EQUIP_ROLES). docs/rules/render.md 「Spine 클립 커버리지」 I.
+ * and not the unit's resting clips for the whole battle (putEquip). docs/rules/render.md 「Spine 클립 커버리지」 I.
  * @param {{ defaultMode?: unknown, mode?: unknown } | null | undefined} s the skill's anim-keys record
  */
 function modeEndsWithSkill(s) {
@@ -413,11 +413,11 @@ function modeEndsWithSkill(s) {
 }
 
 /**
- * The rows of the anim-overrides.mjs tables that the keys give (overlayKeyRoles applies them with its appliers, before the
- * hand rows): ATTACK_ALTS (an AbilityRandomGroup / sequential ability group around an attack, an UberAnimationEffectEmitter's
- * `_replaceGroup`), COMBAT_CLIPS (the mode's `_combat` where its clip is not the attack's), UP_CLIPS (an `_upAnimKey`),
- * EQUIP_ROLES (the `_defaultModeIndex` mode's Born / Idle / attack), SKILL_STATE_CLIPS (the skill mode's Die / Stun / Born
- * pairs), FIRST_ATTACK_BEGIN (a ThreePart attack's first-attack begin).
+ * The clip rows the keys give (overlayKeyRoles applies them with the anim-overrides.mjs put* appliers, before the hand
+ * rows): `alts` (an AbilityRandomGroup / sequential ability group around an attack, an UberAnimationEffectEmitter's
+ * `_replaceGroup`), `combat` (the mode's `_combat` where its clip is not the attack's), `up` (an `_upAnimKey`),
+ * `equip` (the `_defaultModeIndex` mode's Born / Idle / attack), `states` (the skill mode's Die / Stun / Born
+ * pairs), `first` (a ThreePart attack's first-attack begin).
  */
 function keyTables(op, out, meta, { J, pairs, abClip }) {
   const modes = op?.modes || [];

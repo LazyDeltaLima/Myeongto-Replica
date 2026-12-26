@@ -163,14 +163,3 @@ export class TestClient {
     return this.closed;
   }
 }
-
-/**
- * Connect and say hello in one step.
- * @param {string} url @param {string} name @param {string} [token]
- * @returns {Promise<{ client: TestClient, welcome: any }>}
- */
-export async function connectAs(url, name, token) {
-  const client = await TestClient.connect(url);
-  const welcome = await client.hello(name, token);
-  return { client, welcome };
-}

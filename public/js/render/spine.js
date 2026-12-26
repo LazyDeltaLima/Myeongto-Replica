@@ -1254,7 +1254,7 @@ export class SpineActor {
 
   /**
    * A new attack of role `clip` begins: when the role's clips take turns (anims `alts`, tools/assets/anim-overrides.mjs
-   * ATTACK_ALTS — the client's AbilityRandomGroup / UberAnimationEffectEmitter `_replaceGroup` / sequential ability group),
+   * putAlts — the client's AbilityRandomGroup / UberAnimationEffectEmitter `_replaceGroup` / sequential ability group),
    * choose this attack's clip by `pick`: 'loop' in turn from the first (from clip `from` — an AbilityRandomGroup Loop starts
    * at its second child), 'random' any, 'other' a random first and then never the one just played. `keep` = the clip to keep
    * (a model swapped mid-swing). True when the role has turns.
