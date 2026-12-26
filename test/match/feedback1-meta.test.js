@@ -12,7 +12,7 @@
 //      new operator waits on the bench; pointed out in PR #2). Bots / AI 托管 deploy it in their normal placement step.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeMatch, give, giveItem, legalTileFor, checkInvariants, DATA } from './harness.js';
+import { makeMatch, give, giveItem, legalTileFor, checkInvariants, DATA, clearPieces } from './harness.js';
 import { createRegistry } from '../../server/match/effectsMeta.js';
 import { botPrep, botPrepEnd, cellTarget } from '../../server/match/bot.js';
 import { mergeTile } from '../../server/match/board.js';
@@ -32,10 +32,7 @@ function setup({ seed = 70, mode = 'solo' } = {}) {
   h.toPrep(1);
   const m = h.m;
   const ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean), ...ps.temp.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear();
-  ps.hand.fill(null);
-  ps.temp.fill(null);
+  clearPieces(ps, { temp: true, recompute: false });
   ps.offers.length = 0;
   ps.funds = 50;
   ps.layers = {};

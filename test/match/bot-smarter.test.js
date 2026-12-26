@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { PHASE } from '../../shared/constants.js';
 import { botPickBand, botPickCard, bountyKillChance, itemTarget, arrange, botPrepBegin, botPrepEnd, bondPlan, rangeTiles, effDps, rangeRec, buyScoreOf } from '../../server/match/bot.js';
 import { parseKey, tileKey } from '../../server/match/board.js';
-import { makeMatch, checkInvariants, give, giveItem, legalTileFor, DATA, artTile } from './harness.js';
+import { makeMatch, checkInvariants, give, giveItem, legalTileFor, DATA, artTile, clearPieces } from './harness.js';
 
 const soloBot = (o = {}) => makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats: [{ seat: 0, playerId: 'ai_0', name: 'AI', isBot: true, connected: true }], ...o });
 
@@ -320,10 +320,7 @@ test('a tactician\'s 援军 (伺夜\'s 狼群) is placed on a tactical point ins
     const m = h.m;
     const ps = m.order[0];
     h.run(() => m.phase === PHASE.PREP && m.round === 2);
-    for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-    ps.board.clear();
-    ps.hand.fill(null);
-    ps.recompute();
+    clearPieces(ps);
     const vigil = give(m, ps, VIGIL, 'hand');
     const melee = Object.values(DATA.chess).filter((c) => c.visible && !c.isGolden && c.tier === 1 && c.position === 'MELEE' && c.attackKind === 'melee').slice(0, 2);
     for (const c of melee) give(m, ps, c.chessId, 'hand');

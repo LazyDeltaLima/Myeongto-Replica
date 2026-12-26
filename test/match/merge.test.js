@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ERR, PHASE } from '../../shared/constants.js';
-import { DATA, makeMatch, give, giveItem, checkInvariants, chessOfTier, legalTileFor, artTile, scrollTile } from './harness.js';
+import { DATA, makeMatch, give, giveItem, checkInvariants, chessOfTier, legalTileFor, artTile, scrollTile, clearPieces } from './harness.js';
 import { canPlace, placeClass } from '../../server/match/board.js';
 
 function prep(seed = 21, o = {}) {
@@ -10,10 +10,7 @@ function prep(seed = 21, o = {}) {
   h.toPrep(1);
   h.setStage('act2autochess_m04');
   const ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear();
-  ps.hand.fill(null);
-  ps.recompute();
+  clearPieces(ps);
   ps.funds = 100;
   return { h, m: h.m, ps };
 }
@@ -338,10 +335,7 @@ test('a merge completed during SETTLE (突变细胞) keeps its reward offer for 
     const m = h.m;
     h.toPrep(1);
     const ps = h.ps('p_0');
-    for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-    ps.board.clear();
-    ps.hand.fill(null);
-    ps.recompute();
+    clearPieces(ps);
     // the mutation's tier+1 roll can only give X
     const saved = new Map();
     for (const [base, e] of m.pool.entries) if (e.tier === 2 && base !== X) { saved.set(base, e.left); e.left = 0; }

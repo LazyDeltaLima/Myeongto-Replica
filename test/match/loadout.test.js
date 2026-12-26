@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { ERR, PHASE } from '../../shared/constants.js';
 import { validateC2S, checkLoadout, loadoutOptions, loadoutDeviation, resolveLoadout, isLoadoutEntries, MODULE_NONE, LOADOUT_LIMITS } from '../../shared/protocol.js';
 import { buildBattleSpec } from '../../server/sim/spec.js';
-import { DATA, makeMatch } from './harness.js';
+import { DATA, makeMatch, clearPieces } from './harness.js';
 
 const chess = (id) => (Object.hasOwn(DATA.chess, id) ? DATA.chess[id] : null);
 const visible = Object.values(DATA.chess).filter((c) => !c.isGolden && c.visible && !c.isHidden && !c.isDiy);
@@ -135,8 +135,7 @@ test('seats[].loadout → PlayerState (re-checked, frozen), m.private.loadout, b
   assert.deepEqual(h.lastTo('p_0', 'm.private').loadout, loadout, 'm.private exposes the effective loadout');
 
   h.toPrep(1);
-  for (const p of [...ps.board.values()]) ps.returnCopies(p);
-  ps.board.clear();
+  clearPieces(ps, { hand: false, recompute: false });
   place(m, ps, INSIDE, 9, 3); // normal: S1, no module
   place(m, ps, chess(INSIDE).goldenId, 10, 3); // elite: S1, module none
   place(m, ps, sg.chessId, 11, 3); // elite: S1, the alternative module
@@ -170,8 +169,7 @@ test('client-side combat: the b.start spec of the owner carries the loadout of i
   const m = h.m;
   h.toPrep(1);
   const ps = h.ps('p_0');
-  for (const p of [...ps.board.values()]) ps.returnCopies(p);
-  ps.board.clear();
+  clearPieces(ps, { hand: false, recompute: false });
   place(m, ps, chess(INSIDE).goldenId, 10, 3);
   ps.resolveTemp();
   assert.deepEqual(m.handle('p_0', { t: 'g.ready', ready: true }), { ok: true });

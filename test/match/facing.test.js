@@ -11,7 +11,7 @@ import { bossFieldPlacement } from '../../server/match/finalAssault.js';
 import { planLayout, rangeTiles, LAYOUT_PARAMS, fieldModel, airflowAtkMul } from '../../server/match/bot.js';
 import { buildBattleSpec, createBattleFromSpec } from '../../server/sim/spec.js';
 import { makeBattle, chessRec } from '../helpers/battleHarness.js';
-import { DATA, makeMatch, give, giveItem, chessOfTier, checkInvariants, legalTileFor } from './harness.js';
+import { DATA, makeMatch, give, giveItem, chessOfTier, checkInvariants, legalTileFor, clearPieces } from './harness.js';
 
 const OK = { ok: true };
 const MELEE = (c) => c.position === 'MELEE';
@@ -21,10 +21,7 @@ function prepMatch(o = {}) {
   h.toPrep(1);
   h.setStage('act2autochess_m01');
   const ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear();
-  ps.hand.fill(null);
-  ps.recompute();
+  clearPieces(ps);
   return { h, m: h.m, ps };
 }
 /**

@@ -11,7 +11,7 @@ import { validateClientResult } from '../../server/match/fields.js';
 import { collectViolations } from '../../tools/lib/invariants.js';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { makeMatch, give, legalTileFor, DATA } from './harness.js';
+import { makeMatch, give, legalTileFor, DATA, clearPieces } from './harness.js';
 import { planBoard, applyBoard, makeMatch as balanceMatch, withoutTuning } from '../../tools/balance.mjs';
 import { buildNormalWave } from '../../server/match/waves.js';
 import { createRng } from '../../server/sim/rng.js';
@@ -164,8 +164,7 @@ test('Final Assault + Hidden Core with a 999-layer 炎 board (real sim, server-r
   h.start();
   h.toPrep(14);
   const ps = h.ps('p_0');
-  for (const p of [...ps.board.values()]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear();
+  clearPieces(ps, { hand: false, recompute: false });
   const used = new Set();
   for (const id of YAN) {
     const at = legalTileFor(m, ps, id, used);

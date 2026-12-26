@@ -6,7 +6,7 @@
 // ("每购买一名<卡西米尔>干员，下回合开始时资金+1"). Pinned here (the report did not reproduce on 0.1.0).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeMatch, give, giveItem, DATA } from './harness.js';
+import { makeMatch, give, giveItem, DATA, clearPieces } from './harness.js';
 
 const OK = { ok: true };
 const KJ = (id) => !!(DATA.chess[id] && DATA.chess[id].bonds.includes('kjeragShip'));
@@ -19,8 +19,7 @@ function setup(band, shop) {
   h.toPrep(1);
   const m = h.m;
   const ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.offers.length = 0;
+  clearPieces(ps, { recompute: false }); ps.offers.length = 0;
   ps.funds = 50; ps.counters = {}; ps.pendingFunds = 0; ps.shop.level = 3; ps.bandId = band;
   ps.shop.slots = shop.map(slot);
   ps.recompute();

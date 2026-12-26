@@ -8,7 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PHASE } from '../../shared/constants.js';
-import { DATA, makeMatch, give, legalTileFor } from './harness.js';
+import { DATA, makeMatch, give, legalTileFor, clearPieces } from './harness.js';
 import { FakeBattle } from './fakeBattle.js';
 import { Battle } from '../../server/sim/Battle.js';
 import { enemyHasCombat } from '../../server/sim/battle/blocking.js';
@@ -53,9 +53,7 @@ function optsWith(m, ps, key, tries = 400) {
 test('#7 圆仔 brought by 鸭爵 is never blocked: it walks past a board full of defenders (real R6 wave, real Battle)', () => {
   const { h, m, ps } = soloAt(6, 7071);
   h.setStage('act1autochess_m01');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear();
-  ps.hand.fill(null);
+  clearPieces(ps, { recompute: false });
   // a defender (3 blocks) on every melee tile of the board: any blockable ground enemy meets one
   let n = 0;
   for (let k = 0; k < 40; k++) {

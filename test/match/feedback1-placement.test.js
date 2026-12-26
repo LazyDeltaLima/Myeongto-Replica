@@ -21,7 +21,7 @@ import assert from 'node:assert/strict';
 import { buildDeployMap, canPlace as boardCanPlace, legalTiles, positionClass, placeClass, tileKey, ownerRangeKeys } from '../../server/match/board.js';
 import { PLACE_ON_RANGED, meleeOnHighGround } from '../../shared/highGround.js';
 import { ERR } from '../../shared/constants.js';
-import { DATA, makeMatch, give, giveItem, checkInvariants, chessOfTier } from './harness.js';
+import { DATA, makeMatch, give, giveItem, checkInvariants, chessOfTier, clearPieces } from './harness.js';
 import { botPrep, planLayout, fieldModel } from '../../server/match/bot.js';
 import { placementContext, canPlace as clientCanPlace, boardTargets, deployMap as clientDeployMap } from '../../public/js/ui/gameLogic.js';
 import { makeBattle } from '../helpers/battleHarness.js';
@@ -41,10 +41,7 @@ function prep(stageId = STAGE, seed = 11) {
   h.toPrep(1);
   h.setStage(stageId);
   const ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear();
-  ps.hand.fill(null);
-  ps.recompute();
+  clearPieces(ps);
   return { h, m: h.m, ps };
 }
 const move = (m, uid, to, dir) => m.handle('p_0', { t: 'g.move', uid, to, ...(dir ? { dir } : {}) });
@@ -283,10 +280,7 @@ test('#9 bots place 狼群 / 流形 only inside their owner\'s range', () => {
     h.toPrep(2);
     h.setStage(STAGE);
     const bp = h.ps('ai_0');
-    for (const p of [...bp.board.values(), ...bp.hand.filter(Boolean)]) if (p.kind === 'chess') bp.returnCopies(p);
-    bp.board.clear();
-    bp.hand.fill(null);
-    bp.recompute();
+    clearPieces(bp);
     give(h.m, bp, 'chess_char_1_10_a'); // 古米: a blocker
     give(h.m, bp, VIGIL);
     give(h.m, bp, MLYSS);

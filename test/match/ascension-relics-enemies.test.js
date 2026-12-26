@@ -10,7 +10,7 @@ import { attachAudit } from '../../tools/lib/audit.js';
 import { bossPoolHp } from '../../server/match/finalAssault.js';
 import { buildBattleSpec, createBattleFromSpec } from '../../server/sim/spec.js';
 import { DataSource } from '../../server/sim/simdata.js';
-import { DATA, makeMatch, give, legalTileFor } from './harness.js';
+import { DATA, makeMatch, give, legalTileFor, clearPieces } from './harness.js';
 
 const STAFF = 'rogue_2_relic_fight_155', PULSE = 'rogue_2_relic_fight_42', STATUE = 'rogue_1_relic_m06', SILENCE = 'rogue_1_relic_a10', DICE = 'rogue_1_relic_a08',
   TOKEN = 'rogue_1_relic_a04', AVENGER = 'rogue_1_relic_a25', TOTEM = 'rogue_3_relic_fight_26',
@@ -295,7 +295,7 @@ test('联防: the leaker\'s relics on the enemies it let through, once; the help
   const waveFor = m.waveFor;
   // the last player's field is empty: it is the helper of the two others' leaks
   m.waveFor = function (ps) { const w = waveFor.call(this, ps); return ps === c && w ? { ...w, spawns: [], actions: [] } : w; };
-  for (const p of [a, b]) { for (const x of p.board.values()) p.returnCopies(x); p.board.clear(); p.recompute(); }
+  for (const p of [a, b]) { clearPieces(p, { hand: false }); }
   hold(a, SILENCE, TOKEN); hold(b); hold(c, AVENGER, STATUE);
   h.drive(() => m.phase === 'UNITE');
   assert.equal(m.phase, 'UNITE');

@@ -8,7 +8,7 @@
 // to the hand skipped the auto-merge — unreachable from a normal state (a pair never exists), closed anyway.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DATA, makeMatch, give, giveItem, legalTileFor, checkInvariants, scrollTile } from './harness.js';
+import { DATA, makeMatch, give, giveItem, legalTileFor, checkInvariants, scrollTile, clearPieces } from './harness.js';
 import { tileKey } from '../../server/match/board.js';
 import { applyCard } from '../../server/match/choices.js';
 import { makeCtx } from '../../server/match/effectsMeta.js';
@@ -21,9 +21,7 @@ function prep(seed = 5) {
   const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', humans: 1, seed, fake: true }).start();
   h.toPrep(1);
   const m = h.m, ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear();
-  ps.hand.fill(null);
+  clearPieces(ps, { recompute: false });
   ps.offers.length = 0;
   ps.funds = 99;
   ps.recompute();

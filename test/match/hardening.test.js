@@ -9,7 +9,7 @@ import { collectViolations } from '../../tools/lib/invariants.js';
 import { attachAudit } from '../../tools/lib/audit.js';
 import { DeadBattle, FieldRunner, maxTicksPerInterval } from '../../server/match/fields.js';
 import { FakeBattle } from './fakeBattle.js';
-import { DATA, makeMatch, give, giveItem, checkInvariants, chessOfTier, legalTileFor, artTile } from './harness.js';
+import { DATA, makeMatch, give, giveItem, checkInvariants, chessOfTier, legalTileFor, artTile, clearPieces } from './harness.js';
 
 const builtins = () => registerBuiltins(new MetaRegistry(), DATA);
 const bossFields = () => FakeBattle.instances.filter((b) => b.kind === 'boss' || b.kind === 'hidden');
@@ -19,10 +19,7 @@ function prepSolo({ seed = 900, registry = undefined, funds = 30 } = {}) {
   const h = makeMatch({ mode: 'solo', seed, fake: true, registry }).start();
   h.toPrep(1);
   const ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean), ...ps.temp.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear();
-  ps.hand.fill(null);
-  ps.temp.fill(null);
+  clearPieces(ps, { temp: true, recompute: false });
   ps.funds = funds;
   ps.recompute();
   return { h, m: h.m, ps };

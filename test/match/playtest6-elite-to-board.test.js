@@ -11,7 +11,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ERR, PHASE } from '../../shared/constants.js';
 import { checkLoadout } from '../../shared/protocol.js';
-import { DATA, makeMatch, give, giveItem, checkInvariants, chessOfTier, legalTileFor } from './harness.js';
+import { DATA, makeMatch, give, giveItem, checkInvariants, chessOfTier, legalTileFor, clearPieces } from './harness.js';
 import { canPlace, placeClass, tileKey, mergeTile } from '../../server/match/board.js';
 import { makeCtx } from '../../server/match/effectsMeta.js';
 import { attachAudit } from '../../tools/lib/audit.js';
@@ -36,11 +36,7 @@ function prep({ seed = 41, loadout = null, stageId = 'act2autochess_m04' } = {})
 }
 
 function clean(ps) {
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean), ...ps.temp.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear();
-  ps.hand.fill(null);
-  ps.temp.fill(null);
-  ps.recompute();
+  clearPieces(ps, { temp: true });
 }
 
 /** Put chess `id` into shop slot `slot` at its normal price. */

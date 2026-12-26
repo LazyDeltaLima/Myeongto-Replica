@@ -12,7 +12,7 @@ import { DataSource } from '../../server/sim/simdata.js';
 import { validateClientResult, specBounds, syntheticResult, FIELD_SILENCE_MS } from '../../server/match/fields.js';
 import { CreditPool, SharedBossPool } from '../../server/match/finalAssault.js';
 import { FakeBattle } from './fakeBattle.js';
-import { DATA, makeMatch, checkInvariants, give, chessOfTier } from './harness.js';
+import { DATA, makeMatch, checkInvariants, give, chessOfTier, battleOf } from './harness.js';
 
 /** A fresh DataSource over the raw data, like a browser that fetched /data/*.json (no research fallback). */
 const browserDs = () => new DataSource(DATA, null);
@@ -34,7 +34,7 @@ test('spec: JSON-safe round trip; a browser-built battle and the server battle g
     assert.equal(typeof spec.stageId, 'string');
     assert.ok(!('stage' in spec) && !('sharedBoss' in spec) && !('data' in spec), 'no object references travel');
     const a = createBattleFromSpec(spec, browserDs(), { recordEvents: false, quiet: true }).runToEnd(4000);
-    const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), h.m.ds, { recordEvents: true, quiet: true }).runToEnd(4000);
+    const b = battleOf(h.m, spec, { recordEvents: true, quiet: true }).runToEnd(4000);
     assert.equal(resultDigest(a).hash, resultDigest(b).hash, `${spec.fieldId} R${spec.round}: same result on both sides`);
     // what the client uploads passes the protocol validator and the server's semantic validation
     const up = compactResult(a);

@@ -14,7 +14,7 @@ import { DataSource, hasGeneratedData } from '../../server/sim/simdata.js';
 import { uniteBattleOpts } from '../../server/match/unite.js';
 import { placeClass } from '../../server/match/board.js';
 import { PHASE, GEO } from '../../shared/constants.js';
-import { DATA, makeMatch, give, legalTileFor } from './harness.js';
+import { DATA, makeMatch, give, legalTileFor, clearPieces } from './harness.js';
 
 const REAL = { skip: !hasGeneratedData() };
 const chess = (id) => (Object.hasOwn(DATA.chess, id) ? DATA.chess[id] : null);
@@ -56,8 +56,7 @@ function ownershipMatch(extra = {}) {
   return makeMatch({ mode: 'coop', seats, seed: 11, ...extra });
 }
 function clearBoard(ps) {
-  for (const p of [...ps.board.values()]) ps.returnCopies(p);
-  ps.board.clear();
+  clearPieces(ps, { hand: false, recompute: false });
   for (let i = 0; i < ps.hand.length; i++) if (ps.hand[i]) { ps.returnCopies(ps.hand[i]); ps.hand[i] = null; }
   ps.recompute();
 }

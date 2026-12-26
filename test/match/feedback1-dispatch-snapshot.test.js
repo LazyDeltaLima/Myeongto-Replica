@@ -7,7 +7,7 @@
 // on an ordinary item (registered in a private registry) stands in for one. DESIGN §21.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeMatch, give, giveItem, DATA } from './harness.js';
+import { makeMatch, give, giveItem, DATA, clearPieces } from './harness.js';
 import { createRegistry } from '../../server/match/effectsMeta.js';
 
 const QUIET = { warn() {}, error() {}, info() {} };
@@ -96,8 +96,7 @@ test('dispatcher: an item whose holder an earlier item\'s handler destroyed is n
   h.toPrep(1);
   const m = h.m;
   const ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean), ...ps.temp.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.temp.fill(null); ps.offers.length = 0; ps.bandId = null; ps.recompute();
+  clearPieces(ps, { temp: true, recompute: false }); ps.offers.length = 0; ps.bandId = null; ps.recompute();
   const [c1, c2] = plain((c) => c.tier === 1);
   // board reading order: the killer's holder comes first
   const first = give(m, ps, c1, 'board', [9, 4]);
@@ -152,8 +151,7 @@ test('dispatcher: an item moved during the walk from a holder already walked to 
   h.toPrep(1);
   const m = h.m;
   const ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean), ...ps.temp.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.temp.fill(null); ps.offers.length = 0; ps.bandId = null; ps.recompute();
+  clearPieces(ps, { temp: true, recompute: false }); ps.offers.length = 0; ps.bandId = null; ps.recompute();
   const [c1, c2, c3] = plain((c) => c.tier === 1);
   first = give(m, ps, c1, 'board', [12, 3]);           // walked first (deployment order)
   const moverHolder = give(m, ps, c2, 'board', [9, 3]);

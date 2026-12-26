@@ -11,7 +11,7 @@
 // Through the real match paths (g.refresh / g.buy / g.move, the round loop's ROUND_START dispatch). Pins; no change.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeMatch, give, legalTileFor, checkInvariants, chessOfTier, DATA } from './harness.js';
+import { makeMatch, give, legalTileFor, checkInvariants, chessOfTier, DATA, clearPieces } from './harness.js';
 import { createRegistry } from '../../server/match/effectsMeta.js';
 
 const QUIET = { warn() {}, error() {}, info() {} };
@@ -37,10 +37,7 @@ function setup({ mode = 'solo', bots = 0, round = 1, pid = 'p_0', seed = 70 } = 
   h.toPrep(round);
   const m = h.m;
   const ps = h.ps(pid);
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean), ...ps.temp.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear();
-  ps.hand.fill(null);
-  ps.temp.fill(null);
+  clearPieces(ps, { temp: true, recompute: false });
   ps.offers.length = 0;
   ps.funds = 50;
   ps.layers = {};

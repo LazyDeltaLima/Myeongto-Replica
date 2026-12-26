@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PHASE, BOSS_HIT_LIMIT } from '../../shared/constants.js';
 import { Battle } from '../../server/sim/Battle.js';
-import { makeMatch, give, legalTileFor } from './harness.js';
+import { makeMatch, give, legalTileFor, clearPieces } from './harness.js';
 
 test('m.public.ruleset: the match ruleset (classic without one, casual when given); boss battles get bossHitClamp only in casual', () => {
   for (const [ruleset, preset] of [[undefined, 'classic'], ['casual', 'casual'], [{ preset: 'casual' }, 'casual'], ['bogus', 'classic']]) {
@@ -57,8 +57,7 @@ test('casual: a 999-layer 炎 board\'s leader hits of ≥ 300000 land as 300000 
   h.start();
   h.toPrep(14);
   const ps = h.ps('p_0');
-  for (const p of [...ps.board.values()]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear();
+  clearPieces(ps, { hand: false, recompute: false });
   const used = new Set();
   for (const id of YAN) {
     const at = legalTileFor(m, ps, id, used);

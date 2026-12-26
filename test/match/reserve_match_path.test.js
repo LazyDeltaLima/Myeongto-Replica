@@ -6,9 +6,8 @@
 // test/content/op_zuole.test.js and standin_*.test.js; nothing here depends on tick counts or damage totals.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildBattleSpec, createBattleFromSpec } from '../../server/sim/spec.js';
 import { hasGeneratedData } from '../../server/sim/simdata.js';
-import { makeMatch, give } from './harness.js';
+import { makeMatch, give, clearPieces, specOf, battleOf } from './harness.js';
 
 const REAL = { skip: !hasGeneratedData() };
 /** The tier-6 自选 slot 左乐 is picked into. */
@@ -26,9 +25,7 @@ function fight(seat, chessId, [row, col]) {
   h.setStage('act2autochess_m04');
   const m = h.m;
   const ps = h.ps('p_0');
-  for (const p of [...ps.board.values()]) ps.returnCopies(p);
-  ps.board.clear();
-  ps.recompute();
+  clearPieces(ps, { hand: false });
   let piece;
   if (seat.diy) {
     ps.initDiyStock(new Set());
@@ -40,8 +37,8 @@ function fight(seat, chessId, [row, col]) {
   assert.deepEqual(m.handle('p_0', { t: 'g.move', uid: piece.uid, to: { area: 'board', row, col }, dir: 'RIGHT' }), { ok: true });
   h.invariants();
 
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'rm', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds, { quiet: true });
+  const spec = specOf(m, ps, { battleId: 'rm' });
+  const b = battleOf(m, spec, { quiet: true });
   const tags = new Map();
   const buffs = new Set();
   const effects = [];

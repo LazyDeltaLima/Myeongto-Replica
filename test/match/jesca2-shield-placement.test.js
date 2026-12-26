@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { ERR } from '../../shared/constants.js';
 import { FIELD, canPlace, placeClass, tileKey } from '../../server/match/board.js';
 import { placementContext, canPlace as clientCanPlace, diyGetter } from '../../public/js/ui/gameLogic.js';
-import { DATA, makeMatch, checkInvariants } from './harness.js';
+import { DATA, makeMatch, checkInvariants, clearPieces } from './harness.js';
 
 const SLOT = 'chess_char_5_diy1_a';
 const JESCA = 'char_1034_jesca2';
@@ -18,10 +18,7 @@ function prep() {
   h.toPrep(1);
   h.setStage('act2autochess_m01');
   const ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear();
-  ps.hand.fill(null);
-  ps.recompute();
+  clearPieces(ps);
   ps.funds = 100;
   return { m: h.m, ps };
 }

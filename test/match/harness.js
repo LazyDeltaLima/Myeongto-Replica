@@ -26,6 +26,7 @@ import { FakeBattle } from './fakeBattle.js';
 import { collectViolations } from '../../tools/lib/invariants.js';
 import { attachSimClients } from './simClient.js';
 import { mergePublic } from '../../shared/protocol.js';
+import { buildBattleSpec, createBattleFromSpec } from '../../server/sim/spec.js';
 
 export const DATA = getData({ log: { warn() {}, error() {}, info() {} } });
 
@@ -202,6 +203,32 @@ export function giveItem(m, ps, itemId, where = 'hand', at = null) {
   else ps.hand[at ?? ps.hand.findIndex((x) => x == null)] = piece;
   ps.recompute();
   return piece;
+}
+
+/**
+ * Empty a player's field: every piece on the board (and hand, temp queue) returns its pool copies, then the slots are
+ * cleared and the state recomputed. `recompute: false` leaves the state as it is (recompute() also pulls temp pieces
+ * into an empty hand and grants pending bond rewards).
+ */
+export function clearPieces(ps, { hand = true, temp = false, recompute = true } = {}) {
+  for (const p of [...ps.board.values(), ...(hand ? ps.hand : []), ...(temp ? ps.temp : [])]) if (p) ps.returnCopies(p);
+  ps.board.clear();
+  if (hand) ps.hand.fill(null);
+  if (temp) ps.temp.fill(null);
+  if (recompute) ps.recompute();
+}
+
+/**
+ * The BattleSpec of a player's normal field as the match builds it (match/clientCombat.js). `over` replaces fields
+ * (battleId, spawns, routes, timeLimit, data, …). Calls _normalOpts once, which dispatches onBattleStart.
+ */
+export function specOf(m, ps, over = {}) {
+  return buildBattleSpec({ ...m._normalOpts(ps), battleId: 't', fieldId: `n:${ps.playerId}`, kind: 'normal', content: m.battleContent, season: m.season, ...over });
+}
+
+/** The battle of a spec after its wire round trip, on the match's data (not started). */
+export function battleOf(m, spec, opts) {
+  return createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds, opts);
 }
 
 /** Visible chess ids of a tier (sorted), optionally filtered. */

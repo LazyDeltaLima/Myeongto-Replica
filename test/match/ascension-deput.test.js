@@ -10,7 +10,7 @@ import { ASCENSION_DEPUT, ascensionDeputAspd, simRuleFlags } from '../../shared/
 import { buildBattleSpec, createBattleFromSpec } from '../../server/sim/spec.js';
 import { heal } from '../../server/sim/damage.js';
 import { bodyInRange } from '../../server/sim/body.js';
-import { DATA, makeMatch, give, legalTileFor } from './harness.js';
+import { DATA, makeMatch, give, legalTileFor, clearPieces } from './harness.js';
 
 const KEY = 'bond:deputShip:aspd';
 const VENDLA = 'chess_char_1_06_a', PERFUMER = 'chess_char_2_14_a'; // 刺玫 / 调香师: 助力 medics
@@ -22,8 +22,7 @@ function field(ruleset, ascension, layers, members = [VENDLA, PERFUMER]) {
   const h = makeMatch({ mode: 'solo', difficulty: 'ABYSS', seed: 7, ruleset, ascension }).start();
   h.toPrep(2);
   const m = h.m, ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   for (const id of [...members, TANK]) give(m, ps, id, 'board', legalTileFor(m, ps, id));
   ps.layers.deputShip = layers;
   ps.recompute();

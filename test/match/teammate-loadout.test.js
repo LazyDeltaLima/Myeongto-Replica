@@ -11,7 +11,7 @@ import { checkLoadout, loadoutOptions, MODULE_NONE } from '../../shared/protocol
 import { hasGeneratedData } from '../../server/sim/simdata.js';
 import { makeBattle } from '../helpers/battleHarness.js';
 import { unitLoadout, chessLoadout } from '../../public/js/ui/gameLogic.js';
-import { DATA, makeMatch } from './harness.js';
+import { DATA, makeMatch, clearPieces } from './harness.js';
 
 const REAL = { skip: !hasGeneratedData() };
 const chess = (id) => (Object.hasOwn(DATA.chess, id) ? DATA.chess[id] : null);
@@ -25,8 +25,7 @@ function place(ps, chessId, row, col) {
   return p;
 }
 function clearBoard(ps) {
-  for (const p of [...ps.board.values()]) ps.returnCopies(p);
-  ps.board.clear();
+  clearPieces(ps, { hand: false, recompute: false });
 }
 
 test('prep scouting: m.field units carry the scouted player\'s skill / module (the viewer\'s loadout never leaks)', REAL, () => {

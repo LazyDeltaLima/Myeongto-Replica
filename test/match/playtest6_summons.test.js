@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ERR, PHASE } from '../../shared/constants.js';
 import { checkLoadout } from '../../shared/protocol.js';
-import { DATA, makeMatch, give, giveItem, checkInvariants, legalTileFor } from './harness.js';
+import { DATA, makeMatch, give, giveItem, checkInvariants, legalTileFor, clearPieces } from './harness.js';
 import { botPrep } from '../../server/match/bot.js';
 
 const SILENCE = 'chess_char_2_02_a';
@@ -26,10 +26,7 @@ function prep({ loadout = null, stageId = 'act2autochess_m04', seed = 11 } = {})
   h.toPrep(1);
   h.setStage(stageId);
   const ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear();
-  ps.hand.fill(null);
-  ps.recompute();
+  clearPieces(ps);
   return { h, m: h.m, ps };
 }
 
@@ -129,10 +126,7 @@ test('bots place the summon cards: 赫默\'s drone and 凯瑟琳\'s devices end 
     const h = makeMatch({ mode: 'coop', humans: 1, bots: 1, seed: 21 }).start();
     h.toPrep(2);
     const bp = h.ps('ai_0');
-    for (const p of [...bp.board.values(), ...bp.hand.filter(Boolean)]) if (p.kind === 'chess') bp.returnCopies(p);
-    bp.board.clear();
-    bp.hand.fill(null);
-    bp.recompute();
+    clearPieces(bp);
     give(h.m, bp, 'chess_char_1_10_a');   // 古米: a blocker for the devices to face
     give(h.m, bp, owner);
     botPrep(h.m, bp);
@@ -160,10 +154,7 @@ test('bots re-aim placed devices with every layout: a device left facing an oper
     const h = makeMatch({ mode: 'coop', humans: 1, bots: 1, seed }).start();
     h.toPrep(seed % 2 ? 3 : 5);
     const bp = h.ps('ai_0');
-    for (const p of [...bp.board.values(), ...bp.hand.filter(Boolean)]) if (p.kind === 'chess') bp.returnCopies(p);
-    bp.board.clear();
-    bp.hand.fill(null);
-    bp.recompute();
+    clearPieces(bp);
     // a hand-made layout the bot will rearrange: every operator on the first legal tile, both devices facing one of them
     for (const id of [CATHY, ...others.slice(0, bp.deployCap - 1)]) {
       const p = give(h.m, bp, id);
@@ -249,10 +240,7 @@ test('a summon stack left in temp at the prep deadline comes back next round (PR
   h.setStage('act2autochess_m04');
   const m = h.m;
   const ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear();
-  ps.hand.fill(null);
-  ps.recompute();
+  clearPieces(ps);
   const cat = give(m, ps, CATHY);
   assert.deepEqual(move(m, cat.uid, { area: 'board', row: 10, col: 4 }), { ok: true });
   const card = stackOf(ps, DEVICE);

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { ascensionRelic } from '../../shared/ascensionRelics.js';
 import { buildBattleSpec, createBattleFromSpec, attachLpMeter } from '../../server/sim/spec.js';
 import { DataSource } from '../../server/sim/simdata.js';
-import { DATA, makeMatch, give, legalTileFor } from './harness.js';
+import { DATA, makeMatch, give, legalTileFor, clearPieces } from './harness.js';
 import { bondList } from '../../server/match/bondsMeta.js';
 
 const COIN = 'rogue_1_relic_r11', JADE = 'rogue_1_relic_r13', LUCKY = 'rogue_1_relic_r30', RADIO = 'rogue_1_relic_n17', MEDAL = 'rogue_1_relic_r33',
@@ -35,8 +35,7 @@ function pick(h, relic, pid = 'p_0') {
 }
 const taken = (relic, o) => { const h = atPick(relic, o); return { h, m: h.m, ps: pick(h, relic) }; };
 const clear = (ps) => {
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean), ...ps.temp.filter(Boolean)]) ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.temp.fill(null); ps.recompute();
+  clearPieces(ps, { temp: true });
 };
 /** Every wave from now on: `n` enemies of its first spawn group. */
 function shortWave(m, n) {

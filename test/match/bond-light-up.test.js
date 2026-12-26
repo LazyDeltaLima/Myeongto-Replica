@@ -11,7 +11,7 @@ import { registerMeta as coreMeta } from '../../server/sim/content/bonds/core.js
 import { registerMeta as addonMeta } from '../../server/sim/content/bonds/addon/meta.js';
 import { botPrepBegin, botPrepEnd, rehearse } from '../../server/match/bot.js';
 import { tileKey } from '../../server/match/board.js';
-import { DATA, makeMatch, give, giveItem, legalTileFor, checkInvariants } from './harness.js';
+import { DATA, makeMatch, give, giveItem, legalTileFor, checkInvariants, clearPieces } from './harness.js';
 
 const VICTORIA = ['chess_char_1_06_a', 'chess_char_2_05_a', 'chess_char_3_08_a']; // 刺玫, 哈洛德, 薄绿
 const VISI = ['chess_char_2_02_a', 'chess_char_5_21_a']; // 赫默, 寒檀 (远见 only)
@@ -39,10 +39,7 @@ function prep(seed = 5) {
   h.toPrep(1);
   const m = h.m;
   const ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean), ...ps.temp.filter(Boolean)]) if (p && p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear();
-  ps.hand.fill(null);
-  ps.temp.fill(null);
+  clearPieces(ps, { temp: true, recompute: false });
   ps._tempDue.clear();
   ps.recompute();
   events.length = 0;

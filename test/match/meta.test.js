@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { MetaRegistry, createRegistry, HOOKS, GARRISON_HOOK, MAX_DEPTH } from '../../server/match/effectsMeta.js';
 import { registerBuiltins, BUILTIN_EFFECT_KEYS } from '../../server/match/builtinMeta.js';
 import { PHASE } from '../../shared/constants.js';
-import { DATA, makeMatch, give, giveItem, checkInvariants, chessOfTier, legalTileFor } from './harness.js';
+import { DATA, makeMatch, give, giveItem, checkInvariants, chessOfTier, legalTileFor, clearPieces } from './harness.js';
 
 test('registry: key validation, function sugar, last registration wins, helpers', () => {
   const reg = new MetaRegistry();
@@ -45,9 +45,7 @@ function metaMatch(reg, o = {}) {
   const h = makeMatch({ mode: 'solo', seed: o.seed ?? 70, registry: reg, fake: true, ...o }).start();
   h.toPrep(1);
   const ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear();
-  ps.hand.fill(null);
+  clearPieces(ps, { recompute: false });
   ps.funds = 50;
   ps.recompute();
   return { h, m: h.m, ps };

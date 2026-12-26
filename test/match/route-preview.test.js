@@ -6,8 +6,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { DATA } from './harness.js';
-import { buildBattleSpec, createBattleFromSpec, routePreviewPlan } from '../../server/sim/spec.js';
+import { DATA, clearPieces, specOf } from './harness.js';
+import { createBattleFromSpec, routePreviewPlan } from '../../server/sim/spec.js';
 import { normalizeRoute } from '../../server/sim/simdata.js';
 import { routePreviews, routePolyline, cursorTimes, PREVIEW_CURSOR_COUNT, PREVIEW_CURSOR_PRE_DELAY, PREVIEW_CURSOR_INTERVAL } from '../../server/sim/routePreview.js';
 import { buildUniteWave } from '../../server/match/waves.js';
@@ -51,9 +51,8 @@ async function realField(round) {
   const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 11 }).start();
   h.toPrep(round);
   const m = h.m, ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'rp', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
+  clearPieces(ps);
+  const spec = specOf(m, ps, { battleId: 'rp' });
   const templateId = m.wave.templateId;
   const ds = m.ds;
   m.dispose?.();

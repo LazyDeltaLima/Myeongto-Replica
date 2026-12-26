@@ -10,7 +10,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ERR } from '../../shared/constants.js';
-import { DATA, makeMatch, give, giveItem, checkInvariants, chessOfTier, legalTileFor } from './harness.js';
+import { DATA, makeMatch, give, giveItem, checkInvariants, chessOfTier, legalTileFor, clearPieces } from './harness.js';
 
 /** Plain equipment (no equip / merge side effects), all different: hand fillers that never merge with each other. */
 const PLAIN = Object.values(DATA.items)
@@ -23,10 +23,7 @@ function prep(seed) {
   h.toPrep(1);
   h.setStage('act2autochess_m04');
   const ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear();
-  ps.hand.fill(null);
-  ps.recompute();
+  clearPieces(ps);
   ps.funds = 100;
   return { h, m: h.m, ps };
 }

@@ -16,7 +16,7 @@ import { DataSource, hasGeneratedData } from '../../server/sim/simdata.js';
 import { placeClass } from '../../server/match/board.js';
 import { buildResult } from '../../server/match/results.js';
 import { GEO } from '../../shared/constants.js';
-import { DATA, makeMatch, legalTileFor } from './harness.js';
+import { DATA, makeMatch, legalTileFor, clearPieces } from './harness.js';
 
 const REAL = { skip: !hasGeneratedData() };
 const wire = (msg) => JSON.parse(JSON.stringify(msg));
@@ -92,8 +92,7 @@ function fielded(h) {
 /** Gain a chess the way the shop does (acquireChess: the player's copy accounting, merges). */
 const gain = (ps, id) => ps.acquireChess(id, { source: 'buy' });
 function clear(ps) {
-  for (const p of [...ps.board.values()]) ps.returnCopies(p);
-  ps.board.clear();
+  clearPieces(ps, { hand: false, recompute: false });
   for (let i = 0; i < ps.hand.length; i++) if (ps.hand[i]) { ps.returnCopies(ps.hand[i]); ps.hand[i] = null; }
   ps.recompute();
 }

@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PHASE } from '../../shared/constants.js';
-import { DATA, makeMatch, give, chessOfTier, checkInvariants } from './harness.js';
+import { DATA, makeMatch, give, chessOfTier, checkInvariants, clearPieces } from './harness.js';
 import { FakeBattle } from './fakeBattle.js';
 import { GameData } from '../../server/match/gamedata.js';
 import { generateDraft, cardView, bountyCard, MULTI_ROUND_BOUNTY_BATTLES } from '../../server/match/choices.js';
@@ -25,9 +25,7 @@ function soloPrep(seed, level = 1) {
   const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seed }).start();
   h.toPrep(1);
   const ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear();
-  ps.hand.fill(null);
+  clearPieces(ps, { recompute: false });
   ps.shop.level = level;
   ps.recompute();
   ps.funds = 100;

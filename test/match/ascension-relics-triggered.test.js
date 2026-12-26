@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bondMembers } from '../../server/sim/content/support/index.js';
-import { DATA } from './harness.js';
+import { DATA, clearPieces } from './harness.js';
 import { makeBattle } from '../helpers/battleHarness.js';
 import { ascensionRelic } from '../../shared/ascensionRelics.js';
 import { atPrep, battleOf, hold, melee, near, normalSpec, opsOf } from './ascension-relics-board.js';
@@ -33,7 +33,7 @@ function fight(m, ps, ids) {
 }
 const later = (b, s) => { const t = b.time + s; while (b.time < t - 1e-6) b.step(); };
 /** The board taken off: the wave goes through. */
-const clearBoard = (ps) => { for (const p of ps.board.values()) ps.returnCopies(p); ps.board.clear(); ps.recompute(); };
+const clearBoard = (ps) => { clearPieces(ps, { hand: false }); };
 
 test('绿叶菜罐头 and 叙拉古人的愤怒: on before the skill does anything, for 1 second, the caster alone', () => {
   const { m, ps } = atPrep();

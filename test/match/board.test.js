@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { buildDeployMap, canPlace, legalTiles, tileKey, positionClass, basePositionClass } from '../../server/match/board.js';
 import { applyCard } from '../../server/match/choices.js';
 import { ERR } from '../../shared/constants.js';
-import { DATA, makeMatch, give, giveItem, checkInvariants, chessOfTier } from './harness.js';
+import { DATA, makeMatch, give, giveItem, checkInvariants, chessOfTier, clearPieces } from './harness.js';
 
 const MELEE = (c) => c.position === 'MELEE';
 const RANGED = (c) => c.position === 'RANGED';
@@ -15,10 +15,7 @@ function prepMatch(stageId = 'act2autochess_m01', o = {}) {
   h.setStage(stageId);
   const ps = h.ps('p_0');
   // clean board/hand for deterministic scenarios
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear();
-  ps.hand.fill(null);
-  ps.recompute();
+  clearPieces(ps);
   return { h, m: h.m, ps };
 }
 

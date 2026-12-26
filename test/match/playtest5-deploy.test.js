@@ -22,7 +22,7 @@ import {
 } from '../../public/js/ui/gameLogic.js';
 import { planLayout } from '../../server/match/bot.js';
 import { collectViolations } from '../../tools/lib/invariants.js';
-import { DATA, makeMatch, give, chessOfTier, checkInvariants } from './harness.js';
+import { DATA, makeMatch, give, chessOfTier, checkInvariants, clearPieces } from './harness.js';
 import { renderMessage } from '../../shared/i18n.js';
 
 const STAGE = 'act2autochess_m01';
@@ -51,10 +51,7 @@ function coopAt(round, o = {}) {
 
 /** Empty the player's board and hand (deterministic scenario). */
 function clean(ps) {
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear();
-  ps.hand.fill(null);
-  ps.recompute();
+  clearPieces(ps);
 }
 
 describe('#7 the Final Assault prep deploys on the boss field', () => {

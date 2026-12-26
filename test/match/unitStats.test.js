@@ -11,7 +11,7 @@ import { ERR, PHASE } from '../../shared/constants.js';
 import { LOCAL_DIY_PICKS } from '../../shared/local-diy.js';
 import { validateC2S, unitStatsEntry, S2C } from '../../shared/protocol.js';
 import { canPlace, legalTiles, placeClass } from '../../server/match/board.js';
-import { DATA, makeMatch, give, giveItem, chessOfTier, legalTileFor } from './harness.js';
+import { DATA, makeMatch, give, giveItem, chessOfTier, legalTileFor, clearPieces } from './harness.js';
 
 /** 阿戈尔重刃: ATK +40 % (its own multiplier), attack speed −10 (data/items.json). */
 const BLADE = 'chess_item_3_07_e_a';
@@ -24,10 +24,7 @@ function setup(seed = 21, opts = {}) {
   h.toPrep(1);
   const m = h.m;
   const ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear();
-  ps.hand.fill(null);
-  ps.recompute();
+  clearPieces(ps);
   const id = chessOfTier(1, (c) => c.position === 'MELEE' && !m.gd.placeableTokens(c.chessId).length).find((x) => m.pool.has(x));
   const carrier = give(m, ps, id, 'board', legalTileFor(m, ps, id));
   const item = giveItem(m, ps, BLADE);
@@ -123,10 +120,7 @@ test('the preview has the whole deployment and the battle start in it: the 阿�
 
 /** Fresh boards in one match: `ids` on the first legal tiles, in order; the pieces. */
 function boardOf(m, ps, ids) {
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear();
-  ps.hand.fill(null);
-  ps.recompute();
+  clearPieces(ps);
   const pieces = ids.map((id) => give(m, ps, id, 'board', legalTileFor(m, ps, id)));
   ps.hand.fill(null); // (the summons' cards)
   ps.recompute();

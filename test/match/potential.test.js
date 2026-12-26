@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { ERR, PHASE } from '../../shared/constants.js';
 import { validateC2S, checkLoadoutOps, isLoadoutOps, cultivationCharIds, LOADOUT_LIMITS } from '../../shared/protocol.js';
 import { buildBattleSpec, createBattleFromSpec } from '../../server/sim/spec.js';
-import { DATA, makeMatch } from './harness.js';
+import { DATA, makeMatch, clearPieces } from './harness.js';
 
 const chess = (id) => (Object.hasOwn(DATA.chess, id) ? DATA.chess[id] : null);
 const VENDLA = 'chess_char_1_06_a';                 // 刺玫 (PRESET)
@@ -68,7 +68,7 @@ test('battle input: every owned operator states 潜能 / 练度 — the human\'s
   h.flushAll();
   assert.deepEqual(h.lastTo('p_0', 'm.private').ops, p0.ops, 'm.private exposes the effective settings');
   h.toPrep(1);
-  for (const ps of [p0, p1, bot]) { for (const p of [...ps.board.values()]) ps.returnCopies(p); ps.board.clear(); }
+  for (const ps of [p0, p1, bot]) { clearPieces(ps, { hand: false, recompute: false }); }
   place(p0, VENDLA, 9, 3);
   place(p0, chess(VENDLA).goldenId, 10, 3);
   place(p0, 'chess_char_1_02_a', 11, 3);
@@ -107,8 +107,7 @@ test('自选: an owned pick states its operator\'s settings (none set: 6 / 3; th
   const m = h.m;
   const p0 = h.ps('p_0');
   h.toPrep(1);
-  for (const p of [...p0.board.values()]) p0.returnCopies(p);
-  p0.board.clear();
+  clearPieces(p0, { hand: false, recompute: false });
   place(p0, T6A, 10, 3);
   place(p0, T5A, 10, 5);
   const units = p0.battleInput().units;

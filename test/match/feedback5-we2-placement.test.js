@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { ERR } from '../../shared/constants.js';
 import { FIELD, canPlace, placeClass, tileKey, parseKey } from '../../server/match/board.js';
 import { placementContext, canPlace as clientCanPlace, diyGetter } from '../../public/js/ui/gameLogic.js';
-import { DATA, makeMatch, checkInvariants } from './harness.js';
+import { DATA, makeMatch, checkInvariants, clearPieces } from './harness.js';
 
 const T5A = 'chess_char_5_diy1_a';
 const KALTS2 = 'char_1052_kalts2';
@@ -25,10 +25,7 @@ function prep(picks, seed = 2101, stage = 'act2autochess_m01', data = DATA) {
   h.toPrep(1);
   h.setStage(stage);
   const ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear();
-  ps.hand.fill(null);
-  ps.recompute();
+  clearPieces(ps);
   ps.funds = 100;
   return { h, m: h.m, ps };
 }

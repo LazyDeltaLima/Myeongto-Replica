@@ -9,7 +9,7 @@ import { PHASE } from '../../shared/constants.js';
 import { MetaRegistry } from '../../server/match/effectsMeta.js';
 import { registerBuiltins } from '../../server/match/builtinMeta.js';
 import { attachAudit } from '../../tools/lib/audit.js';
-import { DATA, makeMatch, give, giveItem, checkInvariants, chessOfTier, legalTileFor } from './harness.js';
+import { DATA, makeMatch, give, giveItem, checkInvariants, chessOfTier, legalTileFor, clearPieces } from './harness.js';
 
 /** Plain equipment (no equip / merge side effects): fillers for the hand and the pieces granted by the tests. */
 const PLAIN = Object.values(DATA.items)
@@ -31,10 +31,7 @@ function setup({ seed = 1500, hook = 'onBattleResult', grants = (ctx) => { for (
   h.toPrep(1);
   const m = h.m;
   const ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear();
-  ps.hand.fill(null);
-  ps.recompute();
+  clearPieces(ps);
   const carrierId = chessOfTier(2, (c) => !m.gd.placeableTokens(c.chessId).length).find((id) => m.pool.has(id));
   const carrier = give(m, ps, carrierId, 'board', legalTileFor(m, ps, carrierId));
   for (let i = 0; ps.hand.some((x) => x == null); i++) giveItem(m, ps, FILL[i]);

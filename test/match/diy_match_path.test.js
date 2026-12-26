@@ -6,8 +6,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildBattleSpec, createBattleFromSpec } from '../../server/sim/spec.js';
-import { makeMatch, legalTileFor, checkInvariants } from './harness.js';
+import { makeMatch, legalTileFor, checkInvariants, clearPieces, specOf, battleOf } from './harness.js';
 
 const SLOT = 'chess_char_6_diy1_a';
 const ROUND = 4;
@@ -35,17 +34,14 @@ function fight({ charId, skill }) {
   h.setStage('act2autochess_m04');
   const m = h.m, ps = h.ps('p_0');
   assert.equal(ps.diy?.[SLOT]?.charId, charId, 'the pick is the player\'s');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear();
-  ps.hand.fill(null);
-  ps.recompute();
+  clearPieces(ps);
   const piece = ps.acquireChess(SLOT, { source: 'buy' });
   assert.ok(piece, 'the piece is gained');
   const [row, col] = legalTileFor(m, ps, SLOT);
   assert.deepEqual(m.handle('p_0', { t: 'g.move', uid: piece.uid, to: { area: 'board', row, col }, dir: 'RIGHT' }), { ok: true });
   checkInvariants(m);
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'diy', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-  return { m, b: createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds) };
+  const spec = specOf(m, ps, { battleId: 'diy' });
+  return { m, b: battleOf(m, spec) };
 }
 
 for (const c of CASES) {
