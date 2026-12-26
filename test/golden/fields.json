@@ -378,7 +378,7 @@
         "enemy_9023_acdums": [9,8,0,33715,380]
       },
       "hooks": [1,64,6000,1589,1589,4282,4931,3644,27,38,61,55,343,48460,2129,3,22,0,1,28,0,12,139],
-      "events": {"atk":1868,"castHit":7,"deploy":38,"die":38,"dmg":4664,"engage":16,"face":99,"fx":2269,"heal":477,"hide":2,"skill":116,"spawn":55,"status":1074,"swing":1614,"text":62,"tplfx":2,"voidHit":165},
+      "events": {"atk":1868,"castHit":7,"deploy":38,"die":38,"dmg":4664,"engage":16,"face":99,"fx":2269,"heal":477,"hide":2,"skill":116,"spawn":55,"status":1074,"swing":1614,"text":88,"tplfx":2,"voidHit":165},
       "fx": {
         "airstrike": 127,
         "appear": 1,
@@ -707,7 +707,7 @@
         "enemy_2017_csphts": [5,5,0,1312,214991]
       },
       "hooks": [1,44,2399,492,492,1436,1579,838,11,16,39,30,69,19583,1190,18,15,0,1,9,0,14,130],
-      "events": {"atk":637,"castHit":17,"deploy":29,"die":16,"dmg":1460,"engage":17,"face":39,"fx":790,"heal":227,"skill":69,"spawn":40,"status":688,"swing":508,"text":25,"voidHit":148},
+      "events": {"atk":637,"castHit":17,"deploy":29,"die":16,"dmg":1460,"engage":17,"face":39,"fx":790,"heal":227,"skill":69,"spawn":40,"status":688,"swing":508,"text":49,"voidHit":148},
       "fx": {
         "airstrike": 12,
         "blink": 8,
@@ -794,7 +794,7 @@
         "enemy_5601_entlec": [1,1,0,0,1939]
       },
       "hooks": [1,26,6000,434,434,767,1159,6527,10,13,56,55,126,19259,1093,13,12,0,1,56,0,4,69],
-      "events": {"atk":443,"castHit":21,"deploy":14,"die":13,"dmg":783,"engage":8,"face":14,"fx":292,"heal":236,"skill":111,"spawn":24,"status":229,"swing":451,"text":19,"voidHit":79},
+      "events": {"atk":443,"castHit":21,"deploy":14,"die":13,"dmg":783,"engage":8,"face":14,"fx":292,"heal":236,"skill":111,"spawn":24,"status":229,"swing":451,"text":26,"voidHit":79},
       "fx": {"anchor":1,"aoe":1,"blink":5,"bloodBattle":1,"burst":4,"candle":1,"dodge":69,"ember":1,"enemySkill":24,"explode":19,"healAoe":20,"kitHit":1,"overload":3,"shieldBreak":2,"splash":126,"stacks":5,"summon":6,"telegraph":1,"teleport":2},
       "snaps": "3f59512b e075b3e8 92aee122 26eceaa4 039f25db 9b11773e fa8239cb 311e67a2 5e12eb37 303d743b 25a0bc63 63b4aa97 a9e51c4d fdabde7c 1224f19e 282dd769 35b1c478 4806a262 070afd4c c6a85a18"
     },

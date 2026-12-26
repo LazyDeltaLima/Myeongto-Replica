@@ -1869,7 +1869,7 @@
         "enemy_9006_actoxi": [1,0,1,0,0]
       },
       "hooks": [1,91,5100,470,470,663,667,73,33,86,24,25,0,5318,11,30,62,53,1,35,0,0,21],
-      "events": {"atk":500,"deploy":29,"die":33,"dmg":647,"engage":11,"face":8,"fx":91,"leak":53,"skill":50,"spawn":75,"status":352,"swing":509,"text":20,"voidHit":41},
+      "events": {"atk":500,"deploy":29,"die":33,"dmg":647,"engage":11,"face":8,"fx":91,"leak":53,"skill":50,"spawn":75,"status":352,"swing":509,"text":21,"voidHit":41},
       "fx": {"camouflage":1,"crit":5,"dodge":21,"enemySkill":4,"enemySkillHit":2,"parry":2,"phase":3,"pulse":15,"revive":2,"sentry":10,"shadowWeave":5,"shield":4,"shieldBreak":2,"summon":1,"telegraph":2,"volley":5,"wolfCount":1,"wolfShadowLost":3,"wolfSwitch":1,"wolfTacEnd":1,"zone":1},
       "snaps": "74a544cc 39a798cd b7875949 f5b33a7b 56e66e6a 509bdd3b 2ae069b4 6cf061da 2cebec73 8bbe74b1 26337073 4c7f5c2d 33679f0c 62ca332f 0460b82a aba8a4ab f9727c1c"
     },

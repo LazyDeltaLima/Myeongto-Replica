@@ -1007,7 +1007,7 @@
       ],
       "enemies": {"enemy_1116_liprr":[11,11,0,163,69696],"enemy_1116_liprr_2":[4,4,0,0,34560],"enemy_1118_lidbox_2":[2,2,0,8401,21888]},
       "hooks": [1,30,1791,168,168,235,229,64,19,22,9,9,0,3747,8,21,17,0,1,19,4,0,8],
-      "events": {"atk":222,"blk":6,"castHit":5,"deploy":11,"die":22,"dmg":203,"engage":6,"face":11,"fx":53,"heal":39,"layer":4,"skill":20,"spawn":27,"status":63,"swing":180,"text":1,"voidHit":32},
+      "events": {"atk":222,"blk":6,"castHit":5,"deploy":11,"die":22,"dmg":203,"engage":6,"face":11,"fx":53,"heal":39,"layer":4,"skill":20,"spawn":27,"status":63,"swing":180,"text":8,"voidHit":32},
       "fx": {"aoe":2,"blink":3,"charges":6,"dodge":8,"flame":1,"frostNova":2,"garrison":4,"garrisonGrant":1,"kitHit":1,"liberate":3,"parry":3,"phase":5,"riposte":5,"rockslide":3,"shieldBreak":3,"stacks":3},
       "snaps": "6e236e8d 80c60f0b 613a7225 257d0018 2d711a5a 5ae80126"
     },

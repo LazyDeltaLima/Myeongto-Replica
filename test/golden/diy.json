@@ -2090,7 +2090,7 @@
       ],
       "enemies": {"enemy_1019_jshoot_2":[57,17,40,9372,118951],"enemy_1299_ymkilr_2":[27,5,22,51808,183026],"enemy_1422_lrsldr_2":[39,8,31,3019,122724]},
       "hooks": [1,149,6845,1100,1100,2575,2542,0,50,143,10,9,42,16326,1124,81,123,93,1,50,0,0,33],
-      "events": {"atk":1100,"deploy":23,"die":50,"dmg":2542,"engage":12,"face":14,"fx":62,"leak":93,"skill":19,"spawn":138,"status":58,"swing":1140,"voidHit":33},
+      "events": {"atk":1100,"deploy":23,"die":50,"dmg":2542,"engage":12,"face":14,"fx":62,"leak":93,"skill":19,"spawn":138,"status":58,"swing":1140,"text":3,"voidHit":33},
       "fx": {"dodge":33,"reveal":29},
       "snaps": "cec5e8f1 ef399b50 2d0499ab 195f2c39 bc088866 a0f8cd6a 8f01ca15 dcfe98ee 51488fca c2cc07d1 44dea9b3 c8cca445 88378c0d dcc254c9 10c74222 6c262341 4afc7a1c 48a4ab5a ff241a76 b3045629 73dcec64 76eeac27 3742c729"
     },

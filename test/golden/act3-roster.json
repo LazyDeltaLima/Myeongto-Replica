@@ -3520,7 +3520,7 @@
         "enemy_9010_acpupp": [15,1,6,73916,311359]
       },
       "hooks": [1,146,5100,864,866,1570,1942,4658,86,125,27,25,0,19564,2217,56,112,33,1,106,1,1,11],
-      "events": {"atk":1032,"bounty":3,"castHit":8,"deploy":31,"die":92,"dmg":1413,"engage":11,"face":33,"fx":516,"heal":369,"layer":1,"leak":33,"skill":52,"spawn":132,"status":861,"swing":920,"tplfx":4,"voidHit":165},
+      "events": {"atk":1032,"bounty":3,"castHit":8,"deploy":31,"die":92,"dmg":1413,"engage":11,"face":33,"fx":516,"heal":369,"layer":1,"leak":33,"skill":52,"spawn":132,"status":861,"swing":920,"text":1,"tplfx":4,"voidHit":165},
       "fx": {"blink":2,"buff":1,"burst":1,"crit":1,"dodge":11,"ember":10,"enemySkill":7,"explode":17,"garrison":1,"kitHit":147,"lightning":49,"parry":25,"revive":6,"shield":24,"shieldBreak":18,"stacks":86,"storm":2,"summon":64,"sword":3,"telegraph":17,"thorns":24},
       "snaps": "97f1bce5 cbd06cde 8765b0da 725dd49c 43f28d58 fb4276c4 231220ff e811941f e20977da b040cfa4 da6f8a1c 56f12ac4 517ddca0 aa2367d6 ee6c131e 24352742 d1e4bdc7"
     },
@@ -3691,7 +3691,7 @@
         "enemy_2003_rockman": [1,0,1,2351,17001]
       },
       "hooks": [1,143,5700,788,788,3246,3196,6374,55,134,25,25,0,19775,672,79,112,79,1,130,0,0,59],
-      "events": {"atk":957,"bounty":1,"castHit":15,"deploy":28,"die":55,"dmg":3196,"endScale":10,"engage":10,"face":23,"fx":350,"heal":149,"hide":10,"leak":79,"skill":50,"spawn":127,"status":1044,"swing":857,"text":24,"tplfx":18,"voidHit":76},
+      "events": {"atk":957,"bounty":1,"castHit":15,"deploy":28,"die":55,"dmg":3196,"endScale":10,"engage":10,"face":23,"fx":350,"heal":149,"hide":10,"leak":79,"skill":50,"spawn":127,"status":1044,"swing":857,"text":25,"tplfx":18,"voidHit":76},
       "fx": {"aoe":31,"blessing":1,"dodge":59,"enemySkill":4,"enemySkillEnd":1,"garrison":9,"haul":31,"healField":3,"kitHit":72,"liberate":1,"lightning":64,"phase":7,"shield":3,"shieldBreak":17,"slash":2,"snow":21,"storm":2,"summon":2,"telegraph":1,"thorns":11,"undying":5,"wake":2,"zone":1},
       "snaps": "1ea431e5 1bd671d4 26ab808f 83cd35c5 8788a647 aaba7931 882c9ca4 2e6553af 2d0deda8 c4a9d877 f560e469 903db680 1c045b43 d25c7508 975a0ec5 5fb23996 977efff1 99daf11b cfbffee3"
     },
