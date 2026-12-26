@@ -1308,6 +1308,14 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   - 기다림의 상한(`WaitForNextEvent(m_cachedDuration)`)이 사건보다 먼저 끝나면 그 끝에 친다(`ai.js timesOut`).
   - 구현: 걸음 수는 `projectiles.js eventSteps` 한 곳. 키트가 스스로 세는 사건은 `battle.after(battle.eventWait(초, 앞 기다림), …, { coroutine: true, late: true })`이나 `skill.strikeWait()`, 채널은 `kits/shared/tier4.js channel`, 적은 `castStrikeAt`(온 프레임을 돌려준다 — 다시 `eventSteps`에 넣지 않는다).
   - 재발 방지: `test/sim/coroutine-turn.test.js`(클라의 float 누적과 걸음 수, 휘두름, `eventTurns`), `test/sim/skill-strike.test.js`, `test/content/enemy-skill-strike.test.js`.
+- **보는 쪽의 클립**(2026-12-26, 공식 클라에서 확인: `CharacterAnimator._SwapConfiguration`·`PlayAnimationInternal`, `SpineAnimator.UpdateAnimationData`·`SyncAnimationState`, `AbstractAnimatedAbility.GetAnimKey`·`CheckDownAttack`·`UpdatePlaybackSpeed`·`OnCastStart`): 오퍼레이터의 클립은 지금 보이는 골격에서 읽는다.
+  - 사건(OnAttack)은 트는 클립의 것이다: 몸이 위를 보면 뒤 골격의 같은 클립, 아래를 보는 능력은 그 아래 클립(`_downAnimKey`, ThreePart의 `_down` 묶음, 아래 모드의 클립). 아래인지는 능력마다 바라보는 방향(`_faceToTarget`)이나 배치 방향으로 정한다(render.md 「Spine 클립 커버리지」 아래 방향). 아래 클립은 앞 골격에만 있어 틀면 앞모습이 된다.
+  - 몸은 시전이 시작할 때 대상 쪽으로 돌고(0.075초 뒤 앞뒤가 바뀜) 클립은 지난 만큼 이어지므로 타격은 **돈 뒤** 쪽의 사건이다. 빠르기와 시전 길이는 **돌기 전** 쪽 골격의 `_animKey` 길이로 잰다 — 아래 클립을 틀어도 그렇다. 스킬 상태의 시작 클립(`BasicSkill.PlayBeginAnimation`)도 보이는 쪽의 길이만큼 기다린다.
+  - 옆을 치는 동안에는 앞·뒤가 그대로다(뒤를 보던 몸은 뒤 골격으로 옆을 친다) — `shared/faceTurn.js`의 `ud`가 그대로 쓰인다.
+  - 구현: 자료 `attackAnim`·`cast`의 `faces` { `back`, `down` }는 앞 골격과 다른 값만 싣고(`tools/build-data.mjs clipFaces`), `ai.js clipSide`가 고른다(`attackTiming`·`skills.js castTiming`·`beginTime`). 값이 다른 오퍼레이터는 두 시즌 합쳐 25명이고 대개 1~3프레임이다(큰 것: 파죰카 S1 `Skill_1_Loop` 0.133/0.3초, 메테오라이트 스킬 0.4/0.267초; 리드 더 플레임 섀도우 S2의 뒤 골격 `Skill_2`에는 사건이 없어 시전 끝에 친다).
+    전에는 늘 앞 골격의 값이었고 이프리트 S3만 키트가 따로 적었다. 이제 이프리트도 자료를 읽는다.
+  - 남은 근사 [추정·엔진]: 도는 도중(0.075초 안)에 앞쪽 사건이 먼저 오는 경우와, 앞뒤 길이가 다른 클립이 도는 순간 비율로 옮겨지는 한 프레임 안쪽의 차이는 넣지 않았다. 시전이 몸을 돌리는 스킬의 'skill' 사건에 실린 [타격, 끝] 시각(소리 표시용)은 돌기 전 쪽의 값이다.
+  - 재발 방지: 원인 제거 — 앞뒤 값은 매니페스트에서 생성기가 읽고, 못 싣는 차이(위 클립의 시각, 길이가 다른 아래 클립)는 빌드가 멈춘다. 고르는 쪽은 `test/sim/clip-side.test.js`.
 - **그 프레임에 자기 틱 뒤로 걸린 기절·무장 해제는 타격을 막지 않는다**: 코루틴은 주인의 상태를 묻지 않고, 끊는 것은 주인의 다음 틱(상태 기계)이다. 쓰러지거나 모드가 바뀌면 코루틴이 지워져 치지 않는다. 적의 麻痹(마비)만 주문 때 묻는다.
 - **구현**: `server/sim/battle/hooks.js _runScheduled`가 한 차례를 두 자리에서 돈다. 코루틴 차례에서 시작했거나 사건을 기다린 것은 그 단계의 유닛 줄 뒤(`late`, `lifecycle.js step`), 유닛 틱에서 시작한 것은 다음 단계의 유닛 줄 앞 — 둘은 공식의 같은 차례다. 타격은 `ai.js awaitStrike`(`Swing.event`·`due`), 스킬은 `skills.js _stage`·`resumeCast`, 적 스킬은 `content/enemies/helpers.js afterCast`. 줄 앞의 코루틴이 만든 투사체와 밀기는 그 단계부터 움직인다(`bornStep`; `after`의 `coroutine`).
   키트의 보통 `battle.after`는 유닛 줄의 일(투사체의 수명 등)을 대신하는 것이 있어 투사체의 첫 차례를 전처럼 다음 단계로 둔다. 같은 프레임의 두 자리 사이에서는 시작 차례가 아니라 자리 차례다 [추정·엔진: 다른 유닛의 코루틴끼리 한 프레임 안의 앞뒤만 다르다].
@@ -1599,10 +1607,10 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
 - **시라쿠사 6 발동**: `[ex][buff]`의 `DicePRD` — C는 클라 표 `prdBaseProbs`(3 % → 0.00139, 이전: 같은 값을 계산으로 구함), 횟수는 전투 전역 블랙보드
   하나 → **두 플레이어 필드면 둘이 함께 셈**(불굴과 같음, 이전: 플레이어마다). `[ex]`를 붙이는 곳(2026-10-31 확인): 템플릿이 아니라 전역 버프 프리팹
   `battle/prefabs/[uc]globalbuffs`의 `act2autochess_bond_eff_siracusa` — `_buffs`에 본 버프(0.5초 틱)와 `[ex]`(0.3초 틱)를 함께 두고, 대상은 아군 오퍼레이터
-  (직업 마스크 639, 소환물 없음) → 지금 구현(멤버마다 본 버프와 함께, `[ex]` ON_BUFF_START가 6명 판정)과 같음, 코드 변경 없음. `bonds/nation/siracusa.js installSiracusa`.
+  (직업 마스크 639, 소환물 없음) → 지금 구현(멤버마다 본 버프와 함께, `[ex]` ON_BUFF_START가 6명 판정)과 같음, 코드 변경 없음. `bonds/nation/siracusa.js installSiracusa`. **추가 피해와 공포는 그 타격보다 먼저 닿는다**(2026-12-26, ON_OUTPUT_DAMAGE — `bonds/shared.js onUnitOutput`; 전: HP가 깎인 뒤, 쓰러뜨리는 타격이면 안 나감): 보호막을 먼저 깎고, 쓰러뜨리는 타격에서도 굴린다. 추가 피해가 취소되면 공포·이펙트·소리(`bondProc`)가 모두 없다. 재발 방지: `test/content/bonds_core.test.js` 「…: the added true damage lands before the hit that carries it …」.
 - **카시미어(맹약 `kazimierzShip`) 6**: `[ex]` ON_OWNER_BLOCKEE_CHANGED가 저지를 시작할 때 `[ex][damage]`를 만들고 저지가 없어지면 끝낸다. 틱 간격은 블랙보드
   `interval`(= `damage_interval` 2), `waitFirstTriggerInterval` 꺼짐 → **저지 시작 순간 한 번, 그 뒤 저지하는 동안 2초마다**, 멤버마다 따로(이전: 전투 시계
-  2초마다 그때 저지 중인 멤버). 저지하지 않을 때의 30 % 진실 피해는 **모든 일반 피해**(스킬 피해 포함; 이전: 일반 공격만). 배치 수 `kazimierz_born`은
+  2초마다 그때 저지 중인 멤버). 저지하지 않을 때의 30 % 진실 피해는 **모든 일반 피해**(스킬 피해 포함; 이전: 일반 공격만)에 붙고 그 타격보다 먼저 닿는다(2026-12-26, 시라쿠사 6과 같음). 저지 맥동(`[ex][damage]` `AOEDamage`)은 `_attackType` NORMAL이라 溅射가 아니라 일반 피해다(2026-12-26): 두 맹약에 다 드는 오퍼레이터면 시라쿠사 6이 굴리고 패밀리 배지도 듣는다. 맥동이 저지한 적을 쓰러뜨려 저지가 풀리면(`Character.isInCombat` = 저지한 적 수 > 0) 같은 맥동의 남은 대상에는 30 %도 붙는다. 배치 수 `kazimierz_born`은
   전역 버프가 시작될 때마다(멤버 거르기 앞) `AddGlobalBlackboard`가 전역 블랙보드 `CHARACTER` 채널에 1을 더한다 — 공식 클라에서 확인: 전역 블랙보드
   (`BattleGlobalBlackboard`)는 채널마다 블랙보드 하나이고 노드는 키에 플레이어를 붙이지 않음 → **필드 하나에 한 수**, 두 플레이어 필드에서 둘 다 카시미어면
   서로의 배치를 함께 센다(2026-10-31, 이전: 플레이어마다). 이 전역 버프의 대상(전역 버프 프리팹 `act2autochess_bond_eff_kazimierz`, 1초 틱)은 아군 오퍼레이터,
@@ -6186,12 +6194,11 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   Dice — 굴림), 「天马之耀」(`…acarm156`)·페가수스의 랜스(`…acarm117`) 참 추가 피해(ON_OUTPUT_DAMAGE, 무적·수면 대상이면 그 피해도 취소), 제한 가속기
   (`act1vautochess_acarm037_buff` ON_OUTPUT_MODIFIER — 위 「炎国短刀·有限加速器」의 추정이 풀림),
   패밀리 배지(`act2autochess_equip_acarm122_global_buff[end]`·`[ex]`, 거름 있음 — `[ex]`의 참 피해가 취소되면(무적·수면, 다 받는 보호막) `AdvancedApplyDamage`가
-  거짓이라 그 뒤 타격 이펙트는 없고 `[ex]`가 남아 다음 일반 피해에 다시 침 — 위 「패밀리 배지」 2026-12-18), 잠자는 후예(`act1vautochess_acarm025_buff` 회복), 약점 피해
+  거짓이라 그 뒤 타격 이펙트는 없고 `[ex]`가 남아 다음 일반 피해에 다시 침 — 위 「패밀리 배지」 2026-12-18), 카시미어 6 `[ex]`·시라쿠사 6 `[ex][buff]`(act2, 거름 있음 — 시라쿠사는 제 참 피해가 취소되면 `FixedValueDamage`가 거짓이라 굴림만, 공포·이펙트·소리 없음), 잠자는 후예(`act1vautochess_acarm025_buff` 회복), 약점 피해
   (`common_weak_damage_buff` ON_CALCULATE_DAMAGE `ModifyDamageType`: 듀얼 모드 기계팔 `chess_item_5_03_e`, 주둔 `act1autochess_gar_eff_chaos`, 밴드 `act1autochess_band19_buff` —
   취소된 타격의 피해 종류), `acsgnt` 설산 형태(覆雪坐定)의 FrozenBreak(`acsgnt[frozen-break]` ON_CALCULATE_DAMAGE — 빙결 해제는 `'voidHit'`에서도). ② `'damaged'`와 함께
   `'voidHit'`: 기습 수류탄(`act1autochess_acarm064_buff[core]`)·최루가스(`act1autochess_acarm058_buff`)·전율의 빅토리아 해머(`act1autochess_acarm045_buff`)·쉐라그 만년빙
-  (`act1vautochess_acarm003_buff`)·「电流维式重锤」(`act3autochess_equip_acarm140`, 거름 있음)는 `items/shared.js onDamageEnemies`, 「多功能补剂」(`…acarm131`, 거름 있음), 카시미어 6 `[ex]`·시라쿠사 6 `[ex][buff]`(act2, 거름 있음 — 시라쿠사는 제 참 피해가 취소되면 `FixedValueDamage`가
-  거짓이라 굴림만, 공포·이펙트 없음 — 2026-12-17부터 HP에 닿은 타격에서도 같음), 아케인 취약(`act2autochess_bond_eff_arcane`), 주둔 마터호른
+  (`act1vautochess_acarm003_buff`)·「电流维式重锤」(`act3autochess_equip_acarm140`, 거름 있음)는 `items/shared.js onDamageEnemies`, 「多功能补剂」(`…acarm131`, 거름 있음), 아케인 취약(`act2autochess_bond_eff_arcane`), 주둔 마터호른
   `…firstdamgecold`·미즈키 `…attackslow`(ON_OUTPUT_DAMAGE). 받는 쪽 ON_TAKE_DAMAGE에 거름이 없는 위장복(`…acarm055`)·Misery 「消解空间」(`act3autochess_band22_buff`)도
   회피·무적·수면으로 취소된 타격에 돈다. 거름 있는 그래프도 모든 `'voidHit'`에 돈다(2026-12-17, 버프 템플릿으로 가림 — 공식 클라에서 확인): 우리 처리기 취소
   ('cancel')가 흉내 내는 받는 쪽 취소는 이 모드에서 모두 대상 ON_TAKE_DAMAGE의 `BlockDamage`(템플릿 132개 모두 ON_TAKE_DAMAGE — 횟수·법술 보호막
@@ -6401,7 +6408,7 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
 - **엔진의 타격 상태** (2026-12-25, 프리팹의 `_activeBuffs`로 확인): 프로필의 `onHitStatus`(`ai.js resolveHit`)와 체인의 `chain.sluggish`는 그 대상의 피해 바로 앞에 붙는다(체인은 튕긴 대상마다). 그래서 피해를 받을 때 적이 이미 그 상태이고, 빗나가거나 취소된 타격과 적을 쓰러뜨리는 타격도 상태를 남긴다(`statusApplied`). 전에는 피해 뒤, 살아 있을 때만 붙였다. `onHitStatus.duration`은 대상을 받는 함수여도 된다.
   - 걸리는 것: 감속자의 정지(특성의 `_additiveActiveBuffs`; 그레인버즈 `char_4122_grabds`의 야생동물 추가 시간은 `grabds_tr_1`), 체인 캐스터의 정지, 라플란드(`char_140_whitew`)의 침묵, 그레이(`char_253_greyy`)·언더플로우(`char_4137_udflow`)·나란투야(`char_4138_narant`) S2·불피스폴리아(`char_4026_vulpis`) S3·토스카(`char_4244_tocka`) S3·아스트젠 더 라이트체이서(`char_1047_halo2`) S2·아스트젠(`char_135_halo`) S1.
 - **소환물·장치·맹약**: 샴페인 폭탄(`token_10031_swire2_gdtrap`)의 정지는 첫 타격의 피해 앞(M2의 `MultiMeleeAttack`은 `_onlyFeedActiveBuffToFirstOne`), 카시미어 6단계 저지 피해의 기절은 `AOEDamage`의 `_buffs`라 그 피해 앞이다. 双眼皮 포탑(`trap_1104_aclasert`)의 취약은 능력의 버프가 아니라 ON_OUTPUT_MODIFIER가 만드는 `damage_scale[input]`인데, 이 배율은 ON_TAKE_DAMAGE라 취약을 건 그 탄부터 든다.
-- **출처의 사건(ON_OUTPUT_DAMAGE)으로 붙는 것**: 피해 값은 이미 계산된 뒤지만 대상의 ON_TAKE_DAMAGE와 HP 감소보다 앞이다(`Entity.ApplyModifier`). 그래서 피해량은 그대로이고, 쓰러뜨리는 타격도 상태를 남긴다: 장비 기습 수류탄·최루가스·쉐라그 만년빙과 해머의 전율·전류(`items/shared.js onDamageEnemies`)가 쓰러지는 적에게 건 상태도 축출자의 진압 장비(`act3autochess_equip_acarm145`)로 옮아간다. 시라쿠사 6단계의 공포는 제 피해 뒤가 맞다(템플릿의 노드 차례).
+- **출처의 사건(ON_OUTPUT_DAMAGE)으로 붙는 것**: 피해 값은 이미 계산된 뒤지만 대상의 ON_TAKE_DAMAGE와 HP 감소보다 앞이다(`Entity.ApplyModifier`). 그래서 피해량은 그대로이고, 쓰러뜨리는 타격도 상태를 남긴다: 장비 기습 수류탄·최루가스·쉐라그 만년빙과 해머의 전율·전류(`items/shared.js onDamageEnemies`)가 쓰러지는 적에게 건 상태도 축출자의 진압 장비(`act3autochess_equip_acarm145`)로 옮아간다. 시라쿠사 6단계의 공포는 제 추가 피해 뒤, 그 타격 앞이다(템플릿의 노드 차례와 사건): 쓰러뜨리는 타격의 공포도 축출자의 진압 장비로 옮아간다.
   - 약화자 모듈의 공격력 감소(`output_attr_down[atk]` → `attr_down[atk]`)도 이 사건이라 평타의 주 대상만이 아니라 그 오퍼레이터가 주는 모든 피해(스킬·범위)가 건다: `professions.js installUnderminer`(노시스·프라마닉스·샤마르·루실라).
 - **키트가 스스로 거는 상태** (2026-12-25, 프리팹·버프 템플릿으로 확인): 피해 앞에 붙고, 쓰러뜨리는 타격과 취소된 타격도 남긴다. 전에는 피해 뒤, 살아 있을 때만 붙였다.
   - W(`char_113_cqbw`) S1 유탄·S3 D12·소환물 '적 방향'(`token_10008_cqbw_box`)의 기절, 플레임테일(`char_420_flamtl`) S2의 기절(두 타격마다), 골든글로우(`char_377_gdglow`) S3 드론의 타격과 자폭(같은 능력이 쏘는 투사체)의 정지, 그레이 더 라이트닝베어러(`char_1027_greyy2`) 재능과 S2의 정지(`greey2_t_1`: 피해 앞에서 확률을 굴림, 여진마다 따로): 능력의 `_activeBuffs`. 레이지 아이언하이드(`char_618_acrbot`) 재능 1의 폭발이 거는 기절: 그 투사체의 버프(`BslimeTalent_1`의 `_projectileBuffs`가 능력의 활성 버프).

@@ -320,11 +320,12 @@ function tickAlly(b, u, dt) {
   // out (`atkEnd`, AbstractAnimatedAbility.OnCastEnd) —, which a mode switch leaves on the track: the new mode's swing opens on
   // the skin's mix clip from it (attackTiming `from`)
   const from = u.atkIdleAt == null ? (u.atkEnd && b.time + 1e-9 >= (u.atkEndAt ?? Infinity) ? u.atkEnd : u.atkClip) : null;
-  const t = attackTiming(u, TIMING, first, prof._fortressMelee === false, null, rest, from, b.time - u.atkModeAt);
+  const face = swingFace(u, targets), faceTo = facingAfter(u, face, targets[0]);
+  const t = attackTiming(u, TIMING, first, prof._fortressMelee === false, null, rest, from, b.time - u.atkModeAt, faceTo);
   // an attack a 'replace' cast took over that the kit plays as an attack override (spec.attack): `Character.get_attack` is
   // the registered replacement, the skill ability, so the swing is that ability's (replacementTiming) — not the attack's
   // clip, and no begin clip of the attack's ThreePart component; the cooldown stays the attack interval below
-  const repl = replacementTiming(u, prof, sk);
+  const repl = replacementTiming(u, prof, sk, faceTo);
   if (repl) { t.strike = repl.strike; t.action = repl.action; t.begun = false; t.scale = /** @type {number} */ (repl.scale); t.from = null; t.event = repl.event; }
   u.atkSpell = state;
   u.atkIdleAt = null;
@@ -338,7 +339,6 @@ function tickAlly(b, u, dt) {
   u.atkCd = Math.max(u.atkCd, u.s.interval);
   const swingEv = ['swing', u.id, roundMs(t.strike), prof._fortressMelee ? 'none' : (prof.projectile || 'none')];
   const base = sk && sk.active && sk.spec?.baseClip ? 1 : 0;   // the Default clip while the skill is on (attackClipOf)
-  const face = swingFace(u, targets);
   // the 8th field: a first attack (the client's `firstAttack` of this cast, which its cast effects' `_delayIfFirstAttack`
   // reads — render/fxgame.js beginCast) — 1 when it opens on its begin clip, inside the wind-up (render/spine.js swing), 2 without one
   const fa = first ? (t.begun ? 1 : 2) : 0;
@@ -449,9 +449,10 @@ function startReplacement(b, u, sk) {
   u.atkCast = true;   // (`Character.get_attack` is the replacement: the attack state's cast all the same)
   u.atkCastSkill = true;
   u.castLeft = t.action;
-  const event = !!t.event;
   sk.beginReplacement(t.action);
   castFace(b, u, sk.cast, sk);
+  sk.castTiming(t);   // (the strike is the event of the side it has turned to; the action stays: clipSide)
+  const event = !!t.event;
   // the owner-side effects its prefab gives as the skill ability's cast starts (BuffToOwner / ActionToOwner on
   // ON_CAST_START, the kit's onCastStart — 伺夜 S1 / S2's DP and pack effects): now, not at the strike (fireReplacement →
   // onStart / onStrike). A swing cut before its strike keeps them (docs/rules/sim.md 「즉발 스킬의 시전」)
@@ -474,10 +475,11 @@ const REPL_T = { action: 0, strike: 0, cooldown: 0, scale: 1 };
  * (SkillRuntime.castClip — 斥罪's 蓄力 `Attack` → `Skill_1_Attack`; 锏's `Skill_1` 1.333 s, not the mode's `Attack`). Null for
  * any other swing.
  * @param {Unit} u @param {AttackProfile} prof @param {SkillRuntime | null | undefined} sk
+ * @param {import('../../shared/faceTurn.js').FaceState | null} to its facing once this swing has turned it
  */
-function replacementTiming(u, prof, sk) {
+function replacementTiming(u, prof, sk, to) {
   if (!prof.isSkill || !sk || !sk.active || sk.isTimed || !sk.pending || sk.cast?.mode !== 'replace' || sk.cast.time == null) return null;
-  return sk.castTiming(REPL_T);
+  return sk.castTiming(REPL_T, to);
 }
 
 /**
@@ -618,13 +620,70 @@ export function turnByEvent(b, e) {
   if (u.walks) { u.face = null; return; }   // (an ally on an enemy model: its walk turns it, as an enemy's — the view keeps no facing)
   if (e[0] === 'deploy') { if (e[2] !== 1) u.face = deployFace(u.dir); return; }
   const f = (u.face = faceNow(u.face, u.dir));
-  const o = allyTurn(e, u, b.time, (id) => b.unitById(/** @type {number} */ (id)));
-  if (!o || !u.alive || !u.deployed) return;
+  const o = allyTurn(e, u, b.time, (id) => b.unitById(/** @type {number} */ (id))), was = f.ud;
+  if (!o || !canTurn(u)) return;
+  applyTurn(f, u, o);
+  if (f.ud !== was && u.sideTurnAt !== b.time) { u.sideTurnAt = b.time; u.sideWas = was; }
+}
+
+/** Whether `u`'s model turns now (turnByEvent). @param {Unit} u */
+function canTurn(u) {
   const fl = u.s.flags;
-  if (fl.stun || fl.freeze || fl.sleep) return;
+  return u.alive && u.deployed && !(fl.stun || fl.freeze || fl.sleep);
+}
+
+/**
+ * Turn facing `f` of unit `u` by a turn allyTurn returned.
+ * @param {import('../../shared/faceTurn.js').FaceState} f @param {Unit} u
+ * @param {['D', boolean] | ['V', number, number] | ['T', { x: number, y: number }]} o
+ */
+function applyTurn(f, u, o) {
   if (o[0] === 'D') { const [dx, dy] = dirVector(u.dir); turnFace(f, dx, dy, o[1]); }
   else if (o[0] === 'V') turnFace(f, o[1], o[2]);
   else { const dx = o[1].x - u.x, dy = o[1].y - u.y; if (dx * dx + dy * dy > NEAR_SQ) turnFace(f, dx, dy); }
+}
+
+/**
+ * The facing of `u` once a swing that starts now has turned it (`turn`: swingFace, `t` its main target) — its own `face`, which
+ * the 'swing' event turns only later (turnByEvent), stays as it is. null for a unit with no such model.
+ * @param {Unit} u @param {number | string | null} turn @param {Unit | null | undefined} t
+ */
+function facingAfter(u, turn, t) {
+  if (!u.face) return null;
+  const now = faceNow(u.face, u.dir);
+  const o = turn == null || !canTurn(u) ? null : allyTurn(['swing', u.id, 0, 'none', 0, turn], /** @type {Unit} */ (/** @type {unknown} */ ({ face: now })), 0, () => t);
+  if (!o) return now;
+  const f = { ...now };
+  applyTurn(f, u, o);
+  return f;
+}
+
+/** @typedef {{ dur: number, hit: number | null, begin: number }} ClipSide */
+/** @type {ClipSide} */
+const SIDE = { dur: 0, hit: null, begin: 0 };
+
+/**
+ * The clip length, OnAttack frame and begin clip of record `rec` (an attack record or a skill ability's `cast`) on the side the model
+ * of `u` shows — `rec.faces`, tools/build-data.mjs clipFaces; the record's own with none. The client reads a clip off the
+ * skeleton that shows (`CharacterAnimator._SwapConfiguration` → `UpdateAnimationData`): the length as the cast starts, before the
+ * cast turns it (`UpdatePlaybackSpeed`, by `_animKey` even when the down clip plays), the event of the clip that plays after the turn (`GetAnimKey`; a turn
+ * mid-clip carries its track time over, `SyncAnimationState`). The model turns 0.075 s in, before any of those events at the
+ * rates a swing plays. docs/rules/sim.md 「전투 코루틴 차례」 보는 쪽의 클립.
+ * @param {Unit} u @param {{ dur?: number | null, hit?: number | null, begin?: number, faces?: import('./simdata.js').ClipFaces | null }} rec
+ * @param {import('../../shared/faceTurn.js').FaceState | null | undefined} [to] its facing after the turn
+ * @param {string} [was] the half (`ud`) it showed as the cast started
+ * @returns {ClipSide} a scratch object: read it before the next call
+ */
+export function clipSide(u, rec, to = u.face, was = u.face?.ud) {
+  SIDE.dur = rec.dur ?? 0; SIDE.hit = rec.hit ?? null; SIDE.begin = rec.begin ?? 0;
+  const s = rec.faces;
+  if (!s || !to) return SIDE;
+  if (s.back && was === 'UP') { SIDE.dur = s.back.dur ?? SIDE.dur; SIDE.begin = s.back.begin ?? SIDE.begin; }
+  const by = s.down?.by;
+  // (a down clip is on the Front skeleton only: playing it turns the model there — `PlayAnimationInternal`)
+  if (s.down && ((by !== 'face' && u.dir === 'DOWN') || (by !== 'deploy' && to.dir4 === 'DOWN'))) SIDE.hit = s.down.hit;
+  else if (to.ud === 'UP' && s.back && s.back.hit !== undefined) SIDE.hit = s.back.hit;
+  return SIDE;
 }
 
 /**
@@ -1083,12 +1142,13 @@ function restartsFsm(u, from, to) {
  *   swing whose clip the skin mixes into from it (`mixFrom` — another mode's attack or end clip a mode switch left playing)
  *   strikes (mix + OnAttack) × scale in, at most the swing, as from rest; `begun` stays false (no begin of its own)
  * @param {number} [since] seconds since the unit's attack mode began (updateAlly: `atkModeAt`), for a `noClip` record woken by its stance
+ * @param {import('../../shared/faceTurn.js').FaceState | null} [to] its facing once the swing has turned it (facingAfter): the side whose OnAttack frame it strikes at (clipSide)
  * @returns {AttackTiming} game seconds into `out`; `sel` = `_selectTargetTiming`; `scale` (always written) = the swing's
  *   `m_animScale`, which also scales a MultiRangedAttack's `_triggerDelta`; `from` (always written) = `from` when the swing
  *   opens on the skin's mix clip from it, else null (the 'swing' event's 14th field: the view plays that mix clip);
  *   `noT` (always written) = `_allowNoTarget`; `event` (always written) = the strike waits for a clip's OnAttack event, not for a time
  */
-export function attackTiming(u, out = { strike: 0, action: 0, sel: 0, begun: false, scale: 1 }, first = false, ranged = false, clip = null, rest = false, from = null, since = 0) {
+export function attackTiming(u, out = { strike: 0, action: 0, sel: 0, begun: false, scale: 1 }, first = false, ranged = false, clip = null, rest = false, from = null, since = 0, to = u.face) {
   let a = clip ?? attackClipOf(u);
   if (ranged && a?.ranged) a = a.ranged;
   out.begun = false;
@@ -1108,8 +1168,10 @@ export function attackTiming(u, out = { strike: 0, action: 0, sel: 0, begun: fal
   }
   // (a raw record — content, tests — may leave the ability fields out: no bound beyond 1, the strike on the OnAttack frame)
   const iv = u.s.interval, max = a.max == null ? 1 : a.max < 0 ? Infinity : a.max;
-  const lead = first && a.begin > 0 ? a.begin : 0;
-  const dur = lead + a.dur;
+  const { dur: len, hit, begin } = clipSide(u, a, to);
+  const at = hit == null || !Number.isFinite(hit) ? null : Math.min(hit, len);
+  const lead = first && begin > 0 ? begin : 0;
+  const dur = lead + len;
   let scale = iv > 0 ? iv / dur : MIN_ANIM_SCALE;
   if (scale < MIN_ANIM_SCALE) scale = MIN_ANIM_SCALE;
   if (scale > max) scale = max;
@@ -1118,16 +1180,16 @@ export function attackTiming(u, out = { strike: 0, action: 0, sel: 0, begun: fal
   // AbstractAnimatedAbility.UpdatePlaybackSpeed keeps m_attackTime = the attack time; its exit time counts from there; the clip after
   // the begin clip starts in the turn that ends it, one step earlier than the times add up to: enemies/helpers.js chanStrikeAt)
   out.action = a.begin > 0 && iv > 0 ? iv : scale * dur;
-  out.strike = a.wait !== false && a.wait !== 0 ? (Number.isFinite(a.hit) ? (lead + Math.min(a.hit, a.dur)) * scale - (lead > 0 ? TICK : 0) : out.action)
+  out.strike = a.wait !== false && a.wait !== 0 ? (at != null ? (lead + at) * scale - (lead > 0 ? TICK : 0) : out.action)
     : Math.min(out.action, (lead + (a.pre > 0 ? a.pre : 0)) * scale);
-  out.event = a.wait !== false && a.wait !== 0 && Number.isFinite(a.hit);
+  out.event = a.wait !== false && a.wait !== 0 && at != null;
   out.sel = Number.isInteger(a.sel) ? a.sel : 0;
   out.begun = lead > 0;
-  if (rest && !(a.begin > 0) && a.mix > 0 && a.wait !== false && a.wait !== 0 && Number.isFinite(a.hit)) {
-    out.strike = Math.min(out.action, (a.mix + Math.min(a.hit, a.dur)) * scale);
+  if (rest && !(a.begin > 0) && a.mix > 0 && a.wait !== false && a.wait !== 0 && at != null) {
+    out.strike = Math.min(out.action, (a.mix + at) * scale);
     out.begun = true;
-  } else if (from && !(a.begin > 0) && /** @type {number} */ (a.mixFrom?.[from]) > 0 && a.wait !== false && a.wait !== 0 && Number.isFinite(a.hit)) {
-    out.strike = Math.min(out.action, (/** @type {number} */ (a.mixFrom?.[from]) + Math.min(/** @type {number} */ (a.hit), a.dur)) * scale);
+  } else if (from && !(a.begin > 0) && /** @type {number} */ (a.mixFrom?.[from]) > 0 && a.wait !== false && a.wait !== 0 && at != null) {
+    out.strike = Math.min(out.action, (/** @type {number} */ (a.mixFrom?.[from]) + at) * scale);
     out.from = from;
   }
   if (out.event && timesOut(out.strike, out.action)) { out.event = false; out.strike = out.action; }

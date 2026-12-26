@@ -178,6 +178,8 @@ export class Unit {
     // turnByEvent, the view's own the same way: shared/faceTurn.js allyTurn); the side its shots leave (shared/shotFlight.js
     // shotEnds). null for a unit with no such model (an enemy, a device)
     this.face = this.side === 'enemy' || this.kind === 'device' ? null : faceOf(this.dir);
+    this.sideTurnAt = -Infinity;   // ai.js turnByEvent: when its model last swapped Back ⇄ Front …
+    this.sideWas = 'DOWN';         // … and the half (`face.ud`) it showed until then (clipSide)
     this._swingTurn = false;    // shared/faceTurn.js allyTurn: a swing / cast turn came since its last strike
     this._atkTurnAt = -Infinity;   // … and when a strike last turned it
     this.lastAttackAt = -Infinity;

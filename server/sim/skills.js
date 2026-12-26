@@ -74,7 +74,7 @@
 //   still applied (`active` is already false); they are removed right after it (unless onEnd re-activated the skill).
 
 import { absoluteRangeKeys, trigFirst, trigAllyFirst, trigAllyOrder, ALLY_TRIG_SORTS, elemTaken, professionTakes } from './targeting.js';
-import { SEARCH_TARGET_TICKS, attackSearch, castFace, noteAttackEnd, ownTileFoes, timesOut } from './ai.js';
+import { SEARCH_TARGET_TICKS, attackSearch, castFace, clipSide, noteAttackEnd, ownTileFoes, timesOut } from './ai.js';
 import { atRootTile } from './body.js';
 import { openBareCast, openClosingCast, openLinkCast } from './linkcast.js';
 import { stopSteps } from './projectiles.js';
@@ -1099,7 +1099,7 @@ export class SkillRuntime {
   get beginTime() {
     const c = this.cast;
     if (!c || c.mode !== 'state' || !(c.begin > 0)) return 0;
-    return Math.max(1, Math.round(c.begin / TICK)) * TICK;
+    return Math.max(1, Math.round(clipSide(this.unit, c).begin / TICK)) * TICK;
   }
 
   /** Activate now (consumes one charge — every one with `cast.spClear`: _spend). Returns true on success. */
@@ -1480,15 +1480,18 @@ export class SkillRuntime {
    * clip's (`m_animScale`, the clip plays at 1 / scale; 1 without a clip). `event`: the strike waits for a clip's OnAttack event, not
    * for a time.
    * @param {{ action: number, strike: number, cooldown: number, scale?: number, event?: boolean }} [out]
+   * @param {import('../../shared/faceTurn.js').FaceState | null} [to] its facing once the cast has turned it, when that is still to come (ai.js clipSide)
    * @returns {{ action: number, strike: number, cooldown: number, scale?: number, event?: boolean }}
    */
-  castTiming(out = { action: 0, strike: 0, cooldown: 0, scale: 1 }) {
+  castTiming(out = { action: 0, strike: 0, cooldown: 0, scale: 1 }, to = this.unit.face) {
     const c = this.cast;
     const iv = this.unit.s?.interval > 0 ? this.unit.s.interval : 0;
     out.scale = 1;
     out.event = false;
     if (!c || c.time == null) { out.action = 0; out.strike = 0; out.cooldown = 0; return out; }
-    const k = this.castClip, dur = k ? k.dur : c.dur, hit = k ? k.hit : c.hit;
+    // (a cast that turned the model this step: its length is the side's before — ai.js clipSide)
+    const u = this.unit, was = u.sideTurnAt === this.battle?.time ? u.sideWas : u.face?.ud;
+    const { dur, hit } = clipSide(u, this.castClip ?? c, to, was);
     const t = c.time === 1 ? (dur ?? 0) : c.time === 2 || c.time === 3 ? c.cd : iv;
     let action = t, strike;
     if (dur) {
@@ -1526,7 +1529,7 @@ export class SkillRuntime {
    * the ability's key (`UnitAnimator.GetAnimationTime` / the play by key ask the current mode's `_replaceAnimPairs` first;
    * the mode buff lasts until the skill ends): 斥罪 S1 蓄力 `Attack` → `Skill_1_Attack`. null otherwise (docs/rules/sim.md
    * 「즉발 스킬의 시전」 공격 덮어쓰기의 휘두름 시각).
-   * @returns {{ dur: number, hit: number | null, clip: string | null } | null}
+   * @returns {{ dur: number, hit: number | null, clip: string | null, faces?: import('./simdata.js').ClipFaces | null } | null}
    */
   get castClip() {
     const f = this.cast?.full;

@@ -3986,15 +3986,19 @@ const UNREACHED_MIX_ROWS = { char_322_lmlee: { Skill_3_Loop: 'Skill_End' } };
  */
 function opAttackAnim(ctx, charId, skillCount) {
   const t = ctx.attackTiming.ops?.[charId];
-  const sp = ctx.manifest.chars?.[charId]?.spine?.front;
+  const spine = ctx.manifest.chars?.[charId]?.spine, sp = spine?.front;
   if (!t || !sp?.animations) return null;
   checkOpKeySpeeds(ctx, charId, t);
+  // the roles of the mode the records are read for (clipFaces): the attack's, a skill's
+  let role = sp.anims?.attack, backRole = spine.back?.anims?.attack;
+  const hitOf = (s, n) => (Number.isFinite(s.hits?.[n]?.[0]) ? s.hits[n][0] : null);
   const clipOf = (ab, fallback) => {
     // a channel that waits for its projectiles (歌蕾蒂娅's S2 mode): the begin clip to its OnAttack frame; `dur` the begin + end clips, which scale together
     if (ab?.link && ab.chan) {
       const { begin, end } = ab.chan, h = sp.hits?.[begin]?.[0];
       if (!(sp.animations[begin] > 0) || !(sp.animations[end] > 0) || !Number.isFinite(h)) throw new Error(`${charId}: the clips ${begin} / ${end} of its attack channel (or the begin's OnAttack frame) are not in the skeleton`);
-      return { clip: begin, dur: r6(sp.animations[begin] + sp.animations[end]), hit: h, ...linkOf(ab, sp.animations[end]), ...abilityTiming(ab), ...abilityFace(ab), ...(ab.det === 1 ? { det: 1 } : {}) };
+      const faces = clipFaces(charId, spine, begin, (s) => ({ dur: r6(s.animations[begin] + (s.animations[end] ?? 0)), hit: hitOf(s, begin) }), role, backRole, ab.wait);
+      return { clip: begin, dur: r6(sp.animations[begin] + sp.animations[end]), hit: h, ...faces, ...linkOf(ab, sp.animations[end]), ...abilityTiming(ab), ...abilityFace(ab), ...(ab.det === 1 ? { det: 1 } : {}) };
     }
     // `clip`: the skin's key table; the rest for a key the table does not name (the client plays no other clip then)
     for (const n of [ab?.clip, ab?.anim, ab?.anim ? `${ab.anim}_Loop` : null, fallback]) {
@@ -4015,7 +4019,11 @@ function opAttackAnim(ctx, charId, skillCount) {
         // waiting for an OnAttack event, at that clip's next one (`hit`, any clip's wakes it: SpineAnimator._OnEvent →
         // ON_ATTACK_EVENT, EasyToStartAbility.WaitForNextEvent) — at the end of the interval when it has none (docs/rules/sim.md 「일반 공격 타이밍」)
         const noClip = ab?.anim === '';
-        return { clip: n, dur, ...(hit != null ? { hit } : {}), ...(noClip ? { noClip: 1 } : {}), ...(speed !== 1 ? { speed } : {}), ...linkOf(ab), ...abilityTiming(ab), ...firstBegin(ab), ...mixBegin(ab, n, speed), ...abilityFace(ab), ...(ab?.det === 1 ? { det: 1 } : {}) };
+        const faces = noClip ? {} : clipFaces(charId, spine, n, (s) => {
+          const d = s.animations[n] / speed, e = hitOf(s, n), b = firstBegin(ab, s).begin;
+          return { dur: d, hit: e == null ? null : Math.min(d, e / (speed * speed)), rate: 1 / (speed * speed), ...(b ? { begin: b } : {}) };
+        }, role, backRole, ab?.wait);
+        return { clip: n, dur, ...(hit != null ? { hit } : {}), ...faces, ...(noClip ? { noClip: 1 } : {}), ...(speed !== 1 ? { speed } : {}), ...linkOf(ab), ...abilityTiming(ab), ...firstBegin(ab), ...mixBegin(ab, n, speed), ...abilityFace(ab), ...(ab?.det === 1 ? { det: 1 } : {}) };
       }
     }
     return null;
@@ -4050,10 +4058,10 @@ function opAttackAnim(ctx, charId, skillCount) {
   };
   // a ThreePart attack's first-attack begin clip (`begin` seconds, `esc` its `_escapeTime`): the key, else the clip the
   // renderer frames the attack with when the skin names it otherwise (德克萨斯: key Attack_Begin, clip Attack_Start)
-  const firstBegin = (ab) => {
+  const firstBegin = (ab, s = sp) => {
     if (typeof ab?.begin !== 'string' || !ab.begin) return {};
     const role = sp.anims?.attack;
-    const dur = [ab.begin, role?.firstBegin ? role.begin : null].map((n) => (n ? sp.animations[n] : null)).find((d) => typeof d === 'number' && d > 0);
+    const dur = [ab.begin, role?.firstBegin ? role.begin : null].map((n) => (n ? s.animations[n] : null)).find((d) => typeof d === 'number' && d > 0);
     return dur ? { begin: dur, ...(ab.esc > 0 ? { esc: ab.esc } : {}) } : {};
   };
   // a 要塞's ranged swing where its clip times differently from the melee one (`ranged`, ai.js attackTiming); a mode's
@@ -4071,7 +4079,8 @@ function opAttackAnim(ctx, charId, skillCount) {
   for (let i = 0; i < skillCount; i++) {
     const m = attackModeIndex(charId, t.modes, i, skillMode);
     const ab = m > 0 ? t.attack?.[m] : null;
-    const role = sp.anims?.skills?.[String(i)];
+    role = sp.anims?.skills?.[String(i)];
+    backRole = spine.back?.anims?.skills?.[String(i)];
     const rec = ab ? withRanged(ab, clipOf(ab, role?.loop ?? sp.anims?.skill?.loop)) : null;
     // a clip-less attack woken by its stance's OnAttack event: the stance loops from `loopAt` s after the mode began (its skill
     // channel's begin clip first, the view's stance role — ai.js attackTiming)
@@ -4089,9 +4098,52 @@ function opAttackAnim(ctx, charId, skillCount) {
   }
   // the clips of the other abilities of its attack group (the attack role's `signals`), with the attack ability's timing:
   // a group's children carry the same (checked on 琳琅诗怀雅's HealAlly / SpawnToken, whose turns read them: ai.js startTurn)
+  role = sp.anims?.attack;
+  backRole = spine.back?.anims?.attack;
   const signals = t.attack?.[0] ? Object.entries(sp.anims?.attack?.signals ?? {}).filter(([, n]) => typeof n === 'string')
     .map(([k, n]) => [k, clipOf({ ...t.attack[0], clip: n, anim: n, begin: null }, null)]).filter(([, r]) => r) : [];
   return base || skills.some(Boolean) ? { base, skills, ...(signals.length ? { signals: Object.fromEntries(signals) } : {}) } : null;
+}
+
+/**
+ * What an operator's clip record holds otherwise when her model shows its Back side, or plays the ability's facing-down clip →
+ * the record's `faces` { back?: { dur?, hit?, begin? }, down?: { by, hit } }, only what differs from the Front clip's; absent when
+ * nothing does. The client keeps one key table for both skeletons and reads it off the active one (`CharacterAnimator._SwapConfiguration`
+ * → `UpdateAnimationData`: a clip's length is the shown side's; a clip that side lacks turns the model to the other —
+ * `PlayAnimationInternal`), the OnAttack event is the one of the clip that plays (`GetAnimKey`: down, up, else `_animKey`), and
+ * `UpdatePlaybackSpeed` scales by the length of `_animKey` whichever of the three plays. `read(side)` → { dur, hit, begin? } of the
+ * record's clips on skeleton `side` (null: that side lacks them), `clip` the clip whose event it waits for, `role` / `backRole` the
+ * manifest's roles of it (`down` { by, map }, `downMode`; `up` the Back side's up clip), `wait` 0 an ability that
+ * waits for no event: only lengths then. server/sim/ai.js clipSide picks by the unit's facing (docs/rules/sim.md
+ * 「전투 코루틴 차례」 보는 쪽의 클립). Stops on a difference it does not carry: an up clip timed otherwise, a facing-down clip of
+ * another length.
+ */
+function clipFaces(where, spine, clip, read, role, backRole, wait) {
+  const near = (a, b) => (a == null || b == null ? a == null && b == null : Math.abs(a - b) < 1e-6);
+  const f = read(spine.front), out = {};
+  const b = spine.back?.animations?.[clip] > 0 ? read(spine.back) : null;
+  if (b) {
+    const d = Object.fromEntries(['dur', ...(wait === 0 ? [] : ['hit']), 'begin'].filter((k) => k in f && !near(f[k], b[k])).map((k) => [k, b[k] ?? null]));
+    if (Object.keys(d).length) out.back = d;
+  }
+  const at = (sp, n) => sp?.hits?.[n]?.[0] ?? null;
+  const len = (sp, n) => sp?.animations?.[n] ?? null;
+  const up = backRole?.up && backRole.loop === clip ? backRole.up : null;
+  if (typeof up === 'string' && (!near(at(spine.back, up), at(spine.back, clip)) || !near(len(spine.back, up), len(spine.back, clip)))) throw new Error(`${where}: the up clip ${up} times otherwise than ${clip} — not modelled (clipFaces, docs/rules/sim.md 「전투 코루틴 차례」)`);
+  // the clip of the mode its skill's buff switches to when it faces down (`downMode`: the same ability under that mode's key), else the ability's own down clip
+  if (wait === 0) return Object.keys(out).length ? { faces: out } : {};
+  const dm = role?.downMode;
+  const downs = [...(dm ? [dm.swap?.[clip], dm.down?.map?.[clip], role.loop === clip ? dm.loop : null].map((n) => [dm.by, n]) : []), [role?.down?.by, role?.down?.map?.[clip]]];
+  for (const [by, n] of downs) {
+    if (!n || out.down || !(len(spine.front, n) > 0)) continue;
+    if (!near(len(spine.front, n), len(spine.front, clip))) throw new Error(`${where}: the facing-down clip ${n} is not as long as ${clip} — not modelled (clipFaces, docs/rules/sim.md 「전투 코루틴 차례」)`);
+    const h = at(spine.front, n), own = at(spine.front, clip);
+    if (near(h, own)) continue;
+    if (h == null || own == null) throw new Error(`${where}: only one of ${clip} / ${n} has an OnAttack event — not modelled (clipFaces)`);
+    // (`f.hit` is the event in the record's own time: past a begin clip, at the key table's speed)
+    out.down = { by, hit: r6(f.hit + (h - own) * (f.rate ?? 1)) };
+  }
+  return Object.keys(out).length ? { faces: out } : {};
 }
 
 const withAttackAnim = (attackAnim) => (attackAnim ? { attackAnim } : null);
@@ -4769,7 +4821,11 @@ function skillCast(ctx, charId, s, of = null) {
   const aimBy = c.cls === 'cast' && Array.isArray(c.aimBy) ? c.aimBy.map((t) => skillTrig(ctx, s, t)).filter(Boolean) : [];
   if (aimBy.length) out.aimBy = aimBy;
   // (`of`: a summon's default model and attack timing in place of an operator's — tokenVariant)
-  const sp = of ? of.sp : ctx.manifest.chars?.[charId]?.spine?.front;
+  const spine = of ? { front: of.sp } : ctx.manifest.chars?.[charId]?.spine, sp = spine?.front;
+  const role = of ? null : sp?.anims?.skills?.[String(s.index)], backRole = of ? null : spine?.back?.anims?.skills?.[String(s.index)];
+  const hitOn = (k, n) => (Number.isFinite(k.hits?.[n]?.[0]) ? k.hits[n][0] : null);
+  // what the shown side changes of the ability's clip (clipFaces; the 'state' begin clip's length joins it below)
+  const facesOf = (n, read) => clipFaces(`skill ${s.skillId}`, spine, n, read, role, backRole, c.ability?.wait).faces;
   // the begin clip of a 'state' cast (`begin` s): the Skill state plays it and starts the skill once it has played
   // (`BasicSkill.PlayBeginAnimation` waits the clip's length — none when the skeleton lacks it; server/sim/skills.js
   // _beginCast). The `beginDown` clip of a unit deployed facing down is as long in every pool skeleton, so it is not kept.
@@ -4780,7 +4836,14 @@ function skillCast(ctx, charId, s, of = null) {
   if (typeof beginLen === 'number' && beginLen > 0) {
     const s = opClipSpeed(timing, c.begin);
     out.begin = s === 1 ? beginLen : r6(beginLen / s);
+    const back = spine.back?.animations?.[c.begin];
+    if (back > 0 && back !== beginLen) out.faces = { back: { begin: s === 1 ? back : r6(back / s) } };
   }
+  const addFaces = (f) => {
+    if (!f) return;
+    const back = { ...out.faces?.back, ...f.back };
+    out.faces = { ...(Object.keys(back).length ? { back } : {}), ...(f.down ? { down: f.down } : {}) };
+  };
   const close = closingChannel(s, c, sp);
   if (close) out.close = close;
   if (c.cls === 'cast' && c.state && c.esc > 0) out.esc = c.esc;
@@ -4808,6 +4871,7 @@ function skillCast(ctx, charId, s, of = null) {
     if (!(typeof dur === 'number' && dur > 0)) continue;
     const h = sp.hits?.[n];
     Object.assign(out, { clip: n, dur, ...(Array.isArray(h) && Number.isFinite(h[0]) ? { hit: Math.min(dur, Math.max(0, h[0])) } : {}) });
+    addFaces(facesOf(n, (k) => ({ dur: k.animations[n], hit: hitOn(k, n) })));
     break;
   }
   // `full`: the clip a 'replace' cast's ability plays when the cast spent a full bar — its key renamed by the mode the skill's
@@ -4815,7 +4879,8 @@ function skillCast(ctx, charId, s, of = null) {
   if (out.mode === 'replace' && typeof a.full === 'string' && a.full) {
     const dur = sp?.animations?.[a.full], h = sp?.hits?.[a.full];
     if (!(typeof dur === 'number' && dur > 0)) throw new Error(`skill ${s.skillId}: the clip ${a.full} its ability plays in its full-SP mode (local-skill-cast.json \`full\`) is not in the skeleton`);
-    out.full = { clip: a.full, dur, ...(Array.isArray(h) && Number.isFinite(h[0]) ? { hit: Math.min(dur, Math.max(0, h[0])) } : {}) };
+    const faces = facesOf(a.full, (k) => ({ dur: k.animations[a.full], hit: hitOn(k, a.full) }));
+    out.full = { clip: a.full, dur, ...(Array.isArray(h) && Number.isFinite(h[0]) ? { hit: Math.min(dur, Math.max(0, h[0])) } : {}), ...(faces ? { faces } : {}) };
   }
   // a ThreePart component plays the clip (no `_animKey`): the begin + end (channel) or begin + oneshot clips scale together in the
   // ability's time, whose OnAttack frame the ability waits for; `hold` 1: the action lasts the ability's time (a channel's loop fills it)
@@ -4828,10 +4893,13 @@ function skillCast(ctx, charId, s, of = null) {
     const sb = opClipSpeed(timing, a.chan.begin), se = opClipSpeed(timing, a.chan.end);
     const dur = len(a.chan.begin) + len(a.chan.end), hit = frame(a.chan.begin);
     Object.assign(out, { clip: a.chan.begin, ...(sb === 1 && se === 1 ? { dur, hit } : { dur: r6(len(a.chan.begin) / sb + len(a.chan.end) / se), hit: r6(hit / sb) }), hold: 1, ...linkOf(a, r3(len(a.chan.end) / se)) });
+    addFaces(facesOf(a.chan.begin, (k) => ({ dur: r6((k.animations[a.chan.begin] ?? 0) / sb + (k.animations[a.chan.end] ?? 0) / se), hit: hitOn(k, a.chan.begin) == null ? null : r6(hitOn(k, a.chan.begin) / sb), rate: 1 / sb })));
     return Object.assign(out, abilityTiming({ max: 1, pre: a.pre, wait: a.wait, sel: a.sel, noT: a.noT }), abilityFace(a));
   }
   if (a.three && len(a.three.oneshot) > 0 && frame(a.three.oneshot) != null) {
     Object.assign(out, { clip: a.three.oneshot, dur: len(a.three.begin) + len(a.three.oneshot), hit: len(a.three.begin) + frame(a.three.oneshot), hold: 1 });
+    const lead = (k) => (a.three.begin ? k.animations[a.three.begin] ?? 0 : 0);
+    addFaces(facesOf(a.three.oneshot, (k) => ({ dur: lead(k) + k.animations[a.three.oneshot], hit: hitOn(k, a.three.oneshot) == null ? null : lead(k) + hitOn(k, a.three.oneshot) })));
   }
   if (a.link?.bare && out.dur > 0) Object.assign(out, linkOf(a));
   Object.assign(out, hearBorn(s, a, out, sp, timing));

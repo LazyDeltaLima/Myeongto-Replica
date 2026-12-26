@@ -180,6 +180,7 @@ export function normSkillCast(c) {
   const time = Number.isInteger(c.time) ? /** @type {number} */ (c.time) : null;
   const full = /** @type {{ dur?: unknown, hit?: unknown, clip?: unknown } | null | undefined} */ (c.full), fullDur = n(full?.dur), fullHit = n(full?.hit);
   const name = (/** @type {unknown} */ v) => (typeof v === 'string' && v ? v : null);
+  const faces = normFaces(c.faces), fullFaces = normFaces(/** @type {DataRec} */ (full ?? {}).faces);
   return {
     mode: c.mode,
     // a 'state' cast's begin clip (s): the skill starts once it has played (skills.js beginTime)
@@ -216,7 +217,9 @@ export function normSkillCast(c) {
     // a clipless ability cast as its unit is deployed: the attack event of the Born clip it waits for (s; skills.js castTiming)
     hear: dur == null && hear != null && hear > 0 ? hear : null,
     // the clip a 'replace' cast's ability plays when the cast spent a full bar (its full-SP mode renames its key: skills.js castClip)
-    full: c.mode === 'replace' && fullDur != null && fullDur > 0 ? { dur: fullDur, hit: fullHit != null ? Math.min(fullDur, Math.max(0, fullHit)) : null, clip: name(full?.clip) } : null,
+    full: c.mode === 'replace' && fullDur != null && fullDur > 0 ? { dur: fullDur, hit: fullHit != null ? Math.min(fullDur, Math.max(0, fullHit)) : null, clip: name(full?.clip), ...(fullFaces ? { faces: fullFaces } : null) } : null,
+    // what its clips hold otherwise on the Back model or as the facing-down clip (ai.js clipSide)
+    ...(faces ? { faces } : null),
     // its clip's name (the skin's clip the ability's key plays), which the view plays for a 'replace' cast's swing (ai.js updateAlly)
     clip: name(c.clip),
     max: max == null ? 1 : max < 0 ? Infinity : Math.max(0.1, max),
@@ -246,6 +249,23 @@ export function normSkillCast(c) {
     // the life of a projectile that caught nothing and the minimum wait after they are gone
     close: normClose(c.close),
   };
+}
+
+/**
+ * What a clip record holds otherwise on the Back model (`dur`, `hit` — null: no OnAttack event —, `begin`) or as the ability's
+ * facing-down clip (`by`: 'face' as the unit faces, 'deploy' as it was deployed, 'deploy+face' either) — tools/build-data.mjs clipFaces, ai.js clipSide.
+ * @typedef {{ back?: { dur?: number, hit?: number | null, begin?: number }, down?: { by: string, hit: number } }} ClipFaces
+ * @param {unknown} v @returns {ClipFaces | null}
+ */
+function normFaces(v) {
+  if (!v || typeof v !== 'object') return null;
+  const { back, down } = /** @type {ClipFaces} */ (v);
+  const n = (/** @type {unknown} */ x) => typeof x === 'number' && Number.isFinite(x) && x >= 0;
+  /** @type {ClipFaces} */
+  const out = {};
+  if (back) out.back = { ...(n(back.dur) ? { dur: back.dur } : null), ...(back.hit === null || n(back.hit) ? { hit: back.hit } : null), ...(n(back.begin) ? { begin: back.begin } : null) };
+  if (down && n(down.hit)) out.down = { by: down.by, hit: down.hit };
+  return out.back || out.down ? out : null;
 }
 
 /**
@@ -435,7 +455,7 @@ export function immuneSet(v, extra = null) {
 
 /**
  * normAttackAnim's record.
- * @typedef {{ dur: number, born?: number, hit: number | null, max: number, pre: number, wait: boolean, sel: number, noT?: boolean,
+ * @typedef {{ dur: number, born?: number, faces?: ClipFaces | null, hit: number | null, max: number, pre: number, wait: boolean, sel: number, noT?: boolean,
  *   face: number, begin: number, esc: number, mix?: number, mixEnd?: number, mixFrom?: Record<string, number>, end?: string, clip?: string, det: boolean, cont?: boolean, ranged?: AttackAnim | null, combat?: AttackAnim | null,
  *   sub?: AttackAnim | null, noClip?: boolean, loopAt?: number, mode0?: unknown, modes?: Record<string, AttackAnim | null> }} AttackAnim
  */
@@ -460,6 +480,8 @@ export function normAttackAnim(a) {
   const begin = Number(a.begin), esc = Number(a.esc), born = Number(a.born);
   return {
     dur,
+    // what the clip holds otherwise on the Back model or as the facing-down clip (ai.js clipSide)
+    ...(a.faces ? { faces: normFaces(a.faces) } : null),
     // a summon's born state when not the common 1 s (battle/deploy.js)
     ...(Number.isFinite(born) && born > 0 ? { born } : {}),
     hit: a.hit != null && Number.isFinite(hit) ? Math.min(dur, Math.max(0, hit)) : null,

@@ -47,7 +47,7 @@
 //   of its own (independentCharacterSource, perSource).
 // - S3 灼地 (MANUAL, data DEFAULT, 20 s): a 维持技能状态 — no normal attack. The ability (skchr_ifrit_3: `_triggerDelta` 1,
 //   ground-only selector) strikes first at the attack event of its Begin clip (0.4 s; facing UP / DOWN the
-//   back / down clips, SCORCH_VERTICAL) and then every S3_CADENCE (1) s — a fixed cadence no ASPD change touches — while the 20 s
+//   back / down clips', 0.333 s: data `cast.faces`) and then every S3_CADENCE (1) s — a fixed cadence no ASPD change touches — while the 20 s
 //   duration less the time since the cast still exceeds its `_postDelayChecker` (S3_POST, 2.4 s) right after a tick
 //   (`ChannelingMeleeAttack.CheckAnotherSpell`, as 星熊 S3's): 19 ticks, the last at 18.4 s (front). Every ground enemy
 //   on her range takes atk_scale × ATK arts and the active buff ifrit_s_3, RES +magic_resistance (−7 / −10, ADDITION) for 1 s
@@ -81,8 +81,6 @@ const AURA_DUR = 0.4;
 const S3_CADENCE = 1;
 /** S3 灼地: the ability's `_postDelayChecker` (s) — after a tick another comes only while the skill's duration less the time since the cast exceeds it. */
 const S3_POST = 2.4;
-/** S3 灼地: the OnAttack event of the back skeleton's Skill_2_Begin and of Skill_Down_2_Begin, her clips facing UP / DOWN; the cast record (data `cast.hit`) has the front one's, 0.4 s. */
-const SCORCH_VERTICAL = 10 / 30;
 /** S3 灼地 RES cut length (ifrit_s_3 lifeTime 1; PRTS 备注 "降低法术抗性的效果持续1秒"). */
 const S3_RES_TIME = 1;
 /** S3 灼地 self 流失 period (periodic_damage_by_hp_ratio triggerInterval 1). */
@@ -166,8 +164,7 @@ export default {
             unit.mem.scorchAt = 0;
             unit.mem.scorchLoss = 0;
             let n = 0;
-            const strike = unit.dir === 'UP' || unit.dir === 'DOWN' ? SCORCH_VERTICAL : undefined;
-            channel.start(unit, skill, () => scorch(battle, unit, b3, n++ === 0), { delta: S3_CADENCE, post: S3_POST, strike });
+            channel.start(unit, skill, () => scorch(battle, unit, b3, n++ === 0), { delta: S3_CADENCE, post: S3_POST });
           },
           onEnd({ unit }) { channel.end(unit); },
           onTick({ battle, unit, skill, dt }) {
