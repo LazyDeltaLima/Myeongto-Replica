@@ -3,10 +3,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PHASE, ERR } from '../../shared/constants.js';
 import { Match } from '../../server/match/Match.js';
-import { StubMatch } from '../../server/match/StubMatch.js';
+import { StubMatch } from '../helpers/StubMatch.js';
 import { DATA, makeMatch, checkInvariants, give, giveItem, chessOfTier, artTile } from './harness.js';
 import { bossPoolHp } from '../../server/match/finalAssault.js';
-import { attachAudit } from '../../server/match/audit.js';
+import { attachAudit } from '../../tools/lib/audit.js';
 
 const STATUSES = ['acting', 'ready', 'deciding', 'combat', 'done', 'helping', 'left', 'dead'];
 

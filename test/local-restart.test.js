@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { startServer } from '../server/index.js';
-import { StubMatch } from '../server/match/StubMatch.js';
+import { StubMatch } from './helpers/StubMatch.js';
 import { RestartNotice, RESTART_MARKS_MIN, parseRestartFile, restartFile, noStartMinutes } from '../server/local-restart.js';
 import { S2C } from '../shared/protocol.js';
 import { installRestartNotice, restartBannerDue, restartClock } from '../public/js/ui/restartNotice.js';

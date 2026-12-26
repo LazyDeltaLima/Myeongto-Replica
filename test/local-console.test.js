@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { startServer } from '../server/index.js';
-import { StubMatch } from '../server/match/StubMatch.js';
+import { StubMatch } from './helpers/StubMatch.js';
 import { TestClient } from './helpers/wsClient.js';
 import { makeMatch } from './match/harness.js';
 import { ERR } from '../shared/constants.js';

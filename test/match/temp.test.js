@@ -2,13 +2,13 @@
 // "处于临时整备区的调度资源，在进入下一回合后会自动销毁"): a temp piece is resolved at the deadline of the first prep in
 // which its player could act on it. What overflows after that — battle-result grants, SETTLE merges, returned
 // equipment, <休整期结束时> grants after Ready — survives the round start and is shown and usable in the next prep.
-// FakeBattle; the rule auditor (server/match/audit.js) watches every match.
+// FakeBattle; the rule auditor (tools/lib/audit.js) watches every match.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PHASE } from '../../shared/constants.js';
 import { MetaRegistry } from '../../server/match/effectsMeta.js';
 import { registerBuiltins } from '../../server/match/builtinMeta.js';
-import { attachAudit } from '../../server/match/audit.js';
+import { attachAudit } from '../../tools/lib/audit.js';
 import { DATA, makeMatch, give, giveItem, checkInvariants, chessOfTier, legalTileFor } from './harness.js';
 
 /** Plain equipment (no equip / merge side effects): fillers for the hand and the pieces granted by the tests. */

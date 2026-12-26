@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ASCENSION_RELICS, ascensionRelic } from '../../shared/ascensionRelics.js';
 import { ENEMY_HP_RELICS } from '../../server/sim/content/relics.js';
-import { attachAudit } from '../../server/match/audit.js';
+import { attachAudit } from '../../tools/lib/audit.js';
 import { bossPoolHp } from '../../server/match/finalAssault.js';
 import { buildBattleSpec, createBattleFromSpec } from '../../server/sim/spec.js';
 import { DataSource } from '../../server/sim/simdata.js';

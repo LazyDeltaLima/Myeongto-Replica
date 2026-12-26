@@ -1,11 +1,11 @@
-// server/match/invariants.js — engine invariants (DESIGN §11) as a non-throwing check. Used by the test harness
-// (i18n-ignore-file: developer reports in English with the game's terms, never shown to players — docs/I18N.md)
+// tools/lib/invariants.js — engine invariants (DESIGN §11) as a non-throwing check. Used by the test harness
 // (test/match/harness.js checkInvariants asserts the list is empty) and by tools/matchrun.mjs --check sweeps.
 //
 // collectViolations(m) → string[] (empty when every invariant holds):
 //   pool     0 ≤ left ≤ cap and left + Σ copies held by pieces == cap per base chess; non-pool chess hold 0 copies;
 //            every capped shop item is held by at most its cap (pool.js SharedItemPool: normal 1, advanced 2; effect-only
 //            items have no cap);
+//            the stock the shop reads (left()) is the balance, never below 0;
 //            a player's 自选 stock (0.2.0, player/diy.js) the same against its own pieces of each slotted slot — a DIY
 //            piece is always a slotted slot of its owner's, and a DIY shop / reward card one of its stocked slots
 //   economy  funds / pendingFunds non-negative integers, LP finite, shop level in range, prices ≥ 0
@@ -28,15 +28,15 @@
 //   match    phase known; teamLp / boss pool within range; combat fields match the alive players
 
 import { PHASE, BOND_LAYER_CAP } from '../../shared/constants.js';
-import { FIELD, canPlace, placeClass, positionClass, parseKey } from './board.js';
-import { computeBonds } from './bondsMeta.js';
+import { FIELD, canPlace, placeClass, positionClass, parseKey } from '../../server/match/board.js';
+import { computeBonds } from '../../server/match/bondsMeta.js';
 import { ASCENSION_PICKS, ascensionPickOf, enemyCard } from '../../shared/ascensionCards.js';
 
 /** @type {Set<string>} */
 const PHASES = new Set(Object.values(PHASE));
 
 /**
- * @param {import('./Match.js').Match} m
+ * @param {import('../../server/match/Match.js').Match} m
  * @param {{ limit?: number }} [opts]
  * @returns {string[]}
  */
@@ -137,7 +137,7 @@ export function collectViolations(m, { limit = 25 } = {}) {
         for (const it of p.items || []) {
           note(ps, it);
           if (it.kind !== 'item' || !gd.item(it.id)) fail(`${id}: ${p.id} carries a bad item ${it.kind}:${it.id}`);
-          else if (/** @type {Record<string, any>} */ (gd.item(it.id)).itemType !== 'EQUIP') fail(`${id}: ${p.id} carries a non-equipment item ${it.id}`);
+          else if (gd.item(it.id)?.itemType !== 'EQUIP') fail(`${id}: ${p.id} carries a non-equipment item ${it.id}`);
           countItem(it);
         }
         const maxCopies = rec.isGolden ? gd.goldenCopies : 1;
@@ -201,8 +201,8 @@ export function collectViolations(m, { limit = 25 } = {}) {
     try {
       const fresh = computeBonds(pgd, ps);
       if (JSON.stringify(fresh) !== JSON.stringify(ps.bonds)) fail(`${id}: stale bonds (missing recompute)`);
-    } catch (/** @type {any} */ e) {
-      fail(`${id}: computeBonds threw ${e && e.message}`);
+    } catch (e) {
+      fail(`${id}: computeBonds threw ${e instanceof Error ? e.message : e}`);
     }
     // shop
     if (ps.alive) {
@@ -236,6 +236,7 @@ export function collectViolations(m, { limit = 25 } = {}) {
   // shared pool accounting — the balance may go negative (an owned piece occupies its copies past the cap: pool.js)
   for (const [base, e] of m.pool.entries) {
     if (!(Number.isInteger(e.left) && e.left <= e.cap)) fail(`pool ${base}: balance ${e.left} cap ${e.cap}`);
+    if (m.pool.left(base) !== Math.max(0, e.left)) fail(`pool ${base}: left() ${m.pool.left(base)} for a balance of ${e.left}`);
     const h = held.get(base) || 0;
     if (e.left + h !== e.cap) fail(`pool ${base}: left ${e.left} + held ${h} != cap ${e.cap}`);
   }

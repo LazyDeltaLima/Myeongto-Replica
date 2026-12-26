@@ -943,7 +943,7 @@ export function runMatch(cfg) {
   // 补位: per round at SETTLE, the human's board pieces that fought as stand-ins (chess id → stand-in charId)
   const standIns = [];
   // 自选编队: per round, the human's shop draws of its 自选 pieces and, at SETTLE, its board pieces that fought as their
-  // operators (slot id → charId) — an instance wrapper that only observes (as server/match/audit.js does)
+  // operators (slot id → charId) — an instance wrapper that only observes (as tools/lib/audit.js does)
   const diyRounds = [];
   const diyRolls = new Map();
   if (cfg.human?.diy) {

@@ -1,57 +1,6 @@
-// server/match/StubMatch.js — the platform STUB match, kept for platform tests (test/lobby.test.js) and as a
-// minimal reference implementation of the lobby⇄match interface documented at the top of server/match/Match.js.
-// It is NOT used in production (server/lobby.js imports the real Match from ./Match.js).
-//
-//
-// This file exists so the platform (http/ws/lobby) runs end to end before the real match engine lands.
-// The real implementation (DESIGN §6) MUST keep exactly the interface documented below; server/lobby.js
-// is the only caller.
-//
-// ─────────────────────────────────────────────────────────────────────────────────────────────────────
-// MATCH INTERFACE (platform contract: server/lobby.js ⇄ server/match/Match.js)
-// ─────────────────────────────────────────────────────────────────────────────────────────────────────
-//
-// new Match(opts)
-//   opts.roomCode    string                     4-letter room code (logging only)
-//   opts.mode        'solo' | 'coop'
-//   opts.difficulty  'FUNNY'|'NORMAL'|'HARD'|'ABYSS'
-//   opts.modeId      string                     modeIdFor(mode, difficulty), e.g. 'mode_multi_hard'
-//   opts.seats       Array<{ seat: 0..3, playerId: string, name: string, isBot: boolean, connected: boolean }>
-//                    sorted by seat, 1–4 entries, ≥ 1 human; solo ⇒ exactly 1 human and no bots.
-//                    Bot playerIds start with 'ai_'. Seat indexes may have gaps (e.g. seats 0 and 2).
-//   opts.seed        uint32                     master seed for all match randomness
-//   opts.data        frozen game data (server/data.js getData()); may lack keys while data is generated
-//   opts.log         { info, warn, error, debug }
-//   opts.now         () => ms epoch             injectable clock (Date.now in production)
-//   opts.send(playerId, msg) → boolean          unicast; never throws; silently drops for bots, disconnected
-//                                              or departed players (they get a full resync on reconnect).
-//                                              `b.snap` frames may be dropped under backpressure.
-//   opts.broadcast(msg) → void                  to every connected, non-departed human of the room.
-//   opts.onEnd(summary) → void                  call EXACTLY ONCE when the match is over, after m.result was
-//                                              sent. The platform then (synchronously) returns the room to
-//                                              LOBBY and (asynchronously, next macrotask) calls dispose().
-//                                              `summary` is free-form JSON (kept as room.lastSummary).
-//
-// start()                   Called once, right after construction. Must broadcast the first m.public and send
-//                           each human its m.private. May call onEnd synchronously (the platform copes).
-// handle(playerId, msg)     A validated 'g.*' intent (msg passed validateC2S; never 'g.leave', which the
-//   → { ok: true }          platform turns into onLeave). Return { error: ERR code (shared/constants.js),
-//   | { error, detail? }    detail?: string } to reject. Must not throw (if it does, the platform logs and
-//                           replies ERR.INTERNAL). Replies ('ok'/'error' with rid) are sent by the platform.
-// onDisconnect(playerId)    A human's socket dropped. The seat is kept; apply the auto-play policy.
-// onReconnect(playerId)     The human is back (new socket with its token) or re-sent hello on a live socket
-//                           (a resync request). May be called without a preceding onDisconnect. Resend full
-//                           state: m.public, m.private and, if the player is watching a battle, m.field
-//                           (+ next b.snap).
-// onLeave(playerId)         The human quit permanently (g.leave, room.leave, or the 10-minute reconnect
-//                           window expired). They will never return under this playerId in this match;
-//                           treat as quit (AI takes over / eliminated per DESIGN). No onDisconnect follows.
-// dispose()                 Stop every timer/interval and release resources. Idempotent. After dispose the
-//                           platform ignores send/broadcast/onEnd from this instance.
-//
-// Bot seats never produce intents or hooks: the match drives bots itself (server/match/bot.js).
-// Messages the match emits are the S2C 'm.*' / 'b.*' frames of DESIGN §8.2 (room.* frames are platform-owned).
-// ─────────────────────────────────────────────────────────────────────────────────────────────────────
+// test/helpers/StubMatch.js — the platform STUB match: the lobby tests hand it to startServer as MatchClass, so the
+// platform (http/ws/lobby) runs without a match engine. A minimal implementation of the lobby⇄match interface documented
+// at the top of server/match/Match.js; the server never loads it.
 //
 // STUB behaviour: start() enters INFO_CHECK (duration from data/config.json → timers.infoCheck, default 25 s)
 // and sends m.public / m.private in the §8.2/§8.3 shapes (empty shop/hand/board) so UI code can render them.
@@ -63,8 +12,8 @@
 import { C2S } from '../../shared/protocol.js';
 import { PHASE, ERR, EMOTE_COOLDOWN_MS, GEO, modeIdFor } from '../../shared/constants.js';
 import { emoteSet } from '../../shared/emote-art.js';
-import { getConfig, getMode } from '../data.js';
-import { noopLog } from '../log.js';
+import { getConfig, getMode } from '../../server/data.js';
+import { noopLog } from '../../server/log.js';
 
 const GAME_TYPES = new Set(Object.keys(C2S).filter((t) => Object.hasOwn(C2S, t) && t.startsWith('g.')));
 const DEFAULT_INFO_CHECK_S = 25;
@@ -79,9 +28,8 @@ const MAX_TIMER_MS = 2 ** 31 - 1;
  */
 const posNum = (v, fallback) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : fallback);
 
-// STUB — replaced in Core phase
 export class StubMatch {
-  /** @param {import('./Match.js').MatchOpts} opts see MATCH INTERFACE above */
+  /** @param {import('../../server/match/Match.js').MatchOpts} opts the MATCH INTERFACE of server/match/Match.js */
   constructor(opts) {
     if (!opts || !Array.isArray(opts.seats) || opts.seats.length === 0) throw new TypeError('Match: seats required');
     if (typeof opts.send !== 'function' || typeof opts.broadcast !== 'function' || typeof opts.onEnd !== 'function') {
@@ -238,7 +186,7 @@ export class StubMatch {
       })),
       fields: [],
       stub: true,
-      message: '对局核心尚未实现（平台占位 STUB）：全员确认本局信息或倒计时结束后将直接结算。', // i18n-ignore: development placeholder
+      message: '对局核心尚未实现（平台占位 STUB）：全员确认本局信息或倒计时结束后将直接结算。',
     };
   }
 

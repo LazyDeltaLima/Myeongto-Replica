@@ -23,6 +23,7 @@
     "server/match/match/**/*.js",
     "server/match/player/**/*.js",
     "server/match/*.js",
+    "tools/lib/**/*.js",
     "server/sim/content/kits/*.js",
     "server/sim/content/garrisons/**/*.js",
     "server/sim/content/support/**/*.js",

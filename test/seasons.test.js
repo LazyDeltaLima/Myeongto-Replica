@@ -17,7 +17,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { DEFAULT_SEASON, SEASONS, defineSeason, isSeasonId, seasonOf, seasonDataDir, seasonFeature, offeredSeasons } from '../shared/seasons.js';
 import { seasonData, loadData, getData } from '../server/data.js';
 import { createStaticHandler, startServer } from '../server/index.js';
-import { StubMatch } from '../server/match/StubMatch.js';
+import { StubMatch } from './helpers/StubMatch.js';
 import { validateC2S } from '../shared/protocol.js';
 import { ERR } from '../shared/constants.js';
 import { createDataStore } from '../public/js/data.js';

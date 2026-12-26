@@ -15,6 +15,7 @@ What is checked now:
   data loader (`simdata.js` imports `nodeData.js` under Node only and reads `process`; `content/support/index.js`
   imports `server/data.js`, which the page gets as a generated stand-in, `server/http/static.js`), and those are its only
   errors without the Node types — the rest of the sim checks the same in both.
+- `tools/lib/` — the match checkers the sweeps and the tests share, in the server config; the rest of `tools/` is not
 - `public/js/` whole in the browser config, with `types/page-members.d.ts` (the effect system's split class and the
   fields other files set on page classes, below) and `types/page-globals.d.ts`. The debug page's arena imports the sim
   by its served URL (`/sim/Battle.js` …): the config's `paths` maps `/sim/dir.js` to the file and every other `/sim/`
@@ -120,7 +121,7 @@ error.
 
 With strict on now: `types/*`, `server/http/`, `public/js/i18n/`, `public/js/screens/game/`, `public/js/render/app/`, `public/js/battle/`, `public/js/debug/`, `public/js/ui/gameLogic/`, `shared/`, the files directly under `server/`
 (`server/*.js`), the split classes' parts `server/match/match/` and `server/match/player/`, the files directly under
-`server/match/` (`server/match/*.js`), and in `server/sim/content/` the kit registry (`kits/*.js`), the kit helpers
+`server/match/` (`server/match/*.js`), the match checkers `tools/lib/`, and in `server/sim/content/` the kit registry (`kits/*.js`), the kit helpers
 (`kits/shared/`), `garrisons/`, `support/`, `bonds/`, `items/` and `bands/`, the `Battle` parts `server/sim/battle/`, and
 the files directly under `server/sim/` (`server/sim/*.js`), the files directly under `server/sim/content/`
 (`server/sim/content/*.js`), the enemy kits `server/sim/content/enemies/` and the operator kits
@@ -267,7 +268,7 @@ most strict errors were, and the JSDoc that fixed them:
 - a helper taking `[value, weight]` pairs (`weightedPick` in `server/match/waves.js`) is `@template T` over
   `Array<[T, unknown]>`; a pairs list built with `.map((x) => [x, w])` is an array of arrays, not of tuples, until its
   declaration says so (`/** @type {Array<[string, number]>} */ const pairs = …`).
-- a wrapper of another object's method (`wrap(obj, name, around)` in `server/match/audit.js`) is generic over the object
+- a wrapper of another object's method (`wrap(obj, name, around)` in `tools/lib/audit.js`) is generic over the object
   and the key, `around` taking `orig: OmitThisParameter<O[K]>` (the original is bound: a part method's `@this` would
   refuse a plain call) and the method's own parameters (`O[K] extends (...a: infer A) => unknown ? A : never`), so each
   wrapper's callback needs no `@param`.

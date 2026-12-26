@@ -10,7 +10,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { sanitizeCustom, customDiffs, customStagePool } from '../../shared/ruleset.js';
 import { customBorrowIds, borrowPlan, withBorrowed, borrowSeasons, sameField, fitCustomToSeason } from '../../shared/seasonBorrow.js';
 import { startServer } from '../../server/index.js';
-import { StubMatch } from '../../server/match/StubMatch.js';
+import { StubMatch } from '../helpers/StubMatch.js';
 import { TestClient } from '../helpers/wsClient.js';
 import { GameData } from '../../server/match/gamedata.js';
 import { setupMatchWaves } from '../../server/match/waves.js';

@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PHASE } from '../../shared/constants.js';
-import { attachAudit } from '../../server/match/audit.js';
+import { attachAudit } from '../../tools/lib/audit.js';
 import { makeMatch } from './harness.js';
 
 const custom = (c) => ({ preset: 'custom', custom: c });

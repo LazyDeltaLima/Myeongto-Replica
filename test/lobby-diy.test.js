@@ -7,7 +7,7 @@ import { describe, test, before, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { startServer } from '../server/index.js';
-import { StubMatch } from '../server/match/StubMatch.js';
+import { StubMatch } from './helpers/StubMatch.js';
 import { KITTED_CHARS } from '../server/sim/content/kits/index.js';
 import { LOCAL_DIY_PICKS, isLocalDiyPick } from '../shared/local-diy.js';
 import { TestClient } from './helpers/wsClient.js';

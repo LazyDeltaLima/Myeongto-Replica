@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { Moderation, NET_TTL_MS, SHARED_IDS, MOBILE_V4 } from '../server/local-moderation.js';
 import { startServer } from '../server/index.js';
-import { StubMatch } from '../server/match/StubMatch.js';
+import { StubMatch } from './helpers/StubMatch.js';
 import { TestClient } from './helpers/wsClient.js';
 import { CHAT_COOLDOWN_MS } from '../shared/local.js';
 import { validateC2S } from '../shared/protocol.js';

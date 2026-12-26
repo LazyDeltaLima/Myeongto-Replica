@@ -21,10 +21,9 @@ import assert from 'node:assert/strict';
 import { Match } from '../../server/match/Match.js';
 import { VirtualScheduler } from '../../server/match/scheduler.js';
 import { getData } from '../../server/data.js';
-import { FIELD, canPlace, legalTiles, placeClass, positionClass, tileKey } from '../../server/match/board.js';
+import { FIELD, canPlace, legalTiles, placeClass, tileKey } from '../../server/match/board.js';
 import { FakeBattle } from './fakeBattle.js';
-import { GEO } from '../../shared/constants.js';
-import { collectViolations } from '../../server/match/invariants.js';
+import { collectViolations } from '../../tools/lib/invariants.js';
 import { attachSimClients } from './simClient.js';
 import { mergePublic } from '../../shared/protocol.js';
 
@@ -169,91 +168,10 @@ export function makeMatch(o = {}) {
   return h;
 }
 
-/** Engine invariants (DESIGN §11). Throws an AssertionError listing every violation (server/match/invariants.js). */
+/** Engine invariants (DESIGN §11). Throws an AssertionError listing every violation (tools/lib/invariants.js). */
 export function checkInvariants(m) {
   const violations = collectViolations(m);
   assert.deepEqual(violations, [], `invariants violated (${m.phase} R${m.round}):\n  ${violations.join('\n  ')}`);
-  return legacyInvariants(m);
-}
-
-/** The original harness checks (kept alongside collectViolations; they must agree). */
-function legacyInvariants(m) {
-  const pool = m.pool;
-  const held = new Map();
-  const uids = new Set();
-  const note = (p) => {
-    assert.ok(Number.isInteger(p.uid) && p.uid > 0, `bad uid ${p.uid}`);
-    assert.ok(!uids.has(p.uid), `duplicate uid ${p.uid}`);
-    uids.add(p.uid);
-  };
-  for (const ps of m.players.values()) {
-    assert.ok(Number.isInteger(ps.funds) && ps.funds >= 0, `${ps.playerId} funds ${ps.funds}`);
-    assert.ok(Number.isInteger(ps.pendingFunds) && ps.pendingFunds >= 0, `${ps.playerId} pending ${ps.pendingFunds}`);
-    assert.equal(ps.hand.length, GEO.HAND_SIZE);
-    assert.ok(ps.temp.length >= GEO.TEMP_SIZE, 'temp retains five visible slots and may have queued overflow');
-    assert.ok(ps.shop.level >= 1 && ps.shop.level <= m.gd.maxShopLevel);
-    assert.ok(ps.shop.upgradePrice >= 0);
-    assert.ok(ps.shop.freeRefreshes >= 0);
-    if (!ps.alive) {
-      assert.equal(ps.board.size, 0, 'eliminated player keeps no board');
-      assert.ok(ps.hand.every((x) => x == null) && ps.temp.every((x) => x == null), 'eliminated player keeps nothing');
-    }
-    const chessUids = new Set();
-    const diyHeld = new Map();
-    const all = [...ps.board.values(), ...ps.hand.filter(Boolean), ...ps.temp.filter(Boolean)];
-    for (const p of all) if (p.kind === 'chess') chessUids.add(p.uid);
-    let deployed = 0;
-    const dmap = m.deployMapFor(ps); // a pure read (as server/match/invariants.js): no PlayerState cache touched
-    for (const [k, p] of ps.board) {
-      const [r, c] = k.split(',').map(Number);
-      assert.ok(r >= FIELD.r0 && r <= FIELD.r1 && c >= FIELD.c0 && c <= FIELD.c1, `piece outside the board ${k}`);
-      const pgd = ps.gd || m.gd; // the player's data view (0.2.0 自选: its summons are data/backups.json tokens)
-      const rec = p.kind === 'token' ? pgd.token(p.id) : pgd.chess(p.id);
-      assert.ok(rec, `unknown board piece ${p.id}`);
-      const cls = p.kind === 'chess' ? placeClass(ps, rec) : positionClass(rec);
-      assert.ok(canPlace(dmap, cls, r, c), `illegal tile ${p.id} @ ${k}`);
-      assert.notEqual(p.kind, 'item', 'items never stand on the board');
-      if (p.kind === 'chess') deployed++;
-      if (p.kind === 'token') assert.ok(chessUids.has(p.ownerUid), `orphan token ${p.uid}`);
-    }
-    assert.ok(deployed <= ps.deployCap, `${ps.playerId} deployCount ${deployed} > cap ${ps.deployCap}`);
-    for (const p of all) {
-      note(p);
-      if (p.kind === 'chess') {
-        const rec = m.gd.chess(p.id);
-        assert.ok(rec, `unknown chess ${p.id}`);
-        assert.ok(Array.isArray(p.items) && p.items.length <= m.gd.equipPerChess, `${p.id} carries ${p.items && p.items.length} items`);
-        for (const it of p.items) { note(it); assert.equal(it.kind, 'item'); assert.ok(m.gd.item(it.id), `unknown item ${it.id}`); }
-        assert.ok(Number.isInteger(p.poolCopies) && p.poolCopies >= 0);
-        const base = m.gd.baseIdOf(p.id);
-        // a 自选 piece's copies are its player's own stock (0.2.0, server/match/player/diy.js)
-        const tally = ps.diyStock && ps.diyStock.has(base) ? diyHeld : held;
-        tally.set(base, (tally.get(base) || 0) + p.poolCopies);
-      } else if (p.kind === 'item') {
-        assert.ok(m.gd.item(p.id), `unknown item ${p.id}`);
-      } else if (p.kind === 'token') {
-        assert.ok(p.count >= 1, 'token stack count');
-        assert.ok(chessUids.has(p.ownerUid), `orphan token ${p.uid}`);
-      }
-    }
-    // merges are immediate: never 3 normal copies (风丸 2) of one chess owned at once
-    const counts = new Map();
-    for (const p of all) if (p.kind === 'chess' && !m.gd.isGolden(p.id)) { const b = m.gd.baseIdOf(p.id); counts.set(b, (counts.get(b) || 0) + 1); }
-    for (const [b, n] of counts) {
-      const need = m.gd.mergeCount(b);
-      if (need > 1 && m.gd.goldenIdOf(b)) assert.ok(n < need, `${ps.playerId} owns ${n} copies of ${b} (merge ${need})`);
-    }
-    for (const [base, e] of ps.diyStock ? ps.diyStock.entries : []) {
-      assert.equal(e.left + (diyHeld.get(base) || 0), e.cap, `${ps.playerId} 自选 stock ${base}: left ${e.left} + held ${diyHeld.get(base) || 0} != cap ${e.cap}`);
-    }
-  }
-  for (const [base, e] of pool.entries) {
-    assert.ok(Number.isInteger(e.left) && e.left <= e.cap, `pool ${base} balance ${e.left} cap ${e.cap}`);
-    assert.equal(pool.left(base), Math.max(0, e.left), 'overdrawn ownership never becomes a negative shop supply');
-    assert.equal(e.left + (held.get(base) || 0), e.cap, `pool accounting ${base}: left ${e.left} + held ${held.get(base) || 0} != cap ${e.cap}`);
-  }
-  for (const [base, n] of held) if (!pool.has(base)) assert.equal(n, 0, `non-pool chess ${base} holds copies`);
-  return true;
 }
 
 /** Put a chess piece straight into a player's hand/board for scenario setup (takes pool copies like a buy). */

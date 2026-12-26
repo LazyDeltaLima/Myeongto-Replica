@@ -16,7 +16,7 @@
 //   --content   sim content mode (default full)
 //   --rehearsal N  layouts each bot rehearses per prep with the real sim (default: the Match default, 3; 0 = off,
 //               faster sweeps with the heuristic placement only)
-//   --check     audit every match: engine invariants at every phase change + rule checks (server/match/audit.js:
+//   --check     audit every match: engine invariants at every phase change + rule checks (tools/lib/audit.js:
 //               income, upgrade price, freeze, shop odds/bans, temp overflow lifetime (no piece outlives the prep it is
 //               due at), drafts, 联防 helpers, settle LP, final assault pairing/pool, hidden core, titles, deadlines).
 //               Exit code 1 when anything is violated.
@@ -33,7 +33,7 @@
 
 import { Match } from '../server/match/Match.js';
 import { VirtualScheduler } from '../server/match/scheduler.js';
-import { attachAudit } from '../server/match/audit.js';
+import { attachAudit } from './lib/audit.js';
 import { Battle } from '../server/sim/Battle.js';
 import { getData } from '../server/data.js';
 import { layerGainRoom, LARGE_SEATS, MAX_SEATS } from '../shared/constants.js';

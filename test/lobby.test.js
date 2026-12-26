@@ -18,7 +18,7 @@ import { createSessionStack } from '../server/http/websocket.js';
 import { CODE_ALPHABET, BOT_NAMES, LOBBY_DEFAULTS } from '../server/lobby.js';
 import { QUEUE_DEFAULTS } from '../server/matchmaking.js';
 import { NET_DEFAULTS, sanitizeName, TokenBucket, SessionRegistry, clientAddress, normalizeIp, isLocalIp, limitKeyOf } from '../server/net.js';
-import { StubMatch as Match } from '../server/match/StubMatch.js';
+import { StubMatch as Match } from './helpers/StubMatch.js';
 import { Match as RealMatch } from '../server/match/Match.js';
 import { TestClient } from './helpers/wsClient.js';
 import { ERR, MAX_SEATS, MAX_SPECTATORS, PHASE, EMOTES } from '../shared/constants.js';

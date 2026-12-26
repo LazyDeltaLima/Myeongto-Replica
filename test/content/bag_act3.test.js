@@ -10,7 +10,7 @@ import { ERR, GEO } from '../../shared/constants.js';
 import { ACT3, ACT3_ON_BASE_FIELD } from '../helpers/seasonPieces.js';
 import { makeMatch, DATA } from '../match/harness.js';
 import { registryFor } from '../../server/match/effectsMeta.js';
-import { collectViolations } from '../../server/match/invariants.js';
+import { collectViolations } from '../../tools/lib/invariants.js';
 import { GameData } from '../../server/match/gamedata.js';
 import { placementContext, canPlace, dropIntent } from '../../public/js/ui/gameLogic/placement.js';
 import { zoneFull, bagFull, overflowOf, shopBlockReason, readyOverflowPrompt } from '../../public/js/ui/gameLogic/shop.js';

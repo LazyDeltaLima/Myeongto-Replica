@@ -14,7 +14,7 @@ import { checkLoadout } from '../../shared/protocol.js';
 import { DATA, makeMatch, give, giveItem, checkInvariants, chessOfTier, legalTileFor } from './harness.js';
 import { canPlace, placeClass, tileKey, mergeTile } from '../../server/match/board.js';
 import { makeCtx } from '../../server/match/effectsMeta.js';
-import { attachAudit } from '../../server/match/audit.js';
+import { attachAudit } from '../../tools/lib/audit.js';
 import { botPrep } from '../../server/match/bot.js';
 
 const chess = (id) => (Object.hasOwn(DATA.chess, id) ? DATA.chess[id] : null);

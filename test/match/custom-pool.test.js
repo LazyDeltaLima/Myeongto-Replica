@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { PHASE, LARGE_SEATS } from '../../shared/constants.js';
 import { sanitizeCustom, customPoolCount } from '../../shared/ruleset.js';
 import { GameData } from '../../server/match/gamedata.js';
-import { attachAudit } from '../../server/match/audit.js';
+import { attachAudit } from '../../tools/lib/audit.js';
 import { DATA, makeMatch } from './harness.js';
 
 const custom = (c) => ({ preset: 'custom', custom: c });

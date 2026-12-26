@@ -12,7 +12,7 @@ import { ERR, FAST_GRADE, MAX_GRADE, firstGrade, gradeDifficulty, isGrade, modeI
 import { validateC2S } from '../shared/protocol.js';
 import { getData } from '../server/data.js';
 import { startServer } from '../server/index.js';
-import { StubMatch } from '../server/match/StubMatch.js';
+import { StubMatch } from './helpers/StubMatch.js';
 import { allowedBands } from '../public/js/screens/bandDraft.js';
 import { TestClient } from './helpers/wsClient.js';
 import { makeMatch } from './match/harness.js';

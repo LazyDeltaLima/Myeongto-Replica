@@ -14,7 +14,7 @@ import { PHASE } from '../../shared/constants.js';
 import { makeMatch, give, legalTileFor, chessOfTier } from './harness.js';
 import { bossFieldPlacement } from '../../server/match/finalAssault.js';
 import { teamFrameIds, deployFieldOf } from '../../public/js/ui/gameLogic.js';
-import { attachAudit } from '../../server/match/audit.js';
+import { attachAudit } from '../../tools/lib/audit.js';
 
 function bossPrep(humans, seed, { seatPairs = true } = {}) {
   const h = makeMatch({ mode: 'coop', difficulty: 'FUNNY', humans, seed, fake: true }).start();

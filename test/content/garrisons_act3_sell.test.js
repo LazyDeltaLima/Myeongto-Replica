@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { ACT3, ACT3_ON_BASE_FIELD } from '../helpers/seasonPieces.js';
 import { makeMatch, give, legalTileFor } from '../match/harness.js';
 import { registryFor } from '../../server/match/effectsMeta.js';
-import { collectViolations } from '../../server/match/invariants.js';
+import { collectViolations } from '../../tools/lib/invariants.js';
 import { tileKey } from '../../server/match/board.js';
 
 const REG = registryFor(ACT3_ON_BASE_FIELD);

@@ -21,7 +21,7 @@ import {
   fieldTile as clientFieldTile,
 } from '../../public/js/ui/gameLogic.js';
 import { planLayout } from '../../server/match/bot.js';
-import { collectViolations } from '../../server/match/invariants.js';
+import { collectViolations } from '../../tools/lib/invariants.js';
 import { DATA, makeMatch, give, chessOfTier, checkInvariants } from './harness.js';
 import { renderMessage } from '../../shared/i18n.js';
 

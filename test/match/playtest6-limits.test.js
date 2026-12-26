@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { PHASE, BOND_LAYER_CAP, BOSS_HIT_LIMIT } from '../../shared/constants.js';
 import { Battle } from '../../server/sim/Battle.js';
 import { validateClientResult } from '../../server/match/fields.js';
-import { collectViolations } from '../../server/match/invariants.js';
+import { collectViolations } from '../../tools/lib/invariants.js';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { makeMatch, give, legalTileFor, DATA } from './harness.js';

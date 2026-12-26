@@ -35,7 +35,6 @@ server/match/
   results.js       m.result rows, titles, trophies, rewards
   bot.js           AI player (AI teammates, departed humans, "AI 托管")
   scheduler.js     RealScheduler / VirtualScheduler
-  StubMatch.js     the old platform stub (platform tests only)
 ```
 
 ---

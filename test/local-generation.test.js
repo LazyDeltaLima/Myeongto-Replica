@@ -12,7 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { startServer } from '../server/index.js';
-import { StubMatch } from '../server/match/StubMatch.js';
+import { StubMatch } from './helpers/StubMatch.js';
 import {
   Generation, HandoffInbox, genName, parseGenControl, roomNeedsServer, AWAY_MIN, STALE_MIN, END_GRACE_MIN, DRAIN_CUT_MIN, DRAIN_MAX_MIN,
   HANDOFF_GRACE_MIN, HANDOFF_MAX_MIN,

@@ -10,7 +10,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startServer } from '../../server/index.js';
 import { Match } from '../../server/match/Match.js';
-import { collectViolations } from '../../server/match/invariants.js';
+import { collectViolations } from '../../tools/lib/invariants.js';
 import { TestClient } from '../helpers/wsClient.js';
 import { attachWsSimClient } from './simClient.js';
 import { DataSource } from '../../server/sim/simdata.js';

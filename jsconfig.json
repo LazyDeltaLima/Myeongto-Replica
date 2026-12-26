@@ -19,6 +19,7 @@
   "include": [
     "shared/**/*.js",
     "server/**/*.js",
+    "tools/lib/**/*.js",
     "types/**/*.js",
     "types/sim-members.d.ts",
     "types/class-members.d.ts",

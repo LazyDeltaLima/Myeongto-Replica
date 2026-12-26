@@ -5,7 +5,7 @@ import { describe, test, before, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { startServer } from '../server/index.js';
-import { StubMatch } from '../server/match/StubMatch.js';
+import { StubMatch } from './helpers/StubMatch.js';
 import { GameData } from '../server/match/gamedata.js';
 import { generateDraft } from '../server/match/choices.js';
 import { createRng } from '../server/sim/rng.js';

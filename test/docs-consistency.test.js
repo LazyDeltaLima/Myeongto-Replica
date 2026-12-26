@@ -840,7 +840,7 @@ test('突变细胞 after the WA merge (DESIGN §21.1): the carrier is destroyed,
   assert.equal(PlayerState.prototype._mergeChess.length, 2, '_mergeChess(baseId, incoming)');
   assert.ok(!/fromKey|returnItems/.test(PS), 'no fromKey / returnItems left in PlayerState');
   assert.match(PS, /const np = this\.acquireChess\(newId, \{ source: 'transform' \}\);/);
-  assert.ok(!/fromKey/.test(doc('server/match/audit.js')), 'audit.js: no exception for a transformed carrier\'s tile');
+  assert.ok(!/fromKey/.test(doc('tools/lib/audit.js')), 'audit.js: no exception for a transformed carrier\'s tile');
 });
 
 test('the 重装 trigger deviations (DESIGN §21.29 / §22.10) are history: the builder, the data and the normative docs take the official TAKE_DAMAGE row (maintainer decision 2026-10-28); research 03 keeps the history, not the wiki.gg summary', () => {

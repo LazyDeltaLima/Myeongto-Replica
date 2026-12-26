@@ -1,5 +1,5 @@
-// server/match/audit.js — rule auditor for sweeps and tests (tools/matchrun.mjs --check, test/match/fullmatch.test.js).
-// (i18n-ignore-file: developer reports in English with the game's terms, never shown to players — docs/I18N.md)
+// tools/lib/audit.js — rule auditor for sweeps and tests (tools/matchrun.mjs --check, test/match/*.test.js); no server
+// code uses it.
 //
 // attachAudit(m) wraps a live Match's phase transitions and a few prep handlers (instance-level wrappers; the engine
 // is untouched) and records every rule violation it observes, next to the structural invariants of invariants.js:
@@ -45,17 +45,17 @@
 import { PHASE } from '../../shared/constants.js';
 import { ascensionRelic } from '../../shared/ascensionRelics.js';
 import { collectViolations } from './invariants.js';
-import { mergeTile, pieceDir, canPlace, placeClass } from './board.js';
-import { bossPoolHp, leaderHpMul, hiddenEligible } from './finalAssault.js';
-import { helperOrder } from './unite.js';
-import { BAND_TURN_SECONDS } from './Match.js';
-import { INFO_CHECK_SECONDS } from './match/common.js';
+import { mergeTile, pieceDir, canPlace, placeClass } from '../../server/match/board.js';
+import { bossPoolHp, leaderHpMul, hiddenEligible } from '../../server/match/finalAssault.js';
+import { helperOrder } from '../../server/match/unite.js';
+import { BAND_TURN_SECONDS } from '../../server/match/Match.js';
+import { INFO_CHECK_SECONDS } from '../../server/match/match/common.js';
 
 const LEVEL_RELIC = 'rogue_1_relic_r33';
-/** @import { PlayerState } from './PlayerState.js' */
+/** @import { PlayerState } from '../../server/match/PlayerState.js' */
 
 /**
- * @param {import('./Match.js').Match} m
+ * @param {import('../../server/match/Match.js').Match} m
  * @param {{ invariants?: boolean, limit?: number }} [opts] invariants: also run collectViolations at phase changes
  */
 export function attachAudit(m, { invariants = true, limit = 200 } = {}) {
@@ -549,7 +549,7 @@ export function attachAudit(m, { invariants = true, limit = 200 } = {}) {
 
 /**
  * Content that may pay out or refund around a purchase (then exact price checks are skipped).
- * @param {import('./Match.js').Match} m @param {PlayerState} ps
+ * @param {import('../../server/match/Match.js').Match} m @param {PlayerState} ps
  */
 function hasSpendEffects(m, ps) {
   const reg = m.registry;
