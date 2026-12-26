@@ -3,15 +3,18 @@
 // original's prefab on that operator while it stands. “刀舞”, 凝冰砥石 and 生还者合约 have one drawn operator, 无惧之刃 the one of the
 // highest tier, 仇名录 every operator deployed from 500 knock-outs on. Ten more show theirs at one moment, by its name on a unit
 // (the 'tplfx' event, content/support tplFx): on each enemy hit, or once on the enemy picked, at the goal or where a unit fell.
+// Nine show theirs while the relic's own buff is on the unit.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { ascensionRelic } from '../../shared/ascensionRelics.js';
+import { UF } from '../../shared/constants.js';
+import { UF_CAMOU } from '../../shared/local.js';
 import { COLS } from '../../server/sim/constants.js';
 import { createBattleFromSpec } from '../../server/sim/spec.js';
 import { DataSource } from '../../server/sim/simdata.js';
 import { createFxLayer } from '../../public/js/render/fxgame.js';
-import { KEY_FX, statusSource, syncStatusFx, wantedStatusFx } from '../../public/js/render/fxstatus.js';
+import { KEY_FX, STACK_FX, statusSource, syncStatusFx, wantedStatusFx } from '../../public/js/render/fxstatus.js';
 import { DATA } from '../match/harness.js';
 import { atPrep, hold, melee, normalSpec, opsOf, ranged } from '../match/ascension-relics-board.js';
 
@@ -24,9 +27,19 @@ const ONE = {
 };
 const EVERY = 'rogue/rogue_6_relic_artifact_7_buff';
 const RELIC_FX = new Set([...Object.values(ONE), EVERY]);
+/** relic → the prefab(s) its buff holds (the `overrideEffectKey` of the buff its original makes; 修习雷针: below its most steps, at it). */
+const HELD = {
+  rogue_5_relic_legacy_144: ['rogue/rogue_2_relic_fight_136_buff'], rogue_5_relic_legacy_145: ['rogue/rogue_2_relic_fight_136_buff'],
+  rogue_1_relic_q29: ['relic/relic_1_q15_buff_01_start'], rogue_1_relic_q31: ['relic/relic_1_q15_buff_01_start'],
+  rogue_3_relic_fight_4: ['rogue/rogue_3_relic_fight_4_buff'], rogue_2_relic_fight_133: ['rogue/rogue_2_relic_fight_133_buff'],
+  rogue_2_relic_fight_132: ['rogue/rogue_2_relic_fight_132_buff'], rogue_3_relic_fight_13: ['rogue/rogue_3_relic_fight_13_buff'],
+  rogue_5_relic_fight_15: ['rogue/rogue_2_relic_fight_135_buff', 'rogue/rogue_2_relic_fight_135_buff_02'],
+};
+const HELD_FX = new Set(Object.values(HELD).flat());
+const COMMON_CAMOU = 'camou';   // (the STATUS_FX key of the common 迷彩 effect)
 
 /** The battle with the views a client keeps of its units, fed by its 'status' events alone. */
-function watch(spec) {
+function watch(spec, of = RELIC_FX) {
   const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), new DataSource(DATA, null), { recordEvents: true, quiet: true });
   const views = new Map(), playing = new Map();
   const layer = {
@@ -38,14 +51,16 @@ function watch(spec) {
   /** The relic effects playing on each unit now: unit id → `bundle/prefab`s. */
   const shown = () => {
     for (const e of b.drainEvents()) {
+      // (render/app.js: a buff's steps now — units.js onStatusCount)
+      if (e[0] === 'fx' && e[1] === 'stacks') { const x = e[4], v = views.get(x.id); if (v?.statuses.has(x.buff)) v.statusFrom.set(x.buff, { ...v.statusFrom.get(x.buff), n: x.n, max: x.max }); }
       if (e[0] !== 'status') continue;
       if (!views.has(e[1])) { views.set(e[1], { id: e[1], flags: 0, charge: 0, sp: 0, spMax: 0, statuses: new Set(), statusFrom: new Map() }); playing.set(e[1], new Set()); }
       const v = views.get(e[1]);
       if (e[3]) { v.statuses.add(e[2]); v.statusFrom.set(e[2], statusSource(views, e)); } else { v.statuses.delete(e[2]); v.statusFrom.delete(e[2]); }
     }
-    for (const u of b.allyUnits) if (views.has(u.id)) views.get(u.id).alive = u.alive && u.deployed;
+    for (const u of b.allyUnits) if (views.has(u.id)) Object.assign(views.get(u.id), { alive: u.alive && u.deployed, flags: u.s.flags.camou ? UF.STEALTH | UF_CAMOU : 0 });
     syncStatusFx(views, layer, true);
-    return new Map([...playing].map(([id, s]) => [id, [...s].filter((k) => RELIC_FX.has(k))]).filter(([, s]) => s.length));
+    return new Map([...playing].map(([id, s]) => [id, [...s].filter((k) => of.has(k.split('#')[0]))]).filter(([, s]) => s.length));
   };
   // the opening deployment, one piece after another (lifecycle.js _prebuiltStep)
   while (b._prebuilt !== null) b.step();
@@ -53,13 +68,14 @@ function watch(spec) {
 }
 const fell = (b, u) => { b.kill(u, null); assert.ok(!u.alive); };
 
-test('every relic effect of KEY_FX is of a relic of the table, and its prefab is extracted', () => {
-  const keys = Object.keys(KEY_FX).filter((k) => k.startsWith('relic:'));
-  assert.ok(keys.length >= 5);
+test('every relic effect a status draws is of a relic of the table, and its prefab is extracted', () => {
+  const rows = Object.entries(KEY_FX).filter(([k]) => k.startsWith('relic:')).map(([k, spec]) => [k, spec]);
+  for (const [k, list] of Object.entries(STACK_FX)) if (k.startsWith('relic:')) for (const [, spec] of list) rows.push([k, spec]);
+  assert.deepEqual(new Set(rows.map(([, s]) => `${s[0]}/${s[1]}`)), new Set([...RELIC_FX, ...HELD_FX]));
   const index = existsSync(INDEX) ? JSON.parse(readFileSync(INDEX, 'utf8')).bundles : null;
-  for (const k of keys) {
-    assert.ok(ascensionRelic(k.split(':')[1]), k);
-    if (index) assert.ok(index[KEY_FX[k][0]]?.includes(KEY_FX[k][1]), `${k}: ${KEY_FX[k][1]} — tools/local-extract/fx_extract.py --bundle ${KEY_FX[k][0]} --prefab ${KEY_FX[k][1]}`);
+  for (const [k, spec] of rows) {
+    if (k !== 'relic:evade') assert.ok(ascensionRelic(k.split(':')[1]), k);   // (one buff of two relics)
+    if (index) assert.ok(index[spec[0]]?.includes(spec[1]), `${k}: ${spec[1]} — tools/local-extract/fx_extract.py --bundle ${spec[0]} --prefab ${spec[1]}`);
   }
 });
 
@@ -126,6 +142,111 @@ test('a leaders\' field of two: each half has its own, the mirrored one too', ()
   }
   assert.deepEqual(sides.sort(), [false, true], 'one half is mirrored');
   m.dispose();
+});
+
+// ---- the effects of a relic's own buff ----------------------------------------------------------------------------
+/** The holder's battle, its operators idle and no enemy for a minute: `on(u)` the relic effects on `u` now, `later(s)`. */
+function worn(...ids) {
+  const { m, ps } = atPrep();
+  hold(ps, ...ids);
+  const spec = JSON.parse(JSON.stringify(normalSpec(m, ps)));
+  for (const x of spec.spawns) x.time += 60;
+  const { b, shown } = watch(spec, new Set([...HELD_FX, COMMON_CAMOU])), ops = opsOf(b, ps);
+  for (const u of ops) u.profile = { ...u.profile, noAttack: true };
+  const later = (s) => { const t = b.time + s; while (b.time < t - 1e-6) { assert.ok(!b.finished); b.step(); } };
+  const on = (u) => shown().get(u.id) ?? [];
+  return { b, ops, on, shown, later, done: () => { assert.deepEqual(b.errors ?? [], []); m.dispose(); } };
+}
+const cast = (b, u) => b.emit('skillCast', { unit: u });
+
+test('铁卫-临时要塞: on the melee operators for its seconds from each deployment', () => {
+  const id = 'rogue_2_relic_fight_133', { b, ops, on, shown, later, done } = worn(id), u = ops.find(melee);
+  b.step();
+  assert.deepEqual([...shown().keys()].sort(), ops.filter(melee).map((x) => x.id).sort());
+  later(ascensionRelic(id).values.t + 0.1);
+  assert.equal(shown().size, 0);
+  fell(b, u);
+  assert.ok(b.redeploy(u));
+  b.step();
+  assert.deepEqual(on(u), HELD[id]);
+  done();
+});
+
+test('鳞皮壳盾: on a ranged operator until its last hit is stopped', () => {
+  const id = 'rogue_3_relic_fight_13', { b, ops, on, shown, done } = worn(id), u = ops.find(ranged), { hits } = ascensionRelic(id).values;
+  b.step();
+  assert.deepEqual([...shown().keys()].sort(), ops.filter(ranged).map((x) => x.id).sort());
+  for (let i = 1; i <= hits; i++) {
+    b.dealDamage(null, u, { amount: 10, type: 'true', canDodge: false });
+    assert.deepEqual(on(u), i < hits ? HELD[id] : [], `hit ${i}`);
+  }
+  done();
+});
+
+test('捕鳞蓑: its own effect and not the common 迷彩 one, off while the operator blocks', () => {
+  const id = 'rogue_2_relic_fight_132', { b, ops, on, later, done } = worn(id), u = ops.find(ranged);
+  later(0.4);
+  assert.ok(u.s.flags.camou);
+  assert.deepEqual(on(u), HELD[id]);
+  const e = { alive: true };
+  u.blocking.push(e);
+  later(0.4);
+  assert.deepEqual(on(u), []);
+  u.blocking.splice(u.blocking.indexOf(e), 1);
+  later(0.4);
+  assert.deepEqual(on(u), HELD[id]);
+  b.applyStatus(u, 'camou', { duration: 5 });
+  assert.deepEqual(new Set(on(u)), new Set([...HELD[id], COMMON_CAMOU]), 'another 迷彩 shows its own beside it');
+  done();
+});
+
+test('冰结的躯壳 / 设计师量尺: from the damage or the dodge on, a second one does not start it anew', () => {
+  for (const [id, set] of [['rogue_3_relic_fight_4', (b, u) => b.dealDamage(null, u, { amount: 10, type: 'true', canDodge: false })],
+    ['rogue_5_relic_legacy_144', (b, u) => b.emit('dodge', { target: u })]]) {
+    const { b, ops, on, later, done } = worn(id), u = ops.find(melee), { t } = ascensionRelic(id).values;
+    b.step();
+    assert.deepEqual(on(u), []);
+    set(b, u);
+    assert.deepEqual(on(u), HELD[id], id);
+    later(t - 0.5);
+    set(b, u);
+    later(t - 0.5);
+    assert.deepEqual(on(u), HELD[id], `${id}: lengthened`);
+    later(0.7);
+    assert.deepEqual(on(u), [], id);
+    done();
+  }
+});
+
+test('绿叶菜罐头 / 叙拉古人的愤怒: for the second of a cast; one within it starts the effect over, unless both relics hold it', () => {
+  for (const ids of [['rogue_1_relic_q29'], ['rogue_1_relic_q29', 'rogue_1_relic_q31']]) {
+    const { b, ops, on, later, done } = worn(...ids), u = ops[0], [prefab] = HELD[ids[0]];
+    b.step();
+    cast(b, u);
+    const first = on(u);
+    assert.deepEqual(first.map((k) => k.split('#')[0]), [prefab], 'one effect');
+    later(0.5);
+    cast(b, u);
+    const again = on(u);
+    assert.deepEqual(again.map((k) => k.split('#')[0]), [prefab]);
+    assert.equal(again[0] !== first[0], ids.length === 1, 'started over');
+    later(1.1);
+    assert.deepEqual(on(u), []);
+    done();
+  }
+});
+
+test('修习雷针: from the first cast on, another effect at its most steps; 《拳经三问》 has none', () => {
+  const id = 'rogue_5_relic_fight_15', { b, ops, on, done } = worn(id, 'rogue_5_relic_fight_2'), u = ops[0], { max } = ascensionRelic(id).values;
+  b.step();
+  assert.deepEqual(on(u), []);
+  for (let i = 1; i <= max + 1; i++) { cast(b, u); assert.deepEqual(on(u), [HELD[id][i < max ? 0 : 1]], `step ${i}`); }
+  fell(b, u);
+  assert.deepEqual(on(u), []);
+  assert.ok(b.redeploy(u));
+  b.step();
+  assert.deepEqual(on(u), [], 'a new deployment has no step');
+  done();
 });
 
 // ---- the effects of a moment ------------------------------------------------------------------------------------
@@ -230,6 +351,20 @@ test('the layer draws each on its unit, one that has just left too', async () =>
     for (const n of names) for (const id of [7, 8]) L.onEvent(['tplfx', id, n, null], views);
     await new Promise((r) => { setImmediate(r); });
     assert.deepEqual(seen.sort(), names.flatMap((n) => [`${n} on 7`, `${n} on 8`]).sort());
+  } finally { globalThis.fetch = fetch0; }
+});
+
+test('an effect that stays is pinned: a full board of them neither ends nor is ended by the other lasting effects', async () => {
+  const fetch0 = globalThis.fetch, names = [...RELIC_FX, ...HELD_FX].map((k) => k.split('/')), bundles = {};
+  for (const [b, n] of names) (bundles[b] ||= []).push(n);
+  globalThis.fetch = async (url) => (url === '/assets/local/fx/index.json' ? { ok: true, json: async () => ({ bundles }) } : { ok: false, json: async () => null });
+  try {
+    const seen = new Map(), L = createFxLayer({ host: null, above: null, quality: () => 'high', dry: true, trace: (p) => { if (p.kind === 'status') seen.set(p.names[0], !!p.pinned); } });
+    await new Promise((r) => { setTimeout(r, 10); });
+    const v = { id: 7, info: { id: 7, side: 'ally' }, x: 1, y: 1, z: 0, alive: true, facing: 1 };
+    for (const [b, n] of names) L.statusOn(v, b, n, `${b}/${n}`, 'own');
+    await new Promise((r) => { setImmediate(r); });
+    assert.deepEqual([...seen].sort(), names.map(([, n]) => [n, true]).sort(), 'docs/rules/fx.md 「임계 유물의 이펙트」: fxgame.js RELIC_BUNDLES');
   } finally { globalThis.fetch = fetch0; }
 });
 

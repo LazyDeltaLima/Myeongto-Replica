@@ -111,6 +111,7 @@ const KNOWN = {
   'KEY_FX relic:rogue_3_relic_fight_8:shown|*': ['untabled', 'as KEY_FX relic:rogue_1_relic_m10:shown — 凝冰砥石'],
   'KEY_FX relic:rogue_2_relic_fight_158:shown|*': ['untabled', 'as KEY_FX relic:rogue_1_relic_m10:shown — 生还者合约'],
   'KEY_FX relic:rogue_4_relic_fight_20:shown|*': ['untabled', 'as KEY_FX relic:rogue_1_relic_m10:shown — 无惧之刃'],
+  'KEY_FX relic:rogue_2_relic_fight_133:for|*': ['untabled', '铁卫-临时要塞: its global buff\'s prefab (the client\'s [uc]globalbuffs) names the effect (`overrideEffectKey` rogue_2_relic_fight_133_buff): the binding table holds no global buff\'s prefab'],
   'KEY_FX relic:rogue_6_relic_artifact_7:shown|rogue_6_relic_artifact_7_buff': ['life', '仇名录\'s global buff creates it once at ON_BUFF_START; the prefab loops and is `_holdByOwner` (extract face.hold), so it stays until its operator leaves the field'],
   'KEY_FX ab:aweAura|*': ['untabled','扎罗\'s FearAura AuraAbility `_effects` (its prefab, enemy-modes.json `auraNested`): the binding table holds the charpacks\' rows only'],
   'KIT_OFFICIAL burst.wisdel|*': ['untabled', '위셔델\'s shade strikes through its skill prefab sktok_wisdel_wward and projectile_chr_wisdel_token: the binding table holds no row of a token\'s skill prefab'],

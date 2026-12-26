@@ -657,6 +657,11 @@ export const LASTING_S = 5;
  */
 export const isLasting = (l, now) => !!(l && (l.buff || l.keep || l.until == null || l.until - now > LASTING_S));
 /**
+ * The bundles of the 临界 relics' effects (docs/rules/fx.md 「임계 유물의 이펙트」): every unit of a full board may wear several from its
+ * deployment on, so they are pinned — under the lasting cap the oldest of them went out for good, or put out the others'.
+ */
+const RELIC_BUNDLES = new Set(['relic', 'rogue']);
+/**
  * The live effects to end (oldest first) so that at most `capShort` short ones (hits, casts, trails) and `capLasting`
  * lasting ones (isLasting) stay — each kind ends its own oldest (2026-10-10, maintainer report: 赤刃明霄陈 S3's
  * self-buff, 余 S3's fire wall and other lasting effects showed and vanished, or never showed, in a full battle: one list
@@ -2659,11 +2664,12 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     // local patch (maintainer request 2026-10-08): `under` (the prep elite glow, fxgolden.js — its glow / sparks are sortingOrder -1,
     // behind the model) splits by sorting at 'high' like a caster's effect, else draws under the units
     const split = !splitOn() ? false : under ? true : mod.fxp.hasBackOrder(def) ? 'backOnly' : false;
-    const inst = new mod.fxp.FxInstance(def, { quality: q(), facing: (view.visFacing ?? view.facing ?? 1) < 0 ? -1 : 1, split, floor: view.z || 0, hold, tilt: tiltOn(view, def) });
+    const pinned = RELIC_BUNDLES.has(bundle);
+    const inst = new mod.fxp.FxInstance(def, { quality: q(), facing: (view.visFacing ?? view.facing ?? 1) < 0 ? -1 : 1, split, floor: view.z || 0, hold, tilt: tiltOn(view, def), pinned });
     inst.object.position.set(anchor.x, anchor.y, anchor.z);
     // (`once`: finished the frame it lands — FxInstance.finish, then gone def.finish s later — and never started again)
     const fin = once ? Math.max(0, Number(def.finish) || 0) : 0;
-    addLive(inst, { view: anchor, owner: ownerOf(view), buff: true, status: key, again: once || kept ? null : () => playStatus(view, bundle, name, key, frac, hold, under, false, false, src), unit: view, held: emitsOnly(inst),
+    addLive(inst, { view: anchor, owner: ownerOf(view), buff: true, status: key, again: once || kept ? null : () => playStatus(view, bundle, name, key, frac, hold, under, false, false, src), unit: view, held: emitsOnly(inst), ...(pinned ? { pinned } : null),
       ...(once ? { until: clockS, finishAt: clockS + fin } : null), ...(bb ? { bbSw: bb } : null) }, split ? layers.split : under ? layers.under : layers.over);
     trimLive();
   }
@@ -10150,7 +10156,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
         if (trace) trace({ kind: 'eskillBuffOff', names: [name], by: id ?? null, at: null });   // tests: the cast's copy ended
       }
       statusTrace(src, name, (n) => {
-        if (trace) trace({ kind: 'status', names: [n], by: ownerOf(view) ?? null, at: null, ...(once ? { once: true } : null) }); // tests: the status prefab on `view`
+        if (trace) trace({ kind: 'status', names: [n], by: ownerOf(view) ?? null, at: null, ...(once ? { once: true } : null), ...(RELIC_BUNDLES.has(bundle) ? { pinned: true } : null) }); // tests: the status prefab on `view`
         if (dry) dryFollow(bundle, n, ownerOf(view) ?? null, frac === 'own' ? ownerOf(view) ?? null : null);
       });
       playStatus(view, bundle, name, key, frac, hold, under, once, kept, src);   // (`kept`: not started again when it ends by itself, fxmap.js readySpecs)

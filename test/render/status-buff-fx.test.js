@@ -130,6 +130,10 @@ describe('client: status → the official buff effect', () => {
     assert.deepEqual(camou('token_10035_wisdel_wward'), ['wisdel_camouflage_buff_01'], 'token_wisdel_host[Camouflage]');
     assert.deepEqual(camou('vulpis'), [], 'her own 迷彩 draws nothing: vulpis:camouShown does');
     assert.deepEqual(camou('kroos2'), ['common_buff_micai_01'], 'another applier keeps the common one');
+    // (2026-12-27) a 迷彩 without the status, its buff with an effect of its own: 'turdus_s2[camouflage]' and 捕鳞蓑's
+    const alone = (key) => tpl(unit('char_1035_wisdel', { flags: UF.STEALTH | UF_CAMOU, statuses: new Set([key]) }));
+    assert.deepEqual(alone('turdus_s2[camouflage]'), ['turdus_skill_02_buff_01'], 'not the common one beside it');
+    assert.deepEqual(alone('relic:rogue_2_relic_fight_132:camou'), ['rogue_2_relic_fight_132_buff']);
     // 묶음 S12: the equipment buffs held on their carrier
     assert.deepEqual(names(unit('char_1026_gvial2', { statuses: new Set(['item:dualArm']) })), ['map_act1autochess_chaosbuff_01']);
     assert.deepEqual(names(unit('char_1026_gvial2', { statuses: new Set(['item:cauldron']) })), ['trap_acarm40_buff']);

@@ -49,9 +49,12 @@ const OUT_DEFAULT = join(ROOT, 'tools/assets/fx-templates.json');
 
 /**
  * Mode-wide templates the battle draws (element bursts, the battlefields' terrain — 战场#05's 气流 on the operators —, the boss
- * pieces an operator holds, the 集成战略 relics of a 临界 match whose template names its effect: 仇名录).
+ * pieces an operator holds, the 集成战略 relics of a 临界 match whose template names its effect: RELICS).
  */
-const MODE_PREFIXES = ['ep_break_', 'ep_fire_', 'ep_water_', 'sand_storm', 'storm[', 'enemy_vtmstr_equip_', 'blower_s_', 'rogue6_relic_fight_63'];
+const MODE_PREFIXES = ['ep_break_', 'ep_fire_', 'ep_water_', 'sand_storm', 'storm[', 'enemy_vtmstr_equip_', 'blower_s_'];
+/** 仇名录, 设计师量尺 / “法术杀手”, 绿叶菜罐头 / 叙拉古人的愤怒, 修习雷针, 捕鳞蓑, 鳞皮壳盾, 冰结的躯壳: whole template keys. */
+const RELICS = ['rogue6_relic_fight_63', 'rogue_2_attr_up[evade]', 'atk_up_on_skill_start', 'rogue_2_sp_recovery_up[stack]', 'rogue_2_camouflage',
+  'rogue_3_damage_block[stack]', 'rogue_3_atk_speed_boost[when_take_dmg]'];
 
 function args(argv) {
   const o = { refresh: false, offline: false, out: OUT_DEFAULT };
@@ -268,7 +271,7 @@ async function main() {
     return codes.some((c) => lk === c || lk.startsWith(`${c}_`) || lk.startsWith(`${c}[`) || lk.startsWith(`char_${c}_`) || lk.startsWith(`skchr_${c}_`)
       || lk.startsWith(`token_${c}_`));
   };
-  const seeds = new Set(all.filter((k) => startsWithCode(k) || MODE_PREFIXES.some((p) => k.startsWith(p))));
+  const seeds = new Set(all.filter((k) => startsWithCode(k) || MODE_PREFIXES.some((p) => k.startsWith(p)) || RELICS.includes(k)));
   for (const k of blackboardRefs(chars, isKey)) seeds.add(k);
   // closure: the templates the scope's templates name (a CreateBuff's templateKey, a FinishBuffsById's key …), and the
   // templates of the enemies they summon (`_enemyKey` enemy_5601_entlec → entlec_…: 隐德来希's 心烛)

@@ -12,7 +12,7 @@
 // `sourcePlayerId` there (maintainer decision 2026-12-23), so a holder may have no board on the field (`player` null).
 // Every relic of the table has a handler (test/content/ascension_relics.test.js).
 //
-// What its 集成战略 original shows (docs/rules/fx.md 「임계 유물의 이펙트」): an effect that stays, by a status (showsOn); one of a
+// What its 集成战略 original shows (docs/rules/fx.md 「임계 유물의 이펙트」): an effect that stays, by a status (showsOn, or the relic's own buff, `visible`); one of a
 // moment, by the prefab's name (support tplFx) where the original's graph has it — before the damage for a buff's own
 // (overrideEffectKey), after it for a CreateEffect node behind the damage.
 
@@ -305,9 +305,9 @@ const firstHit = (who) => (/** @type {Battle} */ battle, /** @type {Holding} */ 
 };
 const isPhysOrArts = (/** @type {string} */ type) => type === 'phys' || type === 'arts';
 
-/** The relic's buff on one operator for `values.t` seconds from now, anew each time. @param {Battle} battle @param {Holding} h @param {Unit} u @param {Record<string, number> | null} mods @param {{ key?: string, shield?: number, shieldType?: string[] }} [extra] */
+/** The relic's buff on one operator for `values.t` seconds from now, anew each time. @param {Battle} battle @param {Holding} h @param {Unit} u @param {Record<string, number> | null} mods @param {{ key?: string, shield?: number, shieldType?: string[], visible?: boolean }} [extra] `visible`: one whose original shows an effect (KEY_FX) */
 const forAWhile = (battle, h, u, mods, extra) => { battle.addBuff(u, { key: `relic:${h.relic.id}:for`, mods, duration: h.relic.values.t, refresh: 'replace', ...extra }); };
-/** The relic's 屏障 / 护盾 on one operator, anew each time: until it is spent or the operator leaves the field. @param {Battle} battle @param {Holding} h @param {Unit} u @param {{ shield?: number, shieldHits?: number }} what */
+/** The relic's 屏障 / 护盾 on one operator, anew each time: until it is spent or the operator leaves the field. @param {Battle} battle @param {Holding} h @param {Unit} u @param {{ shield?: number, shieldHits?: number, visible?: boolean }} what */
 const guard = (battle, h, u, what) => { battle.addBuff(u, { key: `relic:${h.relic.id}`, refresh: 'replace', ...what }); };
 /** The size of the relic's 屏障 on an operator: `values.shield` of its max HP now. @param {Holding} h @param {Unit} u */
 const barrierOf = (h, u) => u.s.maxHp * h.relic.values.shield;
@@ -347,16 +347,32 @@ const onHurt = (fn) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) 
 const onVoid = (battle, h, fn) => {
   battle.on('voidHit', (/** @type {HitEv} */ { target }) => { if (isOp(target) && target.ownerId === h.playerId) fn(target); });
 };
-/** 绿叶菜罐头 / 叙拉古人的愤怒: final ATK, for the second the skill goes off. @param {Battle} battle @param {Holding} h */
-const skillAtk = (battle, h) => onSkill(battle, h, (u) => forAWhile(battle, h, u, { atkMul: 1 + h.relic.values.atkFinal }));
+/** 绿叶菜罐头 / 叙拉古人的愤怒 */
+const SKILL_ATK = ['rogue_1_relic_q29', 'rogue_1_relic_q31'];
+/**
+ * … : final ATK, for the second the skill goes off. A cast within that second finishes the relic's buff and makes a new one
+ * (atk_up_on_skill_start: FinishDerivedBuff, CreateBuff): the effect starts over (fx 'stacks', render/fxstatus.js RENEWED),
+ * unless the other relic's buff holds it meanwhile (one effect of a name on a unit).
+ * @param {Battle} battle @param {Holding} h
+ */
+const skillAtk = (battle, h) => onSkill(battle, h, (u) => {
+  const on = SKILL_ATK.filter((id) => u.findBuff(`relic:${id}:for`));
+  forAWhile(battle, h, u, { atkMul: 1 + h.relic.values.atkFinal }, { visible: true });
+  if (on.length === 1 && on[0] === h.relic.id) battle.fx('stacks', { x: u.x, y: u.y, id: u.id, buff: `relic:${h.relic.id}:for`, n: Math.round(battle.time / TICK) });
+});
 /**
  * 《拳经三问》 / 修习雷针: a step of `mods(values)` a cast, up to `values.max` — a buff of the operator's own, gone as it leaves the
- * field (atk_up_on_skill_start[stacked], rogue_2_sp_recovery_up[stack]: ON_SKILL_START, STACK).
- * @param {(v: Values) => Record<string, number>} mods
+ * field (atk_up_on_skill_start[stacked], rogue_2_sp_recovery_up[stack]: ON_SKILL_START, STACK). `shows`: the original has an
+ * effect, another one at the most steps (render/fxstatus.js STACK_FX, by the fx 'stacks').
+ * @param {(v: Values) => Record<string, number>} mods @param {boolean} [shows]
  */
-const skillStack = (mods) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
+const skillStack = (mods, shows = false) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
   const v = h.relic.values, key = `relic:${h.relic.id}`;
-  onSkill(battle, h, (u) => { battle.addBuff(u, { key, refresh: 'stack', stacks: 1, maxStacks: v.max, mods: mods(v) }); });
+  onSkill(battle, h, (u) => {
+    const was = /** @type {Buff | null | undefined} */ (u.findBuff(key))?.stacks ?? 0;
+    const n = battle.addBuff(u, { key, refresh: 'stack', stacks: 1, maxStacks: v.max, mods: mods(v), visible: shows })?.stacks ?? 0;
+    if (shows && n !== was) battle.fx('stacks', { x: u.x, y: u.y, id: u.id, buff: key, n, max: v.max });
+  });
   battle.on('rejoin', ({ unit }) => { battle.removeBuff(unit, key); }); // (烛煌's fall ends it too: ClearAllBuffs)
 };
 /**
@@ -374,7 +390,7 @@ const skillEndSp = (battle, h) => {
 const dodgeAtk = (dodge) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
   const v = h.relic.values;
   eachTaker(battle, h, takesBuff, (u) => buffOps(battle, h, [u], { [dodge]: v.dodge }));
-  battle.on('dodge', (/** @type {{ target: Unit }} */ { target }) => { if (takesBuff(target) && target.ownerId === h.playerId) forAWhile(battle, h, target, directMods({ atk: v.atk }), { key: 'relic:evade' }); });
+  battle.on('dodge', (/** @type {{ target: Unit }} */ { target }) => { if (takesBuff(target) && target.ownerId === h.playerId) forAWhile(battle, h, target, directMods({ atk: v.atk }), { key: 'relic:evade', visible: true }); });
 };
 /** What the holder's operators knocked out in a battle of theirs, by its result. @param {unknown} result */
 const opKills = (result) => (/** @type {Partial<PlayerResult> | null | undefined} */ (result)?.unitStats ?? []).reduce((n, u) => n + (u.kind === 'op' ? count(u.kills) : 0), 0);
@@ -644,7 +660,7 @@ export const BATTLE_RELICS = Object.freeze({
       key, refresh: 'replace', interval: BLOCK_CHECK,
       onTick: () => {
         if (u.blocking.length) battle.removeBuff(u, camou);
-        else if (!u.findBuff(camou)) battle.addBuff(u, { key: camou, flags: { camou: true } });
+        else if (!u.findBuff(camou)) battle.addBuff(u, { key: camou, flags: { camou: true }, visible: true });
       },
     });
   }, isRangedUnit),
@@ -802,10 +818,10 @@ export const BATTLE_RELICS = Object.freeze({
       if (rollAttackMiss(battle, rolls, ev, chanceOf)) ev.stopPropagation = true;
     }, { priority: MISS_PRIORITY });
   },
-  rogue_1_relic_q29: skillAtk, rogue_1_relic_q31: skillAtk,
+  ...Object.fromEntries(SKILL_ATK.map((id) => [id, skillAtk])),
   rogue_5_relic_legacy_144: dodgeAtk('dodgePhys'), rogue_5_relic_legacy_145: dodgeAtk('dodgeArts'),
   rogue_5_relic_fight_2: skillStack((v) => directMods({ atk: v.atk })),
-  rogue_5_relic_fight_15: skillStack((v) => ({ spRecoveryFlat: v.sp })), // (SP_RECOVERY_PER_SEC, as 止痛片)
+  rogue_5_relic_fight_15: skillStack((v) => ({ spRecoveryFlat: v.sp }), true), // (SP_RECOVERY_PER_SEC, as 止痛片)
   // “撕咬的渴望”
   rogue_6_relic_fight_4: (battle, h) => onKnockOut(battle, h, (u) => forAWhile(battle, h, u, { aspd: h.relic.values.aspd })),
   // 渴血钳兽: a heal nobody gives, of the Max HP now, through 禁疗 and by what the operator's heals taken are worth
@@ -841,7 +857,7 @@ export const BATTLE_RELICS = Object.freeze({
     if (lost) buffOps(battle, h, playerOps(battle, h.playerId), { own: { atk: STACKS.lost(v, h.held) } });
   },
   // 冰结的躯壳: damage that reached the HP / “绽放”
-  rogue_3_relic_fight_4: (battle, h) => onHurt((u, { type, amount }, v) => { if (type !== 'element' && amount > 0 && isGroundOp(u)) forAWhile(battle, h, u, { aspd: v.aspd }); })(battle, h),
+  rogue_3_relic_fight_4: (battle, h) => onHurt((u, { type, amount }, v) => { if (type !== 'element' && amount > 0 && isGroundOp(u)) forAWhile(battle, h, u, { aspd: v.aspd }, { visible: true }); })(battle, h),
   rogue_1_relic_q22(battle, h) {
     const give = (/** @type {Unit} */ u) => { u.skill?.gainSp(h.relic.values.sp, 'relic'); };
     onHurt(give)(battle, h);
@@ -940,12 +956,12 @@ export const BATTLE_RELICS = Object.freeze({
   rogue_1_relic_m05: allOps((v) => ({ own: { hp: -v.hp, redeploy: -v.redeploy } })),
   // 药枚 / 鳞皮壳盾
   rogue_2_relic_fight_129: onDeploy((u, battle, h) => guard(battle, h, u, { shieldHits: h.relic.values.hits }), takesBuff),
-  rogue_3_relic_fight_13: onDeploy((u, battle, h) => guard(battle, h, u, { shieldHits: h.relic.values.hits }), isRangedUnit),
+  rogue_3_relic_fight_13: onDeploy((u, battle, h) => guard(battle, h, u, { shieldHits: h.relic.values.hits, visible: true }), isRangedUnit),
   rogue_2_relic_fight_138: deployAspd, rogue_2_relic_fight_139: deployAspd,
   // 铁卫-临时要塞
   rogue_2_relic_fight_133: onDeploy((u, battle, h) => {
     const v = h.relic.values;
-    if (isGroundOp(u)) forAWhile(battle, h, u, directMods({ atk: v.stat, def: v.stat }, { blockCnt: v.block }));
+    if (isGroundOp(u)) forAWhile(battle, h, u, directMods({ atk: v.stat, def: v.stat }, { blockCnt: v.block }), { visible: true });
   }),
   rogue_3_relic_fight_12: startBarrier(isMeleeUnit), rogue_6_relic_fight_7: startBarrier(isRangedOp),
   // “见花”: its 屏障 takes physical and Arts damage alone (buff template shield_on_skill_start[buff], BlockDamage

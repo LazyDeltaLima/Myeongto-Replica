@@ -263,6 +263,10 @@ const MONSTR_T2 = Object.freeze([['token_monstr_prosts_buff_01', 'token_monstr_p
 const WIND_BUFF = Object.freeze([Object.freeze(/** @type {FxSpec} */ (['wind', 'wind_buff_02', HEAD])), Object.freeze(/** @type {FxSpec} */ (['wind', 'wind_buff_01', HEAD]))]);
 /** Whether `st` (a view's statuses) holds a tile 隐匿 (KEY_FX below): a 隐匿 it explains is drawn by it alone. @param {Set<string> | null | undefined} st */
 const tileStealth = (st) => !!st?.has?.('terrain:smog') || !!st?.has?.('terrain:grassland');
+/** … a 迷彩 whose buff has its own effect without the 迷彩 status: 捕鳞蓑's (KEY_FX), 'turdus_s2[camouflage]' (namedSpec). @param {Set<string> | null | undefined} st */
+const ownCamou = (st) => !!st?.has?.('relic:rogue_2_relic_fight_132:camou') || !!st?.has?.('turdus_s2[camouflage]');
+/** 绿叶菜罐头's and 叙拉古人的愤怒's (KEY_FX): one effect for both. */
+const SKILL_ATK_RELIC = Object.freeze(cite('[g]atk_up_on_skill_start', /** @type {FxSpec} */ (['relic', 'relic_1_q15_buff_01_start', OWN])));
 /** The tile 隐匿 effects (`bundle/prefab`, a view's `_fxStatusOn`): no ColorModifier — units.js leaves the model's colour. */
 export const TILE_STEALTH_FX = Object.freeze(['common/common_invisible_02', 'common/common_079_stealth_01']);
 /**
@@ -514,6 +518,15 @@ export const KEY_FX = Object.freeze(/** @type {Record<string, FxSpec | readonly 
   'relic:rogue_2_relic_fight_158:shown': cite('override_effect', ['rogue', 'rogue_2_relic_fight_158', OWN]),
   'relic:rogue_4_relic_fight_20:shown': cite('override_effect', ['rogue', 'rogue_4_relic_fight_20', OWN]),
   'relic:rogue_6_relic_artifact_7:shown': cite('rogue6_relic_fight_63', ['rogue', 'rogue_6_relic_artifact_7_buff', OWN]),
+  // … and the ones whose own buff holds the effect while it lasts: 设计师量尺 / “法术杀手” (one buff), 绿叶菜罐头 / 叙拉古人的愤怒 (one each,
+  // RENEWED), 冰结的躯壳, 鳞皮壳盾 (while a hit is left), 捕鳞蓑 (while nothing is blocked); 铁卫-临时要塞's is named by its global buff's
+  // prefab. 修习雷针's changes with its steps: STACK_FX
+  'relic:evade': cite('rogue_2_attr_up[evade]', ['rogue', 'rogue_2_relic_fight_136_buff', OWN]),
+  'relic:rogue_1_relic_q29:for': SKILL_ATK_RELIC, 'relic:rogue_1_relic_q31:for': SKILL_ATK_RELIC,
+  'relic:rogue_3_relic_fight_4:for': cite('rogue_3_atk_speed_boost', ['rogue', 'rogue_3_relic_fight_4_buff', OWN]),
+  'relic:rogue_3_relic_fight_13': cite('rogue_3_blockDmg_effect', ['rogue', 'rogue_3_relic_fight_13_buff', OWN]),
+  'relic:rogue_2_relic_fight_132:camou': cite('rogue_2_camouflage', ['rogue', 'rogue_2_relic_fight_132_buff', OWN]),
+  'relic:rogue_2_relic_fight_133:for': cite('rogue_2_attr_up[limited][effect]', ['rogue', 'rogue_2_relic_fight_133_buff', OWN]),
 }));
 /**
  * A catalogue status whose buff names the client buff it is (its `fxTag`, sent as the status's `fx` hint) → that buff's
@@ -536,7 +549,7 @@ export const HINT_FX = Object.freeze(/** @type {Record<string, FxSpec>} */ ({
  * effect starts over each time — keyed by the count of the sim's fx 'stacks' (UnitView.onStatusCount), so a new count ends
  * the old effect (statusOff, as Effect.FinishMe) and starts a new one.
  */
-const RENEWED = new Set(['item:accel']);
+const RENEWED = new Set(['item:accel', 'relic:rogue_1_relic_q29:for', 'relic:rogue_1_relic_q31:for']);
 /** A storm direction → the suffix of its map_desert_03 operator effect (sand_storm[ally]: RIGHT → _left …). @type {Readonly<Record<string, string>>} */
 const STORM_FROM = Object.freeze({ DOWN: 'up', UP: 'down', LEFT: 'right', RIGHT: 'left' });
 
@@ -630,6 +643,10 @@ export const STACK_FX = Object.freeze(/** @type {Record<string, StackedFx | read
   // 2 stacks (EQUALS) and _03 from 3 (GE), pausing itself — a paused particle effect is inactive (official client)
   palsy: Object.freeze(cite('palsy[stack]', /** @type {readonly StackRow[]} */ ([[1, st('common', 'common_061_numb_01'), 2], [2, st('common', 'common_061_numb_02'), 3],
     [3, st('common', 'common_061_numb_03')]]))),
+  // 临界 relic 修习雷针: rogue_2_sp_recovery_up[stack] creates [effect] (rogue_2_relic_fight_135_buff) at the first cast, and at
+  // max_stack_cnt finishes it for [effect_2] (_buff_02)
+  'relic:rogue_5_relic_fight_15': Object.freeze(cite('rogue_2_sp_recovery_up[stack]', /** @type {readonly StackRow[]} */ ([[1, st('rogue', 'rogue_2_relic_fight_135_buff'), 'max'],
+    ['max', st('rogue', 'rogue_2_relic_fight_135_buff_02')]]))),
 }));
 /** A STACK_FX bound: a number, or the count info's `max` / `mid`. @param {StackBound} b @param {StatusFrom | null} from */
 const bound = (b, from) => (typeof b === 'number' ? b : Number(from?.[b]) || Infinity);
@@ -993,7 +1010,8 @@ export function wantedStatusFx(v, out = WANT, ebuff = null, plays = null, readyO
     // 2026-11-17: a 隐匿 a tile gives is that tile buff's effect (the statuses below) — the common one only for a 隐匿 status
     // beside it (another 隐匿 the sim sends without a status cannot be told from the tile's)
     const tileOnly = k !== 'camou' && !r && !v.statuses?.has?.('stealth') && tileStealth(v.statuses);
-    if (r) byOwn(r); else if (!tileOnly && (camouBy == null || !(camouBy in SOURCE_FX.camou))) put(out, k, STATUS_FX[k]);
+    const camouOnly = k === 'camou' && !v.statuses?.has?.('camou') && ownCamou(v.statuses);   // (as a tile's)
+    if (r) byOwn(r); else if (!tileOnly && !camouOnly && (camouBy == null || !(camouBy in SOURCE_FX.camou))) put(out, k, STATUS_FX[k]);
   }
   if (v.statuses) {
     for (const k of v.statuses) {
