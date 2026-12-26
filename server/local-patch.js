@@ -45,6 +45,8 @@ import { Moderation } from './local-moderation.js';
 import { ERR, MAX_SEATS } from '../shared/constants.js';
 import { CHAT_MAX_LEN, CHAT_COOLDOWN_MS, CHAT_HISTORY, seasonChatFaction } from '../shared/local.js';
 import { sendSession } from './net.js';
+import { OK, fail } from './reply.js';
+import { cleanLine } from './text.js';
 import { PlayerState } from './match/PlayerState.js';
 import { Match } from './match/Match.js';
 import { consoleMessage, debugMode, fundsPinActive, fundsPinOf, isConsoleMessage } from './local-console.js';
@@ -52,29 +54,11 @@ import { bandRuleKey } from './sim/content/bands/meta.js';
 
 export { debugFunds, debugMode, DEBUG_PIN_DEFAULT } from './local-console.js';
 
-const OK = Object.freeze({ ok: true });
-
 /**
  * @typedef {import('./lobby.js').Lobby} Lobby
  * @typedef {import('./lobby.js').Room} Room
  * @typedef {import('./net.js').Session} Session
  */
-
-/** @param {string} code @param {string} [detail] */
-const fail = (code, detail) => (detail ? { error: code, detail } : { error: code });
-
-// one line of printable text — the cleaning of net.js sanitizeName (keep in sync) with another cap
-const STRIP_RANGES = [[0x00, 0x1f], [0x7f, 0x9f], [0xad, 0xad], [0x200b, 0x200f], [0x2028, 0x202e], [0x2060, 0x206f], [0xfeff, 0xfeff]];
-const hexEscape = (/** @type {number} */ n) => '\\u' + n.toString(16).padStart(4, '0');
-const STRIP_RE = new RegExp('[' + STRIP_RANGES.map(([a, b]) => (a === b ? hexEscape(a) : `${hexEscape(a)}-${hexEscape(b)}`)).join('') + ']', 'g');
-const LONE_SURROGATE_RE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
-/** @param {unknown} raw @param {number} max @returns {string | null} */
-export function sanitizeText(raw, max) {
-  if (typeof raw !== 'string') return null;
-  let s = raw.normalize('NFC').replace(LONE_SURROGATE_RE, '').replace(/\s+/g, ' ').replace(STRIP_RE, '').replace(/ {2,}/g, ' ').trim();
-  s = [...s].slice(0, max).join('').trim();
-  return s.length > 0 ? s : null;
-}
 
 /** SP_MAX_BOTS: AI teammates a room may hold, or null when only the seats limit them (unset). */
 export function maxBotsSetting(env = process.env) {
@@ -264,7 +248,7 @@ function chat(lobby, session, { text }) {
   const spectator = room.spectatorOf?.(session.playerId) || null;
   const seat = room.seatOf(session.playerId) || spectator;
   if (!seat || seat.isBot) return fail(ERR.NOT_IN_ROOM);
-  const line = sanitizeText(text, CHAT_MAX_LEN);
+  const line = cleanLine(text, CHAT_MAX_LEN);
   if (!line) return fail(ERR.BAD_MSG, 'empty message');
   const now = lobby.now();
   if (now - (session.lastChatAt ?? -Infinity) < CHAT_COOLDOWN_MS) return fail(ERR.RATE);

@@ -15,12 +15,15 @@ import { startServer, parseRange, acceptsGzip, parseTrustProxy } from '../server
 import { contentTag } from '../server/http/static.js';
 import { loadData, lookup, getChess, getBond, getBand, getMode, getConfig, INDEXED_FILES } from '../server/data.js';
 import * as dataModule from '../server/data.js';
-import { CODE_ALPHABET, BOT_NAMES } from '../server/lobby.js';
-import { sanitizeName, TokenBucket, SessionRegistry, clientAddress, normalizeIp, isLocalIp, limitKeyOf } from '../server/net.js';
+import { createSessionStack } from '../server/http/websocket.js';
+import { CODE_ALPHABET, BOT_NAMES, LOBBY_DEFAULTS } from '../server/lobby.js';
+import { QUEUE_DEFAULTS } from '../server/matchmaking.js';
+import { NET_DEFAULTS, sanitizeName, TokenBucket, SessionRegistry, clientAddress, normalizeIp, isLocalIp, limitKeyOf } from '../server/net.js';
 import { StubMatch as Match } from '../server/match/StubMatch.js';
 import { Match as RealMatch } from '../server/match/Match.js';
 import { TestClient } from './helpers/wsClient.js';
 import { ERR, MAX_SEATS, MAX_SPECTATORS, PHASE, EMOTES } from '../shared/constants.js';
+import { DEFAULT_SEASON } from '../shared/seasons.js';
 
 const CODE_RE = new RegExp(`^[${CODE_ALPHABET}]{4}$`);
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -2348,6 +2351,21 @@ describe('platform units', () => {
     assert.equal(parseTrustProxy('off'), false);
     assert.equal(parseTrustProxy(undefined), 'auto');
     assert.equal(parseTrustProxy('auto'), 'auto');
+  });
+
+  test('startServer options: every key of the defaults tables reaches its module, an unknown one none', () => {
+    const opts = Object.fromEntries([...Object.keys(NET_DEFAULTS), ...Object.keys(LOBBY_DEFAULTS), ...Object.keys(QUEUE_DEFAULTS)].map((k, i) => [k, i + 1]));
+    const { registry, lobby, network } = createSessionStack({ ...opts, seasons: [DEFAULT_SEASON], nope: 1 }, { dataOf: () => ({}), log: { info() {}, warn() {}, error() {} } });
+    try {
+      for (const k of Object.keys(NET_DEFAULTS)) assert.equal(network.opts[k], opts[k], k);
+      for (const k of [...Object.keys(LOBBY_DEFAULTS), ...Object.keys(QUEUE_DEFAULTS)]) assert.equal(lobby.queue.opts[k], opts[k], k);
+      assert.deepEqual([...lobby.seasons], [DEFAULT_SEASON]);
+      assert.deepEqual([registry.maxSessions, registry.reconnectWindowMs], [opts.maxSessions, opts.reconnectWindowMs]);
+      assert.ok(!('nope' in network.opts) && !('nope' in lobby.opts));
+    } finally {
+      lobby.shutdown();
+      network.close();
+    }
   });
 
   test('SessionRegistry: token lookup, expiry sweep, eviction', () => {

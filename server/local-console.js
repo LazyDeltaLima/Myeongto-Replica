@@ -69,6 +69,7 @@ import { diyGameData } from './match/player/diy.js';
 import { KITTED_CHARS } from './sim/content/kits/index.js';
 import { bandStages } from './sim/content/bands/meta.js';
 import { DEBUG_LAYER_LEVELS, applyDebugBoard, assignDebugBonds, bondMembers, debugBosses } from './local-debug-board.js';
+import { OK, fail } from './reply.js';
 
 /**
  * @import { GameData } from './match/gamedata.js'
@@ -85,10 +86,6 @@ import { DEBUG_LAYER_LEVELS, applyDebugBoard, assignDebugBonds, bondMembers, deb
  *   | { t: 'con.setLayers', bondId: string, layers: number }
  *   | { t: 'con.resetLayers' }} ConsoleMsg a validated con.* message, one shape per `t` (shared/local.js C2S)
  */
-
-const OK = Object.freeze({ ok: true });
-/** @param {string} code @param {string} [detail] */
-const fail = (code, detail) => (detail ? { error: code, detail } : { error: code });
 
 export const DEBUG_PIN_DEFAULT = 99;
 export const DEBUG_ENEMY_NAME = 'DEBUG'; // the queued bounty's name in the effects list (the same in every language)

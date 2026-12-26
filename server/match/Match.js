@@ -244,6 +244,7 @@ import { MatchAscension } from './match/ascension.js';
 /** @import { MetaRegistry } from './effectsMeta.js' */
 import { ASCENSION_PRESET, resolveRuleset } from '../../shared/ruleset.js';
 import { borrowedData } from './borrow.js';
+import { noopLog } from '../log.js';
 import { DEFAULT_SEASON, seasonFeature, seasonOf } from '../../shared/seasons.js';
 
 export { FLOW_TICKER_PRIORITY, DELAYS, BAND_TURN_SECONDS } from './match/common.js';
@@ -264,7 +265,6 @@ export function parseVerify(v) {
   const s = String(v ?? '').trim().toLowerCase();
   return s === 'all' || s === 'sample' ? s : 'off';
 }
-const noopLog = { info() {}, warn() {}, error() {}, debug() {} };
 
 const dsCache = new WeakMap();
 /** @param {Record<string, unknown> | null | undefined} data */

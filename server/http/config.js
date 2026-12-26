@@ -5,22 +5,17 @@
 //     peers such as a local cloudflared; '1' always; '0' never) → net.js trustProxy;
 //   * DEBUG → the console logger's debug level;
 //   * the served directories (public/, data/, shared/ and the content packs' packs/ of this repository unless the
-//     options name others), and which startServer() options are handed on to net.js Network and lobby.js Lobby.
+//     options name others).
+//
+// Which startServer() options go on to the session stack is websocket.js's: this file stays free of the lobby's modules,
+// which import it (buildTag.js reads ROOT).
 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { noopLog } from '../log.js';
 
 /** Repository root. */
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-
-export const noopLog = { info() {}, warn() {}, error() {}, debug() {} };
-
-/** startServer() options handed on to net.js Network / lobby.js Lobby (an absent one keeps that module's default). */
-const NET_OPTION_KEYS = ['reconnectWindowMs', 'heartbeatMs', 'helloTimeoutMs', 'ratePerSec', 'rateBurst', 'maxConnections', 'abuseDropsPerSec',
-  'maxConnectionsPerAddr', 'heavyPerSec', 'heavyBurst', 'trustProxy'];
-const LOBBY_OPTION_KEYS = ['lobbyGraceMs', 'maxRooms', 'maxRoomsPerAddr', 'maxMatchesPerAddr', 'resyncMinGapMs', 'soloReconnectWindowMs',
-  'joinRateMax', 'joinRateWindowMs', 'kickBlockMs', 'autoStartMs', 'awayMs', 'nudgeCooldownMs',
-  'queueConfirmMs', 'queueFallbackMs', 'queueGraceMs', 'maxQueuedPerAddr', 'queueVoteMs', 'queueVoteCooldownMs', 'publicSkipMs', 'seasons', 'features'];
 
 /**
  * Where to listen: the `port` / `host` options, else PORT / HOST, else port 3000 on 0.0.0.0.
@@ -46,27 +41,6 @@ export function serveDirs(opts) {
     sharedDir: opts.sharedDir || path.join(ROOT, 'shared'),
     packsDir: opts.packsDir || path.join(ROOT, 'packs'),
   };
-}
-
-/** net.js Network options out of the startServer() options; `trustProxy` falls back to TRUST_PROXY. @param {Record<string, unknown>} opts */
-export function netOptionsFrom(opts) {
-  /** @type {Record<string, unknown>} */
-  const netOptions = {};
-  for (const k of NET_OPTION_KEYS) {
-    if (opts[k] != null) netOptions[k] = opts[k];
-  }
-  if (netOptions.trustProxy == null) netOptions.trustProxy = parseTrustProxy(process.env.TRUST_PROXY);
-  return /** @type {Partial<typeof import('../net.js').NET_DEFAULTS>} */ (netOptions); // the keys of NET_OPTION_KEYS, as startServer got them
-}
-
-/** lobby.js Lobby options out of the startServer() options. @param {Record<string, unknown>} opts */
-export function lobbyOptionsFrom(opts) {
-  /** @type {Record<string, unknown>} */
-  const lobbyOptions = {};
-  for (const k of LOBBY_OPTION_KEYS) {
-    if (opts[k] != null) lobbyOptions[k] = opts[k];
-  }
-  return /** @type {Partial<import('../lobby.js').LobbyOptions>} */ (lobbyOptions); // the keys of LOBBY_OPTION_KEYS, as startServer got them
 }
 
 /** TRUST_PROXY env → net.js trustProxy ('auto' unless explicitly on/off). @param {string | undefined} v */

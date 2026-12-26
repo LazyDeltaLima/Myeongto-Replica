@@ -18,9 +18,8 @@
 //     { [difficulty]: humans } } } (every preset and difficulty, zeros included; waiting entries only, not a group being
 //     confirmed) goes to every connected Doctor outside a running match — at most once per `countsMinGapMs` (1 s) and
 //     only when the counts changed — and to each one on hello (Lobby.sendQueueCounts).
-//   * A group is always four humans (maintainer decision 2026-10-13: no AI fill, no smaller group). Formation walks the
-//     queue in order and takes the first entries whose humans add up to exactly four, preferring the oldest entries
-//     (an entry that does not fit is skipped, not dropped). An entry with an offline human is skipped.
+//   * A group is always four humans (maintainer decision 2026-10-13: no AI fill, no smaller group). Formation takes
+//     the first four entries in queue order; an offline player's entry is skipped, not dropped.
 //   * A formed group is confirmed: every human gets room.matchFound and answers room.queueAccept { accept } within
 //     `queueConfirmMs` (15 s). All accepted → the match starts at once (no ready check: the confirmation was it) in a
 //     new co-op room of the queue's difficulty and ruleset, seated in queue order (the first is the host).
@@ -110,6 +109,7 @@ import { ASCENSION_PRESET, resolveRuleset, rulesetKey, seasonPreset, seasonQueue
 import { sendSession } from './net.js';
 import { DEFAULT_SEASON } from '../shared/seasons.js';
 import { roomEntry } from './local-patch.js';
+import { OK, fail } from './reply.js';
 
 export const QUEUE_DEFAULTS = Object.freeze({
   queueConfirmMs: 15_000,  // a formed group's room.queueAccept window
@@ -120,10 +120,6 @@ export const QUEUE_DEFAULTS = Object.freeze({
   queueVoteCooldownMs: 30_000, // a queue takes no new proposal this long after a failed vote
   publicSkipMs: 300_000,   // a public room a player declined (or let run out) is not offered to them again this long (header)
 });
-
-const OK = Object.freeze({ ok: true });
-/** @param {string} code @param {string} [detail] */
-const fail = (code, detail) => (detail ? { error: code, detail } : { error: code });
 
 /**
  * @typedef {import('./net.js').Session} Session
@@ -205,7 +201,7 @@ export class Matchmaker {
     let waiting = 0;
     let confirming = 0;
     for (const e of this.entries.values()) {
-      if (e.group || e.offer) confirming += this.size(e); else waiting += this.size(e);
+      if (e.group || e.offer) confirming++; else waiting++;
     }
     return { waiting, confirming };
   }
@@ -291,8 +287,7 @@ export class Matchmaker {
     const q = this.queueOf(entry.qk);
     this.dropSeated(q);
     const live = q.filter((e) => this.available(e));
-    const humans = live.reduce((n, e) => n + this.size(e), 0);
-    if (!live.includes(entry) || humans < LARGE_MIN_PLAYERS) return fail(ERR.WRONG_PHASE, `${humans}/${LARGE_MIN_PLAYERS} Doctors waiting`);
+    if (!live.includes(entry) || live.length < LARGE_MIN_PLAYERS) return fail(ERR.WRONG_PHASE, `${live.length}/${LARGE_MIN_PLAYERS} Doctors waiting`);
     this.form(live, session.playerId);
     return OK;
   }
@@ -343,7 +338,7 @@ export class Matchmaker {
     this.clearOffline(entry);
     if (entry.group) this.sendFound(entry.group, session.playerId);
     else if (entry.offer) this.sendOffer(entry);
-    else { this.sendState(entry, session.playerId); this.tryPool(entry.pool); }
+    else { this.sendState(entry); this.tryPool(entry.pool); }
   }
 
   /** @param {Session} session */
@@ -537,7 +532,7 @@ export class Matchmaker {
     entry.accepting = true;
     let res;
     try { res = this.lobby.join(session, { code: room.code }, { viaQueue: true }); } finally { entry.accepting = false; }
-    if (!('error' in res)) return OK;
+    if (!res.error) return OK;
     // full or started meanwhile: the player waits on, the queue is walked again (no skip, header)
     if (this.entries.get(entry.key) === entry) { this.sendState(entry); this.tryPool(entry.pool); }
     return fail(res.error, res.detail);
@@ -591,41 +586,14 @@ export class Matchmaker {
   }
 
   /**
-   * A regular queue's group, completed with the fewest quick players (header): the queue's own entries as pickFour
-   * takes them for `cap` minus n humans, then the n oldest quick players, for n = 0, 1, … (a group needs one of the
-   * queue's entries; quick players alone are tryPool's last step).
+   * A regular queue's group, completed with the fewest quick players (header): the queue's first entries, then the
+   * oldest quick players; null when they are fewer than `cap` together.
    * @param {Entry[]} regular @param {Entry[]} quick @param {number} cap @returns {Entry[] | null}
    */
   pickWith(regular, quick, cap) {
-    const own = regular.reduce((n, e) => n + this.size(e), 0);
-    for (let need = Math.max(0, cap - own); need <= Math.min(quick.length, cap - 1); need++) {
-      const part = this.pickFour(regular, cap - need);
-      if (part) return [...part, ...quick.slice(0, need)];
-    }
-    return null;
-  }
-
-  /**
-   * The first entries, in queue order, whose humans add up to exactly `cap` (MAX_SEATS; 8 in an 8-player queue — the
-   * earliest entries win: a depth-first search that tries taking each entry before skipping it).
-   * @param {Entry[]} list @param {number} [cap] @returns {Entry[] | null}
-   */
-  pickFour(list, cap = MAX_SEATS) {
-    const sizes = list.map((e) => this.size(e));
-    /** @type {Entry[]} */
-    const out = [];
-    /** @param {number} i @param {number} left @returns {boolean} */
-    const dfs = (i, left) => {
-      if (left === 0) return true;
-      for (let j = i; j < list.length; j++) {
-        if (sizes[j] > left || sizes[j] < 1) continue;
-        out.push(list[j]);
-        if (dfs(j + 1, left - sizes[j])) return true;
-        out.pop();
-      }
-      return false;
-    };
-    return dfs(0, cap) ? out : null;
+    const own = regular.slice(0, cap);
+    const need = cap - own.length;
+    return need <= quick.length ? [...own, ...quick.slice(0, need)] : null;
   }
 
   /**
@@ -638,7 +606,7 @@ export class Matchmaker {
     const { ruleset, cap, qk } = spec;
     const ms = voteBy ? this.opts.queueVoteMs : this.opts.queueConfirmMs;
     /** @type {Group} */
-    const group = { id: ++this.groupSeq, difficulty, ruleset: /** @type {string} */ (ruleset), cap, season, pool, qk, members, ids: members.flatMap((e) => this.ids(e)), accepted: new Set(),
+    const group = { id: ++this.groupSeq, difficulty, ruleset: /** @type {string} */ (ruleset), cap, season, pool, qk, members, ids: members.map((e) => e.playerId), accepted: new Set(),
       deadline: this.lobby.now() + ms, timer: null,
       vote: voteBy ? { by: this.lobby.registry.byId(voteBy)?.name ?? null, declined: new Set() } : null };
     if (voteBy) group.accepted.add(voteBy);
@@ -660,7 +628,7 @@ export class Matchmaker {
   expire(group) {
     if (!this.live(group)) return;
     if (group.vote) { this.resolveVote(group); return; }
-    const done = (/** @type {Entry} */ e) => this.ids(e).every((id) => group.accepted.has(id));
+    const done = (/** @type {Entry} */ e) => group.accepted.has(e.playerId);
     const stay = group.members.filter(done);
     for (const e of group.members) if (!done(e)) this.drop(e, 'timeout');
     this.dissolve(group, stay);
@@ -674,10 +642,9 @@ export class Matchmaker {
     if (!this.live(group)) return OK;
     if (group.vote) {
       // leaving during a 「바로 시작」 vote: the entry goes, the vote goes on without it (header)
-      const ids = this.ids(entry);
       this.drop(entry, reason);
       group.members = group.members.filter((e) => e !== entry);
-      group.ids = group.ids.filter((id) => !ids.includes(id));
+      group.ids = group.ids.filter((id) => id !== entry.playerId);
       if (!group.members.length) { this.endGroup(group); return OK; }
       return this.voteAnswered(group);
     }
@@ -698,7 +665,7 @@ export class Matchmaker {
       const q = this.queueOf(k);
       q.unshift(...back.filter((e) => e.qk === k)); // in front first: a stable sort keeps them ahead of a same-ms newcomer
       q.sort((a, b) => a.joinedAt - b.joinedAt);
-      for (const e of q) this.sendState(e, undefined, back.includes(e) ? extra : null);
+      for (const e of q) this.sendState(e, back.includes(e) ? extra : null);
     }
     this.noteCounts();
     this.tryPool(group.pool);
@@ -719,8 +686,8 @@ export class Matchmaker {
    */
   resolveVote(group) {
     if (!this.live(group)) return;
-    const yes = group.members.filter((e) => this.ids(e).every((id) => group.accepted.has(id)));
-    const humans = yes.reduce((n, e) => n + this.size(e), 0);
+    const yes = group.members.filter((e) => group.accepted.has(e.playerId));
+    const humans = yes.length;
     if (humans < LARGE_MIN_PLAYERS) {
       this.voteCooldown.set(group.qk, this.lobby.now() + this.opts.queueVoteCooldownMs);
       this.lobby.log.info(`[queue] group #${group.id}: vote failed (${humans}/${group.ids.length} yes)`);
@@ -731,7 +698,7 @@ export class Matchmaker {
     this.lobby.log.info(`[queue] group #${group.id}: vote passed (${humans}/${group.ids.length} yes), starting`);
     const late = !!this.lobby.restartNotice?.startRefusal(); // launch dissolves the yes entries then ('restarting')
     group.members = yes;
-    group.ids = yes.flatMap((e) => this.ids(e));
+    group.ids = yes.map((e) => e.playerId);
     this.launch(group);
     if (rest.length) this.dissolve({ ...group, members: rest }, rest, late ? null : { vote: 'started', started: humans });
   }
@@ -747,7 +714,7 @@ export class Matchmaker {
       return OK;
     }
     // who moves where is read before any room changes; the entries go first, so the moves below cancel nothing
-    const movers = group.members.flatMap((e) => this.ids(e));
+    const movers = group.members.map((e) => e.playerId);
     for (const e of group.members) this.unlist(e);
     const room = new this.Room(code, 'coop', group.difficulty, lobby.now(), group.cap);
     room.ruleset = resolveRuleset(group.ruleset);
@@ -801,12 +768,6 @@ export class Matchmaker {
   /** The entry the session waits in. @param {Session} session @returns {Entry | null} */
   entryOf(session) { return this.entries.get(session.playerId) || null; }
 
-  /** The entry's humans (one: the queue holds single players). @param {Entry} entry @returns {string[]} */
-  ids(entry) { return [entry.playerId]; }
-
-  /** @param {Entry} _entry */
-  size(_entry) { return 1; }
-
   /** @param {Group} group */
   live(group) { return group.members.some((e) => this.entries.get(e.key) === e && e.group === group); }
 
@@ -817,10 +778,8 @@ export class Matchmaker {
 
   /** @param {Entry} entry */
   online(entry) {
-    return this.ids(entry).every((id) => {
-      const session = this.lobby.registry.byId(id);
-      return !!session && session.connected;
-    });
+    const session = this.lobby.registry.byId(entry.playerId);
+    return !!session && session.connected;
   }
 
   /** A waiting entry group formation and the offers may take: online, no public room offer pending. @param {Entry} entry */
@@ -863,16 +822,15 @@ export class Matchmaker {
     sendSession(this.lobby.registry.byId(entry.playerId), { t: 'room.queueState', queued: false, difficulty: entry.difficulty, ...tagOf(entry), reason });
   }
 
-  /** @param {Entry} entry @param {string} [only] one of its humans @param {object | null} [extra] more fields (dissolve) */
-  sendState(entry, only, extra = null) {
+  /** @param {Entry} entry @param {object | null} [extra] more fields (dissolve) */
+  sendState(entry, extra = null) {
     const now = this.lobby.now();
     const waited = Math.max(0, now - entry.joinedAt);
     let count = 0;
     // a quick player's count is every human waiting in the pool (header)
-    for (const k of entry.quick ? this.pools.get(entry.pool) ?? [] : [entry.qk]) for (const e of this.queueOf(k)) count += this.size(e);
+    for (const k of entry.quick ? this.pools.get(entry.pool) ?? [] : [entry.qk]) count += this.queueOf(k).length;
     // anySeason: the target the player queued for, so the waiting and the confirmation can name it (ui/matchQueue.js)
-    const msg = { t: 'room.queueState', queued: true, difficulty: entry.difficulty, ...tagOf(entry), ...(entry.anySeason ? { anySeason: true } : {}), count, waitedMs: waited, ...extra };
-    for (const id of only ? [only] : this.ids(entry)) sendSession(this.lobby.registry.byId(id), msg);
+    sendSession(this.lobby.registry.byId(entry.playerId), { t: 'room.queueState', queued: true, difficulty: entry.difficulty, ...tagOf(entry), ...(entry.anySeason ? { anySeason: true } : {}), count, waitedMs: waited, ...extra });
   }
 
   /**
@@ -900,7 +858,7 @@ export class Matchmaker {
     for (const q of this.queues.values()) {
       for (const e of q) {
         if (e.group || e.quick || e.cap !== cap || e.season !== season || !out[/** @type {string} */ (e.ruleset)] || !(e.difficulty in out[/** @type {string} */ (e.ruleset)])) continue;
-        out[/** @type {string} */ (e.ruleset)][e.difficulty] += this.size(e);
+        out[/** @type {string} */ (e.ruleset)][e.difficulty]++;
       }
     }
     return out;

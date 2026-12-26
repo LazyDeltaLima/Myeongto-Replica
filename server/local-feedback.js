@@ -37,6 +37,9 @@ import { ERR, APP_VERSION } from '../shared/constants.js';
 import { FEEDBACK_KINDS, FEEDBACK_TEXT_MAX, localVersion } from '../shared/local.js';
 import { matchStats } from './local-stats.js';
 import { buildTag } from './http/buildTag.js';
+import { asError } from './log.js';
+import { OK, fail } from './reply.js';
+import { LONE_SURROGATE_RE, STRIP_KEEP_LINES_RE } from './text.js';
 
 export const RECENT_MS = 60 * 60_000;
 export const PER_MATCH = 3;
@@ -54,14 +57,6 @@ export const BATTLES_MAX = 40;
 /** `owner/name` of a GitHub repository. */
 export const REPO_RE = /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/;
 
-const OK = Object.freeze({ ok: true });
-/** @param {string} code @param {string} [detail] */
-const fail = (code, detail) => (detail ? { error: code, detail } : { error: code });
-
-// control characters except tab and newline, the zero-width and direction marks, lone surrogates (cf. local-patch.js)
-const STRIP_RE = new RegExp('[\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f\\u00ad\\u200b-\\u200f\\u2028-\\u202e\\u2060-\\u206f\\ufeff]', 'g');
-const LONE_SURROGATE_RE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
-
 /**
  * The player's text as stored: CRLF → LF, control characters out, at most two blank lines in a row, trimmed, cut to
  * `max` code points; null when nothing is left.
@@ -69,7 +64,7 @@ const LONE_SURROGATE_RE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff
  */
 export function cleanFeedbackText(raw, max = FEEDBACK_TEXT_MAX) {
   if (typeof raw !== 'string') return null;
-  let s = raw.replace(/\r\n?/g, '\n').replace(STRIP_RE, '').replace(LONE_SURROGATE_RE, '');
+  let s = raw.replace(/\r\n?/g, '\n').replace(STRIP_KEEP_LINES_RE, '').replace(LONE_SURROGATE_RE, '');
   s = s.replace(/[ \t]+\n/g, '\n').replace(/\n{4,}/g, '\n\n\n').trim();
   const cps = [...s];
   if (cps.length > max) s = cps.slice(0, max).join('').trimEnd();
@@ -89,8 +84,8 @@ export function unpackBattles(b64) {
     const list = JSON.parse(raw.toString('utf8'));
     if (!Array.isArray(list)) return { error: 'not an array' };
     return { list: list.slice(-BATTLES_MAX) };
-  } catch (/** @type {any} */ e) {
-    return { error: String(e?.code || e?.message || e).slice(0, 80) };
+  } catch (e) {
+    return { error: String(asError(e).code || asError(e).message || e).slice(0, 80) };
   }
 }
 
@@ -108,7 +103,7 @@ export class FeedbackInbox {
     this.limits = { recentMs: RECENT_MS, perMatch: PER_MATCH, perAddr: PER_ADDR, global: GLOBAL, ...limits };
     /** playerId → { at, key, stats, console } of the match it just finished */
     this.recent = new Map();
-    /** @type {Map<string, number>} match key → reports taken */
+    /** @type {Map<string, { n: number, at: number }>} match key → reports taken, the last one's time */
     this.perMatch = new Map();
     /** @type {Map<string, number[]>} address → send times in the last day */
     this.perAddr = new Map();
@@ -123,8 +118,8 @@ export class FeedbackInbox {
         this.prune();
         this.pruneTimer = setInterval(() => this.prune(), PRUNE_EVERY_MS);
         this.pruneTimer.unref?.();
-      } catch (/** @type {any} */ e) {
-        this.log.error(`[feedback] inbox ${this.dir} unusable, feedback off: ${e?.message || e}`);
+      } catch (e) {
+        this.log.error(`[feedback] inbox ${this.dir} unusable, feedback off: ${asError(e).message || e}`);
         this.dir = null;
       }
     }
@@ -147,7 +142,7 @@ export class FeedbackInbox {
   /** The address hash key: SP_FEEDBACK_DIR/.key (32 random bytes, made on first use, mode 0600). */
   loadKey() {
     const file = path.join(/** @type {string} */ (this.dir), '.key');
-    try { return fs.readFileSync(file); } catch (/** @type {any} */ e) { if (e?.code !== 'ENOENT') throw e; }
+    try { return fs.readFileSync(file); } catch (e) { if (asError(e).code !== 'ENOENT') throw e; }
     const key = crypto.randomBytes(32);
     fs.writeFileSync(file, key, { mode: 0o600, flag: 'wx' });
     return key;
@@ -159,10 +154,13 @@ export class FeedbackInbox {
     return crypto.createHmac('sha256', this.key).update(String(addr)).digest('hex').slice(0, 16);
   }
 
-  /** Delete inbox files older than KEEP_DAYS. */
+  /** Delete inbox files older than KEEP_DAYS, and forget the matches and addresses without a report in the last day. */
   prune() {
     if (!this.dir) return;
-    const cutoff = this.now() - KEEP_DAYS * DAY_MS;
+    const now = this.now();
+    for (const [key, m] of this.perMatch) if (now - m.at >= DAY_MS) this.perMatch.delete(key);
+    for (const [addr, times] of this.perAddr) if (times.every((t) => now - t >= DAY_MS)) this.perAddr.delete(addr);
+    const cutoff = now - KEEP_DAYS * DAY_MS;
     let names;
     try { names = fs.readdirSync(this.inbox); } catch { return; }
     for (const name of names) {
@@ -206,8 +204,9 @@ export class FeedbackInbox {
   /**
    * fb.send from `session` (validated by shared/local.js): stored, or refused. `live` = the sender's console match still
    * running ({ key, console }, server/local-patch.js liveConsoleFeedback), else null: a finished match is needed.
-   * @param {{ playerId: string, addr?: string|null }} session @param {any} msg
-   * @param {{ key: string, console: any[] } | null} [live]
+   * @param {{ playerId: string, addr?: string|null }} session
+   * @param {{ id?: unknown, kind?: unknown, text?: unknown, diag?: unknown, battles?: unknown, match?: unknown, public?: unknown }} msg
+   * @param {{ key: string, console: unknown[] } | null} [live]
    */
   submit(session, msg, live = null) {
     if (!this.dir) return fail(ERR.BAD_MSG, 'feedback off');
@@ -215,10 +214,11 @@ export class FeedbackInbox {
     const recent = this.recent.get(session.playerId);
     const r = live ? { at: now, key: live.key, stats: null, console: live.console } : recent;
     if (!r || now - r.at > this.limits.recentMs) return fail(ERR.WRONG_PHASE, 'no finished match');
-    if (!FEEDBACK_KINDS.includes(msg.kind)) return fail(ERR.BAD_MSG, 'kind');
+    if (!/** @type {readonly unknown[]} */ (FEEDBACK_KINDS).includes(msg.kind)) return fail(ERR.BAD_MSG, 'kind');
     const text = cleanFeedbackText(msg.text);
     if (!text) return fail(ERR.BAD_MSG, 'empty text');
-    if ((this.perMatch.get(r.key) || 0) >= this.limits.perMatch) return fail(ERR.RATE, 'per match');
+    const taken = this.perMatch.get(r.key)?.n ?? 0;
+    if (taken >= this.limits.perMatch) return fail(ERR.RATE, 'per match');
     const addr = session.addr || '?';
     const times = (this.perAddr.get(addr) || []).filter((t) => now - t < DAY_MS);
     if (times.length >= this.limits.perAddr) return fail(ERR.RATE, 'per address');
@@ -244,12 +244,12 @@ export class FeedbackInbox {
     };
     try {
       fs.writeFileSync(file, JSON.stringify(rec), { flag: 'wx', mode: 0o640 });
-    } catch (/** @type {any} */ e) {
-      if (e?.code === 'EEXIST') return fail(ERR.ALREADY, 'id taken');
-      this.log.error(`[feedback] ${id} not written: ${e?.message || e}`);
+    } catch (e) {
+      if (asError(e).code === 'EEXIST') return fail(ERR.ALREADY, 'id taken');
+      this.log.error(`[feedback] ${id} not written: ${asError(e).message || e}`);
       return fail(ERR.INTERNAL);
     }
-    this.perMatch.set(r.key, (this.perMatch.get(r.key) || 0) + 1);
+    this.perMatch.set(r.key, { n: taken + 1, at: now });
     times.push(now);
     this.perAddr.set(addr, times);
     this.sent.push(now);

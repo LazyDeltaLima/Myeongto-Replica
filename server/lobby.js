@@ -273,6 +273,8 @@ import { borrowSeasons, fitCustomToSeason } from '../shared/seasonBorrow.js';
 import { DEFAULT_SEASON, offeredFeatures, offeredSeasons, seasonFeature, seasonOf } from '../shared/seasons.js';
 import { BOT_NAMES } from '../shared/botNames.js';
 import { doctorNo } from '../shared/doctorNo.js';
+import { noopLog } from './log.js';
+import { OK, fail } from './reply.js';
 
 /** Room code alphabet: uppercase letters without I and O (and no digits, so no 0/1). */
 export const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -303,12 +305,8 @@ export const LOBBY_DEFAULTS = Object.freeze({
 /** Display names for AI teammates (shared/botNames.js: the client shows them in its language). */
 export { BOT_NAMES };
 
-const OK = Object.freeze({ ok: true });
-/** @param {string} code @param {string} [detail] */
-const fail = (code, detail) => (detail ? { error: code, detail } : { error: code });
 /** What a draining generation refuses (server/local-generation.js): everything that would bring a player into a room. */
 const DRAIN_REFUSED = new Set(['room.create', 'room.join', 'room.spectate', 'room.queue', 'room.queueAccept', 'room.queueVote']);
-const noopLog = { info() {}, warn() {}, error() {}, debug() {} };
 
 /**
  * @typedef {{ seat: number, playerId: string, name: string, isBot: boolean, ready: boolean,
@@ -844,11 +842,32 @@ export class Lobby {
     this.graceTimers.clear();
     for (const t of this.resyncTimers.values()) clearTimeout(t);
     this.resyncTimers.clear();
+    this.moderation?.stop();
+    this.feedback?.stop();
   }
 
   // ---------------------------------------------------------------------------------------------------
   // room.* handlers
   // ---------------------------------------------------------------------------------------------------
+
+  /**
+   * The room of a host-only message, or its refusal. `waiting`: the message is refused while a match runs. Dropping a
+   * result screen's replay (dropReplay) is the handler's own: some do it before their other checks, some after.
+   * @param {Session} session @param {{ waiting?: boolean }} [opts]
+   * @returns {{ room: Room, refused?: undefined } | { room: null, refused: import('./reply.js').Fail }}
+   */
+  hostRoom(session, { waiting = false } = {}) {
+    const room = this.roomOf(session);
+    if (!room) return { room: null, refused: fail(ERR.NOT_IN_ROOM) };
+    if (room.hostId !== session.playerId) return { room: null, refused: fail(ERR.NOT_HOST) };
+    if (waiting && room.match) return { room: null, refused: fail(ERR.ROOM_STARTED) };
+    return { room };
+  }
+
+  /** A setting changed: every human but the host is asked to be ready again. @param {Room} room */
+  unreadyGuests(room) {
+    for (const s of room.seats) if (s && !s.isBot && s.playerId !== room.hostId) s.ready = false;
+  }
 
   /**
    * @param {Session} session
@@ -1012,10 +1031,8 @@ export class Lobby {
    * @param {Session} session @param {{ seat: number, playerId: string }} msg
    */
   moveToSpectator(session, { seat, playerId }) {
-    const room = this.roomOf(session);
-    if (!room) return fail(ERR.NOT_IN_ROOM);
-    if (room.hostId !== session.playerId) return fail(ERR.NOT_HOST);
-    if (room.match) return fail(ERR.ROOM_STARTED);
+    const { room, refused } = this.hostRoom(session, { waiting: true });
+    if (!room) return refused;
     this.dropReplay(room, session.playerId);
     const target = room.seats[seat];
     if (!target || target.left) return fail(ERR.BAD_TARGET, 'seat holds no player');
@@ -1049,9 +1066,8 @@ export class Lobby {
    * @param {Session} session @param {{ playerId: string }} msg
    */
   removeSpectator(session, { playerId }) {
-    const room = this.roomOf(session);
-    if (!room) return fail(ERR.NOT_IN_ROOM);
-    if (room.hostId !== session.playerId) return fail(ERR.NOT_HOST);
+    const { room, refused } = this.hostRoom(session);
+    if (!room) return refused;
     if (!room.spectatorOf(playerId)) return fail(ERR.BAD_TARGET, 'not a spectator of this room');
     const target = this.registry.byId(playerId);
     const wasHere = !!target && target.roomCode === room.code;
@@ -1067,10 +1083,8 @@ export class Lobby {
 
   /** room.setSpectatorSeats (host, before the match): how many spectator seats the room has (header). @param {Session} session @param {{ seats: number }} msg */
   setSpectatorSeats(session, { seats }) {
-    const room = this.roomOf(session);
-    if (!room) return fail(ERR.NOT_IN_ROOM);
-    if (room.hostId !== session.playerId) return fail(ERR.NOT_HOST);
-    if (room.match) return fail(ERR.ROOM_STARTED);
+    const { room, refused } = this.hostRoom(session, { waiting: true });
+    if (!room) return refused;
     if (room.mode === 'solo') return fail(ERR.BAD_TARGET, 'solo rooms have no spectator seats');
     if (seats < room.spectators.length) return fail(ERR.ROOM_FULL, `${room.spectators.length} spectators seated`);
     this.dropReplay(room, session.playerId);
@@ -1138,10 +1152,8 @@ export class Lobby {
    * @param {Session} session @param {{ seat: number, playerId: string }} msg
    */
   nudge(session, { seat, playerId }) {
-    const room = this.roomOf(session);
-    if (!room) return fail(ERR.NOT_IN_ROOM);
-    if (room.hostId !== session.playerId) return fail(ERR.NOT_HOST);
-    if (room.match) return fail(ERR.ROOM_STARTED);
+    const { room, refused } = this.hostRoom(session, { waiting: true });
+    if (!room) return refused;
     this.dropReplay(room, session.playerId);
     const target = room.seats[seat];
     if (!target || target.left) return fail(ERR.BAD_TARGET, 'seat holds no player');
@@ -1222,10 +1234,8 @@ export class Lobby {
 
   /** @param {Session} session @param {{ difficulty: string, grade?: number, ascension?: number, ascensionOpen?: number }} msg */
   setDifficulty(session, { difficulty, grade, ascension, ascensionOpen }) {
-    const room = this.roomOf(session);
-    if (!room) return fail(ERR.NOT_IN_ROOM);
-    if (room.hostId !== session.playerId) return fail(ERR.NOT_HOST);
-    if (room.match) return fail(ERR.ROOM_STARTED);
+    const { room, refused } = this.hostRoom(session, { waiting: true });
+    if (!room) return refused;
     if (grade !== undefined && room.grade === null) return fail(ERR.BAD_MSG, 'only a graded solo room has a grade');
     if ((ascension !== undefined || ascensionOpen !== undefined) && room.ascension === null) return fail(ERR.BAD_MSG, 'only an ascension room has a step');
     // the host's unlocked steps (header 「临界」): what the guests' 选择模拟协议 shows, no setting — nobody's ready changes
@@ -1243,7 +1253,7 @@ export class Lobby {
       room.grade = nextGrade;
       room.ascension = nextAsc;
       this.cancelAutoStart(room); // a setting changed: the count starts again (header 「공개방」)
-      for (const s of room.seats) if (s && !s.isBot && s.playerId !== room.hostId) s.ready = false;
+      this.unreadyGuests(room);
       this.broadcastState(room);
     } else if (openMoved) this.broadcastState(room);
     return OK;
@@ -1268,10 +1278,8 @@ export class Lobby {
 
   /** 규칙 모드 (header): host-only, before the match. @param {Session} session @param {{ preset?: string, custom?: unknown }} msg */
   setRuleset(session, { preset, custom }) {
-    const room = this.roomOf(session);
-    if (!room) return fail(ERR.NOT_IN_ROOM);
-    if (room.hostId !== session.playerId) return fail(ERR.NOT_HOST);
-    if (room.match) return fail(ERR.ROOM_STARTED);
+    const { room, refused } = this.hostRoom(session, { waiting: true });
+    if (!room) return refused;
     const next = this.seasonRuleset(resolveRuleset({ preset, custom }), room.season);
     const changed = !sameRuleset(room.ruleset, next);
     this.dropReplay(room, session.playerId);
@@ -1279,7 +1287,7 @@ export class Lobby {
       room.ruleset = next;
       this.fitAscension(room);
       this.cancelAutoStart(room);
-      for (const s of room.seats) if (s && !s.isBot && s.playerId !== room.hostId) s.ready = false;
+      this.unreadyGuests(room);
       this.broadcastState(room);
     }
     return OK;
@@ -1290,16 +1298,14 @@ export class Lobby {
    * @param {Session} session @param {{ on: boolean }} msg
    */
   setAiPicksLast(session, { on }) {
-    const room = this.roomOf(session);
-    if (!room) return fail(ERR.NOT_IN_ROOM);
-    if (room.hostId !== session.playerId) return fail(ERR.NOT_HOST);
-    if (room.match) return fail(ERR.ROOM_STARTED);
+    const { room, refused } = this.hostRoom(session, { waiting: true });
+    if (!room) return refused;
     if (room.mode === 'solo') return fail(ERR.BAD_TARGET, 'solo rooms have no AI teammates');
     this.dropReplay(room, session.playerId);
     if (room.aiPicksLast !== on) {
       room.aiPicksLast = on;
       this.cancelAutoStart(room);
-      for (const s of room.seats) if (s && !s.isBot && s.playerId !== room.hostId) s.ready = false;
+      this.unreadyGuests(room);
       this.broadcastState(room);
     }
     return OK;
@@ -1307,10 +1313,8 @@ export class Lobby {
 
   /** The room's size (header: room.setSize): host-only, before the match, co-op rooms only. @param {Session} session @param {{ size: number }} msg */
   setSize(session, { size }) {
-    const room = this.roomOf(session);
-    if (!room) return fail(ERR.NOT_IN_ROOM);
-    if (room.hostId !== session.playerId) return fail(ERR.NOT_HOST);
-    if (room.match) return fail(ERR.ROOM_STARTED);
+    const { room, refused } = this.hostRoom(session, { waiting: true });
+    if (!room) return refused;
     if (room.mode === 'solo') return fail(ERR.BAD_TARGET, 'a solo room has one seat');
     this.dropReplay(room, session.playerId);
     if (room.size === size) return OK;
@@ -1324,7 +1328,7 @@ export class Lobby {
     room.size = size;
     room.seats = new Array(size).fill(null);
     keep.forEach((s, i) => { s.seat = fits ? s.seat : i; room.seats[s.seat] = s; });
-    for (const s of keep) if (!s.isBot && s.playerId !== room.hostId) s.ready = false;
+    this.unreadyGuests(room);
     this.log.info(`[lobby] ${room.code} size → ${size}${keep.length < taken.length ? ` (${taken.length - keep.length} AI seat(s) freed)` : ''}`);
     this.fillReservedSeats(room);
     this.broadcastState(room);
@@ -1333,10 +1337,8 @@ export class Lobby {
 
   /** @param {Session} session */
   addBot(session) {
-    const room = this.roomOf(session);
-    if (!room) return fail(ERR.NOT_IN_ROOM);
-    if (room.hostId !== session.playerId) return fail(ERR.NOT_HOST);
-    if (room.match) return fail(ERR.ROOM_STARTED);
+    const { room, refused } = this.hostRoom(session, { waiting: true });
+    if (!room) return refused;
     this.dropReplay(room, session.playerId);
     if (room.mode === 'solo') return fail(ERR.ROOM_FULL, 'solo rooms cannot have AI teammates');
     if (room.ascension !== null) return fail(ERR.ROOM_FULL, 'an ascension room has no AI teammates'); // 临界 (header)
@@ -1353,10 +1355,8 @@ export class Lobby {
 
   /** @param {Session} session @param {{ seat: number }} msg */
   removeBot(session, { seat }) {
-    const room = this.roomOf(session);
-    if (!room) return fail(ERR.NOT_IN_ROOM);
-    if (room.hostId !== session.playerId) return fail(ERR.NOT_HOST);
-    if (room.match) return fail(ERR.ROOM_STARTED);
+    const { room, refused } = this.hostRoom(session, { waiting: true });
+    if (!room) return refused;
     this.dropReplay(room, session.playerId);
     const target = room.seats[seat];
     if (!target || !target.isBot) return fail(ERR.BAD_TARGET, 'seat does not hold an AI');
@@ -1368,10 +1368,8 @@ export class Lobby {
 
   /** Host removes another human before the match (header: room.kick). @param {Session} session @param {{ seat: number, playerId: string }} msg */
   kick(session, { seat, playerId }) {
-    const room = this.roomOf(session);
-    if (!room) return fail(ERR.NOT_IN_ROOM);
-    if (room.hostId !== session.playerId) return fail(ERR.NOT_HOST);
-    if (room.match) return fail(ERR.ROOM_STARTED);
+    const { room, refused } = this.hostRoom(session, { waiting: true });
+    if (!room) return refused;
     this.dropReplay(room, session.playerId);
     const target = room.seats[seat];
     if (!target || target.left) return fail(ERR.BAD_TARGET, 'seat holds no player');
@@ -1393,10 +1391,8 @@ export class Lobby {
 
   /** @param {Session} session */
   start(session) {
-    const room = this.roomOf(session);
-    if (!room) return fail(ERR.NOT_IN_ROOM);
-    if (room.hostId !== session.playerId) return fail(ERR.NOT_HOST);
-    if (room.match) return fail(ERR.ROOM_STARTED);
+    const { room, refused } = this.hostRoom(session, { waiting: true });
+    if (!room) return refused;
     const humans = room.activeHumans();
     for (const s of humans) {
       if (s.playerId !== room.hostId && (!s.connected || !s.ready)) return fail(ERR.NOT_READY);
@@ -1426,9 +1422,8 @@ export class Lobby {
    * @param {Session} session @param {{ on: boolean }} msg
    */
   setPublic(session, { on }) {
-    const room = this.roomOf(session);
-    if (!room) return fail(ERR.NOT_IN_ROOM);
-    if (room.hostId !== session.playerId) return fail(ERR.NOT_HOST);
+    const { room, refused } = this.hostRoom(session);
+    if (!room) return refused;
     if (room.mode !== 'coop') return fail(ERR.BAD_TARGET, 'a solo room is never public');
     if (room.public === on) return OK;
     room.public = on;
@@ -1442,9 +1437,8 @@ export class Lobby {
 
   /** room.setAutoStart (host, public co-op rooms): start by itself when full and ready (header). @param {Session} session @param {{ on: boolean }} msg */
   setAutoStart(session, { on }) {
-    const room = this.roomOf(session);
-    if (!room) return fail(ERR.NOT_IN_ROOM);
-    if (room.hostId !== session.playerId) return fail(ERR.NOT_HOST);
+    const { room, refused } = this.hostRoom(session);
+    if (!room) return refused;
     if (on && (room.mode !== 'coop' || !room.public)) return fail(ERR.BAD_TARGET, 'a public room only');
     if (room.autoStart === on) return OK;
     room.autoStart = on;

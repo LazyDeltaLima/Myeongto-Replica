@@ -26,7 +26,8 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { MEDIA_PREFIX } from '../../shared/media.js';
-import { ROOT, noopLog } from './config.js';
+import { ROOT } from './config.js';
+import { asError, noopLog } from '../log.js';
 import { sendError, sendJson } from './common.js';
 import { debugPageHidden } from '../local-patch.js'; // local patch: SP_DEBUG_PAGE
 import { MIME, GzipCache, IMMUTABLE_CACHE, isNotModified, serveFile } from './files.js';
@@ -73,7 +74,7 @@ const EMPTY_LOCAL_ART = Buffer.from(JSON.stringify({ version: 1, source: 'none',
  * @returns {(req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse, rawPath: string, query: string) => Promise<void>}
  */
 export function createStaticHandler({ publicDir, dataDir, sharedDir, simDir = path.join(ROOT, 'server', 'sim'), packsDir = path.join(ROOT, 'packs'), packs = null, log = noopLog }) {
-  const registry = packs || createPackRegistry({ publicDir, dataDir, packsDir }, { log: /** @type {any} */ (log) });
+  const registry = packs || createPackRegistry({ publicDir, dataDir, packsDir }, { log });
   const mounts = [
     { prefix: '/data/', name: 'data', dir: path.resolve(dataDir) },
     { prefix: '/shared/', name: 'shared', dir: path.resolve(sharedDir) },
@@ -173,15 +174,16 @@ export function createStaticHandler({ publicDir, dataDir, sharedDir, simDir = pa
         const real = await fsp.realpath(absPath);
         if (mount.deny.has(path.basename(real).toLowerCase())) throw Object.assign(new Error('private'), { code: 'ENOENT' });
       }
-    } catch (/** @type {any} */ e) {
-      if (e && e.code === 'ENOENT' && mount.name === 'data' && segments.length === 1 && segments[0] === LOCAL_ART_MANIFEST) {
+    } catch (e) {
+      const { code } = asError(e);
+      if (code === 'ENOENT' && mount.name === 'data' && segments.length === 1 && segments[0] === LOCAL_ART_MANIFEST) {
         // Optional local-client art (DESIGN §13): an install without it gets an empty manifest instead of a 404,
         // so browsers don't log an error on every page load. Clients treat empty groups as "no local art".
         res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-cache', 'Content-Length': EMPTY_LOCAL_ART.length });
         res.end(req.method === 'HEAD' ? undefined : EMPTY_LOCAL_ART);
-      } else if (e && (e.code === 'ENOENT' || e.code === 'ENOTDIR' || e.code === 'EISDIR' || e.code === 'ENAMETOOLONG')) {
+      } else if (code === 'ENOENT' || code === 'ENOTDIR' || code === 'EISDIR' || code === 'ENAMETOOLONG') {
         sendError(req, res, 404, '页面不存在 · Not found', decoded.length <= 200 ? decoded : '');
-      } else if (e && (e.code === 'EACCES' || e.code === 'EPERM')) {
+      } else if (code === 'EACCES' || code === 'EPERM') {
         sendError(req, res, 403, '禁止访问 · Forbidden');
       } else {
         log.error('[http] stat failed', e);

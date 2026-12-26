@@ -11,6 +11,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { startServer } from '../server/index.js';
 import { Match as RealMatch } from '../server/match/Match.js';
 import { FeedbackInbox, cleanFeedbackText, KEEP_DAYS, DAY_MS } from '../server/local-feedback.js';
+import { Moderation } from '../server/local-moderation.js';
 import { validateC2S } from '../shared/protocol.js';
 import { FEEDBACK_BATTLES_MAX } from '../shared/local.js';
 import { rememberBattle, clearBattles, matchBattles, battleCount, recordError, clearErrorLog, setBattleSource } from '../public/js/diag.js';
@@ -144,6 +145,29 @@ test('limits: per match, per address, per day; broken battles are dropped with t
   }
 });
 
+test('prune forgets the matches and addresses without a report in the last day', () => {
+  const dir = tmpDir();
+  let now = Date.UTC(2026, 9, 9, 12);
+  const inbox = new FeedbackInbox({ dir, log: quiet, now: () => now });
+  try {
+    const send = (id, addr) => inbox.submit({ playerId: 'p_1', addr }, msgOf({ id }));
+    inbox.noteMatchEnd(roomOf());
+    assert.deepEqual(send('aaaa0000', '1.1.1.1'), { ok: true });
+    now += DAY_MS / 2;
+    inbox.noteMatchEnd(roomOf({ matchCount: 3 }));
+    assert.deepEqual(send('bbbb0000', '2.2.2.2'), { ok: true });
+    inbox.prune();
+    assert.equal(inbox.perMatch.size, 2);
+    now += DAY_MS / 2;
+    inbox.prune();
+    assert.deepEqual([...inbox.perMatch.keys()], ['QWER#3']);
+    assert.deepEqual([...inbox.perAddr.keys()], ['2.2.2.2']);
+  } finally {
+    inbox.stop();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test(`files older than ${KEEP_DAYS} days are pruned`, () => {
   const dir = tmpDir();
   fs.mkdirSync(path.join(dir, 'inbox'));
@@ -232,10 +256,15 @@ test('real server: welcome says feedback, a player sends it from the settlement 
     assert.equal(rec.public, true);
     assert.equal(rec.stats.room, room.code);
     assert.equal(rec.battles.length, 1);
+    // the ban list's poll, as a server with SP_MODERATION_DIR has it: made with the network, before any hello
+    srv.lobby.moderation.stop();
+    srv.lobby.moderation = new Moderation({ dir, log: quiet });
+    assert.ok(srv.lobby.moderation.pollTimer && srv.lobby.feedback.pruneTimer);
   } finally {
     await a?.terminate();
-    srv.lobby.feedback?.stop();
     await srv.close();
     fs.rmSync(dir, { recursive: true, force: true });
   }
+  assert.equal(srv.lobby.feedback.pruneTimer, null, 'closing the server stops the inbox timer');
+  assert.equal(srv.lobby.moderation.pollTimer, null, 'and the ban list timer');
 });

@@ -65,8 +65,10 @@ import { isIP } from 'node:net';
 import { deflateRawSync } from 'node:zlib';
 import { C2S, validateC2S } from '../shared/protocol.js';
 import { ERR, ERR_TEXT, NAME_MAX_LEN, PROTOCOL_VERSION } from '../shared/constants.js';
+import { noopLog } from './log.js';
+import { cleanLine } from './text.js';
 
-/** Tunables (all overridable through the Network / SessionRegistry constructors). */
+/** Tunables: startServer() options (server/http/websocket.js), or the Network / SessionRegistry constructors'. */
 export const NET_DEFAULTS = Object.freeze({
   ratePerSec: 40,               // token bucket refill rate
   rateBurst: 40,                // token bucket capacity
@@ -75,8 +77,6 @@ export const NET_DEFAULTS = Object.freeze({
   blockCheckMs: 2000,           // how often a changed ban list is applied to the open sessions (checkBlocks)
   helloTimeoutMs: 30_000,       // sockets that never say hello are closed (4002)
   reconnectWindowMs: 10 * 60_000, // disconnected sessions stay resumable this long
-  snapDropBytes: 1 << 20,       // skip b.snap while bufferedAmount exceeds this
-  hardBufferBytes: 16 << 20,    // terminate a socket whose send queue exceeds this
   maxConnections: 2000,         // concurrent sockets (enforced by index.js at upgrade time)
   maxConnectionsPerAddr: 64,    // concurrent sockets per client network key (0 = unlimited); see clientAddress
   maxSessions: 20_000,          // registry cap; oldest idle sessions are evicted first
@@ -84,6 +84,10 @@ export const NET_DEFAULTS = Object.freeze({
   heavyBurst: 6,
   trustProxy: 'auto',           // forwarding headers: 'auto' = from loopback/private peers only, true = always, false = never
 });
+
+/** Send queue limits of one socket (sendRaw): past the first a droppable frame is skipped, past the second the socket is terminated. */
+const SNAP_DROP_BYTES = 1 << 20;
+const HARD_BUFFER_BYTES = 16 << 20;
 
 /** A held socket that has not answered the probe of a refused hello this long after it is replaced by the next hello. */
 export const PROBE_MIN_MS = 1500;
@@ -106,7 +110,6 @@ export const CLOSE = Object.freeze({ REPLACED: 4001, HELLO_TIMEOUT: 4002, BANNED
 
 const WS_OPEN = 1;
 const MAX_RID = 2 ** 31;
-const noopLog = { info() {}, warn() {}, error() {}, debug() {} };
 
 // ---------------------------------------------------------------------------------------------------
 // Session & registry
@@ -350,8 +353,8 @@ export function sendRaw(ws, data, { droppable = false } = {}) {
   if (!ws || ws.readyState !== WS_OPEN || (typeof data !== 'string' && !Buffer.isBuffer(data))) return false;
   try {
     const queued = ws.bufferedAmount;
-    if (queued > NET_DEFAULTS.hardBufferBytes) { ws.terminate(); return false; }
-    if (droppable && queued > NET_DEFAULTS.snapDropBytes) return false;
+    if (queued > HARD_BUFFER_BYTES) { ws.terminate(); return false; }
+    if (droppable && queued > SNAP_DROP_BYTES) return false;
     ws.send(data, onSendDone);
     return true;
   } catch {
@@ -417,24 +420,8 @@ export function errorMsg(code, rid, detail, room) {
 // Names
 // ---------------------------------------------------------------------------------------------------
 
-// Control chars, zero-width & bidi controls, BOM.
-const STRIP_RANGES = [[0x00, 0x1f], [0x7f, 0x9f], [0xad, 0xad], [0x200b, 0x200f], [0x2028, 0x202e], [0x2060, 0x206f], [0xfeff, 0xfeff]];
-const hexEscape = (/** @type {number} */ n) => '\\u' + n.toString(16).padStart(4, '0');
-const STRIP_RE = new RegExp('[' + STRIP_RANGES.map(([a, b]) => (a === b ? hexEscape(a) : `${hexEscape(a)}-${hexEscape(b)}`)).join('') + ']', 'g');
-const LONE_SURROGATE_RE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
-
-/**
- * Normalize a nickname: strip control/invisible characters and lone surrogates, collapse whitespace,
- * trim, cap at NAME_MAX_LEN code points. Returns null when nothing printable remains.
- * @param {unknown} raw
- * @returns {string | null}
- */
-export function sanitizeName(raw) {
-  if (typeof raw !== 'string') return null;
-  let s = raw.normalize('NFC').replace(LONE_SURROGATE_RE, '').replace(/\s+/g, ' ').replace(STRIP_RE, '').replace(/ {2,}/g, ' ').trim();
-  s = [...s].slice(0, NAME_MAX_LEN).join('').trim();
-  return s.length > 0 ? s : null;
-}
+/** A nickname: one clean line (server/text.js) of at most NAME_MAX_LEN code points; null when nothing printable remains. @param {unknown} raw */
+export const sanitizeName = (raw) => cleanLine(raw, NAME_MAX_LEN);
 
 // ---------------------------------------------------------------------------------------------------
 // Client addresses (per-network limits)

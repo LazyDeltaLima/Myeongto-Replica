@@ -30,6 +30,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { KEEP_DAYS, DAY_MS, REPO_RE } from './local-feedback.js';
+import { asError } from './log.js';
 
 const API = 'https://api.github.com';
 const API_VERSION = '2022-11-28';
@@ -46,6 +47,8 @@ const REQUEST_TIMEOUT_MS = 30_000;
 export const POLL_MS = 5 * 60_000;
 /** a marker this old with no issue carrying its id means the issue was never made */
 const MARKER_SETTLE_MS = 3 * 60_000;
+/** an inbox report still unreadable this long after it was written is broken, not being written */
+const UNREADABLE_MS = 5 * 60_000;
 /** errors of a connection that never opened: the issue cannot exist */
 const NOT_SENT = new Set(['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'ENETUNREACH', 'EHOSTUNREACH', 'UND_ERR_CONNECT_TIMEOUT']);
 const TITLE_MAX = 60;
@@ -54,6 +57,9 @@ const TITLE_MAX = 60;
  * A stored report (server/local-feedback.js FeedbackInbox.submit), the fields read here.
  * @typedef {{ id: string, kind: string, text?: string, at?: string, app?: string, local?: string | null,
  *   build?: string | null, diag?: string | null, battles?: unknown[] | null, public?: boolean }} FeedbackRecord
+ * A GitHub answer's JSON object, the fields read here (one of the list `/issues` answers with is the same).
+ * @typedef {{ id?: number, token?: string, expires_at?: string, message?: string, number?: number, html_url?: string,
+ *   body?: unknown }} ApiAnswer
  */
 const BODY_MAX = 60_000;
 
@@ -154,7 +160,10 @@ export class FeedbackRelay {
     this.now = now;
     this.log = log;
     this.token = null;      // { value, until }
-    this.labels = null;     // whether the `feedback` label can be used (checked once per run)
+    /** @type {boolean | null} whether the `feedback` label can be used (asked until the repository answers) */
+    this.labels = null;
+    /** @type {Set<string>} the broken inbox reports already warned about */
+    this.unreadable = new Set();
     this.retry = new Map(); // id → { at, wait } after a refused request
     this.timer = null;
     this.running = null;
@@ -178,8 +187,8 @@ export class FeedbackRelay {
 
   /**
    * One GitHub API call → { status, body } (`body`: the parsed answer, null when it was not JSON).
-   * @param {string} method @param {string} url @param {{ auth?: string, body?: any }} [opts]
-   * @returns {Promise<{ status: number, body: any }>}
+   * @param {string} method @param {string} url @param {{ auth?: string, body?: object }} [opts]
+   * @returns {Promise<{ status: number, body: ApiAnswer | null }>}
    */
   async api(method, url, { auth, body } = {}) {
     const res = await this.fetch(`${API}${url}`, {
@@ -191,8 +200,9 @@ export class FeedbackRelay {
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
+    /** @type {ApiAnswer | null} */
     let json = null;
-    try { json = await res.json(); } catch { /* empty or not JSON */ }
+    try { json = /** @type {ApiAnswer} */ (await res.json()); } catch { /* empty or not JSON */ }
     return { status: res.status, body: json };
   }
 
@@ -207,7 +217,7 @@ export class FeedbackRelay {
     }
     const r = await this.api('POST', `/app/installations/${this.installation}/access_tokens`, { auth: jwt });
     if (r.status !== 201 || !r.body?.token) throw new Error(`no installation token (HTTP ${r.status} ${r.body?.message || ''})`);
-    const until = Date.parse(r.body.expires_at) || this.now() + 55 * 60_000;
+    const until = Date.parse(r.body.expires_at ?? '') || this.now() + 55 * 60_000;
     this.token = { value: r.body.token, until: until - 5 * 60_000 };
     return this.token.value;
   }
@@ -223,12 +233,14 @@ export class FeedbackRelay {
       });
       this.labels = c.status === 201 || c.status === 422;
       if (!this.labels) this.log.warn(`[relay] label ${LABEL} not made (HTTP ${c.status}) — issues go without labels`);
+    } else if (r.status === 200) {
+      this.labels = true;
     } else {
-      this.labels = r.status === 200;
+      this.log.warn(`[relay] label ${LABEL} not checked (HTTP ${r.status}) — this scan's issues go without labels, asked again on the next`);
     }
   }
 
-  /** Record a created issue. @param {string} id @param {{ number: number, html_url: string }} issue */
+  /** Record a created issue. @param {string} id @param {ApiAnswer} issue */
   posted(id, issue) {
     fs.writeFileSync(path.join(this.state, `${id}.json`), JSON.stringify({ number: issue.number, url: issue.html_url, at: new Date(this.now()).toISOString() }));
     fs.rmSync(path.join(this.state, `${id}.posting`), { force: true });
@@ -268,12 +280,26 @@ export class FeedbackRelay {
       if (fs.existsSync(path.join(this.state, `${id}.posting`))) continue;
       const wait = this.retry.get(id);
       if (wait && this.now() < wait.at) continue;
+      const file = path.join(this.inbox, name);
       let rec;
-      try { rec = JSON.parse(fs.readFileSync(path.join(this.inbox, name), 'utf8')); } catch { continue; } // still being written
+      try { rec = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { this.noteUnreadable(id, file, e); continue; }
       if (rec?.public !== true) continue;
       out.push(rec);
     }
     return out;
+  }
+
+  /**
+   * An inbox report that did not read: still being written, or broken — then it is never posted, which is logged once.
+   * @param {string} id @param {string} file @param {unknown} e
+   */
+  noteUnreadable(id, file, e) {
+    if (this.unreadable.has(id)) return;
+    let at;
+    try { at = fs.statSync(file).mtimeMs; } catch { return; } // the operator's pull took it
+    if (this.now() - at < UNREADABLE_MS) return;
+    this.unreadable.add(id);
+    this.log.warn(`[relay] ${id}: unreadable report, not posted (${asError(e).message || e})`);
   }
 
   /**
@@ -284,8 +310,9 @@ export class FeedbackRelay {
     const marker = path.join(this.state, `${rec.id}.posting`);
     try {
       fs.writeFileSync(marker, String(this.now()), { flag: 'wx' });
-    } catch (/** @type {any} */ e) {
-      if (e?.code !== 'EEXIST') this.log.error(`[relay] ${rec.id}: ${this.state} not writable (${e?.code || e}) — nothing posted`);
+    } catch (e) {
+      const { code } = asError(e);
+      if (code !== 'EEXIST') this.log.error(`[relay] ${rec.id}: ${this.state} not writable (${code || e}) — nothing posted`);
       return 'unknown';
     }
     const labels = this.labels ? [LABEL, KIND_LABEL[rec.kind]].filter(Boolean) : [];
@@ -300,10 +327,11 @@ export class FeedbackRelay {
     let r;
     try {
       r = await this.api('POST', `/repos/${this.repo}/issues`, { auth: token, body: { title: issueTitle(rec), body: issueBody(rec), labels } });
-    } catch (/** @type {any} */ e) {
-      const code = e?.cause?.code || e?.code;
-      if (NOT_SENT.has(code)) return backoff(`not connected (${code})`);
-      this.log.error(`[relay] ${rec.id}: no answer (${code || e?.name || e}) — settled from the repository's issues on a later scan`);
+    } catch (e) {
+      const err = asError(e);
+      const code = err.cause?.code || err.code;
+      if (code && NOT_SENT.has(code)) return backoff(`not connected (${code})`);
+      this.log.error(`[relay] ${rec.id}: no answer (${code || err.name || e}) — settled from the repository's issues on a later scan`);
       return 'unknown';
     }
     if (r.status === 201 && r.body?.number) { this.posted(rec.id, r.body); return 'posted'; }
@@ -336,8 +364,8 @@ export class FeedbackRelay {
       token = await this.installationToken();
       await this.ensureLabels(token);
       if (markers) await this.settle(token);
-    } catch (/** @type {any} */ e) {
-      this.log.error(`[relay] ${e?.cause?.code || e?.message || e}`);
+    } catch (e) {
+      this.log.error(`[relay] ${asError(e).cause?.code || asError(e).message || e}`);
       return out;
     }
     for (const rec of this.pending()) out.push(await this.post(rec, token));
@@ -346,7 +374,7 @@ export class FeedbackRelay {
 
   start() {
     const loop = async () => {
-      try { this.running = this.tick(); await this.running; this.prune(); } catch (/** @type {any} */ e) { this.log.error(`[relay] ${e?.stack || e}`); }
+      try { this.running = this.tick(); await this.running; this.prune(); } catch (e) { this.log.error(`[relay] ${asError(e).stack || e}`); }
       this.timer = setTimeout(loop, this.pollMs);
     };
     this.log.info(`[relay] posting public feedback from ${this.inbox} to ${this.repo} every ${Math.round(this.pollMs / 1000)} s`);
@@ -364,8 +392,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   let relay;
   try {
     relay = FeedbackRelay.fromEnv();
-  } catch (/** @type {any} */ e) {
-    console.error(String(e?.message || e));
+  } catch (e) {
+    console.error(String(asError(e).message || e));
     process.exit(2);
   }
   relay.start();

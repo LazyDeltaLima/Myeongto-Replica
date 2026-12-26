@@ -1,7 +1,8 @@
 // server/http/websocket.js — the real-time side of the server:
 //
 //   * session wiring: SessionRegistry (reconnect tokens) → Lobby (rooms, server/lobby.js) → Network (the socket
-//     protocol, server/net.js), built from the startServer() options (config.js decides which go where);
+//     protocol, server/net.js), built from the startServer() options: each module takes the keys of its own defaults
+//     table (NET_DEFAULTS; LOBBY_DEFAULTS and QUEUE_DEFAULTS), an absent one keeps the default;
 //   * WebSocket (ws) at /ws, maxPayload 64 KB, no per-message deflate → Network.handleConnection. Refused at the
 //     upgrade: any other path 404; per-network socket limit for internet clients (maxConnectionsPerAddr, see net.js
 //     clientAddress; local/LAN peers are exempt) 429; server full (maxConnections) or shutting down 503. A 429 / 503
@@ -9,23 +10,41 @@
 
 import { WebSocketServer } from 'ws';
 import { Network, SessionRegistry, NET_DEFAULTS, clientAddress } from '../net.js';
-import { Lobby } from '../lobby.js';
+import { Lobby, LOBBY_DEFAULTS } from '../lobby.js';
+import { QUEUE_DEFAULTS } from '../matchmaking.js';
 import { splitUrl } from './common.js';
-import { netOptionsFrom, lobbyOptionsFrom } from './config.js';
+import { parseTrustProxy } from './config.js';
 
 /** Inbound WebSocket frame limit (DESIGN §8). */
 export const WS_MAX_PAYLOAD = 64 * 1024;
 
+const NET_OPTION_KEYS = Object.keys(NET_DEFAULTS);
+// `seasons` / `features` have no default value of their own: absent, the lobby reads SP_SEASONS / SP_FEATURES
+const LOBBY_OPTION_KEYS = [...Object.keys({ ...LOBBY_DEFAULTS, ...QUEUE_DEFAULTS }), 'seasons', 'features'];
+
+/** The startServer() options of these keys that are set. @param {Record<string, unknown>} opts @param {readonly string[]} keys */
+const pick = (opts, keys) => Object.fromEntries(keys.filter((k) => opts[k] != null).map((k) => [k, opts[k]]));
+
+/** net.js options out of the startServer() options; `trustProxy` falls back to TRUST_PROXY. @param {Record<string, unknown>} opts */
+export function netOptionsFrom(opts) {
+  return /** @type {Partial<typeof NET_DEFAULTS>} */ ({ trustProxy: parseTrustProxy(process.env.TRUST_PROXY), ...pick(opts, NET_OPTION_KEYS) });
+}
+
+/** lobby.js Lobby options (its queue's included) out of the startServer() options. @param {Record<string, unknown>} opts */
+export function lobbyOptionsFrom(opts) {
+  return /** @type {Partial<import('../lobby.js').LobbyOptions>} */ (pick(opts, LOBBY_OPTION_KEYS));
+}
+
 /**
  * The session stack of one server.
- * @param {{ MatchClass?: new (opts: object) => any, seedFn?: () => number, [option: string]: any }} opts startServer() options
+ * @param {{ MatchClass?: new (opts: import('../match/Match.js').MatchOpts) => import('../match/Match.js').Match, seedFn?: () => number, [option: string]: unknown }} opts startServer() options
  * @param {{ dataOf: (o?: { season?: string }) => object, log: { info: Function, warn: Function, error: Function, debug?: Function } }} deps the game data the lobby's matches use (of
  *   the default season, or of `season` — server/data.js seasonData), the logger
  * @returns {{ registry: SessionRegistry, lobby: Lobby, network: Network }}
  */
 export function createSessionStack(opts, { dataOf, log }) {
   const netOptions = netOptionsFrom(opts);
-  const registry = new SessionRegistry({ reconnectWindowMs: netOptions.reconnectWindowMs ?? NET_DEFAULTS.reconnectWindowMs });
+  const registry = new SessionRegistry({ reconnectWindowMs: netOptions.reconnectWindowMs, maxSessions: netOptions.maxSessions });
   const lobbyOptions = lobbyOptionsFrom(opts);
   const lobby = new Lobby({ registry, log, MatchClass: opts.MatchClass, getData: dataOf, seedFn: opts.seedFn, options: lobbyOptions });
   const network = new Network({ registry, handler: lobby, log, options: netOptions });

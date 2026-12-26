@@ -155,6 +155,43 @@ test('a request without an answer keeps its marker; the repository settles it â€
   }
 });
 
+test('a label check without an answer to go by is logged and asked again; that scan posts without labels', async () => {
+  const dir = inboxOf([recOf('eeee0001')]);
+  const warns = [];
+  const relay = relayOf(dir, fakeGitHub({ label: 503 }), { log: { ...quiet, warn: (m) => warns.push(m) } });
+  try {
+    assert.deepEqual(await relay.tick(), ['posted']);
+    assert.equal(relay.labels, null);
+    assert.equal(warns.filter((m) => /label feedback not checked \(HTTP 503\)/.test(m)).length, 1);
+    fs.writeFileSync(path.join(dir, 'inbox', 'FB-20261009-eeee0002.json'), JSON.stringify(recOf('eeee0002')));
+    const gh = fakeGitHub({ label: 200 });
+    relay.fetch = gh.fetch;
+    assert.deepEqual(await relay.tick(), ['posted']);
+    assert.deepEqual(gh.posts().map((p) => p.body.labels), [['feedback', 'bug']]);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('an inbox file that stays unreadable is logged once; one still being written is not', () => {
+  const dir = inboxOf([]);
+  const file = path.join(dir, 'inbox', 'FB-20261009-ffff0001.json');
+  fs.writeFileSync(file, '{"v":1,"id":');
+  let now = fs.statSync(file).mtimeMs;
+  const warns = [];
+  const relay = relayOf(dir, fakeGitHub(), { now: () => now, log: { ...quiet, warn: (m) => warns.push(m) } });
+  try {
+    assert.deepEqual(relay.pending(), []);
+    assert.deepEqual(warns, []);
+    now += 10 * 60_000;
+    assert.deepEqual([relay.pending(), relay.pending()], [[], []]);
+    assert.equal(warns.length, 1);
+    assert.match(warns[0], /FB-20261009-ffff0001: unreadable report/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('an inbox with nothing to post makes no GitHub call; settings are checked', async () => {
   const dir = inboxOf([recOf('dddd0001', { public: false })]);
   const gh = fakeGitHub();

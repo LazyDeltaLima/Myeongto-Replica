@@ -2,9 +2,9 @@
 // wires the modules under server/http/, in this order —
 //
 //   http/config.js     ROOT, the served directories, the environment (PORT 3000, HOST 0.0.0.0, TRUST_PROXY auto, DEBUG),
-//                      which startServer() options go to net.js / lobby.js, the console logger
-//   http/websocket.js  session wiring (SessionRegistry → Lobby → Network) and the WebSocket at /ws (maxPayload 64 KB;
-//                      refused at upgrade with 404 / 429 per network / 503)
+//                      the console logger
+//   http/websocket.js  session wiring (SessionRegistry → Lobby → Network; which startServer() options go to them) and
+//                      the WebSocket at /ws (maxPayload 64 KB; refused at upgrade with 404 / 429 per network / 503)
 //   http/static.js     the static mounts (/ → public/, /data/, /shared/, /sim/ `.js` only), the /data.js browser stand-in,
 //                      the content packs (/packs/index.json, /packs/<id>/<file> — the registry is packs.js)
 //   http/media.js      /media/bgm/act1 → public/assets/audio/bgm/act1.mp3 (audio addressed without its extension)
@@ -45,7 +45,7 @@ export {
  * @param {{
  *   port?: number, host?: string, quiet?: boolean, log?: ReturnType<typeof makeLogger>,
  *   publicDir?: string, dataDir?: string, sharedDir?: string, packsDir?: string,
- *   MatchClass?: new (opts: object) => any, seedFn?: () => number,
+ *   MatchClass?: new (opts: import('./match/Match.js').MatchOpts) => import('./match/Match.js').Match, seedFn?: () => number,
  *   lobbyGraceMs?: number, reconnectWindowMs?: number, heartbeatMs?: number, helloTimeoutMs?: number,
  *   ratePerSec?: number, rateBurst?: number, maxConnections?: number, maxRooms?: number,
  *   maxConnectionsPerAddr?: number, maxRoomsPerAddr?: number, maxMatchesPerAddr?: number, resyncMinGapMs?: number,
@@ -94,7 +94,8 @@ export async function startServer(opts = {}) {
       server.listen(port, host);
     }));
   } catch (e) {
-    network.close(); // stop heartbeat/sweep timers of the half-built server
+    lobby.shutdown('shutdown'); // stop the timers of the half-built server: the ban list's and the feedback inbox's,
+    network.close(); // and heartbeat / sweep
     throw e;
   }
   server.on('error', (e) => log.error('[http] server error', e));

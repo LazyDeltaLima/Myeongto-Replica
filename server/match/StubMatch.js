@@ -64,11 +64,11 @@ import { C2S } from '../../shared/protocol.js';
 import { PHASE, ERR, EMOTE_COOLDOWN_MS, GEO, modeIdFor } from '../../shared/constants.js';
 import { emoteSet } from '../../shared/emote-art.js';
 import { getConfig, getMode } from '../data.js';
+import { noopLog } from '../log.js';
 
 const GAME_TYPES = new Set(Object.keys(C2S).filter((t) => Object.hasOwn(C2S, t) && t.startsWith('g.')));
 const DEFAULT_INFO_CHECK_S = 25;
 const MAX_TIMER_MS = 2 ** 31 - 1;
-const noopLog = { info() {}, warn() {}, error() {}, debug() {} };
 /** @typedef {{seat:number, playerId:string, name:string, isBot:boolean, connected:boolean, left:boolean, ready:boolean, lastEmoteAt:number}} StubSeat */
 
 /**
@@ -81,7 +81,7 @@ const posNum = (v, fallback) => (typeof v === 'number' && Number.isFinite(v) && 
 
 // STUB — replaced in Core phase
 export class StubMatch {
-  /** @param {Record<string, any>} opts see MATCH INTERFACE above */
+  /** @param {import('./Match.js').MatchOpts} opts see MATCH INTERFACE above */
   constructor(opts) {
     if (!opts || !Array.isArray(opts.seats) || opts.seats.length === 0) throw new TypeError('Match: seats required');
     if (typeof opts.send !== 'function' || typeof opts.broadcast !== 'function' || typeof opts.onEnd !== 'function') {
@@ -90,8 +90,8 @@ export class StubMatch {
     this.roomCode = opts.roomCode;
     this.mode = opts.mode;
     this.difficulty = opts.difficulty;
-    this.modeId = opts.modeId || modeIdFor(opts.mode, opts.difficulty);
-    this.seed = opts.seed >>> 0;
+    this.modeId = opts.modeId || modeIdFor(/** @type {string} */ (opts.mode), /** @type {string} */ (opts.difficulty));
+    this.seed = /** @type {number} */ (opts.seed) >>> 0;
     this.log = opts.log || noopLog;
     this.now = opts.now || Date.now;
     this.sendFn = opts.send;
@@ -128,7 +128,7 @@ export class StubMatch {
 
   /**
    * @param {string} playerId
-   * @param {{ t: string, [field: string]: any }} msg validated intent
+   * @param {{ t: string, [field: string]: unknown }} msg validated intent
    * @returns {{ ok: true } | { error: string }}
    */
   handle(playerId, msg) {

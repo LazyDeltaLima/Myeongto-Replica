@@ -10,18 +10,12 @@ export const FLOW_TICKER_PRIORITY = 25;
 /** Boss clock period (overtime drain, end checks, silence watchdog) in real ms. */
 export const BOSS_CLOCK_MS = 250;
 /**
- * An intent's answer: OK, or the refusal `fail` builds (both shapes list every key, so `res.ok` / `res.error` read
- * without narrowing).
- * @typedef {{ ok: true, error?: undefined, detail?: undefined }} Ok
- * @typedef {{ ok?: undefined, error: string, detail?: string }} Fail
- */
-/**
  * A battle field of the round (Match.fields): its id, kind ('normal' | 'boss' | 'hidden' | 'unite'), players and the
  * server's battle (a DeadBattle when its spec could not be built), or a client-run field's record (clientCombat.js
  * _ccField: `cc`, its spec, the authority and its reports, the result, the timers, a boss field's credit and budgets) —
  * and what the views add (`bench`, the surrender vote).
  * @typedef {{ fieldId: string, kind: string, players: string[], live: boolean, cc?: boolean,
- *   battle: import('../../sim/Battle.js').Battle | null, [key: string]: any }} MatchField
+ *   battle: import('../../sim/Battle.js').Battle | null, [key: string]: any }} MatchField any: a server's field and a client-run one keep different records, read by five match modules
  */
 /**
  * A boss round's pair (Match.bossWaves, phases.js _planBossWaves): its players and the wave its leader fights in.
@@ -30,14 +24,15 @@ export const BOSS_CLOCK_MS = 250;
 /**
  * The 机变 draft of an SP round (Match.sp, spDraft.js enterSpDraft): choices.js generateDraft's family, texts and cards
  * (`idx` each), the turn order and its position, the picks (playerId → card idx) and who took each card (idx → playerId).
- * @typedef {{ family: string, name: string, desc: string, eventId: string | null, cards: Array<Record<string, any>>,
+ * @typedef {Record<string, any>} SpCard any: a card's fields follow its kind (choices.js generateDraft)
+ * @typedef {{ family: string, name: string, desc: string, eventId: string | null, cards: SpCard[],
  *   order: string[], idx: number, picks: Record<string, number>, taken: Record<string, string>, untimed: boolean,
  *   turnDeadline: number }} SpDraft
+ * @typedef {import('../../reply.js').Ok} Ok
+ * @typedef {import('../../reply.js').Fail} Fail
  */
-/** @type {Readonly<Ok>} */
-export const OK = Object.freeze({ ok: true });
-/** @param {string} error @param {string} [detail] @returns {Fail} */
-export const fail = (error, detail) => (detail ? { error, detail } : { error });
+/** An intent's answer (server/reply.js). */
+export { OK, fail } from '../../reply.js';
 
 /** Fixed presentation delays (real ms, × timerScale). */
 export const DELAYS = Object.freeze({

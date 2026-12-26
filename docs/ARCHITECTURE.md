@@ -79,10 +79,11 @@ so old imports keep working: `public/js/ui/gameLogic.js` (`public/js/ui/gameLogi
 | path | what |
 |---|---|
 | `server/index.js` | the process entry (`npm start`); `startServer()` wires `server/http/` |
-| `server/http/` | `config.js` (environment), `websocket.js` (sessions, `/ws`), `static.js` (the mounts), `media.js`, `files.js` (MIME, gzip, ETag, ranges), `buildTag.js`, `routes.js` (`/healthz`, `/changelog.json`, `/preload.json`), `changelog.js` (the lobby patch notes from CHANGELOG.md), `preload.js` (the match screen's modules as one flat list, for the lobby to download ahead), `common.js`, `boot.js` (banner, shutdown), `simPrivate.js` (the Node-only files of `server/sim/`, never served) |
+| `server/http/` | `config.js` (environment), `websocket.js` (sessions, `/ws`, which `startServer()` options reach them), `static.js` (the mounts), `media.js`, `files.js` (MIME, gzip, ETag, ranges), `buildTag.js`, `routes.js` (`/healthz`, `/changelog.json`, `/preload.json`), `changelog.js` (the lobby patch notes from CHANGELOG.md), `preload.js` (the match screen's modules as one flat list, for the lobby to download ahead), `common.js`, `boot.js` (banner, shutdown), `simPrivate.js` (the Node-only files of `server/sim/`, never served) |
 | `server/net.js` | sessions and reconnect tokens, rate limits, message validation |
 | `server/lobby.js` | rooms, seats, AI seats, spectators; starts a `Match` |
 | `server/data.js` | loads `data/*.json` once (frozen) |
+| `server/reply.js`, `server/text.js`, `server/log.js` | what the server modules share: a handler's answer (`OK`, `fail`), the cleaning of names, chat and feedback text, the silent logger and reading a caught error |
 | `server/packs.js` | the content packs (PACKS.md): finds the language packs of `public/i18n/` and the pack folders of `packs/`, validates them, answers `/packs/index.json` and which pack files may be served; re-reads the folders when they change |
 | `server/match/Match.js` | one match: the phase machine, timers, the round loop, co-op, the views; its methods are in `server/match/match/` (`phases.js`, `prep.js`, `combat.js`, `clientCombat.js`, `reports.js`, `unitePhase.js`, `bossRounds.js`, `settle.js`, `views.js`, `intents.js`, `bandSkill.js` …) |
 | `server/match/PlayerState.js` | one player's shop, hand, board, items, bonds and LP, and every prep intent; its methods are in `server/match/player/` (`economy.js`, `acquire.js`, `placement.js`, `items.js`, `pieces.js`, `prep.js`, `round.js`, `diy.js`, `views.js` …) |
