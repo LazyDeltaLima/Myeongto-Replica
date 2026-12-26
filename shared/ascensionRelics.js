@@ -160,7 +160,7 @@ const TABLE = {
       { dark: 7.5, atk: 0.3, fire: 11.4, res: 20, neural: 6, palsy: 3000, def: 120, hits: 10, phys: 4500 }],
   },
   3: {
-    rogue_1_relic_m10: [N_('“刀舞”'), N_('每场战斗开始时，随机一名干员最终攻击力与最终最大生命值+{stat}%'), { stat: 0.8 }],
+    rogue_1_relic_m10: [N_('“刀舞”'), N_('每场战斗开始时，随机一名干员最终攻击力与最终最大生命值+{stat}%'), { stat: 1 }],
     rogue_3_relic_fight_6: [N_('“永夜的窥视”'), N_('所有干员最终攻击力+{atk}%，攻击速度+{aspd}，但每秒流失{drain}点生命值'), { atk: 0.25, aspd: 25, drain: 25 }],
     rogue_2_relic_fight_42: [N_('“海洋的脉搏”'), N_('所有我方单位攻击速度+{aspd}，敌人攻击速度-{enemyAspd}'), { aspd: 15, enemyAspd: 10 }],
     rogue_2_relic_fight_126: [N_('“碎片大厦的回忆”'), N_('每次有敌人进入目标点时，对场上所有敌人造成{dmg}点真实伤害，层数最高的核心盟约每有1层，该伤害+{layer}%'), { dmg: 3000, layer: 0.015 }],
@@ -172,7 +172,7 @@ const TABLE = {
     rogue_1_relic_a19: [N_('损坏的左轮弹巢'), TEXT.RANGED_ATK, { atk: 0.35 }],
     rogue_1_relic_a22: [N_('未知仪器'), TEXT.MAX_HP, { hp: 0.4, members: 1 }],
     rogue_1_relic_a13: [N_('古旧的蒸汽甲胄'), TEXT.DEF, { def: 0.35, members: 1 }],
-    rogue_3_relic_fight_8: [N_('凝冰砥石'), N_('每场战斗开始时，随机一名干员最终最大生命值、攻击力与防御力+{stat}%，阻挡数+{block}'), { stat: 0.6, block: 1 }],
+    rogue_3_relic_fight_8: [N_('凝冰砥石'), N_('每场战斗开始时，随机一名干员最终最大生命值、攻击力与防御力+{stat}%，阻挡数+{block}'), { stat: 1, block: 1 }],
     rogue_1_relic_n04: [N_('“迷醉荷谟伊”'), TEXT.REGEN, { regen: 0.02 }],
     rogue_1_relic_q17: [N_('迷梦香精'), TEXT.SP_RECOVERY, { sp: 0.5 }],
     rogue_1_relic_a25: [N_('“复仇者”'), TEXT.ENEMY_PHYS, { phys: 0.35 }],
