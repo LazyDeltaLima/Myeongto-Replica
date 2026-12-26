@@ -43,7 +43,7 @@ describe('ally bars (char_hp_slider / char_sp_slider / char_bullet_bar)', () => 
     for (const v of [near, far]) { v.sync(sample({ hp: 600, sp: 3, spMax: 10 }), 0); v.update(1 / 60, cam(), 0); }
     const u = HB.hudUnit(VP), b = near.lpBars;
     assert.ok(b.root.visible);
-    assert.ok(Math.abs(b.hp.position.y - (near.screen.y + 30 * u)) < 1e-6, 'HP centre 30 units under the feet (54.5 under hud_unit, 24.5 over the feet)');
+    assert.ok(Math.abs(b.hp.position.y - (near.screen.y + 26.5 * u)) < 1e-6, 'HP centre of two rows 26.5 units under the feet (51 under hud_unit, 24.5 over the feet)');
     assert.ok(Math.abs(b.hp.width - 125 * u * 0.6) < 1e-6);
     assert.equal(b.hp.tint, 0x49b2e3); assert.equal(b.hp.alpha, 0.7);
     assert.equal(b.sp.tint, 0xcaec46);
@@ -54,14 +54,17 @@ describe('ally bars (char_hp_slider / char_sp_slider / char_bullet_bar)', () => 
   });
 
   // its model stands ≈ 0.16 tile lower (its prefab place, test/render/model-place.test.js): the bars stay ≈ 28 units under
-  // the shoes, as the official captures (2026-10-23 PC: 29 units)
-  test('an operator or token: hud_unit on its point, the HP centre 54.5 under it', () => {
+  // the shoes, as the official captures. The slider grid places two rows at 51 / 58 and a single one at 54.5
+  test('an operator or token: hud_unit on its point, two rows 51 / 58 under it, a single row 54.5', () => {
     const u = HB.hudUnit(VP);
     for (const kind of ['op', 'token']) {
       const v = view({ kind });
       v.sync(sample({ hp: 600, sp: 3, spMax: 10 }), 0); v.update(1 / 60, cam(), 0);
       assert.equal(v.hudAnchor, 0, `${kind}: the client's hud_unit follows the unit's own transform`);
-      assert.ok(Math.abs(v.lpBars.hp.position.y - (v.screen.y + 54.5 * u)) < 1e-6, `${kind}: HP centre 54.5 units under the point`);
+      assert.ok(Math.abs(v.lpBars.hp.position.y - (v.screen.y + 51 * u)) < 1e-6, `${kind}: HP centre 51 units under the point`);
+      assert.ok(Math.abs(v.lpBars.sp.position.y - (v.screen.y + 58 * u)) < 1e-6, `${kind}: SP centre 58 units under the point`);
+      v.sync(sample({ hp: 600 }), 0); v.update(1 / 60, cam(), 0);
+      assert.ok(Math.abs(v.lpBars.hp.position.y - (v.screen.y + 54.5 * u)) < 1e-6, `${kind}: a single row 54.5 units under the point`);
     }
     const plain = view({});
     plain.sync(sample({}), 0); plain.update(1 / 60, cam(), 0);

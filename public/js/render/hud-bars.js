@@ -7,13 +7,15 @@
 // ratios: no CanvasScaler value found). Every size below is in those units, from `hud_unit`'s centre (prefab offsets).
 // The client puts that centre on the unit's own point (UIUnitHUD.Attach follows the unit's `_uiMountPoint`, empty in the
 // prefabs, so the unit's transform). An operator's, token's or enemy's model stands ≈ 0.16 tile lower on screen (its prefab place,
-// fxpoints.js modelPlace), ≈ 26 units with the official camera, so the HP bar's centre (54.5 under hud_unit) is ≈ 28
-// units under its shoes — official captures: CN 5 / 6 / 13 27 / 29 / 33.7 units, PC 2026-10-23 (赤刃明霄陈) 29. A unit
-// whose model still stands on its point (devices; enemies until 2026-10-24) draws hud_unit HUD_ANCHOR units over it instead: the same
-// ≈ 30 units under the shoes, fitted to those captures on 2026-10-07 before the model places were drawn.
+// fxpoints.js modelPlace). An ally's two rows stand at 51 / 58 under hud_unit and a single row at 54.5 (the prefab's
+// slider grid centres the rows it shows): the HP bar's centre is ≈ 28 units under the shoes in official 1920×1080
+// captures (2026-12-27: point → HP centre 47.4–48.1 px for eight operators with two rows, 1 unit 0.965 px there). A unit
+// whose model still stands on its point (devices; enemies until 2026-10-24) draws hud_unit HUD_ANCHOR units over it instead,
+// fitted to captures (≈ 30 units under the shoes) on 2026-10-07 before the model places were drawn.
 //
 // Allies (char_hp_slider / char_sp_slider / char_sp_cast_slider / char_bullet_bar / char_slider_background):
-//   HP 125×7 #49b2e3 α.7 over its delayed loss (white α.7, `slider_back`), SP 125×7 right under it — charging #caec46
+//   HP 125×7 #49b2e3 α.7 over its delayed loss (white α.7, `slider_back`), SP 125×7 right under it (the two centred on
+//   y 54.5) — charging #caec46
 //   α.7, a running skill's remaining duration #ffa800 α.7 — on one black α.5 plate. The plate is `sprite_bg` (9-sliced,
 //   borders 4 / 5): a black α .70 core with a 4–5 px feathered shadow, laid out 8.6 × 10.32 units larger than the bars (the
 //   prefab's 133.6 × (14 + 10.32) around 125 × 14) — i.e. the core (α .35 with the tint) under the bars and only the soft
@@ -99,7 +101,7 @@ export const HUD_ANCHOR = 24.5;
  */
 export const hudAnchorY = (y, u, anchor = HUD_ANCHOR) => y - anchor * u;
 
-/** Ally bars (see header), in HUD units (y: below hud_unit's centre). */
+/** Ally bars (see header), in HUD units (y: the centre of the rows shown, below hud_unit's centre). */
 export const ALLY_BAR = Object.freeze({
   w: 125, h: 7, y: 54.5, grow: Object.freeze([8.6, 10.32]),
   hp: 0x49b2e3, sp: 0xcaec46, cast: 0xffa800, alpha: 0.7, ghost: 0xffffff,
@@ -291,7 +293,7 @@ export class AllyBars {
 
   /**
    * Draw for feet at (x, y) with `u` px per unit: `hp` / `ghost` (shares 0..1 of the max HP; `hp` null: no
-   * HP bar — the SP row stands in its place, as the client's one-row slider grid centres it), `sp` (share 0..1 or null: no
+   * HP bar — a single row stands at the centre of the two, as the client's slider grid places it), `sp` (share 0..1 or null: no
    * SP bar), `cast` (the skill runs: the SP bar is its remaining duration), `ammo` ([left, max] or null), `split` (the
    * barrier's share of the HP fill's length, shieldedBar — 0: none), `overload` (a 过载 skill runs: overloadBar), `overloaded` (it has overloaded);
    * `assets` for the plate sprite. Returns the bottom edge (px) of the bars.
@@ -304,10 +306,10 @@ export class AllyBars {
     const B = ALLY_BAR;
     this.root.visible = true;
     const w = B.w * u, h = B.h * u, x0 = x - w / 2;
-    const hy = hudAnchorY(y, u, this.anchor) + B.y * u;
     const rows = hp == null || (sp == null && !ammo) ? 1 : 2;
+    const mid = hudAnchorY(y, u, this.anchor) + B.y * u, hy = mid - ((rows - 1) * h) / 2; // the first row's centre
     this.hp.visible = this.ghost.visible = hp != null;
-    this.plate.update(assets, x, hy - h / 2 + (rows * h) / 2, B.w, rows * B.h, B.grow, u);
+    this.plate.update(assets, x, mid, B.w, rows * B.h, B.grow, u);
     this.ghost.position.set(x0, hy); this.ghost.width = w * clamp(ghost, 0, 1); this.ghost.height = h;
     this.hp.position.set(x0, hy); this.hp.width = w * clamp(hp ?? 0, 0, 1); this.hp.height = h;
     const sw = hp == null ? 0 : this.hp.width * clamp(split, 0, 1);

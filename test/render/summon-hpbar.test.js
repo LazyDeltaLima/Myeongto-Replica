@@ -63,14 +63,14 @@ test('a summon\'s element gauge below full shows its HP bar; an operator\'s and 
   for (const v of [ally('char_605_cmedic'), ally('chess_char_1_01', { kind: 'chess' })]) { at(v, 1000); assert.equal(hpShown(v), true, v.info.defId); }
 });
 
-test('the SP row stands without the HP bar, in its place, and moves under it once hurt', () => {
+test('the SP row alone stands at the middle of the two rows, and moves under the HP bar once hurt', () => {
   const v = ally('token_10064_wang_stone1');
   at(v, 1000, 3, 10);
   assert.deepEqual([hpShown(v), spShown(v), v.lpBars.ghost.visible], [false, true, false]);
   const y = v.lpBars.sp.position.y, h = v.lpBars.sp.height;
   at(v, 500, 3, 10);
   assert.deepEqual([hpShown(v), spShown(v)], [true, true]);
-  assert.ok(Math.abs(v.lpBars.hp.position.y - y) < 1e-6 && Math.abs(v.lpBars.sp.position.y - y - h) < 1e-6);
+  assert.ok(Math.abs(v.lpBars.hp.position.y - (y - h / 2)) < 1e-6 && Math.abs(v.lpBars.sp.position.y - (y + h / 2)) < 1e-6);
 });
 
 test('an ally built from an enemy record (炎佑, 莱塔尼亚\'s and 谢拉格\'s walkers): HP while hurt, however long ago, never SP', () => {
