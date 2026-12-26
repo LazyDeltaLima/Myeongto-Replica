@@ -1635,7 +1635,7 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   2026-12-18(공식 클라에서 확인 — 템플릿 노드 차례와 `Nodes.AdvancedApplyDamage.Execute`·`Buff.OnLateTick`·`BuffContainer.Tick`): ① `[ex]`는 제 참 피해가
   취소되면(무적·수면 대상, 다 받는 보호막) `AdvancedApplyDamage`가 거짓이라 `[ex][finish]`를 안 만들어 **남고**, 다음 일반 피해에 그때의 공격력으로 다시 친다 —
   새 은신 중에도(`[buff]` 시작은 `[end]`만 끝내고 그 값을 이어받음). 일반 피해가 대상을 쓰러뜨린 타격이면 ON_OUTPUT_DAMAGE가 그 타격보다 먼저라 `[ex]`는
-  산 대상을 친 것 — 씀(두 번째 피해는 안 냄). ② `[end]`·`[ex]`를 끝내는 `[finish]`는 ON_BUFF_LATE_ENABLE = 주인의 다음 버프 틱이라, 같은 틱의 다른 일반 피해도
+  산 대상을 먼저 치고 쓴다. 추가 피해는 늘 그 타격보다 먼저 HP·보호막에 닿는다(2026-12-26, `hit`의 `calc`; 전: HP가 깎인 뒤, 쓰러뜨리는 타격이면 안 나감). ② `[end]`·`[ex]`를 끝내는 `[finish]`는 ON_BUFF_LATE_ENABLE = 주인의 다음 버프 틱이라, 같은 틱의 다른 일반 피해도
   공격력을 받고 `[ex]`도 다시 친다(우리: 그 틱이 끝난 뒤 처음 도는 확인에서 지움). ③ `[ex]`는 은신이 풀릴 때 짝을 들었으면 보너스가 0이어도(1초 못 된 은신)
   붙는다. ④ `[ex]`의 공격력: `_cachedAtkKey`는 `_forceUseProjectileCachedAtk`·`_getCachedAtkFromBlackboard`가 둘 다 켜졌을 때만 읽고(둘 다 꺼짐) 그 밖에는
   `CalculateDamageBySource` = 주인의 그때 공격력 × `atk_scale` → 우리 `u.s.atk × atk_scale`과 같음(추정 풀림). 이전: 첫 타격에 둘을 한꺼번에 쓰고, 보너스가
@@ -1962,6 +1962,10 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   `canUseAtkOrCbt`가 거짓이면(기절·빙결·부양·마비·수면, 缴械 — `Entity.get_canUseAtkOrCbt`) 시전 없이 끝 콜백 — sim: 스킬 시간 끝에 `canUseAttack`
   (`shared/funnel.js`)이 거짓이면 쉬지 않고 捕网도 없다. 전에는 缴械 때도 던지고 2.667초 쉬었다. 테스트 `kits_t4.test.js` 「歌蕾蒂娅 S3」(시전 3프레임,
   捕网 자리, 缴械). 조사 기록은 관리자 노트.
+  **회오리의 감속은 맥동이 붙이는 1.5초 버프**(2026-12-26, 공식 클라에서 확인): `ChantAttack2`의 `_activeBuffs` `glady_s_3[slow]`(`durationKey` interval)라
+  맞을 때만 붙고, 원을 나가도 남은 시간 동안 이어진다 — `_detachBuffsWhenTargetLeave`는 `SelectorHitBehaviour`가 나간 것을 알리지 않아 듣지 않는다. 회오리가
+  멈추면 떨어지고(`_detachAllBuffsWhenStopped`), 그녀가 필드를 떠나면 두 투사체가 멈춰 감속과 묶기가 같이 끝난다.
+  재발 방지: `test/content/kits_t4.test.js` 「歌蕾蒂娅 S3: the slow comes with each hit …」.
 - **글래디아 S3는 범위 안에 고를 적이 있어야 켜진다** (2026-11-16, 공식 클라에서 확인 — 관리자 제보: 등 뒤에서 막은 적에게 S3가 켜져 이펙트가 없고, 은신 장판 맵에서 피해가 없음):
   자동 조작은 발동 규칙(DEFAULT)과 별도로 `CastSkill.get_canCastCheck`를 묻는데, 스킬 프리팹 `skchr_glady_3`의 `_trigger`(`ChantAttack1`의 선택자: `SelectorTrigger`
   `_minTargetNum` 1, 지금 범위 상자, 적·지상과 공중)가 대상을 못 찾으면 거짓이다. 그래서 범위 밖에서 막은 적만 있으면 켜지지 않고 그 적을 일반 공격한다. 전에는
@@ -6169,13 +6173,13 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   취소보다 먼저 돌므로, 그 그래프의 FilterDamageModifer `_filterModifierCancelled`는 그 전에 취소된 피해만 거른다 — 회피된 타격과 무적·수면 대상을 친 타격은
   센다(이전 주석의 「회피된 것은 아님」은 이 차례를 몰랐던 것). ① `hit`에 `calc`(무적·수면 대상에도): 「动能单手弩」(`act3autochess_equip_acarm150` ON_CALCULATE_DAMAGE
   Dice — 굴림), 「天马之耀」(`…acarm156`)·페가수스의 랜스(`…acarm117`) 참 추가 피해(ON_OUTPUT_DAMAGE, 무적·수면 대상이면 그 피해도 취소), 제한 가속기
-  (`act1vautochess_acarm037_buff` ON_OUTPUT_MODIFIER — 위 「炎国短刀·有限加速器」의 추정이 풀림), 잠자는 후예(`act1vautochess_acarm025_buff` 회복), 약점 피해
+  (`act1vautochess_acarm037_buff` ON_OUTPUT_MODIFIER — 위 「炎国短刀·有限加速器」의 추정이 풀림),
+  패밀리 배지(`act2autochess_equip_acarm122_global_buff[end]`·`[ex]`, 거름 있음 — `[ex]`의 참 피해가 취소되면(무적·수면, 다 받는 보호막) `AdvancedApplyDamage`가
+  거짓이라 그 뒤 타격 이펙트는 없고 `[ex]`가 남아 다음 일반 피해에 다시 침 — 위 「패밀리 배지」 2026-12-18), 잠자는 후예(`act1vautochess_acarm025_buff` 회복), 약점 피해
   (`common_weak_damage_buff` ON_CALCULATE_DAMAGE `ModifyDamageType`: 듀얼 모드 기계팔 `chess_item_5_03_e`, 주둔 `act1autochess_gar_eff_chaos`, 밴드 `act1autochess_band19_buff` —
   취소된 타격의 피해 종류), `acsgnt` 설산 형태(覆雪坐定)의 FrozenBreak(`acsgnt[frozen-break]` ON_CALCULATE_DAMAGE — 빙결 해제는 `'voidHit'`에서도). ② `'damaged'`와 함께
   `'voidHit'`: 기습 수류탄(`act1autochess_acarm064_buff[core]`)·최루가스(`act1autochess_acarm058_buff`)·전율의 빅토리아 해머(`act1autochess_acarm045_buff`)·쉐라그 만년빙
-  (`act1vautochess_acarm003_buff`)·「电流维式重锤」(`act3autochess_equip_acarm140`, 거름 있음)는 `items/shared.js onDamageEnemies`, 「多功能补剂」(`…acarm131`, 거름 있음)·
-  패밀리 배지(`act2autochess_equip_acarm122_global_buff[end]`·`[ex]`, 거름 있음 — `[ex]`의 참 피해가 취소되면(무적·수면, 다 받는 보호막) `AdvancedApplyDamage`가
-  거짓이라 그 뒤 타격 이펙트는 없고 `[ex]`가 남아 다음 일반 피해에 다시 침 — 위 「패밀리 배지」 2026-12-18), 카시미어 6 `[ex]`·시라쿠사 6 `[ex][buff]`(act2, 거름 있음 — 시라쿠사는 제 참 피해가 취소되면 `FixedValueDamage`가
+  (`act1vautochess_acarm003_buff`)·「电流维式重锤」(`act3autochess_equip_acarm140`, 거름 있음)는 `items/shared.js onDamageEnemies`, 「多功能补剂」(`…acarm131`, 거름 있음), 카시미어 6 `[ex]`·시라쿠사 6 `[ex][buff]`(act2, 거름 있음 — 시라쿠사는 제 참 피해가 취소되면 `FixedValueDamage`가
   거짓이라 굴림만, 공포·이펙트 없음 — 2026-12-17부터 HP에 닿은 타격에서도 같음), 아케인 취약(`act2autochess_bond_eff_arcane`), 주둔 마터호른
   `…firstdamgecold`·미즈키 `…attackslow`(ON_OUTPUT_DAMAGE). 받는 쪽 ON_TAKE_DAMAGE에 거름이 없는 위장복(`…acarm055`)·Misery 「消解空间」(`act3autochess_band22_buff`)도
   회피·무적·수면으로 취소된 타격에 돈다. 거름 있는 그래프도 모든 `'voidHit'`에 돈다(2026-12-17, 버프 템플릿으로 가림 — 공식 클라에서 확인): 우리 처리기 취소
