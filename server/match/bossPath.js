@@ -17,9 +17,9 @@ import { Battle } from '../sim/Battle.js';
 /** @import { Match } from './Match.js' */
 
 /** Tick cap of one path run (30 ticks/s): 600 game s — a lap of the slowest leader on the longest field is ~560 s. */
-export const PATH_TICK_CAP = 30 * 600;
+const PATH_TICK_CAP = 30 * 600;
 /** Douglas–Peucker tolerance (tiles) of the sent polyline. */
-export const PATH_EPS = 0.02;
+const PATH_EPS = 0.02;
 /** Ticks after which a leader still on its spawn point counts as not walking (10 game s). */
 const STILL_TICKS = 30 * 10;
 const CACHE_MAX = 64;

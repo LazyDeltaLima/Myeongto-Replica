@@ -24,6 +24,7 @@ import { EMOTE_SETS } from './emote-art.js';
 import { APP_VERSION } from './constants.js';
 import { N_ } from './i18n.js';
 import { DEFAULT_SEASON, seasonOf } from './seasons.js';
+import { isStr, optional } from './values.js';
 
 /** @import { C2SSpec } from './protocol.js' */
 
@@ -106,11 +107,6 @@ const SEASON_CHAT_FACTIONS = Object.freeze({
 export const chatFactionsOf = (season) => SEASON_CHAT_FACTIONS[seasonOf(season)] || SEASON_CHAT_FACTIONS[DEFAULT_SEASON];
 /** A chat faction of that season, or null. @param {unknown} id @param {unknown} season */
 export const seasonChatFaction = (id, season) => (typeof id === 'string' && chatFactionsOf(season).find((f) => f.id === id)) || null;
-
-/** @param {unknown} v @param {number} max */
-const isStr = (v, max) => typeof v === 'string' && v.length <= max;
-/** @param {(v: unknown) => boolean} check @returns {(v: unknown) => boolean} */
-const optional = (check) => (v) => v === undefined || check(v);
 
 /** Server → client message types this patch adds (protocol.js S2C). */
 export const LOCAL_S2C = Object.freeze(['room.chat', 'room.chatlog', 'room.factions', 'server.restart', 'server.gen']);

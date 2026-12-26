@@ -120,7 +120,7 @@ function addOverrides(m, obj) {
  * Device overrides of one player (battle input `deviceOverrides` + playerEffects params): Map alias → active.
  * @param {{ input?: { deviceOverrides?: unknown }, playerEffects?: ({ params?: unknown } | null)[] } | null | undefined} ps
  */
-export function playerDeviceOverrides(ps) {
+function playerDeviceOverrides(ps) {
   /** @type {Map<string, boolean>} */
   const m = new Map();
   if (!ps) return m;

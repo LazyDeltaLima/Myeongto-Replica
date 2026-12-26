@@ -117,7 +117,7 @@ const WITHDRAW_DELAY = 0.6;
 /** S3: the take-off — Skill_3_Restart_Begin's OnAttack frame, where the flight projectile leaves (CN client clip). */
 export const TAKEOFF_PRE = 20 / 30;
 /** S3: StartTransporting's cast — `_timeMode` 1, its clip Skill_3_Restart_Begin, seconds. */
-export const TAKEOFF_CLIP = 1;
+const TAKEOFF_CLIP = 1;
 /** S3: RespawnBorn's cast after the landing — `_timeMode` 1, its clip Skill_3_Restart_End (no OnAttack: the wait runs out), seconds. */
 export const LAND_CLIP = 1;
 /** S3: at most this many operators (S3OperatorSelector `_maxNum`). */

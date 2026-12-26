@@ -69,14 +69,15 @@ const S1 = 'skchr_tocka_1';
 const S2 = 'skchr_tocka_2';
 const S3 = 'skchr_tocka_3';
 /** The 触发型效果 of each skill on an ally (`<key>:<her unit id>`: one per 冻河, `independentCharacterSource`). */
-export const S1_FX = 'tocka:s1', S2_FX = 'tocka:s2', S3_FX = 'tocka:s3';
+const S1_FX = 'tocka:s1', S2_FX = 'tocka:s2', S3_FX = 'tocka:s3';
 /** tocka_s1[shield], tocka_s2[auto_skill], tocka_s3[bonus] (per 冻河), tocka_t2[aoe_mark] (on her), tocka_mx_a[t2_dot] (per 冻河). */
-export const SHIELD = 'tocka:shield', AUTO = 'tocka:auto', BONUS = 'tocka:bonus', MARK = 'tocka:mark', DOT = 'tocka:dot';
+export const SHIELD = 'tocka:shield', AUTO = 'tocka:auto', MARK = 'tocka:mark', DOT = 'tocka:dot';
+const BONUS = 'tocka:bonus';
 /**
  * tocka_s3[trigger_effect_a] / [_b] / [_c] (per 冻河): the UNIQUE, INFINITY marks her S3 effect leaves on an ally the 1st,
  * 2nd and 3rd time it arrives there (ON_BUFF_START) — display only: one buff whose `fxTag` is that count (≤ 3).
  */
-export const VISIT = 'tocka:visit';
+const VISIT = 'tocka:visit';
 /** The projectile tocka_s3[trigger]'s EmitProjectile moves her S3 effect on with (data shot.emits, op_projectiles.py buff_emits). */
 const S3_MOVE = 'projectile_tocka_s3_effect';
 /** The client ability her normal attack is while she holds T2's mark (the attack group's T2Attack): the swing's signal. */

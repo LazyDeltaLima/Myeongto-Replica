@@ -46,7 +46,7 @@ export const DIY_TIERS = Object.freeze([5, 6]);
  * 2026-10-05 for ISW-A, the same reason for SO / RA (follow-ups #10, #25)]. A roster rule (validateDiyPicks, the client's
  * picker), like the kit list: checkDiyPick / diyRecordOf still compose any module of the form.
  */
-export const DIY_EXCLUDED_MODULE_TYPE = /^(?:ISW|SO|RA)-/;
+const DIY_EXCLUDED_MODULE_TYPE = /^(?:ISW|SO|RA)-/;
 
 /**
  * Whether a module of a unit form (`forms[k].modules[]` entry) may be picked for a 自选 piece (DIY_EXCLUDED_MODULE_TYPE).
@@ -249,7 +249,7 @@ export function diyRecord(slotId, pick, { elite = false, data, potential = null 
  * @param {string} slotId @param {string} charId @param {string} uniEquipId @param {DiyData|null|undefined} data
  * @returns {ModuleRecord|null}
  */
-export function diyModuleOf(slotId, charId, uniEquipId, data) {
+function diyModuleOf(slotId, charId, uniEquipId, data) {
   const slot = diySlot(slotId, data);
   const form = slot?.golden ? unitForm(backupsOf(data), charId, slot.golden.status) : null;
   return (form?.modules ?? []).find((m) => m && m.uniEquipId === uniEquipId) ?? null;

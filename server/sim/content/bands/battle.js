@@ -75,7 +75,7 @@ import { spawnMapChar } from '../tokens.js';
  * @typedef {{ cond: string, cnt: number, chars: string[] }} AmedicVariant
  */
 
-export const AMEDIC_BAND = 'band_amedic';
+const AMEDIC_BAND = 'band_amedic';
 /** The common_condition values of band_amedic's auto_chess_change_map (amedicCharsFor); any other places nobody. */
 export const AMEDIC_CONDS = Object.freeze(['condition_golden_chess_ge', 'condition_golden_chess_le']);
 /** The bond_add_type values 崇高牺牲 (act1autochess_band13_buff) reads; any other gains nothing. */
@@ -315,7 +315,7 @@ const BY_KEY = {
  * Map-character variants of band_amedic: [{ cond, cnt, chars: [tokenId…] }] (the scope's data, support dataFile).
  * @param {DataScope} [scope]
  */
-export function amedicVariants(scope = null) {
+function amedicVariants(scope = null) {
   /** @type {AmedicVariant[]} */
   const out = [];
   for (const b of buffsOf(bandRecord(AMEDIC_BAND, scope))) {
@@ -428,8 +428,8 @@ export function install(battle) {
 // switch of another rule that the client's reborn_mask would not stop is stopped here too (c.revivedBy); the start
 // knock-out counts as a knock-out for 被击倒时 effects and the results.]
 
-export const MARK_UPGRADE = 'auto_chess_battle_chess_upgrade';
-export const MARK_GIVE_ALL = 'auto_chess_battle_give_all_equip';
+const MARK_UPGRADE = 'auto_chess_battle_chess_upgrade';
+const MARK_GIVE_ALL = 'auto_chess_battle_give_all_equip';
 const MARK_SWAP = 'act3autochess_band22_buff';
 /** death priorities: the mark's knock-outs take no revive (before every revive), its rebuild / switch come last. */
 const PRIO_MARK_LOCK = 1000;

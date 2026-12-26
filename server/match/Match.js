@@ -261,7 +261,7 @@ const envClientCombat = () => String(env('SP_COMBAT') || '').toLowerCase() !== '
  * @param {unknown} v
  * @returns {'off' | 'sample' | 'all'}
  */
-export function parseVerify(v) {
+function parseVerify(v) {
   const s = String(v ?? '').trim().toLowerCase();
   return s === 'all' || s === 'sample' ? s : 'off';
 }

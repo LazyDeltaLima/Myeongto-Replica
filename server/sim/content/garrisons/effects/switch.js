@@ -38,10 +38,10 @@ import { fireGain } from './events.js';
 /** @import { GarrisonInst, Installer } from '../shared.js' */
 /** @import { DeathEv } from '../../support/index.js' */
 
-export const SWITCH_NEAR = 'act3autochess_gar_effect_switchhand_triggergar';
+const SWITCH_NEAR = 'act3autochess_gar_effect_switchhand_triggergar';
 export const SWITCH_TRIGGER = 'act3autochess_gar_effect_switchcharinhand[trigger]';
 /** The effect keys whose holder may call a hand operator. */
-export const SWITCH_KEYS = Object.freeze([SWITCH_NEAR, SWITCH_TRIGGER]);
+const SWITCH_KEYS = Object.freeze([SWITCH_NEAR, SWITCH_TRIGGER]);
 
 /** death priority of the switch: after the other handlers, before 卡西米尔's 6 switch (−1000). */
 const SWITCH_PRIORITY = -999;

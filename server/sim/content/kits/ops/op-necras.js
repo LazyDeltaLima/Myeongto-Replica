@@ -120,7 +120,7 @@ const S2 = 'skchr_necras_2';
 const S3 = 'skchr_necras_3';
 /** S2's link: its record in her shot.throws (tools/build-data.mjs opShot). */
 const LINK = 'projectile_chr_necras_s2';
-export const SKELETON = 'token_10043_necras_skeltn';
+const SKELETON = 'token_10043_necras_skeltn';
 /** The summon queue: one summon / upgrade every 0.1 s (necras_t_1[spawn_token] interval). */
 const QUEUE_EVERY = 0.1;
 /** UpgradeDragon twice for an upgraded summon: the second 0.1 s later (necras_s_3[delay_upgrade]). */

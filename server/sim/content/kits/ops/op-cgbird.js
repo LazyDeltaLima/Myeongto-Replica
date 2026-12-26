@@ -54,7 +54,7 @@ const S2 = 'skchr_cgbird_2';
 const S3 = 'skchr_cgbird_3';
 export const PHANTOM = 'token_10003_cgbird_bird';
 /** PRTS 转瞬即逝的幻影 备注 "幻影的持有上限为3个" (no blackboard key). */
-export const PHANTOM_HOLD_CAP = 3;
+const PHANTOM_HOLD_CAP = 3;
 
 /**
  * RIN-X "攻击范围扩大": the picked module's own range grid (its range-only talent change, talentIndex −1), or null — the
@@ -71,7 +71,7 @@ function moduleRange(chess) {
  * holding `prob` — a module's upgrade (RIN-Y stage 3: 40 %) follows the base talent in the variant data.
  * @param {{ talents?: Array<{ bb?: Bb } | null> } | null | undefined} def normalised token def
  */
-export function phantomTalent(def) {
+function phantomTalent(def) {
   /** @type {Bb} */
   let out = {};
   for (const t of def?.talents ?? []) if (t && t.bb && t.bb.prob != null) out = t.bb;

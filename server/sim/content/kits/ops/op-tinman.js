@@ -90,7 +90,7 @@ function alchemyUnit(battle, unit, { at, skill, area, radius, dur, dmg, wither, 
  * (`_ignoreCancelReasonMask` NONE) — her damage-dealt multipliers do not scale it, the kill and the stats stay hers.
  * @type {KitFn}
  */
-export function tinmanKit(bb, chess, def) {
+function tinmanKit(bb, chess, def) {
   const dur = num(bb.projectile_delay_time, 10);
   // the unit's AuraHitBehaviour loads its circle from projectile_range (a fixed CircleRange: that radius as is, 1 without the key —
   // docs/rules/diy.md 「투사체 원의 반경」)

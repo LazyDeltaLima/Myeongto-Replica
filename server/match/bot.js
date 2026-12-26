@@ -78,7 +78,7 @@
 // tools/botbench.mjs.
 
 import { ASPD_MIN } from '../sim/constants.js';
-import { freeSlot, countFree, legalTiles, canPlace, positionClass, placeClass, basePositionClass, parseKey, tileKey, FIELD, pieceDir, boardTileOf, BOSS_MIRROR_COL } from './board.js';
+import { freeSlot, countFree, legalTiles, canPlace, positionClass, placeClass, basePositionClass, isHealer, hitsFly, parseKey, tileKey, FIELD, pieceDir, boardTileOf, BOSS_MIRROR_COL } from './board.js';
 import { rotateOffset, normDir, mirrorDir, oppositeDir } from '../sim/dir.js';
 import { itemKey } from './gamedata.js';
 import { canonicalBuffKey } from '../sim/content/items/aliases.js';
@@ -349,12 +349,10 @@ const chessRec = (m, id, ps = null) => (ps?.gd || m.gd).chess(id);
  */
 const bondOff = (m, id, gd = m.gd) => gd.modeInactiveBonds.has(id)
   || (seasonFeature(m.season, 'coreBondBan') && Array.isArray(m.disabledBonds) && m.disabledBonds.includes(id));
-const isHealer = (/** @type {Rec | null | undefined} */ c) => !!c && (c.dmgType === 'heal' || c.attackKind === 'heal');
 // the record's own position: a 钩索师 / 推击手 is a MELEE blocker like any other (a 高台 does not block)
 const isBlocker = (/** @type {Rec | null | undefined} */ c) => !!c && basePositionClass(c) === 'melee' && (c.stats?.blockCnt ?? 1) > 0 && c.attackKind !== 'none';
 /** 近地悬浮 enemies walk a ground route but are air units (no block, anti-air only — DESIGN §19). */
 const HOVER = new Set(HOVER_KEYS);
-const hitsFly = (/** @type {Rec | null | undefined} */ c) => !!c && !!c.canHitFly && !isHealer(c) && c.attackKind !== 'none';
 
 /**
  * Distinct owned members per bond (board + hand + temp), and per-bond member sets.

@@ -148,7 +148,7 @@ const s2On = (u) => !!(u && u.skill && u.skill.active && u.skill.id === S2);
 const s3On = (u) => !!(u && u.skill && u.skill.active && u.skill.id === S3);
 
 /** 牵绊's kit (a fresh one per summon): no attack, 无敌 and 孤立 (spawnToken adds untargetable). @returns {KitSpec} */
-export function bondKit() {
+function bondKit() {
   return {
     skill: null,
     trait: { noAttack: true },

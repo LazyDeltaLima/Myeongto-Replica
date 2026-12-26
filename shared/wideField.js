@@ -6,7 +6,7 @@
 import { GEO } from './constants.js';
 
 /** A half's width: the two halves of the 2-helper field are 8 columns apart. */
-export const HALF = GEO.PARTNER_COL_OFFSET;
+const HALF = GEO.PARTNER_COL_OFFSET;
 /** The last stage column of the 2-helper field's right half (its spawn). */
 export const LAST = 18;
 /** The stage rows a wide field widens for the browser (widenStageData): the 联防 field (9–12) and the walls around it. */

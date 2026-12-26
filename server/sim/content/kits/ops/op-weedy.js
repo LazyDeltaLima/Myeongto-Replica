@@ -147,7 +147,7 @@ export function rupture(battle, src, e, { duration, perTile, interval }) {
  * @param {{ shooter: Unit, grid?: ReadonlyArray<ReadonlyArray<number>>|null, pick?: 'path' | 'nearest' }} opts
  *   (`pick` left out: 'path')
  */
-export function nitroTarget(battle, { shooter, grid, pick }) {
+function nitroTarget(battle, { shooter, grid, pick }) {
   const keys = absoluteRangeKeys(grid ?? GRID_4_1, shooter.tileR, shooter.tileC, shooter.dir, 0);
   const cands = battle.enemiesInKeys(keys, shooter, { canHitFly: true });
   const key = pick === 'nearest' ? (/** @type {Unit} */ e) => hypot(e.x - shooter.x, e.y - shooter.y) : (/** @type {Unit} */ e) => battle.remainingDistance(e);
@@ -164,7 +164,7 @@ export function nitroTarget(battle, { shooter, grid, pick }) {
  * @param {{ shooter: Unit, src: Unit, atk: number, sbb: Bb, splash: number, shot: Parameters<typeof shotPath>[1], grid?: Grid | null, force: number, pick?: 'path' | 'nearest', target?: Unit | null }} opts
  *   `shot`: the projectile's record
  */
-export function liquidNitrogen(battle, { shooter, src, atk, sbb, splash, shot, grid, force, pick, target = nitroTarget(battle, { shooter, grid, pick }) }) {
+function liquidNitrogen(battle, { shooter, src, atk, sbb, splash, shot, grid, force, pick, target = nitroTarget(battle, { shooter, grid, pick }) }) {
   if (!target) return false;
   const amount = atk * num(sbb.atk_scale, 1);
   // 移动创伤 `value` per tile (PRTS "1200伤害/格"; `dist` is the reach of the cannon trigger, not a factor)

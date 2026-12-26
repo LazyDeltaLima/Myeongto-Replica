@@ -111,7 +111,7 @@ export function funnelRamps(unit) {
 }
 
 /** @param {Unit} unit @param {number} i @returns {FunnelRec} */
-export function funnelRec(unit, i) {
+function funnelRec(unit, i) {
   const R = funnelRamps(unit);
   return R.d[i] || (R.d[i] = { id: null, ramp: 0 });
 }

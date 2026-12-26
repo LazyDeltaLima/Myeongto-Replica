@@ -131,7 +131,7 @@ const SETTLE_HOOKS = Object.freeze(['onActiveBonds', 'onRoundStart', 'onPrepStar
 const COIN_COUNTERS = Object.freeze({ visiShip: 'bondaddon:visi:paid', miraShip: 'bondaddon:mira:paid' });
 
 /** Pay "every `layer` layers +`count` funds" up to the current layers (only while active). @param {MetaCtx} ctx @param {string} bondId */
-export function settleCoins(ctx, bondId) {
+function settleCoins(ctx, bondId) {
   if (!ctx.bondActive(bondId)) return 0;
   const p = buff(ctx, bondId, 'bond_layer_gain_coin');
   const step = n(p.layer), count = n(p.count);
@@ -219,7 +219,7 @@ export const TEMPLATES = Object.freeze({
  * general/'s):
  * the reward first (it wrapped the handler before it), 远见's funds before its discount latch.
  */
-export const PREP_ORDER = Object.freeze([
+const PREP_ORDER = Object.freeze([
   REWARD_KEY, 'bond_activated_add_layer', 'bond_layer_gain_coin', DISCOUNT_KEY, 'bond_goods_disc_tier2',
   'bond_refresh_shop_next_free', 'bond_layer_shop_same_tier',
 ]);

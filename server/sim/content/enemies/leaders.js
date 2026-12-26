@@ -17,6 +17,7 @@ import {
 } from './archetypes.js';
 import { ownStun } from '../../buffs.js';
 import { hypot, powi } from '../../detmath.js';
+import { segDist } from '../../body.js';
 import { ALMOST_VERTICAL, enemyCastStand, enemyEnds, interruptEnemyCast, routeSide } from '../../ai.js';
 import { ENEMY_RECORD } from '../items/shared.js';
 /** @import { Battle } from '../../Battle.js' */
@@ -707,13 +708,6 @@ function kitLeaderMisc(key, ab, e) {
 
 // ---------------------------------------------------------------------------------------------------------------
 // multi-form leaders (悬赏 bounty targets): the first knock-out switches them to their second form (reborn helper)
-
-/** Distance from point p to segment a–b. @param {number} px @param {number} py @param {number} ax @param {number} ay @param {number} bx @param {number} by */
-function segDist(px, py, ax, ay, bx, by) {
-  const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
-  const t = L > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L)) : 0;
-  return hypot(px - (ax + t * dx), py - (ay + t * dy));
-}
 
 /** 巨大的丑东西 · melee ×rage; KO ⇒ self-destruct (big stun) and the 大祭司 pilot ejects: no attack, unblockable, own DEF/RES,
  *  faster, loses bird_run.damage true HP per second. (巨蕈/木桩 tiles and its ranged splash attack have no counterpart here:

@@ -1951,8 +1951,6 @@ export class SkillRuntime {
     this.ammoLeft += k;
     return k;
   }
-  /** @param {number} seconds */
-  extend(seconds) { if (this.active && Number.isFinite(this.timeLeft) && Number.isFinite(seconds)) this.timeLeft += seconds; }
   addCharge(n = 1) { if (!Number.isFinite(n)) return; this.charges = Math.max(0, Math.min(this.maxCharges, this.charges + n)); if (this.charges >= this.maxCharges) this.sp = this.spCost; }
   stop() { this.end('stopped'); }
 

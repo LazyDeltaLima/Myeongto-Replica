@@ -36,7 +36,7 @@ import { layerGainRoom } from '../../shared/constants.js';
  */
 
 export const HARMONY_BOND = 'maniShip';
-export const DEPUTY_BOND = 'deputShip';
+const DEPUTY_BOND = 'deputShip';
 
 /**
  * Bonds of a chess piece: own bonds ∪ bonds granted by 变形同构体 pairings.

@@ -76,7 +76,7 @@ import { ascensionRelic } from '../../shared/ascensionRelics.js';
  */
 const STATE_SKIP = new Set(['m', 'gd', 'connected', 'left', 'ready', 'infoReady', 'infoReroll', 'lastEmoteAt', 'autoplay']);
 /** @param {Match} m */
-export function traitState(m) {
+function traitState(m) {
   const seen = new WeakSet();
   return JSON.stringify([...(m?.players?.values?.() ?? [])], function (k, v) {
     if (this && this.constructor && this.constructor.name === 'PlayerState' && (STATE_SKIP.has(k) || k.startsWith('_'))) return undefined;
@@ -223,9 +223,6 @@ export function registryFor(data) {
   }
   return reg;
 }
-
-/** Tests: drop the singleton. */
-export function resetDefaultRegistry() { defaultRegistry = null; }
 
 // =====================================================================================================
 // dispatcher

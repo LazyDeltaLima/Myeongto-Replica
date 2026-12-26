@@ -65,8 +65,8 @@ export const ASCENSION_PRESET = 'ascension';
  * The 规则 switch and the queues of a season with 临界 (maintainer decisions 2026-12-21: 临界 takes 休闲's place, the
  * other seasons keep theirs; 临界 queues too).
  */
-export const ASCENSION_RULE_PRESETS = Object.freeze(['classic', ASCENSION_PRESET, 'custom']);
-export const ASCENSION_QUEUE_PRESETS = Object.freeze(['classic', ASCENSION_PRESET]);
+const ASCENSION_RULE_PRESETS = Object.freeze(['classic', ASCENSION_PRESET, 'custom']);
+const ASCENSION_QUEUE_PRESETS = Object.freeze(['classic', ASCENSION_PRESET]);
 
 /** Every preset of any season: what the wire and the stats records take. */
 const ALL_PRESETS = Object.freeze(['classic', 'casual', ASCENSION_PRESET, 'custom']);
@@ -89,7 +89,7 @@ export const isQueuePreset = (v) => typeof v === 'string' && ALL_QUEUE_PRESETS.i
  * (shared/seasons.js seasonOpen, offeredFeatures).
  * @param {unknown} season @param {ReadonlySet<string> | readonly string[] | null | undefined} open
  */
-export const hasAscension = (season, open) => seasonOpen(season, 'ascension', open);
+const hasAscension = (season, open) => seasonOpen(season, 'ascension', open);
 
 /** The 规则 switch of a season (header). @param {unknown} season @param {ReadonlySet<string> | readonly string[] | null | undefined} open */
 export const seasonPresets = (season, open) => (hasAscension(season, open) ? ASCENSION_RULE_PRESETS : RULE_PRESETS);
@@ -151,33 +151,33 @@ export const CUSTOM_LIMITS = Object.freeze({
  * The base orders of the enemies' round effects (enemies.base, maintainer decision 2026-12-04): a difficulty's official
  * order (config.json modes[m].enemyEffects of the room's type, co-op or solo: customBaseMode) or none at all.
  */
-export const CUSTOM_ENEMY_BASES = Object.freeze(['FUNNY', 'NORMAL', 'HARD', 'ABYSS', 'none']);
+const CUSTOM_ENEMY_BASES = Object.freeze(['FUNNY', 'NORMAL', 'HARD', 'ABYSS', 'none']);
 /** The 机变 families a round may be set to (choices.json schedule families: 赏金通缉 / 物资补给 / 机密商店 / 战术决策). */
 export const CUSTOM_SP_FAMILIES = Object.freeze(['bounty', 'supply', 'shop', 'tactic']);
 /**
  * A round's 机变 setting (enemies.rounds[r].sp, maintainer decision 2026-12-07): none, 随机 (the families by weight),
  * or one family.
  */
-export const CUSTOM_SP_KINDS = Object.freeze(['', 'random', ...CUSTOM_SP_FAMILIES]);
+const CUSTOM_SP_KINDS = Object.freeze(['', 'random', ...CUSTOM_SP_FAMILIES]);
 /** A 随机 round's weights need this many families above 0 (maintainer decision 2026-12-07: one left is a fixed family). */
 export const CUSTOM_SP_MIN_FAMILIES = 2;
 /** What a hit of the limit or more on a leader does: cancelled (official), lands as the limit, no limit. */
-export const CUSTOM_HIT_MODES = Object.freeze(['void', 'clamp', 'none']);
+const CUSTOM_HIT_MODES = Object.freeze(['void', 'clamp', 'none']);
 /** The prep length (co-op only): official, ×1.5, ×2, or a fixed number of seconds (`prepSec`). */
-export const CUSTOM_PREP_MODES = Object.freeze(['official', 'x1.5', 'x2', 'fixed']);
+const CUSTOM_PREP_MODES = Object.freeze(['official', 'x1.5', 'x2', 'fixed']);
 /** A bond's setting: random (absent: left to the draw), always banned (official absence), never drawn. */
-export const CUSTOM_BOND_PICKS = Object.freeze(['ban', 'allow']);
+const CUSTOM_BOND_PICKS = Object.freeze(['ban', 'allow']);
 /**
  * An operator's setting (ops.pick, maintainer decision 2026-12-18): as the bonds leave it (absent: out of the shop and
  * of the 自选 stock once every bond of it is absent — shared/seasons.js operatorOff), out every match, or in every match
  * whatever its bonds.
  */
-export const CUSTOM_OP_PICKS = Object.freeze(['ban', 'allow']);
+const CUSTOM_OP_PICKS = Object.freeze(['ban', 'allow']);
 /**
  * A 特训敌人 type's setting: random (absent: left to the draw), never drawn, always drawn; 'allow' joins another
  * season's type to the draw (shared/seasonBorrow.js — absent, such a type stays out).
  */
-export const CUSTOM_TYPE_PICKS = Object.freeze(['ban', 'force', 'allow']);
+const CUSTOM_TYPE_PICKS = Object.freeze(['ban', 'force', 'allow']);
 /** The official number of 特训敌人 types a match draws (factions.json specialEnemyNum, both seasons). */
 export const OFFICIAL_TYPE_COUNT = 3;
 
@@ -880,7 +880,7 @@ export function ascensionDeputAspd(layers) {
 }
 
 /** What each 临界 step adds to a co-op match's trophies (ascensionTrophyMul). */
-export const ASCENSION_TROPHY_PER_STEP = 0.05;
+const ASCENSION_TROPHY_PER_STEP = 0.05;
 
 /**
  * The trophy multiplier of a co-op 临界 match at `step` (maintainer decisions 2026-12-21: co-op 临界 gives trophies, the
@@ -913,7 +913,7 @@ export function customBaseMode(mode, modes, base) {
  * none of that difficulty), null for 'none'.
  * @param {string} modeId @param {unknown} modes config.json modes @param {unknown} base @returns {string | null}
  */
-export function customBaseModeId(modeId, modes, base) {
+function customBaseModeId(modeId, modes, base) {
   if (base === 'none') return null;
   const own = isObj(modes) && isObj(modes[modeId]) ? /** @type {EffectMode} */ (modes[modeId]) : {};
   return baseModeEntry(own, modes, base)?.[0] ?? modeId;
@@ -1129,7 +1129,7 @@ export function customSpCards(schedule, modes, modeId, base, plan, r, family) {
 
 /** The multiplier of each prep length setting (`fixed` takes flow.prepSec instead). */
 /** @type {Readonly<Record<string, number>>} */
-export const CUSTOM_PREP_MUL = Object.freeze({ official: 1, 'x1.5': 1.5, x2: 2 });
+const CUSTOM_PREP_MUL = Object.freeze({ official: 1, 'x1.5': 1.5, x2: 2 });
 
 /**
  * A co-op round's prep in real seconds under the custom `flow` settings: the official `p` × the setting's multiplier

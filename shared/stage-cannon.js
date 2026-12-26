@@ -11,7 +11,7 @@ export const CANNON_KEY = 'trap_196_cnnon';
 export const CANNON_EVERY = 6;
 /** EnemyCannon00D's and SelectNormalTarget's range 4-1 at the device's level 1 (character_table talents): its own tile
  * and the four ahead. */
-export const CANNON_REACH = 4;
+const CANNON_REACH = 4;
 
 /**
  * The level's runes that reach the entity of table key `key` (`stage.runes`): a rune's `char` string becomes the
@@ -21,7 +21,7 @@ export const CANNON_REACH = 4;
  * @param {string} key
  * @returns {{ key?: string, bb?: Record<string, unknown>, bbStr?: Record<string, unknown> }[]}
  */
-export function runesFor(runes, key) {
+function runesFor(runes, key) {
   return (Array.isArray(runes) ? runes : []).filter((r) => {
     const ids = typeof r?.bbStr?.char === 'string' ? r.bbStr.char.split('|') : null;
     return !ids || ids.includes(key);

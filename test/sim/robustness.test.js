@@ -404,7 +404,7 @@ test('helpers validate their inputs: spawnDevice / relocate / spawnToken / spawn
   for (const p of b.projectiles.list) assert.ok([p.x, p.y, p.tx, p.ty, p.maxAge].every(Number.isFinite));
   h.step(45);
   assert.equal(b.projectiles.list.length, 0);
-  // skills: NaN cost multipliers, NaN extensions and ammo never freeze the skill
+  // skills: NaN cost multipliers and ammo never freeze the skill
   const sk = h.unit('t_guard').skill;
   sk.spCostMul = NaN;
   assert.equal(sk.spCostMul, 1);
@@ -412,7 +412,7 @@ test('helpers validate their inputs: spawnDevice / relocate / spawnToken / spawn
   assert.ok(sk.sp <= sk.spCost + 1e-9, 'sp ≤ cost immediately after a cost change');
   sk.spCostMul = 1;
   sk.activate('test', { free: true });
-  sk.extend(NaN); sk.addAmmo(NaN); sk.addCharge(NaN);
+  sk.addAmmo(NaN); sk.addCharge(NaN);
   h.run(6);
   assert.equal(sk.active, false, 'duration skill still ends');
   checkInvariants(b);
@@ -634,7 +634,7 @@ function chaosContent(cr, P, pools) {
           case 12: b.heal(any(), u, w(), { overheal: cr.chance(0.5) }); break;
           case 13: b.dealDamage(any(), u, { amount: w(), type: cr.pick(['phys', 'arts', 'true', 'element']), element: cr.pick(['burn', 'neural', 'apoptosis', 'erosion']), mul: w() }); break;
           case 14: b.addDp(u.ownerId, w()); b.addLayers(u.ownerId, 'bond_x', w()); b.addCoins(u.ownerId, w()); break;
-          case 15: if (u.skill) { const m = cr.int(5); if (m === 0) u.skill.gainSp(w()); else if (m === 1) u.skill.activate('chaos', { free: cr.chance(0.5) }); else if (m === 2) u.skill.end('chaos'); else if (m === 3) u.skill.extend(w()); else u.skill.spCostMul = w(); } break;
+          case 15: if (u.skill) { const m = cr.int(5); if (m === 0) u.skill.gainSp(w()); else if (m === 1) u.skill.activate('chaos', { free: cr.chance(0.5) }); else if (m === 2) u.skill.end('chaos'); else if (m === 3) u.skill.addAmmo(w()); else u.skill.spCostMul = w(); } break;
           case 16: b.after(w(), () => { const v = any(); if (v) b.kill(v); }, { owner: cr.chance(0.5) ? u : null }); break;
           case 17: b.every(w(), () => { const v = any(); if (v && cr.chance(0.05)) b.retreat(v); }, { owner: u }); break;
           case 18: if (cr.chance(0.002)) b.forceEnd(cr.pick(['forced', 'timeout'])); break;

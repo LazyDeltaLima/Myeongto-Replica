@@ -33,7 +33,7 @@ import { num } from './shared.js';
 /** @import { TickEv, DeathEv } from '../support/index.js' */
 
 /** The trace ability's search cooldown (`_searchCoolDown`), s. */
-export const WALKER_SEARCH = 1;
+const WALKER_SEARCH = 1;
 
 /** The nearest tile of the field rect a ground unit can stand on to (x, y), or null (`_summonOnNearestPassableTile`). @param {Battle} battle @param {number} x @param {number} y */
 export function nearestGroundTile(battle, x, y) {

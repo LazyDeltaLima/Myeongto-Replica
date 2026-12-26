@@ -5,11 +5,11 @@
 import { EMOTES, EMOTE_COOLDOWN_MS } from '../../shared/constants.js';
 /** @import { Match } from './Match.js' */
 /** @import { PlayerState } from './PlayerState.js' */
-export const BOT_EMOTES_ON = process.env.SP_BOT_EMOTES !== '0';
+const BOT_EMOTES_ON = process.env.SP_BOT_EMOTES !== '0';
 /** @param {string} name */
 const E = (name) => `autochess_battle_${name}`;
 /** @param {Match | null | undefined} m */
-export function hasHumans(m) {
+function hasHumans(m) {
   return !!m?.order?.some((p) => p && !p.isBot) && !!m?.order?.some((p) => p?.isBot);
 }
 /**

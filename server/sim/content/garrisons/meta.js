@@ -42,7 +42,7 @@ export { runGarrisonsOf, triggerGainEffects } from './prep/triggers.js';
 /** @import { GarrisonHandlers } from './prep/shared.js' */
 
 /** effectKey → handler (the registered objects; an effect key in two families throws). */
-export const HANDLERS = (() => {
+const HANDLERS = (() => {
   /** @type {Record<string, GarrisonHandlers>} */
   const out = {};
   for (const t of [LAYERS, SHOP, EQUIP, TRIGGERS]) {

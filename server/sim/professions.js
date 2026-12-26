@@ -125,7 +125,7 @@ import { numOr as num } from '../../shared/values.js';
 const P = (o) => Object.freeze(o);
 
 /** @type {Readonly<Record<string, Readonly<Profile>>>} */
-export const PROFESSION_DEFAULTS = Object.freeze({
+const PROFESSION_DEFAULTS = Object.freeze({
   SNIPER: P({ attack: 'ranged', dmgType: 'phys', projectile: 'arrow', canHitFly: true }),
   CASTER: P({ attack: 'ranged', dmgType: 'arts', projectile: 'bolt', canHitFly: true }),
   MEDIC: P({ attack: 'ranged', dmgType: 'heal', projectile: 'orb', canHitFly: true, heal: { mode: 'single' } }),
@@ -629,8 +629,8 @@ const installMystic = (battle, unit) => {
 };
 
 /** Refresh period / lifetime (s) of a bard trait's 生命回复速度 buff: it lapses within BARD_REGEN_DUR once the bard stops. */
-export const BARD_REGEN_IV = 0.25;
-export const BARD_REGEN_DUR = 0.5;
+const BARD_REGEN_IV = 0.25;
+const BARD_REGEN_DUR = 0.5;
 
 /**
  * 吟游者 trait "不攻击，持续恢复范围内所有友军生命（每秒相当于自身攻击力10%的生命）": PRTS 分支特性信息 吟游者 "特性为基于自身攻击力
@@ -814,7 +814,6 @@ export const SUB = Object.freeze({
   reaper: P({ noHeal: true, allInRange: true, install: installReaperHeal }),
   sword: P({ hits: 2 }),
   artsfghter: P({ dmgType: 'arts' }),
-  swordmaster: P({ hits: 2 }),
   // --- PIONEER
   pioneer: P({}),
   charger: P({ install: installCharger }),
@@ -987,6 +986,3 @@ export function resolveProfile(def, kitTrait = null) {
   }
   return p;
 }
-
-/** Every subProfessionId with a specific behaviour (used by tests to check coverage). */
-export const KNOWN_SUBPROFESSIONS = Object.freeze(Object.keys(SUB));

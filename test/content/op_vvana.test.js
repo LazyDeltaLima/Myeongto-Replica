@@ -203,7 +203,7 @@ test('S2 烛燃影息 (MANUAL, DEFAULT): 28 / 30 s, ATK +20 / 30 %, DEF +80 / 11
     approx(u.s.def, u.base.def * (1 + sk.bb.def), `T${tier}: DEF`);
     assert.ok(h.runUntil(() => u.blocking.length === 2, 10), `T${tier}: block 2 (阻挡数+1)`);
     const n0 = atkHits(h, u).length;
-    u.skill.extend(300);
+    u.skill.timeLeft += 300;
     h.run(300);
     const attacks = byAttack(atkHits(h, u).slice(n0));
     const both = attacks.filter((a) => new Set(a.map((c) => c.target)).size === 2);
@@ -324,7 +324,7 @@ test('T2 散华: hits on elite / leader enemies give a 护盾 layer at 20 % (AFT
     const { h, u } = field({ tier, elite, mod, skill: s3 ? 2 : 1, seed: 21 });
     if (!s3) h.b.on('spGain', (c) => { if (c.unit === u) c.amount = 0; });
     const el = h.spawn('enemy_elite', { pos: [10, 6] });
-    if (s3) { u.skill.gainSp(999); u.skill.activate('test'); h.runUntil(() => u.skill.active, 2); u.skill.extend(600); }   // (extended once started, after its begin clip)
+    if (s3) { u.skill.gainSp(999); u.skill.activate('test'); h.runUntil(() => u.skill.active, 2); u.skill.timeLeft += 600; }   // (extended once started, after its begin clip)
     let gains = 0, rolls = 0;
     const cap = mod === AFTY && tier === 6 ? 2 : 1;
     h.b.on('damaged', (c) => {

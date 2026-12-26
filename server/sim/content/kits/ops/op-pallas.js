@@ -69,7 +69,7 @@ export const PEAK_KEY = 'talent:pallas:peak';
 /** The S3 holder's DEF / block buff, per 帕拉斯 (independentCharacterSource). @param {Unit} unit */
 export const holderKey = (unit) => `skill:pallas:blessing#${unit.id}`;
 /** The status the holder shows (its official effect: pallas_s_3[effect], render/fxstatus.js). */
-export const BLESSING = 'pallas:blessing';
+const BLESSING = 'pallas:blessing';
 
 /** @param {Unit | null | undefined} a */
 const isMinos = (a) => !!a && a.kind === 'op' && hasPower(a, MINOS);
@@ -115,7 +115,7 @@ function peakSources(battle) {
  * aura may select it), else herself.
  * @param {Battle} battle @param {Unit} unit
  */
-export function blessingHolder(battle, unit) {
+function blessingHolder(battle, unit) {
   const [fr, fc] = frontOf(unit.tileR, unit.tileC, unit.dir, 1);
   const a = battle.grid.inRect(fr, fc) ? battle.unitAt(fr, fc) : null;
   if (a && a !== unit && a.side === 'ally' && a.kind === 'op' && a.deployed && a.ground !== false && battle.grid.isLow(fr, fc)

@@ -83,9 +83,9 @@ const S3 = 'skchr_phatm2_3';
 export const CALL = 'token_10054_phatm2_encdool';
 export const CAGE = 'token_10055_phatm2_mndclv';
 /** phatm2_s_1[unmove]: the root's 神经损伤 amplifier (one per target, the strongest). */
-export const UNMOVE = 'phatm2:unmove';
+const UNMOVE = 'phatm2:unmove';
 /** phatm2_t_2[attack_speed]: the ASPD cut of enemies in a 神经损伤 burst (one per enemy, the strongest). */
-export const DREAM = 'phatm2:dream';
+const DREAM = 'phatm2:dream';
 /** The client's trigger period of her field / range effects. */
 const IV = 0.1;
 /** The call's 诱导 period. */

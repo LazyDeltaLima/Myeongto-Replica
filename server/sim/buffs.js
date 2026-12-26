@@ -29,29 +29,6 @@ function resistPalsyDecay({ battle, unit, buff }) {
 }
 
 /**
- * Additive mod keys (summed; × stacks). `atkFinal` / `defFinal` = 最终加算 (FINAL_ADDITION): added after the percentages
- * (units.js _recalc). `aspdPct` =
- * an ATTACK_SPEED MULTIPLIER: (base + Σ`aspd`) × (1 + Σ`aspdPct`), as the attribute formula multiplies every other one. `hpRegenPct` = the
- * MULTIPLIER of both 生命回复速度 attributes, the flat and the max-HP one.
- */
-export const ADD_KEYS = Object.freeze([
-  'atkFlat', 'atkPct', 'atkFinal', 'defFlat', 'defPct', 'defFinal', 'hpFlat', 'hpPct', 'resFlat', 'aspd', 'aspdPct', 'batPct', 'blockCnt',
-  'rangeExtend', 'defIgnoreFlat', 'defIgnorePct', 'resIgnoreFlat', 'resIgnorePct', 'dodgePhys', 'dodgeArts',
-  'spRecoveryFlat', 'maxTargets', 'taunt', 'hpRegen', 'hpRegenRatio', 'hpRegenPct', 'spCostFlat', 'moveFlat', 'massFlat',
-  // 阻挡半径倍率 (PRTS 数值范围 BLOCK_RADIUS_SCALE, default 1): the air-block radius 0.8944 × (1 + Σ) — Battle._searchBlockees
-  'blockRadiusScale',
-]);
-/**
- * Multiplicative mod keys (product; ^ stacks). `atkBaseMul` / `defBaseMul` / `hpBaseMul` / `resBaseMul` scale the base attribute alone
- * (units.js _recalc); those of a `rune` buff are no part of the product (aggregateMods `runes`).
- */
-export const MUL_KEYS = Object.freeze([
-  'atkBaseMul', 'defBaseMul', 'hpBaseMul', 'resBaseMul',
-  'atkMul', 'defMul', 'hpMul', 'resMul', 'moveMul', 'dmgDealtMul', 'dmgTakenMul', 'physTakenMul', 'artsTakenMul',
-  'trueTakenMul', 'elemTakenMul', 'elementalTakenMul', 'healingDealtMul', 'healingTakenMul', 'spRecoveryMul', 'redeployMul',
-  'atkScaleMul', 'physDealtMul', 'artsDealtMul',
-]);
-/**
  * Boolean flag keys (OR). `taunt` is also accepted as a numeric mod. `liftoff` = 起飞 of an ally (蒂比's skills): blocks
  * no ground enemy (Battle._blockerFor), 对地规避 against ground enemies (targeting.js evadesGround); it stays a ground
  * unit on its tile (`unit.ground` unchanged). `noHeal` = 禁疗 towards others: no heal from another unit and no heal pick of one, unless the heal ignores 禁疗; `healFree`
@@ -206,9 +183,6 @@ export const ownStun = (u) => /** @type {Buff[]} */ (u.buffs).some((b) => b.flag
  * 麻痹 is stack-based: it decays instead (RESIST_PALSY_DECAY).
  */
 export const RESIST_STATUSES = Object.freeze(new Set(['stun', 'freeze', 'cold', 'fear', 'attract']));
-
-/** Statuses that should be reported to clients as `['status', id, key, on]`. */
-export const VISIBLE_STATUS = new Set(Object.keys(STATUS));
 
 /** @param {number} v */
 function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }

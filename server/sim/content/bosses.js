@@ -96,7 +96,7 @@ import {
 import { afterCast } from './enemies/helpers.js';
 import { hypot, powi } from '../detmath.js';
 import { eventSteps, lifeTurns, pulseTurns, stopSteps } from '../projectiles.js';
-import { hitRect, bodyInRadius } from '../body.js';
+import { hitRect, bodyInRadius, segDist } from '../body.js';
 import { effectRecord } from './support/index.js';
 import { blockHit, isNormalDamage } from '../damage.js';
 import { boomLife, beforeHit } from './enemies/archetypes.js';
@@ -570,7 +570,7 @@ function ownAttackTurn(b, e, P, acc, found) {
 const ownSwingCut = (e, sw) => e.castCuts !== sw.cuts;
 
 /** @param {Battle} b @param {Unit} e @param {Unit[]} list @param {{ turn?: number }} P the kit's state (`turn`: the rotation) @returns {Unit[]} */
-export function fairOrder(b, e, list, P) {
+function fairOrder(b, e, list, P) {
   const l = byPriority(e, list);
   if (b.players.length < 2 || l.length < 2) return l;
   const key = (/** @type {Unit} */ u) => `${e.blockedBy === u ? 0 : 1}|${u.s.taunt || 0}`;
@@ -605,12 +605,6 @@ function stunBlast(b, src, by, r, c, stun, dot, dur, kind) {
     if (dot > 0 && dur > 0) b.addBuff(u, { key: `boss:${kind}Dot`, duration: dur, refresh: 'replace', interval: 1, visible: true,
       onTick: (/** @type {BuffTick} */ { battle, unit }) => battle.dealDamage(src, unit, { amount: dot, type: 'phys', canDodge: false, ignoreSelect: true, tags: ['enemyAbility', kind] }) });
   }
-}
-/** Distance from point p to segment a–b. @param {number} px @param {number} py @param {number} ax @param {number} ay @param {number} bx @param {number} by */
-function segDist(px, py, ax, ay, bx, by) {
-  const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
-  const t = L > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L)) : 0;
-  return hypot(px - (ax + t * dx), py - (ay + t * dy));
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -3386,7 +3380,7 @@ export const BOSS_KITS = Object.freeze({
 export const BOSS_KEYS = Object.freeze(Object.keys(BOSS_KITS));
 /** Stage tokens a leader switches on (template `devices`, not in data/enemies.json), spawned as enemies with an inline record. */
 /** @type {Readonly<Record<string, BossKit>>} */
-export const DEVICE_KITS = Object.freeze({
+const DEVICE_KITS = Object.freeze({
   trap_039_dstnta: kitBrood,           // 子代 (盐风主教昆图斯's 断裂生殖)
   trap_185_vtlntw: kitGolden,          // 黄金回响 (阿利斯泰尔's 莫非王土 on a 冲击式施术单元)
 });

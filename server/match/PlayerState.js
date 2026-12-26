@@ -312,8 +312,6 @@ export class PlayerState {
     this.lpAtFinal = null;
     /** a custom 「共享」 match: the strategy's starting LP (the seat's part of the team LP when it leaves, platform.js) */
     this.lpStart = null;
-    /** last combat result for this player (unite carry state, bounties) */
-    this.lastResult = null;
     this._deployMap = /** @type {Map<string, 'melee' | 'ranged'> | null} */ (null);
     /** the deploy field of `_deployMap` ('normal' | 'bossL' | 'bossR', Match.deployFieldOf) */
     this._deployField = /** @type {string | undefined} */ (undefined);

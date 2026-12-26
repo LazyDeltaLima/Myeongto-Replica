@@ -100,7 +100,7 @@ const T2_RADIUS = 1.1;
 const GROUND = Object.freeze({ canHitFly: false, groundOnly: true });
 
 /** An elite or leader enemy (the ELITE | BOSS level mask of the client's validators; targeting.js priority 'elite'). @param {Unit | null | undefined} e */
-export const eliteOrLeader = (e) => !!e && (!!e.isBoss || e.def?.rank === 'ELITE' || e.def?.rank === 'BOSS');
+const eliteOrLeader = (e) => !!e && (!!e.isBoss || e.def?.rank === 'ELITE' || e.def?.rank === 'BOSS');
 /** His stored energies (per deployment): `n` normal, `e` elite, `q` the volleys in flight per target id. @param {Unit} unit */
 const stateOf = (unit) => unit.trait.ebn ?? (unit.trait.ebn = { n: 0, e: 0, q: new Map() });
 

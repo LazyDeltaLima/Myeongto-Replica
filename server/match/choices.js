@@ -226,7 +226,7 @@ export function cardTargetBonds(gd, effectId) {
  * without one — test fixtures — fits every kind).
  * @param {ChoiceCard | null | undefined} c @param {string | null} [kind]
  */
-export function draftBounty(c, kind = null) {
+function draftBounty(c, kind = null) {
   if (!c) return false;
   if (kind != null && typeof c.draftPool === 'string' && c.draftPool !== kind) return false;
   if (typeof c.draft === 'boolean') return c.draft;
@@ -387,7 +387,7 @@ function bountyDraftCards(gd, rng, n, sch, round) {
  * @param {((id: string) => boolean) | null} [itemAvailable]
  * @returns {ChoiceCard[] | null}
  */
-export function shopDraftCards(gd, rng, n, round = null, itemAvailable = null) {
+function shopDraftCards(gd, rng, n, round = null, itemAvailable = null) {
   const spec = gd.choices.shopDraft;
   const slots = spec && Array.isArray(spec.slots) ? spec.slots.filter((/** @type {unknown} */ x) => x && typeof x === 'object') : [];
   if (!slots.length) return null;

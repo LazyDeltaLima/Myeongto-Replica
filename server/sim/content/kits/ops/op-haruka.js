@@ -64,7 +64,7 @@ const S3 = 'skchr_haruka_3';
 /** A bubble (haruka_t_1): one per unit, whoever gave it — the selector skips holders. */
 export const BUBBLE = 'haruka:bubble';
 /** The S3 levitation damage (haruka_s_3_debuff). */
-export const FLOAT_DOT = 'haruka:float';
+const FLOAT_DOT = 'haruka:float';
 /** 浮光泡影: the break delay when the talent carries no `interval`. */
 const BREAK_DELAY = 0.5;
 /** S3's levitation damage: the first tick (haruka_s_3_debuff firstTriggerInterval). */

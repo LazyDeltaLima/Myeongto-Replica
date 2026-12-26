@@ -156,8 +156,6 @@ export const posKey = (u) => Math.round(u.y) * COLS + Math.round(u.x);
 export const cheb = (a, b) => (b.hitArea ? bodyTileReach(b, Math.round(a.y), Math.round(a.x))
   : a.hitArea ? bodyTileReach(a, Math.round(b.y), Math.round(b.x))
     : Math.max(Math.abs(Math.round(a.y) - Math.round(b.y)), Math.abs(Math.round(a.x) - Math.round(b.x))));
-/** Normal attack hit on its primary target (no splash, no chain jump). @param {DmgRec | null | undefined} dmg */
-export const isMainHit = (dmg) => !!dmg && dmg.isAttack && !dmg.isSplash && !(dmg.tags && dmg.tags.includes('chain'));
 /**
  * `damaged` ctx that sets off a "受到攻击时" counter: a damage instance from an enemy, of any kind — its normal attack, a
  * skill hit, an area pulse (深溟巢涌者's 无途径 法术伤害). The official counters fire on ON_TAKE_DAMAGE from a source of the
@@ -188,7 +186,7 @@ export const hurtSpDamage = (ctx) => !!ctx.dmg && !ctx.dmg.noSp && ctx.type !== 
  */
 export const tellDir = (battle, u) => battle.fx('turnDir', { x: u.x, y: u.y, id: u.id, dir: u.dir });
 /** A timed skill is running (no SP may be gained). @param {Unit} u */
-export const skillBusy = (u) => !!u.skill?.running;
+const skillBusy = (u) => !!u.skill?.running;
 /** Give SP unless a timed skill is running (AK: no SP gain during a skill). @param {Unit | null | undefined} u @param {number} n @param {string} [reason] */
 export function giveSp(u, n, reason = 'talent') {
   if (!u || !u.skill || u.skill.noSkill || skillBusy(u) || !(n > 0)) return 0;

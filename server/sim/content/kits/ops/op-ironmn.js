@@ -90,8 +90,8 @@ import { frontOf } from '../../../dir.js';
 const S1 = 'skchr_ironmn_1';
 const S2 = 'skchr_ironmn_2';
 const S3 = 'skchr_ironmn_3';
-export const PILE1 = 'token_10027_ironmn_pile1';
-export const PILE2 = 'token_10027_ironmn_pile2';
+const PILE1 = 'token_10027_ironmn_pile1';
+const PILE2 = 'token_10027_ironmn_pile2';
 export const CRAB = 'token_10027_ironmn_pile3';
 const DEVICES = new Set([PILE1, PILE2, CRAB]);
 /** 节约经费's range when the data carries none: his tile and the 8 around it (x-4). */
@@ -114,7 +114,7 @@ const isOp = (a) => !!a && a.kind === 'op' && a.side === 'ally';
  */
 export const deviceState = (unit) => unit.mem.craftsman ?? (unit.mem.craftsman = { stock: 0, cap: 0, devices: new Set() });
 /** The owner's devices standing on the field. @param {Unit} unit */
-export const devicesUp = (unit) => [...deviceState(unit).devices].filter((d) => up(d));
+const devicesUp = (unit) => [...deviceState(unit).devices].filter((d) => up(d));
 /** Stock +n, capped at the 持有上限 (RechargeToken). @param {Unit} unit @param {number} n */
 export function rechargeDevices(unit, n) {
   const st = deviceState(unit);
@@ -126,7 +126,7 @@ export function rechargeDevices(unit, n) {
  * re-read whenever `sig()` changes (a skill switching the device's mode). Removed from everyone when the device leaves.
  * @param {Battle} battle @param {Unit} dev @param {{ key: string, select: () => Unit[], mods: (a: Unit) => Record<string, number>, sig?: () => unknown }} opts
  */
-export function deviceAura(battle, dev, { key, select, mods, sig = () => 0 }) {
+function deviceAura(battle, dev, { key, select, mods, sig = () => 0 }) {
   const held = new Map(); // operator → signature it was given
   /** @param {Unit} a */
   const drop = (a) => { if (a.findBuff(key)) battle.removeBuff(a, key); held.delete(a); };
@@ -148,7 +148,7 @@ export function deviceAura(battle, dev, { key, select, mods, sig = () => 0 }) {
 }
 
 /** Operators of our side standing on `keys` (absolute tile keys), the device itself excluded. @param {Battle} battle @param {Unit} dev @param {Iterable<number>} keys @param {{ ignoreSelect?: boolean }} [opts] */
-export function opsOn(battle, dev, keys, { ignoreSelect = false } = {}) {
+function opsOn(battle, dev, keys, { ignoreSelect = false } = {}) {
   const set = keys instanceof Set ? keys : new Set(keys);
   const out = [];
   for (const a of battle.allyUnits) {

@@ -87,17 +87,18 @@ const S3 = 'skchr_dminon_3';
 /** 此身为界's projectile hits as it stops (AttachToTarget, HitBehaviour `_onlyCheckHitWhenStop`), at the end of its `_lifeTime`:
  * projectile_chr_dminon_dead 0.7 s after a knock-out (PRTS 备注 "如果是因“被击倒”而离场，则会延迟0.7秒产生伤害"),
  * projectile_chr_dminon_withdraw 0.1 s after any other removal (lifeTurns: 22 / 4 steps). */
-export const KO_DELAY = 0.7, LEAVE_DELAY = 0.1;
+export const KO_DELAY = 0.7;
+const LEAVE_DELAY = 0.1;
 /** 实质坍缩's damage period: "自身每隔1秒…造成法术普通伤害" (PRTS 备注; the text's 每秒). */
-export const COLLAPSE_IV = 1;
+const COLLAPSE_IV = 1;
 /** S3's buff on the allies on the 国度: "每隔0.15秒…施加…（光环效果）" (PRTS 备注). */
-export const S3_AURA_IV = 0.15;
+const S3_AURA_IV = 0.15;
 /** Its lifetime (dminon_s_3[spread]). */
 const S3_AURA_DUR = 0.2;
 /** S1's search for enemies without his mark (dminon_s_1 `triggerInterval`, `firstTriggerInterval`). */
-export const S1_IV = 0.15;
+const S1_IV = 0.15;
 /** S2's buff on the enemies of his range: its period and lifetime (dminon_s_2 / dminon_s_2[unevadeable]). */
-export const S2_IV = 0.15;
+const S2_IV = 0.15;
 const S2_DUR = 0.2;
 /** The lifetime of the ASPD cut (dminon_t_1[atk_speed]: 1 s); half a tick more, as our step ends buffs before its timers run and the next pulse of the same frame takes over without a gap. */
 const CUT_DUR = 1 + TICK / 2;
@@ -119,7 +120,7 @@ const S2_ASPD = 'dminon:s2:aspd';
 /** S1's 【停步标记】 of `u` on an enemy. @param {Unit} u */
 export const haltKey = (u) => `dminon:halt#${u.id}`;
 /** S2's dminon_s_2[unevadeable] of `u` on an enemy. @param {Unit} u */
-export const openKey = (u) => `dminon:s2#${u.id}`;
+const openKey = (u) => `dminon:s2#${u.id}`;
 /** S3's buff of `u` on an ally standing on the 国度. @param {Unit} u */
 export const guardKey = (u) => `dminon:s3#${u.id}`;
 /** AMB-X's slow: the client's dminon_e_tr (overrideEffectKey buff_slowdown: render/fxstatus.js KEY_FX) … */
@@ -150,7 +151,7 @@ function register(battle, unit) {
  * one 国度's own `rangeKeys` when he is the only one.
  * @param {Battle} battle
  */
-export function fieldKeys(battle) {
+function fieldKeys(battle) {
   let one = null, many = null;
   for (const { unit } of domsOf(battle)) {
     if (!up(unit) || !unit.rangeKeys) continue;

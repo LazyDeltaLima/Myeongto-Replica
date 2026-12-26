@@ -38,7 +38,7 @@ const SLOW = 'bdhkgt_s_2';
 /** The disc's projectile: each hit is its `_effectsWhenHit` moment (render/fx/kitofficial.js `hit`). */
 const DISC = 'projectile_chr_bdhkgt_s2';   // (its record in the chess's shot.throws — tools/build-data.mjs opShot — holds its AdvancedMovement `_speed` and the muzzle it leaves)
 /** skchr_bdhkgt_2 TileSelector `_fixedDistance`. */
-export const DISC_TILES = 3;
+const DISC_TILES = 3;
 /** projectile_chr_bdhkgt_s2 `_keepAlreadyHitTime` 1 s: the same enemy again this many turns later. */
 const REHIT_TURNS = lifeTurns(1);
 
@@ -47,7 +47,7 @@ const REHIT_TURNS = lifeTurns(1);
  * of her in her range, the farthest within DISC_TILES.
  * @param {Battle} battle @param {Unit} unit @returns {[number, number]}
  */
-export function discTile(battle, unit) {
+function discTile(battle, unit) {
   const keys = unit.rangeKeySet ?? new Set(unit.rangeKeys);
   for (let k = DISC_TILES; k > 0; k--) {
     const [r, c] = frontOf(unit.tileR, unit.tileC, unit.dir, k);

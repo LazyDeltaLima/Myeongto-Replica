@@ -56,7 +56,7 @@ export function templatesOf(rec) {
 }
 
 /** Does the bond record carry template `key`? @param {BondRec} rec @param {string} key */
-export const hasTemplate = (rec, key) => templatesOf(rec).includes(key);
+const hasTemplate = (rec, key) => templatesOf(rec).includes(key);
 
 /**
  * `{ ...bb, ...bbStr }` of the record's buffs of template `key` — the template's own buff and its `[…]` sub-key buffs

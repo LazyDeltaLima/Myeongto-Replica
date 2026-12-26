@@ -174,7 +174,7 @@ test('S3 锐笔速写 (MANUAL, DEFAULT on its 3-1 box): an enemy only on [0,3] c
     assert.ok(onFront.length > 3 && onSide2.length > 1, `T${tier}: both struck (${onFront.length} / ${onSide2.length})`);
     for (const c of onFront) approx(c.amount, u.base.atk * sk.bb['bgsnow_s_3[atk_up].atk_scale'], `T${tier}: 正前方3格`);
     for (const c of onSide2) approx(c.amount, u.base.atk * sk.bb.atk_scale, `T${tier}: off the line`);
-    u.skill.extend(-999);
+    u.skill.timeLeft -= 999;
     h.step(2);
     assert.deepEqual(u.liveRangeGrid, formOf(tier, elite).rangeGrid, `T${tier}: back to 3-6`);
     approx(u.s.interval, 1.6, `T${tier}: interval back`);

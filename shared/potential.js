@@ -36,7 +36,7 @@ export const FULL_RANK = POTENTIAL_MAX - 1;
 
 /** The 练度 tiers: effects.json CHAR_MAP effect ids in cultivateEffectList order (cultivateNum 1 / 1001 / 2001 / 2060). */
 export const CULTIVATE_EFFECTS = Object.freeze(['aceffect_char_1', 'aceffect_char_2', 'aceffect_char_3', 'aceffect_char_4']);
-export const CULTIVATE_MAX = CULTIVATE_EFFECTS.length - 1;
+const CULTIVATE_MAX = CULTIVATE_EFFECTS.length - 1;
 /** The default 练度: 精英阶段2-60级 (the owner's 「默认满潜满加成」). */
 export const CULTIVATE_DEFAULT = CULTIVATE_MAX;
 
@@ -65,7 +65,7 @@ export function talentAtRank(t, rank) {
 }
 
 /** A talent list at data rank `rank` (talentAtRank of every entry). @param {unknown} list @param {number} rank */
-export function talentsAtRank(list, rank) {
+function talentsAtRank(list, rank) {
   return Array.isArray(list) ? list.map((t) => talentAtRank(t, rank)) : list;
 }
 

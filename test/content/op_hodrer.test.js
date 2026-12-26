@@ -269,7 +269,7 @@ test('S3 死境硝烟 (MANUAL, DEFAULT — 规程 has no trigger row for him): c
     h.b.kill(brute, null);
     u.hp = u.s.maxHp;
     // the stun roll over many attacks ≈ 25 %
-    u.skill.extend(600);
+    u.skill.timeLeft += 600;
     const s0 = h.hooksOf('statusApplied').filter((s) => s.source === u && s.status === 'stun' && s.target === far).length;
     const a0 = atkHits(h, u).filter((c) => c.target === far).length;
     h.run(500);

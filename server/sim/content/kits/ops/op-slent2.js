@@ -78,15 +78,15 @@ const S2 = 'skchr_slent2_2';
 const S3 = 'skchr_slent2_3';
 export const LAMP = 'token_10029_slent2_protrb';
 /** The client's trigger period of slent2_t_1 / slent2_t_2 (talent abilities, triggerInterval 0.1). */
-export const TALENT_IV = 0.1;
+const TALENT_IV = 0.1;
 /** Lifetime of a refreshed effect: a little longer than the refresh period, so it never lapses while it holds. */
 const HOLD = TALENT_IV + 0.05;
 /** atk_to_hp_recovery: its trigger interval (1 s, the first after one interval). */
 const REGEN_IV = 1;
 /** BLS-X stage 2+ max HP (slent2_e_002[max_hp]): one "同名" effect per unit. */
-export const MAXHP_KEY = 'slent2:maxhp';
+const MAXHP_KEY = 'slent2:maxhp';
 /** S3's 不死 (slent2_shallow_grave). */
-export const GRAVE_KEY = 'slent2:grave';
+const GRAVE_KEY = 'slent2:grave';
 /** 夜灯's area when its record carries no grid: its tile and the 8 around (x-4). */
 const X4 = Object.freeze([[1, -1], [1, 0], [1, 1], [0, -1], [0, 0], [0, 1], [-1, -1], [-1, 0], [-1, 1]]);
 /** 【莱茵生命】 (character_table groupId "rhine": every member, so a 自选 pick counts too). */

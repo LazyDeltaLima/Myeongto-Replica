@@ -39,13 +39,13 @@ import { isPotential, isCultivate } from '../../shared/potential.js';
 import { BOSS_POOL_MIN_HP, PREBUILT_INTERVAL } from './constants.js';
 import { wideHalves } from './wideStage.js';
 import { DEFAULT_SEASON, isSeasonId } from '../../shared/seasons.js';
-import { finite as fnum } from '../../shared/values.js';
+import { finite as fnum, isId } from '../../shared/values.js';
 
 /** @import { BattleOpts } from './Battle.js' */
 /** @import { BossPool } from './units.js' */
 /** @import { Hook } from './battle/hooks.js' */
 
-export const SPEC_VERSION = 1;
+const SPEC_VERSION = 1;
 
 /** Deep JSON round trip (exactly what a spec becomes on the wire). */
 /**
@@ -467,11 +467,10 @@ export function resultDigest(result) {
 }
 
 const cap = (/** @type {unknown} */ list, /** @type {number} */ n) => (Array.isArray(list) ? list.slice(0, n) : []);
-const isKey = (/** @type {unknown} */ v) => typeof v === 'string' && v.length > 0 && v.length <= 64 && /^[A-Za-z0-9_\-.:]+$/.test(v);
 const uidOr = (/** @type {unknown} */ v) => (Number.isInteger(v) && /** @type {number} */ (v) >= 1 && /** @type {number} */ (v) <= 0x80000000 ? /** @type {number} */ (v) : null);
-const keyOr = (/** @type {unknown} */ v) => (isKey(v) ? /** @type {string} */ (v) : null);
+const keyOr = (/** @type {unknown} */ v) => (isId(v) ? /** @type {string} */ (v) : null);
 /** A player's leak entries as the b.result carries them (compactResult: a valid enemy key, at most 400). */
-const leakEntries = (/** @type {Record<string, any> | null | undefined} */ p) => cap(p && p.leaked, 400).filter((l) => l && isKey(l.enemyKey));
+const leakEntries = (/** @type {Record<string, any> | null | undefined} */ p) => cap(p && p.leaked, 400).filter((l) => l && isId(l.enemyKey));
 /** What one leak entry costs the team on the wire: its `lpr` (0 … 1000), 1 when absent. */
 const leakLpr = (/** @type {Record<string, any> | null | undefined} */ l) => Math.max(0, Math.min(1000, fnum(l && l.lpr, 1)));
 
@@ -503,10 +502,10 @@ export function compactResult(res) {
     const p = r.perPlayer[pid] || {};
     /** @type {Record<string, number>} */
     const layerGains = {};
-    for (const [k, v] of Object.entries(p.layerGains || {}).slice(0, 40)) if (isKey(k) && fnum(v) > 0) layerGains[k] = Math.min(1e4, fnum(v));
+    for (const [k, v] of Object.entries(p.layerGains || {}).slice(0, 40)) if (isId(k) && fnum(v) > 0) layerGains[k] = Math.min(1e4, fnum(v));
     /** @type {Record<string, number> | null} */
     let tempLayerGains = null;
-    for (const [k, v] of Object.entries(p.tempLayerGains || {}).slice(0, 40)) if (isKey(k) && fnum(v) > 0) (tempLayerGains ??= {})[k] = Math.min(1e4, fnum(v));
+    for (const [k, v] of Object.entries(p.tempLayerGains || {}).slice(0, 40)) if (isId(k) && fnum(v) > 0) (tempLayerGains ??= {})[k] = Math.min(1e4, fnum(v));
     const total = Math.max(0, Math.trunc(fnum(p.total)));
     perPlayer[pid] = {
       // `killed` keeps the sim's reading (every counted knock-out, runtime splits / summons included) and is deliberately
@@ -554,7 +553,7 @@ export function compactResult(res) {
         if (u.assist && typeof u.assist === 'object') {
           /** @type {Record<string, number>} */
           const a = {};
-          for (const [k, v] of Object.entries(u.assist).slice(0, 4)) if (isKey(k) && fnum(v) > 0) a[k] = Math.min(1e5, Math.trunc(fnum(v)));
+          for (const [k, v] of Object.entries(u.assist).slice(0, 4)) if (isId(k) && fnum(v) > 0) a[k] = Math.min(1e5, Math.trunc(fnum(v)));
           if (Object.keys(a).length) o.assist = a;
         }
         const ou = uidOr(u.ownerUid);
@@ -580,7 +579,7 @@ export function compactResult(res) {
   };
   if (Number.isFinite(r.resolved)) out.resolved = Math.max(0, Math.min(out.total, Math.trunc(r.resolved)));
   if (Array.isArray(r.unspawned) && r.unspawned.length) {
-    out.unspawned = cap(r.unspawned, 400).filter((u) => u && isKey(u.enemyKey)).map((u) => ({
+    out.unspawned = cap(r.unspawned, 400).filter((u) => u && isId(u.enemyKey)).map((u) => ({
       enemyKey: u.enemyKey, sourcePlayerId: keyOr(u.sourcePlayerId), tag: typeof u.tag === 'string' && u.tag.length <= 16 ? u.tag : null,
       time: Math.max(0, Math.min(1e6, fnum(u.time))),
     }));

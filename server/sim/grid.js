@@ -52,8 +52,7 @@
 // platforms, research 08 §8 #1]) and CRATE (阻隔工事 devices — `setObstacle(r, c, on, 'crate')`: walkable at cost 1000,
 // blocks line of sight; an enemy that must cross one is blocked by the device and breaks it). Any change bumps
 // `version`, which invalidates the cached fields (enemies re-read their next step). `groundPassable` (placement,
-// displacement, content) still treats both kinds as occupied unless `ignoreObstacles`. `straightClear` tells whether an
-// off-centre unit may walk straight to a tile centre (ai.js planLeg, fear.js: else it steps back to its tile centre).
+// displacement, content) still treats both kinds as occupied unless `ignoreObstacles`.
 
 import { ROWS, COLS } from './constants.js';
 import { hypot } from './detmath.js';
@@ -61,8 +60,8 @@ import { hypot } from './detmath.js';
 /** Move cost of an obstacle-like tile (client `Tile.get_moveCost`: obstacle-like ? 1000 : 1). */
 export const OBSTACLE_COST = 1000;
 /** Obstacle-layer bits. */
-export const OB_BLOCK = 1;
-export const OB_CRATE = 2;
+const OB_BLOCK = 1;
+const OB_CRATE = 2;
 /** Official neighbour order `GridPosition.GRID_FOUR_WAYS`: UP (row+1), RIGHT, DOWN, LEFT — do not reorder. */
 const FOUR_WAYS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 /** Cached flow fields per grid version (destinations: route ends, checkpoints, attract points). */
@@ -76,7 +75,7 @@ const FIELD_CACHE_MAX = 64;
 
 /** Built-in legend (research 05 §2.3) used when a stage has no legend entry for a glyph.
  * @type {Readonly<Record<string, { height: string, build: string, pass: string, key: string, terrain?: string, special?: string }>>} */
-export const DEFAULT_LEGEND = Object.freeze({
+const DEFAULT_LEGEND = Object.freeze({
   '#': { height: 'HIGH', build: 'NONE', pass: 'FLY', key: 'tile_forbidden' },
   X: { height: 'HIGH', build: 'NONE', pass: 'NONE', key: 'tile_forbidden' },
   r: { height: 'LOW', build: 'ALL', pass: 'ALL', key: 'tile_road' },
@@ -606,29 +605,4 @@ export function segmentTiles(a, b) {
   const out = [];
   crossTiles(a[0] * COLS + a[1], b[0] * COLS + b[1], (/** @type {number} */ r, /** @type {number} */ c) => { out.push([r, c]); });
   return out;
-}
-
-/**
- * Whether a straight move from (x, y) to the centre of tile p = {x: col, y: row} only crosses ground-walkable,
- * crate-free tiles (the start and end tiles excepted). Exact grid traversal (tile (r,c) spans c ± 0.5, r ± 0.5); a
- * line through a tile corner needs both side tiles clear (as the grid's Bresenham smoothing).
- * @param {Grid} g @param {number} x @param {number} y @param {{ x: number, y: number }} p
- */
-export function straightClear(g, x, y, p) {
-  let c = Math.round(x), r = Math.round(y);
-  const dx = p.x - x, dy = p.y - y;
-  const sc = dx > 0 ? 1 : -1, sr = dy > 0 ? 1 : -1;
-  const ddx = dx !== 0 ? Math.abs(1 / dx) : Infinity, ddy = dy !== 0 ? Math.abs(1 / dy) : Infinity;
-  let tx = dx !== 0 ? (c + 0.5 * sc - x) / dx : Infinity;
-  let ty = dy !== 0 ? (r + 0.5 * sr - y) / dy : Infinity;
-  const clear = (/** @type {number} */ rr, /** @type {number} */ cc) => (rr === p.y && cc === p.x) || (g.walkable(rr, cc) && !(g.obstacle[rr * COLS + cc] & OB_CRATE));
-  for (let guard = 4 * COLS; guard > 0 && (r !== p.y || c !== p.x); guard--) {
-    if (tx >= 1 && ty >= 1) break;
-    if (Math.abs(tx - ty) < 1e-9) {
-      if (!clear(r, c + sc) || !clear(r + sr, c)) return false;
-      c += sc; r += sr; tx += ddx; ty += ddy;
-    } else if (tx < ty) { c += sc; tx += ddx; } else { r += sr; ty += ddy; }
-    if (!clear(r, c)) return false;
-  }
-  return true;
 }

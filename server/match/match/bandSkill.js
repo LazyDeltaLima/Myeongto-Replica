@@ -50,12 +50,12 @@ import { stageTag, stageUnlock } from '../../sim/content/bands/progress.js';
 import { bondEffectReplacements, unwrittenTemplates } from '../../sim/content/bonds/dispatch.js';
 
 /** Uses this round (with USED_ROUND, the round they count for). */
-export const USED = 'band:skill:used';
+const USED = 'band:skill:used';
 const USED_ROUND = 'band:skill:used:r';
 /** Uses this match. */
 export const TOTAL = 'band:skill:total';
 /** COOLDOWN: the round the skill is usable again (0: now). */
-export const READY_ROUND = 'band:skill:ready';
+const READY_ROUND = 'band:skill:ready';
 /** Funds added to the stage's cost by the cost keys (skill_cost_*: content/bands/meta.js, which names the counter). */
 export const COST_DELTA = SKILL_COST_COUNTER;
 

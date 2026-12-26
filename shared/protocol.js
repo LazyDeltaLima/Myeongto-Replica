@@ -8,27 +8,23 @@ import { extendProtocol } from './local.js'; // local patch: room chat, chat fac
 import { isRulePreset, isQueuePreset, CUSTOM_MAX_JSON } from './ruleset.js';
 import { isSeasonId, seasonOf } from './seasons.js';
 import { cultivatedStats, isPotential, isCultivate, POTENTIAL_DEFAULT, CULTIVATE_DEFAULT } from './potential.js';
+import { finite, isId, isObj, isStr, optional } from './values.js';
 
 /** @import { ChessRecord, SkillRecord } from './loadoutRecord.js' */
 /** @import { DiyData } from './diy.js' */
+/** @import { Check } from './values.js' */
 /** A chess record lookup (normal and golden ids). @typedef {(id: string) => ChessRecord | null | undefined} ChessLookup */
 
 // ---- tiny validators -------------------------------------------------------
-// (each takes a wire value: anything JSON can hold)
-/** A field check: whether a wire value is right. @typedef {(v: unknown) => boolean} Check */
+// (each takes a wire value: anything JSON can hold; the ones other modules read too are in values.js)
 /** @param {unknown} v @param {number} [lo] @param {number} [hi] */
 const isInt = (v, lo = -Infinity, hi = Infinity) => Number.isInteger(v) && /** @type {number} */ (v) >= lo && /** @type {number} */ (v) <= hi;
-/** @param {unknown} v @param {number} [max] */
-const isStr = (v, max = 64) => typeof v === 'string' && v.length <= max;
 const isBool = (/** @type {unknown} */ v) => typeof v === 'boolean';
-const isId = (/** @type {unknown} */ v) => typeof v === 'string' && v.length > 0 && v.length <= 64 && /^[A-Za-z0-9_\-.:]+$/.test(v);
 const isUid = (/** @type {unknown} */ v) => isInt(v, 1, 2 ** 31);
 /** @param {unknown} v @param {number} [lo] @param {number} [hi] */
 const isNum = (v, lo = -Infinity, hi = Infinity) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
 /** @param {unknown} v @returns {v is Record<string, unknown>} */
 const isPlain = (v) => !!v && typeof v === 'object' && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype;
-/** @param {Check} check @returns {Check} */
-const optional = (check) => (v) => v === undefined || check(v);
 /** @param {Check} check @returns {Check} */
 const nullable = (check) => (v) => v === null || v === undefined || check(v);
 /**
@@ -320,7 +316,7 @@ export const SKIN_LIMITS = Object.freeze({
 /** A skinId. Not `isId`: a skin key carries `@` and `#` (`char_1012_skadi2@boc#4`). */
 export const isSkinId = (/** @type {unknown} */ v) => typeof v === 'string' && v.length > 0 && v.length <= SKIN_LIMITS.idLen && /^[A-Za-z0-9_][A-Za-z0-9_@#+.\-]*$/.test(v);
 /** An official operator charId, `char_<digits>_<token>` (a chess id such as `chess_char_1_01_a` is not one). */
-export const CHAR_ID = /^char_[0-9]+_[A-Za-z0-9_]+$/;
+const CHAR_ID = /^char_[0-9]+_[A-Za-z0-9_]+$/;
 export const isCharId = (/** @type {unknown} */ v) => typeof v === 'string' && v.length <= SKIN_LIMITS.charIdLen && CHAR_ID.test(v);
 /** Structural check of `room.skins.skins`: a plain object of ≤ SKIN_LIMITS.entries charId → skinId pairs. */
 export const isSkinSelection = (/** @type {unknown} */ v) => isMap(v, SKIN_LIMITS.entries, isCharId, isSkinId);
@@ -399,7 +395,7 @@ export function wornUiTheme(theme, season) {
  */
 export const OWNERSHIP_LIMITS = Object.freeze({ notOwned: 160 });
 /** Structural check of `room.ownership.notOwned`: an array of ≤ 160 ids. */
-export const isNotOwnedList = (/** @type {unknown} */ v) => isList(v, OWNERSHIP_LIMITS.notOwned, isId);
+const isNotOwnedList = (/** @type {unknown} */ v) => isList(v, OWNERSHIP_LIMITS.notOwned, isId);
 
 /**
  * Semantic check + normalisation of a not-owned list against the game data: keeps the ids of droppable chess
@@ -438,7 +434,7 @@ export const DIY_LIMITS = Object.freeze({ slots: 12 });
 const isDiyPickWire = (/** @type {unknown} */ p) => p === null || (isPlain(p) && isId(p.charId)
   && nullable((v) => isInt(v, 0, 9))(p.skillIndex) && nullable(isId)(p.uniEquipId));
 /** Structural check of `room.diy.picks`: a map of ≤ 12 slot ids → a pick `{ charId, skillIndex?, uniEquipId? }` or null. */
-export const isDiyPicks = (/** @type {unknown} */ v) => isMap(v, DIY_LIMITS.slots, isId, isDiyPickWire);
+const isDiyPicks = (/** @type {unknown} */ v) => isMap(v, DIY_LIMITS.slots, isId, isDiyPickWire);
 
 /**
  * Semantic check + normalisation of a 自选 roster against the game data (`{ chess, backups }` or a sim DataSource) and
@@ -473,8 +469,6 @@ export function checkDiyPicks(picks, { data, kitted = null } = { data: null }) {
 
 // ---- unit stats (user playtest #4 item 7): m.unitStats units and the browser battle's live stats ---------------------
 
-/** @param {unknown} v @param {number} [d] */
-const fin = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 const round1 = (/** @type {number} */ v) => Math.round(v * 10) / 10;
 const round2 = (/** @type {number} */ v) => Math.round(v * 100) / 100;
 /**
@@ -482,15 +476,15 @@ const round2 = (/** @type {number} */ v) => Math.round(v * 100) / 100;
  * @param {StatsIn} x
  */
 const intervalOf = (x) => {
-  if (fin(x.interval) > 0) return round2(fin(x.interval));
-  const bat = fin(x.bat, 0);
-  const aspd = fin(x.aspd, 100) > 0 ? fin(x.aspd, 100) : 100;
+  if (finite(x.interval) > 0) return round2(finite(x.interval));
+  const bat = finite(x.bat, 0);
+  const aspd = finite(x.aspd, 100) > 0 ? finite(x.aspd, 100) : 100;
   return bat > 0 ? round2((bat * 100) / aspd) : null;
 };
 /** A stats object as unitStatsEntry reads it (numbers by name, `flags.silence`). @typedef {{ flags?: { silence?: unknown } | null, [stat: string]: unknown }} StatsIn */
 const statView = (/** @type {StatsIn} */ x) => ({
-  maxHp: Math.round(fin(x.maxHp)), atk: Math.round(fin(x.atk)), def: Math.round(fin(x.def)), res: round1(fin(x.res)),
-  interval: intervalOf(x), blockCnt: Math.max(0, Math.round(fin(x.blockCnt))), moveSpeed: round2(fin(x.moveSpeed)),
+  maxHp: Math.round(finite(x.maxHp)), atk: Math.round(finite(x.atk)), def: Math.round(finite(x.def)), res: round1(finite(x.res)),
+  interval: intervalOf(x), blockCnt: Math.max(0, Math.round(finite(x.blockCnt))), moveSpeed: round2(finite(x.moveSpeed)),
 });
 
 /**
@@ -526,7 +520,7 @@ export function unitStatsEntry(u, s = null) {
     id: Number.isInteger(u?.id) ? /** @type {{ id: number }} */ (u).id : null,
     uid: Number.isInteger(u?.uid) ? /** @type {{ uid: number }} */ (u).uid : null,
     defId: typeof u?.defId === 'string' ? u.defId : null,
-    hp: Math.max(0, Math.round(fin(u?.hp))),
+    hp: Math.max(0, Math.round(finite(u?.hp))),
     alive: u?.alive !== false,
     ...statView(cur),
     ...(ownCost != null ? { cost: u?.alive === false && Number.isFinite(u.cardCost) ? Number(u.cardCost) : ownCost } : {}),
@@ -840,9 +834,6 @@ export function mergePublic(prev, next) {
   return /** @type {T} */ (/** @type {unknown} */ ({ ...patchObject(prev, { ...next, players: null }), players }));
 }
 
-/** @param {unknown} v @returns {v is Record<string, unknown>} */
-const isObjectMsg = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
-
 /**
  * Validate a decoded client message. Returns `null` when valid, otherwise a short reason string.
  * Extra unknown fields are ignored (not copied by handlers).
@@ -850,7 +841,7 @@ const isObjectMsg = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
  * @returns {string|null}
  */
 export function validateC2S(msg) {
-  if (!isObjectMsg(msg)) return 'not an object';
+  if (!isObj(msg)) return 'not an object';
   const spec = typeof msg.t === 'string' && Object.hasOwn(C2S, msg.t) ? C2S[msg.t] : null;
   if (!spec) return `unknown type ${String(msg.t).slice(0, 32)}`;
   if (msg.rid != null && !isInt(msg.rid, 0, 2 ** 31)) return 'bad rid';

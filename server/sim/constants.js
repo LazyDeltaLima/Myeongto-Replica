@@ -336,9 +336,6 @@ export const MAX_CHAIN_EMITS = 100000;
 /** spawnEnemy refuses to exceed this many living enemies on one field (runaway content spawn loops). */
 export const MAX_ALIVE_ENEMIES = 600;
 
-/** Heal-over-time / regen events are aggregated and only emitted when they reach this amount. */
-export const REGEN_EVENT_MIN = 1;
-
 /**
  * How far inside the field rectangle an enemy is held (tiles; Battle._clampPos). The rectangle's edge lies exactly
  * halfway between two tiles, where the tile of a position — rounded half to even (body.js; PRTS 作战机制 四舍六入五成双)

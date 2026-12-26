@@ -209,6 +209,13 @@ export function bodyDist(u, x, y) {
   return hypot(dx, dy);
 }
 
+/** Distance from point p to segment a–b. @param {number} px @param {number} py @param {number} ax @param {number} ay @param {number} bx @param {number} by */
+export function segDist(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+  const t = L > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L)) : 0;
+  return hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+
 /** Is the unit's body within `r` tiles of point (x, y)? (the same ≤ r + 1e-9 test as Battle.enemiesInRadius)
  * @param {BodyLike} u @param {number} x @param {number} y @param {number} r */
 export function bodyInRadius(u, x, y, r) {

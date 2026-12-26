@@ -28,7 +28,7 @@ export const MODEL_PLANE_COS = Math.sqrt(3) / 2;
  * @param {number} [dy]
  * @returns {{ lr: number, back: boolean }}
  */
-export function shotFacing(dir, dx = 0, dy = 0) {
+function shotFacing(dir, dx = 0, dy = 0) {
   const f = faceOf(dir);
   if (dx * dx + dy * dy > NEAR_SQ) turnFace(f, dx, dy);
   return sideOf(f);

@@ -276,7 +276,7 @@ describe('선발 kits (server/sim/content/kits/ops/op-wang / chen3 / wisdel / ob
     h.b.on('fatal', (c) => { if (c.unit === u) c.prevented = true; });
     u.skill.gainSp(999);
     assert.ok(h.runUntil(() => u.skill.active, 5), 'S3 cast');
-    u.skill.extend?.(400);
+    u.skill.timeLeft += 400;
     const seen = new Set(), passed = new Set();
     // (above the miss roll, damage.js MISS_PRIORITY: a missed attack stops the hook there)
     h.b.on('hit', (c) => { if (c.source === hitter && c.dmg.isAttack) seen.add(c.dmg.attackId); }, { priority: 1000 });

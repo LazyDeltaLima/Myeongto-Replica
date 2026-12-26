@@ -84,7 +84,7 @@ const REFRESH_FALLBACK = 15;
 const RETRY = 0.25;
 export const SHIELD_KEY = 'closur_s_1[block]';
 export const S2_KEY = 'closur:s2';
-export const S3_KEY = 'closur:s3';
+const S3_KEY = 'closur:s3';
 export const RHODES_KEY = 'talent:closur:rhodes';
 export const SLOWDOWN = 'slowdown';
 
@@ -96,7 +96,7 @@ const tileKey = (r, c) => r * COLS + c;
  * refreshed by each stack (cleared together when it runs out); the strongest source wins (applyStrongest).
  * @param {Battle} battle @param {Unit} unit @param {Unit | null | undefined} e @param {{ step: number, maxStacks: number, cap: number, duration: number }} opts
  */
-export function slowdownStack(battle, unit, e, { step, maxStacks, cap, duration }) {
+function slowdownStack(battle, unit, e, { step, maxStacks, cap, duration }) {
   if (!e || !e.alive || e.side !== 'enemy' || e.kind !== 'enemy' || !(step > 0) || !(duration > 0)) return;
   const key = `closurSlow:${unit.id}`;
   const cur = e.mem[key];

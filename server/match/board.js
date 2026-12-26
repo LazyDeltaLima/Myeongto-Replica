@@ -42,6 +42,12 @@ import { meleeOnHighGround } from '../../shared/highGround.js';
 import { DEFAULT_DIR, isDir, rotateOffset } from '../sim/dir.js';
 import { BOSS_ROW_OFFSET, STAGE_COLS } from '../sim/constants.js';
 /** @import { ChessRecord } from '../../shared/loadoutRecord.js' */
+/**
+ * What the deploy map reads of a stage record: its rows of glyphs, their tiles, its devices.
+ * @typedef {{ rows?: readonly string[], tiles?: Readonly<Record<string, { height?: string, buildable?: string }>>,
+ *   devices?: ReadonlyArray<{ pos?: number[], role?: string, alias?: string | null, active?: boolean, hidden?: boolean }>,
+ *   [key: string]: unknown }} DeployStage
+ */
 
 export const FIELD = GEO.FIELD; // { r0: 9, r1: 12, c0: 2, c1: 10 }
 /**
@@ -56,7 +62,7 @@ export const tileKey = (r, c) => `${r},${c}`;
 export const parseKey = (k) => { const [r, c] = String(k).split(',').map(Number); return [r, c]; };
 /**
  * A board piece's direction (default RIGHT).
- * @param {Record<string, any> | null | undefined} piece
+ * @param {{ dir?: unknown, [key: string]: unknown } | null | undefined} piece
  * @returns {string}
  */
 export const pieceDir = (piece) => (piece && isDir(piece.dir) ? piece.dir : DEFAULT_DIR);
@@ -114,7 +120,7 @@ export function boardTileOf(field, r, c) {
 }
 
 /**
- * @param {Readonly<Record<string, any>> | null} stage data/stages.json entry
+ * @param {DeployStage | null} stage data/stages.json entry
  * @param {{ deviceOverrides?: Record<string, boolean>, tileOverrides?: Record<string, string>, field?: 'normal'|'bossL'|'bossR' }} [opts]
  * @returns {Map<string, 'melee'|'ranged'>} keyed by BOARD tile 'r,c' (rows 9–12, cols 2–10)
  */
@@ -213,6 +219,11 @@ export function basePositionClass(rec) {
   if (p === 'RANGED') return 'ranged';
   return 'all';
 }
+
+/** A record that heals. @param {ChessRecord | null | undefined} c */
+export const isHealer = (c) => !!c && (c.dmgType === 'heal' || c.attackKind === 'heal');
+/** A record that attacks flyers. @param {ChessRecord | null | undefined} c */
+export const hitsFly = (c) => !!c && !!c.canHitFly && !isHealer(c) && c.attackKind !== 'none';
 
 /**
  * Whether a unit of placement class `pos` may stand on (r, c).

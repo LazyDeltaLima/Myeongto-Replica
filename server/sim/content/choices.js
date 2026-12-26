@@ -61,6 +61,7 @@
 import { gameData, num, buffsOf, passiveBuff, effectRecord, directMods } from './support/index.js';
 import { isShopItem } from '../simdata.js';
 import { isHpLoss } from '../damage.js';
+import { ownValue } from '../../../shared/values.js';
 
 /** @import { Battle } from '../Battle.js' */
 /** @import { Unit } from '../units.js' */
@@ -102,8 +103,6 @@ export const BUILTIN_REFS = Object.freeze({ goldenItem: 'effect:builtin_next_buy
 
 /** @param {unknown} v @param {number} [d] */
 const int = (v, d = 0) => { const n = num(v, NaN); return Number.isFinite(n) ? Math.trunc(n) : d; };
-/** @param {Rec | null | undefined} o @param {unknown} k */
-const own = (o, k) => (o && typeof o === 'object' && typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : null);
 
 /**
  * choices.json cards.<family> entry of an effect id (display name, tier, team flag, tactic kind), or null.
@@ -166,7 +165,7 @@ export function gateOf(effect) {
 }
 
 /** Whether a prep bench gate holds for `n` cards in the 手牌区. @param {Gate | null | undefined} gate @param {number} n */
-export function benchGate(gate, n) {
+function benchGate(gate, n) {
   if (!gate) return true;
   if (gate.kind === 'benchAtLeast') return n >= gate.count;
   if (gate.kind === 'benchAtMost') return n <= gate.count;
@@ -211,7 +210,7 @@ function benchCount(ctx) {
 }
 
 /** @param {MetaCtx} ctx @param {string} id */
-const effectOf = (ctx, id) => own(ctx.data && ctx.data.effects, id) ?? effectRecord(id);
+const effectOf = (ctx, id) => ownValue(ctx.data && ctx.data.effects, id) ?? effectRecord(id);
 
 /** 悬赏决策: the picker's bounty (personal: never given to teammates). @type {MetaHandlers} */
 const BOUNTY = {

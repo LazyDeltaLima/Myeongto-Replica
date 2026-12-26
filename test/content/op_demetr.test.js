@@ -300,7 +300,7 @@ test('S3 清算 (MANUAL, data CUSTOM_RANGE on x-2): 30 s, ATK +110 / 140 %, ASPD
     assert.equal(h.b.isReservedTile(10, 5), true, `T${tier}: nobody else deploys there`);
     // the crits
     const t0 = h.b.time;
-    u.skill.extend(200);
+    u.skill.timeLeft += 200;
     h.run(150);
     const hits = atkHits(h, u).filter((c) => c.t > t0 && c.target === e);
     const atk = u.s.atk;

@@ -636,9 +636,9 @@ elementalTakenMul (元素脆弱: 元素伤害), healingDealtMul, healingTakenMul
 hpRegen, shield, flags{…}`.
 
 Aggregation: `ATK/DEF/maxHp = (base + Σflat) × (1 + Σpct) × Πmul`, for ATK and DEF with the 最终加算 `ΣatkFinal` / `ΣdefFinal`
-after the percentages: `ATK = ((base + ΣatkFlat) × (1 + ΣatkPct) + ΣatkFinal) × ΠatkMul` (DEF alike), `base` being the base attribute × the 练度 `cultMul`, the char_attribute_mul 特质 and `ΠatkBaseMul` / `ΠdefBaseMul` / `ΠhpBaseMul` (its rewrite before the battle: "Which bucket" below; `s.baseAtk` / `s.baseDef` / `s.baseMaxHp`); `res = clamp((base + ΣresFlat) × ΠresMul, 0, 100)`;
+after the percentages: `ATK = ((base + ΣatkFlat) × (1 + ΣatkPct) + ΣatkFinal) × ΠatkMul` (DEF alike), `base` being the base attribute × the 练度 `cultMul`, the char_attribute_mul 特质 and `ΠatkBaseMul` / `ΠdefBaseMul` / `ΠhpBaseMul` (its rewrite before the battle: "Which bucket" below; `s.baseAtk` / `s.baseDef` / `s.baseMaxHp`); `res = clamp((base × ΠresBaseMul + ΣresFlat) × ΠresMul, 0, 100)`;
 `hpRegen = (base + ΣhpRegen + ΣhpRegenRatio × maxHp) × (1 + ΣhpRegenPct)`;
-`aspd = clamp(base + Σaspd, 20, 600)` (floor 20: PRTS 数值范围 ATTACK_SPEED 默认下限; user playtest #6); `interval = bat × (1 + ΣbatPct) × 100 / aspd`; `moveSpeed = (base + ΣmoveFlat) × ΠmoveMul`, floored at 0.1 for a unit that walks (base > 0) and is not held by a `noMove` state (PRTS 数值范围 MOVE_SPEED; docs/rules/sim.md 「이동 속도 하한 0.1」);
+`aspd = clamp((base + Σaspd) × (1 + ΣaspdPct), 20, 600)` (floor 20: PRTS 数值范围 ATTACK_SPEED 默认下限; user playtest #6); `interval = bat × (1 + ΣbatPct) × 100 / aspd`; `moveSpeed = (base + ΣmoveFlat) × ΠmoveMul`, floored at 0.1 for a unit that walks (base > 0) and is not held by a `noMove` state (PRTS 数值范围 MOVE_SPEED; docs/rules/sim.md 「이동 속도 하한 0.1」);
 tiles/s = `moveSpeed × MOVE_SCALE (0.5)`. A maxHp change keeps the HP ratio. Elite stats (module included) come from data.
 The attack cooldown `atkCd` restarts at `interval` as a swing starts (operators and enemies alike: `ai.js updateAlly` /
 `enemyAttack`, the strike `attackTiming().strike` later; it runs while the unit is on the field, a stun included —
@@ -704,11 +704,11 @@ mods, flags, onTick(ctx), interval, onExpire(ctx), onRemove(ctx), tags, shield, 
   skills, heals, kills, damage dealt or taken, statuses, blocking: `battle._buffCheck`). A buff that runs out ends at that tick-end
   check too (`onExpire` after the unit's other buffs ticked; docs/rules/sim.md 「버프 끝 표시와 다음 버프 검사」).
 
-**Mod keys** — additive: `atkFlat atkPct atkFinal defFlat defPct defFinal hpFlat hpPct resFlat aspd batPct blockCnt rangeExtend
+**Mod keys** — additive: `atkFlat atkPct atkFinal defFlat defPct defFinal hpFlat hpPct resFlat aspd aspdPct batPct blockCnt rangeExtend
 defIgnoreFlat defIgnorePct resIgnoreFlat resIgnorePct dodgePhys dodgeArts spRecoveryFlat maxTargets taunt hpRegen
 hpRegenRatio hpRegenPct spCostFlat moveFlat massFlat blockRadiusScale` (重量 levels: 失重 = `massFlat: −1`; never edit `base.massLevel`;
 `blockRadiusScale` = 阻挡半径倍率 − 1, the air-block radius of §1.2);
-multiplicative: `atkBaseMul defBaseMul hpBaseMul atkMul defMul hpMul resMul moveMul dmgDealtMul dmgTakenMul physTakenMul artsTakenMul trueTakenMul
+multiplicative: `atkBaseMul defBaseMul hpBaseMul resBaseMul atkMul defMul hpMul resMul moveMul dmgDealtMul dmgTakenMul physTakenMul artsTakenMul trueTakenMul
 elemTakenMul elementalTakenMul healingDealtMul healingTakenMul spRecoveryMul redeployMul atkScaleMul physDealtMul artsDealtMul`.
 A `rangeExtend` on a `persist` never-expiring buff is **permanent**: it also widens the initial range (§7.1). It widens
 a running skill's range too, unless that skill's range ignores 攻击距离 (`targeting.noRangeExtend`; PRTS 数值范围 "根据配置
@@ -1482,7 +1482,7 @@ header of professions.js).
 | instructor | ×1.2 (bb atk_scale) vs enemies it doesn't block |
 | librator | no attack & block 0 while the skill is off; ATK +5 %/s up to +200 % (bb atk / max_stack_cnt), reset at skill end; elite module starts at +100 % (bb init_atk) |
 | lord | can hit FLY at range; ×0.8 (bb atk_scale) unless the target is on its tile / the tile in front (along its direction) or blocked by it |
-| sword / swordmaster | 2 hits per attack |
+| sword | 2 hits per attack |
 | artsfghter | melee arts |
 | charger | +1 DP (bb cost) per kill |
 | tactician | spawns a 援军 token (70 % HP, 50 % ATK, block 1) on the nearest walkable tile in range at each deployment; ×1.5 vs enemies it blocks |
@@ -1711,7 +1711,7 @@ Potential (0.2.2, DATA.md §2.3, shared/potential.js): a loadout's `potential` (
 potential) composes the record at it first (`loadoutRecord` → `atPotential`: stats, statsBase, talents, module talent
 changes); `getToken` composes the owner variant at the owner's `loadout.potential` (talents; a 自选 summon's deploy
 limit / holding / count) and `getDiy(slotId, pick, potential)` an owned pick's form (a prototype has none: `diyProto`);
-the kits that read a summon variant raw (content/tokens.js `ownVariant`, `kits/shared/summoner.js tokenStat`, 多萝西,
+the kits that read a summon variant raw (content/tokens.js `ownVariant`, 多萝西,
 麦克尼斯特) compose it the same way. `getToken(id, ownerChessId,
 ownerLoadout)` = the summon for that owner loadout (`bySkill` / `byModule` merged; `def.sources` ⊆ ['talent', 'skill',
 'display'] and `def.count` of that loadout — `[]` / `['display']`: the owner does not make it). Every Battle gets a

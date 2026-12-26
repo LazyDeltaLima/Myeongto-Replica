@@ -347,7 +347,7 @@ export function isNormalDamage(dmg) {
  * goes by the node that deals the damage (makeDamageInfo `noCalc`).
  * @param {DamageIn} dmg
  */
-export function isBuffDamage({ tags }) {
+function isBuffDamage({ tags }) {
   return Array.isArray(tags) && tags.some((t) => t === 'dot' || t === 'periodic' || t === 'addition' || t === 'item' || t === 'hpLoss');
 }
 

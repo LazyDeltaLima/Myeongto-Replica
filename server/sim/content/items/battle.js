@@ -629,7 +629,7 @@ function joinOverrideGroup(battle, rt, u, b, S, rec) {
  * @param {{ lent?: { gid: string, tag: string, lender: Unit, only?: ((key: string | null) => boolean) | null } | null }} [opts]
  * @returns {Grant | null}
  */
-export function installItem(battle, u, itemId, { lent = null } = {}) {
+function installItem(battle, u, itemId, { lent = null } = {}) {
   // hasBattleEffect is false for a missing record
   const rec = /** @type {ItemRec} */ (itemRecord(itemId, battle));
   if (!isOp(u) || !hasBattleEffect(rec, battle)) return null;

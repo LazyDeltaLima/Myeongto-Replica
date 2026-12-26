@@ -5,7 +5,7 @@
 //
 // Pure ESM: the sim (garrisons/prep/shared.js growingValue, items/meta.js 定期存折) and the browser both import it.
 
-export const SHOW_TAG = '{showtag_value_1}';
+const SHOW_TAG = '{showtag_value_1}';
 const ALL = /\{showtag_value_1\}/g;
 // a bracketed clause holding the number — 「(已消耗{showtag_value_1}资金)」, 「(소모: 자금 {showtag_value_1})」
 const CLAUSE = /\s?[(（][^()（）]*\{showtag_value_1\}[^()（）]*[)）]/g;

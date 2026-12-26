@@ -1,6 +1,6 @@
 // test/content/kit-helpers-diy.test.js — the helpers the 自选 kits ported from upstream import: kits/shared/bounds.js (the
 // loop guards that stand in for upstream's plugin bounds: official numbers pass unchanged) and Battle.allyTargetsInRadius
-// (the radius form of allyTargetsInKeys). The summon deck (kits/shared/summoner.js) is covered by its kits' own tests.
+// (the radius form of allyTargetsInKeys).
 // Run: node --test test/content/kit-helpers-diy.test.js
 
 import { test } from 'node:test';

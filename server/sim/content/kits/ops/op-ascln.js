@@ -39,9 +39,9 @@ import { finite as num } from '../../../../../shared/values.js';
 /** @import { HitEv } from '../../support/index.js' */
 
 /** Buff key of `src`'s 死亡拘审 on an enemy (named as upstream's test helpers import it). @param {Unit} src */
-export const dreadKey = (src) => `ascln:judg:${src.id}`;
+const dreadKey = (src) => `ascln:judg:${src.id}`;
 /** Tag of the 死亡拘审 damage ticks. */
-export const DREAD_TAG = 'ascln:dread';
+const DREAD_TAG = 'ascln:dread';
 
 /** @type {KitFn} */
 function ascalon(bb, chess, def) {

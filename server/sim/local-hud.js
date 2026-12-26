@@ -137,7 +137,7 @@ function spBullets(sk, u) {
  * 蕾缪安 S3 归乡邀约 (瞄准射击时 — tags 'snipe' and 'bombard'; client lemuen_s3_attack `_forceDisplayDamageNum`);
  * 0 = none. Sourceless and fixed-value DoT damage never counts. A first version (2026-10-07) compared with the ATK alone.
  */
-export const CRIT_THRESHOLD = 1.5;
+const CRIT_THRESHOLD = 1.5;
 /** @param {{ tags?: string[], sourceless?: boolean }} dmg @param {unknown} ss @param {number} expected @param {number} final */
 export function damageNumberFlag(dmg, ss, expected, final) {
   const tags = dmg.tags || [];
@@ -155,7 +155,7 @@ export function damageNumberFlag(dmg, ss, expected, final) {
  * (enemy_xi_s2), mdrock (enemy_mdrock_s_2) and mousek (mousek_shield) — their sim keys below; `key` null: a block of a `hit`
  * handler (damage.js blockHit), none of which shows its number.
  */
-export const BLOCK_SHOWN = new Set(['ab:xiShield', 'ab:xiShield[a]', 'ab:xiShield[b]', 'ab:xiShield[c]', 'ab:sandDef', 'ab:rockPower']);
+const BLOCK_SHOWN = new Set(['ab:xiShield', 'ab:xiShield[a]', 'ab:xiShield[b]', 'ab:xiShield[c]', 'ab:sandDef', 'ab:rockPower']);
 /** @param {Battle} battle @param {Unit | null} target @param {number} final @param {number} flag @param {string | null} key */
 export function blockedEvent(battle, target, final, flag, key) {
   if (!(flag > 0) || !(final > 0) || !target) return;

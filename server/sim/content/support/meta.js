@@ -90,7 +90,7 @@ export function distinctTiers(ctx, pred = () => true) {
 }
 
 /** Board piece at (row, col) or null. @param {MetaCtx} ctx @param {number} row @param {number} col */
-export function boardPieceAt(ctx, row, col) {
+function boardPieceAt(ctx, row, col) {
   for (const p of ctx.board()) if (p.row === row && p.col === col) return p;
   return null;
 }

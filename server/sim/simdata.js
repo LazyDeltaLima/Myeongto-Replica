@@ -53,7 +53,7 @@ import { parseNum as num } from '../../shared/values.js';
  * Flatten an Arknights blackboard `[{key,value,valueStr}]` (or a plain object) into `{ key: value }`.
  * @param {DataRec | DataRec[] | null | undefined} bb
  */
-export function flattenBlackboard(bb) {
+function flattenBlackboard(bb) {
   if (!bb) return {};
   if (!Array.isArray(bb)) return { ...bb };
   /** @type {DataRec} */
@@ -89,7 +89,7 @@ function toArrayOfPairs(grid) {
 }
 
 /** @param {unknown} v @param {string} [fallback] */
-export function normDmgType(v, fallback = 'phys') {
+function normDmgType(v, fallback = 'phys') {
   if (v == null) return fallback;
   const s = String(Array.isArray(v) ? v[0] : v).toUpperCase();
   if (s.startsWith('PHYS')) return 'phys';
@@ -102,7 +102,7 @@ export function normDmgType(v, fallback = 'phys') {
 }
 
 /** @param {unknown} v */
-export function normSpType(v) {
+function normSpType(v) {
   const s = String(v ?? '').toUpperCase();
   if (s.includes('TIME')) return 'time';
   if (s.includes('ATTACK')) return 'attack';
@@ -111,7 +111,7 @@ export function normSpType(v) {
 }
 
 /** @param {unknown} v */
-export function normTriggerRule(v) {
+function normTriggerRule(v) {
   const s = String(v ?? 'DEFAULT').toUpperCase();
   if (s === 'ALWAYS' || s === 'SP_FULL') return 'SP_FULL';
   if (s.startsWith('CUSTOM_RANGE')) return 'CUSTOM_RANGE';
@@ -435,7 +435,7 @@ export { composeStats, composeTalents, loadoutRecord };
  * Cache key suffix of a resolved non-default loadout ('' for the default).
  * @param {DataRec | null | undefined} lo
  */
-export function loadoutKey(lo) {
+function loadoutKey(lo) {
   return lo && !lo.isDefault ? `|s${lo.skillIndex}|m${lo.moduleId ?? ''}${lo.potentialIsDefault === false ? `|p${lo.potential}` : ''}` : '';
 }
 
@@ -994,7 +994,7 @@ function unwrap(v, key) {
  * @param {T} d
  * @returns {T}
  */
-export function freezeDef(d) {
+function freezeDef(d) {
   if (!d || typeof d !== 'object' || Object.isFrozen(d)) return d;
   Object.freeze(d);
   for (const k of Object.keys(d)) {

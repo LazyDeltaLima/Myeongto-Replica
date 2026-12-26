@@ -76,7 +76,7 @@ export function languageName(code, inLang = code) {
 export const str = (v, max = 200) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : '');
 
 /** Canonical language codes of a string or a list, the source and repeats left out. @param {unknown} v */
-export function langList(v) {
+function langList(v) {
   const list = Array.isArray(v) ? v : typeof v === 'string' ? [v] : [];
   /** @type {string[]} */
   const out = [];

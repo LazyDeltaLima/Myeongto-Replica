@@ -313,8 +313,6 @@ function renderValue(v, lang, resolve) {
 
 /** `{name}` or a plural `{name|form|form…}` (two or more forms); group 2 is the forms with their leading '|'. */
 const PLACEHOLDER = /\{([A-Za-z0-9_$]+)((?:\|[^{}|]*){2,})?\}/g;
-/** The CLDR plural categories (Intl.PluralRules). */
-export const PLURAL_CATEGORIES = Object.freeze(['zero', 'one', 'two', 'few', 'many', 'other']);
 const NAMED_FORM = /^(zero|one|two|few|many|other):/;
 
 /**

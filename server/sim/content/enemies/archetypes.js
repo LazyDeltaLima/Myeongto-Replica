@@ -1128,7 +1128,7 @@ const kitPolluted = (ab) => [{
 // used by the other enemy modules (content/enemies.js and content/enemies/*.js)
 export {
   BUFF_OF, stealth, runWhenHit, blockWeight, taunt, maxTargets, ep, onHitStatus, beforeHit, afterMain, splashAttack, pathKeysAhead,
-  noAirTargets, resist, immuneTo, spSkill, spPool, spSkillHit, stunSkill, blockerOnly, reachTargets, SP_SKILL_HIT, enemyAura, allyAura, lowHpBuff, lowHpMode, deathSpawn,
+  noAirTargets, resist, immuneTo, spSkill, spPool, spSkillHit, stunSkill, blockerOnly, reachTargets, enemyAura, allyAura, lowHpBuff, lowHpMode,
   deathBoom, refraction, setFloat, float, selfFear, freeAllPrisoners, reborn, frontGuard, faceMove,
   unbalanced, hitsWall, unbalancedBleed, artsBarrier, husk, statue, bleed, bleedOnHit, pollution, dmgZone, skill, faced, kitEp, kitStealth, kitTimes, kitRefraction,
   kitPrisoner, kitDeathSpawn, deadSpawnSpot, kitStun3, kitSelfFear, kitEmber, kitPolluted,

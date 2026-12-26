@@ -38,8 +38,8 @@ import { freeLeaks } from '../sim/content/relics.js';
 import { diyTokenOwner, diyRecordOf } from '../../shared/diy.js';
 /** @import { GameData } from './gamedata.js' */
 
-export const MAX_TICKS_PER_INTERVAL = 8;
-export const INTERVAL_MS = 1000 / 30;
+const MAX_TICKS_PER_INTERVAL = 8;
+const INTERVAL_MS = 1000 / 30;
 export const GAME_SPEED = 2;
 export const HARD_CAP_SECONDS = 3700;
 const SNAP_EVERY = Number.isInteger(SNAPSHOT_EVERY) && SNAPSHOT_EVERY > 0 ? SNAPSHOT_EVERY : 3;
@@ -291,7 +291,7 @@ export const BOSS_SILENCE_MS = 12_000;
  */
 export const FIELD_SILENCE_MS = 12_000;
 /** Game-time spacing of the progress timeline samples of a server-run field (s). */
-export const TIMELINE_EVERY = 1;
+const TIMELINE_EVERY = 1;
 
 /** Wall-clock budget of one headless slice under a real scheduler (ms): the host's event loop stays responsive. */
 export const HEADLESS_SLICE_MS = 8;

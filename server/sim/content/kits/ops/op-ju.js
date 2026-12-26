@@ -36,7 +36,7 @@ import { canTargetEnemy } from '../../../targeting.js';
 const S1 = 'skchr_ju_1';
 const S2 = 'skchr_ju_2';
 /** ju_s_2's `triggerInterval`. */
-export const S2_CHECK = 0.2;
+const S2_CHECK = 0.2;
 /** ju_s_2[damage_dalay]'s `lifeTime` (blackboard `start_delay` absent). */
 export const S2_START_DELAY = 0.6;
 /** ju_s_2[damage] / ju_s_2[source] `lifeTime` (blackboard `s2_delay` absent). */

@@ -21,7 +21,7 @@ import { getData } from '../../../data.js';
 import { COLS, DIRECT_BONUS_STACKING } from '../../constants.js';
 import { frontOf, offsetTile } from '../../dir.js';
 import { bodyInKeys, bodyDist, bodyInRadius, bodyOnTile, bodyTileReach, bodyInRange, rangeTileKey as tileKey } from '../../body.js';
-import { parseNum as num } from '../../../../shared/values.js';
+import { ownValue, parseNum as num } from '../../../../shared/values.js';
 /** @import { Battle } from '../../Battle.js' */
 /** @import { Unit } from '../../units.js' */
 /** @import { SkillRuntime } from '../../skills.js' */
@@ -67,7 +67,6 @@ export { bodyInKeys, bodyDist, bodyInRadius, bodyOnTile, bodyTileReach };
 
 /** Finite number from a number or numeric string, else `d` (0). */
 export { num };
-const own = (/** @type {Record<string, any> | null | undefined} */ o, /** @type {unknown} */ k) => (o && typeof o === 'object' && typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : null);
 
 /** @type {Record<string, any> | null} */
 let DATA = null;
@@ -107,17 +106,17 @@ export function dataFile(scope, name) {
  * @typedef {(id: unknown, scope?: DataScope) => Record<string, any> | null} RecordOf
  */
 /** @type {RecordOf} */
-export const bondRecord = (id, scope) => own(dataFile(scope, 'bonds'), id);
+export const bondRecord = (id, scope) => ownValue(dataFile(scope, 'bonds'), id);
 /** @type {RecordOf} */
-export const itemRecord = (id, scope) => own(dataFile(scope, 'items'), id);
+export const itemRecord = (id, scope) => ownValue(dataFile(scope, 'items'), id);
 /** @type {RecordOf} */
-export const garrisonRecord = (id, scope) => own(dataFile(scope, 'garrisons'), id);
+export const garrisonRecord = (id, scope) => ownValue(dataFile(scope, 'garrisons'), id);
 /** @type {RecordOf} */
-export const bandRecord = (id, scope) => own(dataFile(scope, 'bands'), id);
+export const bandRecord = (id, scope) => ownValue(dataFile(scope, 'bands'), id);
 /** @type {RecordOf} */
-export const effectRecord = (id, scope) => own(dataFile(scope, 'effects'), id);
+export const effectRecord = (id, scope) => ownValue(dataFile(scope, 'effects'), id);
 /** @type {RecordOf} */
-export const chessRecord = (id, scope) => own(dataFile(scope, 'chess'), id);
+export const chessRecord = (id, scope) => ownValue(dataFile(scope, 'chess'), id);
 /**
  * Registry key of an item: id without the `_a` / `_b` suffix (Arts have none). With a scope of another season, the
  * record's `handlerKey` — the default season's key of the same item (tools/build-data.mjs attachHandlerKeys: that season
@@ -190,7 +189,7 @@ export function buffParams(rec, key) {
 /** @type {WeakMap<object, Set<string>>} core bond ids by bonds file */
 const CORE = new WeakMap();
 /** Core (核心, isPower) bond ids of the scope's data (dataFile). @param {DataScope} scope */
-export function coreBondIds(scope) {
+function coreBondIds(scope) {
   const bonds = dataFile(scope, 'bonds') || {};
   let set = CORE.get(bonds);
   if (!set) {
@@ -302,10 +301,6 @@ export const baseChessId = (u) => String(u?.def?.baseId ?? u?.defId ?? '').repla
 
 /** Equipment ids carried by a unit (golden ids when merged). @param {UnitLike | null | undefined} u @returns {readonly string[]} */
 export const itemsOf = (u) => (u && Array.isArray(u.items) ? u.items : EMPTY);
-/** @param {Unit | null | undefined} u @param {string} key @param {DataScope} [scope] */
-export const hasItemKey = (u, key, scope = null) => itemsOf(u).some((id) => itemKeyOf(id, scope) === key);
-/** @param {Unit | null | undefined} u */
-export const goldenItemCount = (u) => itemsOf(u).filter(isGoldenId).length;
 
 /** @type {WeakMap<UnitLike, { key: string, bonds: readonly string[] }>} */
 const BONDS = new WeakMap();

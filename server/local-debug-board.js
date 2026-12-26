@@ -12,7 +12,7 @@
 // The leaders a console may pick (debugBosses) are the mode's boss-round draw.
 
 import { arrange } from './match/bot.js';
-import { basePositionClass } from './match/board.js';
+import { basePositionClass, isHealer, hitsFly } from './match/board.js';
 import { computeBonds } from './match/bondsMeta.js';
 import { createRng, deriveSeed } from './sim/rng.js';
 import { BOND_LAYER_CAP, layerGainRoom } from '../shared/constants.js';
@@ -29,10 +29,8 @@ const STRONG = 1.4;       // tools/balance.mjs PROFILES.strong
  * @import { ChessRecord } from '../shared/loadoutRecord.js'
  */
 
-const isHealer = (/** @type {ChessRecord | null | undefined} */ c) => !!c && (c.dmgType === 'heal' || c.attackKind === 'heal');
 const isBlocker = (/** @type {ChessRecord | null | undefined} */ c) => !!c && basePositionClass(c) === 'melee' && (c.stats?.blockCnt ?? 1) > 0 && c.attackKind !== 'none' && !isHealer(c);
-const hitsFly = (/** @type {ChessRecord | null | undefined} */ c) => !!c && !!c.canHitFly && !isHealer(c) && c.attackKind !== 'none';
-/** @type {ReadonlyArray<[(c: any) => boolean, number]>} */
+/** @type {ReadonlyArray<[(c: ChessRecord) => boolean, number]>} */
 const ROLES = Object.freeze([[isBlocker, 2], [isHealer, 1], [hitsFly, 1]]);
 
 /** The leaders a jump may pick: the mode's boss-round draw (the custom bans applied). @param {GameData} gd */
@@ -42,7 +40,7 @@ export function debugBosses(gd) {
 
 /** The shop chess of a bond, highest tier first (then shop order). @param {GameData} gd @param {string} bondId */
 export function bondMembers(gd, bondId) {
-  const rec = (/** @type {string} */ id) => /** @type {Record<string, any>} */ (gd.chess(id)); // a listed chess id
+  const rec = (/** @type {string} */ id) => /** @type {ChessRecord & { tier: number }} */ (gd.chess(id)); // a listed chess id
   return gd.visibleChess.filter((id) => (rec(id).bonds || []).includes(bondId))
     .sort((a, b) => rec(b).tier - rec(a).tier || (rec(a).shopSortId ?? 0) - (rec(b).shopSortId ?? 0) || (a < b ? -1 : 1));
 }
@@ -51,7 +49,7 @@ export function bondMembers(gd, bondId) {
 export function debugCoreBonds(m) {
   const gd = m.gd;
   const off = new Set([...(m.disabledBonds || []), ...(m.staticInactiveBonds || []), ...gd.modeInactiveBonds]);
-  return gd.bondIds.filter((b) => gd.bond(b)?.isCore && !off.has(b) && bondMembers(gd, b).length >= (/** @type {Record<string, any>} */ (gd.bond(b)).thresholds?.[0] ?? 3));
+  return gd.bondIds.filter((b) => gd.bond(b)?.isCore && !off.has(b) && bondMembers(gd, b).length >= (/** @type {{ thresholds?: number[] }} */ (gd.bond(b)).thresholds?.[0] ?? 3));
 }
 
 /**
@@ -65,7 +63,7 @@ export function planDebugBoard(gd, bondId, size) {
   const fits = (gd.bond(bondId)?.thresholds || []).filter((/** @type {number} */ t) => t <= size);
   const want = Math.min(members.length, fits.length ? Math.max(...fits) : size);
   const chosen = members.slice(0, want);
-  const rec = (/** @type {string} */ id) => /** @type {Record<string, any>} */ (gd.chess(id)); // a listed chess id
+  const rec = (/** @type {string} */ id) => /** @type {ChessRecord & { tier: number }} */ (gd.chess(id)); // a listed chess id
   const bondsOf = (/** @type {string} */ id) => rec(id).bonds || [];
   while (chosen.length < size) {
     const held = new Set(chosen.flatMap(bondsOf));

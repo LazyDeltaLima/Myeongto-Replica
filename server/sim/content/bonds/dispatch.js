@@ -164,7 +164,7 @@ export function swapBondRecord(rec, bandRec, effectOf) {
  * The bond record player `pid`'s battle runs (swapBondRecord with the player's strategy; scope: the battle).
  * @param {Battle} scope @param {string | null | undefined} pid @param {string} bondId
  */
-export function playerBondRecord(scope, pid, bondId) {
+function playerBondRecord(scope, pid, bondId) {
   const rec = S.bondRecord(bondId, scope);
   const bandId = pid != null ? S.player(scope, pid)?.bandId : null;
   if (!rec || !bandId) return rec;

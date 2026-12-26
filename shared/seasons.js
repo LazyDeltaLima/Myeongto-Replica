@@ -18,7 +18,7 @@ import { FAST_GRADE, MAX_GRADE } from './constants.js';
 export const DEFAULT_SEASON = 'act2autochess';
 
 /** Rule switches of a season (all off = the default season's behaviour). */
-export const SEASON_FEATURES = Object.freeze({
+const SEASON_FEATURES = Object.freeze({
   /** Watch another player's field while the own battle still runs (today: only once the own battle is over). */
   watchWhileFighting: false,
   /** No side camera (Placeholders/SideBy) while a piece is held or selected: the season's official client has none

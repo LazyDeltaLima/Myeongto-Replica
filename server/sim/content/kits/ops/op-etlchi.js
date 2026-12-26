@@ -27,7 +27,7 @@ const CANDLE_KEY = 'enemy_5601_entlec';
  * 「엔텔레키아 S2 혈낫의 다른 아군」. null: no such ally.
  * @param {Battle} battle @param {Unit} unit
  */
-export function sickleAlly(battle, unit) {
+function sickleAlly(battle, unit) {
   const cands = battle.allyUnits.filter((a) => a !== unit && a.alive && a.deployed && !a.hidden && a.kind !== 'device' && a.ground
     && professionTakes(PROF_OPERATORS_TOKENS, a) && battle.allySelectable(a, unit));
   return trigAllyFirst(cands, SICKLE_SORT);

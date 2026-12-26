@@ -306,7 +306,7 @@ test('S1 停步 (MANUAL, data DEFAULT, 20 s): ASPD +58 / +70; each ground enemy 
     assert.equal(slugs(e).length, 1, 'once per cast');
     off.x = 6; h.run(0.2);
     assert.equal(slugs(off).length, 1, 'a newcomer with the next search');
-    u.skill.extend(-999);
+    u.skill.timeLeft -= 999;
     h.step(2);
     assert.ok(!u.skill.active && ![e, fly, off].some((t) => t.findBuff(haltKey(u))), 'the marks end with the skill');
     assert.equal(u.s.aspd, 100);
@@ -417,7 +417,7 @@ test('S3 无人的国度 (MANUAL, DEFAULT on its y-10 box): y-10, ATK +55 % / +7
     h.run(4);
     assert.ok(atkHits(h, u).slice(n0).some((c) => c.target === src), 'attacked there');
     approx(src.s.aspd, 100 + collapseOf(tier, elite, null).attack_speed, 'the field\'s ASPD cut there');
-    u.skill.extend(-999);
+    u.skill.timeLeft -= 999;
     h.step(2);
     assert.deepEqual([u.skill.active, u.extraRangeKeys, u.liveRangeGrid], [false, null, formOf(tier, elite).rangeGrid], 'reset to y-1');
     assert.ok(!ally.findBuff(guardKey(u)), 'his buff gone');
@@ -453,7 +453,7 @@ test('the 国度\'s look: a \'field\' event whenever his range tiles change — 
   h.step();   // the events of the moment are collected with the tick
   assert.deepEqual(asSet(aoes(SPREAD_TAG).at(-1).cells), new Set(['8,9', '7,10', '8,10', '9,10', '8,11']), 'the spread: x-5 round the source');
   assert.ok(['8,10', '9,10'].every((k) => asSet(fields().at(-1).cells).has(k)), 'the spread tiles join the field');
-  u.skill.extend(-999);
+  u.skill.timeLeft -= 999;
   h.step(2);
   const back = fields().at(-1);
   assert.deepEqual(asSet(back.cells), y1, 'y-1 again');

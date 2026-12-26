@@ -45,11 +45,11 @@ import { walkCursor, REACH_SQ } from './walk.js';
 /** 半径10格 — the fan's radius (tiles). */
 export const FEAR_RADIUS = 10;
 /** 左右各45° — cos of the fan's half angle. */
-export const FEAR_HALF_COS = Math.SQRT1_2;
+const FEAR_HALF_COS = Math.SQRT1_2;
 /** 寻路距离5格内 — the farthest checkpoint in path steps. */
-export const FEAR_REACH = 5;
+const FEAR_REACH = 5;
 /** 0.5边长正方形的随机偏移 — side of the random offset square around a checkpoint tile's centre. */
-export const FEAR_JITTER = 0.5;
+const FEAR_JITTER = 0.5;
 
 /**
  * Stamp a fear application on its buff (Battle.applyStatus): the hit position, the source's position and whether

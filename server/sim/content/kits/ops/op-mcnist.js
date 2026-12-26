@@ -77,7 +77,7 @@ const S1 = 'skchr_mcnist_1';
 const S2 = 'skchr_mcnist_2';
 const S3 = 'skchr_mcnist_3';
 /** Her summon 结构性原理 (talent 结构性原理). */
-export const MCGRAF = 'token_10069_mcnist_mcgraf';
+const MCGRAF = 'token_10069_mcnist_mcgraf';
 const T2_KEY = 'mcnist:t2:barrier';
 const S2_KEY = 'mcnist:s2:barrier';
 /** S3 cross (range_table x-6: the plus of reach 2 around the landing tile) and its landing delay (PRTS 备注). */

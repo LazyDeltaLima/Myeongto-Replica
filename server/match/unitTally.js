@@ -20,7 +20,7 @@
 // Pure bookkeeping on the PlayerState (`unitTally`): nothing here reads or changes what a battle does.
 
 /** Most rows a player's result carries (the screen ranks the top ones; the stored match records keep fewer). */
-export const MAX_UNIT_ROWS = 24;
+const MAX_UNIT_ROWS = 24;
 
 /** @import { GameData } from './gamedata.js' */
 /** @import { PlayerState } from './PlayerState.js' */

@@ -19,7 +19,7 @@ export const PLACE_ON_RANGED = '可以放置于远程位'; // i18n-ignore: match
  * @param {ChessRecord|null} rec a chess record
  * @returns {string}
  */
-export function baseTraitText(rec) {
+function baseTraitText(rec) {
   const t = rec ? rec.traitBase || rec.trait : null;
   return t && typeof t.desc === 'string' ? t.desc : '';
 }

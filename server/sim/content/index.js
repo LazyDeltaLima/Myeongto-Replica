@@ -71,7 +71,7 @@ const DOMAINS = [
 export { KITS };
 
 /** Domain modules in install order: tokens, devices, enemies, bosses, bonds, garrisons, items, bands, choices, local-patch, relics. */
-export const MODULES = Object.freeze(DOMAINS);
+const MODULES = Object.freeze(DOMAINS);
 
 /**
  * Whether `def` is a 补位 stand-in: a chess fielded with another character's body (simdata getStandIn — `standInFor` =
@@ -227,7 +227,7 @@ function swapDef(unit, def) {
  * already matches (Battle passing the unit's loadout to getChess / getToken).
  * @param {Battle} battle @param {Unit} unit
  */
-export function syncUnitLoadout(battle, unit) {
+function syncUnitLoadout(battle, unit) {
   if (!battle || battle.started || !unit || unit.deployed || !unit.def || !battle.data) return;
   if (unit.kind === 'op') {
     const lo = inputLoadout(unit);

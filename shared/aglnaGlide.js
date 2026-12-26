@@ -14,7 +14,7 @@
  * 2026-10-12 「끝점에 닿자마자 이륙」). Never past the 2.5 s 吟唱. [ASSUMED: the return as the end clip ends — the class
  * (ChantWithProjectileBeforeSkill) is CN-only and its methods cannot be read.]
  */
-export const AGL_S2_TAKEOFF_END = 1;
+const AGL_S2_TAKEOFF_END = 1;
 
 /** When (game s after the cast) her model is back home: see AGL_S2_TAKEOFF_END. @param {unknown} travel @param {number} chant */
 export function aglGlideBack(travel, chant) {

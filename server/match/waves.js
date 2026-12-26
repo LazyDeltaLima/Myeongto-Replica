@@ -333,7 +333,7 @@ export function roundPick(gd, rng, factionsOrSetup, round) {
 }
 
 /** Enemy scale mods for round r (bosses excluded by the caller: leaderMods). @param {GameData} gd @param {number} r */
-export function scaleFor(gd, r) {
+function scaleFor(gd, r) {
   return gd.enemyScale(r);
 }
 
@@ -369,7 +369,7 @@ export function leaderMods(gd, r) {
 }
 
 /** Slot class of an enemy that has no placeholder slot (literal template keys, bounty adds). @param {GameData} gd @param {unknown} enemyKey */
-export function classOf(gd, enemyKey) {
+function classOf(gd, enemyKey) {
   const e = gd.enemy(enemyKey);
   const fly = isFlyKey(gd, enemyKey);
   const elite = !!(e && e.rank === 'ELITE');

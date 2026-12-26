@@ -238,7 +238,7 @@ test('S2 信念的长鞭 (MANUAL, data DEFAULT, no rangeId): 20 / 22 s, range 2-
     approx(u.s.atk, u.base.atk * (1 + v + sk.bb.atk), `T${tier}: ATK +${sk.bb.atk * 100} %`);
     h.b.kill(near, null);
     const n0 = atkHits(h, u).length;
-    u.skill.extend(300);
+    u.skill.timeLeft += 300;
     h.run(150);
     const hits = atkHits(h, u).slice(n0);
     assert.ok(hits.length > 100 && hits.every((c) => c.target === far), `T${tier}: the far dummy is hit (${hits.length})`);

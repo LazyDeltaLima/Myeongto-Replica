@@ -36,7 +36,7 @@ import { APP_VERSION } from './constants.js';
 import { SOURCE_LANG, canonicalLang, isLangCode, languageName, langFields, str } from './i18nPacks.js';
 import { isObj } from './values.js';
 
-export const PACK_INDEX_VERSION = 1;
+const PACK_INDEX_VERSION = 1;
 /** A folder pack's manifest file. */
 export const PACK_MANIFEST = 'pack.json';
 /** The index file next to the pack folders (packs/index.json, URL /packs/index.json). */
@@ -63,7 +63,7 @@ export const PACK_TYPES = Object.freeze({
 });
 
 /** A pack id: letters, digits, '.', '_', '-' (not first), at most 64. @param {unknown} v */
-export const isPackId = (v) => typeof v === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(v);
+const isPackId = (v) => typeof v === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(v);
 
 /**
  * A path inside a pack folder ('ui.json', 'img/a.png'): relative, '/'-separated, no '.' / '..' / hidden / empty segment,

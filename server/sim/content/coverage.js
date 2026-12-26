@@ -72,7 +72,7 @@ export const BOND_TEMPLATES = Object.freeze({
 const RUNE_KEYS = new Set(['env_gbuff_new', 'env_gbuff_new_with_verify', 'char_dynamic_ability_new']);
 
 /** Strategy buff keys handled outside the band's own handler: key → where. @type {Readonly<Record<string, string>>} */
-export const BAND_KEYS_ELSEWHERE = Object.freeze({
+const BAND_KEYS_ELSEWHERE = Object.freeze({
   round_start_all_player_change_enemy_2: 'bands/meta.js duckGlobal (a global)',
 });
 

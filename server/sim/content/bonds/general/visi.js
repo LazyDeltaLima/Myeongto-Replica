@@ -24,7 +24,7 @@ function params(ctx, bondId) {
 }
 
 /** The layer steps of `layer_list` ("80,150" → [80, 150]). @param {Record<string, any>} p */
-export function discountSteps(p) {
+function discountSteps(p) {
   return String(p.layer_list ?? '').split(',').map((s) => Number(s.trim())).filter((v) => Number.isFinite(v) && v > 0);
 }
 

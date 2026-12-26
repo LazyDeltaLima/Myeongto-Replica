@@ -116,7 +116,7 @@ test('Sharp S1 快刀 (no chess names it — a 自选 slot may): ATK +25 % / +40
     approx(u.skill.timeLeft, sk.duration, `${id}: ${sk.duration} s`, 0.01);
     assert.deepEqual([sk.rangeId, u.liveRangeGrid], ['1-1', formOf(id).rangeGrid], `${id}: its 技能范围 is her own 1-1: the range stays`);
     const n0 = atkHits(h, u).length;
-    u.skill.extend(270); // 300 s of 快刀 at 1.5 s per attack: 200 attacks
+    u.skill.timeLeft += 270; // 300 s of 快刀 at 1.5 s per attack: 200 attacks
     h.runUntil(() => !u.skill.active, 400);
     const counts = perAttack(atkHits(h, u).slice(n0).filter((c) => c.dmg.isSkill));
     const doubles = counts.filter((n) => n === 2).length;

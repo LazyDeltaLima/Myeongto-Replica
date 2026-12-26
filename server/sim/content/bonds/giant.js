@@ -42,10 +42,10 @@ import { powi } from '../../detmath.js';
 /** @import { TickEv, DeathEv, HitEv } from '../support/index.js' */
 
 export const GIANT = 'enemy_9024_acsgnt';
-export const GIANT_MODE = 'Giant';
-export const SNOWY_MODE = 'SnowyMountain';
+const GIANT_MODE = 'Giant';
+const SNOWY_MODE = 'SnowyMountain';
 /** The CircleCollider2D radius of projectile_enemy_acsgnt (its hit around the enemy it reaches). */
-export const GIANT_SHOT_RADIUS = 1.1;
+const GIANT_SHOT_RADIUS = 1.1;
 /** acsgnt[keep-switch] triggerInterval. */
 const KEEP_SWITCH = 0.1;
 const SWITCH_TAG = 'bond:kjerag:giant:switch', SNOWY_TAG = 'bond:kjerag:giant:snowy';
@@ -105,7 +105,7 @@ export function installGiant(battle, pid, bb, members) {
 }
 
 /** Spawn “不眠雪山” for player `pid` on (r, c). Returns the unit or null. @param {Battle} battle @param {string} pid @param {number} r @param {number} c */
-export function spawnGiant(battle, pid, r, c) {
+function spawnGiant(battle, pid, r, c) {
   const rec = battle.data.rawEnemy?.(GIANT);
   if (!rec) return null;
   const tal = rec.talents && !Array.isArray(rec.talents) ? rec.talents.bb ?? {} : {};

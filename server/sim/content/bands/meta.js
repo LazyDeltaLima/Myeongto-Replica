@@ -1015,7 +1015,7 @@ function addMark(ctx, ev, data) {
   ev.handled = true;
 }
 /** The persistent effect of a mark: dropped at the first round start after its round. @type {MetaHandlers} */
-export const BAND_MARK_EFFECT = {
+const BAND_MARK_EFFECT = {
   onRoundStart(ctx) {
     const ref = ctx.source && ctx.source.ref;
     if (ref && !(ref.data && ref.data.round >= ctx.round)) ctx.removeEffect(ref.id);
@@ -1116,7 +1116,7 @@ K.skill_add_pos_effect_enemy = (ps) => ({
   },
 });
 /** The persistent effect of a chest: gone after a battle result that reports it touched. @type {MetaHandlers} */
-export const BAND_CHEST_EFFECT = {
+const BAND_CHEST_EFFECT = {
   onBattleResult(ctx, ev) {
     const ref = ctx.source && ctx.source.ref;
     const gone = ev && ev.result && Array.isArray(ev.result.bandChestsGone) ? ev.result.bandChestsGone : null;
@@ -1155,9 +1155,9 @@ export const BAND_CHEST_EFFECT = {
 // the same enemy's anywhere else, 0 s after a block ends (content/enemies/archetypes.js stealth; until 2026-12-08 no
 // sooner than 1 s — docs/rules/sim.md 「은신이 돌아오는 시간」).
 
-export const DUCK_BAND = 'band_ducklord';
+const DUCK_BAND = 'band_ducklord';
 /** "击倒这些敌人者获得1资金奖励" (the blackboard's `count` is 1 too). */
-export const DUCK_COINS = 1;
+const DUCK_COINS = 1;
 /** Battle kinds the swap applies to (PRTS: the Final Assault and the Hidden Core too). */
 const DUCK_KINDS = new Set(['normal', 'boss', 'hidden']);
 /** Boss-field column between the left ('L') and the right ('R') player's half (the goals are at cols 2–3 / 17). */
@@ -1173,7 +1173,7 @@ function duckParams(ctx) {
  * The round's swap count, min..max (exported for tests); `rng` is the round's shared stream (duckGlobal).
  * @param {MetaCtx['rng']} rng @param {BandParams} p
  */
-export function duckCount(rng, p) {
+function duckCount(rng, p) {
   const lo = Math.max(0, int(p.min, 0)), hi = Math.max(lo, int(p.max, lo));
   return lo + rng.int(hi - lo + 1);
 }
@@ -1319,7 +1319,7 @@ export const hasCommandStages = (/** @type {BandRec | null | undefined} */ rec) 
 /** The buff key of “追随者们” 好多委托 (the 指令 that opens 更换指令 itself: never in its pool). */
 export const COMMAND_CHOICE_KEY = 'gain_band_skill_from_pool_in_prep';
 /** A strategy's bond-direction swap (变约): its owner's only, never part of a 指令 taken from it (bonds/dispatch.js). */
-export const BOND_SWAP_KEY = 'auto_chess_effect_replace';
+const BOND_SWAP_KEY = 'auto_chess_effect_replace';
 /**
  * Passive keys that act once for the whole team however many hold them (Touch 外勤医疗's map character on every field,
  * 鸭爵 神秘顾客's swaps): a 指令 of them adds nothing while a teammate holds one.
@@ -1365,7 +1365,7 @@ export function bandStages(rec) {
 export const UNLOCK_TYPES = Object.freeze(['band_skill_load_by_round', 'band_skill_load_by_shop_lv', 'band_skill_load_by_coin_cost', 'band_skill_load_by_bond_act_count']);
 
 /** Does a stage's `next` condition hold for the player now? @param {StageCtx} ctx @param {StageNext | null | undefined} next */
-export function stageUnlocked(ctx, next) {
+function stageUnlocked(ctx, next) {
   const a = Array.isArray(next?.unlockParams) ? next.unlockParams : [];
   switch (next?.unlockType) {
     case 'band_skill_load_by_round': return ctx.round >= int(a[0], Infinity);
