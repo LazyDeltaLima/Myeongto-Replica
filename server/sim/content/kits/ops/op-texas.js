@@ -46,7 +46,7 @@ export default {
     },
     talents: [{ install(battle, unit) {
       const n = num(talentBb(chess, 0).cost);
-      if (n > 0) battle.on('battleStart', () => battle.addDp(unit.ownerId, n), { owner: unit });
+      battle.addDeckModifier({ initDp: n }); // DeckTalentToAddMaxCost: every player's
     } }],
   }),
 };

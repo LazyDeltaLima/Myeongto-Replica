@@ -1148,8 +1148,8 @@ test('2_12 砾: 鼠群 barrier hp_ratio × max HP decaying over `duration` s; �
   const id = 'chess_char_2_12_a', bb = bbOf(id), t = tal(id);
   const h = run({ units: [{ chessId: id, row: 9, col: 5 }] });
   const u = h.unit(id);
-  assert.equal(u.base.cost, raw(id).stats.cost + t.cost);
   h.step();
+  assert.equal(u.base.cost, raw(id).stats.cost + t.cost);
   const full = u.s.maxHp * bb.hp_ratio;
   assert.equal(u.skill.kind, 'duration');
   spellNow(u.skill);

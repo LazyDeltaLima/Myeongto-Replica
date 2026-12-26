@@ -20,7 +20,7 @@
  * @typedef {{ playerId: string, seat: number, side: 'L' | 'R', colOffset: number, rowOffset: number | undefined,
  *   coords: string, mirror: boolean, facing: number, dir: string, half: 'L' | 'R',
  *   bonds: Record<string, { layers?: number }>, bandId: string | null, playerEffects: unknown[],
- *   lpForBoss: number | null, dp: number, units: Unit[], input: PlayerInput, _boardKeys?: Set<number> }} BattlePlayer
+ *   lpForBoss: number | null, dp: number, dpMin: number, units: Unit[], input: PlayerInput, _boardKeys?: Set<number> }} BattlePlayer
  * What _makeAlly reads of a def (a chess, token or device def).
  * @typedef {{ id: string, name: string, stats: Record<string, number>, rangeGrid?: ReadonlyArray<ReadonlyArray<number>> }} AllyDef
  */
@@ -61,6 +61,7 @@ export class BattlePlayers {
       playerEffects: clone(p.playerEffects ?? []),
       lpForBoss: p.lpForBoss ?? null,
       dp: this.flags.dpInit,
+      dpMin: 0,
       units: [],
       input: p,
     });

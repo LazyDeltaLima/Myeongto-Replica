@@ -263,13 +263,12 @@ const installMerchant = (battle, unit) => {
   const cost = unit.profile.merchantCost ?? 3;
   battle.every(iv, () => {
     if (!unit.alive || !unit.deployed) return;
-    const pl = battle.getPlayer(unit.ownerId);
-    if (!pl) return;
+    if (!battle.getPlayer(unit.ownerId)) return;
     // `merchantPay` { unit, cost, cancel }: content may change the payment or waive it (cancel)
     const ctx = battle.hasHook('merchantPay') ? battle.emit('merchantPay', { unit, cost, cancel: false }) : null;
     if (!unit.alive || !unit.deployed || (ctx && ctx.cancel)) return;
     const c = ctx && Number.isFinite(ctx.cost) ? Math.max(0, ctx.cost) : cost;
-    if (pl.dp >= c) {
+    if (battle.canPayDp(unit.ownerId, c)) {   // strong_tr CheckCost `_considerNegativeCost`
       battle.addDp(unit.ownerId, -c);
       if (c > 0) battle.headText(unit, 'cost', -c);   // strong_tr, nothin_tr, lmlee_tr …: `_forceToDisplayNegativeNumber`
     } else battle.retreat(unit, { reason: 'merchant', dying: false });

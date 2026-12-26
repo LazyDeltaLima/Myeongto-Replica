@@ -6438,6 +6438,13 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   - 여럿이면: 한 덮어쓰기 묶음이라 하나. `disableOverride`인 안드레아나만 둘이면 더해진다.
   - 쓰는 키트: 스카디(`char_263_skadi`) 재능 「심해의 포식자」·안드레아나(`char_218_cuttle`) 재능 「심해의 직감」·스펙터 디 언체인드(`char_1023_ghost2`) 재능 「에기르의 깊이」(셋 다 어비설 헌터스), 실버애쉬(`char_172_svrash`) 재능 「지도자」의 재배치 시간(모든 오퍼레이터), 클로저(`char_4228_closur`) 재능 「극한 운용」의 공격력(로도스 아일랜드). 배치 때 SP를 주는 백파이프(`char_222_bpipe`) 재능 「군사 전통」(뱅가드)과 라플란드 더 데카덴차(`char_1038_whitw2`) 재능 「시라쿠사의 영광」(시라쿠사)도 같다. 백파이프가 둘이어도 SP는 한 번이다(전: 두 번).
   - 슈(`char_2025_shu`) 재능 「천유사시」의 [쉐이] 넷: 수는 편성마다 따로 센다(`minCntToTrig` 4, `Preprocess`가 편성 하나의 카드만 셈). 넷을 가진 플레이어의 오퍼레이터가 받고, 슈가 누구의 편성에 있든 상관없다.
+  - 배치 코스트와 코스트(DP)를 바꾸는 편성 보정 (2026-12-26, 공식 클라에서 확인): 같은 합치기를 거치므로 두 사람의 필드에서는 다른 사람에게도 간다. 코드: `battle/economy.js addDeckModifier()`·`_applyDeckModifiers()`(전투를 시작할 때, 첫 배치 전에 한 번).
+    - 뮤엘시스(`char_249_mlyss`) 재능 「지출 절약」(`DeckTalentToAddCardCost`): 모든 플레이어의 라인 랩 오퍼레이터에게 `cost`. 뮤엘시스가 여럿이면 가장 큰 하나만 듣는다(덮어쓰기 키 = 캐릭터 id + 능력). 「첫 배치」의 `runtime_cost`(`DecklikeRuntimeCostTalent`)는 이 모드에서 효과가 없다: 라인 랩 오퍼레이터가 하나라도 배치되면 모든 편성에서 거두는데(`mlyss_t_2`: `FinishCardBuffsByKey` `_findAllCard`), 그 첫 배치가 코스트를 내지 않는 시작 배치다. 전: 자기 플레이어만, 맨 먼저 배치된 라인 랩 오퍼레이터는 재배치 때마다 `runtime_cost`만큼 더 쌌다.
+    - 텍사스(`char_102_texas`) 재능 「전술 배송」(`DeckTalentToAddMaxCost`): 모든 플레이어의 시작 코스트에 더한다(편성마다 따로 받음, `InitCostForSide`). 덮어쓰기 키가 없어 여럿이면 더해진다. 전: 자기 플레이어만.
+    - 그라벨(`char_237_gravel`) 재능 「빠른 배치」: `onlySelectMe`라 자신만(그대로).
+    - 클로저(`char_4228_closur`) 재능 「극한 운용」의 「배치 코스트 하한」(`DeckTalentToAddMinCostWithBuff`): 오퍼레이터의 배치 코스트가 아니라 코스트(DP)가 내려갈 수 있는 바닥이다. 모든 플레이어가 코스트를 그만큼 음수까지 낼 수 있다(`IsCostEnough`: 남는 코스트 ≥ `GetMinCost`). 재배치와 행상인의 지불(`CheckCost` `_considerNegativeCost`)이 이 바닥을 보고, 리(`char_322_lmlee`) 재능의 추가 지불(`extra_cost`)만 안 본다. 클로저가 여럿이면 가장 높은 바닥 하나다(`closur_t_2` `takeMax`). 전: 효과 없음.
+    - 코스트를 내는 검사는 모두 `canPayDp()` 하나다. 클라의 코스트는 정수라, 1/30초씩 더한 값의 반올림 오차(3초 뒤 2.99999…)는 모자란 것으로 치지 않는다. 전: 행상인(`strong_tr` 꼴)과 스와이어 디 엘리건트 위트(`char_1033_swire2`)만 오차 때문에 낼 수 있는 코스트를 못 내고 퇴각했다.
+    - 차례: 오퍼레이터의 기본 코스트를 고치는 것(임계의 유물 「얼음 숫돌」의 2배)이 먼저이고 편성 보정은 그 뒤에 더한다. 유물은 캐릭터 자료를 전투 전에 고쳐 쓰고, 카드는 그 자료로 만든 코스트에 보정을 더하기 때문이다(`Card._PreprocessCharCost`): 그라벨이 뽑히면 2 × 6 − 1 = 11.
 - **산크타 믹사파라토(`char_4194_rmixer`)의 탄약 채우기** (2026-12-26, 공식 클라에서 확인): 재능 둘은 자신에게만 걸리는 버프라 오라가 없다. S1은 선택자(`AdvancedSelectorWithValidatorFilter`), S3는 버프 템플릿의 `CreateBuffInRange`(필드 전체)로 라테라노 오퍼레이터를 고르는데 둘 다 플레이어 쪽을 안 본다: 다른 사람의 오퍼레이터의 탄약도 채운다(전: 자기 플레이어만). 고립인 오퍼레이터는 S1은 못 고르고 S3는 고른다.
 - 재발 방지: `test/content/kit_auras.test.js`, `test/sim/feedback1e-aoe.test.js`(카넬리안 표식), `test/content/standin_acmedc.test.js`(Touch S2), `test/content/op_ethan.test.js`, `test/content/op_dminon.test.js`, `test/local-patch-diy-ascln.test.js`(A1)
 

@@ -153,6 +153,10 @@ test('geek loses HP over time; merchant drains DP and retreats when broke; charg
   assert.equal(h2.unit('t_merchant').alive, true);
   h2.run(3.1);
   assert.equal(h2.unit('t_merchant').alive, false, 'retreated when DP ran out');
+  // the DP of 3 s at 1 a second pays the 3 of that moment: a sum of 90 ticks is a rounding error short (the client counts whole DP)
+  const h4 = makeBattle({ defs: { chess: { t_merchant: mk('merchant', 'SPECIAL', { stats: { respawnTime: 1000 } }) } }, units: [{ chessId: 't_merchant', row: 9, col: 5 }], content: 'none', flags: { dpInit: 0, dpPerSec: 1 } });
+  h4.run(13);
+  assert.equal(h4.unit('t_merchant').alive, true, 'pays what it earned — docs/rules/sim.md 「편성 버프」');
   const h3 = makeBattle({
     defs: { chess: { t_charger: mk('charger', 'PIONEER', { stats: { atk: 1e5 } }) }, enemies: { enemy_dummy: dummy({ hp: 10 }) } },
     units: [{ chessId: 't_charger', row: 9, col: 5 }], enemies: [{ key: 'enemy_dummy', pos: [9, 6], count: 3 }], content: 'none', flags: { dpPerSec: 0 },

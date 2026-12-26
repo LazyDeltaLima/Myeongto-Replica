@@ -4,6 +4,9 @@
 
 /** @import { Battle } from '../Battle.js' */
 /** @import { Unit } from '../units.js' */
+/**
+ * @typedef {{ key?: string, cost?: number, takes?: (u: Unit) => unknown, initDp?: number, minDp?: number }} DeckModifier
+ */
 import { layerGainRoom, layerCapOf } from '../../../shared/constants.js';
 
 export class BattleEconomy {
@@ -14,8 +17,55 @@ export class BattleEconomy {
   addDp(playerId, n) {
     const ps = this.getPlayer(playerId);
     if (!ps || !Number.isFinite(n)) return 0;
-    ps.dp = Math.max(0, Math.min(this.flags.dpMax, ps.dp + n));
+    ps.dp = Math.max(ps.dpMin, Math.min(this.flags.dpMax, ps.dp + n));
     return ps.dp;
+  }
+
+  /**
+   * Has the player the DP to pay `cost` (the client's `IsCostEnough`: what is left may go down to its lower limit `dpMin`)?
+   * @param {string | null | undefined} playerId @param {number} cost
+   * @this {Battle}
+   */
+  canPayDp(playerId, cost) {
+    const ps = this.getPlayer(playerId);
+    return !!ps && ps.dp - cost + 1e-9 >= ps.dpMin;
+  }
+
+  /**
+   * A change of the decks read before the battle (the client's `DeckModifier`; it merges those of all players, so each works on every
+   * player's deck — docs/rules/sim.md 「편성 버프」): `cost` onto the deployment cost of the operators `takes` accepts, `initDp` onto the
+   * initial DP, `minDp` onto the lower limit of the DP. `key`: of the `cost` changes with one key only the strongest counts, of the
+   * `minDp` ones the highest value (`MinCostExtremeSetting.takeMax`); without a key each counts.
+   * @param {DeckModifier} mod
+   * @this {Battle}
+   */
+  addDeckModifier(mod) {
+    this._deckModifiers.push(mod);
+  }
+
+  /**
+   * The deck modifiers take effect: once, as the battle starts, before the first deployment. By then every kit and content module is
+   * installed, so a change of the operator's own base cost (the relic 凝冰砥石) comes first and these are added to it, as in the client
+   * (a relic rewrites the character's data, `Card._PreprocessCharCost` adds to the card's cost made from it).
+   * @this {Battle}
+   */
+  _applyDeckModifiers() {
+    /** @type {Map<unknown, DeckModifier>} */
+    const cost = new Map(), minDp = new Map();
+    let initDp = 0;
+    for (const m of this._deckModifiers) {
+      const key = m.key ?? m;
+      if (m.cost && !(Math.abs(cost.get(key)?.cost ?? 0) >= Math.abs(m.cost))) cost.set(key, m);
+      if (m.minDp && !((minDp.get(key)?.minDp ?? -Infinity) >= m.minDp)) minDp.set(key, m);
+      initDp += m.initDp ?? 0;
+    }
+    for (const { cost: n = 0, takes } of cost.values()) {
+      for (const u of this.allyUnits) if (u.kind === 'op' && takes?.(u)) u.base.cost = Math.max(0, u.base.cost + n);
+    }
+    for (const ps of this.players) {
+      for (const { minDp: n = 0 } of minDp.values()) ps.dpMin += n;
+      if (initDp) this.addDp(ps.playerId, initDp);
+    }
   }
 
   /**

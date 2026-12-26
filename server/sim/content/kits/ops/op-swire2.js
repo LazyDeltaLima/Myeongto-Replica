@@ -31,9 +31,7 @@ function merchantInstall(onPay) {
     const cost = /** @type {Profile} */ (unit.profile).merchantCost ?? 3;
     battle.every(iv, () => {
       if (!alive(unit)) return;
-      const pl = battle.getPlayer(unit.ownerId);
-      if (!pl) return;
-      if (pl.dp >= cost) {
+      if (battle.canPayDp(unit.ownerId, cost)) {
         battle.addDp(unit.ownerId, -cost);
         battle.headText(unit, 'cost', -cost);   // swire2_tr
         onPay(battle, unit, cost);
@@ -220,8 +218,7 @@ export default {
             if (ctx.unit !== unit || ctx.prevented) return;
             const n = unit.mem.saveCount ?? 0;
             const cost = Math.abs(num(t1.cost, -5)) * powi(num(t1.cost_multi, 2), n);
-            const pl = battle.getPlayer(unit.ownerId);
-            if (!pl || pl.dp + 1e-9 < cost) return;
+            if (!battle.canPayDp(unit.ownerId, cost)) return;
             battle.addDp(unit.ownerId, -cost);
             battle.headText(unit, 'cost', -cost);   // swire2_t_2
             unit.mem.saveCount = n + 1;

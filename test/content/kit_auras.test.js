@@ -416,6 +416,7 @@ function shared(left, right, o = {}) {
   const side = (playerId, seat, list, uid0) => ({ playerId, seat, side: seat ? 'R' : 'L', colOffset: 0, bonds: {}, bandId: null, playerEffects: [],
     units: list.map(([chessId, row, col, skillIndex], i) => ({ uid: uid0 + i, kind: 'chess', chessId, row, col, ...(skillIndex == null ? {} : { skillIndex }) })) });
   const h = makeBattle({ autoFinish: false, timeLimit: 900, captureNoisy: true, defs: { enemies: ENEMIES }, flags: { dpPerSec: 0, dpMax: 999 }, players: [side('p1', 0, left, 1), side('p2', 1, right, 1 + left.length)], ...o });
+  o.beforeStart?.(h.b);
   h.step();
   return { h, us: [...left, ...right].map((_, i) => h.unit(i + 1)) };
 }
@@ -629,6 +630,61 @@ test('黍 with four 【岁】: each deck is counted by itself, so the other play
   const { h, us: [shu, a, ...rest] } = shared([[SHU, 10, 3], [KJERAG, 12, 3]], [[sui[0], 9, 6], [sui[1], 11, 6], [sui[0], 9, 8], [sui[1], 11, 8], [METEOR, 12, 6]], act3Defs(SHU));
   for (const u of rest) assert.ok(u.findBuff('talent:shu:sui'), `${u.defId} — ${DECK_WHY}`);
   for (const u of [shu, a]) assert.equal(u.findBuff('talent:shu:sui'), null, `${u.defId}: its deck has one 【岁】 — ${DECK_WHY}`);
+  done(h);
+});
+
+// ---- the deck modifiers of the deployment cost and the DP (Battle.addDeckModifier): merged over all players too
+const SILENCE = 'chess_char_2_02_a', TEXAS = 'chess_char_1_08_a', GRAVEL = 'chess_char_2_12_a', MLYSS = 'chess_char_6_11_a';
+
+test('缪尔赛思 开源节流: every player\'s 莱茵生命 operators cost less, once however many of her, the first deployed no less than the others', () => {
+  const cut = talent(MLYSS, 1).cost;
+  assert.ok(cut < 0 && talent(MLYSS, 1).runtime_cost < 0, 'the case has both values');
+  for (const left of [[[MLYSS, 10, 3]], [[MLYSS, 10, 3], [MLYSS, 12, 3]]]) {
+    const { h, us } = shared([...left, [SILENCE, 9, 3]], [[SILENCE, 10, 6], [KJERAG, 12, 6]]);
+    for (const u of us) assert.equal(u.base.cost, CHESS[u.defId].stats.cost + (u.defId === KJERAG ? 0 : cut), `${u.defId} of ${u.ownerId} — ${DECK_WHY}`);
+    done(h);
+  }
+});
+
+test('德克萨斯 战术快递: the initial DP of every player, once for each of her', () => {
+  const n = talent(TEXAS, 0).cost, dpOf = (left) => shared(left, [[KJERAG, 10, 6]]).h.b.players.map((p) => p.dp);
+  const base = dpOf([[KJERAG, 10, 3]]);
+  assert.ok(n > 0);
+  assert.deepEqual(dpOf([[TEXAS, 10, 3]]), base.map((v) => v + n), DECK_WHY);
+  assert.deepEqual(dpOf([[TEXAS, 10, 3], [TEXAS, 12, 3]]), base.map((v) => v + 2 * n), DECK_WHY);
+});
+
+test('砾 快速部署: her own cost only, taken off after a relic changed the operator\'s base cost', () => {
+  const c = talent(GRAVEL, 0).cost, base = CHESS[GRAVEL].stats.cost;
+  const { h, us: [a, b, k] } = shared([[GRAVEL, 10, 3]], [[GRAVEL, 10, 6], [KJERAG, 12, 6]], { beforeStart: (b0) => { b0.allyUnits[0].base.cost *= 2; } });
+  assert.deepEqual([a.base.cost, b.base.cost, k.base.cost], [2 * base + c, base + c, CHESS[KJERAG].stats.cost], DECK_WHY);
+  done(h);
+});
+
+test('可露希尔 极限调度: every player may pay down to the lowered limit of the DP; of two of her the higher limit counts', () => {
+  const at = (id, n) => pieceRec(id, 0).talents[1].bb.cost - n;   // the second one: a lower limit still
+  const lim = at(CLOSURE, 0), low = structuredClone(pieceRec(CLOSURE, 0));
+  assert.ok(lim < 0);
+  low.talents[1].bb.cost = at(CLOSURE, 2);
+  const defs = { defs: { enemies: ENEMIES, chess: { [CLOSURE]: pieceRec(CLOSURE, 0), low: { ...low, id: 'low' } } } };
+  for (const left of [[[CLOSURE, 10, 3]], [['low', 12, 3], [CLOSURE, 10, 3]]]) {
+    const { h, us } = shared(left, [[KJERAG, 10, 6]], defs);
+    const a = us.at(-1), p = h.b.getPlayer(a.ownerId);
+    assert.deepEqual(h.b.players.map((x) => x.dpMin), [lim, lim], DECK_WHY);
+    fall(h, a);
+    p.dp = a.base.cost + lim - 1;
+    h.run(a.base.respawnTime + 2);
+    assert.ok(!a.alive, 'one DP short');
+    p.dp = a.base.cost + lim;
+    h.run(1);
+    assert.ok(a.alive, `redeployed — ${DECK_WHY}`);
+    assert.equal(p.dp, lim);
+    h.b.addDp(a.ownerId, -5);
+    assert.equal(p.dp, lim, 'not below the limit');
+    done(h);
+  }
+  const { h } = shared([[KJERAG, 10, 3]], [[KJERAG, 10, 6]]);
+  assert.deepEqual(h.b.players.map((x) => x.dpMin), [0, 0]);
   done(h);
 });
 

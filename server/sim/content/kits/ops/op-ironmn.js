@@ -182,8 +182,8 @@ export function deviceReturn(battle, dev, owner, { onLeave = null, costOf = null
       if (b.time + 1e-9 < at || !up(owner) || !(st.stock > 0)) return false;
       const cost = Math.max(0, costOf ? costOf(dev) : num(dev.base.cost));
       const ps = b.getPlayer(dev.ownerId);
-      if (!ps || ps.dp + 1e-9 < cost || !b.redeploy(dev, { free: true })) return false;
-      ps.dp = Math.max(0, ps.dp - cost);
+      if (!ps || !b.canPayDp(dev.ownerId, cost) || !b.redeploy(dev, { free: true })) return false;
+      ps.dp = Math.max(ps.dpMin, ps.dp - cost);
       st.stock--;
       b.fx('summon', { x: dev.x, y: dev.y, id: dev.id, src: owner.id });
       if (onBack) onBack(dev);

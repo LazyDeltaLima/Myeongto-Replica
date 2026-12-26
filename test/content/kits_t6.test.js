@@ -1484,9 +1484,7 @@ test('tier-6 talent auras: 铳弹协约, 诸王的叹息, 感知稳定, 孤卒, 
   assert.ok(g.findBuff('pepe:lotus') === null, 'no 佩佩 on the field');
   const mly = u('chess_char_6_11_a'), silent = u('chess_char_2_02_a');
   const cut = mly.def.talents[1].bb;
-  const costs = [mly, silent].sort((a, b) => a.deploySeq - b.deploySeq);
-  assert.equal(costs[0].base.cost, costs[0].def.stats.cost + cut.cost + cut.runtime_cost, 'first 莱茵生命 op −3');
-  assert.equal(costs[1].base.cost, costs[1].def.stats.cost + cut.cost, 'other 莱茵生命 op −2');
+  for (const o of [mly, silent]) assert.equal(o.base.cost, o.def.stats.cost + cut.cost, `${o.defId}: −2, the first deployment's runtime_cost gone with the battle-start deployment`);
   checkInvariants(h.b);
 });
 

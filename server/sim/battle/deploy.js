@@ -394,9 +394,9 @@ export class BattleDeploy {
     const cost = unit.base.cost;
     let paid = 0;
     if (!free) {
-      if (!ps || ps.dp + 1e-9 < cost) return false;
-      paid = Math.min(ps.dp, cost);
-      ps.dp = Math.max(0, ps.dp - cost); // paid before `deploy` fires (handlers see the new DP)
+      if (!ps || !this.canPayDp(unit.ownerId, cost)) return false;
+      paid = Math.min(ps.dp - ps.dpMin, cost);
+      ps.dp -= paid; // paid before `deploy` fires (handlers see the new DP)
     }
     const sk = unit.skill;
     const keep = keepSp && sk && !sk.noSkill && sk.kind !== 'passive' ? { total: sk.spTotal } : null;
@@ -484,8 +484,7 @@ export class BattleDeploy {
    */
   _opRedeployReady(u) {
     if (this.time + 1e-9 < u.respawnAt) return false;
-    const ps = this.getPlayer(u.ownerId);
-    return !!ps && ps.dp + 1e-9 >= u.base.cost;
+    return this.canPayDp(u.ownerId, u.base.cost);
   }
 
   /**
@@ -502,8 +501,8 @@ export class BattleDeploy {
     const ps = this.getPlayer(u.ownerId);
     if (!ps) return false;
     const cost = u.base.cost;
-    const paid = Math.min(ps.dp, cost);
-    ps.dp = Math.max(0, ps.dp - cost);
+    const paid = Math.min(ps.dp - ps.dpMin, cost);
+    ps.dp -= paid;
     if (this._deploy(u, { initial: false })) return true;
     ps.dp = Math.min(this.flags.dpMax, ps.dp + paid);
     return false;

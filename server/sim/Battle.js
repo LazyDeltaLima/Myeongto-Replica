@@ -179,6 +179,8 @@ export class Battle {
     this.reason = /** @type {string | null} */ (null);
     this.started = false;
     this._startDeploying = false;
+    /** @type {import('./battle/economy.js').DeckModifier[]} battle/economy.js addDeckModifier: applied once as the battle starts */
+    this._deckModifiers = [];
     /** @type {import('./units.js').Unit[]} every unit ever created */
     this.units = [];
     /** @type {import('./units.js').Unit[]} alive enemies (compacted each tick) */

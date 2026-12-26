@@ -71,7 +71,7 @@ export default {
       },
       talents: [{ install(battle, unit) {
         const c = num(t.cost);
-        if (c) unit.base.cost = Math.max(0, unit.base.cost + c);
+        battle.addDeckModifier({ cost: c, takes: (a) => a === unit }); // DeckTalentToAddCardCost `onlySelectMe`
         const d = num(t.def), lim = t['cond.cost'];
         // gravel_t_1's OriginCostTargetValidator reads its target as a character: an ally built from an enemy record (a
         // walking one, the flying 炎佑 — whose cost is 0) is never one (targeting.js isCharacter; 공식 클라에서 확인)

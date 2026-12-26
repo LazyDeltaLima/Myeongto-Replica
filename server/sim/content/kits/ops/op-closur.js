@@ -40,10 +40,10 @@
 //   hidden talent `interval` (15 s), then it is back on its tile at full HP; her leaving the field withdraws it for good (no
 //   战术点形态: "持有者离场后强制撤退") and her next deployment brings a new one.
 // - T2 极限调度 "携带可露希尔时，部署费用下限降低3，【罗德岛】干员攻击力+4%" (full potential: 降低4; bb cost / atk; TAC-X stage 3:
-//   −6 / +8 %): from the battle start every operator of her player whose nation is 罗德岛 (character_table nationId rhodes —
+//   −6 / +8 %): from the battle start every operator (any player's) whose nation is 罗德岛 (character_table nationId rhodes —
 //   the client's filterTag) ATK +atk for the whole battle (a deck buff: on the field or not, herself included). The
-//   部署费用下限 has no counterpart here: the sim's deploy costs never go below 0 (the kits' cost cuts stop there) and only the
-//   auto-redeploy spends DP [ASSUMED·no source: no effect].
+//   部署费用下限 is the lower limit of the DP (DeckTalentToAddMinCostWithBuff → `initMinCostUp`): every player of the field may pay
+//   down to −3; of several of her the highest limit counts (closur_t_2 `takeMax`). docs/rules/sim.md 「편성 버프」.
 // - S1 递归策略 (AUTO, 8 s): the 援军 of the moment get one 护盾 layer (shieldHits 1, 不叠加: back to one; until used) and she
 //   gains n = min(cost + uses × cost_per_add, cost_add_max) DP over the duration — uses = her earlier casts of this deployment —
 //   one at a time, every 8 / n s from half that interval. It fires as soon as its SP is full (skills.js autoCast).
@@ -410,6 +410,7 @@ export default {
         } },
         { install(battle, unit) { // 极限调度: the 【罗德岛】 operators of any player ATK +atk for the battle (携带可露希尔时; closur_t_2[atk])
           deckBuff(battle, unit, { key: RHODES_KEY, mods: { atkPct: num(t1.atk) }, takes: (a) => (a.def?.raw?.nationId ?? a.def?.nationId) === 'rhodes' });
+          battle.addDeckModifier({ key: 'closur_t_2', minDp: num(t1.cost) });
         } },
       ],
     };

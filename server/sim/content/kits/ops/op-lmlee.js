@@ -197,7 +197,7 @@ export default {
           battle.on('merchantPay', (ctx) => {
             if (ctx.unit !== unit || ctx.cancel || unit.findBuff(GUARD_KEY)) return;
             const pl = battle.getPlayer(unit.ownerId);
-            if (!pl || pl.dp + 1e-9 < pay) return;   // "费用充足": DP ≥ the talent's cost
+            if (!pl || pl.dp + 1e-9 < pay) return;   // "费用充足": DP ≥ the talent's cost (this one CheckCost leaves the lower limit out)
             ctx.cost = pay;
             battle.addBuff(unit, { key: GUARD_KEY, tags: ['talent'] });
             battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id, kind: 'lmlee', k: 'lmlee:t2' }); // lmlee_t_2[bounce], audioSignal lmlee_telent_2_start
@@ -221,9 +221,8 @@ export default {
           const cap = Math.max(1, Math.floor(num(hidden.max_stack_cnt, 5)));
           battle.on('merchantPay', (ctx) => {
             if (ctx.unit !== unit || ctx.cancel) return;
-            const pl = battle.getPlayer(unit.ownerId);
             const c = Number.isFinite(ctx.cost) ? Math.max(0, ctx.cost) : 0;
-            if (!pl || pl.dp < c) return;
+            if (!battle.canPayDp(unit.ownerId, c)) return;
             battle.addBuff(unit, { key: 'trait:lmlee:merY', refresh: 'stack', stacks: 1, maxStacks: cap, mods: { atkPct: ma }, tags: ['trait'] });
           }, { owner: unit, priority: -10 });
         }

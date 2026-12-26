@@ -488,16 +488,11 @@ function mlyss(bb, chess, def) {
           }, { owner: unit });
         }
       } }] : []),
-      { install(battle, unit) { // 开源节流: 莱茵生命 ops of the owner cost less DP to redeploy
-        const S = bstate(battle);
-        S.rhine ??= new Set();
-        if (S.rhine.has(unit.ownerId)) return;
-        S.rhine.add(unit.ownerId);
-        const cut = num(t1.cost), first = num(t1.runtime_cost);
-        battle.on('battleStart', () => {
-          const rh = battle.allyUnits.filter((a) => a.kind === 'op' && a.ownerId === unit.ownerId && isRhine(a)).sort((a, b) => a.deploySeq - b.deploySeq);
-          rh.forEach((a, i) => { a.base.cost = Math.max(0, a.base.cost + cut + (i === 0 ? first : 0)); });
-        });
+      // 开源节流: every player's 莱茵生命 operators cost less DP (DeckTalentToAddCardCost, override key her id and the ability: once).
+      // The first deployment's further `runtime_cost` (DecklikeRuntimeCostTalent) goes from every deck's cards as the first of
+      // them deploys (mlyss_t_2 `_findAllCard`): that is the battle-start deployment, which pays nothing ⇒ no effect
+      { install(battle) {
+        battle.addDeckModifier({ key: 'mlyss_t_2', cost: num(t1.cost), takes: isRhine });
       } },
     ],
   };
