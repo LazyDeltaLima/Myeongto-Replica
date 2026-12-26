@@ -1529,11 +1529,11 @@ function pipeCore(ab, e, b, tpl, { form, prefix }) {
       // the swing: it turns to `t` (6th field; its record's `face` 1 — enemySwingTurn null) and plays its Attack clip, the
       // first shot at its OnAttack frame; 弦's ON bank sounds then (the 11th field, `[key, s]`; 管 has none — its phase 2's
       // START is the swing's own cue, audio.js _swingCues)
-      const w = Math.round(attackWindup(e2) * 1000) / 1000;
+      const strike = attackWindup(e2), w = Math.round(strike * 1000) / 1000;
       b2._ev(['swing', e2.id, w, 'enemy', 0, t.id, 0, null, null, 0, prefix === 'acdumm' ? [['acdumm:strike', w]] : null]);
       b2.fx('beam', { x: e2.x, y: e2.y, from: e2.id, to: t.id, kind: `${prefix}Strike` });   // (its projectile's stand-in; the cast effects are the swing's: render/fxgame.js eswingFx)
       const rec = /** @type {AbCastRec | undefined} */ (e2.def?.raw?.attackAnim);
-      const at = multiHitTimes(rec, w, castLength(e2, rec, null), null);
+      const at = multiHitTimes(rec, strike, castLength(e2, rec, null), null);
       const sw = P.swing = { t, n: at.length, cuts: e2.castCuts };
       at.forEach((s, i) => { if (s > 1e-9) afterCast(b2, e2, rec, s, () => spell(b2, e2, sw, i)); else spell(b2, e2, sw, i); });
     },

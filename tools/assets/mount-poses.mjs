@@ -272,7 +272,7 @@ function fixedShotPoses(sk, cast, what) {
     : [['side', cast?.clip], ['DOWN', cast?.down ?? cast?.clip], ['UP', cast?.up ?? cast?.clip]];
   // (clip seconds: a channel's spell at its end clip's strike; a clip's spells as the sim times them, at scale 1)
   const at = chan ? (Number.isFinite(cast?.chanEnd?.hit) ? [cast.chanEnd.hit] : null)
-    : (() => { const c = shotClipAt(cast); return c ? multiHitTimes(cast, c.t, cast.dur, bb) : null; })();
+    : (() => { const c = shotClipAt(cast); return c ? multiHitTimes(cast, c.t, cast.dur, bb, null, false) : null; })();
   const out = [];
   for (const [way, clip] of ways) {
     (at ?? [null]).forEach((t, i) => {

@@ -2774,10 +2774,10 @@ function laterEnemySpells(b, e, sw, first, fire, pick) {
   const rec = multiRecordOf(e);
   if (!rec || !(/** @type {number} */ (rec.times) > 0) || !(/** @type {number} */ (rec.dur) > 0)) return;
   const scale = sw.scale ?? 1;
-  const at = multiHitTimes(rec, 0, scale * /** @type {number} */ (rec.dur), null);
+  const at = multiHitTimes(rec, (rec.hits?.[0] ?? rec.hit ?? 0) * scale, scale * /** @type {number} */ (rec.dur), null);
   const cuts = e.castCuts, mode = e.mode, end = b.time + e.castLeft;
   for (let i = 1; i < at.length; i++) {
-    b.after(at[i] - 1e-9, () => {
+    b.after(at[i] - at[0], () => {
       if (!e.alive || e.castCuts !== cuts || e.mode !== mode || !e.castSwing || !stillCasts(b, e) || b.time > end + 1e-6) return;
       let targets;
       if (sw.sel === 1 || (sw.sel === 2 && !strikable(first[0]))) {
@@ -2788,11 +2788,11 @@ function laterEnemySpells(b, e, sw, first, fire, pick) {
         if (!targets.length) return;
       }
       fire(targets);
-    }, { owner: e });
+    }, { owner: e, coroutine: true });
   }
 }
 
-/** @typedef {{ times?: number, delta?: number, allEv?: number | boolean, hits?: number[], dur?: number, duo?: { n: number, last?: number, from?: import('../../shared/shotFlight.js').ModelPoint }, from?: import('../../shared/shotFlight.js').ModelPoint, fromGroup?: { loop?: string, pts?: unknown[] } }} MultiRec */
+/** @typedef {{ times?: number, delta?: number, allEv?: number | boolean, hits?: number[], hit?: number | null, dur?: number, duo?: { n: number, last?: number, from?: import('../../shared/shotFlight.js').ModelPoint }, from?: import('../../shared/shotFlight.js').ModelPoint, fromGroup?: { loop?: string, pts?: unknown[] } }} MultiRec */
 
 /**
  * The DuoRangedAttack fields of the ability enemy `e` swings with (multiRecordOf; data/enemies.json `attackAnim…duo`,
@@ -2827,19 +2827,26 @@ function multiRecordOf(e) {
  * ability waits for that event (`WaitWhileForFixedSeconds(CheckNotReceivedNext, m_cachedDuration)`), up to its whole length
  * past the last frame —, else `_triggerDelta` (`delta`, a blackboard `hit_interval` first) × that scale after the one
  * before (`WaitForFixedSeconds(m_animScale × m_triggerDelta)`). The enemies' normal attacks (laterEnemySpells) and their
- * kits' skills (content/enemies/helpers.js multiHitsAt) read it.
+ * kits' skills (content/enemies/helpers.js multiHitsAt) read it. The times are whole frames, as the ability's coroutine
+ * wakes: an event's is the first frame that has it, counted from the clip's start; a wait's its own number of frames
+ * (projectiles.js stopSteps: 0.25 s is 8, so the third shot comes 16 after the first), at least one. `whole` false: the plain
+ * seconds, where in the clip each spell is (tools/assets/mount-poses.mjs, which poses the clip there).
  * @param {MultiRec | null | undefined} rec the record with the clip (castClip's `rec`; an attack's `attackAnim`)
- * @param {number} first @param {number} len the length the clip plays to @param {Record<string, number> | null | undefined} bb
- * @param {number | null} [times] @returns {number[]}
+ * @param {number} first s from the start, not rounded @param {number} len the length the clip plays to @param {Record<string, number> | null | undefined} bb
+ * @param {number | null} [times] @param {boolean} [whole] @returns {number[]}
  */
-export function multiHitTimes(rec, first, len, bb, times = null) {
+export function multiHitTimes(rec, first, len, bb, times = null, whole = true) {
   const n = times != null ? Math.max(1, Math.trunc(times)) : bb && bb.times != null ? Math.max(1, Math.trunc(bb.times))
     : 1 + Math.max(0, (rec && rec.times) || 0);
   const k = rec && rec.dur != null && rec.dur > 0 && len > 0 ? len / rec.dur : 1;
   const ev = rec && rec.allEv && Array.isArray(rec.hits) ? rec.hits : null;
   const delta = (bb && bb.hit_interval != null ? bb.hit_interval : rec && rec.delta) || 0;
-  const out = [first];
-  for (let i = 1; i < n; i++) out.push(ev ? (i < ev.length ? first + (ev[i] - ev[0]) * k : out[i - 1] + len) : out[i - 1] + delta * k);
+  const frame = (/** @type {number} */ s) => (whole ? Math.max(0, Math.ceil((s - 1e-9) / TICK)) * TICK : s);
+  const wait = (/** @type {number} */ s) => (whole ? stopSteps(s) * TICK : s);
+  const out = [frame(first)];
+  for (let i = 1; i < n; i++) {
+    out.push(ev && i < ev.length ? Math.max(out[i - 1] + wait(0), frame(first + (ev[i] - ev[0]) * k)) : out[i - 1] + wait(ev ? len : delta * k));
+  }
   return out;
 }
 

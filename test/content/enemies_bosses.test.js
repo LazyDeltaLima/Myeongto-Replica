@@ -4705,8 +4705,8 @@ test('假想敌：管: whole-field normal attack — 3 shots 0.25 s apart, each 
   h.run(0.8);
   const atC = hits.filter((x) => x.to === c);
   assert.equal(atC.length, 3, 'three shots');
-  approx(atC[1].t - atC[0].t, 0.25, 0.02);
-  approx(atC[2].t - atC[1].t, 0.25, 0.02);
+  approx(atC[1].t - atC[0].t, 8 / 30, 1e-6);   // (0.25 s: 8 whole frames, ai.js multiHitTimes)
+  approx(atC[2].t - atC[1].t, 8 / 30, 1e-6);
   assert.ok(hits.every((x) => x.type === 'arts' && x.amount === e.s.atk), 'ATK 100 % arts, no element');
   assert.equal(hits.filter((x) => x.to === b).length, 3, 't_wall2, 1 tile away, is in the 1.8 burst');
   assert.equal(hits.filter((x) => x.to === a).length, 0, 't_wall, 2 tiles away, is not');
@@ -4717,7 +4717,7 @@ test('假想敌：管: whole-field normal attack — 3 shots 0.25 s apart, each 
   const hp0 = echo.hp, n0 = hits.length;
   const pulses = () => h.eventsOf('fx').filter((f) => f[1] === 'explode' && f[4].kind === 'echoPulse').length;
   const p0 = pulses();
-  h.run(e.s.interval);
+  h.run(e.s.interval + 0.1);
   const later = hits.slice(n0);
   assert.equal(later.filter((x) => x.to === echo).length, 3, 'the 余音 takes each shot');
   assert.equal(hp0 - echo.hp, 3, 'one hit each');

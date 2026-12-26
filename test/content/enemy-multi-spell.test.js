@@ -8,7 +8,8 @@ import fs from 'node:fs';
 import { makeBattle, chessRec } from '../helpers/battleHarness.js';
 import * as enemiesMod from '../../server/sim/content/enemies.js';
 import * as bossesMod from '../../server/sim/content/bosses.js';
-import { attackTiming, enemyMode } from '../../server/sim/ai.js';
+import { attackTiming, enemyMode, multiHitTimes } from '../../server/sim/ai.js';
+import { stopSteps } from '../../server/sim/projectiles.js';
 import { TICK } from '../../server/sim/constants.js';
 
 const read = (p) => JSON.parse(fs.readFileSync(new URL(p, import.meta.url), 'utf8'));
@@ -41,8 +42,9 @@ function cases() {
 
 test('every enemy normal attack with `times` spells 1 + times times on its target, at the clip\'s OnAttack frames or `delta` apart × the swing\'s scale', () => {
   const all = cases();
-  let ran = 0;
-  for (const [season, id, m, rec] of all) {
+  let ran = 0, scaled = 0;
+  // (`aspd`: also at a clip scale whose events and waits fall between two frames)
+  for (const [season, id, m, rec, aspd] of all.flatMap((c) => [[...c, 0], [...c, 400]])) {
     if (KIT_OWN[id]) continue;
     const h = makeBattle({
       content: 'generic', extraContent: [enemiesMod, bossesMod], seed: 7, autoFinish: false, timeLimit: 600, season: season ?? undefined,
@@ -53,16 +55,18 @@ test('every enemy normal attack with `times` spells 1 + times times on its targe
     // (its skills held back: only its normal attack on the wall — 锏's 速杀 would carry it past its blocker)
     for (const a of e.mem.ab.list) if ('left' in a) a.cond = () => false;
     if (m != null) enemyMode(h.b, e, m);
+    if (aspd) h.b.addBuff(e, { key: 'test:aspd', persist: true, mods: { aspd } });
     const hits = [];
     h.b.on('damaged', (c) => { if (c.source === e && c.dmg?.isAttack && !(c.dmg.tags || []).length) hits.push(h.b.time); });
     const n = 1 + rec.times;
     h.runUntil(() => hits.length >= n, 30);
-    const where = `${season ?? 'base'} ${id}${m ? ` mode ${m}` : ''}`;
+    const where = `${season ?? 'base'} ${id}${m ? ` mode ${m}` : ''} aspd +${aspd}`;
     assert.ok(hits.length >= n, `${where}: ${n} hits of one attack (ai.js laterEnemySpells; docs/rules/sim.md 「적 스킬 = 일반 공격 차례」 다중 타격), got ${hits.length}`);
-    const scale = attackTiming(e).scale;
+    const scale = attackTiming(e).scale, frame = (s) => Math.ceil(s * scale / TICK - 1e-6);
+    if (scale !== 1) scaled++;
     for (let i = 1; i < n; i++) {
-      const want = rec.allEv && rec.hits ? (rec.hits[i] - rec.hits[0]) * scale : i * (rec.delta || 0) * scale;
-      assert.ok(Math.abs(hits[i] - hits[0] - want) <= TICK + 1e-6, `${where}: spell ${i} ${want.toFixed(3)} s after the first, got ${(hits[i] - hits[0]).toFixed(3)}`);
+      const want = rec.allEv && rec.hits ? frame(rec.hits[i]) - frame(rec.hits[0]) : i * stopSteps((rec.delta || 0) * scale);
+      assert.equal(Math.round((hits[i] - hits[0]) / TICK), want, `${where}: frames from the first spell to spell ${i} (scale ${scale}; ai.js multiHitTimes)`);
     }
     // no further hit of this attack: the next comes one attack interval after the first
     h.run(0.05);
@@ -70,7 +74,27 @@ test('every enemy normal attack with `times` spells 1 + times times on its targe
     assert.equal(extra.length, 0, `${where}: no hit beyond 1 + times in one attack (a kit hitting again?)`);
     ran++;
   }
-  assert.ok(ran >= 4, `the sweep ran (${ran} of ${all.length} records)`);
+  assert.ok(ran >= 8 && scaled >= 4, `the sweep ran (${ran} of ${all.length * 2}, ${scaled} at another scale than 1)`);
+});
+
+test('multiHitTimes: whole frames — each wait rounded on its own, each event at its own frame from the clip\'s start', () => {
+  const frames = (...a) => multiHitTimes(...a).map((t) => Math.round(t / TICK * 1e6) / 1e6);
+  assert.deepEqual(frames({ times: 2, delta: 0.25, dur: 3 }, 1, 3, null), [30, 38, 46], '0.25 s is 8 frames, twice 16');
+  assert.deepEqual(frames({ times: 2, delta: 0.25, dur: 3 }, 0.51, 3, null), [16, 24, 32], 'from the frame of the first event');
+  assert.deepEqual(frames({ times: 1, dur: 3 }, 1, 3, null), [30, 31], 'no wait is still one frame');
+  assert.deepEqual(frames({ times: 1, allEv: 1, hits: [0.5, 0.9], dur: 2 }, 0.35, 1.4, null), [11, 19], '10.5 and 18.9');
+});
+
+test('假想敌：管: the three shots of her attack leave 8 frames apart (0.25 s each)', () => {
+  for (const id of ['enemy_9021_acduml', 'enemy_9021_acduml_2']) {
+    const h = makeBattle({ timeLimit: 120, autoFinish: false, seed: 3, units: [{ chessId: 't_wall', row: 10, col: 4 }], enemies: [], defs: { chess: { t_wall: WALL } } });
+    h.step();
+    const e = h.spawn(id, { pos: [10, 8], tag: 'boss', mods: { speedMul: 0 } });
+    const shots = [], add = h.b.addProjectile.bind(h.b);
+    h.b.addProjectile = (p) => { if (p.source === e) shots.push(h.b.tickCount); return add(p); };
+    h.runUntil(() => shots.length >= 3, 20);
+    assert.deepEqual(shots.map((t) => t - shots[0]), [0, 8, 16], `${id} (docs/rules/sim.md 「전투 코루틴 차례」)`);
+  }
 });
 
 // A DuoRangedAttack (`duo`: tools/local-extract/attack_timing.py duo_fields) casts on up to `n` targets in one spell, and with

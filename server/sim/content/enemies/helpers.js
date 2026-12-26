@@ -870,7 +870,7 @@ export function atCastEvent(b, e, s, fn, at = null) {
 }
 
 /**
- * The hits of skill `s`'s MultiMeleeAttack / MultiRangedAttack (multiHitTimes), s from its cast's start: the record that
+ * The hits of skill `s`'s MultiMeleeAttack / MultiRangedAttack (multiHitTimes: whole frames), s from its cast's start: the record that
  * plays the clip (castClip — a sequence's child after the others, a parallel group's child) times the later ones.
  * @param {Unit} e @param {AbSkill} s @param {number | null} [times] @returns {number[]}
  */
