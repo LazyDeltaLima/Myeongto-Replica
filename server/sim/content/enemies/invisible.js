@@ -3,7 +3,7 @@
 
 import { enemyStealthed } from '../../targeting.js';
 import { ALLY_COLLIDER_RADIUS } from '../../constants.js';
-import { T, elem, hurt, targetsNear, byPriority, auraBuff, auraAllies, lineShot, crossTargets, mode, fixedShotFrom, castMissed } from './helpers.js';
+import { T, elem, hurt, targetsNear, byPriority, auraBuff, auraAllies, lineShot, crossTargets, mode, fixedShotFrom, castMissed, inCast } from './helpers.js';
 import { stealth, onHitStatus, skill, kitStealth } from './archetypes.js';
 import { hypot } from '../../detmath.js';
 import { interruptEnemyCast } from '../../ai.js';
@@ -159,13 +159,13 @@ function kitJazz(ab, e) {
         h.cancel(); e2.mem.jazzChannel = null; if (buff) b.removeBuff(e2, buff);
       };
       const ch = { end };
-      const h = b.every(iv, () => {
+      const h = b.every(iv, inCast(b, () => {   // (the hits of the cast's one projectile)
         if (!e2.alive || e2.s.flags.silence || !t.alive || !t.deployed) { end(); return; }
         b.fx('beam', { x: e2.x, y: e2.y, from: e2.id, to: t.id, kind: 'jazzFire' });
         hurt(b, e2, t, e2.s.atk * (s.bb.atk_scale ?? 0), 'arts');
         elem(b, e2, t, 'burn', e2.s.atk * (s.bb.ep_damage_ratio ?? 0));
         if (++k >= n) end();
-      }, { owner: e2 });
+      }), { owner: e2 });
       e2.mem.jazzChannel = ch;
       return t;
     },

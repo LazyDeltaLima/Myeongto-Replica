@@ -38,7 +38,7 @@
 
 import { ATTACK_PAUSE, PALSY_STOP, MIN_ANIM_SCALE, ALLY_COLLIDER_RADIUS, MOVE_SCALE, PROJECTILE_SPEEDS, PROJECTILE_SPEED, BOOMERANG_RETURN_SPEED, COLS, CHAIN_RADIUS, TICK } from './constants.js';
 import { sortEnemyTargets, sortAllyTargets, canTargetEnemy, canTargetAlly, tileKeyOf } from './targeting.js';
-import { enterAttack, leaveAttack, reduceElement, soundsOf } from './damage.js';
+import { castMisses, enterAttack, inCast, leaveAttack, reduceElement, soundsOf } from './damage.js';
 import { moveFeared, endFear } from './fear.js';
 import { legField, legX, legY, tileKey, steerStep, walkCursor, walkFace, inWallTile, REACH_SQ } from './walk.js';
 import { hypot, powi } from './detmath.js';
@@ -2458,9 +2458,21 @@ function enemyAttack(b, e, dt) {
   if (e.atkCombat || turn) ev.push(e.atkCombat ? 1 : 0);
   if (turn) ev.push(turn);
   b._ev(ev);
-  if (beginSwing(b, e, { left: t.strike, event: !!t.event, targets, at: { x: targets[0].x, y: targets[0].y }, sel: t.sel, noT: !!t.noT, scale: t.scale })) return !moves;
+  if (beginSwing(b, e, { left: t.strike, event: !!t.event, targets, at: { x: targets[0].x, y: targets[0].y }, sel: t.sel, noT: !!t.noT, scale: t.scale, miss: swingMiss(b, e) })) return !moves;
   enemyStrike(b, e, radius, reach, own);
   return false;
+}
+
+/**
+ * The miss of the normal attack enemy `e` starts now (damage.js castMisses): what Battle._castMiss is through its strike, its later
+ * spells and its shots. Null for one that rolls none: neither physical nor arts, or a skill swung in the attack's place whose ability
+ * is no attack class (`profile.swingClip`, a skill's cast record without `roll`).
+ * @param {Battle} b @param {Unit} e @returns {{ id: number, missed: boolean } | null}
+ */
+function swingMiss(b, e) {
+  const type = e.mem.ab?.atkType || e.dmgType;
+  if ((type !== 'phys' && type !== 'arts') || (e.profile?.swingClip && !e.profile.swingClip.roll)) return null;
+  return { id: e.id, missed: castMisses(b, e, type === 'arts' ? 2 : 1) };
 }
 
 /**
@@ -2690,6 +2702,11 @@ function enemyHit(b, e, t, { type, attackId, isProjectile, cachedAtk }) {
  * @param {Battle} b @param {Unit} e @param {number} radius @param {number} reach @param {((a: Unit) => boolean) | null} own
  */
 function enemyStrike(b, e, radius, reach, own) {
+  inCast(b, () => strikeOnce(b, e, radius, reach, own), e.swing?.miss ?? null)();
+}
+
+/** enemyStrike inside its attack's miss (swingMiss). @type {typeof enemyStrike} */
+function strikeOnce(b, e, radius, reach, own) {
   const def = e.def;
   const sw = /** @type {Swing & { targets: Unit[] }} */ (e.swing);   // (an enemy's swing at its strike: its targets taken)
   e.swing = null;
@@ -2890,7 +2907,7 @@ function laterEnemySpells(b, e, sw, first, fire, pick) {
   }
   const end = b.time + e.castLeft;
   for (let i = 1; i < at.length; i++) {
-    b.after(at[i] - at[0], () => {
+    b.after(at[i] - at[0], inCast(b, () => {
       if (!e.alive || e.castCuts !== cuts || e.mode !== mode || !e.castSwing || !stillCasts(b, e) || b.time > end + 1e-6) return;
       let targets;
       if (sw.sel === 1 || (sw.sel === 2 && !strikable(first[0]))) {
@@ -2898,7 +2915,7 @@ function laterEnemySpells(b, e, sw, first, fire, pick) {
       } else targets = first.filter(strikable);
       if (!targets.length && !sw.noT) { e.castLeft = 0; b._cutAttackStand(e); e.atkStandUntil = -Infinity; return; }
       fire(targets, i);
-    }, { owner: e, coroutine: true });
+    }), { owner: e, coroutine: true });
   }
 }
 

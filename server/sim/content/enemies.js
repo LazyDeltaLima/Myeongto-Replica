@@ -13,8 +13,8 @@
 //   non-element) · gauge(c,…) ('damaged' on e by an element gauge hit, 元素损伤) · healed(c,…) ('heal' on e, natural
 //   regeneration aside; `c.amount` before the max-HP clamp) · hitIn(c,…) ('hit' on e, late: after every other hit
 //   handler) · hitOut(c,…) ('hit' from e, early: on a 无敌 target and for a missed attack too — the client's ON_CALCULATE_DAMAGE,
-//   ON_OUTPUT_DAMAGE and `_activeBuffs` come before the target cancels; the damage it adds in the attack's own ability misses
-//   with it: `missed: c.dmg.missed`) · struck(c,…) (after an attack of e hit an ally, whatever became of its damage) ·
+//   ON_OUTPUT_DAMAGE and `_activeBuffs` come before the target cancels; the damage it adds in the attack misses with it,
+//   a part left to `b.after` through helpers.js inCast) · struck(c,…) (after an attack of e hit an ally, whatever became of its damage) ·
 //   (`c.source` is null for 无来源 damage — element bursts; target-side reactions that must still fire, e.g. damage
 //   sharing, read `c.source || c.credit`, `credit` naming the unit that filled the gauge) ·
 //   castStart(c,…) (enemyBeforeAttack of e: the client's ON_BEFORE_ATTACK, as a swing — or, `c.skill`, a skill in the

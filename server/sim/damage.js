@@ -255,10 +255,8 @@ export function makeDamageInfo(d = {}) {
     isProjectile: !!d.isProjectile,
     tags: d.tags ?? [],
     cancel: false,
-    // the attack this damage belongs to missed (the attacker's 命中率: rollAttackMiss); given for its splash, bounces and riders
+    // the attack or cast this damage belongs to missed (its enemy's 命中率, castMisses): dealDamage reads it from Battle._castMiss
     missed: !!d.missed,
-    // whether that roll is made: its `missed` was given, or its cast rolled as it started (Battle._castMiss) — rollAttackMiss leaves it
-    missRolled: typeof d.missed === 'boolean',
     activeStatus: d.activeStatus ?? null,   // an enemy attack's `_activeBuffs` status (ai.js enemyHit, content/enemies.js onHitOut)
     noSp: !!d.noSp,
     ignoreSleep: !!d.ignoreSleep,
@@ -433,45 +431,15 @@ function liftoffEvades(target, source, dmg) {
   return !!target.s.flags.liftoff && !dmg.ignoreSelect && evadesGround(source, target);
 }
 
-/** Before every other `hit` handler: those that follow a miss are the source's own (`calc`), as on a 无敌 target. */
-export const MISS_PRIORITY = 300;
-
 /**
- * 命中率 (PRTS 命中率: 物理 / 法术 attacks only), for one source of a cut, from its `hit` handler: one roll per enemy attack
- * (its `attackId`), made at the first damage instance the source sees; every later instance of that attack shares it. Sources
- * do not share a roll. A miss marks the damage (`missed`) and leaves only the `calc` handlers to run: the client cancels it in
- * `Entity.OnTakeDamage` (reason HIT_FAILED), after the source's ON_CALCULATE_DAMAGE / ON_OUTPUT_DAMAGE and the attack's
- * `_activeBuffs` (resolveDamage cancels it; docs/rules/sim.md 「명중률 감소는 한 우선순위에서 굴린다」). Register the handler at
- * MISS_PRIORITY with `calc: true`: the client rolls as the attack starts, whether or not its target is 无敌.
- * @param {Battle} battle
- * @param {WeakMap<Unit, { id: unknown, miss: boolean }>} rolls the source's own: enemy → its last attack's roll
- * @param {{ source: Unit | null, target: Unit, dmg: DamageIn, calcOnly?: boolean }} ctx the `hit` event
- * @param {(enemy: Unit, type: 'phys' | 'arts') => number | null} chanceOf the miss chance of this attack; null = no draw
- * @returns {'first' | 'again' | null} a miss, on the attack's first instance or a later one; null = not a miss
- */
-export function rollAttackMiss(battle, rolls, ctx, chanceOf) {
-  const { source: e, dmg: d } = ctx;
-  if (!e || e.side !== 'enemy' || !d?.isAttack || d.cancel || d.missRolled || (d.type !== 'phys' && d.type !== 'arts')) return null;
-  const prev = d.attackId ? rolls.get(e) : undefined;
-  let miss;
-  if (prev && prev.id === d.attackId) miss = prev.miss;
-  else {
-    const p = chanceOf(e, d.type);
-    miss = p !== null && battle.rng() < p;
-    if (d.attackId) rolls.set(e, { id: d.attackId, miss });
-  }
-  if (!miss) return null;
-  d.missed = d.missRolled = true;
-  ctx.calcOnly = true;
-  return prev && prev.id === d.attackId ? 'again' : 'first';
-}
-
-/**
- * Whether a skill cast of enemy `e` misses, one roll per source of a 命中率 cut as the cast starts: a skill whose ability is an
- * attack class (`skillCast.roll`: the damage type it rolls, 1 physical, 2 arts) rolls as a normal attack does
- * (`AbstractBasicAttack.OnCastStart` → `damageMissFlag`), and every damage of the cast then has that result
- * (Battle._castMiss; docs/rules/sim.md 「명중률 감소는 한 우선순위에서 굴린다」).
- * @param {Battle} battle @param {Unit} e @param {number} roll @returns {boolean}
+ * 命中率 (PRTS 命中率: 物理 / 法术 attacks only): whether what enemy `e` casts now misses, one roll per source of a cut. The client's
+ * attack classes roll as they are cast, whatever their target (`AbstractBasicAttack.OnCastStart` → `damageMissFlag`; nothing else sets
+ * that flag): a normal attack as its swing starts (ai.js enemyAttack), a skill of an attack class as its cast does (`skillCast.roll`),
+ * a kit's own attack or a talent's (content/enemies/helpers.js attackMiss). Every damage dealt inside that attack then has the result
+ * (Battle._castMiss, inCast): `Entity.OnTakeDamage` cancels it (reason HIT_FAILED) after the source's ON_CALCULATE_DAMAGE /
+ * ON_OUTPUT_DAMAGE and the attack's `_activeBuffs` — the `calc` handlers (resolveDamage; docs/rules/sim.md 「명중률 감소는 한
+ * 우선순위에서 굴린다」).
+ * @param {Battle} battle @param {Unit} e @param {number} roll the damage type it rolls: 1 physical, 2 arts @returns {boolean}
  */
 export function castMisses(battle, e, roll) {
   const ctx = { source: e, type: roll === 2 ? 'arts' : 'phys', missed: false };
@@ -480,17 +448,26 @@ export function castMisses(battle, e, roll) {
 }
 
 /**
- * One source of a 命中率 cut, whole: its rolls of the normal attacks (rollAttackMiss, from `hit`) and of the skill casts
- * (castMisses). `chanceOf` as rollAttackMiss's; `opts` as Battle.on's (`owner`).
+ * One source of a 命中率 cut (castMisses): `chanceOf` = the miss chance of an attack of `enemy` cast now, null = no draw. Sources do
+ * not share a roll. `opts` as Battle.on's (`owner`).
  * @param {Battle} battle @param {(enemy: Unit, type: 'phys' | 'arts') => number | null} chanceOf @param {{ owner?: Unit }} [opts]
  */
 export function cutHitRate(battle, chanceOf, opts = {}) {
-  const rolls = new WeakMap();
-  battle.on('hit', (/** @type {{ source: Unit | null, target: Unit, dmg: DamageIn, calcOnly?: boolean }} */ c) => { rollAttackMiss(battle, rolls, c, chanceOf); }, { ...opts, priority: MISS_PRIORITY, calc: true });
   battle.on('castRoll', (/** @type {{ source: Unit, type: 'phys' | 'arts', missed: boolean }} */ c) => {
     const p = c.missed ? null : chanceOf(c.source, c.type);
     if (p !== null && battle.rng() < p) c.missed = true;
   }, opts);
+}
+
+/** `fn` as a part of the attack or cast running now, or of `miss` (Battle._castMiss), whenever it runs. What a buff's own trigger or
+ *  timer does is no part of it: the client's damage asks the running projectile or ability alone (`Entity._VerifyAbilityDamageMiss`).
+ *  @template T @param {Battle} b @param {() => T} fn @param {{ id: number, missed: boolean } | null} [miss] @returns {() => T} */
+export function inCast(b, fn, miss = b._castMiss) {
+  return () => {
+    const prev = b._castMiss;
+    b._castMiss = miss;
+    try { return fn(); } finally { b._castMiss = prev; }
+  };
 }
 
 /**
@@ -839,7 +816,7 @@ export function dealDamage(battle, source, target, dmgIn) {
   if (!target || !target.alive || target.removed || target.hidden || !target.deployed) return 0;
   const dmg = /** @type {DamageInfo} */ (dmgIn && dmgIn._norm ? dmgIn : makeDamageInfo(dmgIn));
   const cast = battle._castMiss;
-  if (cast && !dmg.missRolled && source && source.id === cast.id && !dmg.sourceless) { dmg.missRolled = true; dmg.missed = cast.missed; }
+  if (cast?.missed && source && source.id === cast.id && !dmg.sourceless) dmg.missed = true;
   const outer = attackRuns;
   attackRuns = dmg.byAttack = byAttackOf(source, dmg);
   try { return resolveDamage(battle, source, target, dmg); } finally { attackRuns = outer; }

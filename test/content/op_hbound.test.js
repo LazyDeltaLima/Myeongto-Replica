@@ -177,7 +177,7 @@ test('T1: an enemy in a unit misses its attacks at about the rate, one roll per 
   h.runUntil(() => !!e.findBuff(HIT), 2);
   const cut = e.findBuff(HIT).data.cut;
   const swings = new Set(), landed = new Set();
-  h.b.on('hit', (c) => { if (c.source === e && c.dmg?.isAttack) swings.add(c.dmg.attackId); }, { priority: 1000 });
+  h.b.on('hit', (c) => { if (c.source === e && c.dmg?.isAttack) swings.add(c.dmg.attackId); }, { priority: 1000, calc: true });
   h.b.on('damaged', (c) => { if (c.source === e && c.dmg?.isAttack) landed.add(c.dmg.attackId); });
   u.s.maxHp = 1e9;
   u.hp = 1e9;

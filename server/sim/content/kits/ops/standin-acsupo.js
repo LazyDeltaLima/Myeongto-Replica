@@ -13,12 +13,9 @@
 // - T2 诱引 "攻击范围内敌人的物理和法术命中率降低10%" (damage_hitrate_physical / damage_hitrate_magical): PRTS 命中率 — every
 //   unit has 100 % 物理 / 法术命中率; an attack of that damage type made at a lower rate rolls once when it starts, and a
 //   failed roll misses as a whole: every target and hit of that attack, its splash, and the 晕眩 / 停顿 … it would carry (not
-//   the attacker's own marks and 元素损伤: docs/rules/sim.md 「명중률 감소는 한 우선순위에서 굴린다」). Here: one roll per enemy attack (its `attackId`) while the
-//   attacker stands in a Raidian's current attack range (S3's included), made by a battle-wide `hit` handler at
-//   cutHitRate, at MISS_PRIORITY — before the enemy content's own hit riders (content/enemies.js, priority 200) and everything else —
-//   which marks every damage instance of a missed attack (damage.js rollAttackMiss). A target's own 闪避 is a separate roll
-//   in the damage pipeline. [ASSUMED] the roll is made at the attack's first damage instance (a ranged enemy's at its
-//   projectile's arrival; it stands still through its attack clip) rather than at its wind-up; two Raidians' cuts never
+//   the attacker's own marks and 元素损伤: docs/rules/sim.md 「명중률 감소는 한 우선순위에서 굴린다」). Here: damage.js cutHitRate, for an
+//   attack that starts while its attacker stands in a Raidian's current attack range (S3's included). A target's own 闪避 is a
+//   separate roll in the damage pipeline. [ASSUMED] two Raidians' cuts never
 //   add up (the stronger one counts, like the mode's other same-named effects — the charpack's `disableOverride` might
 //   mean they coexist); true damage is never affected (PRTS: neither 物理 nor 法术).
 // - S1 双声 (24 s): ATK +atk, attack@max_target targets.

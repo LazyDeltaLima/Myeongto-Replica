@@ -140,7 +140,7 @@ function splashAttack({ scale = 1, meleeScale = 1, unblocked = true, tiles = 0, 
       for (const u of area) {
         if (u === t || (noAir && u.isFlying)) continue;
         if (onEach) onEach(b, e, u);
-        hurt(b, e, u, e.s.atk * scale, c.dmg.type, { tags: ['splash'], missed: c.dmg.missed });
+        hurt(b, e, u, e.s.atk * scale, c.dmg.type, { tags: ['splash'] });
       }
       if (onEach) onEach(b, e, t);
     },

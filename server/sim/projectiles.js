@@ -26,6 +26,7 @@
 // nothing landing, when it returns true.
 
 import { PROJECTILE_SPEED, TICK } from './constants.js';
+import { inCast } from './damage.js';
 import { hypot, roundHalfEven } from './detmath.js';
 import { numOr as fin } from '../../shared/values.js';
 /** @import { Battle } from './Battle.js' */
@@ -295,13 +296,9 @@ export class ProjectileSystem {
     }
   }
 
-  /** `fn` with the miss of the cast `p` was fired in: the client asks the running projectile's flag before the ability's
+  /** `fn` with the miss of the attack or cast `p` was fired in: the client asks the running projectile's flag before the ability's
    * (`Entity._VerifyAbilityDamageMiss`). @template T @param {Projectile} p @param {() => T} fn @returns {T} */
-  _inCast(p, fn) {
-    const prev = this.battle._castMiss;
-    this.battle._castMiss = p.miss;
-    try { return fn(); } finally { this.battle._castMiss = prev; }
-  }
+  _inCast(p, fn) { return inCast(this.battle, fn, p.miss)(); }
 
   /** @param {Projectile} p */
   _land(p) {

@@ -93,7 +93,7 @@ import {
   remainingRoute, stayRoute, stepToward, setHits, hitCount, setForm, lpLoss, blinkForward, canCast, unbalancedNow, absorbArts, shoot, attachShot,
   castStrikeAt, castLength, castView, triggerEnemySkill, multiHitTimes, atMultiHits, strikeOver, NO_TARGET,
 } from './enemies.js';
-import { afterCast, castMiss, inCast } from './enemies/helpers.js';
+import { afterCast, attackMiss, castMiss, castMissed, inCast } from './enemies/helpers.js';
 import { hypot, powi } from '../detmath.js';
 import { eventSteps, lifeTurns, pulseTurns, stopSteps } from '../projectiles.js';
 import { hitRect, bodyInRadius, segDist } from '../body.js';
@@ -1366,10 +1366,12 @@ export function echoHit(b, echo) {
     for (let i = 0; i < ab.pulses.length; i++) {
       const atk = ab.pulses[i];
       b.fx('explode', { x: echo.x, y: echo.y, r: ECHO_PULSE_RADIUS, kind: 'echoPulse' });
-      for (const u of areaAllies(b, echo, echo.x, echo.y, ECHO_PULSE_RADIUS)) {
-        hurt(b, echo, u, atk * (T(ab, '3.atk_scale') ?? 0), 'arts');
-        elem(b, echo, u, 'apoptosis', atk * (T(ab, '3.ep_damage_ratio') ?? 0));
-      }
+      inCast(b, () => {   // (its AOE is a MeleeAttack: a 命中率 roll of its own)
+        for (const u of areaAllies(b, echo, echo.x, echo.y, ECHO_PULSE_RADIUS)) {
+          hurt(b, echo, u, atk * (T(ab, '3.atk_scale') ?? 0), 'arts');
+          elem(b, echo, u, 'apoptosis', atk * (T(ab, '3.ep_damage_ratio') ?? 0));
+        }
+      }, attackMiss(b, echo, 'arts'))();
       const need = /** @type {number} */ (ab.form === 'gold' ? T(ab, '1.hit_times_to_switch') : T(ab, '2.hit_times_to_switch'));
       ab.strikes = (ab.strikes ?? 0) + 1;
       if (echo.alive && need > 0 && ab.strikes >= need) setEchoForm(b, echo, ab.form === 'gold' ? 'dark' : 'gold', true);
@@ -1406,7 +1408,9 @@ function echoEnsemble(b, echo) {
   b._castAbility = { id: echo.id, ability };
   try {
     b.fx('explode', { x: echo.x, y: echo.y, r, kind: gold ? 'ensembleGold' : 'ensembleDark' });
-    for (const u of areaAllies(b, echo, echo.x, echo.y, r)) { hurt(b, echo, u, echo.s.atk, 'arts'); elem(b, echo, u, 'apoptosis', echo.s.atk * ratio); }
+    inCast(b, () => {   // (a MeleeAttack too)
+      for (const u of areaAllies(b, echo, echo.x, echo.y, r)) { hurt(b, echo, u, echo.s.atk, 'arts'); elem(b, echo, u, 'apoptosis', echo.s.atk * ratio); }
+    }, attackMiss(b, echo, 'arts'))();
   } finally { b._castAbility = prev; }
 }
 
@@ -1453,7 +1457,12 @@ function pipeBurst(b, e, at, r, kind) {
   b.fx('explode', { x: at.x, y: at.y, r, kind });
   const hit = areaAllies(b, e, at.x, at.y, r);
   for (const u of hit) hurt(b, e, u, e.s.atk, 'arts');
-  if (at.defId === ECHO_KEY && at.alive) { hurt(b, e, /** @type {Unit} */ (at), e.s.atk, 'arts', { tags: [ECHO_STRIKE] }); hit.unshift(/** @type {Unit} */ (at)); }
+  if (at.defId === ECHO_KEY && at.alive) {
+    const echo = /** @type {Unit} */ (at);
+    hurt(b, e, echo, e.s.atk, 'arts', { tags: [ECHO_STRIKE] });
+    if (castMissed(b)) echoHit(b, echo);   // a missed one still sets it off (acdums_t_1 / _t_3 ON_TAKE_DAMAGE ask for no cancel)
+    hit.unshift(echo);
+  }
   return hit;
 }
 
@@ -1531,7 +1540,8 @@ function pipeCore(ab, e, b, tpl, { form, prefix }) {
       const rec = /** @type {AbCastRec | undefined} */ (e2.def?.raw?.attackAnim);
       const at = multiHitTimes(rec, strike, castLength(e2, rec, null), null);
       const sw = P.swing = { t, n: at.length, cuts: e2.castCuts };
-      at.forEach((s, i) => { if (s > 1e-9) afterCast(b2, e2, rec, s, () => spell(b2, e2, sw, i)); else spell(b2, e2, sw, i); });
+      // (a MultiRangedAttack: one 命中率 roll for all its shots)
+      inCast(b2, () => at.forEach((s, i) => { if (s > 1e-9) afterCast(b2, e2, rec, s, () => spell(b2, e2, sw, i)); else spell(b2, e2, sw, i); }), attackMiss(b2, e2, 'arts'))();
     },
   };
 }
@@ -1901,14 +1911,14 @@ function kitBrood(ab) {
       // the channel's hits, in the coroutine turn: the first at its clip's OnAttack event, each next one BROOD_HIT_EVERY of whole
       // frames after the last
       const n = ++P.cast;
-      const hit = () => {
+      const hit = inCast(b, () => {   // (a ChannelingMeleeAttack: one 命中率 roll for the whole channel)
         if (!e.alive || !P.hold || P.cast !== n) return;
         const u = nearest(b, e);
         if (!u) { release(b, e); return; }
         P.hold = u;
         bite(b, e, u);
         if (P.hold && P.cast === n) b.after(stopSteps(BROOD_HIT_EVERY) * TICK, hit, { owner: e, coroutine: true });
-      };
+      }, attackMiss(b, e, 'phys'));
       b.after(b.eventWait(BROOD_BITE, BROOD_BEGIN), hit, { owner: e, coroutine: true, late: true });
       setForm(b, e, 'feed', 'phase', { tgt: t.id });
       if (sk) b.fx('enemySkill', { x: e.x, y: e.y, id: e.id, ability: sk.name, n: 1, hold: 1 });   // held until 'enemySkillEnd' (release)
@@ -2293,6 +2303,7 @@ function kitDeer(ab, e) {
           const d = hypot(u.x - c, u.y - r);
           if (d <= DEER_SUB_RADIUS + ALLY_COLLIDER_RADIUS + 1e-9 && (d < bd || (d === bd && best && u.id < best.id))) { best = u; bd = d; }
         }
+        // (no 命中率 roll: a ProjectileToTileAbility is no attack class)
         // ATK × `atk_scale_2` (ProjectileToTileAbility.CreateAndReplaceDamageNode; no level blackboard names it → 1)
         if (best) b.dealDamage(e2, best, { amount: e2.s.atk * ATK2, type: 'phys', isAttack: true, isProjectile: true });
       }, { late: false });
@@ -2551,7 +2562,7 @@ function kitMachine(ab, e, b, tpl) {
       toMode(b2, e2, null);
     },
   } : null;
-  const bounce = (/** @type {Battle} */ b2, /** @type {Unit} */ e2, /** @type {Unit} */ from, /** @type {number} */ k, /** @type {boolean | undefined} */ missed) => { // the next hop of projectile_enemy_acfnc_2 (`missed`: its attack's)
+  const bounce = (/** @type {Battle} */ b2, /** @type {Unit} */ e2, /** @type {Unit} */ from, /** @type {number} */ k) => { // the next hop of projectile_enemy_acfnc_2
     if (k >= hits || !e2.alive) return;
     const others = ground(b2).filter((u) => u !== from);
     const nx = others.length ? b2.rng.pick(others) : (from.alive ? from : null);
@@ -2560,8 +2571,8 @@ function kitMachine(ab, e, b, tpl) {
     const shot = e2.def?.proj, speed = bounceSpeed(e2.def?.raw?.proj, e2.defId);
     shoot(b2, from, nx, shot ? { key: shot.key, move: shot.move, speed, delay: 0 } : null, (/** @type {Unit | null} */ t) => {
       if (!t || !t.alive || !e2.alive) return;   // `_dontHitWhenTargetDead`
-      b2.dealDamage(e2, t, { amount: e2.s.atk * powi(FNC_BOUNCE_FALLOFF, k), type: 'phys', isAttack: true, missed, tags: ['fncBounce'] });
-      bounce(b2, e2, t, k + 1, missed);
+      b2.dealDamage(e2, t, { amount: e2.s.atk * powi(FNC_BOUNCE_FALLOFF, k), type: 'phys', isAttack: true, tags: ['fncBounce'] });
+      bounce(b2, e2, t, k + 1);
     }, { source: e2 });
   };
   return [
@@ -2573,7 +2584,7 @@ function kitMachine(ab, e, b, tpl) {
       },
       before(c, b2, e2) { const l = fairOrder(b2, e2, ground(b2), P); if (l.length) c.targets = [l[0]]; },
       dealt(c, b2) { if (c.amount > 0) partNear(b2, c.target); },   // acfnc_t1: ON_AFTER_OUTPUT_DAMAGE, never of a cancelled one
-      struck(c, b2, e2) { if (hidden && !(c.dmg.tags || []).includes('fncBounce')) bounce(b2, e2, c.target, 1, c.dmg.missed); },
+      struck(c, b2, e2) { if (hidden && !(c.dmg.tags || []).includes('fncBounce')) bounce(b2, e2, c.target, 1); },
       hitIn(c, b2) { // acfnc[armor-damage-scale], one per 冲击之械
         const s = c.source;
         if (!s || !(cut > 0) || c.dmg.type === 'element') return;
@@ -3072,8 +3083,8 @@ function kitEel(ab, e) {
     if (on) b2.addBuff(e2, { key: 'boss:aceelPower', persist: true, visible: true, fxTag: 'buff:aceel[power-atk]' });
     else b2.removeBuff(e2, 'boss:aceelPower');
   };
-  // projectile_enemy_aceel's jumps from `main`, whose hit was of attack `hitOf` (each unit's HIT sounds as that attack's) and `missed` or not
-  const chain = (/** @type {Battle} */ b2, /** @type {Unit} */ e2, /** @type {Unit} */ main, /** @type {number | undefined} */ hitOf, /** @type {boolean | undefined} */ missed) => {
+  // projectile_enemy_aceel's jumps from `main`, whose hit was of attack `hitOf` (each unit's HIT sounds as that attack's)
+  const chain = (/** @type {Battle} */ b2, /** @type {Unit} */ e2, /** @type {Unit} */ main, /** @type {number | undefined} */ hitOf) => {
     const n = Math.max(0, Math.round(jumps + Math.floor(stacksOf(main) / Math.max(1, perStack)) * extraPer));
     const hit = new Set([main]);
     let from = main, scale = 1;
@@ -3090,7 +3101,7 @@ function kitEel(ab, e) {
       hit.add(best);
       // `key`: the shot that jumps (the strong attack's projectile_enemy_aceel_pwratk while aceel[power-atk] is on)
       b2.fx('link', { x: from.x, y: from.y, from: from.id, to: best.id, kind: 'aceelChain', dur: 0.2, id: e2.id, key: P.power ? 'projectile_enemy_aceel_pwratk' : 'projectile_enemy_aceel' });
-      b2.dealDamage(e2, best, { amount: e2.s.atk * scale, type: 'arts', isAttack: true, isProjectile: true, missed, tags: ['aceelChain'], hitOf });
+      b2.dealDamage(e2, best, { amount: e2.s.atk * scale, type: 'arts', isAttack: true, isProjectile: true, tags: ['aceelChain'], hitOf });
       from = best;
     }
     P.chainMain = null;
@@ -3158,7 +3169,7 @@ function kitEel(ab, e) {
         if (ep > 0 && t.alive) elem(b2, e2, t, 'neural', e2.s.atk * ep);
         if (!hidden || (dmg.tags || []).includes('aceelChain')) return;
         if (maxStack > 0) P.stacks.set(t, Math.min(maxStack, stacksOf(t) + 1));                // Charge → aceel[atk-stack]
-        if (jumpR > 0) chain(b2, e2, t, dmg.attackId, dmg.missed);
+        if (jumpR > 0) chain(b2, e2, t, dmg.attackId);
       },
       attack(c, b2, e2) { // ON_AFTER_ATTACK
         if (P.cast) P.cast.struck = true;

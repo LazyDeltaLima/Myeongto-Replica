@@ -385,7 +385,7 @@ function kitLeaderMisc(key, ab, e) {
         hitOut(c, b, e2) {
           const t = c.target;
           if (!c.dmg.isAttack || !t) return;
-          for (const u of areaAlliesInTiles(b, e2, t.tileR, t.tileC, 'plus', 1)) if (u !== t) hurt(b, e2, u, e2.s.atk * aoe, 'phys', { tags: ['splash'], missed: c.dmg.missed });
+          for (const u of areaAlliesInTiles(b, e2, t.tileR, t.tileC, 'plus', 1)) if (u !== t) hurt(b, e2, u, e2.s.atk * aoe, 'phys', { tags: ['splash'] });
         },
       },
         // the hammer comes at the MeleeAttack's spell, Skill_End's attack event — `duration` − 2.133 + 1.1 s into the channel
@@ -683,7 +683,7 @@ function kitLeaderMisc(key, ab, e) {
             const nx = areaAllies(b, e2, prev.x, prev.y, jr).find((u) => !hit.has(u));
             if (!nx) break;
             hit.add(nx);
-            if (/** @type {number} */ (cold) > 0) b.applyStatus(nx, 'cold', { duration: cold, source: e2 });
+            if (/** @type {number} */ (cold) > 0 && !castMissed(b)) b.applyStatus(nx, 'cold', { duration: cold, source: e2 });
             hurt(b, e2, nx, e2.s.atk * powi(fall, k), 'arts', { isProjectile: true });
             prev = nx;
           }

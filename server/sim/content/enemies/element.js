@@ -83,7 +83,7 @@ function kitTidmag(ab) {
       for (const u of areaAlliesInTiles(b, e, t.tileR, t.tileC, 'plus', 1)) {
         if (u === t) continue;
         b.dealDamage(e, u, { amount: e.s.atk * (e.profile?.atkScale ?? 1), type: c.dmg.type, isAttack: true,
-          attackId: c.dmg.attackId, isProjectile: c.dmg.isProjectile, missed: c.dmg.missed, tags: ['splash'] });
+          attackId: c.dmg.attackId, isProjectile: c.dmg.isProjectile, tags: ['splash'] });
       }
     },
   }];
@@ -366,7 +366,7 @@ function kitFlameVine(ab) {
         // ends and later attacks add 20 %
         a.first = false;
         b.fx('explode', { x: t.x, y: t.y, r: 1.5, kind: 'flameVine' });
-        for (const u of targetAndArea(t, areaAlliesInTiles(b, e, t.tileR, t.tileC, 'box', 1))) { if (u !== t) hurt(b, e, u, e.s.atk, 'arts', { missed: c.dmg.missed }); elem(b, e, u, 'burn', e.s.atk * first); }
+        for (const u of targetAndArea(t, areaAlliesInTiles(b, e, t.tileR, t.tileC, 'box', 1))) { if (u !== t) hurt(b, e, u, e.s.atk, 'arts'); elem(b, e, u, 'burn', e.s.atk * first); }
         b.removeBuff(e, 'ab:pow');
       } else elem(b, e, t, 'burn', e.s.atk * normal);
     },

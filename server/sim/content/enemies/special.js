@@ -265,7 +265,7 @@ function kitRush(ab, { prefix = 'rush.dlancer_t[trigger]', scaleKey = 'firstatta
       const t = c.target;
       const amount = e.s.moveSpeed * scale;
       stop(b, e, a);
-      if (t && t.alive && amount > 0) b.dealDamage(e, t, { amount, type, isSkill: true, noSp: true, expect: 'own' /* DamageViaAttr */, missed: c.dmg.missed, tags: ['enemyAbility', 'rush'] });
+      if (t && t.alive && amount > 0) b.dealDamage(e, t, { amount, type, isSkill: true, noSp: true, expect: 'own' /* DamageViaAttr */, tags: ['enemyAbility', 'rush'] });
     },
   }];
 }
@@ -284,7 +284,7 @@ function kitFirstAoe(ab) {
       a.done = true;
       b.fx('explode', { x: c.target.x, y: c.target.y, r: 1, kind: 'aoeAttack' });
       for (const u of b.alliesInRadius(c.target.x, c.target.y, 1)) {
-        if (u !== c.target) hurt(b, e, u, e.s.atk * scale, 'phys', { ignoreSelect: true, missed: c.dmg.missed, tags: ['aoeAttack'] });
+        if (u !== c.target) hurt(b, e, u, e.s.atk * scale, 'phys', { ignoreSelect: true, tags: ['aoeAttack'] });
       }
     },
   }];
@@ -869,7 +869,7 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
   enemy_10044_wintun: (ab) => {                                      // 咸鳞汁推荐者 · fast with the barrel; first attack (SILENCE): big hit + buff zone for enemies
     const s = ab.sk.BlockedBoom ? ab.sk.BlockedBoom.bb : {};
     const bc = ab.sk.BlockedBoom?.cast;
-    const boomClip = bc && /** @type {number} */ (bc.dur) > 0 ? { clip: bc.clip, dur: bc.dur, hit: bc.hit, max: bc.max ?? 1 } : null;
+    const boomClip = bc && /** @type {number} */ (bc.dur) > 0 ? { clip: bc.clip, dur: bc.dur, hit: bc.hit, max: bc.max ?? 1, roll: bc.roll } : null;   // (no `roll`: a ProjectileToTileAbility never misses — ai.js swingMiss)
     /** @type {EnemyAbility} */
     const boom = {
       sil: true,                                                     // silenced: the smash waits for an unsilenced attack (its speed is gone since the block)
@@ -1024,7 +1024,8 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
       tick(b, e) {
         if (e.mode !== 'M1' || e.s.flags.stun || e.s.flags.sleep || e.s.flags.disarm) return;
         let n = 0;
-        // (2026-11-26, 공식 클라에서 확인) each unit hit takes ymgtop_m1_t[rotate_attack], whose CreateEffect puts
+        // (rotate_trigger's own timer picks its targets by RotateAttack's selector and never casts it: no 命中率 roll)
+        // each unit hit takes ymgtop_m1_t[rotate_attack], whose CreateEffect puts
         // enemy_ymgtop_attack_hit_01 on it — the moment of that damage (render: the binding's buffFx of that key)
         for (const u of areaAllies(b, e, e.x, e.y, T(ab, 'RotateDamage.attack@range_radius') ?? 1)) if (!u.isFlying && hurt(b, e, u, e.s.atk * (T(ab, 'RotateDamage.attack@atk_scale') ?? 1), 'phys') > 0) { hitFx(b, u, 'buff:ymgtop_m1_t[rotate_attack]', e); n++; }
         // ymgtop_m1_t[rotate_attack]'s PlayAudio on each unit it hits (audio): after its damage node, so none for a dodged one

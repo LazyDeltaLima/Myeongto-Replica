@@ -2341,12 +2341,12 @@
         },
         {
           "round": 12,
-          "h_0": [1,8,11,0,0,6,8,"b6e6e9ae",111,"deputShip 0/2, kazimierzShip 0/8, kjeragShip 1/12, miraShip 0/3, preciShip 2/58, skillfulShip 0/13, soloShip 1/0, suntShip 1/0, swiftShip 1/41, visiShip 1/0",11,31,20,110],
+          "h_0": [1,8,11,0,0,6,8,"b6e6e9ae",111,"deputShip 0/2, kazimierzShip 0/8, kjeragShip 1/12, miraShip 0/3, preciShip 2/58, skillfulShip 0/13, soloShip 1/0, suntShip 1/0, swiftShip 1/41, visiShip 1/0",13,31,18,110],
           "ai_0": [1,26,13,0,0,6,8,"611562c8",342,"deputShip 2/32, kazimierzShip 0/4, miraShip 1/19, sargonShip 0/8, siracusaShip 1/71, skillfulShip 1/40, soloShip 1/32, suntShip 1/20, swiftShip 1/128",13,31,18,103]
         },
         {
           "round": 13,
-          "h_0": [0,0,11,0,0,6,0,"811c9dc5",0,"deputShip 0/2, kazimierzShip 0/8, kjeragShip 0/17, miraShip 0/3, preciShip 0/68, skillfulShip 0/13, swiftShip 0/46",75,35,40,121],
+          "h_0": [0,0,11,0,0,6,0,"811c9dc5",0,"deputShip 0/2, kazimierzShip 0/8, kjeragShip 0/17, miraShip 0/3, preciShip 0/68, skillfulShip 0/13, swiftShip 0/46",79,35,36,121],
           "ai_0": [1,16,11,0,0,6,8,"23111be7",390,"deputShip 2/36, kazimierzShip 0/12, kjeragShip 0/8, miraShip 1/29, sargonShip 0/8, siracusaShip 1/103, skillfulShip 1/46, soloShip 0/32, suntShip 1/24, swiftShip 1/152",102,35,11,113]
         }
       ],
@@ -2361,7 +2361,7 @@
           "title": {"id":"comment_5","name":"万事俱备","picId":"comment_icon_5","text":"装备配发数量最多"},
           "trophies": 3,
           "reward": 280,
-          "stats": {"activatedLayers":0,"bossDamage":0,"dmgDealt":2011165,"gold":121,"itemsEquipped":14,"kills":291,"leaks":87,"lpLost":29,"merges":2,"perfectRounds":6,"refreshes":15},
+          "stats": {"activatedLayers":0,"bossDamage":0,"dmgDealt":2031386,"gold":121,"itemsEquipped":14,"kills":297,"leaks":81,"lpLost":29,"merges":2,"perfectRounds":6,"refreshes":15},
           "lineup": [],
           "bonds": ["deputShip 0/2","kazimierzShip 0/8","kjeragShip 0/17","miraShip 0/3","preciShip 0/68","skillfulShip 0/13","swiftShip 0/46"]
         },

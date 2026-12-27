@@ -9,7 +9,7 @@ import { ALLY_COLLIDER_RADIUS, TICK } from '../../constants.js';
 import { attachTurns } from '../../projectiles.js';
 import { canTargetAlly } from '../../targeting.js';
 import { interruptEnemyCast } from '../../ai.js';
-import { T, hurt, areaAllies, byPriority, remainingRoute, spawnChildren, auraBuff, atCastEvent, atMultiHits, canCast, mode, setForm, attachShot } from './helpers.js';
+import { T, hurt, inCast, attackMiss, areaAllies, byPriority, remainingRoute, spawnChildren, auraBuff, atCastEvent, atMultiHits, canCast, mode, setForm, attachShot } from './helpers.js';
 import { skill, boomLife } from './archetypes.js';
 /** @import { Battle } from '../../Battle.js' */
 /** @import { Unit } from '../../units.js' */
@@ -99,10 +99,11 @@ function kitNsbomb(ab) {
       const x = e.x, y = e.y, atk = e.s.atk * scale, fall = boomLife(e, 'Passive');
       if (!(fall > 0)) throw new Error(`${e.defId}: its bomb (talentProj.Passive) without its life — rebuild data/ with tools/assets/local-enemy-projectiles.json`);
       b.fx('telegraph', { x, y, r, dur: fall, kind: 'nsbomb', id: e.id, ability: 'Bomb' });
-      b.after(fall, () => {
+      // (Bomb is a RangedAttack the buff casts, `_castDirectly`: its 命中率 is rolled as it drops, one for all it hits)
+      b.after(fall, inCast(b, () => {
         b.fx('explode', { x, y, r, kind: 'nsbomb', id: e.id, ability: 'Bomb' });
         if (atk > 0) for (const u of areaAllies(b, e, x, y, r)) if (!u.isFlying) hurt(b, e, u, atk, 'phys', { tags: ['splash', 'nsbomb'] });
-      }, { holdsBattle: true });
+      }, attackMiss(b, e, 'phys')), { holdsBattle: true });
     },
   }];
 }

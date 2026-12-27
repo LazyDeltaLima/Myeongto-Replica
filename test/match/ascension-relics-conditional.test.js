@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ascensionRelic } from '../../shared/ascensionRelics.js';
 import { COLS } from '../../server/sim/constants.js';
+import { castMisses } from '../../server/sim/damage.js';
 import { legalTiles, placeClass } from '../../server/match/board.js';
 import { frontOf } from '../../server/sim/dir.js';
 import { DATA, give, legalTileFor } from './harness.js';
@@ -313,23 +314,18 @@ test('老者面: 150 % ATK Arts a second to the enemies an operator blocks, whos
   f.e.blockedBy = null;
   step(2);
   assert.deepEqual(at, [1.4, 2.4]);
-  // the misses: one roll per attack, nothing for true damage or an enemy nobody blocks
+  // the misses: nothing for an enemy nobody blocks (one roll per attack: test/content/enemy_cancelled_attack.test.js)
   const foe = e.alive ? e : b.enemies.find((x) => x.alive);
-  const misses = (blockedBy, type, sameAttack = 1) => {
-    let n = 0, split = 0;
-    for (let i = 1; i <= 2000; i++) {
-      foe.blockedBy = blockedBy;
-      const res = Array.from({ length: sameAttack }, () => { const dmg = { source: foe, target: u, dmg: { amount: 1, type, isAttack: true, attackId: 1e6 + i, tags: [], mul: 1, cancel: false }, credit: foe }; b.emit('hit', dmg); return !!dmg.dmg.missed; });
-      if (res[0]) n++;
-      if (new Set(res).size > 1) split++;
-    }
-    assert.equal(split, 0, 'an attack misses as a whole');
+  const misses = (/** @type {any} */ blockedBy, /** @type {number} */ roll) => {
+    let n = 0;
+    foe.blockedBy = blockedBy;
+    for (let i = 0; i < 2000; i++) if (castMisses(b, foe, roll)) n++;
     return n / 2000;
   };
   assert.ok(foe);
-  assert.ok(Math.abs(misses(u, 'phys', 3) - v.miss) < 0.04);
-  assert.ok(Math.abs(misses(u, 'arts') - v.miss) < 0.04);
-  assert.deepEqual([misses(u, 'true'), misses(null, 'phys')], [0, 0]);
+  assert.ok(Math.abs(misses(u, 1) - v.miss) < 0.04);
+  assert.ok(Math.abs(misses(u, 2) - v.miss) < 0.04);
+  assert.equal(misses(null, 1), 0);
   m.dispose();
 });
 

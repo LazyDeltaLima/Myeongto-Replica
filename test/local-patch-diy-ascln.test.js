@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { makeBattle, enemyRec, castNow } from './helpers/battleHarness.js';
+import { castMisses, inCast } from '../server/sim/damage.js';
 import { diyRecord } from '../shared/diy.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -131,8 +132,9 @@ describe('阿斯卡纶 kit — research 2026-10-07 §4 fixes', () => {
       const attackId = 1e7 + i;
       seen.length = 0;
       const h0 = heals;
-      h.b.dealDamage(hitter, u, { amount: 10, type: 'phys', isAttack: true, attackId });
-      h.b.dealDamage(hitter, u, { amount: 10, type: 'phys', isAttack: true, attackId });
+      // an attack of two damages, as its swing rolls it (ai.js swingMiss)
+      inCast(h.b, () => { for (let k = 0; k < 2; k++) h.b.dealDamage(hitter, u, { amount: 10, type: 'phys', isAttack: true, attackId }); },
+        { id: hitter.id, missed: castMisses(h.b, hitter, 1) })();
       assert.ok(!seen.some(Boolean), 'no cancelled instance reaches the riders');
       if (seen.length === 1) split++;
       if (!seen.length) { misses++; missHeals.push(heals - h0); }

@@ -7,7 +7,7 @@
 
 import { canTargetAlly, areaSelectable } from '../../targeting.js';
 import { ALLY_COLLIDER_RADIUS, TICK } from '../../constants.js';
-import { T, hurt, areaAllies, lineShot, crossTargets, shoot, atCastEvent, atMultiHits, castLength, NO_TARGET, mode, setForm, targetsNear, byPriority, fixedShotFrom, spAmmo } from './helpers.js';
+import { T, hurt, areaAllies, lineShot, crossTargets, shoot, atCastEvent, atMultiHits, castLength, inCast, castMissed, NO_TARGET, mode, setForm, targetsNear, byPriority, fixedShotFrom, spAmmo } from './helpers.js';
 import { unbalancedBleed, skill, talentShotSpot, boomLife } from './archetypes.js';
 import { hypot, sin, cos } from '../../detmath.js';
 import { hitFx } from '../../damage.js';
@@ -420,7 +420,7 @@ function kitPfHerald(ab, e) {
     },
     hit(b, e2, u) {
       if (!u || !u.alive || !u.deployed) return;
-      if (dur > 0) {   // the ability's `_activeBuffs`: before the damage
+      if (dur > 0 && !castMissed(b)) {   // the ability's `_activeBuffs`: before the damage, none from a missed attack
         b.applyStatus(u, 'disarm', { duration: dur, source: e2 });
         b.applyStatus(u, 'silence', { duration: dur, source: e2 });
       }
@@ -609,6 +609,7 @@ function kitSnowballer(ab, e) {
     setForm(b, e2, 'Normal');   // the view's B_* clips (fx 'phase')
     /** @type {AttackProfile} */ (e2.profile).melee = true;
     /** @type {AttackProfile} */ (e2.profile).deferHit = false;
+    /** @type {AttackProfile} */ (e2.profile).dmgType = null;
   };
   return [{
     spawn(b, e2, a) {
@@ -616,6 +617,7 @@ function kitSnowballer(ab, e) {
       e2.base.rangeRadius = Math.max(e2.base.rangeRadius || 0, range);
       /** @type {AttackProfile} */ (e2.profile).melee = false;
       /** @type {AttackProfile} */ (e2.profile).deferHit = true;
+      /** @type {AttackProfile} */ (e2.profile).dmgType = 'arts';
       /** @type {AttackProfile} */ (e2.profile).shot = 'none';
     },
     // the cast's end (its clip played out, or cut): enemy_wingnt_t[check_mode]
@@ -705,10 +707,10 @@ function kitJetCanister(ab) {
       e.castLeft = chan;
       e.castSwing = true;
       e.atkStandUntil = Math.max(/** @type {number} */ (e.atkStandUntil), b.time + chan);
-      const hit = () => {
+      const hit = inCast(b, () => {   // (one 命中率 roll for all its hits)
         if (!e.alive || !(e.castLeft > 0) || !t.alive || !t.deployed) return;
         b.dealDamage(e, t, { amount: e.s.atk, type: 'arts', isAttack: true });
-      };
+      });
       // the swing struck at Attack_Loop's event (data attackAnim hit 0): the channel's start
       for (let i = 0; i < times; i++) {
         const at = WINBOM_BEGIN + i * WINBOM_LOOP;
@@ -1033,7 +1035,7 @@ function kitRagingBoar(ab) {
     struck(c, b, e, a) {
       // (enemy_mhboar_t_atk has no AlwaysNext after its damage: cancelled — dodged, missed with its attack, stopped by a shield or a
       // 无敌 — it leaves the rush going on; PRTS 「成功造成该额外伤害后停止冲撞」)
-      if (a.rush && hurt(b, e, c.target, e.s.moveSpeed * first, 'phys', { missed: c.dmg.missed, tags: ['mhboarFirst'] }) > 0) stop(b, e, a);
+      if (a.rush && hurt(b, e, c.target, e.s.moveSpeed * first, 'phys', { tags: ['mhboarFirst'] }) > 0) stop(b, e, a);
     },
   }];
 }

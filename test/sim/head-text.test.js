@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { makeBattle, enemyRec } from '../helpers/battleHarness.js';
 import { makeMatch, clearPieces, specOf, battleOf } from '../match/harness.js';
-import { MISS_PRIORITY, rollAttackMiss, cancelHit } from '../../server/sim/damage.js';
+import { inCast, cancelHit } from '../../server/sim/damage.js';
 
 const TEXAS = 'chess_char_1_08_a', SWIRE = 'chess_char_3_04_a', ARCHETTO = 'chess_char_3_21_a', EXUSIAI = 'chess_char_3_01_a';
 const INES = 'chess_char_4_04_a', BAGPIPE = 'chess_char_4_07_a';
@@ -86,10 +86,9 @@ test('miss: an attack its 命中率 fails says it in the other colour, an invuln
   const run = (/** @type {object} */ buff) => {
     const h = field([{ uid: 1, chessId: EXUSIAI, row: 10, col: 4 }], [{ key: 'e_wall', time: 0, pos: [3, 10], count: 1 }]);
     h.step();
-    const u = h.unit(1), e = h.b.enemies[0], rolls = new WeakMap();
+    const u = h.unit(1), e = h.b.enemies[0];
     h.b.addBuff(u, { key: 'test:state', persist: true, ...buff });
-    h.b.on('hit', (c) => { if (rollAttackMiss(h.b, rolls, c, () => 1)) c.stopPropagation = true; }, { priority: MISS_PRIORITY });
-    h.b.dealDamage(e, u, { ...expecting(1000), type: 'phys', isAttack: true, attackId: 'a1' });
+    inCast(h.b, () => h.b.dealDamage(e, u, { ...expecting(1000), type: 'phys', isAttack: true, attackId: 'a1' }), { id: e.id, missed: true })();
     return { out: words(h), id: u.id };
   };
   const red = run({ mods: { dmgTakenMul: 1.6 } });
@@ -309,13 +308,12 @@ test('a cancelled hit: the multipliers of its source are in the value the red 0 
   const missed = (/** @type {boolean} */ power) => {
     const h = field([{ uid: 1, chessId: EXUSIAI, row: 10, col: 4 }], [{ key: 'enemy_1299_ymkilr', time: 0, pos: [3, 10], count: 1 }]);
     h.step();
-    const u = h.unit(1), e = h.b.enemies[0], rolls = new WeakMap();
+    const u = h.unit(1), e = h.b.enemies[0];
     for (const a of e.mem.ab.list) if ('power' in a) a.power = power;
-    h.b.on('hit', (c) => { rollAttackMiss(h.b, rolls, c, () => 1); }, { priority: MISS_PRIORITY, calc: true });
     const ran = [];
     h.b.on('hit', () => { ran.push('calc'); }, { calc: true });
     h.b.on('hit', () => { ran.push('other'); });
-    assert.equal(h.b.dealDamage(e, u, { ...expecting(5000), type: 'phys', isAttack: true, attackId: 'a1' }), 0);
+    assert.equal(inCast(h.b, () => h.b.dealDamage(e, u, { ...expecting(5000), type: 'phys', isAttack: true, attackId: 'a1' }), { id: e.id, missed: true })(), 0);
     assert.deepEqual(ran, ['calc'], 'after a miss only the `calc` handlers run');
     return words(h).map((x) => x[1]);
   };

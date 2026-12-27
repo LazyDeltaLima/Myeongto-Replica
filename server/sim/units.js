@@ -42,7 +42,8 @@ const moveSpeedOf = (b, v, flags) => (b.moveSpeed > 0 && !(flags && flags.noMove
  * of the tick before; `due` once it is set there, `seq` its place in it (ai.js awaitStrike).
  * `at`: where an enemy's main target stood as the swing started (its input position: ai.js ownSpell).
  * @typedef {{ left: number, event: boolean, seq: number, due?: boolean, targets: Unit[] | null, at?: { x: number, y: number }, sel: number, noT?: boolean, scale?: number, isSkill?: boolean, signal?: string | null,
- *   k?: import('./damage.js').SoundKeys | null, prof?: Profile | null, replace?: SkillRuntime, turn?: AttackTurn }} Swing
+ *   k?: import('./damage.js').SoundKeys | null, prof?: Profile | null, replace?: SkillRuntime, turn?: AttackTurn,
+ *   miss?: { id: number, missed: boolean } | null }} Swing
  * An ability a unit casts as its attack's turn (a profile's `attackTurn`, ai.js startTurn): the timing record of its clip
  * (simdata.js normAttackAnim; none: the attack's own) or its own `time` in seconds (not the attack interval's: 猎手's
  * Reload), whether the next attack is a first one after it (`first`), what its start does, and its strike (false: no

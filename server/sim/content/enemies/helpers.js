@@ -5,7 +5,7 @@
 
 import { ELEMENT, ALLY_COLLIDER_RADIUS, TICK } from '../../constants.js';
 import { canTargetAlly, sortAllyTargets, areaSelectable, auraSelectable } from '../../targeting.js';
-import { castMisses, mitigate } from '../../damage.js';
+import { castMisses, inCast, mitigate } from '../../damage.js';
 import { hypot } from '../../detmath.js';
 import { normShot, normMount } from '../../simdata.js';
 import { attachTurns, eventSteps, stopSteps } from '../../projectiles.js';
@@ -16,6 +16,7 @@ import { numOr as num } from '../../../../shared/values.js';
 // (the moments of a multi-spell ability's spells: the engine's, which times the enemies' normal attacks by it too)
 export { multiHitTimes };
 export { attachShot, attachPulses } from '../../projectiles.js';
+export { inCast };
 /** @import { Battle } from '../../Battle.js' */
 /** @import { Unit } from '../../units.js' */
 /** @import { AbState, AbSkill, AbList, AbHook, AbHookName, AbCastRec, DamageRec } from '../enemies.js' */
@@ -222,7 +223,7 @@ export function elem(b, src, tgt, el, amount, { ignoreSelect = false, tags = [] 
  * `isProjectile` = 远程途径 where no landing projectile says so (a buff's damage node with `_applyWay` RANGED, a jump drawn as a link).
  * @param {Battle} b @param {Unit | null} src @param {Unit | null | undefined} tgt @param {number} amount
  * @param {string} [type] @param {{ tags?: string[], isSkill?: boolean, ignoreSelect?: boolean,
- *   sourceless?: boolean, isProjectile?: boolean, missed?: boolean }} [opts] `missed`: with the attack it belongs to (damage.js makeDamageInfo); a skill's comes from its cast (Battle._castMiss)
+ *   sourceless?: boolean, isProjectile?: boolean, missed?: boolean }} [opts] `missed`: with an attack that is over by now (damage.js makeDamageInfo); damage dealt inside its attack or cast has it from Battle._castMiss
  */
 export function hurt(b, src, tgt, amount, type = 'phys', { tags = [], isSkill = true, ignoreSelect = false, sourceless = false, isProjectile = false, missed } = {}) {
   if (!tgt || !tgt.alive || !(amount > 0)) return 0;
@@ -781,16 +782,12 @@ export function castMiss(b, e, s) {
   return roll ? { id: e.id, missed: castMisses(b, e, roll) } : null;
 }
 
-/** `fn` to run later as a part of the cast running now (Battle._castMiss). What a buff's own trigger or timer does is no part of it:
- *  the client's damage asks the running projectile or ability alone. @param {Battle} b @param {() => unknown} fn
- *  @param {{ id: number, missed: boolean } | null} [miss] */
-export function inCast(b, fn, miss = b._castMiss) {
-  return () => {
-    const prev = b._castMiss;
-    b._castMiss = miss;
-    try { fn(); } finally { b._castMiss = prev; }
-  };
-}
+/**
+ * castMiss of an attack its kit makes itself (its own swing, a talent's attack ability): rolled now, for damage of `type`. Deal the
+ * attack's damage inside it (damage.js inCast); a normal attack the engine swings has its own (ai.js enemyAttack).
+ * @param {Battle} b @param {Unit} e @param {'phys' | 'arts'} type
+ */
+export const attackMiss = (b, e, type) => ({ id: e.id, missed: castMisses(b, e, type === 'arts' ? 2 : 1) });
 
 /** Whether the cast running now missed: its statuses of the buff table with `isDamageMissable` (晕眩, 寒冷) are not given then
  *  (`AbilityStandard.OnCastOnTarget`, `Projectile.ActionController._AttachBuffs`). @param {Battle} b */

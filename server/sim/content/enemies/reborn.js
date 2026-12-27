@@ -9,7 +9,7 @@
 // enemy_bloodsucker_mark, which the auras of the 补给车 and the 集恨者 look for.
 
 import { ALLY_COLLIDER_RADIUS } from '../../constants.js';
-import { T, elem, hurt, areaAllies, allTargets, remainingRoute, spawnChildren, auraBuff, watchDeaths, silenced, mode, setForm, atCastEvent, castMissed } from './helpers.js';
+import { T, elem, hurt, areaAllies, allTargets, remainingRoute, spawnChildren, auraBuff, watchDeaths, silenced, mode, setForm, atCastEvent, castMissed, inCast } from './helpers.js';
 import { interruptEnemyCast } from '../../ai.js';
 import { ep, afterMain, reborn, skill, spSkill } from './archetypes.js';
 import { hypot, powi } from '../../detmath.js';
@@ -189,12 +189,12 @@ function kitThrower(ab) {
     hitOut(c, b, e) {
       if (!c.dmg.isAttack || !c.target) return;
       c.dmg.cancel = true;
-      const x = c.target.x, y = c.target.y, atk = e.s.atk, missed = c.dmg.missed;
+      const x = c.target.x, y = c.target.y, atk = e.s.atk;
       b.fx('telegraph', { x, y, r, dur: wait, kind: 'dthrowShell', id: e.id });
-      b.after(wait, () => {
+      b.after(wait, inCast(b, () => {
         b.fx('explode', { x, y, r, kind: 'dthrowShell' });
-        for (const u of areaAllies(b, e, x, y, r)) hurt(b, e, u, atk, 'phys', { isSkill: false, missed });
-      }, { holdsBattle: false });
+        for (const u of areaAllies(b, e, x, y, r)) hurt(b, e, u, atk, 'phys', { isSkill: false });
+      }), { holdsBattle: false });
     },
   }];
 }
