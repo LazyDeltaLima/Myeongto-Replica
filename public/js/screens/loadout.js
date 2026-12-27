@@ -21,6 +21,8 @@
 // The third tab, 自选编队 (0.2.0 DIY, screens/diy.js): the operators of the twelve DIY slots (room.diy; ui/diyModel.js) —
 // with its own 导出 / 导入 / 全部清空.
 // Keyboard: Esc closes, ←/→ move through the (filtered) roster when focus is not in the search field (干员调配 tab).
+// The screen's pieces in screens/loadout/: the 导出 / 导入 dialog (io.js), the keys (keys.js), the scrolling that follows
+// the selection and the drawer (scroll.js), the game-data guards (gameData.js).
 // 卡片视图 (optional, PR #643 split item 5 / PR #811; the list stays the default): the 干员调配 tab laid out after the
 // event's 物资调配处 — the roster as cards in tier groups scrolling sideways (two rows a group, a tall tier marker before
 // each), the 甄选干员 cards (自选编队) closing tiers 5 and 6, a bottom bar jumping to a tier, and 快速配置 (skills,
@@ -36,40 +38,43 @@
 // (css/screens/loadout.css) and ONE combined 甄选干员 card per tier showing filled / total, where the official data
 // lists two slots.
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from '../../vendor/hooks.module.js';
+import { useEffect, useMemo, useRef, useState } from '../../vendor/hooks.module.js';
 import { html, Icon, MicroLabel, Button, TierChip, Roman, TextField, Countdown, Spinner, confirmDialog, hasDeadline, Modal, Fragment, Dropdown } from '../ui/components.js';
 import { Img, UnitThumb, PromotionIcon, bondDropdownItems } from '../ui/gameComponents.js';
 import { ChessIcon } from '../ui/matchInfo.js';
 import { chessAvatarUrl, chessPortraitUrl, profGlyphUrl, subProfIconUrl, bondIconUrl, uiUrl } from '../ui/assetUrls.js';
 import { skinArt, skinPic, skinsStore, SKINS_KEY, setSkins, clearSkin, skinAvatarUrl } from '../ui/skins.js';
 import { GarrisonBlock } from '../ui/detailPanel.js';
-import { data, useData, DATA_FILES } from '../data.js';
+import { data, useData } from '../data.js';
 import { useStore, loadPref, savePref } from '../store.js';
 import { PHASE } from '../../../shared/constants.js';
 import {
   MODULE_NONE, PROF_NAME, rosterOf, filterRoster, recordsOf, chessOptions, effectiveChoice, setChoice, resetChoice,
-  changedCount, serializeExport, encodeLoadoutCode, expandLoadoutCode, parseImport, LOADOUT_IMPORT_MAX_BYTES,
+  changedCount,
   opsOf, setOps, resetOps, skinSetOf,
 } from '../ui/loadoutModel.js';
-import { loadoutStore, openLoadout, closeLoadout, setEntries, setOpsMap, applyLoadoutEntries, setNotOwned, applyOwnershipImport, setDiyPicks, applyDiyImport } from '../ui/loadoutSync.js';
+import { loadoutStore, openLoadout, closeLoadout, setEntries, setOpsMap, setNotOwned, setDiyPicks } from '../ui/loadoutSync.js';
 /** @import { RosterFilters } from '../ui/loadoutSync.js' */
 import { CultivationSelects, CultivationSection, cultivationView } from './cultivation.js';
 import { SkinSection } from '../ui/skinPicker.js';
 import { SkillIcon, ModuleGlyph, SkillSection, ModuleSection, ProfFilter, QuickSkill, QuickModule, RosterHead } from './loadoutSections.js';
 // the detail's sections moved to loadoutSections.js (the 自选 picker draws them too); the tests still import these two here
 export { ModuleGlyph, ModuleInfo, RosterHead } from './loadoutSections.js';
-import { cultivationCharIds, DIY_LIMITS } from '../../../shared/protocol.js';
-import { setOwned, notOwnedCount, serializeOwnership, parseOwnershipImport, OWNERSHIP_IMPORT_MAX_BYTES } from '../ui/ownershipModel.js';
+import { DIY_LIMITS } from '../../../shared/protocol.js';
+import { setOwned, notOwnedCount } from '../ui/ownershipModel.js';
 import { OwnershipPanel, useOwnershipRoster } from './ownership.js';
 import { DiyPanel, diyData } from './diy.js';
 import { LoadoutStats } from '../ui/loadoutStats.js';
 export { LoadoutStats, statsPreview } from '../ui/loadoutStats.js';
-import { diyCount, sanitizeDiyPicks, setPick, serializeDiy, parseDiyImport, DIY_IMPORT_MAX_BYTES, diySlotList, slotRecord } from '../ui/diyModel.js';
-import { t, tParts, N_ } from '../../../shared/i18n.js';
-import { copyText } from '../ui/clipboard.js';
-import { toast } from '../ui/toasts.js';
+import { diyCount, sanitizeDiyPicks, setPick, diySlotList, slotRecord } from '../ui/diyModel.js';
+import { t, N_ } from '../../../shared/i18n.js';
 import { reducedMotion } from '../ui/device.js';
-import { cx, downloadText, readFileText, exportFilename } from '../util.js';
+import { cx } from '../util.js';
+import { missingGameData, DataMissing } from './loadout/gameData.js';
+export { missingGameData, importRefusal, loadoutOpsImportRefusal, DataMissing } from './loadout/gameData.js';
+import { useLoadoutIo } from './loadout/io.js';
+import { useLoadoutKeys } from './loadout/keys.js';
+import { useDeckScroll } from './loadout/scroll.js';
 
 export { openLoadout, closeLoadout };
 
@@ -85,16 +90,7 @@ const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI'];
  * @typedef {{ skill?: number, module?: string }} LoadoutPatch a choice change (setChoice)
  * @typedef {(charId: string, patch: { potential?: number, cultivate?: number }) => void} OpsSetter
  * @typedef {PointerEvent & { currentTarget: HTMLElement, target: Element | null }} DeckPointer
- * @typedef {{ mode: 'export' | 'import', kind: string, text: string, file?: string }} IoDialog the 导出 / 导入 dialog (`kind`: its tab)
  */
-
-// ---- export / import (干员调配 presets) -----------------------------------------------------------------------------
-//
-// The payload is the versioned envelope of ui/loadoutModel.js (exportPayload / parseImport): a downloaded file and a
-// pasted string are the SAME object, so 导出 and 导入 both funnel through applyLoadoutEntries
-// (sanitise → persist → room.loadout). The 干员调配 export box shows (and 复制 copies) its one-line code
-// (encodeLoadoutCode), 下载文件 saves the JSON; 导入 reads either (expandLoadoutCode → parseImport). The skin choice
-// (ui/skins.js, not per season) travels with it. The dialog is a shared Modal rendered next to the overlay, not inside it.
 
 // ---- roster rows -----------------------------------------------------------------------------------------------------
 //
@@ -494,60 +490,6 @@ const OWN_SYNC_TEXT = { ...SYNC_TEXT, locked: [N_('下一局生效'), 'is-warn']
 /** The 自选编队 tab's status line (msgids, translated where shown): out of match, like 干员持有. @type {Record<string, string[]>} */
 const DIY_SYNC_TEXT = { ...OWN_SYNC_TEXT };
 
-/**
- * The game-data files a tab cannot work without — its roster and its import's sanitiser: chess.json, plus backups.json
- * for 自选编队 (its slots and the picks' forms) — that did not load. useData counts a file that never arrived (a 404, a
- * blocked request, bad JSON: status 'missing') as settled like a loaded one, so the tab drew an empty roster and an
- * import sanitised every entry away (GitHub #173). Empty while the files load and once they have.
- * @param {string} tab 'loadout' | 'ownership' | 'diy'
- * @param {(name: string) => string} [status] the data store's status (data.status)
- * @returns {string[]} data file names
- */
-export function missingGameData(tab, status = data.status) {
-  return (tab === 'diy' ? ['chess', 'backups'] : ['chess']).filter((name) => status(name) === 'missing');
-}
-
-/**
- * Why an import of `kind` cannot run now, as its toast — the files still loading, or the game data missing — or null.
- * Either way nothing is applied: sanitised against absent data, the 干员持有 / 自选编队 imports stored an empty list over
- * the saved one (GitHub #173).
- * @param {string} kind the dialog's tab @param {boolean} ready the screen's files are settled
- * @param {(name: string) => string} [status]
- * @returns {{ text: string, tone: 'warn'|'error' } | null}
- */
-export function importRefusal(kind, ready, status = data.status) {
-  if (!ready) return { text: t('干员数据仍在载入，请稍候再导入'), tone: 'warn' };
-  if (missingGameData(kind, status).length) return { text: t('导入失败：游戏数据没有载入，未做任何改动。请刷新页面；仍不行时，请检查广告拦截插件和网络'), tone: 'error' };
-  return null;
-}
-
-/**
- * A loadout payload that carries `ops` (including empty `ops`) replaces 潜能 / 练度. 自选 operators are in that list and
- * only backups.json names them, so the refusal is the 自选编队 one: chess.json and backups.json both loaded. Null when the
- * payload has no `ops` (an older file leaves the current 练度 alone) or that data is ready (upstream PR #538).
- * @param {LoadoutOps | null | undefined} ops
- * @param {boolean} ready
- * @param {(name: string) => string} [status]
- * @returns {{ text: string, tone: 'warn'|'error' } | null}
- */
-export function loadoutOpsImportRefusal(ops, ready, status = data.status) {
-  if (ops == null) return null;
-  return importRefusal('diy', ready, status);
-}
-
-/**
- * In place of a tab whose game data did not load (missingGameData): which files, and what to try (GitHub #173).
- * @param {{ files: string[] }} props
- */
-export function DataMissing({ files }) {
-  const urls = files.map((name) => `/data/${DATA_FILES[name] || `${name}.json`}`);
-  return html`<div class="lo-loading lo-missing" role="alert" data-testid="loadout-data-missing">
-    <${Icon} name="warn" />
-    <b>${t('游戏数据没有载入')}</b>
-    <p>${t('{files} 没有下载成功，这一页无法显示；已保存的设置不受影响。请刷新页面；仍不行时，请检查广告拦截插件和网络。', { files: urls })}</p>
-  </div>`;
-}
-
 /** The overlay screen. @param {{ st: LoadoutState }} props the 干员调配 store's state (loadoutStore) */
 function LoadoutScreen({ st }) {
   const ready = useData('chess', 'bonds', 'assets', 'local', 'backups', 'garrisons', 'effects');
@@ -576,11 +518,9 @@ function LoadoutScreen({ st }) {
   // maintainer decision 2026-10-14); afterwards an edit is stored for the next match
   const locked = (inMatch && phase && phase !== PHASE.INFO_CHECK && phase !== PHASE.BAND_DRAFT && phase !== PHASE.LOBBY) || st.sync === 'locked';
   const gridRef = useRef(/** @type {HTMLElement | null} */ (null));
-  const fileRef = useRef(/** @type {HTMLInputElement | null} */ (null));                            // hidden <input type=file> of the 导入 dialog
   const [narrowDetail, setNarrowDetail] = useState(false); // phones: the detail slides over the roster
   // the detail's 普通 / 精锐 skill toggle: one preview for its skills, its 特质 and the rows' skill details (display only)
   const [previewLevel, setPreviewLevel] = useState('normal');
-  const [io, setIo] = useState(/** @type {IoDialog | null} */ (null));                      // 导出 / 导入 dialog: { mode, text } | null
   // 卡片视图: the view, 快速配置, the detail drawer, the 筛选 / 更多 popovers, ⓘ, the tier at the deck's left edge
   const [view, setViewState] = useState(loadoutViewPref);
   const [quick, setQuick] = useState(/** @type {'skill' | 'module' | 'cult' | null} */ (null));                // null | 'skill' | 'module' | 'cult'
@@ -593,9 +533,6 @@ function LoadoutScreen({ st }) {
   /** @param {number} tier */
   const setActiveTier = (tier) => tierSink.current?.(tier);
   const deckRef = useRef(/** @type {HTMLElement | null} */ (null));
-  // the card view's layers as the key handler reads them (set on every render, below)
-  const ui = useRef(/** @type {{ drawer: boolean, menu: typeof menu, quick: typeof quick, setDrawer: typeof setDrawer, setMenu: typeof setMenu, setQuick: typeof setQuick }} */ ({}));
-  ui.current = { drawer, menu, quick, setDrawer, setMenu, setQuick };
   const diySlots = ready ? diySlotList(diyData()) : [];
 
   const tab = st.tab === 'ownership' || st.tab === 'diy' ? st.tab : 'loadout';
@@ -668,142 +605,9 @@ function LoadoutScreen({ st }) {
     setSkins(keepSkins);
   };
 
-  // 导出 / 导入 the loadout (or, on the 干员持有 tab, the not-owned list) as the versioned payload (a downloaded file,
-  // the clipboard, or the textarea); `io.kind` says which
-  const ioText = io?.text ?? '';
-  const ioOwn = io?.kind === 'ownership';
-  const ioDiy = io?.kind === 'diy';
-  const openExport = async () => {
-    if (tab === 'ownership') { setIo({ mode: 'export', kind: 'ownership', text: serializeOwnership(loadoutStore.get().notOwned) }); return; }
-    if (tab === 'diy') { setIo({ mode: 'export', kind: 'diy', text: serializeDiy(loadoutStore.get().diy) }); return; }
-    // the box shows the one-line code, 下载文件 saves the JSON envelope (`file`)
-    const { entries, ops } = loadoutStore.get();
-    const skins = skinsStore.get()[SKINS_KEY] || {};
-    const file = serializeExport(entries, { ops, skins });
-    let code = file;
-    try { code = await encodeLoadoutCode(entries, { ops, skins }); } catch { /* the JSON is importable too */ }
-    setIo({ mode: 'export', kind: 'loadout', text: code, file });
-  };
-  const openImport = () => setIo({ mode: 'import', kind: tab, text: '' });
-  const ioCopy = async () => {
-    const ok = await copyText(ioText);
-    toast(ok ? t('已复制到剪贴板') : t('复制失败，请在文本框中手动全选复制'), ok ? 'success' : 'warn');
-  };
-  const ioDownload = () => downloadText(exportFilename(ioOwn ? 'ownership' : ioDiy ? 'diy' : 'loadout'), io?.file ?? ioText);
-  const ioPick = () => fileRef.current?.click();
-  /** @param {{ currentTarget: HTMLInputElement }} e */
-  const ioFile = async (e) => {
-    const f = e.currentTarget.files && e.currentTarget.files[0];
-    e.currentTarget.value = ''; // picking the same file twice must fire again
-    if (!f) return;
-    // refuse a huge pick before reading it into memory (a real payload is a few KB)
-    if (ioDiy && f.size > DIY_IMPORT_MAX_BYTES) { toast(t('文件过大，请选择「导出」下载的自选编队文件'), 'error'); return; }
-    if (f.size > (ioOwn ? OWNERSHIP_IMPORT_MAX_BYTES : LOADOUT_IMPORT_MAX_BYTES)) { toast(ioOwn ? t('文件过大，请选择「导出」下载的干员持有文件') : t('文件过大，请选择「导出」下载的调配文件'), 'error'); return; }
-    try { setIo({ .../** @type {IoDialog} */ (io), mode: 'import', text: await readFileText(f) }); } catch { toast(t('读取文件失败'), 'error'); }
-  };
-  const ioApply = async () => {
-    // an import before chess.json is loaded, or when it never arrived, would sanitise every entry away — refuse instead
-    // of wiping the loadout
-    if (!io) return; // the dialog's 导入 only shows while it is open
-    const refused = importRefusal(io.kind, ready);
-    if (refused) { toast(refused.text, refused.tone); return; }
-    if (ioDiy) {
-      const r = parseDiyImport(ioText);
-      if (!r.ok) { toast(t('导入失败：{error}', { error: t(r.error, r.params) }), 'error'); return; }
-      const { applied, dropped } = applyDiyImport(r.picks, diyData(), loadoutStore.get().diyKitted || []);
-      setIo(null);
-      toast(applied ? t('已导入 {n} 个自选名额', { n: applied }) + (dropped ? t('（另有 {n} 项不可用，未导入）', { n: dropped }) : '') : t('已导入：全部名额为空'), dropped ? 'warn' : 'success');
-      return;
-    }
-    if (ioOwn) {
-      const r = parseOwnershipImport(ioText);
-      if (!r.ok) { toast(t('导入失败：{error}', { error: r.error }), 'error'); return; }
-      const { applied, dropped } = applyOwnershipImport(r.notOwned, getChess);
-      setIo(null);
-      toast(applied ? (dropped ? t('已导入：{applied} 名干员未持有（另有 {dropped} 项无效，未导入）', { applied, dropped }) : t('已导入：{applied} 名干员未持有', { applied }))
-        : t('已导入：全部持有'), dropped ? 'warn' : 'success');
-      return;
-    }
-    const res = parseImport(await expandLoadoutCode(ioText));
-    if (!res.ok) { toast(t('导入失败：{error}', { error: res.error }), 'error'); return; }
-    // ops replaces 潜能 / 练度, including 自选 operators that only backups.json names: missing data used to drop them and
-    // still save, clearing a 练度 the file did not mean to erase (upstream PR #538)
-    const opsRefused = loadoutOpsImportRefusal(res.ops, ready);
-    if (opsRefused) { toast(opsRefused.text, opsRefused.tone); return; }
-    // 0.2.2: a payload with `ops` replaces the 潜能 / 练度 too (an older export leaves them alone)
-    const opIds = res.ops ? cultivationCharIds(data.get('chess'), data.get('backups')) : null;
-    const r = applyLoadoutEntries(res.entries, getChess, res.ops ? { ops: res.ops, isOperator: (id) => /** @type {Set<string>} */ (opIds).has(id) } : {});
-    const { applied, dropped } = r;
-    const nOps = r.ops ?? 0;
-    const nSkins = res.skins ? Object.keys(res.skins).length : 0;
-    // nothing survived sanitising (unknown chess, or every choice already the default): keep the current loadout
-    if (!applied && !nOps && !nSkins) { toast(t('导入失败：这份数据在当前版本没有可用的调配，未做任何改动'), 'error'); return; }
-    // a payload with `skins` replaces the skin choice (an older export leaves it alone), like `ops`
-    if (res.skins) setSkins(res.skins);
-    setIo(null);
-    toast(!applied && !nOps ? t('已导入 {n} 名干员的皮肤', { n: nSkins })
-      : !applied ? t('已导入 {n} 名干员的潜能与练度', { n: nOps })
-      : dropped ? t('已导入 {applied} 名干员（另有 {dropped} 项未导入）', { applied, dropped })
-        : t('已导入 {applied} 名干员的调配', { applied }), dropped ? 'warn' : 'success');
-  };
-
-  // Esc closes; ←/→ browse the filtered roster (not while typing in the search field)
-  useEffect(() => {
-    /** @param {KeyboardEvent} e */
-    const onKey = (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (document.querySelector('.modal')) return; // a confirm dialog handles its own keys
-      // the 自选 picker's / strategy grid's / phone fold's Esc closes only that (diy.js)
-      if (e.key === 'Escape' && document.querySelector('.diy-pick, .diy-links__grid, .diy.is-fold-open')) return;
-      const typing = e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(/** @type {HTMLElement} */ (e.target).tagName);
-      if (e.key === 'Escape') {
-        e.preventDefault(); e.stopImmediatePropagation();
-        // the card view peels back one layer at a time on its tab: a popover, 快速配置, the drawer, then the overlay
-        // (on 干员持有 / 自选编队 none of them is drawn, so the first Esc closes the overlay, as in the list)
-        const u = ui.current;
-        const onDeckTab = loadoutStore.get().tab !== 'ownership' && loadoutStore.get().tab !== 'diy';
-        if (onDeckTab && u.menu) { u.setMenu(null); return; }
-        if (onDeckTab && u.quick) { u.setQuick(null); return; }
-        if (onDeckTab && u.drawer) { u.setDrawer(false); return; }
-        closeLoadout(); return;
-      }
-      if (typing) return;
-      // (a row's quick choices: ←/→ stay with the focused group, PR #301)
-      if (/** @type {Element | null} */ (e.target)?.closest?.('.lo-quick') && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) return;
-      if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && loadoutStore.get().tab !== 'ownership' && loadoutStore.get().tab !== 'diy') {
-        const ids = filterRoster(rosterOf(data.list('chess')), loadoutStore.get().filters, loadoutStore.get().entries, getChess, getBond, loadoutStore.get().ops, skinsStore.get()[SKINS_KEY]).map((c) => c.chessId);
-        if (!ids.length) return;
-        const cur = Math.max(0, ids.indexOf(loadoutStore.get().sel));
-        const next = ids[(cur + (e.key === 'ArrowRight' ? 1 : -1) + ids.length) % ids.length];
-        loadoutStore.set({ sel: next });
-        e.preventDefault();
-      }
-      // swallow single-key game shortcuts (R / F / D / Space …) while the overlay is open
-      if (e.key.length === 1 || e.key === ' ') { e.stopImmediatePropagation(); }
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, []);
-
-  // keep the selected card in view (the list scrolls down, the deck sideways)
-  useEffect(() => {
-    const el = (view === 'deck' ? deckRef : gridRef).current?.querySelector(`[data-chess="${selId}"]`);
-    if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [selId]);
-  // the drawer: the deck makes room on its left (.has-drawer) and scrolls by the same width, so nothing jumps; the
-  // selected card then comes into view beside the drawer (scroll-padding-left)
-  const drawerW = useRef(0);
-  const wasDrawer = useRef(false);
-  useLayoutEffect(() => {
-    const d = deckRef.current;
-    const open = view === 'deck' && drawer && !!base;
-    if (d && open !== wasDrawer.current) {
-      if (open) drawerW.current = /** @type {HTMLElement | null | undefined} */ (d.parentElement?.querySelector('.lo-drawer'))?.offsetWidth || 0;
-      d.scrollLeft += open ? drawerW.current : -drawerW.current;
-    }
-    wasDrawer.current = open;
-    if (d && open) d.querySelector(`[data-chess="${selId}"]`)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-  }, [drawer, selId, view]);
+  const { openExport, openImport, ioDialog } = useLoadoutIo({ tab, ready, getChess, nChanged, nNotOwned, nDiy });
+  useLoadoutKeys({ drawer, menu, quick, setDrawer, setMenu, setQuick }, getChess, getBond);
+  useDeckScroll({ deckRef, gridRef, view, drawer, selId, hasBase: !!base });
   // a popover closes on a press outside it (the 盟约 Dropdown's list is on <body>: it counts as inside)
   useEffect(() => {
     if (!menu) return undefined;
@@ -979,33 +783,7 @@ function LoadoutScreen({ st }) {
     </main>`}
   </div>
   ${help ? html`<${DeckHelp} onClose=${() => setHelp(false)} />` : null}
-  ${io ? html`<${Modal} open=${true} onClose=${() => setIo(null)}
-      title=${ioDiy ? t(io.mode === 'export' ? '导出自选编队' : '导入自选编队')
-        : io.mode === 'export' ? (ioOwn ? t('导出干员持有') : t('导出干员调配')) : (ioOwn ? t('导入干员持有') : t('导入干员调配'))}
-      micro=${ioOwn ? 'OPERATOR ROSTER' : ioDiy ? 'SELF-SELECT SQUAD' : 'OPERATOR LOADOUT'}
-      actions=${io.mode === 'export'
-        ? html`<${Button} variant="ghost" onClick=${() => setIo(null)}>${t('关闭')}<//>
-            <${Button} variant="secondary" icon="copy" data-testid="loadout-io-copy" onClick=${ioCopy}>${t('复制')}<//>
-            <${Button} variant="primary" data-testid="loadout-io-download" onClick=${ioDownload}>${t('下载文件')}<//>`
-        : html`<${Button} variant="ghost" onClick=${() => setIo(null)}>${t('取消')}<//>
-            <${Button} variant="secondary" data-testid="loadout-io-pick" onClick=${ioPick}>${t('选择文件')}<//>
-            <${Button} variant="primary" icon="check" data-testid="loadout-io-apply" disabled=${!ioText.trim() || !ready} onClick=${ioApply}>${t('导入')}<//>`}>
-      <p class="lo-io__hint">${ioDiy
-        ? (io.mode === 'export'
-          ? t('共 {n} 个自选名额已选择。复制或下载这份数据，即可在别的设备或浏览器上导入。', { n: nDiy })
-          : t('把导出的自选编队数据粘贴到下方，或点「选择文件」。导入会覆盖当前的自选编队。'))
-        : ioOwn
-        ? (io.mode === 'export'
-          ? html`${tParts('共 {n} 名干员未持有。复制或下载这份数据，即可在别的设备或浏览器上导入。', { n: html`<b class="num">${nNotOwned}</b>`, count: nNotOwned })}`
-          : html`${tParts('把导出的干员持有数据粘贴到下方，或点「选择文件」。导入会{overwrite}当前的干员持有设置。', { overwrite: html`<strong>${t('覆盖')}</strong>` })}`)
-        : io.mode === 'export'
-          ? html`${tParts('共 {n} 名干员已调整。复制或下载这份数据，即可在别的设备或浏览器上导入。', { n: html`<b class="num">${nChanged}</b>`, count: nChanged })}`
-          : html`${t('把导出的内容粘贴到下方，或点「选择文件」。')}${nChanged ? html`${tParts('导入会{overwrite}当前的 {nChanged} 名干员调配。', { overwrite: html`<strong>${t('覆盖')}</strong>`, nChanged })}` : null}`}</p>
-      <textarea class="lo-io__text" data-testid="loadout-io-text" spellcheck=${false} readOnly=${io.mode === 'export'} value=${ioText}
-        placeholder=${io.mode === 'export' ? '' : ioDiy ? t('在此粘贴导出的自选编队内容…') : ioOwn ? t('在此粘贴导出的干员持有内容…') : t('在此粘贴导出的调配内容…')}
-        onInput=${(/** @type {{ currentTarget: HTMLTextAreaElement }} */ e) => setIo({ ...io, text: e.currentTarget.value })}></textarea>
-      <input type="file" accept=".json,application/json,text/plain" class="lo-io__file" ref=${fileRef} onChange=${ioFile} />
-    <//>` : null}
+  ${ioDialog}
 <//>`;
 }
 

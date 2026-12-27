@@ -21,6 +21,7 @@ const FAMILY = Object.freeze({
   'public/js/render/fxgame.js': 'public/js/render/fx/game',
   'public/js/render/app.js': 'public/js/render/app',
   'public/js/screens/game.js': 'public/js/screens/game',
+  'public/js/screens/loadout.js': 'public/js/screens/loadout',
 });
 
 /**

@@ -106,7 +106,7 @@ test('a chosen skin is one of the operator\'s settings: 已调整, 仅看已调�
   // the screen's 恢复默认 / 全部恢复默认 clear it (one operator: clearSkin; all: the roster's operators, 自选-only ones kept)
   const src = readFileSync(path.join(ROOT, 'public/js/screens/loadout.js'), 'utf8');
   const one = src.slice(src.indexOf('const resetOne = () =>'), src.indexOf('const resetAll = async'));
-  const all = src.slice(src.indexOf('const resetAll = async'), src.indexOf('// 导出 / 导入 the loadout'));
+  const all = src.slice(src.indexOf('const resetAll = async'), src.indexOf('const { openExport, openImport, ioDialog }'));
   assert.match(one, /clearSkin\(base\.charId\)/, '恢复默认 must clear the operator\'s skin (docs/rules/ui.md 「스킨 고르기」)');
   assert.match(all, /setSkins\(keepSkins\)/, '全部恢复默认 must clear the roster\'s skins (docs/rules/ui.md 「스킨 고르기」)');
 });
