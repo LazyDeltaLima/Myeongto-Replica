@@ -8,7 +8,7 @@
 //   game_start_dialog               GameStartBanner   全局作战目标 / 通过14回合，消灭领袖 (KR 「전역 작전 목표 / 리더 적
 //                                                     섬멸!」), game_start_dialog_show 3.42 s
 //
-//   loadingArt(mode)       { pic, code, name } of the loading screen, or null without the picture
+//   loadingArt(mode, asc)  { pic, code, name } of the loading screen, or null without the picture
 //   battleArt(kind)        { cls, style } — the sprite variables of a dialog when the local art has all of them
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from '../../vendor/hooks.module.js';
@@ -188,16 +188,18 @@ export const LOADING_SAME = Object.freeze({ loading_ac_normal: 'loading_ac_core'
 /**
  * What the loading screen shows for a mode record (config.json modes[modeId]): its picture (the web manifest's
  * `loading/<loadingPic>`), code and full mode name (「AC-4 초월 시뮬레이션」, maintainer decision 2026-10-11 — the
- * 模拟 / 시뮬레이션 stays); null when the picture is not in the manifest.
+ * 模拟 / 시뮬레이션 stays), a 临界 match's step 「临界 n阶」 for the name (`ascension`, m.public's; maintainer decision
+ * 2026-12-27); null when the picture is not in the manifest.
  * @param {{ loadingPic?: string, code?: unknown, name?: unknown, [key: string]: unknown } | null | undefined} mode
+ * @param {unknown} [ascension]
  * @returns {{ pic: string, code: string, name: string } | null}
  */
-export function loadingArt(mode) {
+export function loadingArt(mode, ascension = null) {
   if (!mode || typeof mode !== 'object' || !mode.loadingPic) return null;
   const id = mode.loadingPic;
   const pic = uiUrl(data.get('assets'), `loading/${id}`) || (/** @type {Readonly<Record<string, string>>} */ (LOADING_SAME)[id] ? uiUrl(data.get('assets'), `loading/${/** @type {Readonly<Record<string, string>>} */ (LOADING_SAME)[id]}`) : null);
   if (!pic) return null;
-  return { pic, code: String(mode.code || ''), name: t(String(mode.name || '')) };
+  return { pic, code: String(mode.code || ''), name: isAscensionStep(ascension) ? ascensionName(ascension) : t(String(mode.name || '')) };
 }
 
 /** A random official tip (config.json `tips`, weighted), or ''. @param {OfficialTip[] | null | undefined} tips */

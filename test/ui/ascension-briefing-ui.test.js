@@ -26,6 +26,7 @@ const { data } = await import('../../public/js/data.js');
 const { matchInfoModel, MatchInfo, AscensionRulesInfo } = await import('../../public/js/ui/matchInfo.js');
 const { StepChain } = await import('../../public/js/ui/matchChrome.js');
 const { DifficultyTag, difficultyColor } = await import('../../public/js/ui/components.js');
+const { loadingArt } = await import('../../public/js/ui/battleArt.js');
 const { DEFAULT_SEASON } = await import('../../shared/seasons.js');
 const { DIFFICULTY_COLORS } = await import('../../shared/constants.js');
 await data.setSeason(DEFAULT_SEASON);
@@ -117,6 +118,11 @@ test('the difficulty tags name a 临界 match 「临界 An」 in the 临界 colo
   assert.match(read('public/js/screens/room.js'), /--d-color:\$\{difficultyColor\(room\.difficulty, room\.ascension\)\}/, RULE);
   assert.match(read('public/js/ui/publicRooms.js'), /--dc:\$\{difficultyColor\(row\.difficulty, row\.ascension\)\}/, RULE);
   assert.match(read('public/js/screens/lobby.js'), /class="proto__body" style=\$\{`--d-color:\$\{asc \? 'var\(--ascension\)' : artColor\}`\}/, RULE);
+
+  // the battle loading screen names the step in the mode's place, its code stays (maintainer decision 2026-12-27)
+  assert.deepEqual((({ code, name }) => ({ code, name }))(loadingArt(data.get('config').modes.mode_multi_abyss, 4)), { code: data.get('config').modes.mode_multi_abyss.code, name: '临界 4阶' }, RULE);
+  assert.equal(loadingArt(data.get('config').modes.mode_multi_abyss, null).name, data.get('config').modes.mode_multi_abyss.name);
+  assert.match(read('public/js/screens/game.js'), /const loadArt = loadingArt\(getMode\(pub\?\.modeId\), pub\?\.ascension\);/, RULE);
 
   // ModePanel and the hero hold hooks or a whole screen: their wiring is read from the source
   assert.match(read('public/js/ui/hud.js'), /<\$\{ModePanel\} modeId=\$\{pub\?\.modeId\} art=\$\{modeArt\} difficulty=\$\{pub\?\.difficulty\} ascension=\$\{pub\?\.ascension\} \/>/);
