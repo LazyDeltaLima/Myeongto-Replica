@@ -17267,6 +17267,13 @@
    "enemy_1169_duphlx spawn:aura enemy_dushdo_2_buff_01 → self",
    "enemy_9008_acbunn spawn:cast enemy_acbunn_attack_1_start → self"
   ],
+  "standin-11": [
+   "- spawn common_enemy_hit_01 → ally",
+   "- spawn:dead common_empty → enemy",
+   "- spawn:dead common_enemy_die_01 → enemy",
+   "- spawn:dead enemy_sfjin_die_01 → enemy",
+   "char_601_cguard spawn:born common_char_birth_01 → self"
+  ],
   "unite-1": [
    "- spawn lemuen_skill_03_hit_01",
    "- spawn lemuen_skill_03_trail_02",

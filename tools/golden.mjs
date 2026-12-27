@@ -37,10 +37,11 @@
 //            co-op one of the match-flow settings and a boosted solo one of the battle settings (the digest's `custom`);
 //            four boosted 临界 ones (the digest's `ascension` and `picks`): a solo A10 and a co-op A5 with the AI's default cards,
 //            a solo A1 and a co-op A5 whose seats take a card of every axis
-//   standins 10 battles: every NORMAL chess record (normal + elite, 110) fielded as its 补位 stand-in (PlayerBattleInput
+//   standins 11 battles: every NORMAL chess record (normal + elite, 110) fielded as its 补位 stand-in (PlayerBattleInput
 //            standIn: true — DATA.md §18: the stand-in's body, its backup skill / module, its kit by charId; all 17
 //            stand-ins and every skill a chess names for them), 12 per battle by strength band, laid out by the stand-in's
 //            position on a real stage, against the round's real wave three times over, an item each, bonds from the board
+//            (10 battles), and one alone against the first round's wave, whose skill those leave to the enemies' rolls
 //   diy      自选 pieces (PlayerBattleInput `diy`, shared/diy.js): every owned 6★ with an operator kit (kits/index.js
 //            KITS: our picks) in each form of tiers 5 and 6 — normal, elite with no module and with each module —
 //            under each of its skills, then every prototype pick with a kit at its locked selection (none on this server:
@@ -738,23 +739,44 @@ export function fieldScenarios() {
 /** The NORMAL chess records (normal + elite) that have a stand-in (shared/standIn.js: PRESET / 自选 have none). */
 const STANDIN_CHESS = CHESS.filter((c) => c.chessType === 'NORMAL' && !c.isDiy && c.backup && c.backup.charId && c.backup.charId !== c.charId);
 
+/** 风笛 (normal): the record whose stand-in is 预备干员-近卫 with S2 (standInScenarios). */
+const SLOW_SKILL_CHESS = 'chess_char_4_07_a';
+
 export function standInScenarios() {
   // normal records first, then the elites; within them by strength band (tier + elite) and id; a battle takes up to 12
   // with distinct chess ids and bands within one of the first waiting record's
   const queue = STANDIN_CHESS.map((rec) => ({ chessId: rec.chessId, standIn: true, elite: rec.isGolden ? 1 : 0, band: rec.tier + (rec.isGolden ? 1 : 0) }));
   queue.sort((a, b) => a.elite - b.elite || a.band - b.band || byId(a.chessId, b.chessId));
-  // every battle also gets 8 ground enemy kinds as extra spawns: a 飞行 round wave would leave the melee stand-ins
+  // every one of these battles also gets 8 ground enemy kinds as extra spawns: a 飞行 round wave would leave the melee stand-ins
   // nobody to block, and their skills (cast with an enemy in range) uncast
   const ground = cursor(EXTRA_ENEMIES.filter((k) => !data.enemies[k].tokenOnly && !isFlyKey(gdFor('mode_multi_normal'), k)));
   const items = cursor(EQUIPS);
   const bands = cursor(BANDS.slice().reverse());
   const scenarios = [];
   let n = 0;
-  while (queue.length) {
+  const nextField = () => {
     const i = n++;
-    const stageId = STAGES[(i * 3 + 1) % STAGES.length];
     const modeId = ROSTER_MODES[(i + 2) % ROSTER_MODES.length];
-    const gd = gdFor(modeId);
+    return { i, stageId: STAGES[(i * 3 + 1) % STAGES.length], modeId, gd: gdFor(modeId) };
+  };
+  /** The battle of `units` on `field`: the round's wave three times over, and `extra` ground kinds. */
+  const push = ({ i, stageId, modeId, gd }, units, { round, extra, pass, about }) => {
+    const seed = deriveSeed(20261005, `standins:d:${i}`);   // (another salt only makes other battles: nothing depends on `d`)
+    const wave = normalWave(gd, round, seed);
+    const pid = 'p1';
+    scenarios.push({
+      id: `standin-${String(i + 1).padStart(2, '0')}`, family: 'standins', kind: 'normal', modeId, round, stageId, seed, pass,
+      rect: { ...GEO.NORMAL_RECT }, timeLimit: wave.timeLimit, routes: wave.routes, waveId: wave.templateId, enemyOverrides: wave.overrides,
+      flags: { layerGainsEnabled: true, ...gd.dp },
+      players: [playerInput(pid, 0, units, { bonds: bondsOf(gd, units, LAYER_STEPS[i % LAYER_STEPS.length]), bandId: bands.next() })],
+      spawns: [0, 1, 2].flatMap((k) => wave.spawns.map((sp) => ({ ...sp, time: sp.time + k * Math.round(wave.timeLimit / 4), ownerPlayerId: pid })))
+        .concat(extraSpawns(gd, wave.routes, Array.from({ length: extra }, () => ground.next()), round, pid, 6, 6)),
+      about: `${about} as stand-ins: ${units.map((u) => `${u.chessId}→${gd.standIn(u.chessId)?.charId ?? '?'}`).join(' ')}`,
+    });
+  };
+  while (queue.length) {
+    const field = nextField();
+    const { stageId, gd } = field;
     const first = queue[0];
     const picked = [];
     for (const w of queue) {
@@ -769,22 +791,13 @@ export function standInScenarios() {
     for (let q = queue.length - 1; q >= 0; q--) if (picked.includes(queue[q]) && placed.has(queue[q].chessId)) queue.splice(q, 1);
     if (!placed.size) throw new Error('standins: no progress');
     const band = Math.max(...picked.filter((w) => placed.has(w.chessId)).map((w) => w.band));
-    const round = BAND_ROUND[band];
-    // the salt `d` (2026-11-25): with `standins:${i}`, the 突袭 landing SP fix left the 预备干员-近卫 stand-in's S2 (37 SP,
-    // none at deployment) uncast — its unit fell 2 s short — and test/golden-standins.test.js wants every one cast
-    const seed = deriveSeed(20261005, `standins:d:${i}`);
-    const wave = normalWave(gd, round, seed);
-    const pid = 'p1';
-    scenarios.push({
-      id: `standin-${String(i + 1).padStart(2, '0')}`, family: 'standins', kind: 'normal', modeId, round, stageId, seed, pass: first.elite,
-      rect: { ...GEO.NORMAL_RECT }, timeLimit: wave.timeLimit, routes: wave.routes, waveId: wave.templateId, enemyOverrides: wave.overrides,
-      flags: { layerGainsEnabled: true, ...gd.dp },
-      players: [playerInput(pid, 0, units, { bonds: bondsOf(gd, units, LAYER_STEPS[i % LAYER_STEPS.length]), bandId: bands.next() })],
-      spawns: [0, 1, 2].flatMap((k) => wave.spawns.map((sp) => ({ ...sp, time: sp.time + k * Math.round(wave.timeLimit / 4), ownerPlayerId: pid })))
-        .concat(extraSpawns(gd, wave.routes, Array.from({ length: 8 }, () => ground.next()), round, pid, 6, 6)),
-      about: `${first.elite ? 'elite' : 'normal'} band ${band} as stand-ins: ${units.map((u) => `${u.chessId}→${gd.standIn(u.chessId)?.charId ?? '?'}`).join(' ')}`,
-    });
+    push(field, units, { round: BAND_ROUND[band], extra: 8, pass: first.elite, about: `${first.elite ? 'elite' : 'normal'} band ${band}` });
   }
+  // 预备干员-近卫's S2 (37 SP, none at deployment) alone against the first round's wave. In the battles above it is left to the
+  // enemies' rolls whether the unit still stands, with an enemy in range, once its SP is full (over other battle seeds
+  // it mostly is not, every other skill always is cast), and test/golden-standins.test.js wants every skill cast.
+  const field = nextField();
+  push(field, layout(field.gd, field.stageId, [{ chessId: SLOW_SKILL_CHESS, standIn: true }]).units, { round: 1, extra: 0, pass: 0, about: 'slow skill' });
   return scenarios;
 }
 

@@ -586,6 +586,37 @@
       "events": {"atk":408,"castHit":4,"deploy":23,"die":34,"dmg":425,"engage":4,"face":14,"fx":58,"heal":20,"layer":1,"leak":113,"skill":44,"spawn":134,"status":64,"swing":441,"text":14,"voidHit":5},
       "fx": {"aoe":1,"blink":2,"garrison":1,"garrisonGrant":3,"haul":6,"kitHit":33,"slash":12},
       "snaps": "038ab07b 28c99890 3ff7e14d 1eedf2b3 1ec86746 4a144cf0 9c7c5e1f 4ca66abe 2a62fbd8 802bdaf1 edbd406f ba3e8ba4 95de8466 480f5e20 eb32f8df c7747aab 51fa3c9d a29c48f7 caa1937b 16cc28c4 28fdaa8b ace76d5f"
+    },
+    "standin-11": {
+      "about": "slow skill as stand-ins: chess_char_4_07_a→char_601_cguard",
+      "fast": true,
+      "kind": "normal",
+      "stageId": "act2autochess_m03",
+      "modeId": "mode_multi_normal",
+      "round": 1,
+      "seed": 1166105445,
+      "waveId": "act1autochess_01",
+      "time": 80.67,
+      "ticks": 2420,
+      "reason": "cleared",
+      "killed": 13,
+      "total": 12,
+      "unspawned": 0,
+      "bossHpLeft": null,
+      "rngDraws": 36,
+      "errors": {"count":0,"kinds":[]},
+      "players": {"p1":{"killed":13,"total":12,"perfect":false,"leaks":11,"leaksUncounted":0,"coins":0,"dmg":12246,"bossDmg":0,"heal":0,"deaths":0,"layerGains":{}}},
+      "units": [
+        ["p1",1,"op","chess_char_4_07_a",1,null,936.4,1,4,13,12246,1628,0,28,1],
+        ["-","~1","device","trap_1105_accrate",null,null,100,1,1,0,0,0,0,0,null],
+        ["-","~2","device","trap_1105_accrate",null,null,100,1,2,0,0,0,0,0,null],
+        ["-","~3","device","trap_1105_accrate",null,null,100,1,3,0,0,0,0,0,null]
+      ],
+      "enemies": {"enemy_1007_slime":[6,6,0,16,2640],"enemy_1195_sfyin":[6,6,0,1612,9600],"enemy_1196_msfyin":[12,1,11,0,6]},
+      "hooks": [1,28,2420,44,44,44,44,0,13,24,1,1,0,1621,0,9,24,11,1,13,0,0,0],
+      "events": {"atk":44,"deploy":1,"die":13,"dmg":44,"engage":1,"face":8,"fx":12,"leak":11,"skill":2,"spawn":28,"swing":44},
+      "fx": {"summon":12},
+      "snaps": "a1bc865a 5d36621e fcc590df 4f271b3d 7cc3c860 3038d28d 78818f6b 7e411efb"
     }
   }
 }
