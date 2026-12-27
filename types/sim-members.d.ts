@@ -106,7 +106,7 @@ declare module '../server/sim/units.js' {
     // a trace: the tile it walks to instead of its route (ai.js updateEnemy; content/bosses.js, enemies/critic.js)
     trace?: { r: number, c: number, ox?: number, oy?: number } | null;
     uniteRuntime?: boolean;
-    // an enemy whose skill casts spend bullets (content/enemies.js kitForeverEnhance): its bullets, sent as its SP bar (snapshot.js)
+    // an enemy whose SP is its ammo (content/enemies/helpers.js spAmmo): its bullets, sent as its SP (snapshot.js)
     lpAmmo?: { left: number, max: number };
     // an enemy whose skill selectors pick no flying ally (content/local-patch.js NO_AIR_PICKS; enemies/helpers.js targetsNear)
     lpGroundPicks?: boolean;

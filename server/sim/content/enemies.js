@@ -118,7 +118,7 @@
 
 import { TICK, BUFF_PRIO } from '../constants.js';
 import { blockHit } from '../damage.js';
-import { afterCast, stOf, abOf, attach, safe, dispatch, canCast, elem, alliesInTiles, castLength, castView, castStrikeAt, castClip, strikeOver, NO_TARGET, BLEED_TAG, T } from './enemies/helpers.js';
+import { afterCast, stOf, abOf, attach, safe, dispatch, canCast, elem, alliesInTiles, castLength, castView, castStrikeAt, castClip, strikeOver, NO_TARGET, BLEED_TAG, T, spAmmo } from './enemies/helpers.js';
 import { INVISIBLE_KITS } from './enemies/invisible.js';
 import { TIMES_KITS } from './enemies/times.js';
 import { ELEMENT_KITS } from './enemies/element.js';
@@ -769,16 +769,13 @@ const kitForeverEnhance = (ab) => {
   const maxCasts = T(ab, 'SkillTrigger.max_stack_cnt') ?? Infinity;
   const cost = Math.max(0, sk.sp ?? 1);
   const atk0 = T(ab, 'AttributeStorage.atk') ?? 0, move0 = T(ab, 'AttributeStorage.move_speed') ?? 1;
-  const ammo = { left: 0, max: 0 };
+  let ammo = { left: 0, max: 0 };
   let n = 0;   // the stacks so far
   return [{
     name: sk.name,
     iv: T(ab, 'SkillTrigger.interval') ?? 6,
     spawn(b, e) {
-      const sp = e.def?.raw?.sp || {};
-      ammo.max = Math.max(1, Math.floor(Number(sp.maxSp) || 0));
-      ammo.left = Math.min(ammo.max, Math.max(0, Math.floor(Number(sp.initSp ?? ammo.max) || 0)));
-      e.lpAmmo = ammo;
+      ammo = spAmmo(e);
     },
     tick(b, e, a) {
       if (n >= maxCasts || !(ammo.left >= cost)) return;

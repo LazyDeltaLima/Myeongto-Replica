@@ -67,6 +67,17 @@ const TEA_SPLASH_RADIUS = 1, SHELL_SPLASH_RADIUS = 1;
  *  (official 粉碎攻坚手 text for spCost 2: "攻击2次后，下一次攻击" ⇒ 3rd; 码头水手 / 澪 / 清扫小队 spCost 3 ⇒ 4th). */
 const NTH_ATTACK = 3;
 
+/**
+ * The bullets of an enemy whose SP is its ammo (spData increment 0, prefab `_showSpAsBulletMode`: 圣堂剑士, the 寻路者 trio): its
+ * initial SP of its max. The one count its kit spends and snapshot.js unitTuple sends as its SP (render/hud-bars.js EnemyBars).
+ * @param {Unit} e
+ */
+export function spAmmo(e) {
+  const sp = e.def?.raw?.sp || {};
+  const max = Math.max(1, Math.floor(Number(sp.maxSp) || 0));
+  return (e.lpAmmo = { left: Math.min(max, Math.max(0, Math.floor(Number(sp.initSp ?? max) || 0))), max });
+}
+
 /** @param {AbSkill | null | undefined} s */
 export const nthOf = (s) => (s && s.sp > 0 ? s.sp + 1 : NTH_ATTACK);
 

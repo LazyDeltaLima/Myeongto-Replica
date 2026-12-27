@@ -55,7 +55,10 @@
 // Enemies (shown once hurt, at full HP too with the prefab's `_alwaysShowHp` — data `showHp`, units.js fullHpBar —, the giant panel
 // always):
 //   - `enemy_hp_slider`: 105×7 #ea4700 α.7 over the white α.7 loss, the sprite_bg plate 8 × 8.55 larger
-//     (enemy_slider_background), 55.3 under hud_unit (CN captures: ≈ 110 px at 2000 wide);
+//     (enemy_slider_background), 55.3 under hud_unit (CN captures: ≈ 110 px at 2000 wide); an enemy whose SP is its ammo
+//     (prefab `_showSpAsBulletMode`: 圣堂剑士, the 寻路者 trio) has `enemy_bullet_bar` under it while a bullet is left: 105×7,
+//     one #ebc9ff block per bullet (`ui_battle_enemy_bullet_bar`'s _BulletColor) and no track image, straight on the one
+//     plate behind both rows, which stand at 51.8 / 58.8 (official client);
 //   - `enemy_boss_hp_slider` (an enemy of `levelType` BOSS without the giant panel: 铳, 卢西恩, 碎骨 …): 130×9 #ea2727 α.85, 43 under hud_unit, its
 //     sprite_bg plate 10 × 8 larger and the boss emblem (sprite_enemy_boss_hud_small 57×65, 7 under the bar's centre) behind
 //     the bar; its SP (`enemy_boss_sp_slider` 130×6 #ebc9ff α.7, plate 10 × 7 larger) right under it [추정 place];
@@ -115,9 +118,10 @@ export const ALLY_BAR = Object.freeze({
   w: 125, h: 7, y: 54.5, grow: Object.freeze([8.6, 10.32]),
   hp: 0x49b2e3, sp: 0xcaec46, cast: 0xffa800, alpha: 0.7, ghost: 0xffffff,
   plateAlpha: 0.5,
-  ammoTrack: 0xe56d00, ammoTrackAlpha: 0.31, ammo: 0xebaa2d, ammoAlpha: 1, gapFactor: 0.06,
+  bullets: Object.freeze({ color: 0xebaa2d, gapFactor: 0.06, track: 0xe56d00, trackAlpha: 0.31 }),
   // 过载 (see header): char_overload_sp_cast_slider, char_sp_overload_tint_cast_slider, char_overload_bullet_bar
-  over: 0xd04500, overAlpha: 1, overTint: 0xbd5a00, overTintAlpha: 0.4, overTrack: 0x4b4b4b, overTrackAlpha: 0.31,
+  over: 0xd04500, overAlpha: 1, overTint: 0xbd5a00, overTintAlpha: 0.4,
+  overBullets: Object.freeze({ color: 0xd04500, gapFactor: 0.06, track: 0x4b4b4b, trackAlpha: 0.31 }),
   shield: 0xbcdbdf, shieldAlpha: 1,
 });
 
@@ -176,12 +180,14 @@ export const RESPAWN_HUD = Object.freeze({ y: 105 * 1.25, size: 85 * 0.7 * 1.25,
  * @typedef {{ h: number, dy: number, color: number, alpha: number, grow: readonly number[], frameGrow?: readonly number[] }} BarSp
  * @typedef {{ name: string, grow: readonly number[], alpha: number, border: readonly number[] }} BarFrame
  * @typedef {{ name: string, grow: readonly number[], tint: number, alpha: number, border: readonly number[] }} BarHit
+ * @typedef {{ color: number, gapFactor: number, track?: number, trackAlpha?: number }} BulletStyle a bullet bar: its blocks' colour
+ *   (the material's _BulletColor), its prefab's `_gapFactor` (bulletCells), the track image under the blocks (an ally's only)
  * @typedef {{ w: number, h: number, y: number, hp: number, alpha: number, plateAlpha: number, grow: readonly number[],
- *   hard?: boolean, gapFactor?: number, emblem?: BarEmblem, sp?: BarSp, frame?: BarFrame, hit?: BarHit }} EnemyBarStyle
+ *   hard?: boolean, bullets?: BulletStyle, emblem?: BarEmblem, sp?: BarSp, frame?: BarFrame, hit?: BarHit }} EnemyBarStyle
  */
 
 /** Enemy bars (see header), in HUD units; y: below hud_unit's centre (normal / boss) or the unit's point (giant). @type {EnemyBarStyle} */
-export const ENEMY_BAR = Object.freeze({ w: 105, h: 7, y: 55.3, hp: 0xea4700, alpha: 0.7, plateAlpha: 0.5, grow: Object.freeze([8, 8.55]), gapFactor: 0.04 });
+export const ENEMY_BAR = Object.freeze({ w: 105, h: 7, y: 55.3, hp: 0xea4700, alpha: 0.7, plateAlpha: 0.5, grow: Object.freeze([8, 8.55]), bullets: Object.freeze({ color: 0xebc9ff, gapFactor: 0.04 }) });
 /** @type {EnemyBarStyle} */
 export const BOSS_BAR = Object.freeze({
   w: 130, h: 9, y: 43, hp: 0xea2727, alpha: 0.85, plateAlpha: 0.5, grow: Object.freeze([10, 8]),
@@ -313,7 +319,7 @@ export class AllyBars {
     this.sp = rect(P, this.root, B.sp, B.alpha);
     this.spTint = rect(P, this.root, B.overTint, B.overTintAlpha); // a 过载 skill's spent first half (overloadBar)
     this.spTint.visible = false;
-    this.ammoTrack = rect(P, this.root, B.ammoTrack, B.ammoTrackAlpha);
+    this.ammoTrack = rect(P, this.root, B.bullets.track, B.bullets.trackAlpha);
     /** @type {PIXI.Sprite[]} */
     this.blocks = [];
     this.root.visible = false;
@@ -374,34 +380,32 @@ export class AllyBars {
       if (over && fits) this.overShown = left;
       bullets = over ? (left > 0 ? [fits ? left : this.overShown ?? half, half] : null) : [Math.max(0, left - half), /** @type {readonly number[]} */ (bullets)[1] - half];
     }
-    drawBullets(this, bullets, x0, sy, w, h, over);
+    drawBullets(this, bullets, x0, sy, w, h, over ? B.overBullets : B.bullets);
     this.box = { x0, w, top: hy - h / 2 };
     return hy - h / 2 + rows * h;
   }
 }
 
 /**
- * Bullet blocks (see header) on `o.ammoTrack` / `o.blocks` (made on use in `o.root`): `ammo` [left, max] or null (hidden),
- * the row's left `x0`, centre `y`, size `w` × `h` px; `over`: the overload bullet bar's track and colour; `gapFactor`: the
- * bar prefab's (bulletCells).
- * @param {{ P: typeof PIXI, root: PIXI.Container, ammoTrack: PIXI.Sprite, blocks: PIXI.Sprite[] }} o
+ * Bullet blocks (see header) in `o.blocks` (made on use in `o.root`), on `o.ammoTrack` where the bar has one: `ammo`
+ * [left, max] or null (hidden), the row's left `x0`, centre `y`, size `w` × `h` px, the bar's style.
+ * @param {{ P: typeof PIXI, root: PIXI.Container, ammoTrack?: PIXI.Sprite, blocks: PIXI.Sprite[] }} o
  * @param {readonly number[] | null | undefined} ammo
- * @param {number} x0 @param {number} y @param {number} w @param {number} h @param {boolean} [over] @param {number} [gapFactor]
+ * @param {number} x0 @param {number} y @param {number} w @param {number} h @param {BulletStyle} style
  */
-function drawBullets(o, ammo, x0, y, w, h, over = false, gapFactor = ALLY_BAR.gapFactor) {
-  const B = ALLY_BAR;
-  o.ammoTrack.visible = !!ammo;
+function drawBullets(o, ammo, x0, y, w, h, { color, gapFactor, track, trackAlpha = 1 }) {
+  if (o.ammoTrack) o.ammoTrack.visible = !!ammo;
   let used = 0;
   if (ammo) {
-    const track = over ? B.overTrack : B.ammoTrack, trackAlpha = over ? B.overTrackAlpha : B.ammoTrackAlpha;
-    if (o.ammoTrack.tint !== track) { o.ammoTrack.tint = track; o.ammoTrack.alpha = trackAlpha; }
-    o.ammoTrack.position.set(x0, y); o.ammoTrack.width = w; o.ammoTrack.height = h;
+    if (o.ammoTrack && track != null) {
+      if (o.ammoTrack.tint !== track) { o.ammoTrack.tint = track; o.ammoTrack.alpha = trackAlpha; }
+      o.ammoTrack.position.set(x0, y); o.ammoTrack.width = w; o.ammoTrack.height = h;
+    }
     const max = Math.max(1, Math.round(ammo[1])), left = clamp(Math.round(ammo[0]), 0, max);
     const c = bulletCells(max, gapFactor), bw = c.size * w;
-    const color = over ? B.over : B.ammo;
     const block = (/** @type {number} */ i) => {
       let b = o.blocks[i];
-      if (!b) b = o.blocks[i] = rect(o.P, o.root, color, B.ammoAlpha);
+      if (!b) b = o.blocks[i] = rect(o.P, o.root, color, 1);
       else if (b.tint !== color) b.tint = color;
       b.visible = true;
       return b;
@@ -450,8 +454,6 @@ export class EnemyBars {
     this.hp = this.hpRow.fill; this.ghost = this.hpRow.ghost;
     /** @type {BarRow | null} */
     this.spRow = null;
-    /** @type {PIXI.Sprite | null} */
-    this.ammoTrack = null;
     /** @type {PIXI.Sprite[]} */
     this.blocks = [];
     this.flash = 0;
@@ -465,7 +467,7 @@ export class EnemyBars {
 
   /**
    * Draw for the unit's point (x, y), `u` px per unit, `wu` px per UI world unit (the giant's offset: uiWorldPx), `dt` s; `hp` / `ghost` shares of
-   * the max HP, `sp` a boss's SP share (null: none), `ammo` [left, max] (圣堂剑士); `assets` for the sprites.
+   * the max HP, `sp` a boss's SP share (null: none), `ammo` [left, max] (its bullets: 圣堂剑士, the 寻路者 trio); `assets` for the sprites.
    * @param {number} x @param {number} y @param {number} u @param {number} wu @param {number} dt
    * @param {{ hp: number, ghost: number, sp?: number | null, ammo?: readonly number[] | null }} bar
    * @param {HudAssets} assets
@@ -478,6 +480,11 @@ export class EnemyBars {
     let cx = x, cy;
     if (this.giant) { cx += this.giant.off[0] * wu; cy = y - this.giant.off[1] * wu + B.y * u; }
     else cy = hudAnchorY(y, u, this.anchor) + B.y * u;
+    // a bullet row while a bullet is left (UIHudEnemyBulletBar.get_needToShow: SP > 0): the prefab's slider grid centres the
+    // rows it shows on the single one's place, their one plate behind both
+    const bullets = B.bullets && ammo && Math.round(ammo[0]) > 0 ? ammo : null, rows = bullets ? 2 : 1;
+    const mid = cy;
+    cy -= ((rows - 1) * h) / 2;
     const x0 = cx - w / 2;
     const tex = (/** @type {string} */ n) => texOf(this.P, localUrl(assets, 'ui/battlecommon', n));
     if (this.emblem) {
@@ -498,7 +505,7 @@ export class EnemyBars {
     }
     const r = this.hpRow;
     if (r.frame) r.frame.update(assets, cx, cy, B.w, B.h, /** @type {BarFrame} */ (B.frame).grow, u, sx);
-    r.plate.update(assets, cx, cy, B.w + (B.hard ? B.grow[0] : 0), B.h + (B.hard ? B.grow[1] : 0), B.hard ? [0, 0] : B.grow, u, sx);
+    r.plate.update(assets, cx, mid, B.w + (B.hard ? B.grow[0] : 0), rows * B.h + (B.hard ? B.grow[1] : 0), B.hard ? [0, 0] : B.grow, u, sx);
     /** @type {PIXI.Sprite} */ (r.ghost).position.set(x0, cy); /** @type {PIXI.Sprite} */ (r.ghost).width = w * clamp(ghost, 0, 1); /** @type {PIXI.Sprite} */ (r.ghost).height = h;
     r.fill.position.set(x0, cy); r.fill.width = w * clamp(hp, 0, 1); r.fill.height = h;
     let bottom = cy + h / 2;
@@ -521,10 +528,8 @@ export class EnemyBars {
     } else if (this.spRow) {
       for (const o of [this.spRow.frame?.slice, this.spRow.frame?.rect, this.spRow.plate.slice, this.spRow.plate.rect, this.spRow.fill]) if (o) o.visible = false;
     }
-    // an enemy's bullets (圣堂剑士, `enemy_bullet_bar` 105×7 [추정] right under the HP bar, the allies' blocks)
-    if (ammo && !this.ammoTrack) this.ammoTrack = rect(this.P, this.root, ALLY_BAR.ammoTrack, ALLY_BAR.ammoTrackAlpha);
-    if (this.ammoTrack) drawBullets(this, ammo, x0, bottom + h / 2, w, h, false, ENEMY_BAR.gapFactor);
-    if (ammo) bottom += h;
+    if (B.bullets) drawBullets(this, bullets, x0, cy + h, w, h, B.bullets);
+    if (bullets) bottom += h;
     this.box = { x0, w, top: cy - h / 2 };
     return bottom;
   }

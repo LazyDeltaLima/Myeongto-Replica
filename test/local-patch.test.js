@@ -1180,7 +1180,7 @@ describe('深池暗影术师 / 队长: 不会攻击飞行单位 (server/sim/cont
     const a = h.unit('t_wall'), c = h.unit('t_wall3'), fly = h.unit('t_wall2');
     fly.motion = 'FLY';
     const e = h.spawn('enemy_1219_mtrbty', { pos: [10, 7], routeIndex: 0, mods: { speedMul: 0 } });
-    e.mem.ab.list.find((x) => 'sp' in x).sp = 2;   // two HeadShots
+    e.lpAmmo.left = 2;   // two HeadShots
     h.run(30);
     assert.equal(fly.stats.taken ?? 0, 0, 'the flyer is never hit');
     assert.ok(a.stats.taken > 0 && c.stats.taken > 0, `both ground allies are shot (${a.stats.taken}, ${c.stats.taken})`);

@@ -1007,7 +1007,11 @@ CN 플레이 제보, 관리자 결정 2026-11-14(2026-11-12의 「칸 둘마다 
   `_lockHudPosition`이 켜진 보스만 화면에 고정되는데 이 모드에는 없다. 전에는 HP 바 중심을 발에 두고 타일 단위로 옮겼다. 공식 CN 규정 보스전 화면(1920×1080)의 바는 왼쪽 끝 1585.8·중심 y 522.5 px, 이 규칙(그 화면의
   UI 배율 0.965)으로는 1585.3·524 px. 그 화면의 보스 몸은 이펙트에 가려 못 알아봤고, 위 1.4·폭 0.35가 맞는 보스가 '사미의 의지'뿐이라 그 보스로 봤다 [추정·화면]. 구현 `hud-bars.js uiWorldPx`·`GIANT_BAR`·`GIANT_EP`,
   재발 방지: `test/local-patch-hud.test.js`
-- 圣堂剑士 탄약: HP 바 바로 아래 같은 폭에 아군과 같은 탄환 칸([추정] `enemy_bullet_bar` 105×7).
+- **적의 탄환 칸**(2026-12-27, 공식 클라에서 확인 — 프리팹 `enemy_bullet_bar`·`enemy_slider_background`, `UIHudEnemyBulletBar`; 관리자 결정 2026-12-27 「공식 그림대로」): SP가 탄약인 적(프리팹 `_showSpAsBulletMode` — 성당 검사,
+  규정의 패스파인더 스나이퍼·진지 파괴자·전달자)은 HP 바 바로 아래 105×7에 남은 탄마다 칸 하나. 칸은 머티리얼 `ui_battle_enemy_bullet_bar`의 `_BulletColor` `#ebc9ff`(불투명), `_gapFactor` 0.04(위 「칸 나누기」 식)이고,
+  아군 같은 색 받침은 없이 HP 바와 같이 쓰는 검은 판 위에 바로 놓인다(판은 두 줄을 다 덮음). 탄이 남은 동안(`get_needToShow`: SP > 0) HP 바 51.8 · 탄환 58.8단위, 다 쓰면 줄이 없어지고 HP 바만 55.3(슬라이더 격자가 보이는 줄을 가운데로 모음).
+  탄 수는 시뮬 `content/enemies/helpers.js spAmmo`(`e.lpAmmo`, 키트가 쓰는 바로 그 수)가 스냅숏 SP로 보낸다. 전에는 성당 검사만, 아군 그림(주황 칸과 받침, HP 바 고정)이었다. 구현 `hud-bars.js ENEMY_BAR.bullets`·`EnemyBars.update`.
+  재발 방지: `test/local-patch-hud.test.js`, `test/seasons-act3-enemies.test.js`
 - **보스 SP 바와 관·현의 공식 SP** (관리자 결정 2026-10-07 「공식과 같은 a안」): 공식은 쿨다운이 아니라 SP다(`enemy_database` spData: 管 INCREASE_WITH_TIME
   0/50 +1/s, 裂管之奏 spCost 50·cooldown 50·initCooldown 40; PRTS 「技力 0/50 自动回复 1.0 SP/s」; 阿利斯泰尔 maxSp 25; 胄·萨米的意志·昆图斯·铳·卢西恩은 spData 없음
   → SP 바 없음). 시뮬레이션 `content/bosses.js skillSp`(공식 클라에서 확인 2026-11-20): 스킬은 쿨다운이 끝나고 **SP ≥ 비용**일 때 발동한다(`EnemySkill.CheckAvailable` —

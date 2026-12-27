@@ -3310,7 +3310,7 @@ export class UnitView {
       else this.ghostHp = Math.max(this.hp, this.ghostHp - this.maxHp * dt * 0.9);
       const g = this.maxHp > 0 ? clamp(this.ghostHp / this.maxHp, 0, 1) : 0;
       if (lp && this.isEnemy) {
-        // (an enemy's SP is 圣堂剑士's bullets alone: sim/content/local-patch.js)
+        // (an enemy's SP is its bullets: sim/content/enemies/helpers.js spAmmo)
         lpBottom = /** @type {EnemyBars} */ (this.lpBars).update(hs.x, hs.y, hudU(this.ctx), hudWorld(this.ctx), dt,
           { hp: k, ghost: g, ammo: this.spMax > 0 ? [this.sp, this.spMax] : null, sp: this.bsp ? clamp(this.bsp[0] / this.bsp[1], 0, 1) : null }, this.ctx.assets);
       } else if (lp) {
@@ -3339,7 +3339,7 @@ export class UnitView {
     if (this.hunt && !this.lpHunter) { this.lpHunter = new HunterBar(this.P, this.hud); this.lpHunter.anchor = /** @type {number} */ (this.hudAnchor); }
     if (this.lpHunter) { if (showBars) this.lpHunter.update(hs.x + sx, hs.y, hudU(this.ctx), dt * (this.ctx.animRate?.() || 1), this.hunt, this.ctx.assets); else this.lpHunter.hide(); }
     // SP
-    const showSp = showBars && this.spMax > 0 && !this.noSp; // local patch: an enemy sends SP only for 圣堂剑士's bullets (sim/content/local-patch.js)
+    const showSp = showBars && this.spMax > 0 && !this.noSp; // (an enemy sends SP only for its bullets: sim/content/enemies/helpers.js spAmmo)
     this.spBg.visible = this.spFill.visible = showSp && !lp; // local patch: allies' SP is in their official bars
     const spH = Math.max(2, bh * 0.6);
     let ready = false;

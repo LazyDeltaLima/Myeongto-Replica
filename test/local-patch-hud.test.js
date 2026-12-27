@@ -284,14 +284,34 @@ describe('enemy bars (enemy_hp_slider / enemy_boss_hp_slider / the giant boss pa
     assert.ok(Math.abs(g.lpBars.hp.position.y - (g.screen.y + 85 * u)) < 1e-6, '85 units under the unit point');
   });
 
-  test('a hit flashes a giant boss bar; 圣堂剑士 bullets under its HP bar', () => {
+  test('a hit flashes a giant boss bar', () => {
     const g = enemy({ defId: 'enemy_9021_acduml', boss: true });
     g.sync(sample({ hp: 1000 }), 0); g.sync(sample({ hp: 900 }), 0);
     assert.ok(g.lpBars.flash > 0);
-    const h = enemy({ defId: 'enemy_10087_hlchgr' });
-    h.sync(sample({ hp: 500, sp: 3, spMax: 5 }), 0); h.update(1 / 60, cam(), 0);
-    assert.equal(h.lpBars.blocks.filter((b) => b.visible).length, 3);
-    assert.ok(!h.spFill.visible, 'the drawn SP bar stays hidden');
+  });
+
+  test('an enemy\'s bullets (enemy_bullet_bar): #ebc9ff blocks on the one plate, the two rows at 51.8 / 58.8; none left, the HP bar alone at 55.3', () => {
+    const u = HB.hudUnit(VP), near = (a, b, m) => assert.ok(Math.abs(a - b) < 1e-6, `${m}: ${a} ≠ ${b}`);
+    const shown = (v) => v.lpBars.blocks.filter((b) => b.visible);
+    for (const [defId, max] of [['enemy_10087_hlchgr', 5], ['enemy_1213_mtrsnp', 1], ['enemy_1216_cansld', 2], ['enemy_1219_mtrbty', 1]]) {
+      const v = enemy({ defId });
+      for (let left = max; left >= 0; left--) {
+        v.sync(sample({ hp: 1000, sp: left, spMax: max }), 0); v.update(1 / 60, cam(), 0);
+        const b = v.lpBars, blocks = shown(v), c = HB.bulletCells(max, 0.04);
+        assert.ok(b.root.visible && !v.spFill.visible, `${defId}: at full HP too, the drawn SP bar hidden`);
+        assert.equal(blocks.length, left);
+        assert.ok(!b.ammoTrack, 'no track image');
+        near(b.hp.position.y, v.screen.y + (left ? 51.8 : 55.3) * u, `${defId} ${left}/${max}: HP centre`);
+        near(b.hpRow.plate.rect.position.y, v.screen.y + 55.3 * u, 'the plate stays centred');
+        near(b.hpRow.plate.rect.height, (left ? 14 : 7) * u, 'the plate behind the rows shown');
+        blocks.forEach((o, i) => {
+          assert.equal(o.tint, 0xebc9ff); assert.equal(o.alpha, 1);
+          near(o.position.y, v.screen.y + 58.8 * u, 'the bullet row');
+          near(o.position.x, b.box.x0 + i * c.pitch * 105 * u, `block ${i}`);
+          near(o.width, c.size * 105 * u, 'block width');
+        });
+      }
+    }
   });
 });
 

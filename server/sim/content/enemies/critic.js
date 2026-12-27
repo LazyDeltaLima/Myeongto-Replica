@@ -7,7 +7,7 @@
 
 import { canTargetAlly, areaSelectable } from '../../targeting.js';
 import { ALLY_COLLIDER_RADIUS, TICK } from '../../constants.js';
-import { T, hurt, areaAllies, lineShot, crossTargets, shoot, atCastEvent, atMultiHits, castLength, NO_TARGET, mode, setForm, targetsNear, byPriority, fixedShotFrom } from './helpers.js';
+import { T, hurt, areaAllies, lineShot, crossTargets, shoot, atCastEvent, atMultiHits, castLength, NO_TARGET, mode, setForm, targetsNear, byPriority, fixedShotFrom, spAmmo } from './helpers.js';
 import { unbalancedBleed, skill, talentShotSpot, boomLife } from './archetypes.js';
 import { hypot, sin, cos } from '../../detmath.js';
 import { hitFx } from '../../damage.js';
@@ -296,7 +296,7 @@ function inAttackState(b, e) {
 
 /**
  * The 寻路者 trio (CRITIC, enm_pfb_9 / _10): ammo as SP (enemy_database spData INCREASE_WITH_TIME with no increment: the
- * initial `initSp`, never refilled in this mode — the HUD shows it as bullets, `_showSpAsBulletMode`), two prefab modes,
+ * initial `initSp`, never refilled in this mode — the HUD shows it as bullets, `_showSpAsBulletMode`; `e.lpAmmo`, helpers.js spAmmo), two prefab modes,
  * Default and HeadShot, and the talent ShotBuff's buffs that move between them:
  * - enemy_spmode_check (every one), ON_BEFORE_ATTACK: with SP ≥ 1 in the first mode it switches to HeadShot, with less in
  *   HeadShot back to the first — the attack about to start was the old mode's, detached now: the new mode's starts the
@@ -318,8 +318,6 @@ function inAttackState(b, e) {
  * @returns {AbList}
  */
 function pathfinder(ab, e, { meleeDefault = false, idle = false, hit, pick = null }) {
-  const spd = (e.def.raw && e.def.raw.sp) || {};
-  const init = Math.max(0, Number.isFinite(spd.initSp) ? spd.initSp : 1);
   const cost = -(T(ab, 'shotbuff.attack@headshot_sp') ?? -1);
   const shot = (e.def.projModes && e.def.projModes[HEAD]) || null;
   const set = (/** @type {Battle} */ b, /** @type {Unit} */ e2, /** @type {boolean} */ on) => {
@@ -329,35 +327,35 @@ function pathfinder(ab, e, { meleeDefault = false, idle = false, hit, pick = nul
     /** @type {AttackProfile} */ (e2.profile).deferHit = on;
     if (meleeDefault) /** @type {AttackProfile} */ (e2.profile).melee = !on;
   };
+  let ammo = { left: 0, max: 0 };
   return [{
     iv: idle ? 0.1 : undefined,
-    spawn(b, e2, a) {
-      a.sp = init;
+    spawn(b, e2) {
+      ammo = spAmmo(e2);
       if (meleeDefault) /** @type {AttackProfile} */ (e2.profile).melee = true;
       /** @type {AttackProfile} */ (e2.profile).shot = 'none';
     },
-    tick(b, e2, /** @type {EnemyAbility & { sp: number }} */ a) {
+    tick(b, e2) {
       if (!idle || e2.blockedBy || inAttackState(b, e2)) return;
-      if (a.sp >= 1 && e2.mode !== HEAD) set(b, e2, true);
-      else if (a.sp < 1 && e2.mode === HEAD) set(b, e2, false);
+      if (ammo.left >= 1 && e2.mode !== HEAD) set(b, e2, true);
+      else if (ammo.left < 1 && e2.mode === HEAD) set(b, e2, false);
     },
     // enemy_spmode_check, ON_BEFORE_ATTACK: the mode the SP calls for, whose attack swings in place of the one about to start
-    castStart(c, b, e2, a) { set(b, e2, /** @type {EnemyAbility & { sp: number }} */ (a).sp >= 1); },
+    castStart(c, b, e2) { set(b, e2, ammo.left >= 1); },
     before(c, b, e2) {
       if (e2.mode === HEAD && pick && c.targets.length) {
         const t = pick(b, e2, c.targets);
         if (t) c.targets = [t];
       }
     },
-    attack(c, b, e2, a0) {
-      const a = /** @type {EnemyAbility & { sp: number }} */ (a0);
+    attack(c, b, e2) {
       if (e2.mode !== HEAD) return;
       const t = c.targets[0];
       if (t) {
         const x = t.x, y = t.y;
         shoot(b, e2, t, shot, (u) => hit(b, e2, u, x, y), { hitDead: true, from: enemyAttackFrom(e2) });   // (from HeadShot's muzzle)
       }
-      a.sp = Math.max(0, a.sp - cost);
+      ammo.left = Math.max(0, ammo.left - cost);
     },
   }];
 }

@@ -1879,6 +1879,24 @@ test('无畏掷弹兵: its first damage unblocked throws 4 bombs (ATK × 2 withi
 const MTRSNP = 'enemy_1213_mtrsnp', CANSLD = 'enemy_1216_cansld', MTRBTY = 'enemy_1219_mtrbty';
 const walls = (cells) => cells.map(([row, col], i) => ({ chessId: 't_wall', row, col, uid: i + 1 }));
 
+test('an enemy whose SP is its ammo sends its bullets in the snapshot, one less at each HeadShot (render/hud-bars.js EnemyBars draws them)', () => {
+  // the prefabs with `_showSpAsBulletMode` are the ones with `_alwaysShowHp` (data `showHp`)
+  const keys = Object.keys(E3).filter((k) => E3[k].showHp);
+  assert.ok(keys.includes(MTRSNP) && keys.includes(CANSLD) && keys.includes(MTRBTY));
+  for (const key of keys) {
+    const { h } = waveField([key], walls([[10, 4]]));
+    const e = put(h, key, [10, 6], { tag: null });
+    h.step();
+    const bullets = () => h.b.snapshot().units.find((u) => u[0] === e.id).slice(5, 7);
+    const { initSp, maxSp } = E3[key].sp;
+    assert.deepEqual(bullets(), [initSp, maxSp], `${key}: b.snap sp / spMax — docs/rules/ui.md 「전투 화면 UI」 ② 적 HP (enemies/helpers.js spAmmo)`);
+    for (let left = initSp - 1; left >= 0; left--) {
+      h.runUntil(() => bullets()[0] <= left, 30);
+      assert.deepEqual(bullets(), [left, maxSp], key);
+    }
+  }
+});
+
 test('寻路者狙击手: ammo 1 — its first attack is the HeadShot (ATK × 2: ON_BEFORE_ATTACK switches the mode, whose attack takes its place), then plain', () => {
   assert.deepEqual([E3[MTRSNP].sp.initSp, E3[MTRSNP].talents.bb['shotbuff.attack@headshot_atk_scale'], E3[MTRSNP].talents.bb['shotbuff.attack@headshot_sp']], [1, 2, -1]);
   const { h, hits } = waveField([MTRSNP], walls([[10, 4]]));
@@ -1887,7 +1905,7 @@ test('寻路者狙击手: ammo 1 — its first attack is the HeadShot (ATK × 2:
   h.runUntil(() => hits.length >= 3, 30);
   assert.deepEqual(hits.slice(0, 3).map((x) => x.n / atk), [2, 1, 1], 'one HeadShot for the one bullet, then plain');
   assert.ok(Math.abs(hits[2].at - hits[1].at - E3[MTRSNP].stats.bat) < 0.1, 'on its cooldown');
-  assert.ok(e.mode !== 'HeadShot' && e.mem.ab.list[0].sp === 0, 'out of ammo, its first mode');
+  assert.ok(e.mode !== 'HeadShot' && e.lpAmmo.left === 0, 'out of ammo, its first mode');
 });
 
 test('寻路者破阵者: ammo 2 — unblocked it switches to HeadShot at once and lobs 2 shells (3 × 3 box, ATK × 1), then fights only its blocker', () => {
