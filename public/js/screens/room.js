@@ -76,7 +76,7 @@ import { LoadoutButton } from './loadout.js';
 import { ConsoleToggle } from '../ui/consoleToggle.js'; // local patch: 콘솔 모드
 import { net } from '../net.js';
 import { useDocClass, useMediaQuery, SHORT_SCREEN_QUERY, FullscreenButton } from '../ui/device.js';
-import { store, useStore, shallowEqual, emptyMatch, isSpectating, reservedRank, savePref, serverNow } from '../store.js';
+import { store, useStore, shallowEqual, leaveRoom, isSpectating, reservedRank, savePref, serverNow } from '../store.js';
 import { difficultyInfo, gradeInfo, gradeName, ProtocolSelect, ProtoRules, CustomBrief, PublicSwitch, ascensionOf } from './lobby.js';
 import { ascensionName } from './stats.js';
 import { RoomChat } from '../ui/chat.js';
@@ -979,7 +979,7 @@ export function RoomScreen() {
       if (/** @type {{ code?: unknown } | null} */ (err)?.code !== 'NOT_IN_ROOM') toastError(err);
     } finally {
       // Leaving locally is always safe: the server either confirmed or no longer has us in the room.
-      store.set({ room: null, match: emptyMatch() });
+      leaveRoom();
       inFlight.current = false;
       if (alive.current) setBusy(null);
     }

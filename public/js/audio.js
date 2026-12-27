@@ -1976,6 +1976,13 @@ export class AudioManager {
     (this._openingTimers ||= new Set()).add(timer);
   }
 
+  /** The battle is over or left: the battle start's line still waiting for the opening's end (_armBattleStartLine) is dropped. */
+  stopOpeningLine() {
+    for (const timer of this._openingTimers || []) clearTimeout(timer);
+    this._openingTimers?.clear();
+    if (this._opening) { this._opening.pending = null; this._opening.over = true; }
+  }
+
   /** Reset the unit map for a new field (m.field.units = UnitInfo[]). @param {unknown} units */
   setFieldUnits(units) {
     this.stopBondCue(); // upstream #482: no layer-up cue carries into a new field
@@ -1988,10 +1995,9 @@ export class AudioManager {
     this.consumed.clear();
     // a new field is a new battle: the first operator deployed says 行动出发 again and no cooldown carries over
     this.startVoiceDone = false;
+    this.stopOpeningLine();
     /** @type {{ at: number, n?: number, ids?: unknown[], over: boolean, pending?: ReturnType<typeof setTimeout> | null } | null} */
     this._opening = null; // a new field's opening deployment (OPENING_SLACK_MS); none of the last one's pending line
-    for (const timer of this._openingTimers || []) clearTimeout(timer);
-    this._openingTimers?.clear();
     try { this.voiceGate.reset(); this._stopVoice(); this.voicePolicy?.reset(); } catch { /* ignore */ } // local patch: voicePolicy
     stopSkillLoops(this); // local patch: no skill loop carries into a new field
     /** @type {Map<unknown, unknown[][]> | null} */
@@ -2840,7 +2846,8 @@ export function installAudio(deps) {
           audio.playBgm(bgmKeyFor(/** @type {(s: any) => string} */ (deps.selectRoute)(s), pub, combatTrackFor(pub?.round)), seasonOf(s)); // any: a store state, read field by field
           // a skill's held sounds never outlive its battle: a battle that ends sends no skill off / 'die' for the units
           // still on the field, so 薄绿's field loop played on through the 休整期 (maintainer report 2026-10-10)
-          if (!pub?.phase || !BATTLE_PHASES.has(pub.phase)) stopSkillLoops(audio);
+          // Nor does the battle start's line still waiting for its opening deployment to end.
+          if (!pub?.phase || !BATTLE_PHASES.has(pub.phase)) { stopSkillLoops(audio); audio.stopOpeningLine(); }
           // upstream #482: the layer-up cue stays in the game screen; a battle's cue ends with its battle (a prep gain's
           // m.layer can come before the m.public of the phase it belongs to — only the battle's cue is cut)
           if (/** @type {(s: any) => string} */ (deps.selectRoute)(s) !== 'game') audio.stopBondCue(); // any: a store state, read field by field

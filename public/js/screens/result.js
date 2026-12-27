@@ -32,7 +32,7 @@ import { PicksTab, hasPicks } from './resultPicks.js';
 import { useDocClass } from '../ui/device.js';
 import { data } from '../data.js';
 import { enemyIconUrl, titleIconUrl, uiUrl } from '../ui/assetUrls.js';
-import { store, useStore, emptyMatch } from '../store.js';
+import { store, useStore, leaveMatch } from '../store.js';
 import { audio } from '../audio.js';
 import { playMatchEndVoice } from '../voice.js'; // local patch: the 结算 line on a won settlement
 import { sentText } from '../ui/lang.js';
@@ -179,8 +179,7 @@ export function ResultScreen({ chat = null }) {
   const pub = useStore((s) => s.match.public);
   const myId = useStore((s) => s.me.playerId);
   const hasRoom = useStore((s) => !!s.room);
-  const back = () => store.set({ match: emptyMatch() });
-  return html`<${ResultView} res=${res} pub=${pub} myId=${myId} backLabel=${hasRoom ? t('返回同盟') : t('返回大厅')} onBack=${back}
+  return html`<${ResultView} res=${res} pub=${pub} myId=${myId} backLabel=${hasRoom ? t('返回同盟') : t('返回大厅')} onBack=${leaveMatch}
     chat=${chat} extra=${html`<${FeedbackButton} />`} top=${html`<${AscensionResult} res=${res} myId=${myId} />`} />`;
 }
 

@@ -18,7 +18,7 @@ import { actions } from './gameActions.js';
 import { toastError } from './toasts.js';
 import { askNotifyOnReserve } from './notifyPermission.js';
 import { net } from '../net.js';
-import { store, useStore, shallowEqual, emptyMatch, createStore, isSpectating, reservedRank } from '../store.js';
+import { store, useStore, shallowEqual, leaveRoom, createStore, isSpectating, reservedRank } from '../store.js';
 import { GIcon } from './gameComponents.js';
 import { GuideButton } from './guide.js';
 import { countdownWarnAt } from './gameLogic.js';
@@ -93,7 +93,7 @@ export async function quitMatch() {
     }
     // a failed request (OFFLINE, TIMEOUT, …) does not show the server released the seat: keep the latest view for a
     // retry or a reconnect, including a waiting-room update that arrived after the match ended
-    if (left) store.set({ room: null, match: emptyMatch() });
+    if (left) leaveRoom();
   }
 }
 

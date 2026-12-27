@@ -39,7 +39,7 @@ import { ConnectionBanner } from './ui/connBanner.js';
 import { ToastHost, toast, toastError, describeError } from './ui/toasts.js';
 import { InviteSpectateHost, offerSpectate } from './ui/inviteSpectate.js';
 import { net, identity, NetError, defaultWsUrl } from './net.js';
-import { store, useStore, emptyMatch, savePref, selectRoute, sessionResetNotice, isSpectating, reservedRank } from './store.js';
+import { store, useStore, leaveMatch, leaveRoom, savePref, selectRoute, sessionResetNotice, isSpectating, reservedRank } from './store.js';
 /** @import { AppState, Bag } from './store.js' */
 import { data } from './data.js';
 import { resolveRuleset } from '../../shared/ruleset.js';
@@ -168,16 +168,15 @@ function maybeFinishRestore() {
 }
 
 /**
- * Leave whatever room / match was on screen for the lobby with nothing stale left behind: open imperative dialogs,
- * the post-resume restore timer, ticker lines and emote bubbles of the old match (the battle runner and the 暂离 flag
- * follow the store themselves).
+ * The server took the room / match on screen away: to the lobby (store.js leaveRoom), without the open imperative
+ * dialogs, the post-resume restore timer and the server-lost dialog that were about it.
  */
 function backToLobby() {
   identity.rememberMatch(null);
   clearTimeout(/** @type {ReturnType<typeof setTimeout>} */ (restoreTimer));
   const s = store.get();
   if (s.room || s.match.public) closeAllDialogs();
-  store.set({ room: null, match: emptyMatch(), ticker: [], emotes: [] });
+  leaveRoom();
   store.patch('ui', { restoring: false, serverLost: null });
 }
 
@@ -208,11 +207,11 @@ function onWelcome(msg) {
     clearTimeout(/** @type {ReturnType<typeof setTimeout>} */ (restoreTimer));
     restoreTimer = setTimeout(() => {
       const s = store.get();
-      /** @type {Partial<AppState>} */
-      const patch = {};
-      if (s.room && roomStateAt < welcomeAt) patch.room = null;
-      if (s.match.public && matchAt < welcomeAt) patch.match = emptyMatch();
-      store.set(patch);
+      const roomLost = !!s.room && roomStateAt < welcomeAt;
+      const matchLost = !!s.match.public && matchAt < welcomeAt;
+      if (roomLost && (matchLost || !s.match.public)) backToLobby();
+      else if (matchLost) leaveMatch();
+      else if (roomLost) store.set({ room: null });
       store.patch('ui', { restoring: false });
     }, RESTORE_GRACE_MS);
   }
@@ -229,7 +228,7 @@ function onRoomState(msg) {
   if (myId != null && seats.length && !seats.some((s) => s && s.playerId === myId) && !isSpectating(room, myId)) {
     // We are no longer seated (kicked / left elsewhere) — neither in a player seat nor a spectator seat.
     if (store.get().room) toast(t('你已不在该同盟中'), 'warn');
-    store.set({ room: null, match: emptyMatch() });
+    backToLobby();
     return;
   }
   const prevRoom = store.get().room;
@@ -244,13 +243,13 @@ function onRoomState(msg) {
   // A (new) match starts: forget the previous match's state so stale results never show — also when a briefing reroll
   // replaced the match while inMatch stayed true (a new matchNo).
   if (room.inMatch && !(sameRoom && prevRoom.inMatch && prevRoom.matchNo === room.matchNo)) {
-    store.set({ match: emptyMatch() });
+    leaveMatch();
     if (outcome === 'reroll' && room.mode === 'coop') toast(t('已重新抽取本局信息'), 'info');
     if (outcome === 'restart' && room.mode === 'coop') toast(t('全员同意，从头开始'), 'success');
   } else if (!room.inMatch && outcome) {
     // a reroll the server could not start (the deploy's restart countdown, or an 8-seat room left with fewer than five
     // Doctors — server/lobby.js Room.seatsOpen): straight back to the room (there is no result to show)
-    store.set({ match: emptyMatch() });
+    leaveMatch();
     if (lastPub?.restartTarget === 'room') toast(t('已返回等待室'), 'success');
     else toast(roomFacts(room, myId).seatsOpen ? t('八人同盟需至少 5 名博士才能开始，已返回等待室') : t('无法开始新的模拟，已返回等待室'), 'warn', { ttl: 6000 });
   }
@@ -363,7 +362,7 @@ function wireNet() {
   net.on('m.result', (msg) => {
     const res = payload(msg);
     // 콘솔 모드 (server/local-console.js): 「로비로」 goes straight back to the room; a console match keeps no record
-    if (res?.reason === 'consoleLobby') { store.set({ match: emptyMatch() }); return; }
+    if (res?.reason === 'consoleLobby') { leaveMatch(); return; }
     store.patch('match', { result: res });
     if (res?.reason === 'console' || store.get().match.public?.console) return;
     // 本机统计 (PR #323): every arrival, including the lobby's result replay after a reconnect / reload —

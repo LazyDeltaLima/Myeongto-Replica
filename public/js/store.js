@@ -117,6 +117,19 @@ export const initialState = Object.freeze({
 /** The app-wide store singleton. */
 export const store = createStore(/** @type {AppState} */ (initialState));
 
+/** What goes with a match: its state, and the broadcast lines and emotes said in it. */
+const noMatch = () => ({ match: emptyMatch(), ticker: [], emotes: [] });
+
+/**
+ * Drop the match on screen and stay in the room (its result closed, the match ended or replaced). This and leaveRoom
+ * are the only ways a match is emptied; whatever else ends with a match follows the store (the battle runner, the 暂离
+ * flag, the battle's sounds — audio.js installAudio).
+ */
+export function leaveMatch() { store.set(noMatch()); }
+
+/** Drop the room and its match: the page is back in the lobby. */
+export function leaveRoom() { store.set({ room: null, ...noMatch() }); }
+
 /**
  * Which screen the router shows for a given app state:
  * not entered → title; m.public.phase ≠ LOBBY or room.inMatch → game; in a room → room; else lobby.

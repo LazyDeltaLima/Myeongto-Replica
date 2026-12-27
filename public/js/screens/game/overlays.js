@@ -1,7 +1,7 @@
 // public/js/screens/game/overlays.js — the match-ended plate and the solo pause plate.
 
 import { Button, MicroLabel, html } from '../../ui/components.js';
-import { emptyMatch, store } from '../../store.js';
+import { leaveMatch } from '../../store.js';
 import { localAsset } from '../../data.js';
 import { t } from '../../../../shared/i18n.js';
 
@@ -12,7 +12,7 @@ export function MatchEnded() {
       <${MicroLabel} tone="mint">SIMULATION CLOSED</${MicroLabel}>
       <h2>${t('本局模拟已结束')}</h2>
       <p class="t-lo">${t('同盟已返回等待室')}</p>
-      <${Button} variant="primary" size="lg" icon="chevronLeft" onClick=${() => store.set({ match: emptyMatch() })}>${t('返回同盟')}<//>
+      <${Button} variant="primary" size="lg" icon="chevronLeft" onClick=${leaveMatch}>${t('返回同盟')}<//>
     </div>
   </div>`;
 }
