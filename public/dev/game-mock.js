@@ -266,7 +266,7 @@ const MOCK_TAKEN = [
   [['asc1_2_upgrade_half', 'asc2_1_sentinel_add', 'asc3_2_delay'], ['rogue_1_relic_q27', 'rogue_1_relic_a20', 'rogue_3_relic_fight_29']],
   [['asc1_3_count', 'asc2_3_upgrade', 'asc3_1_sentinel_add'], ['rogue_5_relic_legacy_162', 'rogue_1_relic_a08', 'rogue_1_relic_a23']],
   [['asc1_1_herald_add', 'asc2_3_delay', 'asc3_3_count'], ['rogue_1_relic_r30', 'rogue_2_relic_fight_158', 'rogue_6_relic_fight_12']],
-  [['asc1_1_stealth', 'asc2_2_sentinel_swap'], ['rogue_1_relic_a26', 'rogue_1_relic_q16']],
+  [['asc1_1_stealth', 'asc2_3_sentinel_swap'], ['rogue_1_relic_a26', 'rogue_1_relic_q16']],
 ];
 const mockTaken = (i) => {
   const [cards, relics] = MOCK_TAKEN[i % MOCK_TAKEN.length];

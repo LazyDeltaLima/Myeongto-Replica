@@ -610,7 +610,8 @@ const inShare = (i, share) => Math.floor((i + 1) * share) > Math.floor(i * share
  *          one, the later of two; maintainer decision 2026-12-28), spawn it; in a wave without one — every
  *          enemy of a round flies when its 特训敌人 does — a walker takes the place of flying ones, at their time, on the
  *          ground route an added walker takes (addedRoute; maintainer decision 2026-12-26);
- *          `add`: `raiders`, inserted by bountyPlan like a bounty's units
+ *          `add`: `raiders`, inserted by bountyPlan like a bounty's units; `middle`: among the units of the action one
+ *          swapped card would take instead of a bounty's (a round without one: a bounty's)
  * [ASSUMED·자료 없음: the cards are not the official game's — what was measured is what plays]
  * @template {ReturnType<typeof buildNormalWave>} W
  * @param {GameData} gd @param {W} wave @param {EnemyCard['rule'] | null | undefined} cardRule
@@ -622,7 +623,7 @@ export function cardWave(gd, wave, cardRule, onRoute = () => true) {
   const rule = cardRule && ruleInType(cardRule, pick?.type);
   if (!rule || rule.kind === 'grant') return wave;
   if (rule.kind === 'raid' && !gd.enemy(rule.enemy)) return wave;
-  if (rule.kind === 'raid' && rule.mode === 'add') return { ...wave, raiders: [{ enemyKey: rule.enemy, count: rule.count }] };
+  if (rule.kind === 'raid' && rule.mode === 'add' && !rule.middle) return { ...wave, raiders: [{ enemyKey: rule.enemy, count: rule.count }] };
   const ph = placeholderMap(gd);
   const acts = new Map(wave.actions.map((a) => [a.index, a]));
   const slots = wave.spawns.flatMap((spec, at) => {
@@ -651,10 +652,16 @@ export function cardWave(gd, wave, cardRule, onRoute = () => true) {
     const normals = slots.filter((s) => s.cls === 'normal'), same = normals.filter((s) => isFlyKey(gd, s.spec.enemyKey) === fly);
     // a template lists its actions in no order of time: by the list, the middle one is the first to come in rounds 4–7
     const own = (same.length ? same : normals).sort((a, b) => a.spec.time - b.spec.time);
+    /** The `i`-th of `n` actions spread evenly in time. @param {number} i @param {number} n */
+    const nth = (i, n) => own[Math.floor(((i + 0.5) * own.length) / n)];
+    if (rule.mode === 'add') {
+      const index = same.length ? nth(0, 1).act.index : -1, s = gd.wave(wave.templateId)?.spawns?.[index];
+      return { ...wave, raiders: [{ enemyKey: rule.enemy, count: rule.count, ...(s ? { host: { index, s } } : {}) }] };
+    }
     const other = same.length ? undefined : addedRoute(wave.routes, hostAction(gd, wave, { fly })?.s, fly);
     const n = Math.min(rule.count, own.length);
     for (let i = 0; i < n; i++) {
-      const s = own[Math.floor(((i + 0.5) * own.length) / n)];
+      const s = nth(i, n);
       const count = replacedCount(gd, s.act.tplKey, s.act.tplCount, rule.enemy);
       if (count > 0) put(s, rule.enemy, count, other);
     }

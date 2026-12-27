@@ -30,11 +30,11 @@ test('the table: ids, names and cells of the three picks', () => {
   assert.deepEqual(ASCENSION_PICKS.map((p) => [p.round, p.to]), [[4, 6], [7, 9], [10, 13]]);
   assert.deepEqual([3, 4, 7, 10, 13].map(ascensionPickOf), [0, 1, 2, 3, 0]);
   assert.equal(new Set(ENEMY_CARDS.map((c) => c.id)).size, ENEMY_CARDS.length, 'every id once');
-  // cards per cell, pick × grade (weakest first) × axis (formation, raid, grant): the maintainer's table of 2026-12-26
+  // cards per cell, pick × grade (weakest first) × axis (formation, raid, grant): the maintainer's table of 2026-12-28
   const cells = ASCENSION_PICKS.map((_, i) => ASCENSION_GRADES.map((g) => ENEMY_CARD_AXES.map((a) => ENEMY_CARDS.filter((c) => c.pick === i + 1 && c.grade === g && c.axis === a).length)));
   assert.deepEqual(cells, [
-    [[1, 2, 8], [3, 1, 1], [1, 3, 2]],
-    [[1, 3, 8], [1, 2, 2], [1, 1, 1]],
+    [[1, 2, 8], [3, 2, 1], [1, 2, 2]],
+    [[1, 3, 8], [1, 1, 2], [1, 2, 1]],
     [[2, 2, 7], [1, 1, 3], [1, 1, 1]],
   ]);
   const ko = JSON.parse(readFileSync(new URL('../../public/i18n/ko.json', import.meta.url), 'utf8'));

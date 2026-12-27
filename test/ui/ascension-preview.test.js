@@ -59,9 +59,9 @@ test('the preview list of the real match marks what the card did; no card, no ma
   assert.ok(raiders.every((e) => e.added === e.count), 'a 来袭 card\'s own units are all added');
   assert.ok(raid.every((e) => raiders.includes(e) || !e.added));
 
-  const swap = previewWith('asc1_3_breadwinner_swap').list;
+  const swap = previewWith('asc1_2_breadwinner_swap').list;
   const put = swap.filter((e) => e.swapped);
-  assert.ok(put.length > 0 && put.every((e) => e.enemyKey === enemyCard('asc1_3_breadwinner_swap').rule.enemy), 'the swapped group is the card\'s enemy');
+  assert.ok(put.length > 0 && put.every((e) => e.enemyKey === enemyCard('asc1_2_breadwinner_swap').rule.enemy), 'the swapped group is the card\'s enemy');
 
   const half = previewWith('asc1_2_elite_half');
   assert.ok(half.list.some((e) => e.swapped) && half.list.filter((e) => e.swapped).every((e) => e.enemyKey === half.h.m.wave.pick.elite),

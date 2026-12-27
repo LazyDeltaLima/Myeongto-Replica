@@ -197,6 +197,29 @@ test('来袭, added: the units stand among their host action\'s like a bounty\'s
   }
 });
 
+test('来袭, added to the middle action: the units join the action a swapped card takes, on its route; without a walker, a bounty\'s', () => {
+  const rules = ENEMY_CARDS.flatMap((c) => (c.rule.kind === 'raid' && c.rule.middle ? [c.rule] : []));
+  assert.ok(rules.length > 0, 'a card joins the middle action');
+  let ground = 0, flyers = 0;
+  for (const rule of rules) for (const { r, wave, at } of waves(60)) {
+    const before = structuredClone(wave);
+    const list = withBounties(gd, r, cardWave(gd, wave, rule), [], 'p_0'), mine = list.filter((s) => s.enemyKey === rule.enemy);
+    assert.deepEqual(wave, before, `${at}: the shared wave is not edited`);
+    assert.ok(total(mine) === rule.count && total(list) === total(wave.spawns) + rule.count, at);
+    const swapped = cardWave(gd, wave, { ...rule, mode: 'swap', count: 1 }), i = swapped.spawns.findIndex((s, k) => s !== wave.spawns[k]), slot = wave.spawns[i];
+    if (isFlyKey(gd, slot.enemyKey)) {
+      flyers++;
+      const plain = withBounties(gd, r, cardWave(gd, wave, { ...rule, middle: false }), [], 'p_0');
+      assert.deepEqual(list, plain, `${at}: no walking action to join`);
+      continue;
+    }
+    ground++;
+    const { window } = act(wave, slot);
+    for (const s of mine) assert.ok(s.actionIndex === slot.actionIndex && s.routeIndex === slot.routeIndex && s.time >= slot.time && s.time <= slot.time + window, `${at}: with the middle normal action in time (server/match/waves.js cardWave; docs/rules/sim.md 「임계 세 회차의 카드」)`);
+  }
+  assert.ok(ground > 50 && flyers > 20, `rounds of walkers ${ground}, of flyers ${flyers}`);
+});
+
 test('来袭: the season\'s data has every card\'s enemy as an enemy a wave spawns, on the ground', () => {
   assert.deepEqual([...RAIDERS].sort(), [UBBA, SENTINEL, HERALD].sort());
   for (const k of RAIDERS) {
@@ -239,7 +262,7 @@ test('来袭：搏命养家者: the enemies around one take ×0.75 physical and 
 test('来袭：萨卡兹哨兵: a first hit it always outlives, then one alarm: ATK and DEF +30 % for every enemy there, for good, a later one without', () => {
   let hurtAt = 0, rung = 0, later = 0, e0 = null;
   const rang = [];
-  cardBattle('asc1_3_sentinel_swap', 4, (b) => {
+  cardBattle('asc1_3_sentinel_add', 4, (b) => {
     const [u] = alive(b, SENTINEL);
     if (!hurtAt) {
       if (!u || alive(b).length < 2) return false;
