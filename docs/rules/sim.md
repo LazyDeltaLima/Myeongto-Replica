@@ -6570,7 +6570,7 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
 - `AdvancedApplyDamage`의 `_emitSourceOnCalculateDamage`는 `_noSource`가 켜졌을 때만 읽는다: 꺼져 있어도 출처가 있으면 계산 사건이 돈다(스톰아이 S3의 추가 타격에 재능 1이 굴려짐).
 - 수르트 S2의 ×1.4는 `FilterAbilityValidCastTargetCnt`가 그 피해의 능력을 물으므로 공격만이다. 비그나 CHG-Y의 HP 조건은 이하(LE)다.
 - 비나 빅토리아 두 번째 모듈의 ×1.15(`siege2_e_003_t`)는 출처의 ON_BEFORE_TARGET_APPLY_MODIFIER라 대상의 보호막이 깎고 남은 값에 곱한다(훅 `hpDamage`의 `mul`).
-- **쏠 때의 공격력으로 맞는 투사체** (2026-12-27, 공식 클라에서 확인): 공격 능력(`RangedAttack`·`ProjectileToTileAbility`)의 `_useCachedAtkOnly`가 켜져 있으면 피해 노드가 `ApplyCacheAtkDamageFromProjectile`이 되어, 맞을 때가 아니라 쏠 때의 공격력으로 셈한다. 프리팹에서 뽑아 투사체 기록의 `cached`로 싣고(`op_projectiles.py cached_flags`·`enemy_projectiles.py shot` → `chess.json`·`backups.json`·`enemies.json`), `ai.js`가 그 표시로 쏠 때의 공격력을 넘긴다: 블레이즈 디 이그나이팅 스파크 S3, 위셔델 S3, 엑시아 더 뉴 커버넌트 S2, 패신저 S3, W S3, 마코토 S1, 비이와 토가와 사키코의 공격 전부, 적 `enemy_1112_emppnt`. 전에는 토가와 사키코·비이·W만 키트가 손으로 했다. 한 투사체를 두 방식으로 쏘는 능력이 있으면 추출이 멈춘다.
+- **쏠 때의 공격력으로 맞는 투사체** (2026-12-27, 공식 클라에서 확인): 공격 능력(`RangedAttack`·`ProjectileToTileAbility`)의 `_useCachedAtkOnly`가 켜져 있으면 피해 노드가 `ApplyCacheAtkDamageFromProjectile`이 되어, 맞을 때가 아니라 쏠 때의 공격력으로 셈한다. 프리팹에서 뽑아 투사체 기록의 `cached`로 싣고(`op_projectiles.py cached_flags`·`enemy_projectiles.py shot` → `chess.json`·`backups.json`·`enemies.json`), `ai.js`가 그 표시로 쏠 때의 공격력을 넘긴다: 블레이즈 디 이그나이팅 스파크 S3, 위셔델 S3, 엑시아 더 뉴 커버넌트 S2, 패신저 S3, W S3, 유키 마코토 S1, 비이와 토가와 사키코의 공격 전부, 적 제국 아틸러리 타게티어(`enemy_1112_emppnt`). 전에는 토가와 사키코·비이·W만 키트가 손으로 했다. 한 투사체를 두 방식으로 쏘는 능력이 있으면 추출이 멈춘다.
 - 재발 방지: `test/content/attack_multiplier.test.js`, `test/content/calc_multiplier_sweep.test.js`(모든 오퍼레이터: 공격과 공격 아닌 피해의 공격 배율이 같음)
 
 ## 임계의 유물 (2026-12-23, 관리자 결정 2026-12-13 ~ 2026-12-23, 공개 전)
