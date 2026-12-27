@@ -142,11 +142,11 @@ test('BondTip: the bond, its counts, the note of a bond in D, the effect and its
   assert.match(textOf(part(grey, 'bdt__note')), new RegExp(`^所含干员阵容不完整（${m.perBond.get('steadShip')} 名干员无法出现）$`), TIP_RULE);
   assert.equal(part(lit, 'bdt__note'), undefined, 'a lit bond has no note');
   assert.equal(part(lit, 'bdt__desc').props.text, DATA_BOND('preciShip').descRaw);
-  // every visible member, the two banned ones marked and last, the higher tier first in each part
+  // every visible member, the two banned ones marked and last, each part in the bond popup's order (the lower tier first)
   const rows = ops(lit);
   assert.deepEqual(rows.map((o) => o.id).sort(), [...DATA_BOND('preciShip').visibleMembers].sort());
   assert.deepEqual(rows.map((o) => o.banned), rows.map((_, i) => i >= rows.length - 2), TIP_RULE);
-  for (const on of [false, true]) { const t = rows.filter((o) => o.banned === on).map((o) => o.tier); assert.deepEqual(t, [...t].sort((a, b) => b - a)); }
+  for (const on of [false, true]) { const t = rows.filter((o) => o.banned === on).map((o) => o.tier); assert.deepEqual(t, [...t].sort((a, b) => a - b), TIP_RULE); }
   const names = [...walk(lit)].filter((x) => hasClass(x, 'bdt__opn')).map(textOf);
   assert.deepEqual(names, rows.map((o) => o.name), 'each operator is named: the tooltip takes no pointer');
 });

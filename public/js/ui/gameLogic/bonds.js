@@ -309,8 +309,8 @@ export function memberLit(bond, row) {
 
 /**
  * A bond's operators outside a board (the match info's bond tooltip, the S.W.E.E.P. report): its visible members plus the
- * player's 自选 picks that carry the bond (bondMembers), the banned ones kept and marked `off`; those who can appear
- * first, then the higher tier, then the shop's order.
+ * player's 自选 picks that carry the bond, the banned ones kept and marked `off`; those who can appear first, each part in
+ * bondMembers' own order (the lower tier first), so the list reads as the in-game bond popup's.
  * @param {Bag} bond bonds.json record
  * @param {(id: string) => Bag | null | undefined} getChess the chess lookup (with picks: gameLogic/diy.js diyGetter)
  * @param {{ picks?: Bag | null, banned?: Iterable<string> }} [opts] `picks`: m.private, read for its 自选 picks only (no hand, no
@@ -318,10 +318,9 @@ export function memberLit(bond, row) {
  */
 export function bondRoster(bond, getChess, { picks = null, banned = [] } = {}) {
   const off = new Set(banned);
-  const order = (/** @type {string} */ id) => getChess(id)?.shopSortId ?? 0;
   return bondMembers(bond, picks ? { diy: picks.diy, diyBanned: picks.diyBanned } : null, [], getChess)
     .filter((r) => !!getChess(r.id)).map((r) => ({ ...r, off: off.has(r.id) }))
-    .sort((a, b) => Number(a.off) - Number(b.off) || b.tier - a.tier || order(a.id) - order(b.id));
+    .sort((a, b) => Number(a.off) - Number(b.off));
 }
 
 /**
