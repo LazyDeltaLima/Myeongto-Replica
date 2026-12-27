@@ -634,6 +634,9 @@ test('rehearsal capabilities: official-registry start effects cannot write any p
     const handler = { onBattleStart(ctx, ev) {
       calls++;
       draws.push([ctx.rng(), ctx.rollChess({ maxTier: 2 }), ctx.rollItem({ maxTier: 2 })]);
+      // every read answers, every write is a no-op (makeCtx's two groups): the shop's own item draw moves its RNG
+      assert.deepEqual([ctx.sellPrice(piece.uid), ctx.lpShared(), ctx.shopKinds()], [ps.sellPriceOf(piece), false, ps._shopKinds()]);
+      assert.equal(ctx.rollShopItem(), undefined);
       for (const c of [ctx, ...ctx.teammates(), ctx.player(ctx.playerId)]) {
         c.addFunds(100);
         c.addPendingFunds(50);

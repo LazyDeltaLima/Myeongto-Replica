@@ -716,9 +716,7 @@ export class Matchmaker {
     // who moves where is read before any room changes; the entries go first, so the moves below cancel nothing
     const movers = group.members.map((e) => e.playerId);
     for (const e of group.members) this.unlist(e);
-    const room = new this.Room(code, 'coop', group.difficulty, lobby.now(), group.cap);
-    room.ruleset = resolveRuleset(group.ruleset);
-    room.season = group.season;
+    const room = new this.Room(code, { mode: 'coop', season: group.season, ruleset: resolveRuleset(group.ruleset), size: group.cap, difficulty: group.difficulty }, lobby.now());
     const seated = [];
     for (const playerId of movers) {
       const session = lobby.registry.byId(playerId);
@@ -739,7 +737,7 @@ export class Matchmaker {
     room.hostId = seated[0].playerId;
     lobby.rooms.set(code, room);
     const humans = room.activeHumans().length;
-    lobby.log.info(`[lobby] ${code} matched (coop${group.cap > MAX_SEATS ? group.cap : ''}/${group.difficulty}/${group.ruleset}${group.season !== DEFAULT_SEASON ? `/${group.season}` : ''}, ${humans} player(s), group #${group.id})`);
+    lobby.log.info(`[lobby] ${code} matched (${room.label()}${group.season !== DEFAULT_SEASON ? `/${group.season}` : ''}, ${humans} player(s), group #${group.id})`);
     lobby.startMatch(room, room.ownerKey);
     return OK;
   }

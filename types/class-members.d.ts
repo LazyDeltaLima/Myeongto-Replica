@@ -125,10 +125,6 @@ declare module '../server/lobby.js' {
     feedback?: import('../server/local-feedback.js').FeedbackInbox;
     moderation?: import('../server/local-moderation.js').Moderation;
   }
-  interface Room {
-    /** the console mode of a solo room (room.setConsole, server/local-patch.js) */
-    console?: boolean;
-  }
 }
 
 declare module '../server/net.js' {

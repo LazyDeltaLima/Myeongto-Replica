@@ -656,7 +656,9 @@ export function makeCtx(m, ps, source, hook, ev = null, preview = null) {
   // The roll helpers only read pools/data; shadow their RNG receiver without replacing the live match stream.
   const rolls = preview ? Object.assign(Object.create(m), { rngMeta: rng }) : m;
   const view = (/** @type {Piece | null | undefined} */ p) => (p ? ps.pieceView(p) : null);
-  const ctx = {
+  // Two groups: a preview runs the reads on copies and answers every write with nothing (previewContext), so a new
+  // function goes in `reads` only when it changes no match, player or event state and draws from `rng` / `rolls` alone.
+  const reads = {
     hook,
     source,
     playerId: ps.playerId,
@@ -676,7 +678,6 @@ export function makeCtx(m, ps, source, hook, ev = null, preview = null) {
      * match stream consumed — for a roll that every player of a round shares (鸭爵's swap count: content/bands/meta.js).
      */
     sharedRng: (/** @type {unknown} */ salt) => createRng(deriveSeed(m.seed, `meta:${String(salt)}`)),
-    log: (/** @type {string} */ msg) => m.log.info?.(`[meta ${m.roomCode}] ${ps.playerId}: ${msg}`),
 
     // ---- reads
     funds: () => ps.funds,
@@ -722,22 +723,63 @@ export function makeCtx(m, ps, source, hook, ev = null, preview = null) {
     stats: () => ({ ...ps.stats }),
     roundStats: () => ({ ...ps.round }),
     shopSlots: () => ps.shop.slots.map((s) => (s ? { kind: s.kind, id: s.id, basePrice: s.basePrice, sold: !!s.sold, frozen: !!s.frozen } : null)),
-
-    // ---- counters (player scope, persistent)
     counter: (/** @type {string} */ k) => (Number.isFinite(ps.counters[k]) ? ps.counters[k] : 0),
-    setCounter: (/** @type {string} */ k, /** @type {number} */ v) => { if (typeof k === 'string' && Number.isFinite(v)) ps.counters[k] = v; return ps.counters[k] ?? 0; },
-    incCounter: (/** @type {string} */ k, n = 1) => { if (typeof k !== 'string' || !Number.isFinite(n)) return 0; ps.counters[k] = (Number.isFinite(ps.counters[k]) ? ps.counters[k] : 0) + n; return ps.counters[k]; },
     /** Per-piece counter of the current round (0 in a new round / for a new piece, an elite merged this round included —
      *  PlayerState.pieceRoundCount). */
     pieceCounter: (/** @type {number} */ uid, /** @type {string} */ k) => { const l = ps.find(uid); return l ? ps.pieceRoundCount(l.piece, k) : 0; },
+    /** The sell price of an owned chess piece (PlayerState.sellPriceOf). */
+    sellPrice: (/** @type {number} */ uid) => { const l = ps.find(uid); return l && l.piece.kind === 'chess' ? ps.sellPriceOf(l.piece) : 0; },
+    /** 临时层数 of `bondId` the battle that just ended left (规程; onBattleResult only — 0 otherwise). */
+    tempLayers: (/** @type {string} */ bondId) => Math.max(0, Math.floor(Number(ps.tempLayers && ps.tempLayers[bondId]) || 0)),
+    /** The kind ('chess' | 'item') of every shop position, empty ones included (the order of shopSlots()). */
+    shopKinds: () => ps._shopKinds().slice(),
+    /** One 目标生命值 pool for the alliance now (Final Assault, a custom 「共享」 match): a player's LP is only a share. */
+    lpShared: () => m.teamLp != null,
+    effect: (/** @type {string} */ id) => ps.effects.find((e) => e.id === id) ?? null,
+    /**
+     * Random chess id from the shared pool (copy-weighted) — and the player's own 自选 stock (player/diy.js
+     * diyStockEntries, 0.2.0: 「自选干员放入后模拟中的补给池随机范围也将被相应扩大」). opts: { maxTier, tier, bond, filter(id),
+     * ignoreCounts } (ignoreCounts: uniform over the eligible identities, copies left or not — 拟态物质); bonds are read
+     * through the player's data view (a slotted slot: its operator's).
+     */
+    rollChess: (/** @type {{ maxTier?: number, tier?: number, bond?: string, filter?: (id: string) => unknown, ignoreCounts?: boolean }} */ opts = {}) => {
+      const f = (/** @type {string} */ id) => {
+        if (opts.bond) { const c = gd.chess(id); if (!c || !Array.isArray(c.bonds) || !c.bonds.includes(opts.bond)) return false; }
+        return typeof opts.filter === 'function' ? !!opts.filter(id) : true;
+      };
+      const extra = typeof ps.diyStockEntries === 'function' ? ps.diyStockEntries() : null;
+      return m.pool.roll(rng, { maxTier: Number.isInteger(opts.maxTier) ? opts.maxTier : 6, tier: Number.isInteger(opts.tier) ? opts.tier : null, filter: f, extra, ignoreCounts: opts.ignoreCounts === true });
+    },
+    rollItem: (/** @type {Parameters<Match['rollItemId']>[0]} */ opts = {}) => rolls.rollItemId(opts),
+    /**
+     * Roll a choices.json pool: equip pools → { kind: 'item', id }; chess pools (items / weighted / shopEligible with
+     * tier, minTier, bond, golden) → { kind: 'chess', id, golden } (a pool chess needs a free copy). null when empty.
+     */
+    rollPool: (/** @type {string} */ poolId, /** @type {Parameters<Match['rollPool']>[1]} */ opts = {}) => rolls.rollPool(poolId, {
+      shopLevel: ps.shop.level,
+      // a shared-pool draw also takes the player's 自选 stock, its bonds read through the player's view (rollChess)
+      extra: typeof ps.diyStockEntries === 'function' ? ps.diyStockEntries() : null, chessOf: (/** @type {string} */ id) => gd.chess(id),
+      ...opts,
+    }),
+    /** @returns {MetaCtx[]} */
+    teammates: () => m.alivePlayers().filter((p) => p !== ps).map((p) => makeCtx(m, p, source, hook, null)),
+    /** @param {string} playerId @returns {MetaCtx | null} */
+    player: (playerId) => { const p = m.players.get(playerId); return p && p.alive ? makeCtx(m, p, source, hook, null) : null; },
+  };
+  const writes = {
+    // ---- the match log
+    log: (/** @type {string} */ msg) => m.log.info?.(`[meta ${m.roomCode}] ${ps.playerId}: ${msg}`),
+
+    // ---- counters (player scope, persistent)
+    setCounter: (/** @type {string} */ k, /** @type {number} */ v) => { if (typeof k === 'string' && Number.isFinite(v)) ps.counters[k] = v; return ps.counters[k] ?? 0; },
+    incCounter: (/** @type {string} */ k, n = 1) => { if (typeof k !== 'string' || !Number.isFinite(n)) return 0; ps.counters[k] = (Number.isFinite(ps.counters[k]) ? ps.counters[k] : 0) + n; return ps.counters[k]; },
     incPieceCounter: (/** @type {number} */ uid, /** @type {string} */ k, n = 1) => { const l = ps.find(uid); return l ? ps.bumpPieceRoundCount(l.piece, k, n) : 0; },
 
     // ---- economy
     addFunds: (/** @type {number} */ n, reason = '') => ps.addFunds(finiteInt(n), { reason }),
     addPendingFunds: (/** @type {number} */ n) => { const v = finiteInt(n); if (v > 0) { ps.pendingFunds += v; ps.dirty(); } return v > 0 ? v : 0; },
     spendFunds: (/** @type {number} */ n) => { const v = finiteInt(n); if (!ps.spend(v)) return false; ps._afterSpend(v, 'effect'); return true; },
-    /** The sell price of an owned chess piece (PlayerState.sellPriceOf), and the price a 特质 gives it (规程's 海沫). */
-    sellPrice: (/** @type {number} */ uid) => { const l = ps.find(uid); return l && l.piece.kind === 'chess' ? ps.sellPriceOf(l.piece) : 0; },
+    /** The sell price a 特质 gives an owned chess piece (规程's 海沫). */
     setSellPrice: (/** @type {number} */ uid, /** @type {number} */ v) => { const l = ps.find(uid); if (!l || l.piece.kind !== 'chess' || !Number.isFinite(v)) return 0; l.piece.sellPrice = Math.max(0, Math.trunc(v)); ps.dirty(); return l.piece.sellPrice; },
     grantFreeRefresh: (n = 1) => { const v = finiteInt(n); if (v > 0) { ps.shop.freeRefreshes += v; ps.dirty(); } return ps.shop.freeRefreshes; },
     /** Lower the current 调度中心 level-up price by `n` (not below 0; 规程's 娜仁图亚); returns the new price. */
@@ -751,8 +793,6 @@ export function makeCtx(m, ps, source, hook, ev = null, preview = null) {
 
     // ---- layers
     addLayers: (/** @type {string} */ bondId, /** @type {number} */ n, /** @type {{ requireActive?: boolean, reason?: string }} */ opts = {}) => ps.addLayers(bondId, n, { requireActive: !!opts.requireActive, reason: opts.reason || source.key || '' }),
-    /** 临时层数 of `bondId` the battle that just ended left (规程; onBattleResult only — 0 otherwise). */
-    tempLayers: (/** @type {string} */ bondId) => Math.max(0, Math.floor(Number(ps.tempLayers && ps.tempLayers[bondId]) || 0)),
     /** Turn up to `n` of those 临时层数 into fixed layers (SERVER_CONVERT_TEMP_BOND*); returns the layers converted. */
     convertTempLayers: (/** @type {string} */ bondId, /** @type {number} */ n) => {
       const left = Math.max(0, Math.floor(Number(ps.tempLayers && ps.tempLayers[bondId]) || 0));
@@ -798,31 +838,6 @@ export function makeCtx(m, ps, source, hook, ev = null, preview = null) {
       });
       return p ? view(p) : null;
     },
-    /**
-     * Random chess id from the shared pool (copy-weighted) — and the player's own 自选 stock (player/diy.js
-     * diyStockEntries, 0.2.0: 「自选干员放入后模拟中的补给池随机范围也将被相应扩大」). opts: { maxTier, tier, bond, filter(id),
-     * ignoreCounts } (ignoreCounts: uniform over the eligible identities, copies left or not — 拟态物质); bonds are read
-     * through the player's data view (a slotted slot: its operator's).
-     */
-    rollChess: (/** @type {{ maxTier?: number, tier?: number, bond?: string, filter?: (id: string) => unknown, ignoreCounts?: boolean }} */ opts = {}) => {
-      const f = (/** @type {string} */ id) => {
-        if (opts.bond) { const c = gd.chess(id); if (!c || !Array.isArray(c.bonds) || !c.bonds.includes(opts.bond)) return false; }
-        return typeof opts.filter === 'function' ? !!opts.filter(id) : true;
-      };
-      const extra = typeof ps.diyStockEntries === 'function' ? ps.diyStockEntries() : null;
-      return m.pool.roll(rng, { maxTier: Number.isInteger(opts.maxTier) ? opts.maxTier : 6, tier: Number.isInteger(opts.tier) ? opts.tier : null, filter: f, extra, ignoreCounts: opts.ignoreCounts === true });
-    },
-    rollItem: (/** @type {Parameters<Match['rollItemId']>[0]} */ opts = {}) => rolls.rollItemId(opts),
-    /**
-     * Roll a choices.json pool: equip pools → { kind: 'item', id }; chess pools (items / weighted / shopEligible with
-     * tier, minTier, bond, golden) → { kind: 'chess', id, golden } (a pool chess needs a free copy). null when empty.
-     */
-    rollPool: (/** @type {string} */ poolId, /** @type {Parameters<Match['rollPool']>[1]} */ opts = {}) => rolls.rollPool(poolId, {
-      shopLevel: ps.shop.level,
-      // a shared-pool draw also takes the player's 自选 stock, its bonds read through the player's view (rollChess)
-      extra: typeof ps.diyStockEntries === 'function' ? ps.diyStockEntries() : null, chessOf: (/** @type {string} */ id) => gd.chess(id),
-      ...opts,
-    }),
     /**
      * Run another owned chess's 特质 of `eventType` now (SERVER_GAIN / SERVER_PREP_START / SERVER_PREP_FIN /
      * SERVER_CHESS_SOLD / SERVER_REFRESH_SHOP). opts.asUid: run them as if they belonged to that piece. Returns the
@@ -901,14 +916,10 @@ export function makeCtx(m, ps, source, hook, ev = null, preview = null) {
       ps.dirty();
       return true;
     },
-    /** The kind ('chess' | 'item') of every shop position, empty ones included (the order of shopSlots()). */
-    shopKinds: () => ps._shopKinds().slice(),
     /** The shop refreshed by an effect at no price (PlayerState.effectRefresh: `adjust()` runs before onRefresh). */
     refreshShop: (/** @type {(() => number | void) | null} */ adjust = null) => { ps.effectRefresh(adjust, source.key || 'effect'); return ps.shop.slots.length; },
     /** A new item card of the shop's own draw (shop RNG and level), none of `exclude` — for setShopSlot. */
     rollShopItem: (/** @type {string[]} */ exclude = []) => { const s = ps.rollShopItem(Array.isArray(exclude) ? exclude : []); return s ? s.id : null; },
-    /** One 目标生命值 pool for the alliance now (Final Assault, a custom 「共享」 match): a player's LP is only a share. */
-    lpShared: () => m.teamLp != null,
     /** Change the player's 目标生命值 by `n` (never below 1 while alive); returns the change made. */
     addLp: (/** @type {number} */ n) => {
       const v = finiteInt(n);
@@ -938,7 +949,6 @@ export function makeCtx(m, ps, source, hook, ev = null, preview = null) {
       return e;
     },
     removeEffect: (/** @type {string} */ id) => { const i = ps.effects.findIndex((e) => e.id === id); if (i < 0) return false; ps.effects.splice(i, 1); ps.dirty(); return true; },
-    effect: (/** @type {string} */ id) => ps.effects.find((e) => e.id === id) ?? null,
     setEffectCounter: (/** @type {string} */ id, /** @type {unknown} */ v) => { const e = ps.effects.find((x) => x.id === id); if (!e) return false; e.counter = v; ps.dirty(); return true; },
 
     // ---- bounties / choices
@@ -962,16 +972,10 @@ export function makeCtx(m, ps, source, hook, ev = null, preview = null) {
       // the recipient bot thanks the sender when the gift was a real player's CHAR_GIFT (enabled by default; SP_BOT_EMOTES=0 silences it)
       onGiftTicker(m, ps, fromPlayerId);
     },
-
-    // ---- team
-    /** @returns {MetaCtx[]} */
-    teammates: () => m.alivePlayers().filter((p) => p !== ps).map((p) => makeCtx(m, p, source, hook, null)),
-    /** @param {string} playerId @returns {MetaCtx | null} */
-    player: (playerId) => { const p = m.players.get(playerId); return p && p.alive ? makeCtx(m, p, source, hook, null) : null; },
   };
-  if (!preview) return ctx;
+  if (!preview) return Object.assign(reads, writes);
   const forPlayer = /** @param {import('./PlayerState.js').PlayerState} p @returns {MetaCtx} */ (p) => makeCtx(m, preview.players.get(p.playerId) || p, source, hook, null, preview);
-  return previewContext(ctx, preview, {
+  return previewContext(reads, writes, preview, {
     /** @returns {unknown[]} */
     teammates: () => m.alivePlayers().filter((p) => p.playerId !== ps.playerId).map(forPlayer),
     /** @param {string} id @returns {unknown} */

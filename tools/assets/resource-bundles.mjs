@@ -19,10 +19,10 @@ import { readFile, writeFile, readdir, rename, mkdir, unlink } from 'node:fs/pro
 import { existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, extname } from 'node:path';
-import { BUNDLE_DIR, BUNDLE_EXT, TEXT_BUNDLE, COMPRESSIBLE } from '../../server/http/files.js';
+import { BUNDLE_DIR, BUNDLE_EXT, TEXT_BUNDLE, COMPRESSIBLE, GZIP_CACHE_MAX_FILE } from '../../server/http/files.js';
 
-/** At most this many bytes in a bundle: what the server's gzip cache keeps whole (files.js GZIP_CACHE_MAX_FILE). */
-export const BUNDLE_BYTES = 8 << 20;
+/** At most this many bytes in a bundle: what the server's gzip cache keeps whole. */
+export const BUNDLE_BYTES = GZIP_CACHE_MAX_FILE;
 export const BUNDLE_URL = `/assets/${BUNDLE_DIR}/`;
 
 const VOICE = /^\/assets\/audio\/voice\/([^/]+)\//;

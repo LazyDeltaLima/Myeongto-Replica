@@ -29,11 +29,6 @@ export function previewPlayer(ps, board = ps.board) {
   return copy;
 }
 
-// Only these context functions may reach a live read. Every other function is a no-op by default, including future
-// mutation APIs. Returned objects and source metadata are copied; teammates/player receive the same restricted view.
-const READS = new Set(['funds', 'lp', 'alive', 'bandId', 'commandBandId', 'teamMedicGranted', 'shopLevel', 'bond', 'bonds',
-  'bondActive', 'bondCount', 'layers', 'board', 'hand', 'temp', 'piece', 'pieceAt', 'chessRecord', 'pieceBonds',
-  'garrisonsOf', 'stats', 'roundStats', 'shopSlots', 'counter', 'pieceCounter', 'effect', 'rollChess', 'rollItem', 'rollPool']);
 const NOOP = () => undefined;
 
 /**
@@ -64,27 +59,30 @@ function dataView(gd) {
 }
 
 /**
- * Called only by the isolated dispatcher. The RNG and caches belong to that preview, never the match.
- * @template {Record<string, any>} T
- * @param {T} ctx
+ * Called only by the isolated dispatcher. The RNG and caches belong to that preview, never the match. makeCtx says which
+ * functions read and which write: a read runs live and returns a copy, a write does nothing. Source metadata is copied;
+ * teammates/player receive the same restricted view.
+ * @template {Record<string, any>} R
+ * @template {Record<string, unknown>} W
+ * @param {R} reads
+ * @param {W} writes
  * @param {PreviewState} state
  * @param {{ teammates: () => unknown[], player: (playerId: string) => unknown }} views
- * @returns {T} the same members as `ctx`
+ * @returns {R & W} the same members as the live context
  */
-export function previewContext(ctx, state, { teammates, player }) {
+export function previewContext(reads, writes, state, { teammates, player }) {
   const out = Object.create(null);
-  for (const key of Object.keys(ctx)) {
+  for (const key of Object.keys(reads)) {
     if (['data', 'gd', 'rng', 'sharedRng', 'teammates', 'player'].includes(key)) continue;
-    const value = ctx[key];
-    out[key] = typeof value === 'function'
-      ? READS.has(key) ? (/** @type {unknown[]} */ ...args) => structuredClone(value(...args)) : NOOP
-      : structuredClone(value);
+    const value = reads[key];
+    out[key] = typeof value === 'function' ? (/** @type {unknown[]} */ ...args) => structuredClone(value(...args)) : structuredClone(value);
   }
-  if (!state.data.has(ctx.gd)) state.data.set(ctx.gd, dataView(ctx.gd));
-  out.gd = state.data.get(ctx.gd);
+  for (const key of Object.keys(writes)) out[key] = NOOP;
+  if (!state.data.has(reads.gd)) state.data.set(reads.gd, dataView(reads.gd));
+  out.gd = state.data.get(reads.gd);
   Object.defineProperty(out, 'data', { enumerable: true, get: () => out.gd.raw });
   out.rng = state.rng;
-  out.sharedRng = ctx.sharedRng; // a fresh stream from the match seed: it writes nothing, and the preview draws as the match does
+  out.sharedRng = reads.sharedRng; // a fresh stream from the match seed: it writes nothing, and the preview draws as the match does
   out.teammates = teammates;
   out.player = player;
   return out;

@@ -264,6 +264,17 @@ describe('8-player room and queue (server/lobby.js, server/matchmaking.js)', () 
       for (let i = 0; i < 2; i++) await ok(a, { t: 'room.addBot' });
       await err(a, { t: 'room.start' }, ERR.SEATS_OPEN);
       await ok(a, { t: 'room.addBot' });
+      // the hand-over seats AI teammates by the same rule as room.addBot (Room.botRefusal)
+      const snap = srv.lobby.roomSnapshot(srv.lobby.getRoom(room.code));
+      const seats = snap.seats.map((s) => (s && !s.isBot ? { ...s, token: String(s.seat).repeat(32) } : s));
+      const adopted = srv.lobby.adoptRoom({ ...snap, code: undefined, seats });
+      assert.equal(adopted.seats.filter((s) => s?.isBot).length, 3, 'its AI seats come along');
+      srv.lobby.disposeRoom(adopted, 'newVersion');
+      delete process.env.SP_DEBUG_PAGE;
+      const plain = srv.lobby.adoptRoom({ ...snap, code: undefined, seats: seats.map((s) => (s && !s.isBot ? { ...s, token: String(s.seat + 4).repeat(32) } : s)) });
+      assert.equal(plain.seats.filter((s) => s?.isBot).length, 0, 'none outside local debug mode');
+      srv.lobby.disposeRoom(plain, 'newVersion');
+      process.env.SP_DEBUG_PAGE = '1';
       await ok(a, { t: 'room.start' });
       const st = await a.waitFor('room.state', (s) => s.inMatch);
       assert.deepEqual([st.size, st.seats.filter((s) => s?.isBot).length], [8, 3]);

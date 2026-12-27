@@ -74,7 +74,8 @@ const isBundle = (ext, mountName, segments) => ext === BUNDLE_EXT && mountName =
   && segments[0] === 'assets' && segments[1] === BUNDLE_DIR;
 
 const GZIP_MIN_BYTES = 512;
-const GZIP_CACHE_MAX_FILE = 8 << 20;      // larger files are gzip-streamed on the fly
+/** Larger files are gzip-streamed on the fly; a resource bundle stays within it (tools/assets/resource-bundles.mjs). */
+export const GZIP_CACHE_MAX_FILE = 8 << 20;
 const GZIP_CACHE_MAX_TOTAL = 96 << 20;
 // Asset URLs carry no content hash yet, and tools/fetch-assets.mjs / tools/vendor.mjs can rewrite files in
 // place (atlas + png + skel must stay consistent), so "long" is one day; revalidation after that is a cheap 304.
