@@ -1,18 +1,19 @@
 // Pure in-match UI logic (no DOM, no Preact) — unit-tested in Node (test/ui/*.test.js).
 //
-// Placement legality (`canPlace`) mirrors the server rules of DESIGN §3/§6.2 so the render view can
-// light legal tiles while dragging; the server stays authoritative and may still refuse a move.
+// Which tile takes which piece is shared/deploy.js, the server's own rule; what a drop does (`canPlace`) mirrors the
+// server's g.move / g.equip / g.art (DESIGN §3/§6.2) so the render view can light legal tiles while dragging; the server
+// stays authoritative and may still refuse a move.
 //
 //   Board = own normal field (GEO.FIELD rows 9–12, cols 2–10). Melee chess stand on `melee` deploy tiles
 //   (LOW, buildable ALL/MELEE) — a melee chess whose trait reads 「可以放置于远程位」 (shared/highGround.js: 歌蕾蒂娅, 崖心,
-//   见行者, any module) on any deploy tile, the 高台 included (piecePosition 'ALL'); ranged chess on `melee ∪ rangedOnly` (stages.json → deployTiles.normal,
-//   derived from the tile legend when missing — the legend's `buildable` is the effective type: 深水区 tile_deepsea
+//   见行者, any module) on any deploy tile, the 高台 included (piecePosition 'all'); ranged chess on every deploy tile (read from the stage's
+//   tile legend — the legend's `buildable` is the effective type: 深水区 tile_deepsea
 //   refuses deployment, PRTS 深水区 地形信息 "拒绝部署（待补充）", player report #3 after 0.1.0). Tokens follow their
 //   own `position`; a summon whose text reads "只能部署在召唤者攻击范围内" (tokens.json `ownerRange`: 伺夜's 狼群,
 //   缪尔赛思's 流形) also needs a tile of its owner's attack range (`summonRange`, player report #9). In the prep of a
 //   boss round (最终攻势 / 隐秘核心) the tiles are the player's half of the boss field (`deployFieldOf`: 'bossL' /
 //   mirrored 'bossR', board (r, c) = stage tile (r − 7, c) / (r − 7, 20 − c)) like the server's deploy map
-//   (server/match/board.js field; user playtest #5 item 7) — board coordinates stay the same.
+//   (shared/deploy.js field; user playtest #5 item 7) — board coordinates stay the same.
 //   Hand = 10 slots (index = col). Temp slots are server-filled only (no move target).
 //   Dropping onto an occupied tile/slot swaps (both pieces must be legal at their new spots);
 //   an EQUIP item dropped onto a chess piece equips it (tokens can't carry items); an Arts (MAGIC) item
@@ -34,7 +35,7 @@ export { sortedPlayers, isSoloMatch } from './gameLogic/shared.js';
 export { ownFieldId, homeFieldId, cycleField, watchTarget, switcherLabel, fieldLabel, activeBubbles } from './gameLogic/watch.js';
 export { sortBonds, bondTier, nextThreshold, bondRequireCount, grantedBonds, pieceBondIds, morphPairings, HARMONY_BOND, harmonyMembers, bondMembers, memberHeadCount, memberLit, bannedPerBond, disabledBondSets, bondOffTip, bondLineupNote, bondRoster, modeOffBonds, bandOffBonds, bandOffLine } from './gameLogic/bonds.js';
 export { priceTone, mergeProgress, mergeTarget, handFull, bagFull, zoneFull, overflowOf, completesMerge, offerHeader, shopBlockReason, readyFundsPrompt, readyOverflowPrompt, readyShopFold } from './gameLogic/shop.js';
-export { deploySets, stageOverrides, deployMap, effectiveStage, indexPieces, placementContext, placementRecords, piecePosition, tileAllows, summonRange, summonExcluded, canPlace, equipReplaces, equipMerges, boardTargets, bandSkillTiles, dropIntent, dropFailureReason } from './gameLogic/placement.js';
+export { stageOverrides, effectiveStage, indexPieces, placementContext, placementRecords, piecePosition, tileAllows, summonRange, summonExcluded, canPlace, equipReplaces, equipMerges, boardTargets, bandSkillTiles, dropIntent, dropFailureReason } from './gameLogic/placement.js';
 export { terrainInfo, deviceInfo, deviceTipAt, noteDeviceUnits, deviceUnitsForEntry } from './gameLogic/terrain.js';
 export { normalizeDraft, normalizeSp, normalizePersonalChoice, ascensionStep, pickWait, diySlotTier, startStepCount, hasDiyChooseStep, diyChooseRows, toggleDiyChoice, settleDiyChoice } from './gameLogic/draft.js';
 export { groupEnemies, PEN, penZoneTiles, penPlacement, previewEnemyKey, factionTypes, enemyTypeName } from './gameLogic/enemies.js';

@@ -345,8 +345,7 @@ export const MAX_ALIVE_ENEMIES = 600;
  */
 export const FIELD_EDGE_INSET = 1 / 1048576;
 
-/** Row offset mapping board rows (9..12) onto boss-field rows (2..5). */
-export const BOSS_ROW_OFFSET = -7;
+export { BOSS_ROW_OFFSET } from '../../shared/constants.js';
 
 /**
  * Shared boss pool (Final Assault / Hidden Core): a pool holding less than this many HP is empty — the hit that would

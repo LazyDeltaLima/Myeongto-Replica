@@ -17,8 +17,7 @@ import { buildDeployMap, canPlace, fieldTile, boardTileOf, tileKey, FIELD } from
 import { bossFieldPlacement } from '../../server/match/finalAssault.js';
 import { ERR, PHASE } from '../../shared/constants.js';
 import {
-  deployMap as clientDeployMap, deploySets, placementContext, canPlace as clientCanPlace, boardTargets, deployFieldOf,
-  fieldTile as clientFieldTile,
+  placementContext, canPlace as clientCanPlace, boardTargets, deployFieldOf,
 } from '../../public/js/ui/gameLogic.js';
 import { planLayout } from '../../server/match/bot.js';
 import { collectViolations } from '../../tools/lib/invariants.js';
@@ -199,23 +198,18 @@ describe('#7 audit: every stage × deploy field (server = official level data = 
     }
   });
 
-  test('client mirror equals the server on every field (with and without terrain overrides)', () => {
+  test('the page\'s deploy tiles equal the server\'s on every field (with and without terrain overrides)', () => {
     for (const [id, st] of Object.entries(DATA.stages)) {
       const aliases = (st.devices || []).filter((d) => d.alias && (d.role === 'crate' || d.role === 'platform'));
       const variants = [{}, { deviceOverrides: Object.fromEntries(aliases.map((d) => [d.alias, !d.active])) }];
       for (const field of ['normal', 'bossL', 'bossR']) {
         for (const ov of variants) {
           const srv = buildDeployMap(st, { ...ov, field });
-          const cli = clientDeployMap(st, { ...ov, field });
+          const cli = placementContext({ priv: { ...ov }, stage: st, editable: true, field }).deploy;
           assert.deepEqual([...cli.entries()].sort(), [...srv.entries()].sort(), `${id} ${field} ${JSON.stringify(ov).slice(0, 40)}`);
         }
-        const sets = deploySets(st, field);
-        const srv = buildDeployMap(st, { field });
-        assert.deepEqual([...sets.melee].sort(), keysOf(srv, 'melee'), `${id} ${field} deploySets melee`);
-        assert.deepEqual([...sets.ranged].sort(), keysOf(srv).sort(), `${id} ${field} deploySets ranged`);
       }
     }
-    for (const f of ['normal', 'bossL', 'bossR']) for (const [r, c] of [[9, 2], [12, 10], [10, 8]]) assert.deepEqual(clientFieldTile(f, r, c), fieldTile(f, r, c));
   });
 
   test('independent check against the raw official level files (buildableType / heightType + non-hidden devices)', { skip: !HAS_LEVELS && 'no .cache/gamedata level files (run node tools/build-data.mjs once)' }, () => {
@@ -297,7 +291,7 @@ describe('#7 audit: every stage × deploy field (server = official level data = 
     for (const row of [10, 11, 12]) {
       assert.equal(fallbackTileClass(st, row, 8), 'void', `normal field ${row},8: a wall`);
       for (const field of ['bossL', 'bossR']) {
-        const [r, c] = clientFieldTile(field, row, 8);
+        const [r, c] = fieldTile(field, row, 8);
         assert.equal(fallbackTileClass(st, r, c), 'floor', `${field} board ${row},8 = boss ${r},${c}`);
       }
     }

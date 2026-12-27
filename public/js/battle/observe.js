@@ -1,5 +1,6 @@
 // Observing rules and labels of client-side combat (research 09 §3.1 / §6.3, DESIGN §14 "Spectating") — pure helpers
-// for the game screen, the team panel and the combat HUD (mirror of server/match/match/watch.js _watchClient):
+// for the game screen, the team panel and the combat HUD (the server, server/match/match/watch.js _watchClient, sends any
+// field that is up: what a tap offers and refuses is decided here):
 //   * prep (休整期): tap a teammate → 前往查看 → their board (read-only);
 //   * 各自行动: tap a teammate → 前往查看 → a local replica of their battle, while the own battle still runs too (it goes
 //     on off screen and reports; the official current season refused it, 「当前无法查看」 — the next season's mode allows

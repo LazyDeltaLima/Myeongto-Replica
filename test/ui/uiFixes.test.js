@@ -9,7 +9,7 @@ import { DATA, makeMatch, give, chessOfTier } from '../match/harness.js';
 import { buildDeployMap } from '../../server/match/board.js';
 import { applyCard } from '../../server/match/choices.js';
 import {
-  placementContext, canPlace, deploySets, stageOverrides, deployMap, effectiveStage, normalizeResult, disabledBondSets,
+  placementContext, canPlace, stageOverrides, effectiveStage, normalizeResult, disabledBondSets,
   bondOffTip, bondLineupNote, watchTarget, switcherLabel, dropIntent, dropFailureReason, shopBlockReason,
   completesMerge, handFull, tileKey,
 } from '../../public/js/ui/gameLogic.js';
@@ -20,18 +20,6 @@ const getItem = (id) => DATA.items[id] || null;
 const getToken = (id) => DATA.tokens[id] || null;
 const getEffect = (id) => DATA.effects[id] || null;
 const TERRAIN = DATA.choices.cards.tactic.filter((c) => c.kind === 'terrain');
-
-/** Client deploy class of every own-board tile ('melee' | 'ranged' | null). */
-function clientClasses(deploy) {
-  const out = new Map();
-  for (let r = GEO.FIELD.r0; r <= GEO.FIELD.r1; r++) {
-    for (let c = GEO.FIELD.c0; c <= GEO.FIELD.c1; c++) {
-      const k = tileKey(r, c);
-      out.set(k, deploy.melee.has(k) ? 'melee' : deploy.ranged.has(k) ? 'ranged' : null);
-    }
-  }
-  return out;
-}
 
 function pickTerrain(card, seed = 3) {
   const h = makeMatch({ mode: 'coop', difficulty: 'FUNNY', humans: 1, bots: 1, seed, fake: true });
@@ -53,15 +41,14 @@ describe('terrain 机变 cards (模拟战场演变) in the placement mirror', ()
       const { ps, stage } = pickTerrain(card);
       const server = buildDeployMap(stage, { deviceOverrides: ps.deviceOverrides, tileOverrides: ps.tileOverrides });
       const ctx = placementContext({ priv: ps.privateView(), stage, editable: true, getChess, getToken, getItem, getEffect });
-      const client = clientClasses(ctx.deploy);
-      for (const [k, cls] of client) assert.equal(cls, server.get(k) ?? null, `${card.effectId} tile ${k}`);
+      assert.deepEqual([...ctx.deploy], [...server], card.effectId);
     });
   }
 
   test('map_m01_1: a melee operator may now stand on a freed crate tile (client agrees with the server)', () => {
     const card = TERRAIN.find((c) => c.effectId === 'map_m01_1');
     const { h, ps, stage } = pickTerrain(card);
-    assert.equal(deploySets(stage).melee.has('10,5'), false, 'a crate blocks (10,5) on the plain stage');
+    assert.equal(buildDeployMap(stage).get('10,5'), undefined, 'a crate blocks (10,5) on the plain stage');
     const melee = chessOfTier(1, (c) => c.position === 'MELEE')[0];
     const piece = give(h.m, ps, melee, 'hand');
     const ctx = placementContext({ priv: ps.privateView(), stage, editable: true, getChess, getToken, getItem, getEffect });
@@ -73,7 +60,7 @@ describe('terrain 机变 cards (模拟战场演变) in the placement mirror', ()
     const card = TERRAIN.find((c) => c.effectId === 'map_m03_2');
     const { ps, stage } = pickTerrain(card);
     const ctx = placementContext({ priv: ps.privateView(), stage, editable: true, getChess, getToken, getItem, getEffect });
-    assert.ok(ctx.deploy.melee.has('11,7') && ctx.deploy.melee.has('11,8'));
+    assert.deepEqual([ctx.deploy.get('11,7'), ctx.deploy.get('11,8')], ['melee', 'melee']);
   });
 
   test('m.private deviceOverrides / tileOverrides (when the server sends them) win over the derivation', () => {
@@ -81,15 +68,9 @@ describe('terrain 机变 cards (模拟战场演变) in the placement mirror', ()
     const priv = { deviceOverrides: { 'trap_1105_accrate#001': false }, tileOverrides: { '9,3': 'none' }, effects: [] };
     const ov = stageOverrides(priv, getEffect);
     assert.deepEqual(ov, { deviceOverrides: { 'trap_1105_accrate#001': false }, tileOverrides: { '9,3': 'none' } });
-    const map = deployMap(stage, ov);
-    const server = buildDeployMap(stage, ov);
-    assert.deepEqual([...map.entries()].sort(), [...server.entries()].sort());
-  });
-
-  test('deployMap mirrors buildDeployMap for every stage without overrides', () => {
-    for (const [id, stage] of Object.entries(DATA.stages)) {
-      assert.deepEqual([...deployMap(stage).entries()].sort(), [...buildDeployMap(stage).entries()].sort(), id);
-    }
+    const ctx = placementContext({ priv, stage, editable: true, getEffect });
+    assert.equal(ctx.deploy.has('9,3'), false, 'the closed tile');
+    assert.deepEqual([...ctx.deploy], [...buildDeployMap(stage, ov)]);
   });
 
   test('effectiveStage: removed crates are inactive for the renderer, unchanged stage without overrides', () => {
@@ -221,7 +202,7 @@ describe('illegal drops say why', () => {
   };
   const ctx = placementContext({ priv, stage: DATA.stages.act2autochess_m01, editable: true, getChess, getToken, getItem });
   test('reasons for board tiles, lanes and the temporary bench; none for the own slot', () => {
-    const melee = [...ctx.deploy.melee].map((k) => k.split(',').map(Number)).find(([r, c]) => !(r === 9 && c === 3));
+    const melee = [...ctx.deploy].filter(([, cls]) => cls === 'melee').map(([k]) => k.split(',').map(Number)).find(([r, c]) => !(r === 9 && c === 3));
     assert.equal(dropFailureReason(ctx, 2, { row: melee[0], col: melee[1], area: 'board' }), '已达到部署上限');
     assert.equal(dropFailureReason(ctx, 3, { row: melee[0], col: melee[1], area: 'board' }), '请将装备拖拽至干员身上');
     assert.equal(dropFailureReason(ctx, 2, { row: GEO.TEMP_ROW, col: GEO.TEMP_C0, area: 'temp', idx: 0 }), '临时整备区无法放入单位');
@@ -232,7 +213,7 @@ describe('illegal drops say why', () => {
   });
   test('a melee operator on a never-deployable tile is not told to use the ground', () => {
     const blocked = [];
-    for (let r = GEO.FIELD.r0; r <= GEO.FIELD.r1; r++) for (let c = GEO.FIELD.c0; c <= GEO.FIELD.c1; c++) if (!ctx.deploy.ranged.has(tileKey(r, c))) blocked.push([r, c]);
+    for (let r = GEO.FIELD.r0; r <= GEO.FIELD.r1; r++) for (let c = GEO.FIELD.c0; c <= GEO.FIELD.c1; c++) if (!ctx.deploy.has(tileKey(r, c))) blocked.push([r, c]);
     assert.ok(blocked.length > 0);
     const free = { ...ctx, count: 0 };
     assert.equal(canPlace(free, 2, { area: 'board', row: blocked[0][0], col: blocked[0][1] }).reason, '无法部署在该位置');

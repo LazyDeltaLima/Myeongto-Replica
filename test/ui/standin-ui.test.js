@@ -229,11 +229,11 @@ describe('match UI of a not-owned chess', () => {
   test('placement: a dropped chess is placed by its stand-in\'s position (缪尔赛思 → 郁金香 melee, 塞雷娅 → Touch ranged)', () => {
     const stage = null; // (the deploy tiles are not needed for the placement class)
     const ctx = G.placementContext({ priv, stage, editable: true, getChess, backups: BACKUPS });
-    assert.equal(G.piecePosition(ctx, { kind: 'chess', id: MLYSS }), 'MELEE');
-    assert.equal(G.piecePosition(ctx, { kind: 'chess', id: SARIA }), 'RANGED');
+    assert.equal(G.piecePosition(ctx, { kind: 'chess', id: MLYSS }), 'melee');
+    assert.equal(G.piecePosition(ctx, { kind: 'chess', id: SARIA }), 'ranged');
     const own = G.placementContext({ priv: { standIns: [] }, stage, editable: true, getChess, backups: BACKUPS });
-    assert.equal(G.piecePosition(own, { kind: 'chess', id: MLYSS }), 'RANGED');
-    assert.equal(G.piecePosition(own, { kind: 'chess', id: SARIA }), 'MELEE');
+    assert.equal(G.piecePosition(own, { kind: 'chess', id: MLYSS }), 'ranged');
+    assert.equal(G.piecePosition(own, { kind: 'chess', id: SARIA }), 'melee');
   });
 
   test('shop / reward card: the stand-in\'s portrait, name, class and skill; the chess\'s bonds and price; a small 「替补」 mark', () => {

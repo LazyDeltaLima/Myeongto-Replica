@@ -245,9 +245,9 @@ const ABOVE_TOP = ['ui/', 'screens/', 'render/', 'battle/'];
 const CLIENT_ENTRIES = ['main.js', 'debug.js'];
 /**
  * What ui/gameLogic/ imports beside its own folder and shared/: pure rules of the field view (no PIXI, no DOM) that the
- * logic repeats nowhere — where the preview pen stands its enemies, how the boss prep maps the board.
+ * logic repeats nowhere — where the preview pen stands its enemies.
  */
-const GAME_LOGIC_ALSO = ['render/pen.js', 'render/prepfield.js'];
+const GAME_LOGIC_ALSO = ['render/pen.js'];
 const CLIENT_ROOT = 'public/js/';
 
 /**

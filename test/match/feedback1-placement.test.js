@@ -23,7 +23,7 @@ import { PLACE_ON_RANGED, meleeOnHighGround } from '../../shared/highGround.js';
 import { ERR } from '../../shared/constants.js';
 import { DATA, makeMatch, give, giveItem, checkInvariants, chessOfTier, clearPieces } from './harness.js';
 import { botPrep, planLayout, fieldModel } from '../../server/match/bot.js';
-import { placementContext, canPlace as clientCanPlace, boardTargets, deployMap as clientDeployMap } from '../../public/js/ui/gameLogic.js';
+import { placementContext, canPlace as clientCanPlace, boardTargets } from '../../public/js/ui/gameLogic.js';
 import { makeBattle } from '../helpers/battleHarness.js';
 import { renderMessage } from '../../shared/i18n.js';
 
@@ -64,9 +64,9 @@ test('#3 board.js: no deploy class on 战场#08\'s 深水区 — normal field, b
     const b = buildDeployMap(st, { field });
     // boss (3–5, 6) = board (10–12, 6); the right half is mirrored (col 14 → board col 6)
     for (const k of WATER) assert.equal(b.get(k), undefined, `${field} ${k}`);
-    assert.deepEqual([...clientDeployMap(st, { field })].sort(), [...b].sort(), `${field}: client = server`);
+    assert.deepEqual([...placementContext({ priv: null, stage: st, editable: true, field }).deploy].sort(), [...b].sort(), `${field}: client = server`);
   }
-  assert.deepEqual([...clientDeployMap(st)].sort(), [...n].sort(), 'normal: client = server');
+  assert.deepEqual([...placementContext({ priv: null, stage: st, editable: true }).deploy].sort(), [...n].sort(), 'normal: client = server');
 });
 
 test('#3 g.move: neither a melee nor a ranged operator nor a summon goes into the water (BAD_TILE); the client refuses and never lights it', () => {
@@ -106,7 +106,7 @@ test('#3 act1 m05 (season 1, inactive): a 特制水上平台 makes its 深水区
     if (r < 9 || r > 12 || c < 2 || c > 10) continue;
     assert.equal(map.get(k), 'melee', `platform ${k}`);
   }
-  assert.deepEqual([...clientDeployMap(st)].sort(), [...map].sort());
+  assert.deepEqual([...placementContext({ priv: null, stage: st, editable: true }).deploy].sort(), [...map].sort());
 });
 
 test('#3 bots never put a piece into the water (layout planner and full bot preps on 战场#08)', () => {

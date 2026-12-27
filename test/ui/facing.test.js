@@ -108,7 +108,7 @@ describe('which drops enter the direction step', () => {
     const customer = item(CUSTOMER);
     const ctx = ctxFor(privWith({ board: [m], hand: [r, eq, scroll, customer] }));
     const check = (u, t) => needsFacing(ctx, u, t, canPlace(ctx, u, t));
-    const free = ctx.deploy.ranged.values().next().value.split(',').map(Number);
+    const free = ctx.deploy.keys().next().value.split(',').map(Number);
     assert.equal(check(r.uid, { area: 'board', row: free[0], col: free[1] }), true, 'hand → board');
     assert.equal(check(m.uid, { area: 'board', row: 9, col: 3 }), true, 'own tile: re-orient in place');
     assert.equal(canPlace(ctx, m.uid, { area: 'board', row: 9, col: 3 }).action, 'orient');

@@ -29,7 +29,7 @@ function vigilMatch(skins) {
   const i = ps.hand.findIndex((p) => p && p.kind === 'token' && p.id === TOKEN && p.ownerUid === owner.uid);
   assert.ok(i >= 0, 'the wolves wait in the hand');
   const tok = ps.hand[i];
-  const key = [...ps._ownerRangeOf(tok)].find((k) => !ps.board.has(k));
+  const key = [...ps.summonRange(tok)].find((k) => !ps.board.has(k));
   assert.ok(key, 'a free tile in 비질\'s range');
   ps.hand[i] = null;
   ps.board.set(key, tok);

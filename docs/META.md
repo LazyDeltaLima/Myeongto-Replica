@@ -22,8 +22,9 @@ server/match/
                    (data/tuning.json, §3.1)
   pool.js          SharedPool (copies per base chess, across players), per-match bans, copy-weighted rolls
   board.js         placement legality from the stage legend on the deploy field (own board / boss half); a 高台
-                   also takes a melee chess whose trait reads 可以放置于远程位 (shared/highGround.js), slot helpers,
-                   reading order (boardOrder), a merge's elite tile in deployment order (mergeTile)
+                   also takes a melee chess whose trait reads 可以放置于远程位 (shared/highGround.js); a merge's elite tile
+                   in deployment order (mergeTile) — these are shared/deploy.js, which the page reads too —; slot
+                   helpers, reading order (boardOrder)
   bondsMeta.js     bond counting modes, tiers, 调和 / 独行 / 助力 / 绝技, layers
   effectsMeta.js   MetaRegistry + EffectDispatcher + the handler ctx (this document, §2)
   builtinMeta.js   engine built-ins (consume-on-equip items, Arts, EffectRefs used by 机变 cards)
@@ -68,7 +69,7 @@ LOBBY → INFO_CHECK (co-op 45 s; solo and single-human matches untimed; all hum
 its half of the boss field (`Match.deployFieldOf` → `'bossL'`, or `'bossR'` for the second player of a seat pair — the
 same pairing as the fields, `bossWaves` / `Match.bossGroupOf`, planned in `startRound` BEFORE the players' round start
 so R14 → R15 never re-checks a boss-half board against the normal field, and re-paired — with an immediate re-check —
-when a teammate quits before the fight): `board.js buildDeployMap`
+when a teammate quits before the fight): `shared/deploy.js buildDeployMap`
 reads the stage tile (r − 7, c) / mirrored (r − 7, 20 − c) under every board tile (r, c) (official
 ConvertChessPositionInfoToBossMap, player_map_ud_offset 7) and that half's devices under the player's overrides. Board
 coordinates never change (g.move, the battle input). A change of the deploy field re-checks the board like a terrain
@@ -707,15 +708,15 @@ Any `choice:` handler whose EffectRef reuses its own key must guard like this (o
   to the deploy limit, `grantTokensFor`). A summon whose text reads "只能部署在召唤者攻击范围内" (tokens.json `ownerRange`:
   the tacticians' 援军, 伺夜 狼群 / 缪尔赛思 流形 — choosing the tactical point; player report #9 after 0.1.0) only goes on
   a tile of its owner's attack range: the owner's loadout grid (`attackRangeGrid`) rotated by its facing around its tile
-  (`PlayerState._legal` / `summonRange`, `board.js ownerRangeKeys`; a summon is never dropped onto its own owner); Mon3tr's 重构体 likewise (her
+  (`PlayerState._legal` / `summonRange`, `shared/deploy.js summonRangeKeys`; a summon is never dropped onto its own owner); Mon3tr's 重构体 likewise (her
   talent), while 凯尔希·思衡托's 战术锚点 (`ownerRangeOutside` / `rangedTilesOnly`) would go only on a 高台 outside that range
-  (`summonExcluded`, board.js class `high`; HIDDEN in the shop state, it never comes to the hand) and 涤火杰西卡's 机动盾牌 (`ownerBeside`) only on the four tiles next to her
-  (`summonRange`, `board.js ownerBesideKeys`). When the owner is re-oriented in
+  (`summonExcluded`, class `high`; HIDDEN in the shop state, it never comes to the hand) and 涤火杰西卡's 机动盾牌 (`ownerBeside`) only on the four tiles next to her
+  (`summonRange`, `shared/deploy.js ownerBesideKeys`). When the owner is re-oriented in
   place (or promoted) a summon its new range leaves out goes back onto its stack with a toast (`_liftOutOfRange` in
   `recompute`) — one still inside stays [ASSUMED]. A re-orientation that would leave such a summon with no stack and no
   free hand / temp slot is refused (HAND_FULL, like withdrawing a summon into a full hand); in the other cases (a
   promotion, an owner moved while hand and temp are full) the summon leaves the board and its stack waits in the expandable temp queue (`_returnToken`), so no out-of-range placement reaches the battle. The client lights and accepts
-  the same tiles (`ui/gameLogic.js summonRange`), the bot plans inside them. Battle side: SIM.md §1.1 token pieces.
+  the same tiles by the same functions (`ui/gameLogic.js summonRange`), the bot plans inside them. Battle side: SIM.md §1.1 token pieces.
 * **Bonds**: bondsMeta.js (BOARD distinct, BOARD_AND_DECK, 绝技 elites, 调和 +1 — the state and the views mark it
   `harmony: 1`, DESIGN §21.26 —, 独行 downward, 助力 upper tiers, 变形同构体 grants). Σ activated layers for the hidden
   core = Σ layers of active bonds at the boss round's prep end.

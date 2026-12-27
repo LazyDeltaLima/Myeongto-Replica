@@ -1,7 +1,6 @@
 // ui/gameLogic/camera.js — prep camera, boss-field tile mapping, owner band. Re-exported from ../gameLogic.js.
 
 import { GEO, PHASE } from '../../../../shared/constants.js';
-import { BOSS_ROW_SHIFT, MAX_COL } from '../../render/prepfield.js';
 /** @import { Pub } from './shared.js' */
 import { int } from './shared.js';
 import { isObj } from '../../../../shared/values.js';
@@ -94,7 +93,7 @@ export function prepCameraFor(pub, myId, folded = false) {
  * (`busy`: the drop target and the wheel sit on tiles of the camera in use — the caller asks again once that ends), and
  * nothing when the current request (`current` { kind, opts }) already has that state. `sideBy`: the official side camera
  * (a held or a selected piece, docs/rules/ui.md 「기물을 고르고 집을 때의 측면 카메라」), `at`: the selected piece's board tile.
- * @param {{ pub: any, myId: string|null, ownPrep: boolean, folded: boolean, pen?: boolean, busy?: boolean,
+ * @param {{ pub: Pub, myId: string|null, ownPrep: boolean, folded: boolean, pen?: boolean, busy?: boolean,
  *   sideBy?: boolean, at?: { row: number, col: number }|null,
  *   current?: { kind: string, opts?: { rect?: object, side?: string, shop?: boolean, sideBy?: boolean,
  *     at?: { row: number, col: number }|null } }|null }} s
@@ -163,7 +162,7 @@ export function deployFoldsShop(o) {
 
 /**
  * The field the own pieces are deployed on (server/match/Match.js deployFieldOf): 'bossL' / 'bossR' in the prep of a
- * boss round (the same pairing as `prepCamera`), else 'normal'. Placement legality (`placementContext` → `deployMap`
+ * boss round (the same pairing as `prepCamera`), else 'normal'. Placement legality (`placementContext` → `buildDeployMap`
  * with `field`) reads that field's tiles.
  * @param {Pub} pub
  * @param {string|null} myId
@@ -174,26 +173,8 @@ export function deployFieldOf(pub, myId) {
   return cam.kind === 'bossPrep' ? (cam.opts.side === 'R' ? 'bossR' : 'bossL') : 'normal';
 }
 
-/**
- * The stage tile [row, col] of board tile (r, c) on deploy field `field` (server/match/board.js fieldTile): the boss
- * prep's display transform (render/prepfield.js bossPrepField: row − 7, the right half mirrored col c → 20 − c).
- * @param {string} field @param {number} r @param {number} c
- * @returns {[number, number]}
- */
-export function fieldTile(field, r, c) {
-  if (field !== 'bossL' && field !== 'bossR') return [r, c];
-  return [r + BOSS_ROW_SHIFT, field === 'bossR' ? MAX_COL - c : c];
-}
-
-/**
- * The board tile of stage tile (r, c) on deploy field `field` (server/match/board.js boardTileOf).
- * @param {string} field @param {number} r @param {number} c
- * @returns {[number, number]}
- */
-export function boardTileOf(field, r, c) {
-  if (field !== 'bossL' && field !== 'bossR') return [r, c];
-  return [r - BOSS_ROW_SHIFT, field === 'bossR' ? MAX_COL - c : c];
-}
+/** Board tile ↔ stage tile of a deploy field: the boss prep's display transform (render/prepfield.js bossPrepField). */
+export { fieldTile, boardTileOf } from '../../../../shared/deploy.js';
 
 /** The band (策略) a player picked, from m.public.players[].bandId (Match.js marksPublic) — the detail card shows it
  *   on a teammate's unit (user playtest #2 item 2: watching a teammate revealed nothing about their 策略).

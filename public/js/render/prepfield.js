@@ -15,9 +15,11 @@
 // leader's spawn tile on the boss field, server/match/waves.js previewOf) — the Final Assault prep shows it standing
 // there instead of in the pen, and lights its hit tiles in red beside an operator's orange range preview (render/app.js).
 
-/** Board row → display (boss-field) row: row − 7 (server/match/board.js BOARD_ROWS_ABOVE_BOSS is +7, the inverse). */
-export const BOSS_ROW_SHIFT = -7;
-export const MAX_COL = 20;
+import { BOSS_ROW_OFFSET, GEO } from '../../../shared/constants.js';
+
+/** Board row → display (boss-field) row: row − 7 (shared/deploy.js BOARD_ROWS_ABOVE_BOSS is +7, the inverse). */
+export const BOSS_ROW_SHIFT = BOSS_ROW_OFFSET;
+export const MAX_COL = GEO.COLS - 1;
 
 /** @import { HitArea } from './pick.js' */
 

@@ -520,7 +520,7 @@ describe('match UI of a 自选 piece', () => {
   test('placement reads the operator\'s position (阿斯卡纶 melee) through the own getter', () => {
     const get = G.diyGetter(getChess, priv, D);
     const ctx = G.placementContext({ priv, stage: null, editable: true, getChess: get, backups: D.backups });
-    assert.equal(G.piecePosition(ctx, { kind: 'chess', id: T5A }), 'MELEE');
+    assert.equal(G.piecePosition(ctx, { kind: 'chess', id: T5A }), 'melee');
   });
 
   // maintainer decision 2026-10-08: no 「自选」 badge on the card — upstream 0def7bab's removed

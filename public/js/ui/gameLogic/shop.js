@@ -4,6 +4,7 @@
 import { GEO } from '../../../../shared/constants.js';
 /** @import { Bag } from './shared.js' */
 import { isObj } from '../../../../shared/values.js';
+import { mergeTile, tileKey } from '../../../../shared/deploy.js';
 import { ascensionStep } from './draft.js';
 import { N_, t, tName } from '../../../../shared/i18n.js';
 
@@ -48,12 +49,10 @@ export function mergeProgress(priv, chessId, getChess = () => null) {
 
 /**
  * Where the elite appears when gaining one more normal copy of `chessId` completes a merge now (PRTS 卫戍协议/帮助
- * "若消耗已部署至作战区的干员，则发送至作战区对应位置"; mirror of server board.js mergeTile / PlayerState._mergeChess): the
- * board tile of the deployed copy that deploys first (col asc, then row desc: by column from the left, top to bottom —
- * Battle.start) — `{ row, col, dir }` — or null (no
+ * "若消耗已部署至作战区的干员，则发送至作战区对应位置"; PlayerState._mergeChess): the
+ * board tile of the deployed copy that deploys first (shared/deploy.js mergeTile) — `{ row, col, dir }` — or null (no
  * merge — an elite card never merges, see mergeProgress — or no copy is deployed: the elite goes to the hand). The
  * copies stand on legal tiles, and the elite is the same operator, so the tile needs no legality check here.
- * @param {Bag | null | undefined} priv
  * @param {Bag | null | undefined} priv
  * @param {string} chessId
  * @param {(id:string)=>Bag|null|undefined} [getChess]
@@ -66,9 +65,8 @@ export function mergeTarget(priv, chessId, getChess = () => null) {
   const base = c?.baseId || chessId;
   const board = (Array.isArray(priv?.board) ? priv.board : []).filter((/** @type {Bag | null | undefined} */ p) => p?.kind === 'chess' && !p.golden && Number.isInteger(p.row) && Number.isInteger(p.col)
     && !String(p.id).endsWith('_b') && (p.id === base || getChess(p.id)?.baseId === base));
-  if (!board.length) return null;
-  board.sort((/** @type {Bag} */ a, /** @type {Bag} */ b) => a.col - b.col || b.row - a.row);
-  return { row: board[0].row, col: board[0].col, dir: board[0].dir || 'RIGHT' };
+  const at = mergeTile(board.map((/** @type {Bag} */ p) => ({ key: tileKey(p.row, p.col), dir: p.dir })));
+  return at && { row: at.r, col: at.c, dir: at.dir || 'RIGHT' };
 }
 
 /** Whether every hand slot is taken (the server refuses every purchase / reward pick then: HAND_FULL, GitHub #82). @param {Bag | null | undefined} priv */

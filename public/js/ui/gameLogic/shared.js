@@ -27,8 +27,7 @@ export const int = (v, d = 0) => (Number.isInteger(v) ? v : d);
 /** @param {number} v @param {number} lo @param {number} hi */
 export const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
 
-/** Stable key of a board tile. @param {number} row @param {number} col */
-export const tileKey = (row, col) => `${row},${col}`;
+export { tileKey } from '../../../../shared/deploy.js';
 
 /**
  * Whether a match is a 独立模拟 (not the 同盟 kind, however many doctors are left in it). `mode` is the mode's record

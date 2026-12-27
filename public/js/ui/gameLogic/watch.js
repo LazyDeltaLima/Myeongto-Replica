@@ -42,7 +42,8 @@ export function cycleField(fields, current, dir = 1) {
 }
 
 /**
- * What clicking a teammate row asks the server to watch, or why it can't (mirror of server Match.watch): an
+ * What clicking a teammate row asks the server to watch, or why it can't (server-run combat; the server's own
+ * check, Match.watch, only wants a field that is up or a living player's board): an
  * eliminated player has no board to watch; any live field may be watched, during 最终攻势 / 隐秘核心 the other pair's
  * boss field too (the official game hides it, "无法查看另一组队友的战场情况" — a convenience for every season,
  * maintainer decision 2026-11-20).

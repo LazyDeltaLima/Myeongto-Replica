@@ -142,6 +142,9 @@ export const GEO = Object.freeze({
   PARTNER_COL_OFFSET: 8,
 });
 
+/** Row offset mapping board rows (9..12) onto boss-field rows (2..5): the official player_map_ud_offset 7. */
+export const BOSS_ROW_OFFSET = -7;
+
 export const AREA = Object.freeze({ BOARD: 'board', HAND: 'hand', TEMP: 'temp', OUTSIDE: 'outside' });
 
 /**

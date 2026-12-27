@@ -40,8 +40,8 @@
  */
 import { PHASE, ERR } from '../../../shared/constants.js';
 import { OK, fail } from './common.js';
-import { inField, fieldTile, tileKey } from '../board.js';
-import { bandSkillTileOk } from '../../../shared/bandSkillTile.js';
+import { tileKey } from '../board.js';
+import { bandSkillTileAt } from '../../../shared/bandSkillTile.js';
 import {
   bandStages, bandStageIndex, SKILL_COST_COUNTER, STAGE_COUNTER, COMMAND_STAGE_COUNTER, bandCommandKey, hasCommandStages,
   commandStageActs, COMMAND_CHOICE_KEY, TEAM_UNIQUE_KEYS,
@@ -60,7 +60,6 @@ const READY_ROUND = 'band:skill:ready';
 export const COST_DELTA = SKILL_COST_COUNTER;
 
 const TARGET_FIELDS = ['uid', 'slot', 'row', 'col'];
-const OBSTACLE_ROLES = new Set(['crate', 'mound']);
 const int = (/** @type {unknown} */ v, d = 0) => { const n = Math.trunc(Number(v)); return Number.isFinite(n) ? n : d; };
 
 export class MatchBandSkill {
@@ -176,28 +175,10 @@ export class MatchBandSkill {
    * @this {Match}
    */
   _bandSkillTile(ps, row, col, filter) {
-    if (!inField(row, col)) return false;
-    const stage = this.stage;
-    if (!stage || !Array.isArray(stage.rows)) return false;
     const field = typeof this.deployFieldOf === 'function' ? this.deployFieldOf(ps) : 'normal';
-    const [sr, sc] = fieldTile(field, row, col);
-    const line = typeof stage.rows[sr] === 'string' ? stage.rows[sr] : null;
-    const g = line ? line[sc] : null;
-    const tile = g != null && stage.tiles && Object.hasOwn(stage.tiles, g) ? stage.tiles[g] : null;
-    // the tile itself: ground passable, not a door, buildable for PASSABLE_AND_BUILDABLE (shared with the drag highlight)
-    if (!bandSkillTileOk(tile, filter)) return false;
-    // an active obstacle device on the tile (a crate, a mound) closes it as it closes deployment (board.js)
-    for (const d of Array.isArray(stage.devices) ? stage.devices : []) {
-      if (!d || !Array.isArray(d.pos) || d.pos[0] !== sr || d.pos[1] !== sc || !OBSTACLE_ROLES.has(d.role)) continue;
-      const over = ps.deviceOverrides && d.alias != null && Object.hasOwn(ps.deviceOverrides, d.alias) ? !!ps.deviceOverrides[d.alias] : null;
-      if (over ?? (typeof d.active === 'boolean' ? d.active : !d.hidden)) return false;
-    }
-    if (filter === 'PASSABLE_AND_BUILDABLE') {
-      if (ps.board.has(tileKey(row, col))) return false;
-      // a 宝藏探机 chest makes its tile undeployable while it stands (content/bands/meta.js BAND_CHEST)
-      if (ps.bandChestsNow().some((x) => x.row === row && x.col === col)) return false;
-    }
-    return true;
+    // (a 宝藏探机 chest makes its tile undeployable while it stands: content/bands/meta.js BAND_CHEST)
+    const taken = (/** @type {string} */ k) => ps.board.has(k) || ps.bandChestsNow().some((x) => tileKey(x.row, x.col) === k);
+    return bandSkillTileAt(this.stage, row, col, filter, { field, deviceOverrides: ps.deviceOverrides, taken });
   }
 
   /**

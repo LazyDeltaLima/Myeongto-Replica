@@ -79,7 +79,7 @@ test('#22 望\'s 棋子: a hand piece goes on a 高台 (ranged tile) as well as 
 });
 
 /** The owner's attack-range keys on the board (the server's own reading). */
-const rangeOf = (ps, owner) => ps._ownerRangeOf({ kind: 'token', ownerUid: owner.uid, id: '' });
+const rangeOf = (ps, owner) => ps.summonExcluded({ kind: 'token', ownerUid: owner.uid, id: ANCHOR });
 /** The summon stack of `owner` in the hand. */
 const stackOf = (ps, owner, tokenId) => ps.hand.find((p) => p && p.kind === 'token' && p.id === tokenId && p.ownerUid === owner.uid);
 /** The client's legality of dropping `uid` on (r, c), from the player's private view. */
@@ -147,7 +147,7 @@ test('#26 凯尔希·思衡托\'s 战术锚点 as a hand piece: only on a ranged
   // placed on a 高台 outside her range; then she turns so that her range takes that tile in: the anchor goes back
   for (const dir of ['RIGHT', 'UP', 'DOWN', 'LEFT']) {
     const atDir = { key: tileKey(12, 5), piece: kal, dir };
-    const keys = ps._ownerRangeOf({ kind: 'token', ownerUid: kal.uid, id: '' }, atDir);
+    const keys = ps.summonExcluded({ kind: 'token', ownerUid: kal.uid, id: ANCHOR }, atDir);
     const spot = tiles.find(([r, c, legal]) => legal && keys.has(tileKey(r, c)));
     if (!spot) continue;
     assert.deepEqual(m.handle('p_0', { t: 'g.move', uid: stack.uid, to: { area: 'board', row: spot[0], col: spot[1] } }), { ok: true }, 'onto a free 高台 outside her range');

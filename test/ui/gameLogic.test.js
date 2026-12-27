@@ -11,7 +11,7 @@ import {
   diySlotTier, startStepCount, diyChooseRows, toggleDiyChoice, settleDiyChoice,
   phaseMode, phaseBanner, bossRoundOf, isCombatPhase, isBossPhase, bondLayersPaused, countdownState, phaseTotalSeconds, sortBonds, bondTier, nextThreshold, bondRequireCount,
   holdsBattleEnd, settleBattleEnd, ownRoundLoss, roundResultBox, RESULT_BOX_MS,
-  bondMembers, memberHeadCount, memberLit, bannedPerBond, priceTone, mergeProgress, shopBlockReason, deploySets, indexPieces, placementContext, canPlace,
+  bondMembers, memberHeadCount, memberLit, bannedPerBond, priceTone, mergeProgress, shopBlockReason, indexPieces, placementContext, canPlace,
   boardTargets, dropIntent, normalizeDraft, normalizeSp, normalizePersonalChoice, groupEnemies, factionTypes, snapHud, bossFrac, attackInterval, fmtNum, setNumberUnitMode, numberUnitMode,
   rangeGridBox, shortcutFor, sanitizeSettings, showMatchToast, DEFAULT_SETTINGS, normalizeResult, cycleField, fieldLabel, homeFieldId,
   activeBubbles, sortedPlayers, tileKey, prepCapsuleLabel, prepCamera, teamFrameIds, dropFailureReason, terrainInfo,
@@ -365,16 +365,12 @@ describe('shop', () => {
 });
 
 describe('placement mirror (canPlace)', () => {
-  test('deploySets uses stage deployTiles, derived legend as fallback', () => {
-    const d = deploySets(STAGE);
-    assert.ok(d.melee.has('9,3') && d.ranged.has('9,3'));
-    assert.ok(!d.melee.has('10,4') && d.ranged.has('10,4'), 'high ground: ranged only');
-    assert.ok(!d.ranged.has('9,2'), 'objective not deployable');
-    const { deployTiles, ...noDt } = STAGE; // eslint-disable-line no-unused-vars
-    const d2 = deploySets(noDt);
-    assert.deepEqual([...d2.melee].sort(), [...d.melee].sort());
-    assert.deepEqual([...d2.ranged].sort(), [...d.ranged].sort());
-    assert.equal(deploySets(null).melee.size, 0);
+  test('the context\'s deploy tiles: the stage legend\'s classes, none without a stage', () => {
+    const { deploy } = ctxFor(privWith({}));
+    assert.equal(deploy.get('9,3'), 'melee');
+    assert.equal(deploy.get('10,4'), 'ranged', 'high ground: ranged only');
+    assert.equal(deploy.has('9,2'), false, 'objective not deployable');
+    assert.equal(placementContext({ priv: null, stage: null, editable: true }).deploy.size, 0);
   });
   test('melee vs ranged tiles', () => {
     const m = piece(MELEE);

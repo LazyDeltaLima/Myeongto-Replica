@@ -9,7 +9,7 @@
 /** @import { Piece, PieceLoc } from './pieces.js' */
 import { ERR } from '../../../shared/constants.js';
 import { msg, dn } from '../../../shared/i18n.js';
-import { tileKey, parseKey, inField, canPlace, placeClass, freeSlot, pieceDir, parseDir, ownerRangeKeys, ownerBesideKeys } from '../board.js';
+import { tileKey, parseKey, inField, canPlace, placeClass, freeSlot, pieceDir, parseDir, summonRangeKeys, summonExcludedKeys } from '../board.js';
 import { attackRangeGrid, loadoutRecord, resolveRecordLoadout } from '../../../shared/loadoutRecord.js';
 import { OK, fail } from './common.js';
 
@@ -90,39 +90,33 @@ export class PlayerPlacement {
    * The 'r,c' keys of the attack range of a range-bound summon's owner (player report #9 after 0.1.0: 伺夜's tactical
    * point could be placed anywhere; PRTS 狼群 特性 "只能部署在召唤者攻击范围内"): the owner's loadout-resolved range grid
    * (shared/loadoutRecord.js attackRangeGrid — what the deploy wheel previews) rotated by its facing around its board
-   * tile (board.js ownerRangeKeys). Null when the piece is not range-bound or its owner is not on the board (the other
+   * tile (shared/deploy.js summonRangeKeys). Null when the piece is not range-bound or its owner is not on the board (the other
    * rules refuse such a placement). An `ownerBeside` summon (涤火杰西卡's 机动盾牌, T1 "只能放置于涤火杰西卡四周"): the four tiles
    * next to its owner instead.
-   * @param {any} piece
+   * @param {Piece | null | undefined} piece
    * @param {OwnerAt | null} [owner] the owner's position to use instead of its current one
    * @returns {Set<string> | null}
    * @this {PlayerState}
    */
   summonRange(piece, owner = null) {
     if (!piece || piece.kind !== 'token') return null;
-    const tok = this.gd.token(piece.id);
-    if (tok?.ownerBeside === true) {
-      const at = this._summonOwnerAt(piece, owner);
-      if (!at) return null;
-      const [r, c] = parseKey(at.key);
-      return ownerBesideKeys(r, c);
-    }
-    if (tok?.ownerRange !== true) return null;
-    return this._ownerRangeOf(piece, owner);
+    const at = this._summonOwnerAt(piece, owner);
+    return summonRangeKeys(this.gd.token(piece.id), at, () => this._ownerGrid(at));
   }
 
   /**
    * The 'r,c' keys an outside-bound summon may NOT stand on — its owner's attack range (tokens `ownerRangeOutside`: PRTS
    * 战术锚点 "仅可以部署在凯尔希·思衡托攻击范围外的远程位"; 0.2.0 WE2) — or null (not outside-bound, or the owner is off the
    * board). Same range as summonRange.
-   * @param {any} piece
+   * @param {Piece | null | undefined} piece
    * @param {OwnerAt | null} [owner]
    * @returns {Set<string> | null}
    * @this {PlayerState}
    */
   summonExcluded(piece, owner = null) {
-    if (!piece || piece.kind !== 'token' || this.gd.token(piece.id)?.ownerRangeOutside !== true) return null;
-    return this._ownerRangeOf(piece, owner);
+    if (!piece || piece.kind !== 'token') return null;
+    const at = this._summonOwnerAt(piece, owner);
+    return summonExcludedKeys(this.gd.token(piece.id), at, () => this._ownerGrid(at));
   }
 
   /**
@@ -138,18 +132,15 @@ export class PlayerPlacement {
   }
 
   /**
-   * The owner's attack-range keys of a summon piece (summonRange / summonExcluded), or null when its owner is off the board.
-   * @param {Piece} piece @param {OwnerAt | null} [owner]
+   * The attack-range grid (facing RIGHT) of a summon's owner under its loadout (summonRange / summonExcluded).
+   * @param {OwnerAt | null} at
    * @this {PlayerState}
    */
-  _ownerRangeOf(piece, owner = null) {
-    const at = this._summonOwnerAt(piece, owner);
+  _ownerGrid(at) {
     const chess = at && this.gd.chess(at.piece.id);
     if (!chess) return null;
     const rec = /** @type {import('../../../shared/loadoutRecord.js').ChessRecord} */ (this.fieldRecord(chess)); // 0.2.0 补位: a stand-in's own range (its backup selection)
-    const grid = attackRangeGrid(loadoutRecord(rec, resolveRecordLoadout(rec, this.loadoutFor(chess)))) || rec.rangeGrid;
-    const [r, c] = parseKey(at.key);
-    return ownerRangeKeys(grid, r, c, at.dir);
+    return attackRangeGrid(loadoutRecord(rec, resolveRecordLoadout(rec, this.loadoutFor(chess)))) || rec.rangeGrid;
   }
 
   /**
