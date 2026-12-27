@@ -8,7 +8,7 @@
 
 import { DIFFICULTY_NAMES, isAscensionStep } from '../../../shared/constants.js';
 import { html, DifficultyIcon, Icon } from './components.js';
-import { uiUrl } from './assetUrls.js';
+import { uiUrl } from '../assetUrls.js';
 import { data } from '../data.js';
 import { t } from '../../../shared/i18n.js';
 import { presetName } from './ruleset.js';

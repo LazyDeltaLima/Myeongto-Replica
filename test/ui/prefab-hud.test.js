@@ -14,7 +14,7 @@ import { clipPeak, scriptAnim, bannerText, packBanners } from '../../public/js/u
 import { OFFICIAL_THEMES, matchTheme, themeAssetUrl, unknownPrefabFields, DRAWN_PREFABS, packSlot } from '../../public/js/ui/prefab/theme.js';
 import { tintFilter, tintSteps } from '../../public/js/ui/prefab/color.js';
 import { sanitizeSettings, DEFAULT_SETTINGS } from '../../public/js/ui/gameLogic/settings.js';
-import { pauseAvailable } from '../../public/js/ui/matchStatus.js';
+import { pauseAvailable } from '../../public/js/ui/gameLogic/matchStatus.js';
 import { PauseButton } from '../../public/js/ui/hud.js';
 import { PHASE } from '../../shared/constants.js';
 import { familySource } from '../helpers/sourceFamily.js';

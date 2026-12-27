@@ -1,5 +1,6 @@
 {
  "public/js/assets.js": 51,
+ "public/js/assetUrls.js": 41,
  "public/js/audioSnapshot.js": 6,
  "public/js/battle/observe.js": 1,
  "public/js/battle/runner.js": 5,
@@ -8,7 +9,7 @@
  "public/js/i18n/leftovers.js": 2,
  "public/js/illust-res.js": 3,
  "public/js/preload.js": 1,
- "public/js/render/app/gl-check.js": 7,
+ "public/js/render/app/gl-check.js": 6,
  "public/js/render/app/host.js": 26,
  "public/js/render/app/pick.js": 4,
  "public/js/render/app/pixi.js": 6,
@@ -41,7 +42,6 @@
  "public/js/screens/title.js": 4,
  "public/js/ui/abilityLines.js": 1,
  "public/js/ui/allianceScene.js": 4,
- "public/js/ui/assetUrls.js": 41,
  "public/js/ui/chat.js": 18,
  "public/js/ui/chatTime.js": 1,
  "public/js/ui/compat.js": 6,

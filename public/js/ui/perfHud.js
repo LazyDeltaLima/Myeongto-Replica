@@ -48,7 +48,7 @@
 
 import { loadPref, savePref, store } from '../store.js';
 import { settingsStore } from './settings.js';
-import { qualityInEffect } from '../render/auto-quality.js';
+import { qualityInEffect } from '../auto-quality.js';
 import { battleRunner } from '../battle/runner.js';
 import { setPerfSource } from '../diag.js';
 import { net } from '../net.js';

@@ -28,7 +28,7 @@
 import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
 import { html, Icon, TierChip, Countdown, MicroLabel, Button, useScrollEdges } from './components.js';
 import { Img, RichText, PlayerAvatar, GIcon, itemSkillIconUrl } from './gameComponents.js';
-import { itemIconUrl, enemyIconUrl, uiUrl, bandIconUrl } from './assetUrls.js';
+import { itemIconUrl, enemyIconUrl, uiUrl, bandIconUrl } from '../assetUrls.js';
 import { bandSkillText } from './bandSkill.js';
 import { richTextPlain } from './richText.js';
 import { ascensionStep, sortedPlayers } from './gameLogic.js';

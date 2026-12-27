@@ -3,7 +3,7 @@
 import { GEO } from '../../../../shared/constants.js';
 import { attackRangeGrid } from '../../../../shared/loadoutRecord.js';
 import { meleeOnHighGround } from '../../../../shared/highGround.js';
-import { pieceDir, rangeTiles } from '../facing.js';
+import { pieceDir, rangeTiles } from './facing.js';
 /** @import { Bag } from './shared.js' */
 import { tileKey } from './shared.js';
 import { boardTileOf, fieldTile } from './camera.js';

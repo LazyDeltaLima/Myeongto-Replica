@@ -35,7 +35,7 @@ import { LoadoutButton } from './loadout.js';
 import { useFitLine } from '../ui/fitLine.js';
 import { actions } from '../ui/gameActions.js';
 import { factionTypes, sortedPlayers, phaseTotalSeconds, startStepCount } from '../ui/gameLogic.js';
-import { enemyIconUrl, factionIconUrl } from '../ui/assetUrls.js';
+import { enemyIconUrl, factionIconUrl } from '../assetUrls.js';
 import { useStore } from '../store.js';
 import { data, localAsset } from '../data.js';
 import { t, tParts } from '../../../shared/i18n.js';

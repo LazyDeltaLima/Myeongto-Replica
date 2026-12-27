@@ -23,7 +23,7 @@ import { FeedbackModal, feedbackStore } from './feedback.js';
 import { bondBoardOf } from './hudArt.js';
 import { bondDropdownItems } from './gameComponents.js';
 import { swapAvatarArt } from './equipReplace.js';
-import { bondIconUrl, enemyIconUrl, itemIconUrl, uiUrl } from './assetUrls.js';
+import { bondIconUrl, enemyIconUrl, itemIconUrl, uiUrl } from '../assetUrls.js';
 import { skinArt, skinAvatarUrl } from './skins.js';
 import { DIY, consoleItemEntries, debugEnemyEntries, debugEntries, diySlotsFullOf, filterDebugEntries, filterItemEntries, ourSideEnemyKeys, ownedBondSets } from './consoleLists.js';
 import { ownDiyRecord, pieceBondIds } from './gameLogic.js';

@@ -1025,8 +1025,8 @@ describe('선발 kits (server/sim/content/kits/ops/op-wang / chen3 / wisdel / ob
     }
   });
 
-  test('棋子 / 医疗探机: placed without the direction step by their prefabs (`noDir`, ui/facing.js needsFacing)', async () => {
-    const { needsFacing } = await import('../public/js/ui/facing.js');
+  test('棋子 / 医疗探机: placed without the direction step by their prefabs (`noDir`, ui/gameLogic/facing.js needsFacing)', async () => {
+    const { needsFacing } = await import('../public/js/ui/gameLogic/facing.js');
     const TOKENS = JSON.parse(readFileSync(path.join(ROOT, 'data/tokens.json'), 'utf8'));
     const getToken = (id) => TOKENS[id] || BACKUPS.tokens[id] || null;
     const ctx = (piece) => ({ pieces: new Map([[7, { piece }]]), getToken });

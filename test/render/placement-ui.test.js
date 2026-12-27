@@ -50,7 +50,7 @@ describe('local patch: placement UI', () => {
   });
 
   test('heal ranges: a 医疗 operator other than a 咒愈师 — every pool record of both seasons, as their client attack abilities', async () => {
-    const { healRange, previewHeal } = await import('../../public/js/ui/facing.js');
+    const { healRange, previewHeal } = await import('../../public/js/ui/gameLogic/facing.js');
     const { readFileSync } = await import('node:fs');
     const load = (f) => { const d = JSON.parse(readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8')); return Object.values(d.units || d); };
     const recs = [...load('data/chess.json'), ...load('data/backups.json'), ...load('data/seasons/act3autochess/chess.json')];

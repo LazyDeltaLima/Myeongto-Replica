@@ -11,10 +11,10 @@
 //     m.public.pausedAt, ms epoch). Only solo battles offer it (`pauseAvailable`); while paused every HUD clock is
 //     frozen at the pause moment (`frozenNow`).
 
-import { PHASE } from '../../../shared/constants.js';
-import { isObj } from '../../../shared/values.js';
+import { PHASE } from '../../../../shared/constants.js';
+import { isObj } from '../../../../shared/values.js';
 
-/** @import { Pub } from './gameLogic/shared.js' */
+/** @import { Pub } from './shared.js' */
 /**
  * @typedef {{ modes?: Record<string, { rounds?: Record<string, { levelMaxPlayTime?: number }> }>,
  *   bossOvertimeDrainPerSec?: number, [key: string]: unknown }} StatusConfig  data/config.json, the keys read here

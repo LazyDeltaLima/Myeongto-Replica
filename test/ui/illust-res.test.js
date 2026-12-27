@@ -11,7 +11,8 @@ import { createHash } from 'node:crypto';
 import { phoneScreen, illustEntry, illustListed, illustFull, setIllustFull, savedIllust, deviceIllustFull, illustStore, ILLUST_PREF, PHONE_SHORT_SIDE }
   from '../../public/js/illust-res.js';
 import { buildSkinCatalog, loadSkinCatalog, skinsStore } from '../../public/js/ui/skins.js';
-import { illustDiff, illustNote } from '../../public/js/resources.js';
+import { illustDiff } from '../../public/js/resources.js';
+import { illustNote } from '../../public/js/ui/resourceUi.js';
 import { fakeIndexedDB } from '../helpers/fake-indexeddb.js';
 
 const RULE = 'docs/rules/ui.md 「정비 화면 HUD」 (the 立绘 copies)';

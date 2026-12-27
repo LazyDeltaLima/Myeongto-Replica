@@ -96,7 +96,7 @@ describe('user playtest #6: summons placed by hand (real server, headless Chrome
       assert.ok(drone, '赫默\'s 医疗探机 card is in the hand');
       assert.ok(dev && dev.count === 2, `凯瑟琳's 支援装置 card ×2 (${dev && dev.count})`);
       await c.shot('hand-cards');
-      // the drone on a free tile: it has no direction, so no wheel (ui/facing.js facingless)
+      // the drone on a free tile: it has no direction, so no wheel (ui/gameLogic/facing.js facingless)
       const dt = await c.freeTileFor(drone.uid, { prefer: 'back' });
       await c.drag(await c.piecePoint(drone.uid), await c.tilePoint(dt.row, dt.col));
       await c.page.waitForFunction((id) => (globalThis.__SP__.store.get().match.private?.board || []).some((p) => p.id === id), { timeout: 4000 }, DRONE);

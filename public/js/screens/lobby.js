@@ -62,7 +62,7 @@ import { DIFFICULTIES, DIFFICULTY_NAMES, DIFFICULTY_COLORS, ROOM_CODE_LEN, MAX_S
   MAX_ASCENSION, isAscensionStep } from '../../../shared/constants.js';
 import { html, Button, Icon, MicroLabel, Modal, TextField, PingPill, OnlinePill, Tooltip, Spinner, DifficultyIcon, doctorNo, gradeName } from '../ui/components.js';
 import { Sprite, Img } from '../ui/gameComponents.js';
-import { uiUrl } from '../ui/assetUrls.js';
+import { uiUrl } from '../assetUrls.js';
 import { toast, toastError } from '../ui/toasts.js';
 import { openGuide } from '../ui/guide.js';
 import { useFitLine } from '../ui/fitLine.js';

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { inspectRange, skillButton } from '../../public/js/screens/game/range.js';
 import { renderInfo } from '../../public/js/render/app/info.js';
-import { rangeTiles } from '../../public/js/ui/facing.js';
+import { rangeTiles } from '../../public/js/ui/gameLogic/facing.js';
 import { unitStatsEntry } from '../../shared/protocol.js';
 import { makeBattle } from '../helpers/battleHarness.js';
 

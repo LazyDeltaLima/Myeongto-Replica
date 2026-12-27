@@ -25,7 +25,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from '../../vendor/hooks.module.js';
 import { html } from './components.js';
 import { LocalSprite } from './gameComponents.js';
-import { DIRS, DIR_LABEL, DEAD_ZONE_TILES, dirFromDelta, dirFromKey, rangeTiles, normDir, boardDir, viewMirrored } from './facing.js';
+import { DIRS, DIR_LABEL, DEAD_ZONE_TILES, dirFromDelta, dirFromKey, rangeTiles, normDir, boardDir, viewMirrored } from './gameLogic/facing.js';
 import { dirArt, dirBasis, insideDiamond, PlaceWheelArt, DIR_HALF_TILES } from './placeArt.js'; // local patch: the official selector
 import { facingSwallows, facingEnter } from './gameLogic.js';
 import { settingsStore } from './settings.js';
@@ -61,7 +61,7 @@ export const rawOf = (view) => (view && view.raw) || view || null;
 
 /** Range highlight of the wheel / a selected unit (orange, drawn under the units by the render engine). */
 export const FACING_STYLE = Object.freeze({ group: 'facing', color: 0xff9c33, fill: 0.36, line: 1 });
-/** The wheel's range of a heal-range unit (ui/facing.js healRange): blue stripes on the 3D board. */
+/** The wheel's range of a heal-range unit (ui/gameLogic/facing.js healRange): blue stripes on the 3D board. */
 export const FACING_HEAL_STYLE = Object.freeze({ ...FACING_STYLE, color: 0x33c8ff, heal: true });
 
 // ---- view bridge ---------------------------------------------------------------------------------------------------

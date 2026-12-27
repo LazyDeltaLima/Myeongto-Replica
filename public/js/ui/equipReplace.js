@@ -18,7 +18,7 @@ import { useEffect, useState } from '../../vendor/hooks.module.js';
 import { html, Modal, Button, TierChip, MicroLabel } from './components.js';
 import { UnitThumb, RichText, GIcon } from './gameComponents.js';
 import { data, localAsset } from '../data.js';
-import { uiUrl } from './assetUrls.js';
+import { uiUrl } from '../assetUrls.js';
 import { t, tParts } from '../../../shared/i18n.js';
 import { cx } from '../util.js';
 import { isObj } from '../../../shared/values.js';

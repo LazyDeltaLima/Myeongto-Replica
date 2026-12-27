@@ -17,7 +17,7 @@ import { underframeRect } from '../../public/js/ui/underframe.js';
 import { panelSide, panelSlots, chessLoadout, prepCamera, bondPopupPlace, BPOP } from '../../public/js/ui/gameLogic.js';
 import { checkButtons } from '../../public/js/ui/hud.js';
 import { DATA } from '../match/harness.js';
-import { skillRecordIconUrl } from '../../public/js/ui/assetUrls.js';
+import { skillRecordIconUrl } from '../../public/js/assetUrls.js';
 import { familySource } from '../helpers/sourceFamily.js';
 
 const maxRow = (areas) => Math.max(...areas.map((a) => a.r1));
@@ -333,7 +333,7 @@ describe('§16: chessLoadout (m.private.loadout → skill / module shown)', () =
   test('integration: the card / wheel range = the battle unit\'s range (an equipped "攻击范围扩大" module grid)', async () => {
     const { makeBattle } = await import('../helpers/battleHarness.js');
     const { attackRangeGrid } = await import('../../shared/loadoutRecord.js');
-    const { previewGrid } = await import('../../public/js/ui/facing.js');
+    const { previewGrid } = await import('../../public/js/ui/gameLogic/facing.js');
     const get2 = (id) => DATA.chess[id] || null;
     const key = (g) => g.map(([r, c]) => `${r},${c}`).sort().join(' ');
     let changed = 0;

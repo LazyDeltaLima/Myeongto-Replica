@@ -6,7 +6,7 @@
 // back to upstream's CSS hexagon. Without the manifest sprites the bar keeps upstream's CSS look (no `has-shop-art`).
 //
 // A later season with its own default UI theme (规程: ac_n_initial, maintainer decision 2026-11-10 — its sizes and art in
-// that season only) has the theme's sprites in the season's manifest view (`seasonSkin/*`, ui/assetUrls.js
+// that season only) has the theme's sprites in the season's manifest view (`seasonSkin/*`, assetUrls.js
 // withSeasonArt): they replace the same-named ones, the three card frames by the theme's names, and the bar takes
 // `has-shop-theme` (the theme prefabs' geometry, css/shop-art.css 「规程 default theme」).
 //
@@ -22,7 +22,7 @@
 //                        `_garrisonIcon`; matched against in-game screenshots 2026-10-06 — 刺玫 differs there, see the doc)
 
 import { data, localAsset } from '../data.js';
-import { uiUrl } from './assetUrls.js';
+import { uiUrl } from '../assetUrls.js';
 import { sampleClip, keptFrames, KEYFRAME_TOLERANCE } from './prefab/player.js';
 import { parseHex, tintFilter, dissolveCover as ddCover } from './prefab/color.js';
 import { particleHolder } from './prefab/particles.js';

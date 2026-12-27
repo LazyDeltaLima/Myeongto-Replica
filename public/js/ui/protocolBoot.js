@@ -11,7 +11,7 @@
 // shows at once, without the motion. Styles: css/screens/protocol-boot.css.
 import { html, Icon } from './components.js';
 import { PlayerAvatar } from './gameComponents.js';
-import { uiUrl } from './assetUrls.js';
+import { uiUrl } from '../assetUrls.js';
 import { data } from '../data.js';
 import { t } from '../../../shared/i18n.js';
 import { cx } from '../util.js';

@@ -550,7 +550,7 @@ export class Client {
   }
 
   /** An empty legal tile for a piece (mirrors the deploy rules: melee on melee tiles, ranged anywhere) and the piece's
-   *  `noDir` (a summon placed without a direction: ui/facing.js hasFacing). */
+   *  `noDir` (a summon placed without a direction: ui/gameLogic/facing.js hasFacing). */
   freeTileFor(uid, { prefer = 'gate' } = {}) {
     return this.page.evaluate((uid, prefer) => {
       const { store, data } = globalThis.__SP__;

@@ -15,7 +15,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from '../../ven
 import { html, gradeName, ascensionName } from './components.js';
 import { DIFFICULTY_NAMES, isAscensionStep } from '../../../shared/constants.js';
 import { modeGrade } from '../../../shared/seasons.js';
-import { uiUrl } from './assetUrls.js';
+import { uiUrl } from '../assetUrls.js';
 import { data, localAsset } from '../data.js';
 import { t, N_ } from '../../../shared/i18n.js';
 import { useFitLine } from './fitLine.js';

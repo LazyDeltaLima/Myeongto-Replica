@@ -33,7 +33,7 @@ import { canonicalLang } from '../../shared/i18nPacks.js';
 import { DEFAULT_SEASON, seasonOf } from '../../shared/seasons.js';
 import { BORROW_FILES, borrowSeasons, borrowPlan, borrowFile, borrowKey } from '../../shared/seasonBorrow.js';
 import { CUSTOM_FIRST_HALF_STAGES } from '../../shared/ruleset.js';
-import { withSeasonArt, withLentTypeIcons } from './ui/assetUrls.js';
+import { withSeasonArt, withLentTypeIcons } from './assetUrls.js';
 
 /**
  * A data/*.json file's JSON (or one of its records) as the store hands it out.
@@ -215,7 +215,7 @@ export function createDataStore(opts = {}) {
   /** @type {{ m: DataJson, local: DataJson, bands: DataJson, bonds: DataJson, season: string, value: DataJson } | null} */
   let seasonArtMemo = null;
   /**
-   * data/assets.json as the season on screen reads it: a later season's own icons over 盟约's (ui/assetUrls.js
+   * data/assets.json as the season on screen reads it: a later season's own icons over 盟约's (assetUrls.js
    * withSeasonArt), built once per input; the file itself for the default season.
    */
   function ownSeasonAssets() {

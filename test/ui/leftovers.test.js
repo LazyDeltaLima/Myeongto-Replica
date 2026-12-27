@@ -1,9 +1,9 @@
 // Client leftovers (unit level; the browser side is test/ui/leftovers.e2e.test.js):
 //   1. a third item dropped on a full operator → the equip-replace dialog's data (ui/equipReplace.js) and the intent it
 //      sends (g.equip {itemUid, targetUid, replaceUid}) — end to end against the real match engine: the picked item is
-//      destroyed, the other stays; 销毁 is never offered for an equipped item (ui/facing.js itemDestroyable);
+//      destroyed, the other stays; 销毁 is never offered for an equipped item (ui/gameLogic/facing.js itemDestroyable);
 //   2. boss rounds: the level's 120 s countdown total (gameLogic phaseTotalSeconds) and the overtime DOT warning states
-//      from m.public.overtimeAt (ui/matchStatus.js overtimeState);
+//      from m.public.overtimeAt (ui/gameLogic/matchStatus.js overtimeState);
 //   3. a welcome with a new playerId while a room / match was on screen → 「服务器会话已重置…」 (store.js
 //      sessionResetNotice), stale dialogs dismissed (components.js closeAllDialogs);
 //   4. the solo pause control (pauseAvailable / pauseIntent / frozen clocks).
@@ -12,11 +12,11 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { DATA, makeMatch, give, giveItem, legalTileFor } from '../match/harness.js';
 import { placementContext, dropIntent, equipMerges, phaseTotalSeconds, countdownState } from '../../public/js/ui/gameLogic.js';
-import { underframeActions, itemDestroyable } from '../../public/js/ui/facing.js';
+import { underframeActions, itemDestroyable } from '../../public/js/ui/gameLogic/facing.js';
 import { replaceRequest, replaceIntent } from '../../public/js/ui/equipReplace.js';
 import {
   overtimeState, bossLevelSeconds, overtimeDrainPerSec, pauseAvailable, pauseIntent, isPaused, frozenNow, remainAt, OVERTIME_WARN_BEFORE,
-} from '../../public/js/ui/matchStatus.js';
+} from '../../public/js/ui/gameLogic/matchStatus.js';
 import { sessionResetNotice, emptyMatch } from '../../public/js/store.js';
 import { confirmDialog, alertDialog, closeAllDialogs } from '../../public/js/ui/components.js';
 import { validateC2S } from '../../shared/protocol.js';

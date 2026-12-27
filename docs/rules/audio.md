@@ -1414,7 +1414,7 @@
   곳이 없었다.
 - 재생: 내 일반 전투(COMBAT)의 결과가 오면(`screens/game.js onResult`, 전투 종료 배너와 같은 자리), 배너 그림(로컬 추출)이 없어도 소리는 낸다.
   결과가 안 온 라운드는 SETTLE에(`settleBattleEnd`), 라운드마다 한 번 — upstream SETTLE 효과음(`battleOverSfx`)은 지움(`upstream.md` 「0.2.0 병합」).
-- 어느 소리인지(`audioOfficial.js battleOverOf(losses, 나)`) — **관리자 결정 2026-10-11: 클라대로**. 입력은 「이번 결과에 든 플레이어별 LP 손실」:
+- 어느 소리인지(`ui/gameLogic/phases.js battleOverOf(losses, 나)`) — **관리자 결정 2026-10-11: 클라대로**. 입력은 「이번 결과에 든 플레이어별 LP 손실」:
   모두 0 → NOREDUCE(완벽한 작전), 나는 0인데 다른 플레이어가 잃음 → NORMAL, 내가 잃음 → REDUCE. 누수 수·`perfect`는 보지 않는다.
   근거: 공식 클라 `AutoChessBattleUIViewModel.GetBattleResultStatus` — 서버 패킷의 플레이어별 `hpCost` 목록(`lastBattleResult`)을 돌며
   `isAllPrefect` = 모두 `hpCost ≤ 0`, `lostHp` = 보고 있는 플레이어의 `hpCost`; 짝은 `AutoChessBattleUIRoundResultDialog.OnRender` —

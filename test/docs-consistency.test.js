@@ -32,7 +32,7 @@ import { fileURLToPath } from 'node:url';
 import { GameData } from '../server/match/gamedata.js';
 import { helperOrder } from '../server/match/unite.js';
 import { NET_DEFAULTS } from '../server/net.js';
-import { moduleTypeIconUrl } from '../public/js/ui/assetUrls.js';
+import { moduleTypeIconUrl } from '../public/js/assetUrls.js';
 import { validateC2S } from '../shared/protocol.js';
 import { ERR, PHASE } from '../shared/constants.js';
 import { PROJECTILE_SPEEDS, BOOMERANG_RETURN_SPEED, ELEMENT, ELEMENT_ORDER, DOWN_STATE, BLOCK_RADIUS, FORCED_EXIT, ASPD_MIN, BOSS_POOL_MIN_HP, BORN_TIME, ALLY_COLLIDER_RADIUS } from '../server/sim/constants.js';

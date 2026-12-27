@@ -1356,7 +1356,7 @@ export class UnitView {
     this.modelSX = NaN;           // the Spine model's display scale (x with the facing mirror) — render/fxgame.js specialPoint
     this.modelSY = NaN;
     this.bodyless = false;        // drawn by its effect only, no shadow either: 望's 跟子 while its effect says so (drawnByFx)
-    // a summon placed without a direction (its record's `noDir`, ui/facing.js hasFacing) shows no facing chevron
+    // a summon placed without a direction (its record's `noDir`, ui/gameLogic/facing.js hasFacing) shows no facing chevron
     this.noDir = !!rec?.noDir;
     // no model and no avatar diamond: its prefab draws no skeleton (the record's `noModel` — an EmptyAnimator: 刺胄之弹,
     // 淤困之茧, 一会儿见！'s marker …), or the 3D board draws its mesh (盐坨子炮); its shadow is the prefab's (modelPlace: none
@@ -1491,7 +1491,7 @@ export class UnitView {
   // is missing or still loading after PIC_WAIT_MS).
   _loadPicture() {
     const a = this.ctx.assets;
-    // (an ICE_TOKENS unit takes no picture: the token fallback would be its owner's face — assets.js tokenAvatarUrl)
+    // (an ICE_TOKENS unit takes no picture: the token fallback would be its owner's face — assetUrls.js tokenAvatarUrl)
     const url = ICE_TOKENS.has(this.info.defId) ? null : a && (a.picture ? a.picture(this.info.avatar) || a.picture(this.info.defId) || a.picture(this.info.spine) : null);
     /** @type {PicState} */
     this._pic = { key: String(this.info.avatar || this.info.defId || 'unknown'), color: this._frameColor(), img: null, state: 'none', shown: null, t0: nowMs() };

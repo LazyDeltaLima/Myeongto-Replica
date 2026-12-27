@@ -20,7 +20,7 @@ import { doctorNo } from '../../../shared/doctorNo.js';
 import { t } from '../../../shared/i18n.js';
 import { serverNow } from '../store.js';
 import { data, useData, localAsset } from '../data.js';
-import { uiUrl } from './assetUrls.js';
+import { uiUrl } from '../assetUrls.js';
 import { cx } from '../util.js';
 
 /**

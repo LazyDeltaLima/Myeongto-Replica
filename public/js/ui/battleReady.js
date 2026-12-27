@@ -41,7 +41,8 @@
 import { html } from './components.js';
 import { useLayoutEffect, useRef } from '../../vendor/hooks.module.js';
 import { data, localAsset } from '../data.js';
-import { avatarUrl, spineEntry, loadSpineData } from '../assets.js';
+import { spineEntry, loadSpineData } from '../assets.js';
+import { avatarUrl } from '../assetUrls.js';
 import { evalCurve, sampleClip, rectOf, canvasFit, setter } from './clipFilm.js';
 import { graphicMaterial, materialTextures, radialLayer, uiLayer } from './uiMaterial.js';
 import { reducedMotion } from './device.js';

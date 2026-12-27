@@ -132,6 +132,6 @@ export const actions = {
   // `playerId`: the player tapped in the team panel (a shared field shows two) — what an eliminated viewer follows
   watch: (/** @type {string} */ fieldId, /** @type {string | null} */ playerId = null) => act('g.watch', typeof playerId === 'string' && playerId ? { fieldId, playerId } : { fieldId }, { sfx: 'tab' }),
   autoplay: (/** @type {boolean} */ on) => act('g.autoplay', { on }),
-  // solo battles only (ui/matchStatus.js pauseAvailable): m.public.paused follows
+  // solo battles only (ui/gameLogic/matchStatus.js pauseAvailable): m.public.paused follows
   pause: (/** @type {boolean} */ on) => act('g.pause', { on: !!on }, { sfx: on ? 'click' : 'confirm' }),
 };

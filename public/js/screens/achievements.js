@@ -18,7 +18,7 @@ import { html, Icon, Spinner, Modal } from '../ui/components.js';
 import { makeLookups, BandIcon, BondGlyph, Img } from '../ui/gameComponents.js';
 import { data, useData } from '../data.js';
 import { fmtNum, diyRecordFor, cardStandIn } from '../ui/gameLogic.js';
-import { uiUrl, chessPortraitUrl, itemIconUrl } from '../ui/assetUrls.js';
+import { uiUrl, chessPortraitUrl, itemIconUrl } from '../assetUrls.js';
 import { skinArt, skinPic, skinAvatarUrl } from '../ui/skins.js';
 import { TITLE_HEX_SECTORS, titleSectorClip } from '../ui/titleHexagon.js';
 import { useStore, loadPref, savePref } from '../store.js';

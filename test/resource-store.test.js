@@ -11,6 +11,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import * as entries from '../public/js/resource-entries.js';
+import { AUDIO_EXTS, MEDIA_PREFIX } from '../shared/media.js';
 import { oldShardOf, OLD_SHARD_NAMES, OLD_META_CACHE, OLD_SINGLE_CACHE, OLD_CACHES, FILES_STORE, HASHES_STORE, META_STORE } from '../public/js/resource-entries.js';
 import { openResourceDb, readHashes, putFiles } from '../public/js/resource-db.js';
 import { fakeIndexedDB, oldCacheStorage } from './helpers/fake-indexeddb.js';
@@ -85,6 +87,27 @@ async function load({ idb, caches }, list, bodies, tag) {
     return { res, fetched, restore };
   } catch (err) { restore(); throw err; }
 }
+
+// The worker is a classic script, so it cannot import: what it repeats is compared here, value by value.
+test('the worker\'s copies are their sources\': the audio addresses, the list\'s paths and sources, the database', () => {
+  const { ctx } = worker(null, oldCacheStorage(), async () => new Response('', { status: 404 }));
+  const own = (/** @type {string} */ expr) => JSON.parse(vm.runInContext(`JSON.stringify(${expr})`, ctx));
+  const why = 'public/resource-worker.js has another value than its source (public/js/resource-entries.js, shared/media.js): change both — docs/rules/render.md 「리소스 저장소는 IndexedDB」';
+  assert.deepEqual(own('AUDIO_EXTS'), [...AUDIO_EXTS], `AUDIO_EXTS: ${why}`);
+  assert.deepEqual(own(`candidatesOf('${MEDIA_PREFIX}bgm/act1')`), AUDIO_EXTS.map((e) => `/assets/audio/bgm/act1${e}`), `an audio address: ${why}`);
+  for (const k of ['DB_NAME', 'DB_VERSION', 'FILES_STORE', 'HASHES_STORE', 'META_STORE', 'OLD_SHARDS', 'OLD_SINGLE_CACHE']) assert.equal(own(k), entries[k], `${k}: ${why}`);
+  const h = 'a'.repeat(64);
+  for (const p of ['/assets/ui/a.png', '/assets/local/map/x y.png', '/img/emotes/a0.webp', '//evil.host/x.png', '/assets/../server/index.js', '/assets/./a.png',
+    '/assets/a.png?x', '/assets/a%2e.png', '/assets/a\\b.png', '/js/main.js', '/img/other.png', 'assets/a.png']) {
+    assert.equal(own(`validEntry(${JSON.stringify({ p, s: 1, h })})`), entries.validEntry({ p, s: 1, h }), `${p}: ${why}`);
+  }
+  // the worker asks this server last, whatever the upstream address is (the page takes only what the list's sources give)
+  const p = '/assets/audio/a.mp3';
+  for (const u of [`${entries.PRTS_AUDIO}sound_beta_2/a.mp3`, `${entries.PRTS_AUDIO}a.wav`, 'https://raw.githubusercontent.com/ArknightsAssets/ArknightsAssets2/voice/a.mp3',
+    'https://raw.githubusercontent.com/ArknightsAssets/ArknightsAssets/cn/a.png', 'https://cdn.jsdelivr.net/gh/o/r@b/a.png', 'https://evil.host/a.mp3']) {
+    assert.deepEqual(own(`sourcesOf(${JSON.stringify({ p, u })})`), [...entries.sourcesOf({ p, u }), p], `${u}: ${why}`);
+  }
+});
 
 describe('resource store (IndexedDB)', () => {
   test('the page and the worker create the same stores and read each other\'s files; the old shard rule is the same', async () => {

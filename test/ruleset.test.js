@@ -334,7 +334,7 @@ test('customOperators: every operator of every season draws an avatar in the 干
   // docs/rules/ui.md 「커스텀 규칙」: an operator whose art is filed under another id than its charId (阿米娅
   // char_002_amiya draws char_1037_amiya3) lost its icon when the tab looked the avatar up by charId alone
   const { customOperators } = await import('../shared/ruleset.js');
-  const { chessAvatarUrl } = await import('../public/js/ui/assetUrls.js');
+  const { chessAvatarUrl } = await import('../public/js/assetUrls.js');
   const { SEASONS } = await import('../shared/seasons.js');
   const { getData } = await import('../server/data.js');
   const manifest = JSON.parse(readFileSync(new URL('../data/assets.json', import.meta.url), 'utf8'));

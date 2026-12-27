@@ -1,4 +1,4 @@
-// render/auto-quality.js — settings → 画面 「画面质量」 「自动」 (maintainer decision 2026-10-28): the field view
+// auto-quality.js — settings → 画面 「画面质量」 「自动」 (maintainer decision 2026-10-28): the field view
 // (render/app.js adaptLoad) starts at the 'high' preset and steps to the whole 'medium' preset (render resolution, the
 // 3D board resolution, the effects' medium path) while the adaptive load level stays at 3, then back to 'high' after a
 // long calm spell. A phone that heats up over a long match runs everything slower (docs/rules/render.md 「자동 화면

@@ -31,7 +31,7 @@ import { DamageTab, UniteTab } from './resultCharts.js';
 import { PicksTab, hasPicks } from './resultPicks.js';
 import { useDocClass } from '../ui/device.js';
 import { data } from '../data.js';
-import { enemyIconUrl, titleIconUrl, uiUrl } from '../ui/assetUrls.js';
+import { enemyIconUrl, titleIconUrl, uiUrl } from '../assetUrls.js';
 import { store, useStore, leaveMatch } from '../store.js';
 import { audio } from '../audio.js';
 import { playMatchEndVoice } from '../voice.js'; // local patch: the 结算 line on a won settlement

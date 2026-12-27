@@ -110,7 +110,7 @@ describe('phases', () => {
     assert.match(src, /phaseBanner\(phase, pub, \{ alive, spectator \}\)/);
   });
   // maintainer decision 2026-10-08 (ours only): the own battle's end is announced once per round — when its result
-  // comes in (audioOfficial.js battleOverOf, test/local-patch-battleover.test.js), else at SETTLE from the server's figures
+  // comes in (ui/gameLogic/phases.js battleOverOf, test/local-patch-battleover.test.js), else at SETTLE from the server's figures
   test('settleBattleEnd: the server\'s per-player charge (m.public.roundLosses), else the held result, else min(cap, leaks); nothing without a battle', () => {
     const cost = (o) => ({ round: 3, leaks: 0, cap: 10, ...o });
     // no server figure for the viewer: the round's kept count as its only loss

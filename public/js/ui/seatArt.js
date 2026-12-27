@@ -1,7 +1,7 @@
 // 名片干员 (after upstream 0.3.3): the portrait on a Doctor's seat card in the waiting room (screens/room.js) — the
 // operator the player picked (room.card; everybody sees it as room.state seats[].card), else one of the 5★/6★ operators
 // of the room's season chosen by the player id, the same on every client. The rules are pure: the screen passes
-// data/cards.json (shared/cardOperators.js; ui/seatCards.js) (ui/assetUrls.js chessPortraitUrl turns the operator into its portrait; without the art the card keeps its avatar
+// data/cards.json (shared/cardOperators.js; ui/seatCards.js) (assetUrls.js chessPortraitUrl turns the operator into its portrait; without the art the card keeps its avatar
 // frame). The pick itself lives in `cardStore` (a pref; ui/cardSync.js sends it).
 // [ASSUMED·자료 없음] The event's card shows the account's assistant (名片形象): this remake has no accounts, so the pick
 // is made on one's own seat card and kept in this browser (CARD_PREF 'room.card').

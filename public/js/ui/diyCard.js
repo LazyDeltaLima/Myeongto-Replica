@@ -10,7 +10,7 @@
 
 import { useRef } from '../../vendor/hooks.module.js';
 import { html, TierChip } from './components.js';
-import { chessPortraitUrl, profGlyphUrl, bondIconUrl, skillRecordIconUrl, moduleTypeIconUrl, uiUrl } from './assetUrls.js';
+import { chessPortraitUrl, profGlyphUrl, bondIconUrl, skillRecordIconUrl, moduleTypeIconUrl, uiUrl } from '../assetUrls.js';
 import { skinArt, skinPic } from './skins.js';
 import { slotRecord } from './diyModel.js';
 import { opsOf } from './loadoutModel.js';
@@ -22,7 +22,7 @@ import { cx } from '../util.js';
 /**
  * The card's sprites as custom properties (`--dc-*`; the season's 3/3 extract `diyChooseArt/…`), for the style of an
  * ancestor of the cards: `[name, url]` pairs, absent ones left out (the CSS fills).
- * @param {any} m the manifest with the 3/3 art (ui/assetUrls.js withDiyChooseArt)
+ * @param {any} m the manifest with the 3/3 art (assetUrls.js withDiyChooseArt)
  */
 export function diyCardArt(m) {
   /** @param {string} n */

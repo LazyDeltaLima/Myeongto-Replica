@@ -5,7 +5,7 @@ import { useGameData, Img, RichText } from './gameComponents.js';
 import { InfoTitle } from './matchInfo.js';
 import { enemyTypeName, factionTypes } from './gameLogic.js';
 /** @import { Pub } from './gameLogic/shared.js' */
-import { enemyIconUrl, factionIconUrl } from './assetUrls.js';
+import { enemyIconUrl, factionIconUrl } from '../assetUrls.js';
 import { localAsset } from '../data.js';
 import { t, tParts } from '../../../shared/i18n.js';
 import { resolveRuleset, keepUnbanned, customStagePool, seasonOfficialOptions } from '../../../shared/ruleset.js';

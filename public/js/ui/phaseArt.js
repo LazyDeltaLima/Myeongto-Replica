@@ -25,7 +25,7 @@
 
 import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
 import { html } from './components.js';
-import { uiUrl } from './assetUrls.js';
+import { uiUrl } from '../assetUrls.js';
 import { data, localAsset } from '../data.js';
 import { PHASE } from '../../../shared/constants.js';
 import { t, tParts } from '../../../shared/i18n.js';
@@ -195,14 +195,14 @@ export function roundsToBoss(round, bossRound, trailer = 3) {
 /**
  * The own battle's end (round_result_dialog, the KR captures 「완벽한 작전!」 / 「목표 HP 감소 ♜2」). Its script has three
  * animations on two panels: _allPrefectAnim (panel_perfect) and _perfectAnim / _missAnim (both panel_miss, "done" and
- * "miss"). The state is audioOfficial.js battleOverOf's, from every player's LP loss in the result (maintainer decision
+ * "miss"). The state is gameLogic/phases.js battleOverOf's, from every player's LP loss in the result (maintainer decision
  * 2026-10-11 — the client's AutoChessBattleUIViewModel.GetBattleResultStatus): nobody lost LP → `perfect`,
  * panel_perfect (战斗结束 / 完美作战！); the viewer lost LP → panel_miss with 目标生命值减少 and `lost` (the LP settlement
  * charges: min(cap, counted leaks) unless a 联防 reassigns them); the viewer lost none but another player did (co-op) →
  * panel_miss "done", the title alone — the client's
  * AutoChessBattleUIRoundResultDialog.OnRender: panel_perfect = isAllPrefect, panel_miss = !isAllPrefect,
  * the LP text set only when lostHp > 0; the anim / sound by isAllPrefect → _allPrefectAnim + BATTLEOVER_NOREDUCE,
- * lostHp ≤ 0 → _perfectAnim + _NORMAL, else _missAnim + _REDUCE (audioOfficial.js battleOverOf).
+ * lostHp ≤ 0 → _perfectAnim + _NORMAL, else _missAnim + _REDUCE (gameLogic/phases.js battleOverOf).
  * @param {{ perfect: boolean, lost?: number, duration?: number, onDone?: () => void }} props
  */
 export function BattleEndBanner({ perfect, lost = 0, duration = 1800, onDone }) {

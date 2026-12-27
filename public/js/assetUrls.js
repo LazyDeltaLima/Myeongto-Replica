@@ -2,8 +2,10 @@
 // manifest object (or null) and returns a URL string or null — callers draw their own fallback
 // (glyph, CSS shape) when null. Only URLs present in the manifest are ever returned, so the client
 // never requests files the asset pipeline did not produce (no 404 noise in the console).
+// The one set of these rules: the screens (ui/, screens/), the data store and the field view's store (assets.js, which
+// adds the models, the sounds and the loaders) all read it.
 
-import { str } from '../util.js';
+import { str } from './util.js';
 
 /** @param {any} v @returns {Record<string, any> | null} */
 const obj = (v) => (v && typeof v === 'object' ? v : null);
@@ -13,26 +15,39 @@ export function uiUrl(m, key) {
   return str(obj(obj(m)?.ui)?.[key]);
 }
 
+/** Strip a trailing `_1` / `_2` art-phase suffix (data/chess.json asset ids). @param {unknown} id */
+export function baseCharId(id) {
+  const s = str(id);
+  return s ? s.replace(/_(1|2)$/, '') : null;
+}
+
 /**
- * Operator avatar for a chess record (golden → E2 art when present). A body that only has E2 art (阿米娅's 医疗 form
- * char_1037_amiya3: the form exists from E2 on, its art is `_2` alone) draws it at every level.
+ * Operator avatar by charId (`char_002_amiya`) or asset id: `…_2` is the E2 art (else the base one). A body that only
+ * has E2 art (阿米娅's 医疗 form char_1037_amiya3: the form exists from E2 on, its art is `_2` alone) draws it at every
+ * level.
+ * @param {unknown} m manifest @param {unknown} id
+ */
+export function avatarUrl(m, id) {
+  const chars = obj(obj(m)?.chars);
+  const s = str(id);
+  if (!chars || !s) return null;
+  if (chars[s]) return str(chars[s].avatar) || str(chars[s].avatarE2);
+  const base = chars[/** @type {string} */ (baseCharId(s))];
+  return s.endsWith('_2') ? str(base?.avatarE2) || str(base?.avatar) : str(base?.avatar) || str(base?.avatarE2);
+}
+
+/**
+ * Operator avatar for a chess record (golden → E2 art when present: its asset id ends in `_2`).
  * @param {any} m manifest
  * @param {any} chess chess.json record (or { assets: { avatar } })
  */
 export function chessAvatarUrl(m, chess) {
-  const chars = obj(obj(m)?.chars);
-  const id = str(chess?.assets?.avatar) || str(chess?.charId);
-  if (!chars || !id) return null;
-  if (id.endsWith('_2') && !chars[id]) {
-    const base = chars[id.slice(0, -2)];
-    return str(base?.avatarE2) || str(base?.avatar);
-  }
-  return str(chars[id]?.avatar) || str(chars[id]?.avatarE2) || (chess?.charId ? str(chars[chess.charId]?.avatar) : null);
+  return avatarUrl(m, chess?.assets?.avatar) || avatarUrl(m, chess?.charId);
 }
 
 /**
  * Half-body portrait (180×360) for a chess record (golden → E2 portrait when present; a body with E2 art alone draws
- * it at every level, as chessAvatarUrl).
+ * it at every level, as avatarUrl).
  * @param {any} m
  * @param {any} chess
  */
@@ -150,13 +165,13 @@ export function enemyIconUrl(m, enemyKey) {
   return base && base !== enemyKey ? str(obj(obj(obj(m)?.enemies)?.[base])?.icon) : null;
 }
 
-/** Token avatar, falling back to its owner operator's avatar. @param {any} m @param {string | null | undefined} tokenId */
+/**
+ * Token avatar, falling back to its owner operator's; null when it has neither — a screen then draws its own glyph, the
+ * field view the token emblem (assets.js unitPictureUrl). @param {any} m @param {string | null | undefined} tokenId
+ */
 export function tokenAvatarUrl(m, tokenId) {
-  const tokens = obj(obj(m)?.tokens);
-  const t = tokenId ? obj(tokens?.[tokenId]) : null;
-  if (t?.avatar) return str(t.avatar);
-  if (t?.owner) return str(obj(obj(obj(m)?.chars)?.[t.owner])?.avatar);
-  return null;
+  const t = tokenId ? obj(obj(obj(m)?.tokens)?.[tokenId]) : null;
+  return str(t?.avatar) || avatarUrl(m, t?.owner);
 }
 
 /** Faction (特训敌人 type) icon: `enemyTypeIcon/<icon>`. @param {any} m @param {string | null | undefined} iconId */

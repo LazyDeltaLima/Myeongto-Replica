@@ -3,15 +3,15 @@
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  avatarUrl, portraitUrl, enemyIconUrl, tokenAvatarUrl, bondIconUrl, bandIconUrl, itemIconUrl, skillIconUrl, uiUrl,
-  profIconUrl, subProfIconUrl, spineEntry, hasBackSpine, unitPictureUrl, bgmEntry, sfxUrl, unitSfxUrl, baseCharId,
+  spineEntry, hasBackSpine, unitPictureUrl, bgmEntry, sfxUrl, unitSfxUrl,
   validSpine, RefLru, createAssets, unloadSpineData, spinePages, spineDataWeight, SPINE_WEIGHT_MIN, SPINE_IDLE_BYTES,
   SPINE_IDLE_GRACE_MS, SPINE_EVICT_DELAY_MS, SPINE_QUIET_DELAY_MS, loadSpineData, PMA_PAGE_PARSER, localPagesEntry,
 } from '../../public/js/assets.js';
+import { avatarUrl, baseCharId, enemyIconUrl, tokenAvatarUrl, bondIconUrl, bandIconUrl, itemIconUrl, skillRecordIconUrl, uiUrl, profIconUrl } from '../../public/js/assetUrls.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -28,6 +28,7 @@ const SP = (id, extra = {}) => ({ skel: `/assets/spine/${id}.skel`, atlas: `/ass
 const M = {
   chars: {
     char_002_amiya: { avatar: '/a/amiya.png', avatarE2: '/a/amiya_2.png', portrait: '/p/amiya_1.png', portraitE2: '/p/amiya_2.png', spine: { front: SP('amiya_f'), back: SP('amiya_b') } },
+    char_1037_amiya3: { avatarE2: '/a/amiya3_2.png' },
     char_010_chen: { avatar: '/a/chen.png', portrait: '/p/chen_1.png', spine: { front: SP('chen_f') } },
   },
   enemies: {
@@ -55,19 +56,15 @@ const M = {
 };
 
 describe('URL helpers (synthetic manifest)', () => {
-  test('avatars & portraits with E2 handling', () => {
+  test('avatars with E2 handling', () => {
     assert.equal(avatarUrl(M, 'char_002_amiya'), '/a/amiya.png');
-    assert.equal(avatarUrl(M, 'char_002_amiya', { e2: true }), '/a/amiya_2.png');
     assert.equal(avatarUrl(M, 'char_002_amiya_2'), '/a/amiya_2.png', 'chess.json asset id with _2');
-    assert.equal(avatarUrl(M, 'char_010_chen', { e2: true }), '/a/chen.png', 'no E2 ⇒ base');
-    assert.equal(avatarUrl(M, 'char_010_chen_2'), '/a/chen.png');
+    assert.equal(avatarUrl(M, 'char_010_chen_2'), '/a/chen.png', 'no E2 ⇒ base');
+    for (const id of ['char_1037_amiya3', 'char_1037_amiya3_1', 'char_1037_amiya3_2']) assert.equal(avatarUrl(M, id), '/a/amiya3_2.png', `${id}: a body with E2 art alone draws it at every level`);
     assert.equal(avatarUrl(M, 'char_999_none'), null);
     assert.equal(avatarUrl(M, ''), null);
     assert.equal(avatarUrl(M, 42), null);
     assert.equal(avatarUrl(null, 'char_002_amiya'), null);
-    assert.equal(portraitUrl(M, 'char_002_amiya_1'), '/p/amiya_1.png');
-    assert.equal(portraitUrl(M, 'char_002_amiya_2'), '/p/amiya_2.png');
-    assert.equal(portraitUrl(M, 'char_010_chen', { e2: true }), '/p/chen_1.png');
     assert.equal(baseCharId('char_002_amiya_2'), 'char_002_amiya');
     assert.equal(baseCharId(null), null);
   });
@@ -81,28 +78,26 @@ describe('URL helpers (synthetic manifest)', () => {
 
   test('enemy, token, bond, band, item, skill, ui, prof icons', () => {
     assert.equal(enemyIconUrl(M, 'enemy_1007_slime'), '/e/slime.png');
+    assert.equal(enemyIconUrl(M, 'enemy_1007_slime_2'), '/e/slime.png', 'a variant without its own icon: its base enemy');
     assert.equal(enemyIconUrl(M, 'enemy_x'), null);
     assert.equal(tokenAvatarUrl(M, 'token_a'), '/t/a.png');
     assert.equal(tokenAvatarUrl(M, 'token_b'), '/a/chen.png', 'owner avatar fallback');
-    assert.equal(tokenAvatarUrl(M, 'token_c'), '/prof/token.png', 'battlecard fallback');
+    assert.equal(tokenAvatarUrl(M, 'token_c'), null, 'neither its own nor an owner\'s: a screen draws its glyph');
+    assert.equal(unitPictureUrl(M, 'token_c'), '/prof/token.png', 'the field view draws the token emblem');
+    assert.equal(unitPictureUrl(M, 'token_none'), null);
     assert.equal(tokenAvatarUrl(M, 'token_none'), null);
     assert.equal(bondIconUrl(M, 'yanShip'), '/b/yan.png');
     assert.equal(bandIconUrl(M, 'band_bldsk'), '/band/bldsk.png');
     assert.equal(itemIconUrl(M, 'trap_1041_acarm041'), '/i/1041.png');
     assert.equal(itemIconUrl(M, { trapId: 'trap_1041_acarm041' }), '/i/1041.png');
-    assert.equal(itemIconUrl(M, { iconId: 'nope', trapId: 'trap_1041_acarm041' }), null);
-    assert.equal(skillIconUrl(M, 'skchr_x'), '/s/x.png');
-    assert.equal(skillIconUrl(M, 'skill_y'), '/s/x.png', 'via skillsById');
-    assert.equal(skillIconUrl(M, 'nope'), '/ui/empty.png');
-    assert.equal(skillIconUrl(M, 'nope', { fallback: false }), null);
-    assert.equal(skillIconUrl(M, 'nope', null), '/ui/empty.png', 'null options tolerated');
-    assert.equal(avatarUrl(M, 'char_002_amiya', null), '/a/amiya.png');
+    assert.equal(itemIconUrl(M, { iconId: 'nope', trapId: 'trap_1041_acarm041' }), '/i/1041.png', 'an icon the list lacks: its trap id');
+    assert.equal(skillRecordIconUrl(M, { iconId: 'skchr_x' }), '/s/x.png');
+    assert.equal(skillRecordIconUrl(M, { skillId: 'skill_y' }), '/s/x.png', 'via skillsById');
+    assert.equal(skillRecordIconUrl(M, { skillId: 'nope' }), '/ui/empty.png');
+    assert.equal(skillRecordIconUrl(M, { skillId: 'nope' }, { empty: false }), null);
     assert.equal(spineEntry(M, 'char_002_amiya', null).skel, '/assets/spine/amiya_f.skel');
     assert.equal(uiUrl(M, 'battle/sprite_shadow'), '/ui/shadow.png');
     assert.equal(profIconUrl(M, 'SNIPER'), '/prof/sniper.png');
-    assert.equal(profIconUrl(M, 'SNIPER', 'large'), null);
-    assert.equal(subProfIconUrl(M, 'sub_fastshot_icon'), '/prof/sub/fastshot.png');
-    assert.equal(subProfIconUrl(M, 'fastshot'), '/prof/sub/fastshot.png');
   });
 
   test('spine entries: front/back, tokens, enemies, aliases, missing', () => {
@@ -152,9 +147,15 @@ describe('URL helpers (real data/assets.json)', () => {
       assert.ok(av && av.startsWith('/assets/'), `avatar ${c.chessId} ${c.assets.avatar}`);
       const sp = spineEntry(m, c.assets.spine);
       assert.ok(sp && sp.skel.endsWith('.skel') && sp.anims && sp.anims.idle, `spine ${c.chessId}`);
-      if (c.skill?.iconId) assert.ok(skillIconUrl(m, c.skill.iconId, { fallback: false }), `skill icon ${c.chessId}`);
+      if (c.skill?.iconId) assert.ok(skillRecordIconUrl(m, c.skill, { empty: false }), `skill icon ${c.chessId}`);
     }
     assert.ok(n >= 200, `checked ${n}`);
+    // every season's operators have a picture for the field's diamond (规程's 医疗 阿米娅 has E2 art alone)
+    for (const s of readdirSync(path.join(ROOT, 'data/seasons'))) {
+      const list = Object.values(JSON.parse(readFileSync(path.join(ROOT, 'data/seasons', s, 'chess.json'), 'utf8'))).filter((c) => c.charId && c.assets?.avatar);
+      assert.ok(list.length >= 200, `${s}: ${list.length}`);
+      assert.deepEqual(list.filter((c) => !unitPictureUrl(m, c.assets.avatar)).map((c) => c.chessId), [], `${s}: operators without a picture`);
+    }
     const enemies = JSON.parse(readFileSync(path.join(ROOT, 'data/enemies.json'), 'utf8'));
     let withSpine = 0, total = 0;
     for (const e of Object.values(enemies)) {

@@ -90,7 +90,7 @@ import { CustomRulesDialog, openCustomRules } from '../ui/customRules.js';
 import { customDraft, customRulesStore } from '../ui/customRulesStore.js';
 import { customSummary, customOpNames } from '../ui/customSummary.js';
 import { data, useData, localAsset, getBond, getBoss, getConfig, getMode } from '../data.js';
-import { chessPortraitUrl, uiUrl } from '../ui/assetUrls.js';
+import { chessPortraitUrl, uiUrl } from '../assetUrls.js';
 import { Sprite } from '../ui/gameComponents.js';
 /** @import { CardEntry } from '../../../shared/cardOperators.js' */
 import { CARD_KEY, cardStore, setCard, seatOperator, seatPicture, seatIllust, seatCardSkin } from '../ui/seatArt.js';

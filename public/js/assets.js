@@ -29,7 +29,7 @@
 //   await assets.ready();                           // manifest loaded (or failed for now → every helper returns null)
 //   assets.seed(data.get('assets'));                // adopt an already loaded copy of /data/assets.json
 //   assets.onChange((what) => …);                   // 'manifest' | 'local' arrived (late)
-//   assets.avatar('char_002_amiya', { e2: true })   // URL or null
+//   assets.avatar('char_002_amiya_2')              // URL or null
 //   const data = await assets.spine.acquire(entry); // spineData (PIXI.spine) — throws on failure/timeout
 //   assets.spine.release(entry);
 //   await assets.local();                           // optional local-client art manifest (data/local-assets.json,
@@ -40,115 +40,19 @@
 //                                                   // client's page textures (`.pages`, localPagesEntry)
 //   assets.itemSpine(rec | 'trap_1041_acarm041')    // the equipment's model (itemSpines) once local() listed it, else null
 //
-// Every URL helper is also exported as a pure function taking the manifest first (`avatarUrl(manifest, …)`),
-// so it can be unit tested without a browser. Helpers never throw on unknown ids — they return null and the
-// caller falls back (docs/ASSETS.md "Other fallbacks").
+// The pictures' URLs are resolved by assetUrls.js (the screens read the same rules); the models' and sounds' here are
+// exported as pure functions taking the manifest first (`spineEntry(manifest, …)`), so they can be unit tested without a
+// browser. Helpers never throw on unknown ids — they return null and the caller falls back (docs/ASSETS.md "Other
+// fallbacks").
 
 import { isObj } from '../../shared/values.js';
 import { str } from './util.js';
+import { avatarUrl, baseCharId, bondIconUrl, enemyIconUrl, itemIconUrl, tokenAvatarUrl, uiUrl } from './assetUrls.js';
 
 /** @param {unknown} o @param {string | null} k */
 const get = (o, k) => (isObj(o) && Object.hasOwn(o, /** @type {string} */ (k)) ? o[/** @type {string} */ (k)] : undefined);
 
-// ---- pure URL helpers (manifest first) ---------------------------------------------------------------------
-
-/** Strip a trailing `_1` / `_2` art-phase suffix (data/chess.json asset ids). @param {unknown} id */
-export function baseCharId(id) {
-  const s = str(id);
-  if (!s) return null;
-  return s.replace(/_(1|2)$/, '');
-}
-
-/**
- * Operator avatar. Accepts a charId (`char_002_amiya`) or an asset id with the E2 suffix (`char_002_amiya_2`).
- * `opts.e2` prefers the E2 art. Falls back to the base avatar, then null.
- * @param {unknown} m data/assets.json @param {unknown} id @param {{ e2?: boolean }} [opts]
- */
-export function avatarUrl(m, id, opts) {
-  const s = str(id);
-  if (!s) return null;
-  const direct = get(get(m, 'chars'), s);
-  let rec = direct, e2 = !!(opts && opts.e2);
-  if (!rec) {
-    const base = baseCharId(s);
-    rec = get(get(m, 'chars'), base);
-    if (rec && /_2$/.test(s)) e2 = true;
-  }
-  if (rec) return str(e2 && rec.avatarE2) || str(rec.avatar) || null;
-  return null;
-}
-
-/** Operator half-body portrait (`_1` base, `_2` E2). @param {unknown} m @param {unknown} id @param {{ e2?: boolean }} [opts] */
-export function portraitUrl(m, id, opts) {
-  const s = str(id);
-  if (!s) return null;
-  let rec = get(get(m, 'chars'), s), e2 = !!(opts && opts.e2);
-  if (!rec) {
-    rec = get(get(m, 'chars'), baseCharId(s));
-    if (rec && /_2$/.test(s)) e2 = true;
-  }
-  if (!rec) return null;
-  return str(e2 && rec.portraitE2) || str(rec.portrait) || null;
-}
-
-/** @param {unknown} m @param {unknown} enemyId */
-export function enemyIconUrl(m, enemyId) {
-  const rec = get(get(m, 'enemies'), str(enemyId) || '');
-  return str(rec && rec.icon);
-}
-
-/** Token avatar, falling back to its owner's avatar (docs/ASSETS.md token fallbacks). @param {unknown} m @param {unknown} tokenId */
-export function tokenAvatarUrl(m, tokenId) {
-  const rec = get(get(m, 'tokens'), str(tokenId) || '');
-  if (!rec) return null;
-  return str(rec.avatar) || (rec.owner ? avatarUrl(m, rec.owner) : null) || str(get(get(get(m, 'prof'), 'battlecard'), 'token'));
-}
-
-export const bondIconUrl = (/** @type {unknown} */ m, /** @type {unknown} */ bondId) => str(get(get(m, 'bonds'), str(bondId) || ''));
-export const bandIconUrl = (/** @type {unknown} */ m, /** @type {unknown} */ bandId) => str(get(get(m, 'bands'), str(bandId) || ''));
-
-/** Item icon by trapId (`trap_1041_acarm041`) or item record (`{ trapId | iconId }`). @param {unknown} m @param {unknown} item */
-export function itemIconUrl(m, item) {
-  const id = isObj(item) ? (str(item.iconId) || str(item.trapId)) : str(item);
-  return id ? str(get(get(m, 'items'), id)) : null;
-}
-
-/**
- * Skill icon by iconId, or by skillId via `skillsById`. Falls back to the empty skill icon.
- * @param {unknown} m @param {unknown} id @param {{ fallback?: boolean }} [opts]
- */
-export function skillIconUrl(m, id, opts) {
-  const fallback = !(opts && opts.fallback === false);
-  const s = str(id);
-  const skills = get(m, 'skills');
-  let url = s ? str(get(skills, s)) : null;
-  if (!url && s) {
-    const icon = str(get(get(m, 'skillsById'), s));
-    if (icon) url = str(get(skills, icon));
-  }
-  return url || (fallback ? uiUrl(m, 'skillIcon/empty') : null);
-}
-
-/** UI sprite by `group/key` (e.g. 'battle/sprite_shadow'). */
-export const uiUrl = (/** @type {unknown} */ m, /** @type {unknown} */ name) => str(get(get(m, 'ui'), str(name) || ''));
-
-/**
- * Profession icon: kind 'icon' | 'large' | 'battlecard'; profession in any case (SNIPER → sniper).
- * @param {unknown} m @param {unknown} profession @param {string} [kind]
- */
-export function profIconUrl(m, profession, kind = 'icon') {
-  const p = str(profession);
-  if (!p) return null;
-  return str(get(get(get(m, 'prof'), kind), p.toLowerCase()));
-}
-
-/** Sub-profession icon by subProfessionId or `sub_<id>_icon` asset id. @param {unknown} m @param {unknown} sub */
-export function subProfIconUrl(m, sub) {
-  const s = str(sub);
-  if (!s) return null;
-  const id = s.replace(/^sub_/, '').replace(/_icon$/, '');
-  return str(get(get(get(m, 'prof'), 'sub'), id));
-}
+// ---- pure helpers (manifest first) -------------------------------------------------------------------------
 
 /**
  * Spine manifest entry for a unit asset id (operator charId, token id, enemy id). `opts.back` asks for the Back
@@ -256,9 +160,14 @@ export function validSpine(sp) {
   return isObj(sp) && typeof sp.skel === 'string' && /^\/[^\s]*\.skel$/.test(sp.skel) && typeof sp.atlas === 'string' && isObj(sp.anims);
 }
 
-/** Best 2D picture for a unit asset id (operator avatar, token avatar, enemy icon, item icon). @param {unknown} m @param {unknown} id */
+/**
+ * Best 2D picture for a unit asset id: operator avatar, token avatar, enemy icon, item icon; the token emblem for a token
+ * that has none (its diamond on the field draws no glyph of its own, docs/ASSETS.md "Other fallbacks").
+ * @param {unknown} m @param {string | null | undefined} id
+ */
 export function unitPictureUrl(m, id) {
-  return avatarUrl(m, id) || tokenAvatarUrl(m, id) || enemyIconUrl(m, id) || itemIconUrl(m, id) || null;
+  return avatarUrl(m, id) || tokenAvatarUrl(m, id) || enemyIconUrl(m, id) || itemIconUrl(m, id)
+    || (get(get(m, 'tokens'), id ?? null) ? str(get(get(get(m, 'prof'), 'battlecard'), 'token')) : null);
 }
 
 // ---- audio ---------------------------------------------------------------------------------------------------
@@ -1081,18 +990,11 @@ export function createAssets(options) {
     localUrl: (/** @type {unknown} */ group, /** @type {unknown} */ name) => localAssetUrl(localManifest, group, name),
     get manifest() { return manifest; },
     get loaded() { return !!manifest; },
-    avatar: (/** @type {unknown} */ id, /** @type {{ e2?: boolean }} */ o) => avatarUrl(m(), id, o),
-    portrait: (/** @type {unknown} */ id, /** @type {{ e2?: boolean }} */ o) => portraitUrl(m(), id, o),
-    enemyIcon: (/** @type {unknown} */ id) => enemyIconUrl(m(), id),
-    tokenAvatar: (/** @type {unknown} */ id) => tokenAvatarUrl(m(), id),
-    bondIcon: (/** @type {unknown} */ id) => bondIconUrl(m(), id),
-    bandIcon: (/** @type {unknown} */ id) => bandIconUrl(m(), id),
-    itemIcon: (/** @type {unknown} */ item) => itemIconUrl(m(), item),
-    skillIcon: (/** @type {unknown} */ id, /** @type {{ fallback?: boolean }} */ o) => skillIconUrl(m(), id, o),
-    profIcon: (/** @type {unknown} */ p, /** @type {string} */ kind) => profIconUrl(m(), p, kind),
-    subProfIcon: (/** @type {unknown} */ s) => subProfIconUrl(m(), s),
-    ui: (/** @type {unknown} */ name) => uiUrl(m(), name),
-    picture: (/** @type {unknown} */ id) => unitPictureUrl(m(), id),
+    avatar: (/** @type {unknown} */ id) => avatarUrl(m(), id),
+    bondIcon: (/** @type {string} */ id) => bondIconUrl(m(), id),
+    itemIcon: (/** @type {Parameters<typeof itemIconUrl>[1]} */ item) => itemIconUrl(m(), item),
+    ui: (/** @type {string} */ name) => uiUrl(m(), name),
+    picture: (/** @type {string | null | undefined} */ id) => unitPictureUrl(m(), id),
     spineEntry: (/** @type {unknown} */ id, /** @type {{ back?: boolean, down?: boolean }} */ o) => spineEntry(m(), id, localManifest ? { ...o, local: localManifest } : o),
     itemSpine: (/** @type {unknown} */ item) => itemSpineEntry(m(), item, localManifest),
     hasBack: (/** @type {unknown} */ id) => hasBackSpine(m(), id, localManifest),

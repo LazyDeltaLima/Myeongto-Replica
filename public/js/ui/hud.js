@@ -8,7 +8,7 @@
 //                             outside prep) it is the grey [🔍] (btn_check_enemy_unfold) — pressing it in the pen returns too.
 // Official sprites (local ui/battle extraction) when installed, CSS look-alikes otherwise.
 // Boss rounds (最终攻势 / 隐秘核心): the countdown is the level's 120 s maxPlayTime (m.public.deadline, gauge total from
-// gameLogic phaseTotalSeconds) and the overtime warning under it keys off m.public.overtimeAt (ui/matchStatus.js
+// gameLogic phaseTotalSeconds) and the overtime warning under it keys off m.public.overtimeAt (ui/gameLogic/matchStatus.js
 // overtimeState): "NN 秒后全队生命值开始流失" once the level time ran out, then a live "生命值 −1/秒" indicator while the
 // merged team LP drains (the LP tower turns red). Solo battles: a pause / resume button beside the countdown (g.pause);
 // while m.public.paused every clock here is frozen at the pause moment (`frozenAt`).
@@ -36,10 +36,10 @@ import { packSlot } from './prefab/theme.js';
 import { RegHudBand, RegReadyFace, RegDeadlineCountdown, packHud, cornerOffset } from './prefab/hud.js';
 import { Sprite, LpTower, GIcon, LocalSprite } from './gameComponents.js';
 import { data, localAsset } from '../data.js';
-import { uiUrl } from './assetUrls.js';
+import { uiUrl } from '../assetUrls.js';
 import { serverNow, createStore, useStore } from '../store.js';
 import { isCombatPhase, isBossPhase, prepCapsuleLabel, bossFrac, bossPctText, fmtNum, shopBlockReason, countdownWarnAt, overflowOf } from './gameLogic.js';
-import { overtimeState, overtimeDrainPerSec, remainAt } from './matchStatus.js';
+import { overtimeState, overtimeDrainPerSec, remainAt } from './gameLogic/matchStatus.js';
 import { hotkeyLabelOf } from './settings.js';
 import { BuffButton } from './effectsList.js';
 import { t, tParts } from '../../../shared/i18n.js';
@@ -370,7 +370,7 @@ function CheckBtn({ sprite, cls, label, chev, on, disabled, onClick, testid, hot
 }
 
 /**
- * The overtime (damage over time) warning of a boss round (pure view of ui/matchStatus.js overtimeState).
+ * The overtime (damage over time) warning of a boss round (pure view of ui/gameLogic/matchStatus.js overtimeState).
  * @param {{ ot: ReturnType<typeof overtimeState> }} props
  */
 export function OvertimeWarning({ ot }) {

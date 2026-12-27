@@ -10,7 +10,7 @@
 
 import { html, Icon, MicroLabel } from '../ui/components.js';
 import { Img, RichText } from '../ui/gameComponents.js';
-import { moduleTypeIconUrl, profGlyphUrl } from '../ui/assetUrls.js';
+import { moduleTypeIconUrl, profGlyphUrl } from '../assetUrls.js';
 import { data, localAsset } from '../data.js';
 import { t } from '../../../shared/i18n.js';
 import { MODULE_NONE, PROF_ORDER, PROF_NAME, skillLabel, moduleBadge, quickSkillTags, attrRows, skillTags, traitLines, moduleRecord } from '../ui/loadoutModel.js';

@@ -24,7 +24,7 @@ import { createStore, loadPref, savePref, useStore } from '../store.js';
 import { SKIN_LIMITS, isCharId, isSkinId } from '../../../shared/protocol.js';
 import { illustEntry, illustFull, illustStore } from '../illust-res.js';
 import { resStore, resourceCached, skinPackState } from '../resources.js';
-import { chessAvatarUrl } from './assetUrls.js';
+import { chessAvatarUrl } from '../assetUrls.js';
 import { isObj } from '../../../shared/values.js';
 import { str } from '../util.js';
 

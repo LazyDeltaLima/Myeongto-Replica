@@ -45,8 +45,7 @@
 
 import { APP_VERSION } from '../../shared/constants.js';
 import { gpuStatus } from './gpu.js';
-import { qualityInEffect } from './render/auto-quality.js';
-import { uploadCheckText } from './render/app/gl-check.js';
+import { qualityInEffect } from './auto-quality.js';
 import { pad2, utcClock } from './util.js';
 
 export const LOG_MAX = 40;
@@ -475,6 +474,16 @@ const spanOf = (/** @type {number} */ ms) => {
 };
 const join = (/** @type {unknown[]} */ ...parts) => parts.filter((p) => p != null && p !== '' && p !== false).join(' | ');
 
+/** The words for an uploadCheck result (render/app/gl-check.js): `upload white 255 canvas 255, font pages 4 (0 blank)`.
+ *  @typedef {Partial<ReturnType<typeof import('./render/app/gl-check.js').uploadCheck>>} UploadCheck
+ *  @param {UploadCheck | null | undefined} r */
+function uploadCheckText(r) {
+  if (!r) return null;
+  const up = r.lost ? 'upload not checked: context lost' : r.error ? `upload check failed: ${r.error}` : `upload white ${r.white} canvas ${r.canvas}`;
+  const fonts = r.pages ? `font pages ${r.pages} (${r.blank} blank${r.lostPages ? `, ${r.lostPages} context lost` : ''})` : null;
+  return [up, fonts].filter(Boolean).join(', ');
+}
+
 /** The `render events:` line, or null. @param {RenderEvent[]} rev */
 function renderEventsLine(rev) {
   return rev.length ? `render events: ${rev.map((e) => `${utcClock(e.at)} ${e.event}${e.detail ? ` (${e.detail})` : ''}`
@@ -611,7 +620,7 @@ function previousLines(p) {
  * line), `previous` the page before this one (previousPage(); default: the record installPageRecord read, null in tests
  * that do not install it).
  * @typedef {{ kind?: string | null, board3d?: { on?: boolean, textures?: number, pref?: string, error?: string | null,
- *   recovering?: boolean, waiting?: boolean, losses?: number } | null, pixi?: { losses?: number } | null }} RenderView
+ *   recovering?: boolean, waiting?: boolean, losses?: number } | null, pixi?: ({ losses?: number } & UploadCheck) | null }} RenderView
  * @param {{ state: DiagState, env?: Partial<ReturnType<typeof browserEnv>>, settings?: DiagSettings | null,
  *   battle?: BattleOnScreen | null, entries?: LogEntry[], dropped?: number, total?: number,
  *   now?: number, pageStart?: number, version?: string, render?: RenderView | null, renderEvents?: RenderEvent[],

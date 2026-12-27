@@ -12,7 +12,7 @@
 import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
 import { html } from './components.js';
 import { data, useData } from '../data.js';
-import { uiUrl } from './assetUrls.js';
+import { uiUrl } from '../assetUrls.js';
 import { reducedMotion } from './device.js';
 import { t } from '../../../shared/i18n.js';
 import { clamp } from './gameLogic/shared.js';

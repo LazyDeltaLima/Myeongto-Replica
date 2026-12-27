@@ -3,7 +3,7 @@
 import { clamp } from './shared.js';
 import { DEFAULT_HOTKEYS, sanitizeHotkeys } from './shortcuts.js';
 import { NUMBER_UNIT_MODES } from './format.js';
-import { THEME_IDS } from '../prefab/theme.js';
+import { isUiThemeId } from '../../../../shared/protocol.js';
 import { isObj } from '../../../../shared/values.js';
 
 
@@ -28,7 +28,7 @@ export const CHAT_COOLDOWN = Object.freeze({ def: 2, min: 1, max: 5 });
  * sideCameraOn). screenWakeLock: when the screen is kept on — SCREEN_WAKE_MODES ('combat' = a match's combat phases;
  * main.js App, ui/device.js useScreenWakeLock). otherSkins: the skins other players chose are drawn (settings → 资源
  * 「其他玩家的皮肤」, usable once the skin data is chosen — resources.js SkinPackSetting; upstream's 显示其他玩家的皮肤).
- * uiTheme: the official UI theme a 规程 match wears ('' = the default look; ui/prefab/theme.js THEME_IDS — settings → 主题,
+ * uiTheme: the official UI theme a 规程 match wears ('' = the default look; shared/protocol.js isUiThemeId — settings → 主题,
  * ui/themePicker.js, docs/rules/ui.md 「우르수스 단결단 테마 HUD」 고르기). themeMotion: that theme's clips and tweens play (设置「主题动画」; false
  * draws them still, as the system's reduce-motion does). vsLoading: BATTLE_CHECK is covered by the 规程 VS screen in every
  * season (ui/battleReady.js; settings → 画面 「协议启动画面」, maintainer decision 2026-11-29); off = the older 协议启动！
@@ -38,7 +38,7 @@ export const DEFAULT_SETTINGS = Object.freeze({ bgm: 0.6, sfx: 0.8, voice: 0.8, 
   chatSound: true, chatVolume: 0.5, chatCooldown: CHAT_COOLDOWN.def, chatFactionAlerts: false, chatShowTime: true, chatPinRecent: false, callAlert: true,
   eliteBadge: false, matchNotices: true, numberUnits: null, roundDamage: true, roundDamageStyle: 'auto', frameLimit: 0, deployFold: true,
   sideCamera: 'auto', screenWakeLock: 'combat', otherSkins: true, uiTheme: '', themeMotion: true, vsLoading: true });
-/** 画面质量: 'auto' steps between high and medium by the load (render/auto-quality.js); a touch-only device starts there (ui/settings.js). */
+/** 画面质量: 'auto' steps between high and medium by the load (auto-quality.js); a touch-only device starts there (ui/settings.js). */
 const QUALITIES = ['auto', 'high', 'medium', 'low'];
 /** The round damage panel's looks (settings → 画面 「伤害统计样式」): automatic, every row's name and share, avatars and bars only. */
 export const ROUND_DAMAGE_STYLES = Object.freeze(['auto', 'full', 'compact']);
@@ -86,7 +86,7 @@ export function sanitizeSettings(raw) {
     sideCamera: SIDE_CAMERA_MODES.includes(r.sideCamera) ? r.sideCamera : DEFAULT_SETTINGS.sideCamera,
     screenWakeLock: SCREEN_WAKE_MODES.includes(r.screenWakeLock) ? r.screenWakeLock : DEFAULT_SETTINGS.screenWakeLock,
     otherSkins: typeof r.otherSkins === 'boolean' ? r.otherSkins : DEFAULT_SETTINGS.otherSkins,
-    uiTheme: THEME_IDS.includes(r.uiTheme) ? r.uiTheme : DEFAULT_SETTINGS.uiTheme,
+    uiTheme: isUiThemeId(r.uiTheme) ? r.uiTheme : DEFAULT_SETTINGS.uiTheme,
     themeMotion: typeof r.themeMotion === 'boolean' ? r.themeMotion : DEFAULT_SETTINGS.themeMotion,
     vsLoading: typeof r.vsLoading === 'boolean' ? r.vsLoading : DEFAULT_SETTINGS.vsLoading,
   };

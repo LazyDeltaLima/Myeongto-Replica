@@ -1,10 +1,10 @@
 // Settings → 画面 「画面质量」 「自动」 (maintainer decision 2026-10-28; docs/rules/render.md 「자동 화면 품질」): the field view
 // steps from 'high' to the whole 'medium' preset while the adaptive load level stays at 3 and back after a long calm
-// spell (render/auto-quality.js); a touch-only device defaults to it and a saved 「高」 moves to it once (ui/settings.js).
+// spell (auto-quality.js); a touch-only device defaults to it and a saved 「高」 moves to it once (ui/settings.js).
 
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { autoQuality, autoQualityStepper, onAutoQuality, qualityInEffect, resetAutoQuality, AUTO_STEP } from '../../public/js/render/auto-quality.js';
+import { autoQuality, autoQualityStepper, onAutoQuality, qualityInEffect, resetAutoQuality, AUTO_STEP } from '../../public/js/auto-quality.js';
 import { sanitizeSettings } from '../../public/js/ui/gameLogic.js';
 
 beforeEach(() => resetAutoQuality());

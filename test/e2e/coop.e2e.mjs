@@ -36,7 +36,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { Client, ROOT, sleep, hasChrome, startRealServer, problemsOf, cameraSettled, cameraState } from './client.mjs';
-import { hasFacing } from '../../public/js/ui/facing.js';
+import { hasFacing } from '../../public/js/ui/gameLogic/facing.js';
 import { DEFAULT_HOTKEYS as KEYS, hotkeyLabel } from '../../public/js/ui/gameLogic/shortcuts.js';
 
 const ENABLED = (process.env.SP_E2E === '1' || !process.env.NODE_TEST_CONTEXT) && hasChrome() && existsSync(path.join(ROOT, 'public/assets'));
@@ -632,7 +632,7 @@ const runnerState = (c) => c.page.evaluate(() => globalThis.__SP_RUNNER__?.state
 /**
  * Facing end to end (DESIGN §3 / §14): every board piece's stored `dir` (m.private, set by the wheel's g.move) reaches
  * the BattleSpec the server sent (b.start), the unit of the client's local simulation, whose range tiles equal the
- * UI's rotated preview (ui/facing.js rangeTiles — an independent implementation), and the rendered battle view (model
+ * UI's rotated preview (ui/gameLogic/facing.js rangeTiles — an independent implementation), and the rendered battle view (model
  * + ground wedge). Returns the number of checked units facing something other than RIGHT.
  */
 async function checkFacingChain(c) {
@@ -643,7 +643,7 @@ async function checkFacingChain(c) {
     const R = globalThis.__SP_RUNNER__;
     const e = R && priv && [...R._entries.values()].find((x) => x.kind === 'normal' && x.fieldId === 'n:' + priv.playerId);
     if (!e) return { err: 'no local battle of the own field' };
-    const { rangeTiles } = await import('/js/ui/facing.js');
+    const { rangeTiles } = await import('/js/ui/gameLogic/facing.js');
     const { COLS } = await import('/sim/constants.js'); // the sim's tile key = row × COLS + col
     const sp = (e.spec.players || []).find((p) => p && p.playerId === priv.playerId);
     const views = globalThis.__SP_VIEW__?.raw?.debug?.views;

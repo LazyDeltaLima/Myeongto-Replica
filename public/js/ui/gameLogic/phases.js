@@ -2,12 +2,11 @@
 // from ../gameLogic.js.
 
 import { PHASE } from '../../../../shared/constants.js';
-import { bossLevelSeconds } from '../matchStatus.js';
+import { bossLevelSeconds } from './matchStatus.js';
 import { clamp, int, sortedPlayers } from './shared.js';
 import { normalizeSp } from './draft.js';
 import { t } from '../../../../shared/i18n.js';
 import { playerName } from '../../../../shared/botNames.js';
-import { battleOverOf } from '../../audioOfficial.js';
 import { seasonFeature } from '../../../../shared/seasons.js';
 import { isObj } from '../../../../shared/values.js';
 
@@ -96,7 +95,7 @@ export function phaseBanner(phase, pub, { alive = true, spectator = false } = {}
 // ---- the own battle's end: banner and 战斗结束 sound ------------------------------------------------------------------
 // One announcement per round (docs/LOCAL-PATCH.md 「0.2.0 병합」 — maintainer decision 2026-10-08: keep ours):
 // screens/game.js shows the official round_result_dialog (ui/phaseArt.js BattleEndBanner) and plays its BATTLEOVER sound
-// (audioOfficial.js battleOverOf) when the own normal battle's result comes in — in a solo match. In co-op with a teammate
+// (battleOverOf) when the own normal battle's result comes in — in a solo match. In co-op with a teammate
 // still in it is held until the round's battles are over (`holdsBattleEnd`): a 联防 may follow, and the official game then
 // shows no banner — neither the leaker's nor the perfect players' — until the 联防 is over (the maintainer's recall,
 // 2026-10-08); the client cannot tell at its own battle's end whether a teammate will leak — and the official game waits
@@ -109,6 +108,44 @@ export function phaseBanner(phase, pub, { alive = true, spectator = false } = {}
 // run — announced at SETTLE from what the round kept (`settleBattleEnd`), and the plain box (`roundResultBox`) a client
 // without the dialog's art (no local extraction) shows instead of the banner. A spectator seat, an eliminated player and
 // the boss rounds (no SETTLE) get neither [ASSUMED, as upstream].
+
+/**
+ * What one player's own normal battle costs at settlement outside a 联防: its counted leaks cut to the round's cap,
+ * min(cap, counted) as Match.settle charges them — never the raw leak count (user report 2026-10-09: 17 leaks showed
+ * 目标生命值减少 17 while the LP fell by 10). Uncounted leaks cost nothing.
+ * @param {{ leaked?: Array<{ counted?: boolean }|null> }|null|undefined} pp that battle's perPlayer
+ * @param {number} [cap] lpCapPerRound (no cap known → the official 10; Infinity: a custom 「解除上限」)
+ * @returns {number}
+ */
+export function battleLossOf(pp, cap = 10) {
+  const counted = (Array.isArray(pp?.leaked) ? pp.leaked : []).filter((l) => l && l.counted !== false).length;
+  return Math.min(cap === Infinity ? Infinity : Number.isFinite(cap) && cap > 0 ? Math.trunc(cap) : 10, counted);
+}
+
+/**
+ * The own battle's end (round_result_dialog, ui/phaseArt.js BattleEndBanner) as its official state + sound
+ * (`ui.ON_ACT1AUTOCHESS_BATTLEOVER_*`, act1autochess custom SE — already in the manifest as sfx.ui.battleOver*), from
+ * every player's LP loss in this result — the client's AutoChessBattleUIViewModel.GetBattleResultStatus
+ * over the server's per-player hpCost list (maintainer decision 2026-10-11: match the client): every player lost 0 ⇒
+ * 'perfect' / BATTLEOVER_NOREDUCE (panel_perfect); the viewer lost 0 but another player lost LP ⇒ 'done' /
+ * BATTLEOVER_NORMAL (panel_miss, no number); the viewer lost LP ⇒ 'miss' / BATTLEOVER_REDUCE. The pairs are the
+ * client's AutoChessBattleUIRoundResultDialog.OnRender. Leak counts and `perfect` play no part: a solo
+ * battle with uncounted leaks only costs 0 ⇒ 'perfect'.
+ * Who is in the result: the viewer alone when its own battle ends in a solo match (`{ [me]: battleLossOf(pp) }`), every
+ * alive player's settlement charge at SETTLE (m.public.roundLosses) [추정·서버: the client reads the dict from the server
+ * packet; ours holds every alive player of the match].
+ * @param {Record<string, number>|null|undefined} losses playerId → LP lost in this result
+ * @param {string|null|undefined} selfId the viewer's playerId
+ * @returns {{ kind: 'perfect'|'miss'|'done', lost: number, sfx: 'battleOverNoReduce'|'battleOverReduce'|'battleOverNormal' }}
+ */
+export function battleOverOf(losses, selfId) {
+  const n = (/** @type {unknown} */ v) => Math.max(0, Math.trunc(Number(v) || 0));
+  const all = losses && typeof losses === 'object' ? Object.values(losses) : [];
+  const lost = selfId != null && losses && typeof losses === 'object' ? n(losses[selfId]) : 0;
+  if (lost > 0) return { kind: 'miss', lost, sfx: 'battleOverReduce' };
+  if (all.every((v) => n(v) === 0)) return { kind: 'perfect', lost: 0, sfx: 'battleOverNoReduce' };
+  return { kind: 'done', lost: 0, sfx: 'battleOverNormal' };
+}
 
 /** How long the plain result box (ui/components.js ResultDialog) stays up, ms — inside SETTLE's 3 s (server DELAYS.SETTLE). */
 export const RESULT_BOX_MS = 2800;
@@ -132,7 +169,7 @@ export function ownRoundLoss(cost) {
  * Whether the own battle's end waits for SETTLE instead of showing when its result comes in: any battle of a co-op match
  * with another player still in — the round may go on into a 联防 (server/match/unite.js planUnite: co-op only, ≥ 1 leaker
  * and ≥ 1 perfect player alive), after which the leaker's and the helpers' banners both come. A solo match shows at once.
- * @param {{ kind?: string } | null | undefined} over audioOfficial.js battleOverOf
+ * @param {{ kind?: string } | null | undefined} over battleOverOf
  * @param {any} pub m.public @param {string|null|undefined} selfId the viewer's playerId
  */
 export function holdsBattleEnd(over, pub, selfId) {
@@ -142,7 +179,7 @@ export function holdsBattleEnd(over, pub, selfId) {
 }
 
 /**
- * The own battle's end announced at SETTLE (a held result, and the fallback above), in audioOfficial.js battleOverOf's
+ * The own battle's end announced at SETTLE (a held result, and the fallback above), in battleOverOf's
  * shape. The server's charge of this round (`losses` = m.public.roundLosses, every alive player's LP charge — a 联防's
  * redistribution included) decides when it holds the viewer: battleOverOf over all of them — the viewer charged →
  * 'miss' (REDUCE), nobody charged → 'perfect' (NOREDUCE), only another player charged → 'done' (NORMAL; maintainer

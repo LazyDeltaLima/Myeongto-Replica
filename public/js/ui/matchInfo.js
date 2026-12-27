@@ -39,7 +39,7 @@ import { useLayoutEffect, useRef } from '../../vendor/hooks.module.js';
 import { html, Button, Icon, MicroLabel, Tooltip, Modal, TierChip, natSizeVars } from './components.js';
 import { GIcon, Img, RichText } from './gameComponents.js';
 import { bannedPerBond, disabledBondSets, briefingBondTip, diyBannedPieces } from './gameLogic.js';
-import { bondIconUrl } from './assetUrls.js';
+import { bondIconUrl } from '../assetUrls.js';
 import { skinAvatarUrl } from './skins.js';
 import { data, localAsset } from '../data.js';
 import { t, dn } from '../../../shared/i18n.js';

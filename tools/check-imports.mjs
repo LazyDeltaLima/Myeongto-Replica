@@ -6,8 +6,9 @@
 // server/sim (server/http/simPrivate.js SIM_PRIVATE: never served, only Node loads it) — both listed as notes.
 //
 // The client's layers (public/js, vendor aside; CLIENT_LAYERS): battle/ draws nothing (no ui/, screens/, render/), render/
-// knows no page (no ui/, screens/), ui/ is used by the screens and not the other way round (no screens/), i18n/ stands
-// alone, nothing imports the entry main.js, the debug page's debug/ is its own, and nothing outside public/ but shared/ is
+// knows no page (no ui/, screens/), ui/ is used by the screens and not the other way round (no screens/), ui/gameLogic/ is
+// the match's pure logic (its own folder and shared/ alone; GAME_LOGIC_ALSO), the modules at the top of public/js are the
+// floor every folder stands on (none of these folders; the entries main.js and debug.js aside), i18n/ stands alone, nothing imports the entry main.js, the debug page's debug/ is its own, and nothing outside public/ but shared/ is
 // imported (the browser gets the sim from /sim at run time: battle/runner.js). `import('…')` counts, a type in a comment does not.
 //
 // Default exit code is 0 even when violations are listed. --strict exits 1 when any are listed (`npm run check:imports`
@@ -238,6 +239,15 @@ const CLIENT_LAYERS = [
   ['render/', ['ui/', 'screens/']],
   ['ui/', ['screens/']],
 ];
+/** The folders a module at the top of public/js must not import. */
+const ABOVE_TOP = ['ui/', 'screens/', 'render/', 'battle/'];
+/** The entries: at the top of public/js, but above every folder. */
+const CLIENT_ENTRIES = ['main.js', 'debug.js'];
+/**
+ * What ui/gameLogic/ imports beside its own folder and shared/: pure rules of the field view (no PIXI, no DOM) that the
+ * logic repeats nowhere — where the preview pen stands its enemies, how the boss prep maps the board.
+ */
+const GAME_LOGIC_ALSO = ['render/pen.js', 'render/prepfield.js'];
 const CLIENT_ROOT = 'public/js/';
 
 /**
@@ -259,6 +269,8 @@ export function classifyClient(spec, fromFile) {
   for (const [layer, barred] of CLIENT_LAYERS) {
     if (from.startsWith(layer) && barred.some((b) => to.startsWith(b))) return { code: 'client-layer', resolved };
   }
+  if (!from.includes('/') && !CLIENT_ENTRIES.includes(from) && ABOVE_TOP.some((b) => to.startsWith(b))) return { code: 'client-top', resolved };
+  if (from.startsWith('ui/gameLogic/') && !to.startsWith('ui/gameLogic/') && !GAME_LOGIC_ALSO.includes(to)) return { code: 'client-logic', resolved };
   return null;
 }
 

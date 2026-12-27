@@ -4,8 +4,8 @@
 import { attackRangeGrid } from '../../../../shared/loadoutRecord.js';
 import { chessLoadout, standInLoadout } from '../../ui/gameLogic.js';
 import { tokenVariantFor } from '../../ui/gameLogic/loadout.js';
-import { normDir, healRange } from '../../ui/facing.js';
-import { loadoutSkillIconUrl } from '../../ui/assetUrls.js';
+import { normDir, healRange } from '../../ui/gameLogic/facing.js';
+import { loadoutSkillIconUrl } from '../../assetUrls.js';
 
 /**
  * The loadout (chessLoadout result) a chess detail card's unit fights with: its stand-in's, or the chess's.

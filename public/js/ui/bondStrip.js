@@ -37,7 +37,7 @@ import { html, BondDisc, Icon, MicroLabel, Tooltip } from './components.js';
 import { RichText, UnitThumb, BondGlyph, GIcon } from './gameComponents.js';
 import { sortBonds, bondMembers, nextThreshold, bondRequireCount, bondTier, harmonyMembers, HARMONY_BOND, memberHeadCount, memberLit, briefingBondTip, diyGetter, diyRecordFor, memberStandIn, standInForText } from './gameLogic.js';
 import { formatBondEffect } from './richText.js';
-import { bondIconUrl, uiUrl } from './assetUrls.js';
+import { bondIconUrl, uiUrl } from '../assetUrls.js';
 import { store } from '../store.js';
 import { seasonFeature } from '../../../shared/seasons.js';
 import { isAscensionStep } from '../../../shared/constants.js';

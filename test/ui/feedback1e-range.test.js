@@ -170,7 +170,7 @@ test('prep: the record\'s attack range (card without a live entry, board overlay
   // while the board overlay and the deploy wheel of the same unit drew the record's grid without them
   const { getDefaultSource } = await import('../../server/sim/simdata.js');
   const { resolveRecordLoadout, loadoutRecord, attackRangeGrid, traitRangeExtend } = await import('../../shared/loadoutRecord.js');
-  const { previewGrid } = await import('../../public/js/ui/facing.js');
+  const { previewGrid } = await import('../../public/js/ui/gameLogic/facing.js');
   const C = getDefaultSource().raw.chess;
   const key = (g) => (g || []).map(([r, c]) => `${r},${c}`).sort().join(' ');
   let runs = 0;

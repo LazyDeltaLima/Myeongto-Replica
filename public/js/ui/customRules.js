@@ -19,7 +19,7 @@ import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
 import { html, Icon, Button, Modal, confirmDialog, Roman, roman, Dropdown, TierChip } from './components.js';
 import { Img, bondDropdownItems } from './gameComponents.js';
 import { skinAvatarUrl } from './skins.js';
-import { bondIconUrl, enemyIconUrl, factionIconUrl, lentTypeIconUrl } from './assetUrls.js';
+import { bondIconUrl, enemyIconUrl, factionIconUrl, lentTypeIconUrl } from '../assetUrls.js';
 import { createStore, useStore, loadPref, savePref } from '../store.js';
 import { data, useData, getMode, localAsset } from '../data.js';
 import { copyText } from './clipboard.js';

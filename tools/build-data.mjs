@@ -1825,7 +1825,7 @@ function placeDirection(ctx, unitId, what) {
 
 /**
  * Every operator of the chess and 自选 data asks for a direction on its prefab (build_direction.py): the client reads
- * `noDir` of summons and items only (ui/facing.js needsFacing, server/match/player/placement.js), so an operator without
+ * `noDir` of summons and items only (ui/gameLogic/facing.js needsFacing, server/match/player/placement.js), so an operator without
  * one stops the build until the chess path reads it too. Returns the error lines.
  */
 function checkOperatorDirections(ctx, chess, backups) {

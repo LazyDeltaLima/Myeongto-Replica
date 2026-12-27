@@ -123,7 +123,7 @@ test('the client\'s layers on a fixture tree', () => {
       const sim = await import('/sim/index.js');
     `,
     'public/js/render/app/a.js': `
-      /** @typedef {import('../../ui/facing.js').Dir} Dir */
+      /** @typedef {import('../../ui/gameLogic/facing.js').Dir} Dir */
       import '../../ui/components.js';
       const s = await import('../../screens/game.js');
     `,
@@ -145,11 +145,26 @@ test('the client\'s layers on a fixture tree', () => {
       import './debug/arena.js';
       import './ui/a.js';
     `,
+    'public/js/data.js': `
+      import './util.js';
+      import './ui/a.js';
+      import './battle/a.js';
+    `,
+    'public/js/ui/gameLogic/a.js': `
+      import { PHASE } from '../../../../shared/constants.js';
+      import './b.js';
+      import '../../render/pen.js';
+      import '../../render/app.js';
+      import '../facingWheel.js';
+      import '../../data.js';
+    `,
   });
   try {
     assert.deepEqual(scan(root).violations.map((v) => `${v.file} ${v.spec} ${v.code}`).sort(), [
       'public/js/battle/a.js ../render/app.js client-layer',
       'public/js/battle/a.js ../ui/toasts.js client-layer',
+      'public/js/data.js ./battle/a.js client-top',
+      'public/js/data.js ./ui/a.js client-top',
       'public/js/i18n/a.js ../data.js client-i18n',
       'public/js/render/app/a.js ../../screens/game.js client-layer',
       'public/js/render/app/a.js ../../ui/components.js client-layer',
@@ -158,6 +173,9 @@ test('the client\'s layers on a fixture tree', () => {
       'public/js/ui/a.js ../main.js client-entry',
       'public/js/ui/a.js ../screens/diy.js client-layer',
       'public/js/ui/a.js preact client-outside',
+      'public/js/ui/gameLogic/a.js ../../data.js client-logic',
+      'public/js/ui/gameLogic/a.js ../../render/app.js client-logic',
+      'public/js/ui/gameLogic/a.js ../facingWheel.js client-logic',
     ]);
   } finally {
     rmSync(root, { recursive: true, force: true });

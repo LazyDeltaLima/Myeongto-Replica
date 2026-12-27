@@ -42,7 +42,7 @@ import { seasonInfo, DEFAULT_SEASON } from '../../../shared/seasons.js';
 import { AllianceBackdrop, useLobbyArt } from '../ui/allianceScene.js';
 import { seasonBackdrop, seasonLogoSet, logoSizes } from '../ui/seasonArt.js';
 import { SeasonBackdrop } from '../ui/seasonRays.js';
-import { uiUrl } from '../ui/assetUrls.js';
+import { uiUrl } from '../assetUrls.js';
 import { Img } from '../ui/gameComponents.js';
 
 // Same character classes as server/net.js sanitizeName (control, zero-width, bidi, BOM), so a name

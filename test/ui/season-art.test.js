@@ -122,7 +122,7 @@ describe("a later season's own icons", () => {
   };
 
   test('the season takes its strategy, bond, equipment and medal icons by its records; mode and bond-ring art stay', async () => {
-    const { withSeasonArt, bandIconUrl, bondIconUrl, itemIconUrl, uiUrl, effectIconUrl } = await import('../../public/js/ui/assetUrls.js');
+    const { withSeasonArt, bandIconUrl, bondIconUrl, itemIconUrl, uiUrl, effectIconUrl } = await import('../../public/js/assetUrls.js');
     const m = withSeasonArt(base, { groups: icons }, S, records);
     assert.equal(bandIconUrl(m, 'band_survive'), '/s/band/icon_gvial2.png', 'by the record, not the band id');
     assert.equal(bandIconUrl(m, 'band_amiya'), '/s/band/icon_amiya.png', "the season's own copy first");
@@ -178,7 +178,7 @@ describe("阿米娅's 医疗 form: a body with its E2 art alone", () => {
   });
 
   test('draws that art at every level, the card as the body', async () => {
-    const { chessAvatarUrl, chessPortraitUrl } = await import('../../public/js/ui/assetUrls.js');
+    const { chessAvatarUrl, chessPortraitUrl } = await import('../../public/js/assetUrls.js');
     for (const golden of [false, true]) {
       assert.equal(chessAvatarUrl(m, rec(golden)), '/a/amiya3_2.png', `avatar golden=${golden}`);
       assert.equal(chessPortraitUrl(m, rec(golden)), '/p/amiya3_2.png', `portrait golden=${golden}`);
@@ -213,7 +213,7 @@ describe("规程's default UI theme in its shop and HUD (maintainer decision 202
   };
 
   test('the season view carries the theme sprites and the composed bond boards', async () => {
-    const { withSeasonArt, uiUrl } = await import('../../public/js/ui/assetUrls.js');
+    const { withSeasonArt, uiUrl } = await import('../../public/js/assetUrls.js');
     const m = withSeasonArt(base, { groups }, S);
     assert.equal(uiUrl(m, 'seasonSkin/chess_frame_normal'), '/s/skin/chess_frame_normal.png');
     assert.equal(uiUrl(m, 'seasonBondBoard/3_0'), '/s/bb/3_0.png');
@@ -221,7 +221,7 @@ describe("规程's default UI theme in its shop and HUD (maintainer decision 202
   });
 
   test('the shop takes the theme frames (by tier), its sprites by name and has-shop-theme; 盟约 stays on its own', async () => {
-    const { withSeasonArt } = await import('../../public/js/ui/assetUrls.js');
+    const { withSeasonArt } = await import('../../public/js/assetUrls.js');
     const { shopArt } = await import('../../public/js/ui/shopArt.js');
     await withData(withSeasonArt(base, { groups }, S), async () => {
       const a = shopArt();
@@ -243,7 +243,7 @@ describe("规程's default UI theme in its shop and HUD (maintainer decision 202
   });
 
   test("tier chips, bond boards and the 🔍 buttons take the season's own where it has them", async () => {
-    const { withSeasonArt } = await import('../../public/js/ui/assetUrls.js');
+    const { withSeasonArt } = await import('../../public/js/assetUrls.js');
     const { tierChipUrl } = await import('../../public/js/ui/components.js');
     const { bondBoardStyle } = await import('../../public/js/ui/hudArt.js');
     const { checkSprite } = await import('../../public/js/ui/hud.js');
@@ -266,7 +266,7 @@ describe("规程's default UI theme in its shop and HUD (maintainer decision 202
 
 describe('the 3/3 确定自选编队 art', () => {
   test("盟约's 3/3 screen and 自选编队 tab draw 规程's extract (withDiyChooseArt), only those folders; 规程 keeps its view", async () => {
-    const { withDiyChooseArt, withSeasonArt, uiUrl, bandIconUrl } = await import('../../public/js/ui/assetUrls.js');
+    const { withDiyChooseArt, withSeasonArt, uiUrl, bandIconUrl } = await import('../../public/js/assetUrls.js');
     const ext = { groups: {
       [`season/${S}/diychoose`]: { doc_color: entry('/s/dc/doc_color.png'), btn_confirm: entry('/s/dc/btn_confirm.png') },
       [`season/${S}/diychooselevelsprite`]: { diy_choose_level_icon_5_c: entry('/s/dcl/5_c.png') },

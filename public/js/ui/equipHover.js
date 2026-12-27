@@ -28,7 +28,7 @@
 import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
 import { html } from './components.js';
 import { localAsset, data } from '../data.js';
-import { itemIconUrl, uiUrl } from './assetUrls.js';
+import { itemIconUrl, uiUrl } from '../assetUrls.js';
 import { itemSkillIconUrl } from './gameComponents.js';
 import { canPlace, dropIntent, tileKey } from './gameLogic.js';
 import { useTileScreen } from './facingWheel.js';

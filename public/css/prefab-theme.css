@@ -44,7 +44,7 @@
 /* a solo pause button takes the ready face's place under the countdown instead of following it in the row, which pushed
    the countdown off the corner by the button's width (the theme countdown's box is about 700 units wide, so the hand
    countdown's way — the button left of the box, css/hud-art.css — would put it over the band). The two never share the
-   row: the pause button shows only in a battle phase (ui/matchStatus.js pauseAvailable; the server drops a pause when
+   row: the pause button shows only in a battle phase (ui/gameLogic/matchStatus.js pauseAvailable; the server drops a pause when
    the battle phase ends), the ready face only in PREP. The row's flex item is the button's tooltip anchor
    (ui/hud.js PauseButton). */
 .readywrap.readywrap--pf, .gtop__clock--pf > .pausebtn-anchor { position: absolute; left: var(--pf-rx, 0); top: var(--pf-ry, 100%); z-index: 3; align-items: flex-start; }

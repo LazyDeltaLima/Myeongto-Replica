@@ -19,7 +19,7 @@
 //   dropped on a field tile is used there (g.art). Deploy cap counts chess pieces on the board only
 //   (summons don't use a slot, research 00 §8 #11). Only PREP, alive and not-ready players may edit.
 //   A board piece dropped on its own tile is legal ('orient'): the direction wheel re-orients it in place
-//   (research 09 §1.2); board drops of units go through the wheel before g.move {uid, to, dir} (ui/facing.js).
+//   (research 09 §1.2); board drops of units go through the wheel before g.move {uid, to, dir} (ui/gameLogic/facing.js).
 //
 // The bodies live in public/js/ui/gameLogic/*.js. Every name this file exported before the split is
 // re-exported below, so existing imports keep working.
@@ -28,7 +28,7 @@ export { clamp, tileKey } from './gameLogic/shared.js';
 export { phaseMode, isCombatPhase, showDeadPill, isBossPhase, bondLayersPaused } from './gameLogic/phases.js';
 export { prepCamera, prepCameraFor, foldCamera, sideCamera, sideCameraOn, selectedTile, deployFoldsShop, deployFieldOf, fieldTile, boardTileOf, ownerBandId, teamFrameIds } from './gameLogic/camera.js';
 export { phaseBanner, prepCapsuleLabel, countdownState, countdownWarnAt, phaseTotalSeconds } from './gameLogic/phases.js';
-export { RESULT_BOX_MS, ownRoundLoss, holdsBattleEnd, settleBattleEnd, roundResultBox } from './gameLogic/phases.js';
+export { battleLossOf, battleOverOf, RESULT_BOX_MS, ownRoundLoss, holdsBattleEnd, settleBattleEnd, roundResultBox } from './gameLogic/phases.js';
 export { STATUS_META } from './gameLogic/format.js';
 export { sortedPlayers } from './gameLogic/shared.js';
 export { ownFieldId, homeFieldId, cycleField, watchTarget, switcherLabel, fieldLabel, activeBubbles } from './gameLogic/watch.js';

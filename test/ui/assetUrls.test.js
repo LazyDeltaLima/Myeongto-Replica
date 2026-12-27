@@ -1,4 +1,4 @@
-// Asset URL helpers (public/js/ui/assetUrls.js) against the real manifest: every visible chess resolves its
+// Asset URL helpers (public/js/assetUrls.js) against the real manifest: every visible chess resolves its
 // avatar and portrait (normal + golden), bonds / bands / items / enemies / factions / titles resolve, and
 // nothing outside the manifest is ever returned.
 
@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import {
   uiUrl, chessAvatarUrl, chessPortraitUrl, skillIconUrl, profIconUrl, subProfIconUrl, bondIconUrl, bandIconUrl, itemIconUrl,
   enemyIconUrl, tokenAvatarUrl, factionIconUrl, titleIconUrl, effectIconUrl,
-} from '../../public/js/ui/assetUrls.js';
+} from '../../public/js/assetUrls.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const load = (f) => JSON.parse(readFileSync(path.join(ROOT, 'data', f), 'utf8'));

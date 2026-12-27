@@ -12,7 +12,7 @@
 import { useState, useEffect, useRef } from '../../vendor/hooks.module.js';
 import { html } from './components.js';
 import { Img, RichText, GIcon, withoutNameHead } from './gameComponents.js';
-import { effectIconUrl, uiUrl } from './assetUrls.js';
+import { effectIconUrl, uiUrl } from '../assetUrls.js';
 import { data, localAsset } from '../data.js';
 import { t, tName, N_ } from '../../../shared/i18n.js';
 import { sentText } from './lang.js';

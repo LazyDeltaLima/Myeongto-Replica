@@ -173,7 +173,7 @@ import { resolveAssets, makeData, unitRecordOf, withTimeout, capWait, QUALITY_RE
 import { stripeLayers } from './board3d/tileOverlay.js';
 import { createPenLabels } from './penLabels.js';
 import { prewarmEpRings, giantBossOf, hudUnit } from './hud-bars.js'; // 2026-11-15: the element ring's sprites asked for ahead
-import { autoQuality, autoQualityStepper, onAutoQuality } from './auto-quality.js'; // settings 「自动」 (render.md 「자동 화면 품질」)
+import { autoQuality, autoQualityStepper, onAutoQuality } from '../auto-quality.js'; // settings 「自动」 (render.md 「자동 화면 품질」)
 import { frameScale, loadLevelStepper } from './load-level.js'; // 2026-10-30: the adaptive load level's judgement (render.md 「적응 부하 단계」)
 import { t } from '../../../shared/i18n.js';
 import { syncGoldenFx } from './fxgolden.js'; // local patch: the prep elite glow

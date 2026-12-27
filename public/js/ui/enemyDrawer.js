@@ -18,7 +18,7 @@ import { Img, UnitThumb, BandIcon, RichText, GIcon, withoutNameHead } from './ga
 import { groupEnemies, enemyTypeName, factionTypes } from './gameLogic.js';
 import { matchInfoModel, MatchInfo } from './matchInfo.js';
 import { grantText } from './ascensionPicks.js';
-import { factionIconUrl } from './assetUrls.js';
+import { factionIconUrl } from '../assetUrls.js';
 import { data, localAsset } from '../data.js';
 import { t, tParts, N_ } from '../../../shared/i18n.js';
 import { cx } from '../util.js';

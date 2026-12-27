@@ -9,7 +9,7 @@
 
 import { html } from './components.js';
 import { Img, GIcon } from './gameComponents.js';
-import { enemyIconUrl, uiUrl } from './assetUrls.js';
+import { enemyIconUrl, uiUrl } from '../assetUrls.js';
 import { enemyTypeName } from './gameLogic.js';
 import { data, artUrls } from '../data.js';
 import { N_, t } from '../../../shared/i18n.js';

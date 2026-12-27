@@ -21,7 +21,7 @@
 //     holds — an official screenshot has 4 % and 2 % on the orange rank_1 light, 43 % on the red rank_2) is the item's
 //     group_ranks rank_N: soft glows fading in and out, from rank_2 triangles drifting outwards, rank_3 with
 //     high_damage_dec. Its sprites are the group `bossrank` of tools/local-extract/season_ui.py, for 盟约's list too.
-// The theme's sprites are looked up as `seasonSkin/<sprite>` (ui/assetUrls.js withSeasonArt); without them the badges
+// The theme's sprites are looked up as `seasonSkin/<sprite>` (assetUrls.js withSeasonArt); without them the badges
 // are drawn in CSS (css/screens/game-panels.css .abadge / .aglow); so is the list without its own (.bdmg, .has-art with).
 
 import { useEffect, useState } from '../../vendor/hooks.module.js';
@@ -29,7 +29,7 @@ import { html } from './components.js';
 import { FieldedThumb } from './gameComponents.js';
 import { playerSkins } from './skins.js';
 import { settingsStore } from './settings.js';
-import { uiUrl } from './assetUrls.js';
+import { uiUrl } from '../assetUrls.js';
 import { data, localAsset } from '../data.js';
 import { t, tc } from '../../../shared/i18n.js';
 import { playerName } from '../../../shared/botNames.js';

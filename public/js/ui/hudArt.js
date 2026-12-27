@@ -24,7 +24,7 @@
 //                             lit = units present, the full disc once active (KR captures, 2026-10-06 2nd pass)
 
 import { data, localAsset } from '../data.js';
-import { uiUrl } from './assetUrls.js';
+import { uiUrl } from '../assetUrls.js';
 import { html, Icon, MicroLabel } from './components.js';
 import { sortBonds } from './gameLogic.js';
 import { createStore, useStore, loadPref, savePref } from '../store.js';

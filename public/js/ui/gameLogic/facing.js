@@ -12,14 +12,14 @@
 // actions of a tapped piece — 撤退 / 出售 +N on a board operator, 撤退 on a board summon, 出售 +N on a bench operator,
 // 销毁 on items and Arts (research 09 §5 / §6.5).
 
-import { GEO } from '../../../shared/constants.js';
-import { attackRangeGrid } from '../../../shared/loadoutRecord.js';
-import { N_ } from '../../../shared/i18n.js';
-import { isObj } from '../../../shared/values.js';
+import { GEO } from '../../../../shared/constants.js';
+import { attackRangeGrid } from '../../../../shared/loadoutRecord.js';
+import { N_ } from '../../../../shared/i18n.js';
+import { isObj } from '../../../../shared/values.js';
 
 /**
- * @import { ChessRecord } from '../../../shared/loadoutRecord.js'
- * @import { FieldViewLike } from './facingWheel.js'
+ * @import { ChessRecord } from '../../../../shared/loadoutRecord.js'
+ * @import { FieldViewLike } from '../facingWheel.js'
  */
 /**
  * The records these rules read field by field: a piece of m.private (board / hand / temp), an indexPieces entry

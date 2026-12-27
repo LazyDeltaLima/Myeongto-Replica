@@ -412,7 +412,7 @@ describe('operator pictures in the chosen skin (shop card, icons)', () => {
       for (const e of readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
         const rel = `${dir}/${e.name}`;
         if (e.isDirectory()) walk(rel);
-        else if (rel.endsWith('.js') && rel !== 'public/js/ui/assetUrls.js') files.push(rel);
+        else if (rel.endsWith('.js') && rel !== 'public/js/assetUrls.js') files.push(rel);
       }
     };
     walk('public/js');

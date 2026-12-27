@@ -45,8 +45,8 @@
 // (gameLogic deployFoldsShop / selectedTile / sideCamera, render/projection.js SIDE_BY).
 // Equipment dropped on an operator whose two slots are used opens the equip-replace dialog (ui/equipReplace.js): the
 // player picks the equipped item to destroy → g.equip {itemUid, targetUid, replaceUid}; 取消 sends nothing. 销毁 is only
-// offered for loose items (equipped ones are locked, ui/facing.js itemDestroyable).
-// Solo battles (ui/matchStatus.js pauseAvailable): the top bar's pause button / the pause key send g.pause {on}; m.public.paused
+// offered for loose items (equipped ones are locked, ui/gameLogic/facing.js itemDestroyable).
+// Solo battles (ui/gameLogic/matchStatus.js pauseAvailable): the top bar's pause button / the pause key send g.pause {on}; m.public.paused
 // shows the paused overlay (继续作战 / 放弃模拟) and freezes the HUD clocks. Boss rounds: the top bar shows the level's
 // 120 s countdown and the red DOT overtime warning (m.public.overtimeAt).
 // User playtest #3: the own LP's −N tick grows while the own battle's enemies enter the blue gate (item 2: the runner's
@@ -77,7 +77,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from '../../vendor/
 import { PHASE, GEO } from '../../../shared/constants.js';
 import { html, Spinner, PhaseBanner, ResultDialog, Icon, Button, confirmDialog, closeAllDialogs, useTicker } from '../ui/components.js';
 import { useGameData, GIcon, PlayerAvatar } from '../ui/gameComponents.js';
-import { enemyIconUrl } from '../ui/assetUrls.js';
+import { enemyIconUrl } from '../assetUrls.js';
 import { useFieldView } from '../ui/fieldHost.js';
 import { BossDamagePanel } from '../ui/avatarBadges.js';
 import { TopBar, liveLp, ownLeaks, uniteRemaining, tempInfo, matchLpCap, battleHud } from '../ui/hud.js';
@@ -112,15 +112,15 @@ import { actions } from '../ui/gameActions.js';
 import { FacingWheel, holdPiece, setPieceDir, syncPieceDirs, showRange, useTileScreen } from '../ui/facingWheel.js';
 import { Underframe, underframeRect, TempRowNotice } from '../ui/underframe.js';
 import { StandInTags } from './game/standInTags.js';
-import { needsFacing, facingIntent, placementLanded, previewGrid, previewHeal, pieceDir, underframeActions, retreatSlot, itemDestroyable } from '../ui/facing.js';
+import { needsFacing, facingIntent, placementLanded, previewGrid, previewHeal, pieceDir, underframeActions, retreatSlot, itemDestroyable } from '../ui/gameLogic/facing.js';
 import { EquipReplaceDialog, replaceRequest, replaceIntent } from '../ui/equipReplace.js';
 import { EquipHoverPanel, equipHoverState } from '../ui/equipHover.js'; // local patch: the official equip-slot popup
-import { pauseAvailable, isPaused, frozenNow } from '../ui/matchStatus.js';
+import { pauseAvailable, isPaused, frozenNow } from '../ui/gameLogic/matchStatus.js';
 import { pieceTile } from '../render/drag.js';
 import { SIDE_BY } from '../render/projection.js';
 import {
   phaseMode, phaseBanner, isCombatPhase, showDeadPill, isBossPhase, bondLayersPaused, placementContext, placementRecords, canPlace, boardTargets, dropIntent,
-  holdsBattleEnd, settleBattleEnd, roundResultBox,
+  battleOverOf, battleLossOf, holdsBattleEnd, settleBattleEnd, roundResultBox,
   snapHud, activeBubbles, shortcutFor, shortcutBlocked, closesOnFieldPress, closesOnOutsidePress, drawerClosesOnPress, openedFromWindow, windowCardGone, phaseTotalSeconds, homeFieldId, ownFieldId, normalizeSp, normalizePersonalChoice, pickWait, sortedPlayers,
   terrainInfo, deviceInfo, deviceTipAt, noteDeviceUnits, deviceUnitsForEntry,
   shopBlockReason, stageOverrides, effectiveStage, watchTarget, dropFailureReason,
@@ -148,7 +148,6 @@ import { ProtocolBoot, preloadBootArt, bootArtReady, whenBootArt, BOOT_LEAVE_MS 
 import { BattleReady, preloadBattleReady, battleReadyArt, whenBattleReady } from '../ui/battleReady.js'; // 协议启动！ VS, 规程 (css/screens/battle-ready.css)
 import { placingDetail } from '../ui/detailArt.js'; // local patch: the unit card while placing
 import { audio, resultSpeaker, resultVoiceSlot } from '../audio.js';
-import { battleOverOf, battleLossOf } from '../audioOfficial.js'; // local patch: round_result_dialog sound
 import { useDocClass, FullscreenButton } from '../ui/device.js';
 // MatchEnded, PausedOverlay, the highlight styles and keepEarly live in ./game/*.js.
 import { HUD_HZ_MS, MERGE_HL, SEL_RANGE, SEL_RANGE_HEAL, SEL_RANGE_SKILL } from './game/marks.js';
@@ -285,10 +284,10 @@ export function GameScreen() {
  *   the detail card's target (ui/detailPanel.js resolveDetail; `from`: the window that opened it)
  * @typedef {{ key: string, result?: { perfect: boolean, lost: number }, [key: string]: unknown }} KeyedBox a banner or the result box (phaseBanner, roundResultBox), re-keyed per show
  * @typedef {NonNullable<Parameters<typeof TileToast>[0]['tip']>} TileTip a special tile's toast (ui/tileToast.js)
- * @typedef {{ uid: number, piece: import('../ui/facing.js').FacePiece, row: number, col: number, grid: ReturnType<typeof previewGrid>, heal: unknown, name: string }} FacingStep the direction step
+ * @typedef {{ uid: number, piece: import('../ui/gameLogic/facing.js').FacePiece, row: number, col: number, grid: ReturnType<typeof previewGrid>, heal: unknown, name: string }} FacingStep the direction step
  * @typedef {{ request: NonNullable<ReturnType<typeof replaceRequest>>, resolve: (uid: number | null) => void }} ReplaceAsk the equip-replace dialog (ui/equipReplace.js)
  * @typedef {{ [key: string]: unknown }} Fields a record read field by field (a row of m.public, a field unit, a message)
- * @typedef {NonNullable<ReturnType<typeof battleOverOf>>} BattleOver the own battle's end (audioOfficial.js battleOverOf)
+ * @typedef {NonNullable<ReturnType<typeof battleOverOf>>} BattleOver the own battle's end (gameLogic battleOverOf)
  * @typedef {import('../store.js').Bag} Bag
  * @typedef {import('../net.js').WireMsg} WireMsg
  * @typedef {NonNullable<ReturnType<typeof inspectRange>> & { skill?: boolean }} CardRange the card's range tiles (game/range.js)
@@ -520,7 +519,7 @@ function MatchScreen() {
   }
   // the own battle's end, once per round (docs/LOCAL-PATCH.md 「0.2.0 병합」, maintainer decision 2026-10-08: ours only) —
   // the official round_result_dialog (ui/phaseArt.js BattleEndBanner; without its local art the plain box) and its
-  // BATTLEOVER sound. `over` = audioOfficial.js battleOverOf / settleBattleEnd { kind, lost, sfx }.
+  // BATTLEOVER sound. `over` = gameLogic battleOverOf / settleBattleEnd { kind, lost, sfx }.
   const battleEndRound = useRef(/** @type {number | null} */ (null));                   // the round whose battle end was announced
   const heldEndRef = useRef(/** @type {{ round: unknown, over: BattleOver } | null} */ (null));                       // { round, over }: a co-op result held for SETTLE (holdsBattleEnd)
   const resultSeq = useRef(0);                           // re-keys the plain result box
@@ -889,7 +888,7 @@ function MatchScreen() {
         // record the own piece shows gives the operator whose voice bank speaks — a 补位 piece's stand-in (its own
         // voice, like its 选中 line) and a filled 自选 slot's operator (ownShown), else the chess record's charId
         // local patch: the own normal battle's end — the official banner and sound (BATTLEOVER_REDUCE / NOREDUCE / NORMAL,
-        // audioOfficial.js battleOverOf), once per round (announceBattleEnd); in co-op it waits for SETTLE, after the 联防
+        // gameLogic battleOverOf), once per round (announceBattleEnd); in co-op it waits for SETTLE, after the 联防
         // that may follow (ui/gameLogic/phases.js holdsBattleEnd)
         const round = st.match?.public?.round;
         // (a solo result holds the viewer alone: its own loss decides; a held co-op one is replaced at SETTLE by every
@@ -1337,7 +1336,7 @@ function MatchScreen() {
     };
     /**
      * Open the direction wheel for a legal board drop (the piece stays on the tile meanwhile).
-     * @param {import('../ui/facing.js').FaceEntry} entry the placement entry (placeCtx.pieces) @param {{ row: number, col: number }} t
+     * @param {import('../ui/gameLogic/facing.js').FaceEntry} entry the placement entry (placeCtx.pieces) @param {{ row: number, col: number }} t
      */
     const openFacing = (entry, t) => {
       const piece = entry.piece;

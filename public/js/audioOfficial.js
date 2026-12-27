@@ -306,44 +306,6 @@ const DOLL_SFX = Object.freeze({
   char_1023_ghost2: { on: ['ghost2:stand'], hold: { key: 'ghost2:standin', fade: 0.8 }, off: ['ghost2:normal'] },
 });
 
-/**
- * What one player's own normal battle costs at settlement outside a 联防: its counted leaks cut to the round's cap,
- * min(cap, counted) as Match.settle charges them — never the raw leak count (user report 2026-10-09: 17 leaks showed
- * 目标生命值减少 17 while the LP fell by 10). Uncounted leaks cost nothing.
- * @param {{ leaked?: Array<{ counted?: boolean }|null> }|null|undefined} pp that battle's perPlayer
- * @param {number} [cap] lpCapPerRound (no cap known → the official 10; Infinity: a custom 「解除上限」)
- * @returns {number}
- */
-export function battleLossOf(pp, cap = 10) {
-  const counted = (Array.isArray(pp?.leaked) ? pp.leaked : []).filter((l) => l && l.counted !== false).length;
-  return Math.min(cap === Infinity ? Infinity : Number.isFinite(cap) && cap > 0 ? Math.trunc(cap) : 10, counted);
-}
-
-/**
- * The own battle's end (round_result_dialog, ui/phaseArt.js BattleEndBanner) as its official state + sound
- * (`ui.ON_ACT1AUTOCHESS_BATTLEOVER_*`, act1autochess custom SE — already in the manifest as sfx.ui.battleOver*), from
- * every player's LP loss in this result — the client's AutoChessBattleUIViewModel.GetBattleResultStatus
- * over the server's per-player hpCost list (maintainer decision 2026-10-11: match the client): every player lost 0 ⇒
- * 'perfect' / BATTLEOVER_NOREDUCE (panel_perfect); the viewer lost 0 but another player lost LP ⇒ 'done' /
- * BATTLEOVER_NORMAL (panel_miss, no number); the viewer lost LP ⇒ 'miss' / BATTLEOVER_REDUCE. The pairs are the
- * client's AutoChessBattleUIRoundResultDialog.OnRender. Leak counts and `perfect` play no part: a solo
- * battle with uncounted leaks only costs 0 ⇒ 'perfect'.
- * Who is in the result: the viewer alone when its own battle ends in a solo match (`{ [me]: battleLossOf(pp) }`), every
- * alive player's settlement charge at SETTLE (m.public.roundLosses) [추정·서버: the client reads the dict from the server
- * packet; ours holds every alive player of the match].
- * @param {Record<string, number>|null|undefined} losses playerId → LP lost in this result
- * @param {string|null|undefined} selfId the viewer's playerId
- * @returns {{ kind: 'perfect'|'miss'|'done', lost: number, sfx: 'battleOverNoReduce'|'battleOverReduce'|'battleOverNormal' }}
- */
-export function battleOverOf(losses, selfId) {
-  const n = (/** @type {unknown} */ v) => Math.max(0, Math.trunc(Number(v) || 0));
-  const all = losses && typeof losses === 'object' ? Object.values(losses) : [];
-  const lost = selfId != null && losses && typeof losses === 'object' ? n(losses[selfId]) : 0;
-  if (lost > 0) return { kind: 'miss', lost, sfx: 'battleOverReduce' };
-  if (all.every((v) => n(v) === 0)) return { kind: 'perfect', lost: 0, sfx: 'battleOverNoReduce' };
-  return { kind: 'done', lost: 0, sfx: 'battleOverNormal' };
-}
-
 // ---- attack sound signals (2026-10-10, docs/rules/audio.md 「공격 소리 신호」) -----------------------------------
 // sfx.units[id].cues / .sel (the Default mode) and modes[i].cues / .sel (a skill's mode or its own ability), written by
 // tools/assets/skill-mode-sfx.mjs soundSet: cue = { at: 's' swing | 'a' strike | 'd' impact, u, g?, v?, p?, or?, ab?, k?, sp? }.

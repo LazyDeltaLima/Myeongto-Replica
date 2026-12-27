@@ -1617,7 +1617,9 @@ iOS에서 그 경합이 얼마인지는 이 로그로 못 가른다 — 그래�
   다 옮긴 뒤 워커에 미리 물어 둔다(`resources.js noteWorker`) — 2026-11-27 전에는 판 진입 때만 물어 필드를 안 연 페이지의 보고서에 `worker`가 없었다. 페이지가 IndexedDB를 못 열면 미리 받기는
   꺼진 채(`phase off`)다.
 - 목록 생성기의 `SHARD_MAX_FILES` 멈춤은 없앴다(나눌 캐시가 없음).
-재발 방지: `test/resource-store.test.js`(페이지·워커 스키마와 옛 캐시 규칙 일치, 워커의 찾는 차례와 IndexedDB에만 저장, `indexedDB` 없는 워커, 옛 캐시
+- **워커가 되풀이하는 값**: 클래식 스크립트라 가져오기를 못 해 음향 확장자(`AUDIO_EXTS` — `/media/…` 요청을 파일 경로로 푸는 차례)·경로와 출처 규칙·스키마를
+  제 글에 다시 적는다. 출처는 `shared/media.js`와 `resource-entries.js`이고 시험이 값을 하나씩 견준다. `sourcesOf`만 일부러 다르다 — 워커는 끝에 이 서버를 덧붙인다.
+재발 방지: `test/resource-store.test.js`(워커가 되풀이하는 값이 출처와 같은지, 페이지·워커 스키마와 옛 캐시 규칙 일치, 워커의 찾는 차례와 IndexedDB에만 저장, `indexedDB` 없는 워커, 옛 캐시
 옮기기 두 경우, 바깥 코드가 모든 캐시를 지워도 다음 로드가 아무것도 다시 받지 않음 — 그 시험의 Cache Storage는 옛 캐시 정리 말고는 쓰기를 거절한다),
 `test/resource-bundles-page.test.js`(구성원이 자기 바이트만 저장), `test/diag.test.js` 「the resource cache」(보고서의 대조 단계·워커 `db`·`not stored`). 가짜 IndexedDB는 `test/helpers/fake-indexeddb.js`.
 
@@ -1722,7 +1724,7 @@ iOS에서 그 경합이 얼마인지는 이 로그로 못 가른다 — 그래�
 
 ## 자동 화면 품질 (관리자 결정 2026-10-28, 공식에 없는 설정)
 계기: 관리자 제공 iPhone 12 Pro 로그 — 솔로 한 판 35분에서 판 24분쯤부터 기기가 뜨거워져 UI까지 전부 약 3배 느려졌다(「성능 표시」의 보고서). 일 줄이기와 함께
-쓰는 발열 대책으로, 설정 → 화면 「画面质量」에 `自动`(자동)을 더했다(`QUALITIES` = auto·high·medium·low, `render/auto-quality.js`).
+쓰는 발열 대책으로, 설정 → 화면 「画面质量」에 `自动`(자동)을 더했다(`QUALITIES` = auto·high·medium·low, `auto-quality.js`).
 - **동작**: 자동은 `높음`으로 시작한다. 필드의 적응 부하 단계(`render/app.js adaptLoad`, 위 「성능 표시」의 `lod`)가 3에 20 s 이어지면 `중간` **설정 전체**로
   내린다 — Pixi 배율 2 → 1.5, 3D 보드 2 → 1.25(`app/host.js QUALITY_RES`·`BOARD_RES`), 이펙트 「중간」 경로, 유닛 impostor 기준·눈꺼풀 clip(`pickImpostorInterval`·
   `pickClipping`). 「한가한」 프레임이 120 s 쌓이면 `높음`으로 돌아온다. 다시 내려갈 때마다 돌아오는 기다림이 두 배(최대 600 s): 바꿀 때마다 캔버스를 다시 잡아 잠깐
@@ -2189,3 +2191,15 @@ iOS에서 그 경합이 얼마인지는 이 로그로 못 가른다 — 그래�
 - 오퍼레이터의 Spine 클립 누락 → 「Spine 클립 커버리지」. 재발 방지: `test/render/clip-coverage.test.js`.
 - **연출 중에 처음 그려지는 CSS 방사 그러디언트·섞기 모드**: 화면이 움직이는 도중에 처음 나타나는 `radial-gradient`(변환이 걸린 노드 아래)와 `mix-blend-mode`는 브라우저의 첫 판에서 GPU 래스터 파이프라인을 그 자리에서 컴파일해 한 프레임이 120–150 ms 멈춘다(협의 가동 VS 화면 8인 배치에서 GPU 트레이스로 확인). 메인 스레드는 한가해서 스크립트 계측에는 안 잡히고, 같은 브라우저의 다음 탭은 이미 컴파일돼 있어 재현되지 않는다 — 새로 띄운 브라우저의 첫 판으로 잰다. 연출 중에 나타나는 그러디언트·섞기는 캔버스·셰이더 층이나 미리 그린 그림으로 한다 → `ui.md` 「협의 가동 VS 화면」(셰이더 층). 재발 방지: `test/ui/battle-ready.test.js`(VS 화면의 파일만 본다; 다른 연출 화면은 기계로 가려낼 수 없어 이 줄이 장치다 — 가만히 있는 화면의 그러디언트는 문제가 아니다).
 - **유닛 정보는 renderInfo를 지나야 화면에 닿는다**: 실제 판의 전투 화면은 유닛 정보(시뮬 `snapshot.js unitInfo`, `m.field`·`spawn` 이벤트)를 `render/app/info.js renderInfo`가 정해 둔 필드만 옮겨 받는다. 시뮬에 필드를 더하고 여기서 이름을 안 대면 실제 판에서는 사라지는데, 뷰를 손으로 만든 시험은 그대로 통과한다 — `walks`(2026-11-12), 규정 수배 적의 `bounty`(표식이 안 그려짐), 실제로 쓰는 모듈 `equip`(모듈 배치 이펙트·`equipVariant`가 안 그려짐), 팀원 유닛 상세 카드의 `potential`·`cultivate`(2026-11-29 고침)가 그렇게 빠졌다. 화면이 쓰지 않는 필드는 시험의 `NOT_RENDERED`에 이유와 함께 적는다. 재발 방지: `test/render/render-info-fields.test.js`.
+
+## 그림 주소를 푸는 규칙은 한 벌 (2026-12-27)
+`data/assets.json`에서 오퍼레이터·소환물·적·장비·맹약 그림의 주소를 찾는 규칙은 `public/js/assetUrls.js`에만 있다. 화면과 데이터 저장소가 바로 읽고, 전장의 `assets.js`는
+거기에 모델·소리·불러오기만 더한다. 전에는 `assets.js`와 `ui/assetUrls.js`가 따로 풀어 그림이 없을 때의 차례가 달랐다. 두 시즌의 모든 id로 견주어 다른 것은 둘뿐이었다:
+- **아미야(메딕)**(`char_1037_amiya3`, 규정): 정예화 2 그림만 있어 전장의 규칙은 그림을 못 찾았다(모델을 받기 전·못 받은 때의 마름모가 빈 자리 그림). 화면의 규칙대로
+  정예화 2 얼굴을 쓴다.
+- **자기 얼굴도 주인 얼굴도 없는 소환물 4종**(광란의 감옥 등): 전장은 소환물 문양(`prof.battlecard.token`), 화면은 저마다의 글자·기호 — 둘 다 그대로 둔다. 문양은 전장의
+  `unitPictureUrl`만 붙인다.
+적의 `_2`·`_3` 변형이 원래 적의 아이콘으로 가는 것과 `iconId`가 목록에 없는 장비를 `trapId`로 다시 찾는 것은 넓은 쪽(화면)으로 합쳤다. 지금 자료에는 그런 id가 없다.
+
+재발 방지: `test/render/assets.test.js`(시즌마다 모든 오퍼레이터의 전장 그림), `test/check-imports.test.js`(최상위 모듈은 `ui/`·`screens/`·`render/`·`battle/`을, `ui/gameLogic/`은 제
+폴더와 `shared/` 밖을 부르지 않는다 — `tools/check-imports.mjs` `ABOVE_TOP`·`GAME_LOGIC_ALSO`).

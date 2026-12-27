@@ -12,7 +12,7 @@ import { diyRecordFor } from './gameLogic/diy.js';
 import { cardStandIn, standInForText } from './gameLogic/standIn.js';
 import {
   uiUrl, itemIconUrl, tokenAvatarUrl, enemyIconUrl, bondIconUrl, bandIconUrl,
-} from './assetUrls.js';
+} from '../assetUrls.js';
 import { cx } from '../util.js';
 
 /**

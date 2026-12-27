@@ -10,7 +10,7 @@
 
 import { html } from './components.js';
 import { data, useData } from '../data.js';
-import { bondIconUrl } from './assetUrls.js';
+import { bondIconUrl } from '../assetUrls.js';
 import { useStore } from '../store.js';
 import { chatFaction } from '../../../shared/local.js';
 import { t } from '../../../shared/i18n.js';

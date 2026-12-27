@@ -53,8 +53,8 @@ const PH = /\{([A-Za-z0-9_$]+)((?:\|[^{}|]*){2,})?\}/g; // shared/i18n.js PLACEH
 const KEEP_UPSTREAM = {
   返回: 'a back button; official.json (string_map, context-free) has 취소 ("cancel")',
   // maintainer decisions 2026-10-07
-  上: 'a direction label (ui/facing.js DIR_LABEL): 위, beside 왼쪽 / 오른쪽; official.json has 상 (another context)',
-  下: 'a direction label (ui/facing.js DIR_LABEL): 아래; official.json has 하',
+  上: 'a direction label (ui/gameLogic/facing.js DIR_LABEL): 위, beside 왼쪽 / 오른쪽; official.json has 상 (another context)',
+  下: 'a direction label (ui/gameLogic/facing.js DIR_LABEL): 아래; official.json has 하',
   全部: 'the "all" filter chip: 전체 (official KR uses 전체 in 3 of its 4 全部 keys); official.json has 전부',
 };
 

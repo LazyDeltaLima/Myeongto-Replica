@@ -26,7 +26,7 @@ import { html, Icon, MicroLabel, Spinner, Button, confirmDialog, ascensionName }
 import { useGameData, makeLookups, BandIcon, Img } from '../ui/gameComponents.js';
 import { data, useData } from '../data.js';
 import { fmtNum } from '../ui/gameLogic.js';
-import { titleIconUrl } from '../ui/assetUrls.js';
+import { titleIconUrl } from '../assetUrls.js';
 import { useDocClass } from '../ui/device.js';
 import { createStore, useStore, selectRoute } from '../store.js';
 import { ResultView } from './result.js';

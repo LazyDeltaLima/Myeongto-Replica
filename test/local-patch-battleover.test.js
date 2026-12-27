@@ -1,8 +1,8 @@
-// Local patch: the own battle's end sound (round_result_dialog → ui.ON_ACT1AUTOCHESS_BATTLEOVER_*), audioOfficial.js battleOverOf.
+// Local patch: the own battle's end sound (round_result_dialog → ui.ON_ACT1AUTOCHESS_BATTLEOVER_*), ui/gameLogic/phases.js battleOverOf.
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { battleOverOf, battleLossOf } from '../public/js/audioOfficial.js';
+import { battleOverOf, battleLossOf } from '../public/js/ui/gameLogic.js';
 
 const manifest = JSON.parse(readFileSync(new URL('../data/assets.json', import.meta.url), 'utf8'));
 

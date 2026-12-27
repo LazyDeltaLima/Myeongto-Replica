@@ -42,7 +42,7 @@ import { useEffect, useMemo, useRef, useState } from '../../vendor/hooks.module.
 import { html, Icon, MicroLabel, Button, TierChip, Roman, TextField, Countdown, Spinner, confirmDialog, hasDeadline, Modal, Fragment, Dropdown } from '../ui/components.js';
 import { Img, UnitThumb, PromotionIcon, bondDropdownItems } from '../ui/gameComponents.js';
 import { ChessIcon } from '../ui/matchInfo.js';
-import { chessAvatarUrl, chessPortraitUrl, profGlyphUrl, subProfIconUrl, bondIconUrl, uiUrl } from '../ui/assetUrls.js';
+import { chessAvatarUrl, chessPortraitUrl, profGlyphUrl, subProfIconUrl, bondIconUrl, uiUrl } from '../assetUrls.js';
 import { skinArt, skinPic, skinsStore, SKINS_KEY, setSkins, clearSkin, skinAvatarUrl } from '../ui/skins.js';
 import { GarrisonBlock } from '../ui/detailPanel.js';
 import { data, useData } from '../data.js';

@@ -28,7 +28,7 @@ import { useMemo, useState } from '../../vendor/hooks.module.js';
 import { html, Icon, Modal, TierChip } from '../ui/components.js';
 import { Img, RichText, GIcon, withoutNameHead } from '../ui/gameComponents.js';
 import { natSizeVars } from '../ui/components.js';
-import { bondIconUrl, bandIconUrl, enemyIconUrl, factionIconUrl, itemIconUrl } from '../ui/assetUrls.js';
+import { bondIconUrl, bandIconUrl, enemyIconUrl, factionIconUrl, itemIconUrl } from '../assetUrls.js';
 import { ChessIcon } from '../ui/matchInfo.js';
 import { enemyTypeName, fmtNum } from '../ui/gameLogic.js';
 import { abilityRows } from '../ui/abilityLines.js';

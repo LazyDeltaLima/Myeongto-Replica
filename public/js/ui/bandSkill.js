@@ -24,7 +24,7 @@
 import { useState, useEffect, useLayoutEffect, useRef } from '../../vendor/hooks.module.js';
 import { html } from './components.js';
 import { Img, BandTip } from './gameComponents.js';
-import { bandIconUrl } from './assetUrls.js';
+import { bandIconUrl } from '../assetUrls.js';
 import { actions } from './gameActions.js';
 import { data } from '../data.js';
 import { t, tParts, N_ } from '../../../shared/i18n.js';

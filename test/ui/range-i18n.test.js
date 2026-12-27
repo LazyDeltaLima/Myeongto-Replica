@@ -11,7 +11,7 @@ import { applyFileOverlay } from '../../shared/i18nData.js';
 import { attackRangeGrid, traitRangeExtend } from '../../shared/loadoutRecord.js';
 import { chessLoadout } from '../../public/js/ui/gameLogic/loadout.js';
 import { deployedRecord } from '../../public/js/ui/gameLogic/standIn.js';
-import { previewGrid } from '../../public/js/ui/facing.js';
+import { previewGrid } from '../../public/js/ui/gameLogic/facing.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const json = (p) => JSON.parse(readFileSync(path.join(ROOT, p), 'utf8'));

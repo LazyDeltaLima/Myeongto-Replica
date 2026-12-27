@@ -27,12 +27,12 @@
 // lineup (it then went to the next match only); a lineup the match refused anyway goes again after 取消准备
 // (loadoutSync.js resendDiySync).
 // The art is 规程's extract (`diyChooseArt/…`, tools/local-extract/season_ui.py 'prefabs'; 盟约's client has no such
-// screen, so its matches borrow it: ui/assetUrls.js withDiyChooseArt); without it the CSS draws plain fills. Styles: css/screens/diychoose.css on the strategy draft's frame (css/screens/draft.css).
+// screen, so its matches borrow it: assetUrls.js withDiyChooseArt); without it the CSS draws plain fills. Styles: css/screens/diychoose.css on the strategy draft's frame (css/screens/draft.css).
 
 import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
 import { html, MicroLabel } from '../ui/components.js';
 import { useGameData } from '../ui/gameComponents.js';
-import { uiUrl, withDiyChooseArt } from '../ui/assetUrls.js';
+import { uiUrl, withDiyChooseArt } from '../assetUrls.js';
 import { DiyCard, diyCardArt, cssUrlVars } from '../ui/diyCard.js';
 import { StepHeader, ExitModal } from '../ui/matchChrome.js';
 import { MatchInfoDialog, matchInfoModel } from '../ui/matchInfo.js';

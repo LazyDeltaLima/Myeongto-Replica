@@ -18,8 +18,9 @@ import { sanitizeSettings, setNumberUnitMode, numberUnitMode, CHAT_COOLDOWN, FRA
 import { audio } from '../audio.js';
 import { openGuide } from './guide.js';
 import { detectFeatures, isIOS } from './device.js';
-import { ResourceSetting, SkinPackSetting, resStore } from '../resources.js';
-import { VoiceSetting } from '../voice.js'; // local patch
+import { resStore } from '../resources.js';
+import { ResourceSetting, SkinPackSetting } from './resourceUi.js';
+import { VoiceSetting } from './voiceSetting.js';
 import { UiScaleSetting } from './hudArt.js'; // local patch: 界面大小 (the PC client's UI_SCALER)
 import { NumberStyleSetting } from './numberStyleSetting.js'; // local patch
 import { ThemeSection } from './themePicker.js';
@@ -28,7 +29,7 @@ import { t, tc, N_, langInfo } from '../../../shared/i18n.js';
 import { errorCount, currentBattle, diagnosticsText } from '../diag.js';
 import { copyText } from './clipboard.js';
 import { GpuNote } from './gpuNotice.js';
-import { autoQuality, onAutoQuality } from '../render/auto-quality.js';
+import { autoQuality, onAutoQuality } from '../auto-quality.js';
 import { askNotifyPermission, notifyPermission, notifyStore } from './notifyPermission.js';
 import { cx } from '../util.js';
 /** @import { HotkeyAction } from './gameLogic/shortcuts.js' */
@@ -149,7 +150,7 @@ function CallAlertSection({ s }) {
 const QUALITY = [['auto', N_('自动')], ['high', N_('高')], ['medium', N_('中')], ['low', N_('低')]];
 const QUALITY_LABEL = Object.fromEntries(QUALITY);
 
-/** Under 画面质量 while 「自动」 is chosen: what it does and the preset in effect (render/auto-quality.js). */
+/** Under 画面质量 while 「自动」 is chosen: what it does and the preset in effect (auto-quality.js). */
 function AutoQualityHint() {
   const [q, setQ] = useState(autoQuality);
   useEffect(() => onAutoQuality(setQ), []);

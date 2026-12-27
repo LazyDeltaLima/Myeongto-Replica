@@ -20,7 +20,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from '../../vendor/hooks
 import { html, BondDisc, doctorNo } from './components.js';
 import { Img, BandTip, bandEffectHead } from './gameComponents.js';
 import { sortBonds } from './gameLogic.js';
-import { bondIconUrl, bandIconUrl } from './assetUrls.js';
+import { bondIconUrl, bandIconUrl } from '../assetUrls.js';
 import { bondBoardOf } from './hudArt.js';
 import { H_SCROLL } from './bondStrip.js';
 import { skinArt, playerSkins, skinAvatarUrl } from './skins.js';

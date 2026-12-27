@@ -22,7 +22,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launchBrowser } from '../e2e/browser.mjs';
-import { hasFacing } from '../../public/js/ui/facing.js';
+import { hasFacing } from '../../public/js/ui/gameLogic/facing.js';
 import { aimedDrag, cameraSettled, wheelGeometry, passDiyChoose, pinSeason } from '../e2e/client.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -178,7 +178,7 @@ class Client {
   }
 
   /** An empty legal tile for a hand piece (mirrors the deploy rules: melee on melee tiles, ranged anywhere) and the
-   *  piece's `noDir` (a summon placed without a direction: ui/facing.js hasFacing). */
+   *  piece's `noDir` (a summon placed without a direction: ui/gameLogic/facing.js hasFacing). */
   freeTileFor(uid) {
     return this.page.evaluate((uid) => {
       const { store, data } = globalThis.__SP__;

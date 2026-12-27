@@ -27,7 +27,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from '../../vendor/hooks
 import { html, Icon, Button, TierChip, TextField } from '../ui/components.js';
 import { Img, BandIcon } from '../ui/gameComponents.js';
 import { ChessIcon } from '../ui/matchInfo.js';
-import { chessAvatarUrl, chessPortraitUrl, profIconUrl, profGlyphUrl, subProfIconUrl, bondIconUrl, uiUrl, withDiyChooseArt } from '../ui/assetUrls.js';
+import { chessAvatarUrl, chessPortraitUrl, profIconUrl, profGlyphUrl, subProfIconUrl, bondIconUrl, uiUrl, withDiyChooseArt } from '../assetUrls.js';
 import { DiyCard, diyCardArt, cssUrlVars, CARD_NAME_FIT } from '../ui/diyCard.js';
 import { fitLine } from '../ui/fitLine.js';
 import { toast } from '../ui/toasts.js';
@@ -699,7 +699,7 @@ function DiyFold({ open, onToggle, active, links, bands }) {
 export function DiyPanelView({ m, picks, legal, kitted, onSet, onSetMany = null, mainRef = null, picking, onPicking: setPicking, fold = false, onFold = () => {}, ops = {}, onOps = null,
   presets = null, activePreset = null, onPreset = null, onPresetDelete = null, links = null, bands = null, onToggle = null }) {
   const D = diyData();
-  const art = withDiyChooseArt(m, data.get('local')); // 盟约 too draws 规程's lineup and card art (ui/assetUrls.js)
+  const art = withDiyChooseArt(m, data.get('local')); // 盟约 too draws 规程's lineup and card art (assetUrls.js)
   // 确认 of the picker: the tier's slots 1… in the order chosen, the rest emptied — one write when the caller takes it
   /** @param {number} tier @param {any[]} list */
   const fill = (tier, list) => {

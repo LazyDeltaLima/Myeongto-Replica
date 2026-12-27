@@ -60,11 +60,3 @@ export function fontPages(P) {
   }
   return { pages, blank, lostPages };
 }
-
-/** The report's words for an uploadCheck result: `upload white 255 canvas 255, font pages 4 (0 blank)`. @param {any} r */
-export function uploadCheckText(r) {
-  if (!r) return null;
-  const up = r.lost ? 'upload not checked: context lost' : r.error ? `upload check failed: ${r.error}` : `upload white ${r.white} canvas ${r.canvas}`;
-  const fonts = r.pages ? `font pages ${r.pages} (${r.blank} blank${r.lostPages ? `, ${r.lostPages} context lost` : ''})` : null;
-  return [up, fonts].filter(Boolean).join(', ');
-}

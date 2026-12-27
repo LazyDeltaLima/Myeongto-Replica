@@ -23,7 +23,7 @@ const { DeckCard, TierMark, DeckBar, DeckHelp, loadoutViewPref } = await import(
 const { data } = await import('../../public/js/data.js');
 const { Dropdown } = await import('../../public/js/ui/components.js');
 const { Img, PromotionIcon } = await import('../../public/js/ui/gameComponents.js');
-const { chessPortraitUrl, chessAvatarUrl } = await import('../../public/js/ui/assetUrls.js');
+const { chessPortraitUrl, chessAvatarUrl } = await import('../../public/js/assetUrls.js');
 await data.loadAll('chess', 'garrisons', 'assets', 'bonds', 'effects', 'backups');
 
 const get = (id) => data.lookup('chess', id);

@@ -14,7 +14,7 @@
 //     作战中; at each battle start (after the opening drop-in) a random own piece's 部署. 行动出发 / 行动开始 never: 卫戍协议
 //     disables the client's card list, which both need (voicePolicy.js CARD_LIST_ON; voiceForRoutePreview stays the hook).
 //
-//   <VoiceSetting />           the settings row (ui/settings.js): language
+//   setVoiceLang(id)           the settings row (ui/voiceSetting.js), the consent card: the language
 //   voiceForPiece(piece, shown) screens/game.js: a tapped board / bench piece (shown = the record it shows: 自选 / 补位)
 //   voiceForPlace(unit, uid)   screens/game.js: an operator built on a battle-field tile in the prep (部署)
 //   voiceForUnit(info, id)     screens/game.js: a tapped battle unit
@@ -29,8 +29,7 @@
 // pick (resultVoiceSlot / resultSpeaker) for the last battle the player fought; 行动失败 never goes with a win (a lost
 // Hidden Core round after the cleared boss) → the 非3星 line.
 
-import { html, MicroLabel } from './ui/components.js';
-import { createStore, useStore, loadPref, savePref, store } from './store.js';
+import { createStore, loadPref, savePref, store } from './store.js';
 import { audio } from './audio.js';
 import { data } from './data.js';
 import { OfficialVoiceGate, createVoicePolicy } from './voicePolicy.js';
@@ -272,19 +271,7 @@ export function playMatchEndVoice(res, myId) {
   if (line) audio.voice(line.charId, line.slot);
 }
 
-/** Settings row (ui/settings.js): the voice language (the volume is upstream's 干员语音 slider). */
-export function VoiceSetting() {
-  const s = useStore((x) => x, Object.is, voiceStore);
-  return html`<div class="set-row">
-      <span class="set-row__label">${t('语音语言')}<${MicroLabel}>VOICE LANGUAGE<//></span>
-      <div class="set-seg" role="radiogroup">
-        ${VOICE_LANGS.map(([id, label]) => html`<button key=${id} type="button" role="radio" aria-checked=${s.lang === id ? 'true' : 'false'}
-          class=${s.lang === id ? 'is-on' : ''} onClick=${() => setVoiceLang(id)}>${voiceLangLabel(id, label)}</button>`)}
-      </div>
-    </div>`;
-}
-
-/** Choose the voice language (settings row, resources.js consent card): saved, the playing line stops, the download
+/** Choose the voice language (settings row, ui/resourceUi.js consent card): saved, the playing line stops, the download
  *  list is re-filtered. @param {string} id */
 export function setVoiceLang(id) {
   if (voiceStore.get().lang === id || !VOICE_LANGS.some(([x]) => x === id)) return;

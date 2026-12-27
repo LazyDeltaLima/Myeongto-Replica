@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import {
   DIRS, normDir, rotateOffset, rangeTiles, dirFromDelta, dirFromKey, pieceDir, previewGrid, hasFacing, needsFacing,
   facingIntent, placementLanded, underframeActions, retreatSlot, DEAD_ZONE_TILES,
-} from '../../public/js/ui/facing.js';
+} from '../../public/js/ui/gameLogic/facing.js';
 import { placementContext, canPlace, dropIntent } from '../../public/js/ui/gameLogic.js';
 import { resolveDrop, createDragController, pieceSlot } from '../../public/js/render/drag.js';
 import { GEO } from '../../shared/constants.js';
@@ -345,7 +345,7 @@ describe('wheel stripes go under the units on the 3D board (review regression)',
 
 describe('wheel on the mirrored Final Assault half (research 09 §1.2: RIGHT ↔ LEFT for the right-hand player)', () => {
   test('boardDir maps screen directions to board directions and back; UP / DOWN unchanged', async () => {
-    const { boardDir, viewMirrored } = await import('../../public/js/ui/facing.js');
+    const { boardDir, viewMirrored } = await import('../../public/js/ui/gameLogic/facing.js');
     const { bossPrepField } = await import('../../public/js/render/prepfield.js');
     for (const d of DIRS) {
       assert.equal(boardDir(d, false), d);
