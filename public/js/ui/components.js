@@ -1110,16 +1110,16 @@ export function OnlinePill({ n, class: cls }) {
 /**
  * Official difficulty glyph (data/assets.json `ui['modeIcon/mode_<difficulty>_icon']`: rook, rook +
  * swords, castle + swords, castle + warning) — the SVG rook while assets are missing or fail to load.
- * Rendered with class "icon" so it sizes like an <Icon/>.
- * @param {{ difficulty: string, class?: string }} props
+ * Rendered with class "icon" so it sizes like an <Icon/>. `tint`: its shape in the text colour, not its own.
+ * @param {{ difficulty: string, class?: string, tint?: boolean }} props
  */
-export function DifficultyIcon({ difficulty, class: cls }) {
+export function DifficultyIcon({ difficulty, class: cls, tint = false }) {
   useData('assets');
   const [badSrc, setBadSrc] = useState(/** @type {string | null} */ (null));
   const ui = /** @type {Record<string, string>} */ (DIFFICULTY_NAMES)[difficulty] ? data.get('assets')?.ui : null;
   const src = ui && typeof ui === 'object' ? ui[`modeIcon/mode_${String(difficulty).toLowerCase()}_icon`] : null;
   if (typeof src === 'string' && src && badSrc !== src) {
-    return html`<img class=${cx('icon', 'dicon', cls)} src=${src} alt="" draggable=${false} onError=${() => setBadSrc(src)} />`;
+    return html`<img class=${cx('icon', 'dicon', tint && 'is-tint', cls)} style=${tint ? `--di:url("${src}")` : null} src=${src} alt="" draggable=${false} onError=${() => setBadSrc(src)} />`;
   }
   return html`<${Icon} name="rook" class=${cls} />`;
 }
@@ -1133,7 +1133,7 @@ export const ascensionName = (n) => t('临界 {n}阶', { n: String(n) });
 /**
  * Difficulty tag: coloured glyph + name (标准/险境/绝境/终极模拟). With the match's `modeId` (and `season`, else the
  * loaded data's): a 规程等级 mode names its grade (shared/seasons.js modeGrade). With a 临界 step (`ascension`, the
- * match's m.public / m.result `ascension`): 「临界 An」 in the 临界 colour over the 终极模拟 glyph.
+ * match's m.public / m.result `ascension`): 「临界 An」 and the 终极模拟 glyph in the 临界 colour.
  * @param {{ difficulty: string, size?: 'sm'|'md'|'lg', class?: string, code?: string, modeId?: string, season?: string,
  *   ascension?: unknown }} props
  */
@@ -1144,7 +1144,7 @@ export function DifficultyTag({ difficulty, size = 'md', class: cls, code, modeI
   const name = asc ? ascensionName(ascension) : grade !== null ? gradeName(grade) : /** @type {Record<string, string>} */ (DIFFICULTY_NAMES)[difficulty] ? t(/** @type {Record<string, string>} */ (DIFFICULTY_NAMES)[difficulty]) : difficulty || '—';
   const color = asc ? 'var(--ascension)' : /** @type {Record<string, string>} */ (DIFFICULTY_COLORS)[difficulty] || 'var(--text-lo)';
   return html`<span class=${cx('dtag', `dtag--${size}`, cls)} style=${`--d-color:${color}`}>
-    <${DifficultyIcon} difficulty=${difficulty} class="dtag__icon" />
+    <${DifficultyIcon} difficulty=${difficulty} class="dtag__icon" tint=${asc} />
     <span class="dtag__name">${name}</span>
     ${code ? html`<span class="dtag__code">${code}</span>` : null}
   </span>`;

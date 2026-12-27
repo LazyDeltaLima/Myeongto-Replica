@@ -50,8 +50,8 @@ export function modeArt(difficulty, m = data.get('assets')) {
  * The capsule's 规则 | 难度 | 人数 parts. `name`: the difficulty's (or 规程等级's) name, the difficulty's own by default;
  * `code`: its AC-MP code, none when absent; `size`: none when null; `ids`: the waiting room's test ids; `quick`: a
  * 快速匹配 queue's target — 快速匹配 in the 规则 part (it takes any ruleset). `ascension`: a 临界 room's step — the 难度
- * part names it 「{n}阶」 without a code, its name and light in the 临界 colour (maintainer decision 2026-12-21; the
- * 终极模拟 icon stays: a picture).
+ * part names it 「{n}阶」 without a code, its name, light and the 终极模拟 icon in the 临界 colour (maintainer
+ * decisions 2026-12-21, 2026-12-27).
  * @param {{ art: ReturnType<typeof modeArt>, ruleset: RulesetLike, difficulty: string, name?: string | null,
  *   code?: string | null, size?: number | null, ids?: boolean, quick?: boolean, ascension?: number | null }} props
  */
@@ -64,7 +64,7 @@ export function ModeSegs({ art, ruleset, difficulty, name = null, code = null, s
       : html`<span key="r" class=${`rs-mode__seg rs-mode__rules rtag--${typeof ruleset === 'string' ? ruleset : ruleset?.preset}`} data-testid=${ids ? 'room-ruleset' : null}>${presetName(ruleset)}</span>`,
     html`<span key="d" class=${`rs-mode__seg rs-mode__diff${asc ? ' is-asc' : ''}`} style=${asc ? '--rm-c:var(--ascension)' : null} data-testid=${ids ? 'room-step' : null}>
       ${art.light ? html`<i class="rs-mode__light" aria-hidden="true"></i>` : null}
-      ${art.icon ? html`<i class=${`rs-mode__ico${art.root.tint ? ' is-tint' : ''}`} aria-hidden="true"></i>` : html`<${DifficultyIcon} difficulty=${difficulty} />`}
+      ${art.icon ? html`<i class=${`rs-mode__ico${art.root.tint || asc ? ' is-tint' : ''}`} aria-hidden="true"></i>` : html`<${DifficultyIcon} difficulty=${difficulty} tint=${asc} />`}
       <span class="rs-mode__name">${label}</span>${code ? html`<span class="num rs-mode__code">${code}</span>` : null}
     </span>`,
     size != null ? html`<span key="s" class="rs-mode__seg rs-mode__size" data-testid=${ids ? 'room-size' : null}>${t('{n}人', { n: size })}</span>` : null,

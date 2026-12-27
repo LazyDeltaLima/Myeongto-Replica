@@ -486,6 +486,9 @@
   margin-left: calc(var(--pu) * 9); /* img_title_mode's emblem reaches 8.8 left of the box: clear of the exit button */ }
 .bmode__bg { position: absolute; left: 50%; top: 50%; width: calc(var(--pu) * 140); height: calc(var(--pu) * 54.4); transform: translate(-50%, -50%);
   background: var(--mt) center / 100% 100% no-repeat; pointer-events: none; }
+/* 临界: the picture's shape in the mode's colour (its own is the 终极模拟 red) */
+.bmode.is-tint .bmode__bg { background: var(--mc); -webkit-mask: var(--mt) center / 100% 100% no-repeat; mask: var(--mt) center / 100% 100% no-repeat; }
+.bmode.is-tint .bmode__icon { object-position: -999px 0; background: var(--mc); -webkit-mask: var(--mt) center / contain no-repeat; mask: var(--mt) center / contain no-repeat; }
 /* 盟约: its modeIcon in the emblem's place, a glow of the mode's colour for the picture's */
 .bmode__icon { position: absolute; left: calc(var(--pu) * 3.6); top: 50%; width: calc(var(--pu) * 24); height: calc(var(--pu) * 24); transform: translate(-50%, -50%);
   object-fit: contain; pointer-events: none; filter: drop-shadow(0 0 calc(var(--pu) * 5) var(--mc, #fff));

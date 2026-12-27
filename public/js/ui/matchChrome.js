@@ -288,7 +288,7 @@ export function StepChain({ step, of, title, pub, season = data.season(), theme 
   const name = asc !== null ? ascensionName(asc) : grade !== null ? gradeName(grade) : /** @type {Record<string, string>} */ (DIFFICULTY_NAMES)[difficulty] ? t(/** @type {Record<string, string>} */ (DIFFICULTY_NAMES)[difficulty]) : mode?.name ? t(mode.name) : '';
   const color = asc !== null ? 'var(--ascension)' : /^#[0-9a-f]{6}$/i.test(mode?.color || '') ? mode.color : /** @type {Record<string, string>} */ (DIFFICULTY_COLORS)[difficulty] || null;
   const plate = !difficulty ? null : art.plate
-    ? html`<span class=${`sh-mode is-step${first ? 1 : 2}`} style=${`--mt:url("${art.plate}")${color ? `;--mc:${color}` : ''}`} data-testid="step-mode"><b>${name}</b></span>`
+    ? html`<span class=${`sh-mode is-step${first ? 1 : 2}${asc !== null ? ' is-tint' : ''}`} style=${`--mt:url("${art.plate}")${color ? `;--mc:${color}` : ''}`} data-testid="step-mode"><b>${name}</b></span>`
     : html`<span class="sh-mode is-tag" data-testid="step-mode"><${DifficultyTag} difficulty=${difficulty} modeId=${pub?.modeId} season=${season} ascension=${asc} /></span>`;
   const num = html`<span class="sh-num"><b>${step}</b><i><s class="sh-num__sl">/</s>${of}</i></span>`;
   return html`<div class=${`stephead__chain ${art.cn ? 'is-cn' : 'is-en'} is-step${step}`}>

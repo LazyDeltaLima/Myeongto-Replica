@@ -463,18 +463,18 @@ function DifficultyRounds({ info }) {
  * out with a glow in the difficulty's colour and the 已选定 stamp. `disabled`: shown, not chosen (a room's other doctors).
  * `waiting`: the Doctors waiting in its queue (同盟匹配), else null; `rooms`: its waiting public rooms (同盟匹配), else null —
  * a short screen shows the two as one badge (the chosen card's name was cut beside two).
- * `asc`: 同盟匹配's 临界 card (the 终极模拟 card, its name, text and effects the 临界 queue's).
+ * `asc`: 同盟匹配's 临界 card (the 终极模拟 card in the 临界 colour, its name, text and effects the 临界 queue's).
  * @param {{ roomMode: 'solo' | 'coop', difficulty: string, selected: boolean, onSelect: (d: string) => void, disabled?: boolean, waiting?: number | null, rooms?: number | null,
  *   asc?: { name: string, desc: string, effects: string[] } | null }} props
  */
 function DifficultyCard({ roomMode, difficulty, selected, onSelect, disabled = false, waiting = null, rooms = null, asc = null }) {
   const base = difficultyInfo(roomMode, difficulty);
   const info = asc ? { ...base, desc: asc.desc, effects: asc.effects } : base;
-  return html`<button type="button" class=${`pcard diff-card${selected ? ' is-on is-selected' : ''}`} style=${`--d-color:${/** @type {Record<string, string>} */ (DIFFICULTY_COLORS)[difficulty]}`}
+  return html`<button type="button" class=${`pcard diff-card${selected ? ' is-on is-selected' : ''}`} style=${`--d-color:${asc ? 'var(--ascension)' : /** @type {Record<string, string>} */ (DIFFICULTY_COLORS)[difficulty]}`}
       disabled=${disabled} onClick=${() => onSelect(difficulty)} aria-pressed=${selected ? 'true' : 'false'}>
     <span class="pcard__glow" aria-hidden="true"></span>
     <span class=${`pcard__head${rooms != null ? ' has-both' : ''}`}>
-      <${DifficultyIcon} difficulty=${difficulty} class="pcard__glyph" />
+      <${DifficultyIcon} difficulty=${difficulty} class="pcard__glyph" tint=${!!asc} />
       <span class="pcard__name">${asc ? asc.name : t(/** @type {Record<string, string>} */ (DIFFICULTY_NAMES)[difficulty])}</span>
       ${waiting != null ? html`<span class=${`pcard__wait${waiting > 0 ? ' is-on' : ''}`} data-testid=${`queue-count-${difficulty}`}>${t('等待 {n}', { n: waiting })}</span>` : null}
       ${rooms != null ? html`<span class=${`pcard__wait pcard__rooms${rooms > 0 ? ' is-on' : ''}`} data-testid=${`room-count-${difficulty}`}>${t('房间 {n}', { n: rooms })}</span>
@@ -540,7 +540,7 @@ function AscList({ step, onStep, open, best, coop, disabled }) {
       return html`<button key=${n} type="button" class=${`grow asc-row${on ? ' is-on' : ''}${locked ? ' is-locked' : ''}`} style="--d-color:var(--ascension)"
           disabled=${disabled || locked} aria-pressed=${on ? 'true' : 'false'} data-step=${n} title=${locked ? t('通关{n}阶后解锁', { n: n - 1 }) : null}
           onClick=${() => onStep(n)}>
-        <${DifficultyIcon} difficulty="ABYSS" class="grow__glyph" />
+        <${DifficultyIcon} difficulty="ABYSS" class="grow__glyph" tint=${true} />
         <span class="grow__name"><b>${ascensionName(n)}</b><small>${ascensionStepLine(n, coop)}</small></span>
         <span class="grow__code num"></span>
         <span class="grow__rounds">${st}</span>
@@ -975,7 +975,7 @@ export function QuickRange({ quick, onQuick }) {
  * (创建公开联合's PUBLIC ROOM). `sub`: the start button's second line (同盟匹配's target, a node). `wait`: nodes in place
  * of the hint, `range` and the start button (同盟匹配 while queued alone: ui/matchQueue.js QueueWait), with the rule rows
  * (the caller's `rules`) and the cards `locked`: disabled and dimmed. `asc` (AscPick): a 临界 room — the step list
- * (AscList) instead of the cards, the brief the step's (its name, the rules in force) at 终极模拟; with `roomMode`
+ * (AscList) instead of the cards, the brief the step's (its name, the rules in force; in the 临界 colour, the picture stays 终极模拟's); with `roomMode`
  * 'match' the 临界 queue — the 终极模拟 card alone, named 临界 (matchmaking does not pick a step: the host does).
  * @param {ProtocolSelectProps} props
  */
@@ -1021,7 +1021,7 @@ export function ProtocolSelect({ roomMode, difficulty, onDifficulty, onClose, on
       <div class="proto-body">
         <section class=${`proto-stage${stage ? ' has-rooms' : ''}`}>
           <div key=${difficulty} class="proto__pic"><${ProtocolArt} difficulty=${difficulty} /></div>
-          <div class="proto-brief">
+          <div class="proto-brief" style=${ascSay ? '--d-color:var(--ascension)' : null}>
             <span class="proto-brief__code num">${info.code}</span>
             <b class="proto-brief__name">${ascSay ? ascensionName(ascSay.step) : graded ? gradeName(/** @type {number} */ (grade)) : t(/** @type {Record<string, string>} */ (DIFFICULTY_NAMES)[difficulty])}</b>
             <p>${ascSay ? [ascDesc, html`<br key="b" />`, bestLine] : info.desc}</p>
