@@ -24,7 +24,7 @@
 //   hit of his attacks (and of the S2 spikes, PRTS "所有攻击均能附加") poisons the target — one poison per 棘刺
 //   (independentCharacterSource) for `duration` s, ticking every second, the first a second in (waitFirstTriggerInterval), damage[normal] or
 //   damage[ranged] (an enemy whose 攻击方式 includes 远程: data applyWay RANGED or ALL; PRTS "伤害加倍为数值提升") as a fixed
-//   arts 持续伤害 (FixedValueDamage MAGICAL, attack type BUFF: RES applies, no dodge, tags dot). A new hit refreshes the
+//   arts 持续伤害 (FixedValueDamage MAGICAL, attack type BUFF: RES and the dodge apply, tags dot). A new hit refreshes the
 //   duration and keeps the damage value and the tick rhythm (PRTS "仅刷新持续时间而不改变伤害数值"). The ticks go on after
 //   he leaves the field (the official client: a buff's tick has no check of its source, and FixedValueDamage deals its
 //   damage with or without one). A dodged hit poisons nothing (no `damaged`; 击中目标的攻击). The poison rides every ability
@@ -133,7 +133,7 @@ export default {
           let type = 'arts';
           if (breakMul > 0 && tgt.findBuff('neuralBurst')) { amount *= breakMul; type = 'elemental'; }
           // (thorns_t_1 / thorns_e_002_t / thorns_e_003_t: FixedValueDamage without its source's ON_CALCULATE_DAMAGE)
-          bt.dealDamage(unit, tgt, { amount, type, element: type === 'elemental' ? 'neural' : undefined, canDodge: false, noCalc: true, tags: ['talent', 'dot', 'thorns:poison'] });
+          bt.dealDamage(unit, tgt, { amount, type, element: type === 'elemental' ? 'neural' : undefined, noCalc: true, tags: ['talent', 'dot', 'thorns:poison'] });
         },
       });
       if (old && b === old && maxCnt > 1) old.data.cnt = Math.min(maxCnt, num(old.data.cnt, 1) + 1);

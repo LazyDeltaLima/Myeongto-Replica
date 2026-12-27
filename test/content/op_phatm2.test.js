@@ -250,7 +250,7 @@ test('S2 + 本能的召唤: the placed piece deploys at the battle start (untarg
     assert.equal(neural.length, Math.min(12, Math.ceil(1000 / per)), '神经损伤 ticks');
     for (const c of arts) approx(c.amount, atkAtDeploy * sk.bb.atk_scale, `arts ${sk.bb.atk_scale * 100} % of the cached ATK`);
     for (const c of neural) approx(c.amount, atkAtDeploy * sk.bb.ep_damage_ratio_token, `神经损伤 ${sk.bb.ep_damage_ratio_token * 100} %`);
-    assert.ok(arts.every((c) => c.dmg.tags.includes('dot') && c.dmg.canDodge === false), '持续伤害');
+    assert.ok(arts.every((c) => c.dmg.tags.includes('dot')), '持续伤害');
     h.b.removeBuff(u, 'test:atk');
     h.b.kill(inside);
     // S2 (at full SP: 33 / 30 s) gives it back, after its own 25 s redeploy time from its exit at 10 s

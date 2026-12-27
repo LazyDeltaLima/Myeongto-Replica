@@ -105,7 +105,7 @@ test('S1 狂热 (MANUAL, data DEFAULT, 20 s): ATK +10 % / +20 %, ASPD +58 / +67;
   }
 });
 
-test('S2 炎爆 (AUTO, 2 / 3 charges, data DEFAULT): the next attack hits her whole line for 160 % / 190 %, DEF −100 / −200 for 3 s and the 灼伤 (33 % of her current ATK per s, 3 ticks, no dodge) on every enemy hit — the burn ticks on after she leaves', () => {
+test('S2 炎爆 (AUTO, 2 / 3 charges, data DEFAULT): the next attack hits her whole line for 160 % / 190 %, DEF −100 / −200 for 3 s and the 灼伤 (33 % of her current ATK per s, 3 ticks) on every enemy hit — the burn ticks on after she leaves', () => {
   for (const [tier, elite] of [[5, false], [6, true]]) {
     const sk = skillOf(tier, elite, S2);
     const { h, u } = field({ tier, elite, skill: 1 });
@@ -130,7 +130,7 @@ test('S2 炎爆 (AUTO, 2 / 3 charges, data DEFAULT): the next attack hits her wh
     const burns = tagged(h, u, 'ifrit:burn').filter((c) => c.target === b);
     assert.equal(burns.length, 3, `T${tier}: 3 ticks`);
     approx(burns[0].amount, atkNow * 0.33, `T${tier}: 33 % ATK arts`);
-    for (const c of burns) { assert.deepEqual([c.type, c.dmg.canDodge], ['arts', false]); assert.ok(c.t - t0 <= 3.05, `T${tier}: within 3 s`); }
+    for (const c of burns) { assert.deepEqual([c.type, c.dmg.canDodge], ['arts', true]); assert.ok(c.t - t0 <= 3.05, `T${tier}: within 3 s`); }
     assert.equal(a.findBuff(mine(u, 'ifrit:pyroDef')), null, `T${tier}: DEF cut over after 3 s`);
     done(h);
   }

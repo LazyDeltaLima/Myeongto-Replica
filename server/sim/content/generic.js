@@ -414,7 +414,7 @@ function installGeneric(spec) {
       const amount = (c.stat === 'def' ? unit.s.def : unit.s.atk) * c.scale;
       const victims = c.around ? battle.foesInRadius(unit.x, unit.y, 1.5).filter((e) => !(c.groundOnly && e.isFlying)) : (src.alive ? [src] : []);
       for (const e of victims) {
-        const dealt = amount > 0 ? battle.dealDamage(unit, e, { amount, type: c.type, canDodge: false, isSkill: true, tags: ['counter'] }) : 0;
+        const dealt = amount > 0 ? battle.dealDamage(unit, e, { amount, type: c.type, isSkill: true, tags: ['counter'] }) : 0;
         if (c.applyElement) c.applyElement(battle, unit, e, dealt);
       }
     }, { owner: unit });

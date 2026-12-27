@@ -46,7 +46,7 @@
 //   deployment or as soon as one of them is within ability_range_radius (0.4) of it; whenever it leaves (any reason) every
 //   selectable enemy of its x-1 is 停顿 `sluggish` s and for buff_time s takes, every interval_damage s from 0.1 s on,
 //   ep_damage_ratio_token × ATK 神经损伤 (fixed: "不受目标损伤抗性影响" — the 损伤抵抗 share added back) and atk_scale × ATK arts
-//   (持续伤害, not dodgeable) — her ATK when it was deployed ("缓存攻击力"), credited to her (无来源 once she left).
+//   (持续伤害) — her ATK when it was deployed ("缓存攻击力"), credited to her (无来源 once she left).
 // - S3 空剧场 (MANUAL, data DEFAULT on its y-8 box — docs/rules/sim.md 「스킬 범위 발동」, 30 s): range y-8, ATK +atk, an
 //   enemy not in a burst first; every enemy she gives 神经损伤 meanwhile (a real gauge gain) takes ep_damage_ratio × her ATK 神经损伤 0.1 s later and every `interval` s after
 //   until it is in a burst (any element) or the skill ends; enemies of her range in a 神经损伤 爆发冷却 recover
@@ -193,7 +193,7 @@ function callKit(t, owner, b2) {
                 buff.data = { next: buff.data.next + iv };
                 const gone = !owner.alive;
                 fixedNeural(b, owner, tgt, a0 * ep, gone);
-                if (tgt.alive) b.dealDamage(owner, tgt, { amount: a0 * scale, type: 'arts', canDodge: false, isSkill: true, sourceless: gone, noCalc: true, tags: ['skill', 'dot', 'phatm2:delirium'], moment: 'phatm2_s_2[damage]', k: 'phatm2:s2dmg', voidK: null });
+                if (tgt.alive) b.dealDamage(owner, tgt, { amount: a0 * scale, type: 'arts', isSkill: true, sourceless: gone, noCalc: true, tags: ['skill', 'dot', 'phatm2:delirium'], moment: 'phatm2_s_2[damage]', k: 'phatm2:s2dmg', voidK: null });
               },
             });
           }

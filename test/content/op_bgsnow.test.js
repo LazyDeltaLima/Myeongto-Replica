@@ -101,7 +101,7 @@ test('S1 抑扬格 (AUTO, attack SP 29 / 25, cast at full SP): after that many a
   }
 });
 
-test('S2 点题 (MANUAL, 2 charges, DEFAULT on its 3-1 box): an enemy 3 tiles ahead (3-1, not 3-6) casts it and is struck at once: atk_scale × ATK as a 普通伤害 attack, then twice as 持续伤害 (not dodgeable); her card range stays 3-6', () => {
+test('S2 点题 (MANUAL, 2 charges, DEFAULT on its 3-1 box): an enemy 3 tiles ahead (3-1, not 3-6) casts it and is struck at once: atk_scale × ATK as a 普通伤害 attack, then twice as 持续伤害, each dodged on its own; her card range stays 3-6', () => {
   for (const [tier, elite] of [[5, false], [6, true]]) {
     const sk = skillOf(tier, elite, S2);
     assert.deepEqual([sk.bb.atk_scale, sk.bb.respawn_time, sk.maxChargeTime, sk.spCost, sk.initSp], elite ? [2, 0.6, 2, 10, 6] : [1.8, 0.65, 2, 11, 3], `T${tier}`);
@@ -122,19 +122,16 @@ test('S2 点题 (MANUAL, 2 charges, DEFAULT on its 3-1 box): an enemy 3 tiles ah
     approx(atk[0].t, tc + sk.cast.hit, `T${tier}: 立即 — at Skill_2's OnAttack`, 0.05);
     assert.equal(atk[0].isSkill, true);
     const dodged = h.hooksOf('dodge').filter((c) => c.source === u);
-    const hits = from(h, u);
-    assert.equal(dodged.length, 1, `T${tier}: the 普通伤害 hit can be dodged (a dodge enemy)`);
-    assert.equal(hits.length, 2, `T${tier}: the two 持续伤害 hits cannot`);
-    for (const c of hits) {
-      approx(c.amount, u.s.atk * sk.bb.atk_scale, `T${tier}: ×${sk.bb.atk_scale}`);
-      assert.deepEqual([c.dmg.isAttack, c.dmg.canDodge, c.dmg.tags.includes('dot'), c.type], [false, false, true, 'phys']);
-    }
+    assert.deepEqual(dodged.map((c) => [c.dmg.isAttack, c.dmg.tags.includes('dot'), c.dmg.type]), [[true, false, 'phys'], [false, true, 'phys'], [false, true, 'phys']],
+      `T${tier}: a dodge enemy — the 普通伤害 hit, and the two 持续伤害 ones that come after it all the same (AlwaysNext)`);
+    assert.equal(from(h, u).length, 0, `T${tier}: nothing lands`);
     assert.equal(u.skill.charges, 1, `T${tier}: one of two charges spent`);
     h.b.removeBuff(e, 'test:dodge');
     const n0 = from(h, u).length;
     h.run(3.5);
     const second = from(h, u).slice(n0).filter((c) => c.dmg.isSkill);
     assert.deepEqual(second.map((c) => [c.dmg.isAttack, c.dmg.tags.includes('dot')]), [[true, false], [false, true], [false, true]], `T${tier}: the second charge 3 s later: 普通 then 2 × 持续`);
+    for (const c of second) approx(c.amount, u.s.atk * sk.bb.atk_scale, `T${tier}: ×${sk.bb.atk_scale}`);
     done(h);
   }
 });

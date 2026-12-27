@@ -48,7 +48,7 @@
 //   heals, her bubbles ×damage_resistance_scale; an enemy whose damage sets one of her bubbles off (the same test; also a
 //   bubble already breaking) is 浮空 levitate_duration s (the catalogue status: immunity, 抵抗, half on 重量 > 3; not an
 //   invulnerable / untargetable one) and while it stays levitated takes atk_scale × her ATK arts damage per second (the
-//   first after 0.5 s, then every `interval` s; 持续伤害, not dodgeable; 无来源 at her last ATK once she left).
+//   first after 0.5 s, then every `interval` s; 持续伤害; 无来源 at her last ATK once she left).
 
 import { num, up, traitBb, talentBb, skillRec, batMod, giveSp, protectMods, skillBbOf, skillOn } from '../shared/tier1.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
@@ -152,7 +152,7 @@ export default {
           buff.data = { next: buff.data.next + iv };
           const here = up(u);
           if (here) lastAtk = u.s.atk;
-          b.dealDamage(u, tgt, { amount: lastAtk * scale, type: 'arts', canDodge: false, isSkill: true, sourceless: !here, tags: ['skill', 'dot', 'haruka:float'] });
+          b.dealDamage(u, tgt, { amount: lastAtk * scale, type: 'arts', isSkill: true, sourceless: !here, tags: ['skill', 'dot', 'haruka:float'] });
           // its ON_BUFF_TRIGGER: the debuff carries audioSignal haruka_shield_start_enemy (haruka_s_3_debuff_delay CreateBuff)
           b.fx('kitHit', { x: tgt.x, y: tgt.y, id: u.id, k: 'haruka:float' });
         },

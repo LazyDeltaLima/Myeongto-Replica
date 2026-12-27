@@ -11,7 +11,7 @@
 // - Trait (重射手) "高精度的近距离射击": ranged physical arrows, 3-6, can hit air units (PRTS 分支特性信息 重射手 "可对空"),
 //   blocks 1, ground enemies target her (no flag).
 // - Module ARC-Y “打字机色带” trait "攻击正前方的敌人时攻击力提升至105%且无视其物理闪避" (trait bb atk_scale): her damage on
-//   an enemy whose body is on her straight line ahead ×atk_scale, not dodgeable — 点题's two 持续伤害 hits included
+//   an enemy whose body is on her straight line ahead ×atk_scale, its physical dodge ignored — 点题's two 持续伤害 hits included
 //   (bgsnow_e_trait: ON_CALCULATE_DAMAGE scales every damage of hers on a target carrying her bgsnow_focus[mark] — confirmed
 //   in the official client); 正前方 = the tiles of that mark: her Focus aura (common ability, ConstBoxRange 5-1) — her own
 //   tile and the 5 ahead, local row 0, columns 0..5 (confirmed in the official client; her ranges 3-6 / 3-1 reach 3 ahead,
@@ -41,7 +41,7 @@
 //   field ("持续时间无限": a toggle), and every attack meanwhile `prob` to deal ×atk_scale (one roll per attack).
 // - S2 点题 (MANUAL, 2 charges, data SKILL_RANGE on its 3-1): passive — the typewriter's redeploy time ×respawn_time;
 //   active — 3 attacks at once ("立即": the cast takes the next attack now) on one target of the 3-1, atk_scale × ATK each:
-//   the first a physical 普通伤害 attack, the other two physical 持续伤害 (PRTS 伤害分类: tags 'dot', not dodgeable).
+//   the first a physical 普通伤害 attack, the other two physical 持续伤害 (PRTS 伤害分类: tags 'dot'), dodged each on its own.
 //   PRTS 备注 "仅在干员自身范围内有可攻击目标时可释放": the data's SKILL_RANGE fires for any enemy of the 3-1, untargetable
 //   ones too; the cast then waits (pending) for an attackable target — reported as an open question (the 备注 reading
 //   of the strategy would be the basic one on her own range).
@@ -93,7 +93,7 @@ const MARK_AHEAD = 5;
 /** 点题 / its copy: the two 持续伤害 hits after the attack's first (普通伤害) hit, on the same target. @param {Battle} battle @param {Unit} unit @param {Unit | null | undefined} target @param {number} scale */
 function precisFollowUps(battle, unit, target, scale) {
   for (let i = 0; i < 2 && target && target.alive; i++) {
-    battle.dealDamage(unit, target, { amount: unit.s.atk * scale, type: 'phys', isSkill: true, canDodge: false, tags: ['skill', 'dot', TAG_PRECIS] });
+    battle.dealDamage(unit, target, { amount: unit.s.atk * scale, type: 'phys', isSkill: true, tags: ['skill', 'dot', TAG_PRECIS] });
   }
 }
 

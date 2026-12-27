@@ -42,7 +42,7 @@
 // - S2 炎爆 (AUTO, 可充能 2 / 3 次, data DEFAULT — the "next attack" waits for her attack): the next attack hits her whole line
 //   (ground and air: its selector's targetMotion ALL) for atk_scale × ATK; every enemy it hits gets the buff ifrit_s_2
 //   (template burn): DEF +def (−100 / −200) for `duration` (3.01) s and the 灼伤 — burn.atk_scale (33 %) × her
-//   CURRENT ATK arts every second of it (triggerInterval 1, the first a second in: 3 ticks), a 持续伤害 (no dodge) that keeps
+//   CURRENT ATK arts every second of it (triggerInterval 1, the first a second in: 3 ticks), a 持续伤害 (dodged like any arts) that keeps
 //   ticking after she leaves the field. A new 炎爆 of hers on the same enemy restarts both; another 伊芙利特's is a buff
 //   of its own (independentCharacterSource, perSource).
 // - S3 灼地 (MANUAL, data DEFAULT, 20 s): a 维持技能状态 — no normal attack. The ability (skchr_ifrit_3: `_triggerDelta` 1,
@@ -114,7 +114,7 @@ function pyroclasm(battle, unit, e, b2) {
   battle.addBuff(e, {
     key: perSource(S2_BURN_KEY, unit), duration: dur, interval: 1, source: unit, tags: ['dot'], status: `${S2_BUFF}:${unit.id}`,
     // "伊芙利特当前攻击力": her ATK at each tick; it ticks on after she leaves the field (PRTS 备注)
-    onTick: (/** @type {{ battle: Battle, unit: Unit }} */ { battle: b, unit: tgt }) => b.dealDamage(unit, tgt, { amount: unit.s.atk * sc, type: 'arts', isSkill: true, canDodge: false, tags: ['dot', 'skill', 'ifrit:burn'] }),
+    onTick: (/** @type {{ battle: Battle, unit: Unit }} */ { battle: b, unit: tgt }) => b.dealDamage(unit, tgt, { amount: unit.s.atk * sc, type: 'arts', isSkill: true, tags: ['dot', 'skill', 'ifrit:burn'] }),
   });
 }
 

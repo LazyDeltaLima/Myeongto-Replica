@@ -64,7 +64,7 @@ export default withDefaults({
         onDamagedOrVoid(battle, unit, (c) => {
           const src = /** @type {Unit} */ (c.source); // byEnemyAttack below: an enemy's damage
           if (c.target !== unit || !unit.alive || !byEnemyAttack(c) || !src.alive) return;
-          battle.dealDamage(unit, src, { amount: unit.s.atk * num(bb.atk_scale, 0.65), type: 'phys', canDodge: false, isSkill: true, tags: ['counter'] });
+          battle.dealDamage(unit, src, { amount: unit.s.atk * num(bb.atk_scale, 0.65), type: 'phys', isSkill: true, tags: ['counter'] });
           battle.fx('thorns', { x: unit.x, y: unit.y, id: unit.id });
         });
       },

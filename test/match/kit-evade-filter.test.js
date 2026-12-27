@@ -1,7 +1,8 @@
 // test/match/kit-evade-filter.test.js — which damage a kit's own evade takes, in a battle a match builds: 焰尾 S1 / S3 and
 // 圣约送葬人 S2 filter by the damage's type and way as their buff templates do, not by 「an attack」 (docs/rules/sim.md
 // 「적 투사체·공식 바인딩용 이벤트 필드」 「피해의 공격 경로」); and the dodge stat, which takes an enemy ability's damage as an
-// attack's (「적의 피해는 모두 회피할 수 있다」).
+// attack's (「적의 피해는 모두 회피할 수 있다」), and an enemy's, which takes an operator's counter and 持续伤害 (「오퍼레이터의 반격과
+// 지속 피해도 적이 회피한다」).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { give, legalTileFor } from './harness.js';
@@ -100,5 +101,39 @@ test('the dodge stat takes the damage of an enemy\'s ability — a skill, a spla
   assert.equal(dodged('true'), false);
   roll(false);
   assert.equal(dodged('phys'), false);
+  m.dispose();
+});
+
+/** The operator `id` with its skill cast and an enemy beside it that dodges everything (`dodge`); `struck`: that enemy hits it. */
+function countering(id) {
+  const { m, b, u, e } = fight(id, 1);
+  assert.ok(u.skill.active, `${id}: S2 cast`);
+  Object.assign(e, { x: u.x, y: u.y });
+  const buff = b.addBuff(e, { key: 'test:dodge', mods: { dodgePhys: 1, dodgeArts: 1 } });
+  const seen = [];
+  b.on('dodge', (c) => { if (c.source === u && c.target === e) seen.push(['dodge', c.dmg.type]); });
+  b.on('damaged', (c) => { if (c.source === u && c.target === e) seen.push(['damaged', c.type]); });
+  const fx = [], put = b.fx.bind(b);
+  b.fx = (kind, o) => { if (kind === 'counter') fx.push(o); return put(kind, o); };
+  const struck = () => { seen.length = fx.length = 0; u.hp = u.s.maxHp; e.hp = e.s.maxHp; b.dealDamage(e, u, { amount: 1, type: 'true', isAttack: true }); return seen.slice(); };
+  return { m, b, u, e, struck, fx, open: () => b.removeBuff(e, buff) };
+}
+
+test('菲莱 S2: an enemy dodges the blast, and takes no 凋亡 from the one it dodged (philae_s_2[ep]: no AlwaysNext)', () => {
+  const { m, u, struck, open } = countering('chess_char_3_06_a');
+  assert.deepEqual(struck(), [['dodge', 'arts']]);
+  open();
+  u.mem.philaeCd = -Infinity;
+  assert.deepEqual(struck(), [['damaged', 'arts'], ['damaged', 'element']]);
+  m.dispose();
+});
+
+test('泡泡 S2: the attacker dodges the counter, which then shows no effect on it (bubble_s_2: no AlwaysNext)', () => {
+  const { m, struck, fx, open } = countering('chess_char_2_08_a');
+  assert.deepEqual(struck(), [['dodge', 'phys']]);
+  assert.equal(fx.length, 0);
+  open();
+  assert.deepEqual(struck(), [['damaged', 'phys']]);
+  assert.equal(fx.length, 1);
   m.dispose();
 });

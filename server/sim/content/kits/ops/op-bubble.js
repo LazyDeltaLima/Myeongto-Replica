@@ -32,8 +32,9 @@ export default {
           if (!byEnemyAttack(ctx) || !unit.alive) return;
           const src = /** @type {Unit} */ (ctx.source); // byEnemyAttack: an enemy's attack
           if (s2 && unit.skill?.active && src.alive) {
-            battle.dealDamage(unit, src, { amount: unit.s.def * num(bb.atk_scale), type: 'phys', isSkill: true, canDodge: false, noCalc: true, tags: ['counter'] });   // (DamageViaAttr of her DEF)
-            battle.fx('counter', { x: src.x, y: src.y, id: unit.id });
+            // (DamageViaAttr of her DEF; its CreateEffect follows with no AlwaysNext — none when the attacker dodges it)
+            const landed = battle.dealDamage(unit, src, { amount: unit.s.def * num(bb.atk_scale), type: 'phys', isSkill: true, noCalc: true, tags: ['counter'] }) > 0;
+            if (landed) battle.fx('counter', { x: src.x, y: src.y, id: unit.id });
           }
           if (num(t.atk) < 0 && src.alive) {
             battle.addBuff(src, { key: 'bubble:spike', duration: num(t.duration, 5), mods: { atkPct: num(t.atk) }, refresh: 'extend', source: unit });

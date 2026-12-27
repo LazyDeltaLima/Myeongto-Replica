@@ -269,7 +269,7 @@ test('T1 神经腐蚀: an attack poisons its target — 3 ticks of 140 arts (280
       approx(ticks[0].t - hitT, 1, `T${tier} ${key}: the first a second in`, 0.05);
       for (const c of ticks) {
         approx(c.amount, dmg, `T${tier} ${key}: ${dmg} arts`);
-        assert.deepEqual([c.type, c.dmg.canDodge, tagged(c, 'dot'), c.target.id], ['arts', false, true, e.id]);
+        assert.deepEqual([c.type, c.dmg.canDodge, tagged(c, 'dot'), c.target.id], ['arts', true, true, e.id]);
       }
       done(h);
     }

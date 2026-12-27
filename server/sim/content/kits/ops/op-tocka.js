@@ -188,7 +188,7 @@ function t2Dot(battle, src, e, dur, amount) {
   battle.addBuff(e, {
     key, duration: dur, interval: 1, data: { value: Math.max(amount, old?.data?.value ?? 0) }, tags: ['dot'],
     onTick: ({ battle: b, unit: t, buff }) => {
-      b.dealDamage(src, t, { amount: buff.data.value, type: 'arts', canDodge: false, ignoreSelect: true, noCalc: true, tags: ['dot', 'talent'] });   // (FixedValueDamage)
+      b.dealDamage(src, t, { amount: buff.data.value, type: 'arts', ignoreSelect: true, noCalc: true, tags: ['dot', 'talent'] });   // (FixedValueDamage)
     },
   });
 }

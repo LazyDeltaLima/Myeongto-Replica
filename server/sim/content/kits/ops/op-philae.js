@@ -110,8 +110,9 @@ export default {
           for (const e of battle.unitsInGrid(unit, NINE, { side: 'enemy' })) {
             if (e.isFlying) continue;
             n++;
-            battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', canDodge: false, isSkill: true, tags: ['skill', 'counter'], moment });
-            if (ep > 0 && e.alive) battle.dealDamage(unit, e, { type: 'element', element: 'apoptosis', amount: unit.s.atk * ep, tags: ['skill'] });
+            // philae_s_2[ep]: the 凋亡 follows the damage with no AlwaysNext — none on an enemy that dodged or blocked it
+            const landed = battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, tags: ['skill', 'counter'], moment }) > 0;
+            if (landed && ep > 0 && e.alive) battle.dealDamage(unit, e, { type: 'element', element: 'apoptosis', amount: unit.s.atk * ep, tags: ['skill'] });
           }
           // box: the 3×3 tiles; `n` the enemies it hit, `kn` the sound of each one's philae_s_2[ep] (audioSignal philae_aoe_hit);
           // `k` the blast at her (philae_s_2[cd] audioSignal philae_aoe; 2026-11-03)

@@ -2534,6 +2534,16 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
     이그제큐터 디 엑스 포에데레 S2 같은 「적에게서 받는 피해」 효과가 들었다.
   재발 방지: `helpers.js hurt`에는 회피 여부를 적는 칸이 없고, 적 콘텐츠의 `canDodge`는 lint 오류다(`eslint.config.js`). 동작은 `test/match/kit-evade-filter.test.js`·
   `test/content/enemy_cancelled_attack.test.js`.
+- **오퍼레이터의 반격과 지속 피해도 적이 회피한다**(2026-12-28, 공식 클라에서 확인 — `Nodes.Evade`, 아래 오퍼레이터의 버프 템플릿과 스킬·투사체 프리팹의 피해 노드): 물리·마법 피해면
+  적의 회피 능력치를 굴린다. 전에는 「회피 불가」로 적었다(PRTS의 「持续伤害」를 그렇게 읽음).
+  - 반격: 스킬 문구로 만드는 공용 반격(`content/generic.js`), 필라에 S2(`philae_s_2[ep]`), 벤델라 S2(`vendla_s_2[extra_damage]`), 버블 S2(`bubble_s_2`), 호시구마 S2(`inverse_damage`).
+  - 지속: 이프리트 S2의 화상(`burn`), 토스카(`tocka_mx_a[t2_dot]`), 언더플로우 재능(`udflow_t_1`), 쏜즈 재능 1(`thorns_t_1`·`thorns_e_002_t`·`thorns_e_003_t`, 신경 폭발 중의 원소 피해는 빼고),
+    하루카 S3(`haruka_s_3_debuff`), 트라고디아 S2(`phatm2_s_2[damage]`), 비이 재능 2(`veen_t_2[damage]`), 아스카론 재능 1(`ascln_t_1[debuff]`), 인디고 S2(`indigo_s_2[damage]`),
+    파죰카 S2와 '타자기' 사본의 뒤 두 타(능력 프리팹의 `AdvancedApplyDamage`), 포덴코 S2의 포자(투사체 `projectile_chr_podego_s2`).
+  - 피한 뒤: 필라에 S2의 괴사 손상과 버블 S2의 반격 이펙트는 피해 노드 뒤에 `AlwaysNext` 없이 이어져, 피하거나 전부 막은 적에게는 없다. 파죰카의 뒤 두 타는 `AlwaysNext`로 이어져
+    앞 타를 피한 적에게도 가고, 저마다 따로 회피를 굴린다. 트라고디아 S2의 신경 손상은 피해보다 앞이라 그대로 들어간다.
+  - 회피를 무시하는 채로 둔 것: 파죰카 모듈 ARC-Y의 정면 표식 적(`bgsnow_e_trait`: `SetIgnoreMissFlag` PHYSICAL).
+  재발 방지: `test/match/kit-evade-filter.test.js`(필라에·버블), `test/content/op_{bgsnow,ifrit,thorns}.test.js`.
 - **콘텐츠 스킬 투사체**: 重弩突袭者 直击 12 → 5(`projectile_enemy_msnip`, FIXED_DIRECTION — 아래 「FIXED_DIRECTION 투사체」),
   迷路的巨像 StunAttack 8 → 10, 假想敌：蚀裂 사망 독구름 8 → 5(PARACURVE), 萨卡兹枯朽战车 秽蚀轰击 구역은 공격 순간 → 포탄 착지(공격 때 대상 위치,
   `projectile_enemy_nhtank_polluted` 4 타일/초; 착지 뒤 머무는 시간 `_delayTime` 20은 블랙보드 `projectile_delay_time`이 덮음 — 공식 클라 `ParacurveMovement.OnInit`이

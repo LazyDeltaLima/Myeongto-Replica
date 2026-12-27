@@ -54,7 +54,7 @@ export default {
             const tgt = /** @type {Unit | null} */ (skill.castPick);
             const t = tgt?.alive ? tgt : tgt ? { x: tgt.x, y: tgt.y } : { x: unit.x + unit.fwd[1], y: unit.y + unit.fwd[0] };
             const amount = unit.s.atk * num(bb.atk_scale);
-            const hit = (/** @type {Unit} */ e) => battle.dealDamage(unit, e, { amount, type: 'arts', isSkill: true, canDodge: false, tags: ['dot', 'zone'] });
+            const hit = (/** @type {Unit} */ e) => battle.dealDamage(unit, e, { amount, type: 'arts', isSkill: true, tags: ['dot', 'zone'] });
             const key = `spores:${unit.mem.sporeSeq = (unit.mem.sporeSeq ?? 0) + 1}`;
             throwShot(battle, unit, def?.shot?.skills?.[1], t, { dur, key, zone: { radius: sporeRadius, skill: 'spores' }, onReach(x, y) {
               /** @type {Map<Unit, number>} the turn each enemy may be hit again from, in or out of the cloud */

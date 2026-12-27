@@ -58,7 +58,7 @@ function ascalon(bb, chess, def) {
         mods: { moveMul: 1 - slow },
         onTick: ({ unit: t, buff }) => {
           if (!live(unit)) return;
-          battle.dealDamage(unit, t, { amount: unit.s.atk * ratio * Math.max(1, buff.stacks || 1), type: 'arts', canDodge: false, ignoreSelect: true, noCalc: true, tags: ['dot', 'talent', DREAD_TAG] });   // (ascln_t_1[debuff]: DamageViaAttr)
+          battle.dealDamage(unit, t, { amount: unit.s.atk * ratio * Math.max(1, buff.stacks || 1), type: 'arts', ignoreSelect: true, noCalc: true, tags: ['dot', 'talent', DREAD_TAG] });   // (ascln_t_1[debuff]: DamageViaAttr)
         },
       });
       // linear −18 % per stack (not compounding)
