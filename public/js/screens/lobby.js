@@ -994,6 +994,8 @@ export function ProtocolSelect({ roomMode, difficulty, onDifficulty, onClose, on
   const ginfo = graded ? gradeInfo(/** @type {number} */ (grade)) : null;
   if (ginfo) difficulty = ginfo.difficulty;
   const info = ginfo || difficultyInfo(roomMode === 'solo' ? 'solo' : 'coop', difficulty);
+  // the picture and its backdrop keep the difficulty's colour; the rest of a 临界 screen is in the 临界 colour
+  const artColor = ginfo ? ginfo.color : /** @type {Record<string, string>} */ (DIFFICULTY_COLORS)[difficulty];
   const label = action || (roomMode === 'solo' ? t('开始独立模拟') : roomMode === 'match' ? t('开始匹配') : t('创建同盟'));
   // the start button's label shrinks to one line in front of the hatched deco (ui/fitLine.js; css/screens/lobby.css
   // `.proto-foot .proto-start__label`); the button is not there while the list is read-only or waiting, and a label with a
@@ -1008,8 +1010,8 @@ export function ProtocolSelect({ roomMode, difficulty, onDifficulty, onClose, on
   const ascDesc = ascSay ? (ascSay.guest ? (ascSay.open ? t('由创建者选择（创建者已解锁至{n}阶）', { n: ascSay.open }) : t('由创建者选择'))
     : t('在终极模拟的规则上加入{n}阶及以下阶段的规则', { n: ascSay.step })) : null;
   return html`<${Modal} open=${true} onClose=${onClose} class="proto" veilClass="proto-veil">
-    <div class="proto__body" style=${`--d-color:${ginfo ? ginfo.color : /** @type {Record<string, string>} */ (DIFFICULTY_COLORS)[difficulty]}`} data-difficulty=${difficulty} data-mode=${roomMode}>
-      <div class="proto__bg" aria-hidden="true"></div>
+    <div class="proto__body" style=${`--d-color:${asc ? 'var(--ascension)' : artColor}`} data-difficulty=${difficulty} data-mode=${roomMode}>
+      <div class="proto__bg" style=${`--d-color:${artColor}`} aria-hidden="true"></div>
       <${ProtoFit} />
       <header class="proto-top">
         <${BackPlate} onClick=${onClose} class="proto__back" />
@@ -1020,8 +1022,8 @@ export function ProtocolSelect({ roomMode, difficulty, onDifficulty, onClose, on
       </header>
       <div class="proto-body">
         <section class=${`proto-stage${stage ? ' has-rooms' : ''}`}>
-          <div key=${difficulty} class="proto__pic"><${ProtocolArt} difficulty=${difficulty} /></div>
-          <div class="proto-brief" style=${ascSay ? '--d-color:var(--ascension)' : null}>
+          <div key=${difficulty} class="proto__pic" style=${`--d-color:${artColor}`}><${ProtocolArt} difficulty=${difficulty} /></div>
+          <div class="proto-brief">
             <span class="proto-brief__code num">${info.code}</span>
             <b class="proto-brief__name">${ascSay ? ascensionName(ascSay.step) : graded ? gradeName(/** @type {number} */ (grade)) : t(/** @type {Record<string, string>} */ (DIFFICULTY_NAMES)[difficulty])}</b>
             <p>${ascSay ? [ascDesc, html`<br key="b" />`, bestLine] : info.desc}</p>

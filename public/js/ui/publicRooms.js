@@ -22,9 +22,9 @@
 // Joining from the list while queued alone leaves the queue (the server does it; ui/matchQueue.js closes the dialog).
 
 import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
-import { DIFFICULTY_COLORS, seatsOf } from '../../../shared/constants.js';
+import { seatsOf } from '../../../shared/constants.js';
 import { DEFAULT_SEASON, seasonOf } from '../../../shared/seasons.js';
-import { html, Button, Icon, useTicker, useOutsideClose } from './components.js';
+import { html, Button, Icon, difficultyColor, useTicker, useOutsideClose } from './components.js';
 import { toastError } from './toasts.js';
 import { INFLATES, net } from '../net.js';
 import { store, useStore, serverNow } from '../store.js';
@@ -228,7 +228,7 @@ function RoomRow({ row, fit, other, busy, onJoin, onSpectate, customOpen, onCust
   const minutes = Math.max(0, Math.floor((serverNow() - (row.since ?? 0)) / 60000));
   const free = openSeats(row) > 0;
   const specFull = (row.spectators ?? 0) >= (row.spectatorSeats ?? 0);
-  return html`<li class=${`pubroom${fit === 'fit' ? ' is-fit' : ''}${live ? ' is-live' : ''}`} data-code=${row.code} style=${`--dc:${/** @type {Record<string, string>} */ (DIFFICULTY_COLORS)[row.difficulty] || 'var(--amber)'}`}>
+  return html`<li class=${`pubroom${fit === 'fit' ? ' is-fit' : ''}${live ? ' is-live' : ''}`} data-code=${row.code} style=${`--dc:${difficultyColor(row.difficulty, row.ascension)}`}>
     <span class="pubroom__main">
     <span class="pubroom__mode"><${ModeCapsule} season=${other ? row.season ?? DEFAULT_SEASON : null} ruleset=${row.ruleset?.preset} difficulty=${row.difficulty} size=${size} ascension=${row.ascension ?? null} /></span>
     <span class="pubroom__who">

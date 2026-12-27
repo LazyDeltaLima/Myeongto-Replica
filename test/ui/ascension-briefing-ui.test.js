@@ -25,8 +25,9 @@ globalThis.fetch = async (url) => {
 const { data } = await import('../../public/js/data.js');
 const { matchInfoModel, MatchInfo, AscensionRulesInfo } = await import('../../public/js/ui/matchInfo.js');
 const { StepChain } = await import('../../public/js/ui/matchChrome.js');
-const { DifficultyTag } = await import('../../public/js/ui/components.js');
+const { DifficultyTag, difficultyColor } = await import('../../public/js/ui/components.js');
 const { DEFAULT_SEASON } = await import('../../shared/seasons.js');
+const { DIFFICULTY_COLORS } = await import('../../shared/constants.js');
 await data.setSeason(DEFAULT_SEASON);
 await data.loadAll('config', 'assets', 'bonds', 'chess');
 
@@ -105,6 +106,17 @@ test('the difficulty tags name a 临界 match 「临界 An」 in the 临界 colo
   assert.equal(find(chain, 'stephead__tags'), undefined, 'the plate names 临界: no 规则 tag beside it');
   assert.ok(find(StepChain({ step: 1, of: 3, title: 'x', pub: { ...PUB, ascension: undefined, ruleset: { preset: 'custom' } }, season: DEFAULT_SEASON }), 'stephead__tags'),
     'a 自定义 match keeps its tag');
+
+  // Firefox has no mask-box-image: the plate's picture is moved off the screen and its shadow drawn in the colour
+  assert.match(read('public/css/screens/briefing.css'), /@supports not \(-webkit-mask-box-image-source: none\) \{\s*\.sh-mode\.is-tint::before \{[^}]*drop-shadow\([^;]*var\(--mc\)\)/, RULE);
+
+  // the screens that colour a whole room by its difficulty: the waiting room (the solo brief's title), a public room's row,
+  // 选择模拟协议 (its picture and backdrop keep the difficulty's)
+  assert.equal(difficultyColor('ABYSS', 3), 'var(--ascension)', RULE);
+  assert.equal(difficultyColor('ABYSS', null), DIFFICULTY_COLORS.ABYSS, '终极模拟 keeps its red');
+  assert.match(read('public/js/screens/room.js'), /--d-color:\$\{difficultyColor\(room\.difficulty, room\.ascension\)\}/, RULE);
+  assert.match(read('public/js/ui/publicRooms.js'), /--dc:\$\{difficultyColor\(row\.difficulty, row\.ascension\)\}/, RULE);
+  assert.match(read('public/js/screens/lobby.js'), /class="proto__body" style=\$\{`--d-color:\$\{asc \? 'var\(--ascension\)' : artColor\}`\}/, RULE);
 
   // ModePanel and the hero hold hooks or a whole screen: their wiring is read from the source
   assert.match(read('public/js/ui/hud.js'), /<\$\{ModePanel\} modeId=\$\{pub\?\.modeId\} art=\$\{modeArt\} difficulty=\$\{pub\?\.difficulty\} ascension=\$\{pub\?\.ascension\} \/>/);

@@ -1131,6 +1131,14 @@ export const gradeName = (grade) => (grade === FAST_GRADE ? t('极速模拟') : 
 export const ascensionName = (n) => t('临界 {n}阶', { n: String(n) });
 
 /**
+ * The colour a match or a room is drawn in: its difficulty's, the 临界 colour when it carries a step (it plays at 终极模拟,
+ * whose red is not its own; docs/rules/ui.md 「규칙 모드 — 임계」). `none`: an unknown difficulty's.
+ * @param {string} difficulty @param {unknown} [ascension] m.public / m.result / room `ascension` @param {string} [none]
+ */
+export const difficultyColor = (difficulty, ascension = null, none = 'var(--amber)') => (isAscensionStep(ascension) ? 'var(--ascension)'
+  : /** @type {Record<string, string>} */ (DIFFICULTY_COLORS)[difficulty] || none);
+
+/**
  * Difficulty tag: coloured glyph + name (标准/险境/绝境/终极模拟). With the match's `modeId` (and `season`, else the
  * loaded data's): a 规程等级 mode names its grade (shared/seasons.js modeGrade). With a 临界 step (`ascension`, the
  * match's m.public / m.result `ascension`): 「临界 An」 and the 终极模拟 glyph in the 临界 colour.
@@ -1142,7 +1150,7 @@ export function DifficultyTag({ difficulty, size = 'md', class: cls, code, modeI
   if (grade !== null) difficulty = gradeDifficulty(grade);
   const asc = isAscensionStep(ascension);
   const name = asc ? ascensionName(ascension) : grade !== null ? gradeName(grade) : /** @type {Record<string, string>} */ (DIFFICULTY_NAMES)[difficulty] ? t(/** @type {Record<string, string>} */ (DIFFICULTY_NAMES)[difficulty]) : difficulty || '—';
-  const color = asc ? 'var(--ascension)' : /** @type {Record<string, string>} */ (DIFFICULTY_COLORS)[difficulty] || 'var(--text-lo)';
+  const color = difficultyColor(difficulty, ascension, 'var(--text-lo)');
   return html`<span class=${cx('dtag', `dtag--${size}`, cls)} style=${`--d-color:${color}`}>
     <${DifficultyIcon} difficulty=${difficulty} class="dtag__icon" tint=${asc} />
     <span class="dtag__name">${name}</span>

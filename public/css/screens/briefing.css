@@ -48,11 +48,15 @@
 .sh-mode::before { content: ''; position: absolute; z-index: -1; inset: 0 0 0 calc(-5 * var(--eu)); border-style: solid; }
 .sh-mode.is-step1::before { border-width: 0 calc(80 * var(--eu)) 0 calc(84 * var(--eu)); border-image: var(--mt) 0 80 0 84 fill stretch; }
 .sh-mode.is-step2::before { border-width: 0 calc(76 * var(--eu)) 0 calc(78 * var(--eu)); border-image: var(--mt) 0 76 0 78 fill stretch; }
-/* 临界: the plate's shape in the mode's colour; a browser without mask-box-image (Firefox) keeps the 终极模拟 picture */
+/* 临界: the plate's shape in the mode's colour. A browser without mask-box-image (Firefox) draws the picture above the
+   screen's top edge and its drop shadow, a flat shape of the picture's alpha, in its place */
 @supports (-webkit-mask-box-image-source: none) {
   .sh-mode.is-tint::before { border: 0; border-image: none; background: var(--mc); }
   .sh-mode.is-step1.is-tint::before { -webkit-mask-box-image: var(--mt) 0 80 0 84 fill / 0 calc(80 * var(--eu)) 0 calc(84 * var(--eu)) stretch; }
   .sh-mode.is-step2.is-tint::before { -webkit-mask-box-image: var(--mt) 0 76 0 78 fill / 0 calc(76 * var(--eu)) 0 calc(78 * var(--eu)) stretch; }
+}
+@supports not (-webkit-mask-box-image-source: none) {
+  .sh-mode.is-tint::before { transform: translateY(calc(-200 * var(--eu))); filter: drop-shadow(0 calc(200 * var(--eu)) 0 var(--mc)); }
 }
 .sh-mode.is-tag::before { content: none; }
 .sh-mode.is-tag { margin-left: .16rem; }
