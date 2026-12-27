@@ -10,6 +10,44 @@ import { prebuiltSeconds } from '../sim/spec.js';
 import { freeLeaks } from '../sim/content/relics.js';
 import { diyTokenOwner, diyRecordOf } from '../../shared/diy.js';
 /** @import { GameData } from './gamedata.js' */
+/** @import { DiyPick } from '../../shared/diy.js' */
+/** @import { BattleResult, PlayerResult, UnitEnd, UnitStat, Unspawned } from '../sim/battle/lifecycle.js' */
+/** @import { LeakEntry } from '../sim/battle/deploy.js' */
+/**
+ * The fields of a BattleSpec (server-built, sim/spec.js) read here.
+ * @typedef {{ enemyKey?: string, count?: number, sourcePlayerId?: string | null, countInTotal?: boolean, tag?: string | null,
+ *   bounty?: { coins?: number } | null, mods?: { bountyCoins?: number, [key: string]: unknown } | null,
+ *   [key: string]: unknown }} SpecSpawn
+ * @typedef {{ uid?: number, kind?: string, tokenId?: string, chessId?: string, standIn?: boolean, diy?: DiyPick | null,
+ *   items?: unknown[], [key: string]: unknown }} SpecUnit
+ * @typedef {{ playerId?: string, bonds?: Record<string, { layers?: number } | null> | null, playerEffects?: unknown,
+ *   bandId?: string, units?: (SpecUnit | null)[], bandChests?: ({ id?: string, coin?: number } | null)[],
+ *   [key: string]: unknown }} SpecPlayer
+ * @typedef {NonNullable<Parameters<typeof freeLeaks>[0]['flags']> & { noLayerCap?: unknown, layerGainsEnabled?: boolean }} SpecFlags
+ * @typedef {{ spawns?: (SpecSpawn | null)[], players?: (SpecPlayer | null)[], round?: number, timeLimit?: number | null,
+ *   kind?: string, flags?: SpecFlags | null, [key: string]: unknown }} Spec
+ * A garrison record's fields that bound a layer gain.
+ * @typedef {{ eventType?: string, effectKey?: string, bb?: Record<string, unknown> | null,
+ *   bbStr?: { bond_type?: unknown, bond_id?: unknown, give_garrison_id?: unknown } | null }} GarrisonRec
+ * The client's b.result payload as it arrives: every field is unknown until checked.
+ * @typedef {{ perPlayer?: unknown, reason?: unknown, time?: unknown, errors?: unknown, resolved?: unknown,
+ *   unspawned?: unknown }} RawResult
+ * @typedef {{ killed?: unknown, total?: unknown, leaked?: unknown, perfect?: unknown, layerGains?: unknown,
+ *   tempLayerGains?: unknown, coins?: unknown, unitsEnd?: unknown, unitStats?: unknown, damageDealt?: unknown,
+ *   bossDamage?: unknown, healingDone?: unknown, deaths?: unknown, bandChestsGone?: unknown, resolved?: unknown }} RawPlayer
+ * @typedef {{ enemyKey?: unknown, counted?: unknown, mods?: Record<string, unknown> | null, sourcePlayerId?: unknown,
+ *   lpr?: unknown, uniteRuntime?: unknown, tag?: unknown, boss?: unknown }} RawLeak
+ * One entry of `unitsEnd` or `unitStats`.
+ * @typedef {{ uid?: unknown, defId?: unknown, kind?: unknown, hpPct?: unknown, sp?: unknown, skillActive?: unknown,
+ *   alive?: unknown, respawnLeft?: unknown, dmg?: unknown, kills?: unknown, heal?: unknown, taken?: unknown,
+ *   attacks?: unknown, boss?: unknown, byType?: unknown, assist?: unknown, ownerUid?: unknown }} RawUnit
+ * The result as rebuilt here: the sim's BattleResult, without what only the sim holds (`resolved` may be absent).
+ * @typedef {Pick<PlayerResult, 'killed' | 'total' | 'leaked' | 'perfect' | 'layerGains' | 'tempLayerGains' | 'coins'
+ *   | 'damageDealt' | 'bossDamage' | 'healingDone' | 'deaths' | 'resolved'> & {
+ *   unitsEnd: Omit<UnitEnd, 'id'>[], unitStats: Omit<UnitStat, 'id'>[], bandChestsGone?: string[] }} CheckedPlayer
+ * @typedef {Pick<BattleResult, 'time' | 'reason' | 'killed' | 'total' | 'errors' | 'unspawned'>
+ *   & { perPlayer: Record<string, CheckedPlayer>, resolved?: number }} CheckedResult
+ */
 
 export const HARD_CAP_SECONDS = 3700;
 
@@ -87,7 +125,7 @@ function summonsOf(gd, chessId) {
 /**
  * Summon ids a 自选 piece (0.2.0: a DIY slot `slotId` with its `pick`) can create: data/backups.json tokens whose owners
  * name the pick's owner form (`<charId>@<statusKey>`, shared/diy.js diyTokenOwner).
- * @param {GameData} gd @param {unknown} slotId @param {Record<string, any> | null | undefined} pick
+ * @param {GameData} gd @param {unknown} slotId @param {DiyPick | null | undefined} pick
  */
 function diySummonsOf(gd, slotId, pick) {
   const tokens = gd.raw && gd.raw.backups && gd.raw.backups.tokens && typeof gd.raw.backups.tokens === 'object' ? gd.raw.backups.tokens : null;
@@ -106,7 +144,7 @@ const recJson = (/** @type {unknown} */ rec) => { try { return rec ? JSON.string
  * Bonds an IN_BATTLE layer gain of this player can name: its bond snapshot (every bond its lineup counts), plus bonds
  * its band, its effects (机变 cards, 驻守 …), its units and their items mention (content grants layers to those —
  * e.g. 克莱门莎's <阿戈尔>). Anything else is a forged gain.
- * @param {Record<string, any>} p the spec's PlayerBattleInput @param {GameData} gd @returns {Set<string>}
+ * @param {SpecPlayer} p the spec's PlayerBattleInput @param {GameData} gd @returns {Set<string>}
  */
 function layerBondsOf(p, gd) {
   const out = new Set(Object.keys(p.bonds && typeof p.bonds === 'object' ? p.bonds : {}));
@@ -136,18 +174,18 @@ function layerBondsOf(p, gd) {
  * trait's too, 华法琳's 7 / 14, GitHub #175). A trait the data gives no cap (初雪 / 银灰's freeze trait, 菲莱 / 百炼嘉维尔's per-skill
  * 萨尔贡, 斯卡蒂's per-kill …) — or a 魔王, whose +extra on every trait gain counts toward no cap — leaves its bonds bounded
  * only by the room under the layer cap (Infinity here): such boards legitimately gain hundreds of layers a battle.
- * @param {Record<string, any>} p the spec's PlayerBattleInput
+ * @param {SpecPlayer} p the spec's PlayerBattleInput
  * @param {GameData} gd
  * @returns {Map<string, number>} bondId → extra allowance (Infinity: uncapped)
  */
 function layerAllowanceOf(p, gd) {
   const out = new Map();
   if (typeof gd.garrison !== 'function' || typeof gd.chess !== 'function' || typeof gd.bond !== 'function') return out;
-  const units = (Array.isArray(p.units) ? p.units : []).filter((/** @type {Record<string, any> | null} */ u) => u && u.kind !== 'token' && typeof u.chessId === 'string');
+  const units = (Array.isArray(p.units) ? p.units : []).filter(/** @returns {u is SpecUnit & { chessId: string }} */ (u) => !!u && u.kind !== 'token' && typeof u.chessId === 'string');
   const lineup = new Set(Object.keys(p.bonds && typeof p.bonds === 'object' ? p.bonds : {}));
   for (const u of units) for (const b of gd.chess(u.chessId)?.bonds || []) lineup.add(b);
   let extra = false;
-  /** @param {Record<string, any>} g a garrison record @param {number} times */
+  /** @param {GarrisonRec} g a garrison record @param {number} times */
   const credit = (g, times) => {
     const bb = g.bb || {};
     if (Number.isFinite(bb.extra_cnt)) { extra = true; return; }
@@ -173,7 +211,7 @@ function layerAllowanceOf(p, gd) {
 /**
  * Bounds of a battle derived from its spec: spawn counts per enemy key, keys content may add, bounty coins, the
  * player ids and each player's unit uids.
- * @param {Record<string, any>} spec the field's BattleSpec
+ * @param {Spec} spec the field's BattleSpec
  * @param {GameData | null} [gd]
  */
 export function specBounds(spec, gd = null) {
@@ -185,7 +223,7 @@ export function specBounds(spec, gd = null) {
   let spawnCount = 0;
   let bountyCoins = 0;
   const sources = new Set();
-  for (const s of Array.isArray(spec && spec.spawns) ? spec.spawns : []) {
+  for (const s of Array.isArray(spec && spec.spawns) ? /** @type {(SpecSpawn | null)[]} */ (spec.spawns) : []) {
     if (!s || typeof s.enemyKey !== 'string') continue;
     const n = Math.max(1, Math.min(10_000, Math.floor(Number(s.count) || 1)));
     spawnCount += n;
@@ -204,7 +242,7 @@ export function specBounds(spec, gd = null) {
   // (offspringPerParent per parent; maxTotal when the data gives no bound) — a reported child must belong to a leaker
   // whose own enemies can have produced it, including a child marked `uniteRuntime` (which is not billed)
   const derivedSourceCounts = new Map();
-  for (const s of Array.isArray(spec && spec.spawns) ? spec.spawns : []) {
+  for (const s of Array.isArray(spec && spec.spawns) ? /** @type {(SpecSpawn | null)[]} */ (spec.spawns) : []) {
     if (!s || typeof s.enemyKey !== 'string' || typeof s.sourcePlayerId !== 'string') continue;
     const n = Math.max(1, Math.min(10_000, Math.floor(Number(s.count) || 1)));
     for (const d of derivedKeys(gd, s.enemyKey)) {
@@ -218,7 +256,7 @@ export function specBounds(spec, gd = null) {
     if (rec && rec.notCountInTotal) uncountedKeys.add(k);
   }
   const players = new Map();
-  for (const p of Array.isArray(spec && spec.players) ? spec.players : []) {
+  for (const p of Array.isArray(spec && spec.players) ? /** @type {(SpecPlayer | null)[]} */ (spec.players) : []) {
     if (!p || typeof p.playerId !== 'string') continue;
     const chess = new Map();
     const all = new Map();
@@ -234,7 +272,7 @@ export function specBounds(spec, gd = null) {
       all.set(u.uid, defId);
       if (gd) {
         const base = gd.chess?.(defId) || gd.token?.(defId);
-        const rec = u.standIn === true ? gd.standIn?.(defId) : u.diy && base?.isDiy ? diyRecordOf(base, u.diy, gd.raw) : base;
+        const rec = u.standIn === true ? gd.standIn?.(/** @type {string} */ (defId)) : u.diy && base?.isDiy ? diyRecordOf(base, u.diy, gd.raw) : base;
         if (typeof rec?.name === 'string') names.set(u.uid, rec.name);
       }
       if (typeof defId === 'string') defIds.add(defId);
@@ -267,7 +305,7 @@ export function specBounds(spec, gd = null) {
     maxTotal,
     layerCap: 60 + 4 * round,
     // + the battle-start deployment before the wave clock (sim/spec.js prebuiltSeconds)
-    maxTime: spec && spec.timeLimit > 0 ? spec.timeLimit + 5 + prebuiltSeconds(spec.players) : HARD_CAP_SECONDS,
+    maxTime: spec && /** @type {number} */ (spec.timeLimit) > 0 ? /** @type {number} */ (spec.timeLimit) + 5 + prebuiltSeconds(/** @type {SpecPlayer[]} */ (spec.players)) : HARD_CAP_SECONDS,
   };
 }
 
@@ -280,7 +318,7 @@ export function specBounds(spec, gd = null) {
  * @returns {Map<string, number>} leaker id → bound
  */
 export function uniteBillBounds(spawns, gd = null) {
-  const B = specBounds({ spawns: Array.isArray(spawns) ? spawns : [] }, gd);
+  const B = specBounds({ spawns: Array.isArray(spawns) ? /** @type {SpecSpawn[]} */ (spawns) : [] }, gd);
   const out = new Map();
   for (const [ks, n] of B.keySourceCounts) {
     const pid = ks.slice(ks.lastIndexOf('|') + 1);
@@ -289,7 +327,7 @@ export function uniteBillBounds(spawns, gd = null) {
   return out;
 }
 
-/** @param {unknown} v @param {number} lo @param {number} hi */
+/** @param {unknown} v @param {number} lo @param {number} hi @returns {v is number} */
 const finiteIn = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
 /** @param {Record<string, unknown> | null} a @param {Record<string, unknown> | null} b */
 const sameMods = (a, b) => {
@@ -323,21 +361,23 @@ const sameMods = (a, b) => {
  * the midline of a two-half field is billed to one player's `total` and to the other's leak, so their own numbers
  * clamp it to 0); the players' own (each clamped to their `total`) are the fallback of a result with none; absent when
  * neither is complete.
- * @param {Record<string, any>} spec the field's BattleSpec
- * @param {any} raw the client's b.result payload, checked here field by field
+ * @param {Spec} spec the field's BattleSpec
+ * @param {unknown} payload the client's b.result payload, checked here field by field
  * @param {{ gd?: import('./gamedata.js').GameData | null }} [opts]
- * @returns {{ ok: true, result: Record<string, any>, reason?: undefined } | { ok: false, reason: string, result?: undefined }}
+ * @returns {{ ok: true, result: CheckedResult, reason?: undefined } | { ok: false, reason: string, result?: undefined }}
  */
-export function validateClientResult(spec, raw, { gd = null } = {}) {
+export function validateClientResult(spec, payload, { gd = null } = {}) {
+  const raw = /** @type {RawResult | null | undefined} */ (payload);
   /** @param {string} reason @returns {{ ok: false, reason: string }} */
   const bad = (reason) => ({ ok: false, reason });
   try {
     if (!spec || !raw || typeof raw !== 'object' || !raw.perPlayer || typeof raw.perPlayer !== 'object') return bad('shape');
     const B = specBounds(spec, gd);
     const bossLike = spec.kind === 'boss' || spec.kind === 'hidden';
-    if (!['cleared', 'timeout', 'forced'].includes(raw.reason)) return bad('reason');
+    if (!['cleared', 'timeout', 'forced'].includes(/** @type {string} */ (raw.reason))) return bad('reason');
     if (!finiteIn(raw.time, 0, B.maxTime)) return bad('time');
-    const pids = Object.keys(raw.perPlayer);
+    const perRaw = /** @type {Record<string, RawPlayer | null>} */ (raw.perPlayer);
+    const pids = Object.keys(perRaw);
     if (pids.length !== B.players.size || pids.some((pid) => !B.players.has(pid))) return bad('players');
     const spawnMods = new Map();
     for (const s of spec.spawns || []) {
@@ -364,18 +404,20 @@ export function validateClientResult(spec, raw, { gd = null } = {}) {
     /** @param {string} key @param {string | null} src */
     const takeDerived = (key, src) => B.derived.has(key) && takeFrom(derivedLeft, key, src);
     let coinsSum = 0;
-    /** @type {Record<string, Record<string, any>>} */
+    /** @type {Record<string, CheckedPlayer>} */
     const perPlayer = {};
     for (const pid of pids) {
-      const p = raw.perPlayer[pid];
+      const p = perRaw[pid];
       if (!p || typeof p !== 'object') return bad('player');
       const own = B.players.get(pid);
+      const killed = /** @type {number} */ (p.killed), total = /** @type {number} */ (p.total); // numbers once Number.isInteger passed
       // `killed` counts every counted knock-out — a runtime split child / summon too — while `total` counts only the
       // enemies the round scheduled, so `killed ≤ total` no longer holds (PR #157 capsule semantics): bound it by
       // maxTotal (the spec's content-spawn allowance) instead, exactly like `total`
-      if (!Number.isInteger(p.killed) || !Number.isInteger(p.total) || p.killed < 0 || p.killed > B.maxTotal || p.total > B.maxTotal) return bad('counts');
+      if (!Number.isInteger(killed) || !Number.isInteger(total) || killed < 0 || killed > B.maxTotal || total > B.maxTotal) return bad('counts');
+      /** @type {LeakEntry[]} */
       const leaked = [];
-      for (const l of Array.isArray(p.leaked) ? p.leaked : []) {
+      for (const l of /** @type {(RawLeak | null)[]} */ (Array.isArray(p.leaked) ? p.leaked : [])) {
         if (!l || typeof l.enemyKey !== 'string') return bad('leak');
         const key = l.enemyKey;
         if (gd && typeof gd.enemy === 'function' && !gd.enemy(key) && !B.keyCounts.has(key)) return bad('leak key');
@@ -394,10 +436,10 @@ export function validateClientResult(spec, raw, { gd = null } = {}) {
         // (a split, a summon) carries its parent's mods — the round multipliers, a bounty id — so the leak's mods may
         // equal another schedule entry's: keep those (dropping them would re-enter it weaker and lose its bounty)
         const cands = spawnMods.get(key) || [];
-        const match = cands.find((/** @type {Record<string, any>} */ s) => sameMods(s.mods ?? null, l.mods ?? null)) || null;
+        const match = cands.find((/** @type {SpecSpawn} */ s) => sameMods(s.mods ?? null, l.mods ?? null)) || null;
         const src = match || cands[0] || null;
-        const parent = match ? null : (spec.spawns || []).find((/** @type {Record<string, any> | null} */ s) => s && typeof s.enemyKey === 'string' && sameMods(s.mods ?? null, l.mods ?? null)) || null;
-        const modsOf = (/** @type {Record<string, any> | null} */ s) => (s && s.mods ? { ...s.mods } : null);
+        const parent = match ? null : (spec.spawns || []).find((s) => s && typeof s.enemyKey === 'string' && sameMods(s.mods ?? null, l.mods ?? null)) || null;
+        const modsOf = (/** @type {SpecSpawn | null | undefined} */ s) => (s && s.mods ? { ...s.mods } : null);
         const mods = match ? modsOf(match) : parent ? modsOf(parent) : modsOf(src);
         let sourcePlayerId = typeof l.sourcePlayerId === 'string' ? l.sourcePlayerId : null;
         // set only after a 联防 `uniteRuntime` leak spends the offspring budget below — never copied off another field
@@ -416,7 +458,7 @@ export function validateClientResult(spec, raw, { gd = null } = {}) {
           } else if (!takeSource(key, sourcePlayerId) && !takeDerived(key, sourcePlayerId)) return bad('leak source');
         } else if (sourcePlayerId !== pid && !B.players.has(sourcePlayerId)) sourcePlayerId = pid;
         const lpr = finiteIn(l.lpr, 0, 1000) ? l.lpr : 1;
-        /** @type {{ enemyKey: string, mods: Record<string, any> | null, lpr: number, sourcePlayerId: string | null, tag: string | null, counted: boolean, spawned: true, uniteRuntime?: true, boss?: true }} */
+        /** @type {LeakEntry & { spawned: true }} */
         const e = { enemyKey: key, mods, lpr, sourcePlayerId, tag: src ? (src.tag ?? null) : (typeof l.tag === 'string' ? l.tag : null), counted, spawned: true };
         if (keepRuntime) e.uniteRuntime = true; // stored only after the derived take succeeded, and only for a 联防 spec
         if (l.boss) e.boss = true;
@@ -425,11 +467,11 @@ export function validateClientResult(spec, raw, { gd = null } = {}) {
       const countedLeaks = leaked.filter((l) => l.counted !== false).length;
       // `total` is the round's own scheduled enemies; the leaks may include content-spawned children (a split / summon),
       // which the spec bounds by maxTotal (the same allowance `killed` is checked against above)
-      if (!bossLike && countedLeaks > p.total + B.maxTotal) return bad('leaks > total');
+      if (!bossLike && countedLeaks > total + B.maxTotal) return bad('leaks > total');
       if (typeof p.perfect !== 'boolean' || p.perfect !== (countedLeaks === 0)) return bad('perfect');
       /** @type {Record<string, number>} */
       const layerGains = {};
-      for (const [bondId, n] of Object.entries(p.layerGains || {})) {
+      for (const [bondId, n] of Object.entries(/** @type {Record<string, unknown>} */ (p.layerGains || {}))) {
         // ≤ 60 + 4·round + what the player's layer 特质 can add to the bond (layerAllowanceOf; uncapped ones: no flat
         // bound), and never past the spec's cap from the layers the bond started with (Battle.addLayers clamps)
         const bound = Math.min(B.layerCap + (own.layerAllow.get(bondId) || 0), layerGainRoom(own.startLayers.get(bondId) || 0, Infinity, layerCapOf(spec.flags)));
@@ -443,7 +485,7 @@ export function validateClientResult(spec, raw, { gd = null } = {}) {
       // keeps only what a 特质 converts (SERVER_CONVERT_TEMP_BOND*: a few per round)
       /** @type {Record<string, number> | null} */
       let tempLayerGains = null;
-      for (const [bondId, n] of Object.entries(p.tempLayerGains || {})) {
+      for (const [bondId, n] of Object.entries(/** @type {Record<string, unknown>} */ (p.tempLayerGains || {}))) {
         const room = layerGainRoom((own.startLayers.get(bondId) || 0) + (layerGains[bondId] || 0), Infinity, layerCapOf(spec.flags));
         if (!finiteIn(n, 0, room)) return bad('temp layer bound');
         if (n > 0 && spec.flags && spec.flags.layerGainsEnabled === false) return bad('layers disabled');
@@ -454,16 +496,18 @@ export function validateClientResult(spec, raw, { gd = null } = {}) {
       const coins = Number(p.coins) || 0;
       if (!finiteIn(coins, 0, B.bountyCoins + 1e-6)) return bad('coins');
       coinsSum += coins;
+      /** @type {CheckedPlayer['unitsEnd']} */
       const unitsEnd = [];
       const seen = new Set();
-      for (const u of Array.isArray(p.unitsEnd) ? p.unitsEnd : []) {
+      for (const u of /** @type {(RawUnit | null)[]} */ (Array.isArray(p.unitsEnd) ? p.unitsEnd : [])) {
         // units the sim created during the battle (no board uid) or not on this player's board carry nothing the match uses
         // (the board's operators and summon pieces: 联防 carries an operator's HP ratio and SP, a summon's SP — unite.js)
         if (!u || !Number.isInteger(u.uid) || !own.all.has(u.uid) || seen.has(u.uid)) continue;
-        seen.add(u.uid);
+        const uid = /** @type {number} */ (u.uid);
+        seen.add(uid);
         if (!finiteIn(u.hpPct, 0, 1) || !finiteIn(u.sp, 0, 1e5)) return bad('unit state');
-        /** @type {{ uid: number, defId: string, hpPct: number, sp: number, skillActive: boolean, alive: boolean, respawnLeft?: number }} */
-        const e = { uid: u.uid, defId: own.all.get(u.uid), hpPct: u.hpPct, sp: u.sp, skillActive: !!u.skillActive, alive: !!u.alive && u.hpPct > 0 };
+        /** @type {CheckedPlayer['unitsEnd'][number]} */
+        const e = { uid, defId: own.all.get(uid), hpPct: u.hpPct, sp: u.sp, skillActive: !!u.skillActive, alive: !!u.alive && u.hpPct > 0 };
         // a knocked-out operator's rest of its redeploy timer (规程's 联防 inherits it, unite.js)
         if (u.respawnLeft !== undefined) {
           if (!finiteIn(u.respawnLeft, 0, 1e4)) return bad('unit state');
@@ -471,22 +515,21 @@ export function validateClientResult(spec, raw, { gd = null } = {}) {
         }
         unitsEnd.push(e);
       }
+      /** @type {CheckedPlayer['unitStats']} */
       const unitStats = [];
-      for (const u of Array.isArray(p.unitStats) ? p.unitStats : []) {
+      for (const u of /** @type {(RawUnit | null)[]} */ (Array.isArray(p.unitStats) ? p.unitStats : [])) {
         if (!u) continue;
-        const onBoard = Number.isInteger(u.uid) && own.all.has(u.uid);
-        const defId = onBoard ? own.all.get(u.uid) : (typeof u.defId === 'string' ? u.defId : null);
+        const uid = Number.isInteger(u.uid) ? /** @type {number} */ (u.uid) : null;
+        const onBoard = uid !== null && own.all.has(uid);
+        const defId = onBoard ? own.all.get(uid) : (typeof u.defId === 'string' ? u.defId : null);
         if (!defId) continue;
         // a unit created in battle (summon) is one this player's lineup can field — never another player's operator
         if (!onBoard && gd && !own.defIds.has(defId)) continue;
         const rec = gd ? (gd.chess?.(defId) || gd.token?.(defId)) : null;
         if (gd && !rec) continue;
-        /**
-         * @type {{ uid: number | null, defId: string, name: string, kind: string, dmg: number, kills: number, heal: number, taken: number,
-         *   attacks: number, boss?: number, byType?: number[], assist?: Record<string, number>, ownerUid?: number }}
-         */
+        /** @type {CheckedPlayer['unitStats'][number]} */
         const us = {
-          uid: Number.isInteger(u.uid) ? u.uid : null, defId, name: (onBoard && own.names.get(u.uid)) || (typeof rec?.name === 'string' ? rec.name : defId), kind: u.kind === 'token' ? 'token' : 'op',
+          uid, defId, name: (onBoard && own.names.get(uid)) || (typeof rec?.name === 'string' ? rec.name : defId), kind: u.kind === 'token' ? 'token' : 'op',
           dmg: Math.max(0, Number(u.dmg) || 0), kills: Math.min(B.maxTotal, Math.max(0, Math.trunc(Number(u.kills) || 0))), heal: Math.max(0, Number(u.heal) || 0),
           taken: Math.max(0, Number(u.taken) || 0), attacks: Math.max(0, Math.trunc(Number(u.attacks) || 0)),
         };
@@ -494,40 +537,37 @@ export function validateClientResult(spec, raw, { gd = null } = {}) {
         // credited the player): leader damage on boss fields only, 联防 knock-outs only of a leaker of this field, a
         // summoner only on this player's board
         if (bossLike && Number(u.boss) > 0) us.boss = Number(u.boss);
-        if (Array.isArray(u.byType) && u.byType.length === 4) us.byType = u.byType.map((/** @type {unknown} */ v) => Math.max(0, Number(v) || 0)); // the round damage panel
+        if (Array.isArray(u.byType) && u.byType.length === 4) us.byType = u.byType.map((v) => Math.max(0, Number(v) || 0)); // the round damage panel
         if (spec.kind === 'unite' && u.assist && typeof u.assist === 'object') {
           /** @type {Record<string, number>} */
           const a = {};
-          for (const [src, n] of Object.entries(u.assist)) if (src !== pid && B.sources.has(src) && Number.isInteger(n) && n > 0) a[src] = Math.min(n, B.maxTotal);
+          for (const [src, n] of Object.entries(u.assist)) if (src !== pid && B.sources.has(src) && Number.isInteger(n) && /** @type {number} */ (n) > 0) a[src] = Math.min(/** @type {number} */ (n), B.maxTotal);
           if (Object.keys(a).length) us.assist = a;
         }
-        if (Number.isInteger(u.ownerUid) && own.all.has(u.ownerUid)) us.ownerUid = u.ownerUid;
+        if (Number.isInteger(u.ownerUid) && own.all.has(u.ownerUid)) us.ownerUid = /** @type {number} */ (u.ownerUid);
         unitStats.push(us);
       }
       /** @param {unknown} v @returns {number} */
-      const stat = (v) => (finiteIn(v, 0, 1e13) ? /** @type {number} */ (v) : 0);
+      const stat = (v) => (finiteIn(v, 0, 1e13) ? v : 0);
       perPlayer[pid] = {
-        killed: p.killed, total: p.total, leaked, perfect: countedLeaks === 0, layerGains, ...(tempLayerGains ? { tempLayerGains } : {}), coins,
+        killed, total, leaked, perfect: countedLeaks === 0, layerGains, ...(tempLayerGains ? { tempLayerGains } : {}), coins,
         damageDealt: stat(p.damageDealt), bossDamage: stat(p.bossDamage), healingDone: stat(p.healingDone), deaths: Math.trunc(stat(p.deaths)),
         unitsEnd, unitStats,
       };
-      const gone = Array.isArray(p.bandChestsGone) ? [...new Set(p.bandChestsGone.filter((/** @type {unknown} */ id) => own.chests.has(id)))] : [];
+      const gone = Array.isArray(p.bandChestsGone) ? [...new Set(p.bandChestsGone.filter((id) => own.chests.has(id)))] : [];
       if (gone.length) perPlayer[pid].bandChestsGone = gone;
       // the HUD capsule's numerator: kept only when the client reported one (an absent value must stay absent — the
       // teammate UI then falls back to `killed`, never to a fabricated 0); clamped to the denominator
-      if (Number.isInteger(p.resolved) && p.resolved >= 0) perPlayer[pid].resolved = Math.min(p.total, p.resolved);
+      if (Number.isInteger(p.resolved) && /** @type {number} */ (p.resolved) >= 0) perPlayer[pid].resolved = Math.min(total, /** @type {number} */ (p.resolved));
     }
     if (coinsSum > B.bountyCoins + 1e-6) return bad('coins');
-    /**
-     * @type {{ time: number, reason: string, perPlayer: Record<string, Record<string, any>>, killed: number, total: number, errors: number,
-     *   resolved?: number, unspawned?: Array<{ enemyKey: string, sourcePlayerId: string | null, tag: string | null, time: number }> }}
-     */
-    const result = { time: raw.time, reason: raw.reason, perPlayer, killed: 0, total: 0, errors: Math.max(0, Math.trunc(Number(raw.errors) || 0)) };
+    /** @type {CheckedResult} */
+    const result = { time: raw.time, reason: /** @type {string} */ (raw.reason), perPlayer, killed: 0, total: 0, errors: Math.max(0, Math.trunc(Number(raw.errors) || 0)) };
     let ownResolved = 0, ownKnown = pids.length > 0;
     for (const pid of pids) {
       result.killed += perPlayer[pid].killed;
       result.total += perPlayer[pid].total;
-      if (Number.isInteger(perPlayer[pid].resolved)) ownResolved += perPlayer[pid].resolved; else ownKnown = false;
+      if (Number.isInteger(perPlayer[pid].resolved)) ownResolved += /** @type {number} */ (perPlayer[pid].resolved); else ownKnown = false;
     }
     // The FIELD's capsule numerator (Battle.resolved, what the client's own capsule showed), kept as reported and clamped
     // to the field's total — NOT the sum of the players' own numbers: an enemy that spawns on one half and leaks on the
@@ -535,11 +575,12 @@ export function validateClientResult(spec, raw, { gd = null } = {}) {
     // `leakedInTotal`, so each player's own min(total, …) clamps it away (0 and 0 for an enemy the field resolved). The sum
     // is only the fallback of a result with no field-level number; none of either stays absent (the teammate UI then
     // falls back to `killed`, never to a fabricated 0).
-    if (Number.isInteger(raw.resolved) && raw.resolved >= 0) result.resolved = Math.min(result.total, raw.resolved);
+    if (Number.isInteger(raw.resolved) && /** @type {number} */ (raw.resolved) >= 0) result.resolved = Math.min(result.total, /** @type {number} */ (raw.resolved));
     else if (ownKnown) result.resolved = Math.min(result.total, ownResolved);
     if (spec.kind === 'unite' && Array.isArray(raw.unspawned)) {
+      /** @type {Unspawned[]} */
       const unspawned = [];
-      for (const u of raw.unspawned) {
+      for (const u of /** @type {({ enemyKey?: unknown, sourcePlayerId?: unknown, tag?: unknown, time?: unknown } | null)[]} */ (raw.unspawned)) {
         if (!u || typeof u.enemyKey !== 'string' || !B.keyCounts.has(u.enemyKey)) return bad('unspawned');
         const src = typeof u.sourcePlayerId === 'string' && B.sources.has(u.sourcePlayerId) ? u.sourcePlayerId : null;
         if (!takeSource(u.enemyKey, src)) return bad('unspawned source');
