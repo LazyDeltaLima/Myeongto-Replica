@@ -122,11 +122,11 @@ export class BattleHooks {
 
   /**
    * @template {object | null | undefined} T
-   * @param {string} name @param {T} ctx @param {boolean} [calcOnly] only the `calc` handlers (damage.js dealDamage)
+   * @param {string} name @param {T} ctx `calcOnly` (a handler may set it for the ones after it): only the `calc` handlers (damage.js)
    * @returns {T}
    * @this {Battle}
    */
-  emit(name, ctx, calcOnly = false) {
+  emit(name, ctx) {
     const list = this._hooks[name];
     if (!list) return ctx;
     if (!this._enterFrame(name, 'hook', 'handlers')) return ctx;
@@ -135,7 +135,7 @@ export class BattleHooks {
     this._frameCtx[d] = ctx;
     try {
       for (const h of arr) {
-        if (h.removed || (calcOnly && !h.calc)) continue;
+        if (h.removed || (!h.calc && /** @type {{ calcOnly?: unknown } | null | undefined} */ (ctx)?.calcOnly)) continue;
         this._frameName[d] = name;
         this._frameOwner[d] = h.owner;
         try { h.fn(ctx, this); } catch (e) { this._handlerError(`hook:${name}`, h.owner, e); }

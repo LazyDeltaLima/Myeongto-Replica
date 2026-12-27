@@ -120,8 +120,7 @@ describe('阿斯卡纶 kit — research 2026-10-07 §4 fixes', () => {
     castNow(u.skill, 'manual', { free: true });
     h.runUntil(() => u.skill.active, 2);   // (after its begin clip: skills.js _beginCast)
     u.skill.timeLeft += 400;
-    // a missed instance reaches no later handler — the enemies' own hit riders (priority 200) included: the cut listens at
-    // MISS_PRIORITY and stops the hook (docs/rules/sim.md 「명중률 감소는 한 우선순위에서 굴리고 멈춘다」)
+    // a missed instance reaches only the later handlers that are `calc` (docs/rules/sim.md 「명중률 감소는 한 우선순위에서 굴린다」)
     const seen = [];
     h.b.on('hit', (c) => { if (c.source === hitter) seen.push(!!c.dmg.cancel); }, { priority: 200 });
     let heals = 0;

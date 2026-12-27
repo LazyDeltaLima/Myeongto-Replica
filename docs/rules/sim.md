@@ -6220,11 +6220,12 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   따랐으나(`'damaged'`) `critical_stun`이 피해 전 CreateBuff라 이제 피하거나 취소된 타격·무적·수면 대상에도 붙는다.
 - **배율도 단다**(2026-12-27, 버프 템플릿으로 가림): 출처의 ON_OUTPUT_DAMAGE·ON_OUTPUT_MODIFIER 피해 배율은 취소된 타격의 값에도 들어 있고, 빨간 「0」과 노란 「miss」가 그 값으로 치명타를 가른다(`ui.md` 「전투 화면 UI」 ④). 전투 결과는 그대로다.
   - `calc`: 거리 비례 모듈(안드레아나·파투스·르무엔·아코르트·아로마·이프리트), 파투스 S3, 시 S2, 외드레르·울피아누스의 CRU-Y, 아이린의 SWO-X, 탈룰라 재능 1, 벨로네·키치세이·네크라스·지마 더 레이징 타이드의 재능, 위(`char_2026_yu`)의 모듈, 위셔델의 주 대상 배율, 본원 술사의 PRI-X, 쉐라그 맹약, 주둔 `act2autochess_gar_eff_ab_damageScaleByBond`, 장비 넷(`…acarm063`·`acarm120`·`acarm144`·`acarm158`), 임계 유물 '대춧빛 얼굴'과 `rogue_6_relic_fight_9`. 임계 유물 '어두운 밤의 망토'·'붉은 태양의 왕관'은 같은 그래프에서 표식까지 찍어서, 이 둘만은 전투 결과도 바뀐다: 취소된 첫 타격이 세 배를 쓴 것이 된다.
-  - 적의 배율은 `content/enemies.js`의 `scaleOut`에 적는다(피해의 숫자만 바꿈). `hitOut`은 전처럼 취소된 타격에 안 돈다.
-  - 명중률로 빗나간 공격은 `hit` 훅이 `MISS_PRIORITY`에서 멈추므로, 숫자를 가르기 전에 훅 `missedHit`으로 `scaleOut`만 돌린다. 다른 `calc` 처리기는 안 돈다: 외드레르 S3의 표식처럼 적의 공격에 남기는 것이 있다.
+  - 적의 배율·표식은 `content/enemies.js`의 `hitOut`에 적는다(`calc`: 무적·수면 대상과 빗나간 공격에도 돈다, 2026-12-27). 가상적: 군생의 표식(`accrit[critical-hit]`)과 양변의 기계의 두 배(`acfncb[first-atk-dmg-double]`, `DamageScale` 뒤 바로 `FinishBuff`)도 여기라, 취소된 첫 타격이 표식을 남기고 두 배를 쓴다.
+  - 명중률로 빗나간 공격에는 `calc` 처리기만 남는다 → 아래 「명중률 감소는 한 우선순위에서 굴린다」.
   - 대상의 ON_TAKE_DAMAGE 배율에는 안 단다: `DamageScale`은 취소된 피해면 그대로 끝난다. 패신저 재능 1의 배율(`pasngr_t_1[enhance]`), 르무엔의 수배(`char_lemuen_range_aim`), W 재능 2(`cqbw_t_2`), 거리 유물(`rogue_6_damage_scale_by_distance` 등)이 이쪽이다.
   - 재발 방지: `test/sim/head-text.test.js` 「every 'hit' handler that scales what its source deals is `calc`」(예외 목록 `NOT_CALC`에 이유).
-- 단지 않은 것: 배율과 표식·셈이 한 처리기에 있어 달면 전투 결과가 바뀌는 넷(카넬리안의 PLX-Y, 리프레사 재능, '가상적: 군생', '양변의 기계'의 첫 피해), 받는 쪽 `hit` 처리기(위 받는 쪽 계산), 공식 그래프를 가리지
+- 키트 둘도 달았다(2026-12-27): 리프레사 재능(`liesel_t`)은 둘레의 적을 공격이 나갈 때(ON_ABILITY_SPELL_ON) 센다(전: 첫 피해에서 세어, 주 대상이 무적이면 다음 대상 둘레를 셈). 카넬리안 PLX-Y(`billro_e_003_tr[interval]` ON_OUTPUT_DAMAGE)는 0.1초마다 보는 오라의 수를 그대로 쓴다. 카넬리안 S3의 표식은 무적 대상에도 쌓이고, 그 배율은 대상의 ON_TAKE_DAMAGE라 취소된 타격에 안 든다.
+- 단지 않은 것: 받는 쪽 `hit` 처리기(위 받는 쪽 계산), 공식 그래프를 가리지
   못한 것(메테오라이트 재능 버프를 푸는 때 `op-meteo.js`, 비비아나 촛불 재계산 — 남는 것 없음).
 - 장비·맹약·주둔·밴드(2026-12-14, 버프 템플릿으로 가림 — 공식 클라에서 확인). ON_OUTPUT_MODIFIER·ON_OUTPUT_DAMAGE는 대상 `OnTakeDamage`의 무적·수면·회피
   취소보다 먼저 돌므로, 그 그래프의 FilterDamageModifer `_filterModifierCancelled`는 그 전에 취소된 피해만 거른다 — 회피된 타격과 무적·수면 대상을 친 타격은
@@ -6411,10 +6412,16 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
     - 줄의 나머지 공용 템플릿은 이 모드의 오퍼레이터가 붙이지 않는다: `periodic_damage_via_source_atk[magic]`·`…_def[magic]`은 통합전략 소장품의 동적 능력만(유물 노자 얼굴 — 위에서 켬), `fixed_value_damage_ontrigger[pure]`는 적 템플릿 하나만, `instant_damage_physical[add_sp]`는 아(`char_225_haak`, 이 모드에 없음)의 S2·S3만, `instant_damage_pure`는 지뢰류 장치의 스킬만, `instant_damage_magic[buff]`·`[splash]`·`instant_damage_physical[splash]`는 붙이는 프리팹이 없고, `deploy_damage`·`deploy_damage[once]`·`inverse_damage[physic][skip]`·`extra_magic_damage[filter_tag]`는 전역 버프 프리팹(스테이지 룬)만 붙이며 이 모드의 표에 없다.
 - 재발 방지: `test/content/items_act3_battle.test.js`(키네틱 한손 석궁: `noCalc` 피해는 굴리지도 난수를 쓰지도 않고, 계산하는 노드의 추가·지속 피해는 굴림), `test/match/ascension-relics-conditional.test.js`(백발백중), `test/content/kits_nocalc.test.js`(위 키트 19개: 그 피해가 실제로 나갔고 모두 `noCalc`).
 
-## 명중률 감소는 한 우선순위에서 굴리고 멈춘다 (2026-12-24)
+## 명중률 감소는 한 우선순위에서 굴린다 (2026-12-24, 빗나간 뒤는 2026-12-27 공식 클라에서 확인)
 
-- 적의 명중률을 깎는 다섯(라이디언 재능 2, 나란투야, 홈바운드 재능 1, 아스카론 S3, 유물 노자 얼굴)은 모두 `hit` 훅의 `damage.js MISS_PRIORITY`(300)에서 `rollAttackMiss`로 굴리고, 빗나가면 훅을 거기서 멈춘다. 적 자신의 명중 부가(`content/enemies.js`, 우선순위 200)와 그 아래 핸들러는 빗나간 공격을 보지 못한다(숫자만 바꾸는 `scaleOut`은 「miss」를 가르려고 돈다 — 「무적·수면 대상에게 간 피해의 계산」)(PRTS 命中率: 빗나간 공격은 피해 출력 사건 앞에서 실패로 처리되어 부가 효과가 없다). 아스카론 S3만 우선순위 5로 듣고 멈추지 않아 빗나간 공격에도 적의 부가가 먼저 돌았다 — 같게 고침.
-- 재발 방지: `test/local-patch-diy-ascln.test.js`(A6: 빗나간 타격이 우선순위 200 핸들러에 닿지 않음).
+- 적의 명중률을 깎는 다섯(라이디언 재능 2, 나란투야, 홈바운드 재능 1, 아스카론 S3, 유물 노자 얼굴)은 모두 `hit` 훅의 `damage.js MISS_PRIORITY`(300)에서 `rollAttackMiss`로 굴린다. 무적 대상에게도 굴린다(`calc`): 클라는 공격이 시작될 때(`AbstractBasicAttack.OnCastStart`) 대상을 보지 않고 굴린다.
+- **빗나가도 도는 것**: 클라는 피해를 다 계산하고 출처의 ON_OUTPUT_DAMAGE까지 돌린 뒤 `Entity.OnTakeDamage`에서 이유 `HIT_FAILED`로 취소한다. 그래서 빗나간 타격(`dmg.missed`)에는 `calc` 처리기만 이어서 돌고, `resolveDamage`가 그 뒤에 취소한다. 전에는 훅을 멈춰 적 자신의 부가가 하나도 안 돌았다(PRTS 「命中率」의 「부가 효과가 없다」는 클라와 다름).
+  - 적의 표식·배율·피해 종류·소리(`hitOut`), 공격 능력의 버프(`_activeBuffs`: 롯체이서의 출혈, '폼페이'의 화상, 스컬슈레더의 방어력 감소, '산크타의 눈'의 탄약 빼앗기 등). 대상이 외드레르면 그의 S3 표식도 남는다(`hodrer_s_3[damage]` ON_TAKE_DAMAGE, 취소를 거르지 않음).
+  - **원소 손상**: 빗나가거나 회피된 공격도 준다. `AbstractBasicAttack`은 피해 노드 뒤에 `AlwaysNext`를 두고 원소 노드를 잇고, `Entity.OnTakeEPDamage`는 무적만 보고 빗나감은 안 본다. 무적·수면 대상에게는 취소된다.
+- **안 도는 것**: 버프 표에서 `isDamageMissable`인 상태(기절·한랭·감속·침묵·수면 등)는 빗나간 공격이 안 건다(`AbilityStandard.OnCastOnTarget`). 적의 평타 상태(프로필 `onHitStatus`)는 그래서 굴린 뒤 `content/enemies.js onHitOut`이 건다. 회피된 타격에는 전처럼 걸린다.
+- **같은 능력의 다른 피해도 같이 빗나간다**: `Entity._VerifyAbilityDamageMiss`는 지금 도는 투사체, 없으면 능력의 `damageMissFlag`를 본다(공격 종류 BUFF와 출처 없는 피해만 빼고). 스플래시·튕김·돌진의 추가 피해는 `missed: c.dmg.missed`를 넘긴다. 와일드 트리케라비스트(`enemy_mhboar_t_atk`)는 피해 노드 뒤에 `AlwaysNext`가 없어, 그 피해가 취소되면 돌진이 안 끝난다.
+- 공격이 대상에 닿은 뒤의 부가는 적 능력의 `struck`(맞았든 취소됐든)에, HP에 닿은 피해만 보는 것(ON_AFTER_OUTPUT_DAMAGE, 준 피해만큼 회복)은 `dealt`에 적는다.
+- 재발 방지: `test/content/enemy_cancelled_attack.test.js`(빗나감·무적의 표식, 기절, 원소 손상, 스플래시, `missed`를 안 넘긴 피해의 훑기), `test/local-patch-diy-ascln.test.js`(A6: 빗나간 타격이 `calc` 아닌 핸들러에 닿지 않음).
 
 ## 공격력 감소 `attr_down[atk]` — 유닛마다 가장 센 하나만 (2026-12-25, 공식 클라에서 확인)
 
@@ -6533,7 +6540,7 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   - 쓰러질 때의 투사체(`BslimeTalent_1` `_projectileBuffs`): 빙폭 원석충(`enemy_1067_snslime`)·빙원 가드(`enemy_1191_krgrg`)·'제트 캐니스터'(`enemy_1385_winbom`)의 한기, 펑취안·치훙(`enemy_1203_sfhu`·`_2`)의 공격 속도 감소.
   - 출혈의 피해(`enemy_nhstlk_t[bleeding]`)와 '폼페이'의 화상(`periodic_magic_damage`)은 `NoSourceDamage`라 출처가 없다. 출혈은 `_isUndeadable`이라 마지막 HP 1은 남긴다(임계의 부여 카드 `출혈`도 같은 모듈). 전에는 그 적이 출처였고 출혈로도 쓰러졌다.
   - 튀는 탄(`ChainLightningHitBehaviour`, 함락의 제사장·살카즈 후예 체인 캐스터 `enemy_1225_dkmage`)은 첫 대상이 피해도 튄다: `ChainedSelector`가 튈 대상을 피해 결과와 상관없이 모두 고른다. 전에는 첫 타격이 맞아야 튀었다.
-  - 코드: 적의 평타는 프로필 `onHitStatus`·`onEachHit`(`ai.js enemyHit`), 그 밖의 공격 버프는 `archetypes.js beforeHit`(계산 앞의 `hitOut`)이다. 무적인 대상에게는 `beforeHit`의 버프가 안 붙는다. 재발 방지: `test/content/enemy_buffs_first.test.js`(자폭·子代·고치의 독은 이 시험에 없음).
+  - 코드: 적의 평타는 프로필 `onHitStatus`·`onEachHit`(`ai.js enemyHit`), 그 밖의 공격 버프는 `archetypes.js beforeHit`(계산 앞의 `hitOut`)이다. 무적인 대상과 빗나간 공격에도 붙는다(2026-12-27, 위 「명중률 감소는 한 우선순위에서 굴린다」). 재발 방지: `test/content/enemy_buffs_first.test.js`(자폭·子代·고치의 독은 이 시험에 없음).
 - **이네스 S1 '그림자 습격'**(2026-12-26, 공식 클라에서 확인): 배치 코스트와 지속 피해(`ines_s_1[damage]`)는 탄의 버프라 피해보다 먼저 붙고, 피한 타격과 쓰러뜨리는 타격도 준다. 지속 피해의 값은 붙는 순간의 공격력으로 정해지고(전: 초마다 그때의 공격력), 첫 피해는 0.9초, 그 뒤 1초마다다(전: 1초). `independentCharacterSource`가 없는 EXTEND라 적마다 하나다: 다른 이네스가 다시 걸면 처음 것의 시간과 값만 바뀐다(전: 이네스마다 따로). 재발 방지: `test/content/kit_auras.test.js`.
 - 재발 방지: `test/content/active_buffs_first.test.js`(위 스킬을 첫 타격의 계산 때 적의 능력치로, 엔진·맹약·키트의 상태는 그 타격 때 붙어 있는지로 본다), `test/content/items_act3_battle.test.js`(쓰러지는 적의 상태), `test/content/tokens_devices.test.js`(포탑).
 

@@ -387,7 +387,7 @@ function kitLeaderMisc(key, ab, e) {
         hitOut(c, b, e2) {
           const t = c.target;
           if (!c.dmg.isAttack || !t) return;
-          for (const u of areaAlliesInTiles(b, e2, t.tileR, t.tileC, 'plus', 1)) if (u !== t) hurt(b, e2, u, e2.s.atk * aoe, 'phys', { tags: ['splash'] });
+          for (const u of areaAlliesInTiles(b, e2, t.tileR, t.tileC, 'plus', 1)) if (u !== t) hurt(b, e2, u, e2.s.atk * aoe, 'phys', { tags: ['splash'], missed: c.dmg.missed });
         },
       },
         // the hammer comes at the MeleeAttack's spell, Skill_End's attack event — `duration` − 2.133 + 1.1 s into the channel
@@ -625,9 +625,9 @@ function kitLeaderMisc(key, ab, e) {
           // entering later gets the whole list from Battle.fieldMeta's `tileBind` — tileBindView)
           b.fx('tileBind', { x: e2.x, y: e2.y, id: e2.id, by: 'enemy_2048_smgrd', key: BLACKFOG_GLOBAL_BUFF, tiles: [...added].map(tileXY) });
         },
-        scaleOut(c) { if (c.dmg.isAttack && fogged(c.target)) c.dmg.amount *= T(ab, 'DamageUp.atk_scale') ?? 1; },
         hitOut(c, b, e2) {
           const t = c.target;
+          if (c.dmg.isAttack && fogged(t)) c.dmg.amount *= T(ab, 'DamageUp.atk_scale') ?? 1;
           // enemy_smgrd_damage_up (ON_CALCULATE_DAMAGE): PlayAudio on the target — smgrd_damage_up inside the 国度, else smgrd_damage
           if (c.dmg.isAttack) b.fx('kitHit', { x: t.x, y: t.y, id: e2.id, k: fogged(t) ? 'smgrd:up' : 'smgrd:hit' });
         },
@@ -994,7 +994,7 @@ function kitMace(ab) {
   /** @param {AbSkill | undefined} s @returns {AbFn} */
   const near = (s) => (b, e) => targetsNear(b, e, (s && s.bb.range_radius) || 0)[0] ?? null;
   return [resist(), {
-    scaleOut(c, b, e) { const p = penOn(c, e); if (c.dmg.isAttack && p > 0) c.dmg.defIgnorePct = Math.min(1, (c.dmg.defIgnorePct || 0) + p); },
+    hitOut(c, b, e) { const p = penOn(c, e); if (c.dmg.isAttack && p > 0) c.dmg.defIgnorePct = Math.min(1, (c.dmg.defIgnorePct || 0) + p); },
     taken(c, b, e) {                                             // 【瞬息杀机】 every hp_ratio of max HP lost (second form)
       if (!P.form2 || !(cs.ratio > 0)) return;
       while (e.alive && e.hpRatio <= P.next - cs.ratio + 1e-9 && P.next - cs.ratio > 1e-9) {

@@ -220,11 +220,11 @@ export function elem(b, src, tgt, el, amount, { ignoreSelect = false, tags = [] 
  * `isProjectile` = 远程途径 where no landing projectile says so (a buff's damage node with `_applyWay` RANGED, a jump drawn as a link).
  * @param {Battle} b @param {Unit | null} src @param {Unit | null | undefined} tgt @param {number} amount
  * @param {string} [type] @param {{ canDodge?: boolean, tags?: string[], isSkill?: boolean, ignoreSelect?: boolean,
- *   sourceless?: boolean, isProjectile?: boolean }} [opts]
+ *   sourceless?: boolean, isProjectile?: boolean, missed?: boolean }} [opts] `missed`: with the attack it belongs to (damage.js makeDamageInfo)
  */
-export function hurt(b, src, tgt, amount, type = 'phys', { canDodge = false, tags = [], isSkill = true, ignoreSelect = false, sourceless = false, isProjectile = false } = {}) {
+export function hurt(b, src, tgt, amount, type = 'phys', { canDodge = false, tags = [], isSkill = true, ignoreSelect = false, sourceless = false, isProjectile = false, missed = false } = {}) {
   if (!tgt || !tgt.alive || !(amount > 0)) return 0;
-  return b.dealDamage(src, tgt, { amount, type, canDodge, isSkill, ignoreSelect, sourceless, isProjectile, tags: ['enemyAbility', ...tags] });
+  return b.dealDamage(src, tgt, { amount, type, canDodge, isSkill, ignoreSelect, sourceless, isProjectile, missed, tags: ['enemyAbility', ...tags] });
 }
 
 /** Allies whose tile is within `n` of (r, c): 'plus' = Manhattan (周围四格), 'box' = Chebyshev (周围8格).

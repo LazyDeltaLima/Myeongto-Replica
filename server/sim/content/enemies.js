@@ -12,8 +12,9 @@
 //   spawn(b,e,a,ab) · dealt(c,…) ('damaged' by one of e's ATTACKS on an ally, non-element) · taken(c,…) ('damaged' on e,
 //   non-element) · gauge(c,…) ('damaged' on e by an element gauge hit, 元素损伤) · healed(c,…) ('heal' on e, natural
 //   regeneration aside; `c.amount` before the max-HP clamp) · hitIn(c,…) ('hit' on e, late: after every other hit
-//   handler) · hitOut(c,…) ('hit' from e, early) · scaleOut(c,…) (its
-//   damage multipliers: a missed or cancelled hit has them too, so it changes nothing but `c.dmg`'s numbers) ·
+//   handler) · hitOut(c,…) ('hit' from e, early: on a 无敌 target and for a missed attack too — the client's ON_CALCULATE_DAMAGE,
+//   ON_OUTPUT_DAMAGE and `_activeBuffs` come before the target cancels; the damage it adds in the attack's own ability misses
+//   with it: `missed: c.dmg.missed`) · struck(c,…) (after an attack of e hit an ally, whatever became of its damage) ·
 //   (`c.source` is null for 无来源 damage — element bursts; target-side reactions that must still fire, e.g. damage
 //   sharing, read `c.source || c.credit`, `credit` naming the unit that filled the gauge) ·
 //   castStart(c,…) (enemyBeforeAttack of e: the client's ON_BEFORE_ATTACK, as a swing — or, `c.skill`, a skill in the
@@ -205,11 +206,11 @@ export { HOVER_KEYS, blinkForward } from './enemies/archetypes.js';
  *   projAlive?(b: Battle, e: Unit, a: EnemyAbility): unknown,
  *   onCut?(b: Battle, e: Unit, a: EnemyAbility): unknown,
  *   dealt?: AbHook<DamagedEv>, taken?: AbHook<DamagedEv>, gauge?: AbHook<DamagedEv>, healed?: AbHook<HealEv>,
- *   hitIn?: AbHook<HitEv>, hitOut?: AbHook<HitEv>, scaleOut?: AbHook<HitEv>, castStart?: AbHook<EnemyBeforeAttackEv>, before?: AbHook<BeforeAttackEv>, attack?: AbHook<AttackEv>,
+ *   hitIn?: AbHook<HitEv>, hitOut?: AbHook<HitEv>, struck?: AbHook<HitEv>, castStart?: AbHook<EnemyBeforeAttackEv>, before?: AbHook<BeforeAttackEv>, attack?: AbHook<AttackEv>,
  *   blocked?: AbHook<BlockedEv>, killed?: AbHook<KilledEv>, death?: AbHook<DeathEv>, otherDeath?: AbHook<DeathEv>,
  *   status?: AbHook<StatusEv>, burst?: AbHook<BurstEv>, _acc?: number, casts?: number }} EnemyAbility
  * The hooks an ability may have (dispatch's `name`).
- * @typedef {'dealt' | 'taken' | 'gauge' | 'healed' | 'hitIn' | 'hitOut' | 'scaleOut' | 'castStart' | 'before' | 'attack' | 'blocked' | 'killed'
+ * @typedef {'dealt' | 'taken' | 'gauge' | 'healed' | 'hitIn' | 'hitOut' | 'struck' | 'castStart' | 'before' | 'attack' | 'blocked' | 'killed'
  *   | 'death' | 'otherDeath' | 'status' | 'burst'} AbHookName
  */
 /**
@@ -242,10 +243,8 @@ export function ensureInstalled(b) {
   if (st.installed) return st;
   st.installed = true;
   b.on('enemySpawn', ({ enemy }) => onSpawn(b, enemy), { priority: 100 });
-  b.on('hit', (c) => onHitOut(b, c), { priority: 200 });
-  const scaleOut = (/** @type {HitEv} */ c) => { if (c.source?.side === 'enemy' && c.source.mem.ab) dispatch(b, c.source, 'scaleOut', c); };
-  b.on('hit', scaleOut, { priority: 200, calc: true });
-  b.on('missedHit', scaleOut);
+  b.on('hit', (c) => onHitOut(b, c), { priority: 200, calc: true });
+  b.on('voidHit', (c) => onStruck(b, c));
   b.on('hit', (c) => onHitIn(b, c), { priority: -500 });
   // the chalice's enemy_lrrook[dmgCore] runs at event priority LOWEST: after the hurt enemy's own ON_TAKE_DAMAGE graphs,
   // its shields included — so on what passed them (hpDamage)
@@ -301,7 +300,9 @@ function onSpawn(b, e) {
 function onHitOut(b, c) {
   const s = c.source;
   if (!s || s.side !== 'enemy' || !s.mem.ab || c.dmg.cancel) return;
-  const ab = s.mem.ab;
+  const ab = s.mem.ab, st = c.dmg.activeStatus;
+  // a status of the buff table that a miss leaves out (`isDamageMissable`: 晕眩, 寒冷); an ability's own buffs are not (hitOut)
+  if (st && !c.dmg.missed) b.applyStatus(c.target, st.key, { duration: st.duration, source: s, value: st.value });
   if (ab.atkType && c.dmg.isAttack && c.dmg.type !== 'element') c.dmg.type = ab.atkType;
   dispatch(b, s, 'hitOut', c);
 }
@@ -329,6 +330,16 @@ function onDamaged(b, c) {
   if (dmg.type === 'element') { if (t && t.side === 'enemy' && t.mem.ab) dispatch(b, t, 'gauge', c); return; }
   if (t && t.side === 'enemy' && t.mem.ab) dispatch(b, t, 'taken', c);
   if (s && s.side === 'enemy' && s.mem.ab && dmg.isAttack && t && t.side === 'ally') dispatch(b, s, 'dealt', c);
+  onStruck(b, /** @type {HitEv} */ (c));
+}
+
+/**
+ * `struck`: an enemy's attack hit an ally — landed, or cancelled at it (voidHit: missed, evaded, blocked, 无敌).
+ * @param {Battle} b @param {HitEv} c
+ */
+function onStruck(b, c) {
+  const s = c.source;
+  if (s?.side === 'enemy' && s.mem.ab && c.dmg.isAttack && c.target.side === 'ally') dispatch(b, s, 'struck', c);
 }
 
 /** @param {Battle} b @param {BeforeAttackEv} c */

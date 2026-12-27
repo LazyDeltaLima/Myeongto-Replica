@@ -162,15 +162,13 @@ function ascalon(bb, chess, def) {
           const inR = unit.rangeKeySet || new Set(unit.rangeKeys || []);
           return inR.has(Math.round(e.y) * COLS + Math.round(e.x)) ? (type === 'arts' ? missArts : missPhys) : null;
         };
-        // at MISS_PRIORITY and stopped there, as every 命中率 cut: a missed attack carries nothing (standin-acsupo.js header)
-        battle.on('hit', (/** @type {HitEv & { stopPropagation?: boolean }} */ c) => {
+        // at MISS_PRIORITY, as every 命中率 cut (damage.js rollAttackMiss)
+        battle.on('hit', (/** @type {HitEv} */ c) => {
           if (!unit.skill?.active || unit.skill.id !== 'skchr_ascln_3' || c.source?.isFlying) return;
           const missed = rollAttackMiss(battle, rolls, c, chanceOf);
-          if (!missed) return;
-          c.stopPropagation = true;
           // 敌人未命中自身: once per missed attack
           if (missed === 'first' && c.target === unit) heal();
-        }, { owner: unit, priority: MISS_PRIORITY });
+        }, { owner: unit, priority: MISS_PRIORITY, calc: true });
         battle.on('dodge', (c) => { if (c.target === unit && unit.skill?.active && unit.skill.id === 'skchr_ascln_3') heal(); }, { owner: unit });
       }
     },

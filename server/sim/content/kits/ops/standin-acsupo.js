@@ -12,11 +12,11 @@
 //   multiplies both by talent_scale (the S3 mode's `_applyTalentScale`).
 // - T2 诱引 "攻击范围内敌人的物理和法术命中率降低10%" (damage_hitrate_physical / damage_hitrate_magical): PRTS 命中率 — every
 //   unit has 100 % 物理 / 法术命中率; an attack of that damage type made at a lower rate rolls once when it starts, and a
-//   failed roll misses as a whole: every target and hit of that attack, its splash, and the effects it would carry
-//   ("攻击未命中…在输出伤害事件前就算作处理失败", no 晕眩 / 停顿 …). Here: one roll per enemy attack (its `attackId`) while the
+//   failed roll misses as a whole: every target and hit of that attack, its splash, and the 晕眩 / 停顿 … it would carry (not
+//   the attacker's own marks and 元素损伤: docs/rules/sim.md 「명중률 감소는 한 우선순위에서 굴린다」). Here: one roll per enemy attack (its `attackId`) while the
 //   attacker stands in a Raidian's current attack range (S3's included), made by a battle-wide `hit` handler at
 //   MISS_PRIORITY — before the enemy content's own hit riders (content/enemies.js, priority 200) and everything else —
-//   which cancels every damage instance of a missed attack and stops the hook there. A target's own 闪避 is a separate roll
+//   which marks every damage instance of a missed attack (damage.js rollAttackMiss). A target's own 闪避 is a separate roll
 //   in the damage pipeline. [ASSUMED] the roll is made at the attack's first damage instance (a ranged enemy's at its
 //   projectile's arrival; it stands still through its attack clip) rather than at its wind-up; two Raidians' cuts never
 //   add up (the stronger one counts, like the mode's other same-named effects — the charpack's `disableOverride` might
@@ -77,10 +77,9 @@ function lureCut(st, e, type) {
   return Math.min(1, cut);
 }
 
-/** @param {Battle} battle @param {LureState} st @param {HitEv & { stopPropagation?: boolean }} ctx (battle/hooks.js stops at it) */
+/** @param {Battle} battle @param {LureState} st @param {HitEv} ctx */
 function lureHit(battle, st, ctx) {
-  const missed = rollAttackMiss(battle, st.last, ctx, (e, type) => lureCut(st, e, type) || null);
-  if (missed) ctx.stopPropagation = true;
+  rollAttackMiss(battle, st.last, ctx, (e, type) => lureCut(st, e, type) || null);
 }
 
 /** @param {Battle} battle @param {Unit} unit @param {number} phys @param {number} arts */
@@ -91,7 +90,7 @@ function installLure(battle, unit, phys, arts) {
     st = { srcs: [], last: new WeakMap() };
     LURE.set(battle, st);
     // no owner: it serves every Raidian of the battle, whichever is on the field
-    battle.on('hit', (ctx) => lureHit(battle, /** @type {LureState} */ (st), ctx), { priority: MISS_PRIORITY });
+    battle.on('hit', (ctx) => lureHit(battle, /** @type {LureState} */ (st), ctx), { priority: MISS_PRIORITY, calc: true });
   }
   st.srcs.push({ unit, phys, arts });
 }

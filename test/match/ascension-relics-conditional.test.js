@@ -319,7 +319,7 @@ test('老者面: 150 % ATK Arts a second to the enemies an operator blocks, whos
     let n = 0, split = 0;
     for (let i = 1; i <= 2000; i++) {
       foe.blockedBy = blockedBy;
-      const res = Array.from({ length: sameAttack }, () => { const dmg = { source: foe, target: u, dmg: { amount: 1, type, isAttack: true, attackId: 1e6 + i, tags: [], mul: 1, cancel: false }, credit: foe }; b.emit('hit', dmg); return dmg.dmg.cancel; });
+      const res = Array.from({ length: sameAttack }, () => { const dmg = { source: foe, target: u, dmg: { amount: 1, type, isAttack: true, attackId: 1e6 + i, tags: [], mul: 1, cancel: false }, credit: foe }; b.emit('hit', dmg); return !!dmg.dmg.missed; });
       if (res[0]) n++;
       if (new Set(res).size > 1) split++;
     }

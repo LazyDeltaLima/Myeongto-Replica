@@ -255,6 +255,9 @@ export function makeDamageInfo(d = {}) {
     isProjectile: !!d.isProjectile,
     tags: d.tags ?? [],
     cancel: false,
+    // the attack this damage belongs to missed (the attacker's 命中率: rollAttackMiss); given for its splash, bounces and riders
+    missed: !!d.missed,
+    activeStatus: d.activeStatus ?? null,   // an enemy attack's `_activeBuffs` status (ai.js enemyHit, content/enemies.js onHitOut)
     noSp: !!d.noSp,
     ignoreSleep: !!d.ignoreSleep,
     // no selection 无法选择 effects stop (an ability that "无视无法选择" such as PRTS 【污染秽蚀】, a direct pick, a flying
@@ -428,21 +431,25 @@ function liftoffEvades(target, source, dmg) {
   return !!target.s.flags.liftoff && !dmg.ignoreSelect && evadesGround(source, target);
 }
 
-/** Before the enemies' own hit riders (content/enemies.js, priority 200): a missed attack does nothing. */
+/** Before every other `hit` handler: those that follow a miss are the source's own (`calc`), as on a 无敌 target. */
 export const MISS_PRIORITY = 300;
 
 /**
  * 命中率 (PRTS 命中率: 物理 / 法术 attacks only), for one source of a cut, from its `hit` handler: one roll per enemy attack
- * (its `attackId`), made at the first damage instance the source sees; every later instance of that attack shares it. A
- * miss cancels the damage and shows the dodge — the handler stops the hook itself. Sources do not share a roll.
+ * (its `attackId`), made at the first damage instance the source sees; every later instance of that attack shares it. Sources
+ * do not share a roll. A miss marks the damage (`missed`) and leaves only the `calc` handlers to run: the client cancels it in
+ * `Entity.OnTakeDamage` (reason HIT_FAILED), after the source's ON_CALCULATE_DAMAGE / ON_OUTPUT_DAMAGE and the attack's
+ * `_activeBuffs` (resolveDamage cancels it; docs/rules/sim.md 「명중률 감소는 한 우선순위에서 굴린다」). Register the handler at
+ * MISS_PRIORITY with `calc: true`: the client rolls as the attack starts, whether or not its target is 无敌.
  * @param {Battle} battle
  * @param {WeakMap<Unit, { id: unknown, miss: boolean }>} rolls the source's own: enemy → its last attack's roll
- * @param {{ source: Unit | null, target: Unit, dmg: DamageIn }} ctx the `hit` event
+ * @param {{ source: Unit | null, target: Unit, dmg: DamageIn, calcOnly?: boolean }} ctx the `hit` event
  * @param {(enemy: Unit, type: 'phys' | 'arts') => number | null} chanceOf the miss chance of this attack; null = no draw
  * @returns {'first' | 'again' | null} a miss, on the attack's first instance or a later one; null = not a miss
  */
-export function rollAttackMiss(battle, rolls, { source: e, target, dmg: d }, chanceOf) {
-  if (!e || e.side !== 'enemy' || !d?.isAttack || d.cancel || (d.type !== 'phys' && d.type !== 'arts')) return null;
+export function rollAttackMiss(battle, rolls, ctx, chanceOf) {
+  const { source: e, dmg: d } = ctx;
+  if (!e || e.side !== 'enemy' || !d?.isAttack || d.cancel || d.missed || (d.type !== 'phys' && d.type !== 'arts')) return null;
   const prev = d.attackId ? rolls.get(e) : undefined;
   let miss;
   if (prev && prev.id === d.attackId) miss = prev.miss;
@@ -452,9 +459,8 @@ export function rollAttackMiss(battle, rolls, { source: e, target, dmg: d }, cha
     if (d.attackId) rolls.set(e, { id: d.attackId, miss });
   }
   if (!miss) return null;
-  d.cancel = true;
-  d.cancelBy = 'hitFailed';
-  if (target) battle.fx('dodge', { x: target.x, y: target.y, id: target.id });
+  d.missed = true;
+  ctx.calcOnly = true;
   return prev && prev.id === d.attackId ? 'again' : 'first';
 }
 
@@ -670,9 +676,10 @@ function unhurtable(battle, hs, target, dmg, source) {
   const list = battle._hooks.hit;
   const calc = !!(hs && list && list.some((/** @type {{ calc: boolean }} */ h) => h.calc));
   if (calc || hs?._finishedBuffs) {
-    if (calc) battle.emit('hit', { source: hs, target, dmg, credit: source }, true);
+    if (calc) battle.emit('hit', { source: hs, target, dmg, credit: source, calcOnly: true });
     battle._buffCheck(hs);
     if (!target.alive || !target.deployed) return 0;
+    if (dmg.cancel) return voided(battle, hs, target, dmg, source, 'cancel');   // (its source made no damage of it: a stolen bullet, a shell on its way)
   }
   return voided(battle, hs, target, dmg, source, 'invulnerable');
 }
@@ -823,16 +830,17 @@ function resolveDamage(battle, source, target, dmg) {
   if (outOfCategory(source, target)) return 0;
   if (ts.flags.invulnerable || sleepBlocks(target, hs, dmg)) return unhurtable(battle, hs, target, dmg, source);
   // the damage calculation (OnCalculateDamage of the source, OnBeingCalculateDamage of the target) ends with their buff checks
-  if (battle._hooks.hit || hs?._finishedBuffs || target._finishedBuffs) {
-    if (battle._hooks.hit) battle.emit('hit', { source: hs, target, dmg, credit: source });
+  if (battle._hooks.hit || hs?._finishedBuffs || target._finishedBuffs || dmg.missed) {
+    if (battle._hooks.hit) battle.emit('hit', { source: hs, target, dmg, credit: source, calcOnly: dmg.missed });
     battle._buffCheck(hs);
     battle._buffCheck(target);
     if (!target.alive || !target.deployed) return 0;
-    if (dmg.cancel) {
-      // the miss stopped the hook above the attacker's own multipliers, which the client has in the value its 「miss」 is judged on
-      if (dmg.cancelBy === 'hitFailed' && battle._hooks.missedHit) battle.emit('missedHit', { source: hs, target, dmg, credit: source });
-      return voided(battle, hs, target, dmg, source, 'cancel');
+    if (dmg.missed && !dmg.cancel) {   // Entity._VerifyAbilityDamageMiss
+      dmg.cancel = true;
+      dmg.cancelBy = 'hitFailed';
+      battle.fx('dodge', { x: target.x, y: target.y, id: target.id });
     }
+    if (dmg.cancel) return voided(battle, hs, target, dmg, source, 'cancel');
     if (dmg.type === 'element') return applyElement(battle, source, target, dmg);
     ts = target.s; // handlers may have changed the target's buffs (fragile, invulnerable, dodge…): never use stale stats
     if (ts.flags.invulnerable || sleepBlocks(target, hs, dmg)) return voided(battle, hs, target, dmg, source, 'invulnerable');

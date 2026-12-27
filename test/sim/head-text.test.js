@@ -305,17 +305,18 @@ test('a cancelled hit: the multipliers of its source are in the value the red 0 
   pasngr.b.dealDamage(pu, pe, { ...expecting(1000), type: 'true', isAttack: true });
   assert.ok(pe.buffs.some((b) => String(b.key).startsWith('pasngr:enhance')), 'the mark is on all the same');
   assert.deepEqual(pasngr.eventsOf('num'), []);
-  // 山海众头目's marked attack (AtkScaleUp ×2) missed by a cut 命中率: its scale comes after the roll's place in the hook
+  // 山海众头目's marked attack (AtkScaleUp ×2) missed by a cut 命中率: its scale comes after the roll in the hook
   const missed = (/** @type {boolean} */ power) => {
     const h = field([{ uid: 1, chessId: EXUSIAI, row: 10, col: 4 }], [{ key: 'enemy_1299_ymkilr', time: 0, pos: [3, 10], count: 1 }]);
     h.step();
     const u = h.unit(1), e = h.b.enemies[0], rolls = new WeakMap();
     for (const a of e.mem.ab.list) if ('power' in a) a.power = power;
-    h.b.on('hit', (c) => { if (rollAttackMiss(h.b, rolls, c, () => 1)) c.stopPropagation = true; }, { priority: MISS_PRIORITY });
-    let whole = 0;
-    h.b.on('hit', () => { whole++; }, { calc: true });
+    h.b.on('hit', (c) => { rollAttackMiss(h.b, rolls, c, () => 1); }, { priority: MISS_PRIORITY, calc: true });
+    const ran = [];
+    h.b.on('hit', () => { ran.push('calc'); }, { calc: true });
+    h.b.on('hit', () => { ran.push('other'); });
     assert.equal(h.b.dealDamage(e, u, { ...expecting(5000), type: 'phys', isAttack: true, attackId: 'a1' }), 0);
-    assert.equal(whole, 0, 'no other handler runs for a missed attack, a `calc` one neither (赫德雷 S3 marks whoever hits him)');
+    assert.deepEqual(ran, ['calc'], 'after a miss only the `calc` handlers run');
     return words(h).map((x) => x[1]);
   };
   assert.deepEqual(missed(true), ['hitFailed'], RED);
@@ -330,7 +331,7 @@ const NOT_CALC = {
   'items/effects/damage.js': [2, TAKEN],
   'kits/ops/op-acrbot.js': [1, TAKEN],
   'kits/ops/op-aglna2.js': [1, TAKEN],
-  'kits/ops/op-billro.js': [2, "PLX-Y looks at its aura anew at each hit; S3's stack goes on in the same handler"],
+  'kits/ops/op-billro.js': [1, TAKEN],
   'kits/ops/op-cetsyr.js': [1, TAKEN],
   'kits/ops/op-clemnt.js': [1, TAKEN],
   'kits/ops/op-closur.js': [1, TAKEN],
@@ -341,7 +342,6 @@ const NOT_CALC = {
   'kits/ops/op-judge.js': [1, TAKEN],
   'kits/ops/op-lemuen.js': [1, TAKEN],
   'kits/ops/op-lessng.js': [1, TAKEN],
-  'kits/ops/op-liesel.js': [1, 'counts the enemies at the first damage of an attack'],
   'kits/ops/op-mlyss.js': [1, TAKEN],
   'kits/ops/op-mudrok.js': [2, TAKEN],
   'kits/ops/op-oxi.js': [1, TAKEN],
@@ -353,8 +353,6 @@ const NOT_CALC = {
   'kits/ops/op-vigil.js': [1, TAKEN],
   'relics.js': [1, "铁卫-垒沙 is its target's"],
   'tokens.js': [2, TAKEN],
-  'bosses.js': [1, "量变之械's bonus ends in the same graph"],
-  'enemies/special.js': [1, "凋零萨卡兹's mark goes on in the same handler"],
 };
 
 test('every \'hit\' handler that scales what its source deals is `calc`: a cancelled hit has the multiplier too', () => {
@@ -364,11 +362,6 @@ test('every \'hit\' handler that scales what its source deals is `calc`: a cance
   let calc = 0;
   for (const f of fs.readdirSync(dir, { recursive: true }).map((x) => String(x).replaceAll('\\', '/')).filter((x) => x.endsWith('.js'))) {
     const s = fs.readFileSync(new URL(f, dir), 'utf8');
-    for (const m of s.matchAll(/(?<![\w.])hitOut\(c\b[^)]*\) \{/g)) {   // an enemy ability's: its multipliers go into `scaleOut` (content/enemies.js)
-      let depth = 1, j = m.index + m[0].length;
-      for (; j < s.length && depth > 0; j++) if (s[j] === '{') depth++; else if (s[j] === '}') depth--;
-      if (/(\.mul|\.amount)\s*[*+]?=[^=]/.test(s.slice(m.index, j))) found[f] = (found[f] ?? 0) + 1;
-    }
     for (const m of s.matchAll(/\.on\('hit',|(?<!function )onHitBy\(battle|(?<!function )onUnitHit\(battle/g)) {
       let depth = 0, j = s.indexOf('(', m.index);
       for (; j < s.length; j++) if (s[j] === '(') depth++; else if (s[j] === ')' && --depth === 0) break;

@@ -172,10 +172,9 @@ export default withDefaults({
           const near = aura(battle, unit, { key: 'billro_e_003_tr', side: 'enemy', tiles: () => unit.rangeKeys, interval: 0.1, independent: true, mods: {} });
           battle.on('hit', (c) => {
             if (c.source !== unit || c.target.side !== 'enemy') return;
-            near();
             const n = Math.min(cap, near.count());
-            if (n > 0) c.dmg.mul *= 1 + per * n;
-          }, { owner: unit });
+            if (n > 0) c.dmg.mul *= 1 + per * n;   // billro_e_003_tr[interval]: ON_OUTPUT_DAMAGE
+          }, { owner: unit, calc: true });
         }
         if (S3) {
           // charged S3 食噬之印: each attack adds a stack BEFORE its damage (PRTS 备注 "于攻击造成伤害前生效"); stacks add up,
@@ -186,18 +185,22 @@ export default withDefaults({
           battle.on('hit', (c) => {
             const e = c.target;
             if (c.source !== unit || e.side !== 'enemy') return;
-            let m = /** @type {BuffRec | null} */ (e.findBuff?.(key) || null);
+            const m = /** @type {BuffRec | null} */ (e.findBuff?.(key) || null);
             if (c.dmg.isAttack && skillActive(unit) && unit.mem.billroCharged) {
               const was = markStacks(e);
               if (m) battle.addBuff(e, { key, refresh: 'stack', maxStacks: BILLRO_MARK_MAX, duration: m.timeLeft });
               else {
-                m = battle.addBuff(e, { key, status: BILLRO_MARK, refresh: 'stack', maxStacks: BILLRO_MARK_MAX, duration: Math.max(0.1, (unit.skill?.timeLeft ?? 0) + 0.1), source: unit, visible: true });
-                if (m) unit.mem.billroMarked?.add(e.id);
+                const put = battle.addBuff(e, { key, status: BILLRO_MARK, refresh: 'stack', maxStacks: BILLRO_MARK_MAX, duration: Math.max(0.1, (unit.skill?.timeLeft ?? 0) + 0.1), source: unit, visible: true });
+                if (put) unit.mem.billroMarked?.add(e.id);
               }
               // the stack count for billro_s_3[mark_effect] (render/fxstatus.js STACK_FX: [full] at 5)
               const n = markStacks(e);
               if (n !== was) battle.fx('stacks', { x: e.x, y: e.y, id: e.id, src: unit.id, buff: BILLRO_MARK, n });
             }
+          }, { owner: unit, calc: true });
+          // the mark's own ON_TAKE_DAMAGE on its holder (billro_s_3[charge][enhance]): never on a cancelled hit
+          battle.on('hit', (c) => {
+            const m = c.source === unit ? /** @type {BuffRec | null} */ (c.target.findBuff?.(key) || null) : null;
             if (m && m.source === unit) c.dmg.mul *= 1 + per * (m.stacks || 1);
           }, { owner: unit });
         }

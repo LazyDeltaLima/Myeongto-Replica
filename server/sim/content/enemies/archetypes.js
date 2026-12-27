@@ -88,11 +88,12 @@ const taunt = (n) => ({ spawn(b, e) { if (n) b.addBuff(e, { key: 'ab:taunt', mod
 const maxTargets = (n) => ({ spawn(b, e) { if (n > 1) /** @type {AttackProfile} */ (e.profile).maxTargets = n; } });
 
 /**
- * Element damage on every attack hit: ATK × ratio — the talent's `<name>.attack@ep_damage_ratio`, its Attack ability's: a hit
+ * Element damage on every attack hit, a missed or evaded one too (AbstractBasicAttack puts an AlwaysNext before the element
+ * node, and `Entity.OnTakeEPDamage` asks for no miss): ATK × ratio — the talent's `<name>.attack@ep_damage_ratio`, its Attack ability's: a hit
  * of an SP skill's cast (spSkill, tag SP_SKILL_HIT) carries its skill's own ratio instead.
  * @param {string} el @param {number} ratio @param {boolean} [sil] @returns {EnemyAbility}
  */
-const ep = (el, ratio, sil = false) => ({ sil, dealt(c, b, e) { if (ratio > 0 && !c.dmg?.tags?.includes(SP_SKILL_HIT)) elem(b, e, c.target, el, e.s.atk * ratio); } });
+const ep = (el, ratio, sil = false) => ({ sil, struck(c, b, e) { if (ratio > 0 && !c.dmg?.tags?.includes(SP_SKILL_HIT)) elem(b, e, c.target, el, e.s.atk * ratio); } });
 
 /**
  * Status on every attack hit (`dur` undefined: none): the normal attack's `_activeBuffs`, on its target before the damage — a
@@ -140,7 +141,7 @@ function splashAttack({ scale = 1, meleeScale = 1, unblocked = true, tiles = 0, 
       for (const u of area) {
         if (u === t || (noAir && u.isFlying)) continue;
         if (onEach) onEach(b, e, u);
-        hurt(b, e, u, e.s.atk * scale, c.dmg.type, { tags: ['splash'], canDodge: dodge });
+        hurt(b, e, u, e.s.atk * scale, c.dmg.type, { tags: ['splash'], canDodge: dodge, missed: c.dmg.missed });
       }
       if (onEach) onEach(b, e, t);
     },

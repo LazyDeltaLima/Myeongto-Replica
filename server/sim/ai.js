@@ -2671,14 +2671,13 @@ function shotKind(e, radius, targets) {
 }
 
 /**
- * One normal-attack hit of enemy `e` on `t`: the ability's `_activeBuffs` status (`onHitStatus`, as an operator's in resolveHit)
- * before the damage, the profile's `onEachHit` after it, whatever became of the hit.
+ * One normal-attack hit of enemy `e` on `t`: the ability's `_activeBuffs` status (`onHitStatus`) before the damage — put on by
+ * content/enemies.js onHitOut, once the attack's 命中率 is rolled —, the profile's `onEachHit` after it, whatever became of the hit.
  * @param {Battle} b @param {Unit} e @param {Unit} t @param {{ type: string, attackId: number, isProjectile: boolean, cachedAtk?: number }} hit `cachedAtk`: the ATK its shot was fired with (the record's `cached`)
  */
 function enemyHit(b, e, t, { type, attackId, isProjectile, cachedAtk }) {
-  const p = e.profile, st = p?.onHitStatus;
-  if (st) b.applyStatus(t, st.key, { duration: st.duration, source: e, value: st.value });
-  const dealt = b.dealDamage(e, t, { amount: (cachedAtk ?? e.s.atk) * (p?.atkScale ?? 1), type, isAttack: true, attackId, isProjectile,
+  const p = e.profile;
+  const dealt = b.dealDamage(e, t, { amount: (cachedAtk ?? e.s.atk) * (p?.atkScale ?? 1), type, isAttack: true, attackId, isProjectile, activeStatus: p?.onHitStatus,
     ...(cachedAtk !== undefined ? { expect: { cached: cachedAtk } } : null) });
   if (!p?.onEachHit) return;
   const outer = enterAttack(e, {});

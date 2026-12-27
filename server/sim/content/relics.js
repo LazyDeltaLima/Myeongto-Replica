@@ -815,9 +815,7 @@ export const BATTLE_RELICS = Object.freeze({
     });
     const rolls = new WeakMap();
     const chanceOf = (/** @type {Unit} */ e) => (isOp(e.blockedBy) && e.blockedBy?.ownerId === h.playerId ? v.miss : null);
-    battle.on('hit', (/** @type {HitEv & { stopPropagation?: boolean }} */ ev) => {
-      if (rollAttackMiss(battle, rolls, ev, chanceOf)) ev.stopPropagation = true;
-    }, { priority: MISS_PRIORITY });
+    battle.on('hit', (/** @type {HitEv} */ ev) => { rollAttackMiss(battle, rolls, ev, chanceOf); }, { priority: MISS_PRIORITY, calc: true });
   },
   ...Object.fromEntries(SKILL_ATK.map((id) => [id, skillAtk])),
   rogue_5_relic_legacy_144: dodgeAtk('dodgePhys'), rogue_5_relic_legacy_145: dodgeAtk('dodgeArts'),

@@ -85,18 +85,18 @@ export default {
       },
       talents: [{ install(battle, unit) {
         if (!(scale > 1)) return;
-        // one count per attack (its damage instances share attackId; the main target comes first), the splash the attack was fired with
-        let seen = /** @type {number | null} */ (null), many = false;
+        // liesel_t ON_ABILITY_SPELL_ON (AssignTargetsCountToBB): the enemies in its splash as the attack leaves — the numbers of
+        // the attacks that found enough of them (all damage of one shares its attackId)
+        const many = new Set();
+        battle.on('beforeAttack', (c) => {
+          const t = c.attacker === unit ? c.targets[0] : null;
+          if (!t) return;
+          const r = c.isSkill ? S1_SPLASH : /** @type {Profile} */ (unit.profile).splashRadius;
+          if (battle.foesInRadius(t.x, t.y, r, true).length >= minCnt) many.add(battle._attackSeq + 1);
+        }, { owner: unit, priority: -1000 });   // (after a handler that changes the targets)
         battle.on('hit', (c) => {
-          const d = c.dmg;
-          if (c.source !== unit || !d?.isAttack || d.tags?.includes('liesel:shot')) return;
-          if (d.attackId !== seen) {
-            seen = d.attackId;
-            const r = d.isSkill ? S1_SPLASH : /** @type {Profile} */ (unit.profile).splashRadius;
-            many = battle.foesInRadius(c.target.x, c.target.y, r, true).length >= minCnt;
-          }
-          if (many) d.mul *= scale;
-        }, { owner: unit });
+          if (c.source === unit && c.dmg.isAttack && many.has(c.dmg.attackId)) c.dmg.mul *= scale;   // ON_OUTPUT_MODIFIER: DamageScale
+        }, { owner: unit, calc: true });
       } }],
     };
   },

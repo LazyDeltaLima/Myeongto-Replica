@@ -1030,8 +1030,9 @@ function kitRagingBoar(ab) {
       for (const u of now) if (!a.inside.has(u) && walking && crash > 0 && hurt(b, e, u, e.s.moveSpeed * crash, 'phys', { tags: ['mhboarCrash'] }) > 0) hitFx(b, u, 'buff:mhboar_crash', e);
       a.inside = now;
     },
-    dealt(c, b, e, a) {
-      if (!a.rush || !/** @type {DamageRec} */ (c.dmg).isAttack || !c.target || !c.target.alive) return;
+    struck(c, b, e, a) {
+      // (enemy_mhboar_t_atk has no AlwaysNext after its damage: cancelled with a missed attack or on a 无敌 target, the rush goes on)
+      if (!a.rush || c.dmg.missed || c.target.s.flags.invulnerable || !c.target.alive) return;
       const v = e.s.moveSpeed * first;
       stop(b, e, a);
       hurt(b, e, c.target, v, 'phys', { tags: ['mhboarFirst'] });

@@ -1015,7 +1015,7 @@ function kitGun(ab, e, b) {
         P.n = Math.min(maxN, P.n + 1);
         setAspd(b2);   // (the engine re-times the running cooldown: units.js _recalc)
       },
-      dealt(c, b2, e2) { elem(b2, e2, c.target, 'erosion', e2.s.atk * (T(ab, '1.ep_damage_ratio') ?? 0)); }, // 攻击时附带侵蚀损伤
+      struck(c, b2, e2) { elem(b2, e2, c.target, 'erosion', e2.s.atk * (T(ab, '1.ep_damage_ratio') ?? 0)); }, // 攻击时附带侵蚀损伤
       // 【最终之罚】 (client prefab Modes/S1 + its TraceEnemy, SimpleTraceTargetAbility.OnTick): the gun walks through the
       // engine (ai.js updateEnemy, `e.trace`) — its speed is the mode's achunt_s_1[speed] (MOVE_SPEED ADDITION
       // +`3.move_speed`, before the multipliers: slows and 停顿 slow the whole charge, 束缚 / 失衡 hold it); every
@@ -1687,7 +1687,7 @@ function kitQuintus(ab, e, b, tpl) {
       const l = defFirst(b2, e2);
       if (l.length) c.targets = l.slice(0, 2);
     },
-    dealt(c, b2, e2) { elem(b2, e2, c.target, 'neural', e2.s.atk * atkRatio); },
+    struck(c, b2, e2) { elem(b2, e2, c.target, 'neural', e2.s.atk * atkRatio); },
     iv: 0.25,
     tick(b2, e2) {
       const lost = 1 - e2.hpRatio;
@@ -1932,7 +1932,7 @@ function lucienCore(ab, e) {
         if (on) b.addBuff(e2, { key: 'boss:evade', persist: true, mods: { dodgePhys: prob, dodgeArts: prob } });
         else b.removeBuff(e2, 'boss:evade');
       },
-      dealt(c, b, e2) { elem(b, e2, c.target, 'neural', e2.s.atk * epr); },
+      struck(c, b, e2) { elem(b, e2, c.target, 'neural', e2.s.atk * epr); },
     },
     s && {
       // cast with a target in the radius (PRTS 技能 "需要目标"; 不祥幻影 "仅在半径2范围内存在我方单位时触发"): the trigger
@@ -2408,14 +2408,14 @@ function kitDeer(ab, e) {
  * 量变之械 (规程, a part of 假想敌：械; table 「首次攻击造成的伤害提升」, SILENCE line): its prefab's Talents/FirstAtkDouble
  * gives two buffs (official templates of the season's buff_template_data): acfncb[first-atk-dmg-double] (silenceable) —
  * ON_OUTPUT_DAMAGE: DamageScale × `FirstAtkDouble.damage_scale`, then it finishes — and acfncb[remove-double-buff] (not
- * silenceable) — ON_AFTER_OUTPUT_DAMAGE: finishes the first and itself. So the first damage it deals is doubled, once;
- * dealt while silenced, the bonus is gone unused.
+ * silenceable) — ON_AFTER_OUTPUT_DAMAGE: finishes the first and itself. So the first damage it deals is doubled, once,
+ * whatever its target makes of it; dealt while silenced (and landed), the bonus is gone unused.
  * @param {AbState} ab @returns {AbList}
  */
 function kitFirstDouble(ab) {
   const scale = T(ab, 'FirstAtkDouble.damage_scale') ?? 1;
   return [
-    { sil: true, hitOut(c) { if (!ab.firstSpent && c.dmg.amount > 0) c.dmg.mul *= scale; } },
+    { sil: true, hitOut(c) { if (ab.firstSpent || !(c.dmg.amount > 0)) return; c.dmg.mul *= scale; ab.firstSpent = true; } },
     { dealt() { ab.firstSpent = true; } },
   ];
 }
@@ -2550,7 +2550,7 @@ function kitMachine(ab, e, b, tpl) {
       toMode(b2, e2, null);
     },
   } : null;
-  const bounce = (/** @type {Battle} */ b2, /** @type {Unit} */ e2, /** @type {Unit} */ from, /** @type {number} */ k) => { // the next hop of projectile_enemy_acfnc_2
+  const bounce = (/** @type {Battle} */ b2, /** @type {Unit} */ e2, /** @type {Unit} */ from, /** @type {number} */ k, /** @type {boolean | undefined} */ missed) => { // the next hop of projectile_enemy_acfnc_2 (`missed`: its attack's)
     if (k >= hits || !e2.alive) return;
     const others = ground(b2).filter((u) => u !== from);
     const nx = others.length ? b2.rng.pick(others) : (from.alive ? from : null);
@@ -2559,8 +2559,8 @@ function kitMachine(ab, e, b, tpl) {
     const shot = e2.def?.proj, speed = bounceSpeed(e2.def?.raw?.proj, e2.defId);
     shoot(b2, from, nx, shot ? { key: shot.key, move: shot.move, speed, delay: 0 } : null, (/** @type {Unit | null} */ t) => {
       if (!t || !t.alive || !e2.alive) return;   // `_dontHitWhenTargetDead`
-      b2.dealDamage(e2, t, { amount: e2.s.atk * powi(FNC_BOUNCE_FALLOFF, k), type: 'phys', isAttack: true, tags: ['fncBounce'] });
-      bounce(b2, e2, t, k + 1);
+      b2.dealDamage(e2, t, { amount: e2.s.atk * powi(FNC_BOUNCE_FALLOFF, k), type: 'phys', isAttack: true, missed, tags: ['fncBounce'] });
+      bounce(b2, e2, t, k + 1, missed);
     }, { source: e2 });
   };
   return [
@@ -2571,12 +2571,8 @@ function kitMachine(ab, e, b, tpl) {
         if (hidden) summonArmor(b2, e2, false);
       },
       before(c, b2, e2) { const l = fairOrder(b2, e2, ground(b2), P); if (l.length) c.targets = [l[0]]; },
-      dealt(c, b2, e2) {
-        const t = c.target;
-        if (!t) return;
-        if (c.amount > 0) partNear(b2, t);
-        if (hidden && !(/** @type {DamageRec} */ (c.dmg).tags || []).includes('fncBounce')) bounce(b2, e2, t, 1);
-      },
+      dealt(c, b2) { if (c.amount > 0) partNear(b2, c.target); },   // acfnc_t1: ON_AFTER_OUTPUT_DAMAGE, never of a cancelled one
+      struck(c, b2, e2) { if (hidden && !(c.dmg.tags || []).includes('fncBounce')) bounce(b2, e2, c.target, 1, c.dmg.missed); },
       hitIn(c, b2) { // acfnc[armor-damage-scale], one per 冲击之械
         const s = c.source;
         if (!s || !(cut > 0) || c.dmg.type === 'element') return;
@@ -3075,8 +3071,8 @@ function kitEel(ab, e) {
     if (on) b2.addBuff(e2, { key: 'boss:aceelPower', persist: true, visible: true, fxTag: 'buff:aceel[power-atk]' });
     else b2.removeBuff(e2, 'boss:aceelPower');
   };
-  // projectile_enemy_aceel's jumps from `main`, whose hit was of attack `hitOf` (each unit's HIT sounds as that attack's)
-  const chain = (/** @type {Battle} */ b2, /** @type {Unit} */ e2, /** @type {Unit} */ main, /** @type {number | undefined} */ hitOf) => {
+  // projectile_enemy_aceel's jumps from `main`, whose hit was of attack `hitOf` (each unit's HIT sounds as that attack's) and `missed` or not
+  const chain = (/** @type {Battle} */ b2, /** @type {Unit} */ e2, /** @type {Unit} */ main, /** @type {number | undefined} */ hitOf, /** @type {boolean | undefined} */ missed) => {
     const n = Math.max(0, Math.round(jumps + Math.floor(stacksOf(main) / Math.max(1, perStack)) * extraPer));
     const hit = new Set([main]);
     let from = main, scale = 1;
@@ -3093,7 +3089,7 @@ function kitEel(ab, e) {
       hit.add(best);
       // `key`: the shot that jumps (the strong attack's projectile_enemy_aceel_pwratk while aceel[power-atk] is on)
       b2.fx('link', { x: from.x, y: from.y, from: from.id, to: best.id, kind: 'aceelChain', dur: 0.2, id: e2.id, key: P.power ? 'projectile_enemy_aceel_pwratk' : 'projectile_enemy_aceel' });
-      b2.dealDamage(e2, best, { amount: e2.s.atk * scale, type: 'arts', isAttack: true, isProjectile: true, tags: ['aceelChain'], hitOf });
+      b2.dealDamage(e2, best, { amount: e2.s.atk * scale, type: 'arts', isAttack: true, isProjectile: true, missed, tags: ['aceelChain'], hitOf });
       from = best;
     }
     P.chainMain = null;
@@ -3150,20 +3146,18 @@ function kitEel(ab, e) {
       hitIn(c) { // aceel[shield]
         if (P.shield && resist > 0 && (c.dmg.type === 'phys' || c.dmg.type === 'arts')) c.dmg.mul *= 1 - resist;
       },
-      scaleOut(c) {
+      hitOut(c) {
         if (!c.dmg.isAttack) return;
         const chained = (c.dmg.tags || []).includes('aceelChain');
         if (P.power) c.dmg.mul *= powerScale;                                                   // aceel[power-atk] ON_OUTPUT_DAMAGE: DamageScale
         if (hidden && stackAtk > 0) c.dmg.amount *= 1 + stackAtk * stacksOf(chained ? P.chainMain : c.target);   // aceel[self-stack] ON_CALCULATE_DAMAGE: AtkScaleUp
       },
-      dealt(c, b2, e2) {
-        const t = c.target;
-        if (!t) return;
+      struck(c, b2, e2) {
+        const t = c.target, dmg = c.dmg;
         if (ep > 0 && t.alive) elem(b2, e2, t, 'neural', e2.s.atk * ep);
-        const dmg = /** @type {NonNullable<typeof c.dmg>} */ (c.dmg);
         if (!hidden || (dmg.tags || []).includes('aceelChain')) return;
         if (maxStack > 0) P.stacks.set(t, Math.min(maxStack, stacksOf(t) + 1));                // Charge → aceel[atk-stack]
-        if (jumpR > 0) chain(b2, e2, t, dmg.attackId);
+        if (jumpR > 0) chain(b2, e2, t, dmg.attackId, dmg.missed);
       },
       attack(c, b2, e2) { // ON_AFTER_ATTACK
         if (P.cast) P.cast.struck = true;

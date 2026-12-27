@@ -40,6 +40,22 @@ test('T1: an attack with 3 enemies in its splash deals × damage_scale, with 2 i
   }
 });
 
+test('T1: the enemies are counted around its main target as the attack leaves, a main target that turns 无敌 included', () => {
+  for (const id of FORMS) {
+    const first = (/** @type {boolean} */ inv) => {
+      const { h, u } = field(id, { skill: 1 });
+      u.skill.locked = true;
+      const main = h.spawn('enemy_dummy', { pos: [10, 6] }), sides = [5, 7].map((x) => h.spawn('enemy_dummy', { pos: [10, x] }));   // 3 around the main target, 2 around each side
+      h.b.on('beforeAttack', (c) => { if (c.attacker === u) { c.targets = [main]; if (inv) h.b.addBuff(main, { key: 'test:inv', persist: true, flags: { invulnerable: true } }); } });
+      h.runUntil(() => sides.some((e) => attacksOn(h, e).length >= 1), 10);
+      done(h);
+      assert.equal(attacksOn(h, main).length > 0, !inv, id);
+      return attacksOn(h, sides.find((e) => attacksOn(h, e).length))[0].amount;
+    };
+    near(first(true) / first(false), 1, `${id}: ×damage_scale all the same`);
+  }
+});
+
 test('S1: the next attack at atk_scale, with the wider splash; the normal attack keeps its own', () => {
   assert.ok(S1_SPLASH > 1.1);
   for (const id of FORMS) {

@@ -3142,7 +3142,7 @@ test(`${nm('enemy_2048_smgrd')}: 【国度】 skips 炎佑 (an enemy-record unit
   // its attacks on 炎佑 inside the 国度 keep the plain ATK; the operator's are ×DamageUp
   const hitOut = (t) => {
     const c = { target: t, source: e, dmg: { isAttack: true, amount: 100 } };
-    for (const a of e.mem.ab.list) a.scaleOut?.call(a, c, h.b, e, a, e.mem.ab);
+    for (const a of e.mem.ab.list) a.hitOut?.call(a, c, h.b, e, a, e.mem.ab);
     return c.dmg.amount;
   };
   assert.equal(hitOut(y), 100);
@@ -3167,7 +3167,7 @@ test(`${nm('enemy_2048_smgrd')}: 【国度】 stays on every tile it passed — 
   assert.equal(w.s.aspd, cut, 'the 国度 stays where it passed');
   const hitOut = (t) => {
     const c = { target: t, source: e, dmg: { isAttack: true, amount: 100 } };
-    for (const a of e.mem.ab.list) a.scaleOut?.call(a, c, h.b, e, a, e.mem.ab);
+    for (const a of e.mem.ab.list) a.hitOut?.call(a, c, h.b, e, a, e.mem.ab);
     return c.dmg.amount;
   };
   approx(hitOut(w), 100 * tb('enemy_2048_smgrd', 'DamageUp.atk_scale')); // ×DamageUp wherever the boss is

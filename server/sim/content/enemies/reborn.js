@@ -98,7 +98,7 @@ function kitConstruct(ab) {
       for (const s of atk) { pct += s.atk * s.n; a.ep += s.ep * s.n; }
       if (pct > 0) auraBuff(b, e, 'ab:dsuply', AURA_EVERY, { atkPct: pct }, null, true);
     },
-    dealt(c, b, e, a) { if (/** @type {number} */ (a.ep) > 0) elem(b, e, c.target, 'apoptosis', e.s.atk * /** @type {number} */ (a.ep)); },
+    struck(c, b, e, a) { if (/** @type {number} */ (a.ep) > 0) elem(b, e, c.target, 'apoptosis', e.s.atk * /** @type {number} */ (a.ep)); },
   }];
 }
 
@@ -189,11 +189,11 @@ function kitThrower(ab) {
     hitOut(c, b, e) {
       if (!c.dmg.isAttack || !c.target) return;
       c.dmg.cancel = true;
-      const x = c.target.x, y = c.target.y, atk = e.s.atk;
+      const x = c.target.x, y = c.target.y, atk = e.s.atk, missed = c.dmg.missed;
       b.fx('telegraph', { x, y, r, dur: wait, kind: 'dthrowShell', id: e.id });
       b.after(wait, () => {
         b.fx('explode', { x, y, r, kind: 'dthrowShell' });
-        for (const u of areaAllies(b, e, x, y, r)) hurt(b, e, u, atk, 'phys', { isSkill: false });
+        for (const u of areaAllies(b, e, x, y, r)) hurt(b, e, u, atk, 'phys', { isSkill: false, missed });
       }, { holdsBattle: false });
     },
   }];
@@ -238,7 +238,7 @@ function kitFello(ab) {
   const k = T(ab, 'DamageUp.scale_ratio') ?? 0, add = T(ab, 'DamageUp.add_on') ?? 1, heal = T(ab, 'vampire.heal_scale') ?? 0;
   const key = ab.tS['Summon.enemy_key'], cnt = T(ab, 'Summon.cnt') ?? 0;
   return [{
-    scaleOut(c, b) {
+    hitOut(c, b) {
       if (!c.dmg.isAttack || !c.target) return;
       const n = b.aliveEnemies().filter((o) => o.blockedBy === c.target).length;
       c.dmg.amount *= Math.abs(k * n + add);

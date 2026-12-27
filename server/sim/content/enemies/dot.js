@@ -101,7 +101,7 @@ function kitTank(ab, e) {
     },
     // SP full: this attack is 秽蚀轰击 (a blocked hit lands at once, inside this attack, while `a.skill` is set)
     before(c, b, e2, a) { const A = /** @type {TankAb} */ (a); A.skill = A.sp >= max; },
-    scaleOut(c, b, e2, a) { if (c.dmg.isAttack && !a.skill && c.target === e2.blockedBy) c.dmg.amount *= melee; },
+    hitOut(c, b, e2, a) { if (c.dmg.isAttack && !a.skill && c.target === e2.blockedBy) c.dmg.amount *= melee; },
     attack(c, b, e2, a) {
       const A = /** @type {TankAb} */ (a);
       if (!A.skill) { A.sp = Math.min(max, A.sp + 1); return; }
@@ -158,7 +158,7 @@ export const DOT_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (Objec
   // 击中主目标，碰撞无视迷彩，不可对空"; no splash until 0.1.3) and each hit on the main target leaves a 3 s 【燃烧区域】 of radius
   // projectile_range × UACANN_ZONE_SCALE
   enemy_10122_uacann_2: (ab) => [noAirTargets(), splashAttack({ unblocked: false, radius: SHELL_SPLASH_RADIUS, noAir: true, fxKind: 'shell' }), {
-    dealt(c, b, e) {
+    struck(c, b, e) {
       // 【燃烧区域】 "不可对空": a flying ally (the 炎佑 dragon) standing in it takes nothing (until 0.1.3 it burned)
       dmgZone(b, e, c.target.x, c.target.y, (T(ab, 'ProjectileBoomRange.attack@projectile_range') ?? 1) * UACANN_ZONE_SCALE, T(ab, 'ProjectileBoomRange.attack@projectile_life_time') ?? 0, 1, T(ab, 'ProjectileBoomRange.attack@value') ?? 0, 'arts', 'burning', null, 0, { noAir: true });
     },

@@ -63,10 +63,10 @@ function installHitRate(battle) {
   if (STATE.has(battle)) return;
   const rolls = new WeakMap();
   STATE.set(battle, rolls);
-  battle.on('hit', (/** @type {HitEv & { stopPropagation?: boolean }} */ c) => {
+  battle.on('hit', (/** @type {HitEv} */ c) => {
     const held = /** @type {BuffRec | null} */ (c.source?.findBuff(HITRATE));
-    if (held && rollAttackMiss(battle, rolls, c, () => held.data.cut)) c.stopPropagation = true;
-  }, { priority: MISS_PRIORITY });
+    if (held) rollAttackMiss(battle, rolls, c, () => held.data.cut);
+  }, { priority: MISS_PRIORITY, calc: true });
 }
 
 /** The first ground enemy of her own range (both selectors' AutoLoadBoxRange is not `_extendable`). @param {Battle} battle @param {Unit} unit */

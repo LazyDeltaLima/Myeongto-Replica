@@ -83,7 +83,7 @@ function kitTidmag(ab) {
       for (const u of areaAlliesInTiles(b, e, t.tileR, t.tileC, 'plus', 1)) {
         if (u === t) continue;
         b.dealDamage(e, u, { amount: e.s.atk * (e.profile?.atkScale ?? 1), type: c.dmg.type, isAttack: true,
-          attackId: c.dmg.attackId, isProjectile: c.dmg.isProjectile, tags: ['splash'] });
+          attackId: c.dmg.attackId, isProjectile: c.dmg.isProjectile, missed: c.dmg.missed, tags: ['splash'] });
       }
     },
   }];
@@ -358,7 +358,7 @@ function kitFlameVine(ab) {
       const stage = flameVineStage(k);
       if (stage !== a.stage) { a.stage = stage; b.fx('stacks', { x: e.x, y: e.y, id: e.id, buff: 'ab:pow', n: stage }); }
     },
-    dealt(c, b, e, a) {
+    struck(c, b, e, a) {
       const t = c.target;
       if (a.first) {
         // 首次攻击 (PRTS 灼藤): every other ally of the target's 3×3 (range x-4, "格子判定，不受迷彩制约") takes 100 % ATK
@@ -366,7 +366,7 @@ function kitFlameVine(ab) {
         // ends and later attacks add 20 %
         a.first = false;
         b.fx('explode', { x: t.x, y: t.y, r: 1.5, kind: 'flameVine' });
-        for (const u of targetAndArea(t, areaAlliesInTiles(b, e, t.tileR, t.tileC, 'box', 1))) { if (u !== t) hurt(b, e, u, e.s.atk, 'arts'); elem(b, e, u, 'burn', e.s.atk * first); }
+        for (const u of targetAndArea(t, areaAlliesInTiles(b, e, t.tileR, t.tileC, 'box', 1))) { if (u !== t) hurt(b, e, u, e.s.atk, 'arts', { missed: c.dmg.missed }); elem(b, e, u, 'burn', e.s.atk * first); }
         b.removeBuff(e, 'ab:pow');
       } else elem(b, e, t, 'burn', e.s.atk * normal);
     },

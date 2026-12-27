@@ -446,10 +446,10 @@
         ["p1","~17","token","token_10031_swire2_gdtrap",null,null,1000,1,116,0,0,0,0,0,null]
       ],
       "enemies": {"enemy_1158_divman":[15,15,0,707,44550],"enemy_1160_hvyslr":[2,2,0,2582,18000],"enemy_1161_tidmag":[1,1,0,3553,5400]},
-      "hooks": [1,46,2100,167,167,245,260,254,19,33,14,13,0,5538,47,10,18,0,1,20,0,1,4],
-      "events": {"atk":167,"castHit":8,"deploy":26,"die":33,"dmg":260,"engage":7,"face":24,"fx":135,"heal":1,"skill":31,"spawn":45,"status":99,"swing":193,"text":30,"tplfx":2,"voidHit":4},
+      "hooks": [1,46,2100,167,167,245,261,254,19,33,14,13,0,5538,47,10,18,0,1,20,0,1,4],
+      "events": {"atk":167,"castHit":8,"deploy":26,"die":33,"dmg":261,"engage":7,"face":24,"fx":135,"heal":1,"skill":31,"spawn":45,"status":99,"swing":193,"text":30,"tplfx":2,"voidHit":4},
       "fx": {"aoe":5,"burst":1,"champagneBomb":16,"coin":20,"dodge":4,"enemySkill":4,"enemySkillReady":8,"featherArrow":1,"flame":2,"garrisonGrant":1,"revive":1,"riposte":4,"rockslide":1,"stacks":12,"summon":17,"swire2Throw":17,"swordRain":7,"swordStorm":3,"tokenMode":7,"zone":4},
-      "snaps": "cd17a0ee c6a57494 821db0ad 2db7b232 58fbcee1 b264bb7d 5e8b9d39"
+      "snaps": "cd17a0ee c6a57494 821db0ad 2db7b232 fd367ee3 336bc231 870d0a7c"
     },
     "bond-investShip-high": {
       "about": "投资人 high: tier 1 layers 999; chess_char_5_14_b chess_char_5_05_b chess_char_5_06_b chess_char_3_04_b chess_char_5_07_b chess_char_2_19_b chess_char_5_02_b chess_char_5_03_b",

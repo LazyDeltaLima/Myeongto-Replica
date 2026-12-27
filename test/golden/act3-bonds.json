@@ -1744,10 +1744,10 @@
         ["p1",8,"op","chess_char_3_08_a",1,null,1233,1,8,2,20724,9455,3765,35,1]
       ],
       "enemies": {"enemy_1158_divman":[15,15,0,9034,61586],"enemy_1160_hvyslr":[2,2,0,2634,24883],"enemy_1161_tidmag":[1,1,0,1665,7465]},
-      "hooks": [1,26,1999,254,254,463,474,2186,18,18,12,11,9,8308,21,12,18,0,1,18,0,0,0],
-      "events": {"atk":292,"castHit":2,"deploy":8,"die":18,"dmg":473,"engage":6,"face":7,"fx":64,"heal":38,"skill":23,"spawn":26,"status":53,"swing":263,"text":1,"voidHit":5},
+      "hooks": [1,26,1999,254,254,463,475,2186,18,18,12,11,9,8308,21,12,18,0,1,18,0,0,0],
+      "events": {"atk":292,"castHit":2,"deploy":8,"die":18,"dmg":474,"engage":6,"face":7,"fx":64,"heal":38,"skill":23,"spawn":26,"status":53,"swing":263,"text":1,"voidHit":5},
       "fx": {"charges":3,"devour":1,"dodge":5,"drone":38,"enemySkill":2,"enemySkillReady":4,"kitHit":3,"talent":1,"taraxaFly":2,"taraxaSplash":2,"volley":1,"zone":2},
-      "snaps": "f0c51b79 fee0c505 fee06b6c 6fa51741 8d5a6403 dc75af49 cae63628"
+      "snaps": "f0c51b79 fee0c505 fee06b6c 6fa51741 03476793 6f6e5a80 6a65f1ed"
     },
     "bond-soloShip-high": {
       "about": "独行 high: tier 1 layers 999; chess_char_1_02_b chess_char_5_05_b chess_char_5_02_b chess_char_5_04_b chess_char_5_06_b chess_char_4_26_b chess_char_4_27_b chess_char_5_01_b",
@@ -2313,10 +2313,10 @@
         ["p1","~10","token","token_10024_ebnhlz_rcube",null,null,1000,1,465,0,0,0,0,0,null]
       ],
       "enemies": {"enemy_1229_darmy":[10,10,0,1160,229607],"enemy_1229_darmy_2":[7,7,0,3014,210473],"enemy_1275_dwlock_2":[3,3,0,18617,229607],"trap_196_cnnon":[1,0,0,0,5425]},
-      "hooks": [1,49,3050,462,462,829,898,2059,26,36,35,35,0,11832,52,11,21,0,1,26,10,2,2],
-      "events": {"atk":495,"deploy":28,"die":36,"dmg":898,"engage":10,"face":31,"fx":171,"heal":53,"hide":8,"layer":10,"skill":70,"spawn":44,"status":164,"swing":498,"text":60,"tplfx":13,"voidHit":2},
+      "hooks": [1,49,3050,462,462,829,900,2059,26,36,35,35,0,11832,52,11,21,0,1,26,10,2,2],
+      "events": {"atk":495,"deploy":28,"die":36,"dmg":900,"engage":10,"face":31,"fx":171,"heal":53,"hide":8,"layer":10,"skill":70,"spawn":44,"status":164,"swing":498,"text":60,"tplfx":13,"voidHit":2},
       "fx": {"aoe":7,"beam":7,"burst":2,"cannon":13,"disappear":3,"dodge":2,"ebnhlzVolley":1,"enemyAttackFinish":1,"enemySkill":5,"enemySkillEnd":5,"explode":6,"flame":4,"garrison":10,"haul":18,"kitHit":23,"mitmReborn":4,"mitmSkill":2,"mysticHeld":2,"mysticStore":5,"pull":9,"riposte":2,"shield":1,"summon":14,"tockaFx":13,"tockaMove":12},
-      "snaps": "07d8d4e5 511e8ce4 ecccd206 b2b2cd39 0e25abb9 147b5a5c 45231f66 de00ac5b f20416f8 babf212b ae438bea"
+      "snaps": "07d8d4e5 511e8ce4 ecccd206 b2b2cd39 0e25abb9 147b5a5c 45231f66 de00ac5b f20416f8 6fad65e4 6685bff6"
     },
     "bond-yanShip-low": {
       "about": "炎 low: tier 1 layers 1; chess_char_1_14_a chess_char_3_01_a chess_char_2_24_a chess_char_3_06_a chess_char_4_24_a chess_char_4_25_a chess_char_4_26_a chess_char_4_27_a",

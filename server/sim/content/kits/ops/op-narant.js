@@ -105,10 +105,9 @@ function missCut(st, e, type) {
   }
   return Math.min(1, cut);
 }
-/** @param {Battle} battle @param {MissState} st @param {HitEv & { stopPropagation?: boolean }} ctx (battle/hooks.js stops at it) */
+/** @param {Battle} battle @param {MissState} st @param {HitEv} ctx */
 function missHit(battle, st, ctx) {
-  const missed = rollAttackMiss(battle, st.last, ctx, (e, type) => missCut(st, e, type) || null);
-  if (missed) ctx.stopPropagation = true;
+  rollAttackMiss(battle, st.last, ctx, (e, type) => missCut(st, e, type) || null);
 }
 /** @param {Battle} battle @param {Unit} unit @param {number} phys @param {number} arts */
 function installMiss(battle, unit, phys, arts) {
@@ -118,7 +117,7 @@ function installMiss(battle, unit, phys, arts) {
     st = { srcs: [], last: new WeakMap() };
     MISS.set(battle, st);
     // no owner: it serves every 娜仁图亚 of the battle, whichever is on the field
-    battle.on('hit', (/** @type {HitEv} */ ctx) => missHit(battle, /** @type {MissState} */ (st), ctx), { priority: MISS_PRIORITY });
+    battle.on('hit', (/** @type {HitEv} */ ctx) => missHit(battle, /** @type {MissState} */ (st), ctx), { priority: MISS_PRIORITY, calc: true });
   }
   st.srcs.push({ unit, phys, arts });
 }
