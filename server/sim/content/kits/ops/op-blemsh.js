@@ -104,7 +104,7 @@ export default {
                 for (const e of battle.enemies) {
                   if (!e.alive || e.hidden) continue;
                   if (e.blockedBy !== unit && (e.isFlying || !bodyInRangeTile(e, unit.tileR, unit.tileC))) continue;
-                  if (battle.applyStatus(e, 'sleep', { duration: dur, source: unit })) n++;
+                  if (battle.applyStatus(e, 'sleep', { duration: dur, source: unit, fxTag: 'blemsh_s_2[sleep]' })) n++;
                 }
                 fx(battle, 'aoe', unit, { radius: 0.5, skill: 'blemsh_2', status: 'sleep', n });
               },

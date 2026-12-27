@@ -87,7 +87,7 @@ import { aglGlideBack } from '../../../shared/aglnaGlide.js'; // 予愿安洁莉
 import { syncHeldWeapon } from './heldWheel.js'; // local patch: a 回环射手's boomerang in her hand (Spine skin 'Bullet')
 import { loadPlaces, modelPlace, placesVersion, GRAPHIC_TILT } from './fxpoints.js'; // a model's place and shadow in its battle prefab
 import { clamp, nowMs } from './util.js';
-import { TILE_STEALTH_FX } from './fxstatus.js'; // a tile's 隐匿 effect leaves the model's colour
+import { PLAIN_STEALTH_FX } from './fxstatus.js'; // the 隐匿 effects that leave the model's colour
 import { HomeMark, HOME_MARK } from './home-mark.js'; // a dragged piece's greyed, outlined picture left on its tile
 import { ElementRing, epRingState, AllyBars, EnemyBars, giantBossOf, hudUnit, uiWorldPx, hudAnchorY, HUD_ANCHOR, prepChip, PREP_CHIP, PREP_TOKEN, tokenCountPlate, EquipBar, equipTextures, RespawnHud, respawnTextures, shieldedBar, SkillMark, HunterBar, HUNTER_BAR } from './hud-bars.js'; // local patch: official battle HUD
 
@@ -2740,6 +2740,14 @@ export class UnitView {
     else if (this.actor) { this.actor.deploy(this._deployKey); if (official) this._bornT = BORN_TINT_S; }
   }
 
+  /** Whether what hides the unit leaves its model as it is: a 迷彩 while the effects draw, or a PLAIN_STEALTH_FX one is on. */
+  _hiddenPlain() {
+    if (this.flags & UF_CAMOU && this._statusIcons === false) return true;
+    const on = this._fxStatusOn;
+    if (on?.size) for (const k of PLAIN_STEALTH_FX) if (on.has(k)) return true;
+    return false;
+  }
+
   /** `from` (fxstatus.js statusSource: applier's fx code, buff hint, layer count) picks the buff's own effect. @param {unknown} key @param {unknown} on @param {Record<string, unknown> | null} [from] */
   onStatus(key, on, from = null) {
     if (typeof key !== 'string') return;
@@ -3033,12 +3041,10 @@ export class UnitView {
       if (this.dying <= 0) { this.dying = 0; this.remove = true; alpha = 0; }
     }
     // local patch (⑤): a 隐匿 drawn by its official effect takes the prefab's ColorModifier — grey (.5) at α .894
-    // (common_invisible; allies too since maintainer report 2026-10-07 — fxstatus.js) — instead of the 45 % ghost (迷彩, and
-    // without the effect keep it)
-    // 2026-11-17: a tile's 隐匿 effect alone (common_invisible_02 / common_079_stealth_01 — no ColorModifier) leaves the model as it is
+    // (common_invisible; allies too since maintainer report 2026-10-07 — fxstatus.js). No 迷彩 effect has a ColorModifier, nor
+    // have a tile's 隐匿 and 伊内丝 S2's (PLAIN_STEALTH_FX): the model stays as it is. The 45 % ghost stands in without the effects
     const lpInvis = !!(this._fxStatusOn?.has('stealth') || this._fxStatusOn?.has('stealthAlly'));
-    const tileInvis = !lpInvis && !!this._fxStatusOn?.size && (this._fxStatusOn.has(TILE_STEALTH_FX[0]) || this._fxStatusOn.has(TILE_STEALTH_FX[1]));
-    if (this.flags & UF.STEALTH && !tileInvis) alpha *= lpInvis ? 0.894 : 0.45;
+    if (this.flags & UF.STEALTH && (lpInvis || !this._hiddenPlain())) alpha *= lpInvis ? 0.894 : 0.45;
     if (this.dimmed) alpha *= 0.35;
     this.alpha = alpha;
 

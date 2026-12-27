@@ -84,7 +84,7 @@ export default {
           onTick({ battle, unit }) {
             for (const e of unit.blocking) {
               if (!e.alive || e.blockedBy !== unit) continue;
-              if (battle.applyStatus(e, 'stun', { duration: STUN_PULSE, source: unit, resistApplied: true })) continue;
+              if (battle.applyStatus(e, 'stun', { duration: STUN_PULSE, source: unit, resistApplied: true, fxTag: 'zumama[stun]' })) continue;
               // refused on a blockee that turned 无敌 + 无法选中: the stun it holds stays while it is blocked (the official
               // BlockedToggleChecker adds _buffsToBlockee once as an enemy enters her block list and removes them as it leaves)
               const st = e.s.flags.invulnerable && e.s.flags.untargetable ? /** @type {BuffRec | null} */ (e.findBuff('stun')) : null;

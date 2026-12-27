@@ -91,8 +91,8 @@ export default {
     const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     const s2 = skillRec(chess, S2), s3 = skillRec(chess, S3);
     const grid2 = s2?.rangeGrid ?? R3_12, grid3 = s3?.rangeGrid ?? X_1;
-    /** @param {Battle} battle @param {Unit} unit @param {Unit} e @param {number} s */
-    const levitate = (battle, unit, e, s) => { if (e.alive && s > 0) battle.applyStatus(e, 'levitate', { duration: s, source: unit }); };
+    /** @param {Battle} battle @param {Unit} unit @param {Unit} e @param {number} s @param {string} fxTag the skill's client buff (render/fxstatus.js HINT_FX) */
+    const levitate = (battle, unit, e, s, fxTag) => { if (e.alive && s > 0) battle.applyStatus(e, 'levitate', { duration: s, source: unit, fxTag }); };
     const times3 = Math.max(0, Math.floor(num(b3.multi_times, 10)));
     /**
      * One S3 bombardment (MultiRangedAttack spell, `_selectTargetTiming` 1): a target drawn at random (`_postFilter` 14 RANDOM)
@@ -124,7 +124,7 @@ export default {
             hits: 1, // the first strike; the follow-up below (Skill_1 clip: two OnAttack)
             onEachHit({ battle, unit, target, kind, attackId, skill }) {
               if (kind !== 'main' || !target || target.side !== 'enemy' || !target.alive) return;
-              levitate(battle, unit, target, num(b1.levitate));
+              levitate(battle, unit, target, num(b1.levitate), 'irene_s_1[levitate]');
               laterSpell(battle, unit, S1_SECOND * (skill.castTiming().scale ?? 1), (b) => {
                 if (!target.alive) return;
                 b.dealDamage(unit, target, { amount: unit.s.atk * num(b1.atk_scale, 1) * unit.s.atkScaleMul, type: 'phys', isAttack: true, isSkill: true, attackId, tags: ['skill'] });
@@ -152,7 +152,7 @@ export default {
             for (const e of v) {
               battle.dealDamage(unit, e, { amount: unit.s.atk * num(b2.atk_scale, 1), type: 'phys', isSkill: true, tags: ['skill'] });
               // "使其中重量小于等于3的目标浮空"
-              if (e.alive && e.weight <= num(b2.value, 3)) levitate(battle, unit, e, num(b2.levitate));
+              if (e.alive && e.weight <= num(b2.value, 3)) levitate(battle, unit, e, num(b2.levitate), 'irene_s_2_levitate');
             }
           },
         },
@@ -188,7 +188,7 @@ export default {
             battle.fx('aoe', { x: unit.x, y: unit.y, radius: 1.5, id: unit.id, skill: 'irene:judgment' });
             for (const e of v) {
               battle.dealDamage(unit, e, { amount: unit.s.atk * num(b3.atk_scale, 1), type: 'phys', isSkill: true, tags: ['skill'] });
-              levitate(battle, unit, e, num(b3.levitate));
+              levitate(battle, unit, e, num(b3.levitate), 'irene_s_3[levitate]');
             }
           },
           onTick({ unit }) {

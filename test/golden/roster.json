@@ -1921,7 +1921,7 @@
         "enemy_2002_bearmi_2": [1,1,0,690,8800]
       },
       "hooks": [1,106,4739,497,497,1031,1645,1546,84,92,47,46,0,21270,66,40,85,6,1,84,1,5,4],
-      "events": {"atk":534,"bounty":2,"deploy":19,"die":86,"dmg":1637,"engage":10,"face":50,"fx":106,"heal":531,"layer":1,"leak":6,"num":5,"skill":96,"spawn":101,"status":228,"swing":526,"text":9,"voidHit":39},
+      "events": {"atk":534,"bounty":2,"deploy":19,"die":86,"dmg":1637,"engage":10,"face":50,"fx":106,"heal":531,"layer":1,"leak":6,"num":5,"skill":96,"spawn":101,"status":236,"swing":526,"text":9,"voidHit":39},
       "fx": {"burst":5,"dodge":4,"enemySkill":5,"enemySkillReady":10,"explode":1,"expose":1,"garrison":1,"garrisonGrant":1,"kitHit":7,"parry":27,"phase":7,"riposte":2,"shieldBreak":8,"stacks":11,"swordRain":3,"talent":6,"zone":7},
       "snaps": "eba8461d e0165473 761d01c6 ee4cf4b4 970bceff 7649cbad 5b7bbfd1 abe7ef81 dd509afb c0933e03 fe836833 cf4429d4 de6d2211 3be4ce6e 401ac673 4c70f027"
     },
@@ -2030,7 +2030,7 @@
         "enemy_1539_reid": [1,0,1,11248,38154]
       },
       "hooks": [1,95,5320,1230,1230,1201,1183,146,74,81,125,122,0,15225,476,58,77,7,1,78,1,0,6],
-      "events": {"atk":1298,"bounty":3,"deploy":16,"die":74,"dmg":1166,"endScale":15,"engage":10,"face":25,"fx":122,"heal":139,"layer":1,"leak":7,"skill":249,"spawn":93,"status":460,"swing":1231,"text":20,"tplfx":2,"voidHit":35},
+      "events": {"atk":1298,"bounty":3,"deploy":16,"die":74,"dmg":1166,"endScale":15,"engage":10,"face":25,"fx":122,"heal":139,"layer":1,"leak":7,"skill":249,"spawn":93,"status":468,"swing":1231,"text":20,"tplfx":2,"voidHit":35},
       "fx": {"charge":3,"dodge":6,"enemySkill":3,"enemySkillEnd":3,"explode":5,"garrison":1,"garrisonGrant":1,"haul":18,"kitHit":1,"parry":29,"phase":6,"revive":1,"riposte":6,"shieldBreak":17,"stacks":17,"swordRain":2,"telegraph":1,"undying":2},
       "snaps": "ba0b2c18 aa3032fc a3ef1597 4c58ebfc 51ab41ec 53f1b852 c88d72f3 79806523 34c94e8e 345d07a8 98d9066f bfa012b0 5aba5f7a 420b72f8 da9636af 51878aa2 10889f03 0c3a6fa6"
     },

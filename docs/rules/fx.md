@@ -343,8 +343,8 @@
     (CN `common.ab`; 발, 디졸브 띠 둘·멈춤 조건 없음 — 저지된 적도 버프가 남으니 이펙트도 남음). 두 프리팹 다 ColorModifier가 없어 모델 색·투명도는
     그대로다(`common_invisible`만 회색 .5·α .894). 시뮬은 두 칸 버프를 `visible`로 보내고(`devices.js enterTerrain` → 'status' `terrain:smog`·
     `terrain:grassland`), `fxstatus.js` KEY_FX가 그 이펙트를, 같은 유닛의 `common_invisible`은 隐匿 상태(`stealth`, 시라쿠사 맹약·아이템)가 따로 있을
-    때만 그린다; `units.js`는 칸 이펙트만 있을 때 회색·45 % 반투명을 안 준다(`TILE_STEALTH_FX`). 알려진 차이: 상태 없이 플래그만 주는 다른 隐匿
-    (이네스 스킬 등)이 칸 위에서 겹치면 공식은 둘 다 그리지만 우리는 칸 것만(뷰가 플래그의 출처를 모름). 재발 방지: `test/render/tile-stealth-fx.test.js`.
+    때만 그린다; `units.js`는 칸 이펙트만 있을 때 회색·45 % 반투명을 안 준다(`PLAIN_STEALTH_FX`). 알려진 차이: 상태 없이 플래그만 주는 다른 隐匿이
+    (이네스 S2는 스킬로 알아 둘 다 그림) 칸 위에서 겹치면 공식은 둘 다 그리지만 우리는 칸 것만(뷰가 플래그의 출처를 모름). 재발 방지: `test/render/tile-stealth-fx.test.js`.
   - **손으로 놓은 돌 / 재능(跟子) 돌**: 跟子는 望의 투사체(PRTS 备注, 클라이언트 `projectile_chr_wang_stone1/2/3`)라 이펙트가 그녀 번들(`wang`)의 것 —
     `_effectsToTileWhenStart` `wang_passive_01_buff`(검·흰·금 고리, andi_lne + 루프 별빛), `_triggeredEffect` `wang_passive_01_buff_02`. 놓은 돌(토큰
     `token_10064_wang_stone1`)은 프리팹 `_startEffect` `token_wang_birth_01_buff`(금빛 루프 별빛), `sktok_wang_N/TriggeredEffect` `token_wang_01_buff`

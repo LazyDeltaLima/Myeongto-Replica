@@ -11,6 +11,7 @@ import { installFakePixi, fakeViewCtx } from './fakepixi.js';
 import { presetCamera } from '../../public/js/render/projection.js';
 import * as F from '../../public/js/render/fxstatus.js';
 import { UF } from '../../shared/constants.js';
+import { UF_CAMOU } from '../../shared/local.js';
 import { makeBattle, chessRec, flatStage } from '../helpers/battleHarness.js';
 
 const WHY = 'a tile 隐匿 draws its tile buff\'s effect (docs/rules/fx.md 「공식 전투 이펙트 (2026-10-05)」 배기 구역 줄)';
@@ -66,17 +67,20 @@ test('units.js: a tile 隐匿 effect alone keeps the model\'s colour; common_inv
   const cam = () => presetCamera('normal', { width: 1280, height: 720 });
   const ctx = fakeViewCtx(fake.P, { cam });
   const sample = (flags) => ({ x: 5, y: 10, hp: 1000, maxHp: 1000, sp: 0, spMax: 0, flags, anim: 0, vx: 0, vy: 0 });
-  const alphaOf = (flags, on) => {
+  const alphaOf = (flags, on, icons) => {
     const v = new UnitView(ctx, { id: 1, side: 'ally', kind: 'chess', defId: 'char_x', tier: 3, x: 5, y: 10, maxHp: 1000, dir: 'RIGHT' });
     v.sync(sample(flags), 1);
     if (on) v._fxStatusOn = new Set(on);
+    if (icons != null) v._statusIcons = icons;
     v.update(1 / 30, cam(), 1);
     return v.alpha;
   };
   const base = alphaOf(0, null);
   assert.ok(base > 0);
-  for (const k of F.TILE_STEALTH_FX) assert.ok(Math.abs(alphaOf(UF.STEALTH, [k]) - base) < 1e-9, `${k}: no ColorModifier — ${WHY}`);
-  assert.ok(Math.abs(alphaOf(UF.STEALTH, ['stealthAlly', F.TILE_STEALTH_FX[0]]) - base * 0.894) < 1e-9, 'with common_invisible: its α .894');
+  for (const k of F.PLAIN_STEALTH_FX) assert.ok(Math.abs(alphaOf(UF.STEALTH, [k]) - base) < 1e-9, `${k}: no ColorModifier — ${WHY}`);
+  assert.ok(Math.abs(alphaOf(UF.STEALTH, ['stealthAlly', F.PLAIN_STEALTH_FX[0]]) - base * 0.894) < 1e-9, 'with common_invisible: its α .894');
   assert.ok(Math.abs(alphaOf(UF.STEALTH, ['stealthAlly']) - base * 0.894) < 1e-9);
   assert.ok(Math.abs(alphaOf(UF.STEALTH, null) - base * 0.45) < 1e-9, 'no effect drawn: the ghost');
+  assert.ok(Math.abs(alphaOf(UF.STEALTH | UF_CAMOU, ['camou'], false) - base) < 1e-9, 'a 迷彩: none of its effects has a ColorModifier');
+  assert.ok(Math.abs(alphaOf(UF.STEALTH | UF_CAMOU, null, true) - base * 0.45) < 1e-9, '… the ghost while the effect layer is off');
 });

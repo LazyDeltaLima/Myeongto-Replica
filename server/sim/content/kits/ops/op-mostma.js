@@ -46,7 +46,7 @@ export default withDefaults({
               channel.start(unit, skill, () => {
                 for (const e of targetsInRange(battle, unit)) {
                   if (!e.alive) continue;
-                  battle.applyStatus(e, 'stun', { duration: S2_STUN, source: unit });
+                  battle.applyStatus(e, 'stun', { duration: S2_STUN, source: unit, fxTag: 'mostma_s_1' });
                   battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1), type: 'arts', isSkill: true, tags: ['skill', 'timeLock'] });
                 }
               });

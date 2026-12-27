@@ -184,6 +184,38 @@ describe('client: status → the official buff effect', () => {
     assert.deepEqual(tpl(unit('char_002_amiya', { statuses: new Set(['alga[check_enemy]:4']) })), ['alga/alga_buff'], '올가 T1 on an ally');
   });
 
+  test('a status is drawn by the effect its buff names, not by its name: 晕眩 / 沉睡 / 浮空 / 缴械 / 迷彩 / 隐匿 buffs with an effect of their own', () => {
+    const at = (key, fx, src = null) => names(enemy([key], [[key, { src, fx, n: 0 }]]));
+    for (const [key, fx, n] of [['levitate', 'irene_s_1[levitate]', 'irene_wind_01'], ['levitate', 'irene_s_2_levitate', 'irene_wind_01'], ['levitate', 'irene_s_3[levitate]', 'irene_wind_01'],
+      ['levitate', 'haruka_s_3_debuff', 'haruka_skill_03_hit_buff'], ['stun', 'mostma_s_1', 'mostma_skill_02_buff'], ['stun', 'zumama[stun]', 'zumama_skill_02_buff_02'],
+      ['sleep', 'blemsh_s_2[sleep]', 'blemsh_skill_02_buff_02'], ['sleep', 'doze[inf]', 'buff_doze'], ['disarm', 'disarmed_and_cant_use_skill', 'common_disarm_01']]) assert.deepEqual(at(key, fx), [n], fx);
+    for (const [key, n] of [['levitate', 'common_levitate_01'], ['stun', 'buff_stun'], ['sleep', 'buff_sleep'], ['disarm', 'common_disarm_icon']]) assert.deepEqual(at(key, null, 'aroma'), [n], `${key}: the shared buff's`);
+    // the STUNNED bit of a 浮空 or a rebirth is no 晕眩 buff; a view told of no status keeps the flag's
+    const flagged = (statuses) => names({ ...enemy(statuses, []), flags: UF.STUNNED });
+    assert.deepEqual(flagged(['levitate']), ['common_levitate_01']);
+    assert.deepEqual(flagged(['levitate', 'stun']), ['buff_stun', 'common_levitate_01']);
+    assert.deepEqual(flagged(['ab:x:reborn']), []);
+    assert.deepEqual(flagged([]), ['buff_stun']);
+    // 寒芒克洛丝 S1's 迷彩 and 伊内丝 S2's 隐匿, by the skill; another 隐匿 beside it keeps the common effect
+    const op = (id, skillIndex, flags, statuses = []) => names(unit(id, { info: { spine: id, defId: id, skillIndex }, flags, statuses: new Set(statuses) }));
+    const KROOS = 'char_1021_kroos2', INES = 'char_4087_ines';
+    assert.deepEqual(op(KROOS, 0, UF.STEALTH | UF_CAMOU | UF.SKILL), ['kroos2_skill_01_buff']);
+    assert.deepEqual(op(INES, 1, UF.STEALTH | UF.SKILL), ['ines_skill_02_buff_01']);
+    assert.deepEqual(op(INES, 1, UF.STEALTH | UF.SKILL, ['stealth']), ['common_invisible', 'ines_skill_02_buff_01']);
+    assert.deepEqual(op(INES, 1, UF.STEALTH, ['stealth']), ['common_invisible']);
+    assert.deepEqual(op(KROOS, 1, UF.STEALTH | UF_CAMOU | UF.SKILL), ['common_buff_micai_01']);
+  });
+  test('the sim tags those buffs: 艾丽妮\'s 浮空 on the battle path', () => {
+    const h = makeBattle({ defs: { enemies: { enemy_dummy: DUMMY } }, autoFinish: false, timeLimit: 60, seed: 1,
+      units: [{ uid: 1, diy: { slot: 'chess_char_5_diy1_a', charId: 'char_4009_irene', skillIndex: 2, uniEquipId: null }, row: 9, col: 4 }], enemies: [{ key: 'enemy_dummy', pos: [9, 5] }] });
+    h.step();
+    const u = h.unit(1);
+    u.skill.gainSp(999); u.skill.activate('test');
+    h.run(4);
+    const lev = h.eventsOf('status').filter((x) => x[2] === 'levitate' && x[3] === 1);
+    assert.ok(lev.length > 0 && lev.every((x) => x[5]?.fx === 'irene_s_3[levitate]'), JSON.stringify(lev));
+  });
+
   test('束缚: the applier\'s buff effect; an applier without one (or none) draws nothing — no common badge', () => {
     assert.deepEqual(names(enemy(['bind'], [['bind', { src: 'indigo' }]])), ['indigo_buff_01_start']);
     assert.deepEqual(names(enemy(['bind'], [['bind', { src: 'ines' }]])), ['ines_imprison_01']);

@@ -3,9 +3,11 @@
 // The client shows a status by an effect prefab, not an icon row (maintainer captures 9 / 10: a snowflake over 寒冷 enemies,
 // the ice block of 冻结, a fist over 战栗; 隐匿 / 迷彩 have no icon). The prefabs live in battle/prefabs/effects/buff.ab and
 // common.ab (extracted by tools/local-extract/fx_extract.py --bundle buff / common); each is a loop ( _isLoop 1) placed at
-// its `_spawnLocation` (EN client data: 1 feet, 2 body / HIT point, 4 head, 5 ground centre). The sim status → prefab
-// mapping is by the prefab names (the client builds them from the status — metadata COMMON_EFFECT_PREFIX; the mapping
-// code is native) [추정 where marked]:
+// its `_spawnLocation` (EN client data: 1 feet, 2 body / HIT point, 4 head, 5 ground centre). The client maps no status to a
+// prefab: the buff that gives the status names its effect (`overrideEffectKey` — its own, or its buff table row's when
+// `loadFromDB`), so the rows below are the effects of the shared buffs, and a buff with an effect of its own draws that
+// instead (HINT_FX, SOURCE_FX, SKILL_HIDDEN). `Consts.COMMON_EFFECT_PREFIX` ('common_') is no part of it: only
+// `CharacterSkinHooker.GatherEffectsBlackList` reads it (the effects a skin does not replace):
 //   stun 晕眩 → buff_stun (head)              freeze 冻结 → by its client buff: FROZEN_FX (2026-10-31)
 //   cold 寒冷 → buff_cold (head)              sleep 沉睡 → buff_sleep (body)
 //   silence 沉默 → buff_silence (head)        fear 恐惧 → common_buff_fear (head)
@@ -25,7 +27,7 @@
 //     common_stealth (texture common_leaf), which only the 生息演算 buildings use (trap_405/406/459 talents' overrideEffectKey);
 //     an operator's own 隐匿 is common_invisible (skchr_milu_1 overrideEffectKey, dynamicabilities Invisible); a tile's 隐匿
 //     is its tile buff's own effect (KEY_FX 'terrain:smog' / 'terrain:grassland', 2026-11-17), common_invisible only
-//     beside it when another 隐匿 is known       camou 迷彩 → common_buff_micai_01 (body) [추정: _01 of the three]
+//     beside it when another 隐匿 is known       camou 迷彩 → common_buff_micai_01 (body: the one the shared 迷彩 buffs name)
 //   lemuen:wanted 通缉 (蕾缪安's talent) → lemuen/lemuen_talent_buff_01 (head: its _spawnLocation 4)
 //   reed2:scorch 灼痕 (焰影苇草's talent) → reed2/reed2_debuff_01 (body: its _spawnLocation 2)
 //   talent:archet_shield 铁弦 (空弦's 护盾 layer) → archet/archet_buff_01_start (feet: its _spawnLocation 1)
@@ -238,6 +240,8 @@ const BURN_BURST = keyed('ep_fire_magic_res_down', 'buff', 0.5);
 const WEAK_LIMIT = Object.freeze(cite('weak[limit]', /** @type {FxSpec} */ (['buff', 'buff_weak[limit]', OWN])));
 /** (2026-12-25, official client) A 伏击客 AMB-X slow: the module part's aura buff of client key `key` names buff_slowdown. @param {string} key */
 const AMBX_SLOW = (key) => Object.freeze(cite(key, /** @type {FxSpec} */ (['buff', 'buff_slowdown', OWN])));
+/** 艾丽妮's 浮空, by the client key of the skill's buff. @param {string} key */
+const IRENE_WIND = (key) => Object.freeze(cite(key, /** @type {FxSpec} */ (['irene', 'irene_wind_01', OWN])));
 const EROSION_DOWN = keyed('ep_water_def_down', 'buff', HEAD);
 // (each of the two keys' rows holds both prefabs: the holder picks — not by key)
 const ANGEL2_SELF = Object.freeze(/** @type {FxSpec} */ (['angel2', 'angel2_skill_2_buff_01', 0]));
@@ -261,14 +265,23 @@ const MONSTR_T2 = Object.freeze([['token_monstr_prosts_buff_01', 'token_monstr_p
  * head marks (HEAD) — maintainer decision 2026-11-18 (docs/rules/fx.md 「전장 #05 오리지늄 기류 발생 장치의 바람·기류 표식」).
  */
 const WIND_BUFF = Object.freeze([Object.freeze(/** @type {FxSpec} */ (['wind', 'wind_buff_02', HEAD])), Object.freeze(/** @type {FxSpec} */ (['wind', 'wind_buff_01', HEAD]))]);
+/**
+ * An operator's skill that hides it by a buff with an effect of its own (official client: the skill prefab's `overrideEffectKey`):
+ * charId code → the skill's index, whether it is 迷彩, the effect. The sim sends these as flags, without a status.
+ * @type {Readonly<Record<string, { skill: number, camou: boolean, spec: FxSpec }>>}
+ */
+const SKILL_HIDDEN = Object.freeze({
+  kroos2: Object.freeze({ skill: 0, camou: true, spec: Object.freeze(cite('kroos2_s_2[switch_mode]', /** @type {FxSpec} */ (['kroos2', 'kroos2_skill_01_buff', OWN]))) }),
+  ines: Object.freeze({ skill: 1, camou: false, spec: Object.freeze(cite('ines_s_2', /** @type {FxSpec} */ (['ines', 'ines_skill_02_buff_01', OWN]))) }),
+});
 /** Whether `st` (a view's statuses) holds a tile 隐匿 (KEY_FX below): a 隐匿 it explains is drawn by it alone. @param {Set<string> | null | undefined} st */
 const tileStealth = (st) => !!st?.has?.('terrain:smog') || !!st?.has?.('terrain:grassland');
 /** … a 迷彩 whose buff has its own effect without the 迷彩 status: 捕鳞蓑's (KEY_FX), 'turdus_s2[camouflage]' (namedSpec). @param {Set<string> | null | undefined} st */
 const ownCamou = (st) => !!st?.has?.('relic:rogue_2_relic_fight_132:camou') || !!st?.has?.('turdus_s2[camouflage]');
 /** 绿叶菜罐头's and 叙拉古人的愤怒's (KEY_FX): one effect for both. */
 const SKILL_ATK_RELIC = Object.freeze(cite('[g]atk_up_on_skill_start', /** @type {FxSpec} */ (['relic', 'relic_1_q15_buff_01_start', OWN])));
-/** The tile 隐匿 effects (`bundle/prefab`, a view's `_fxStatusOn`): no ColorModifier — units.js leaves the model's colour. */
-export const TILE_STEALTH_FX = Object.freeze(['common/common_invisible_02', 'common/common_079_stealth_01']);
+/** The 隐匿 effects without a ColorModifier (`bundle/prefab`, a view's `_fxStatusOn`), a tile's two and 伊内丝 S2's: units.js leaves the model's colour. */
+export const PLAIN_STEALTH_FX = Object.freeze(['common/common_invisible_02', 'common/common_079_stealth_01', 'ines/ines_skill_02_buff_01']);
 /**
  * A kit buff → the official buff's effect: by its key; a list of specs when the buff stands for several; a function picks by
  * the holder (`view`) and its statusSource() (`from`) or returns null for none.
@@ -279,7 +292,7 @@ export const KEY_FX = Object.freeze(/** @type {Record<string, FxSpec | readonly 
   // battle/prefabs/[uc]tiles.ab, the tile's BuffTile `_buffs`: overrideEffectKey common_invisible_02 — on the ground, paused
   // while the holder is immune to 隐匿) and 规程 草地's dule_grassland[invisible] (CN buff template tile_duel_grassland, on an
   // ally or an enemy: overrideEffectKey common_079_stealth_01). Neither prefab has common_invisible's ColorModifier: the
-  // model keeps its colour (TILE_STEALTH_FX, units.js); the common one is drawn beside them only for a 隐匿 status (wantedStatusFx)
+  // model keeps its colour (PLAIN_STEALTH_FX, units.js); the common one is drawn beside them only for a 隐匿 status (wantedStatusFx)
   'terrain:smog': cite('tile_smog', ['common', 'common_invisible_02', OWN]),
   'terrain:grassland': cite('dule_grassland[invisible]', ['common', 'common_079_stealth_01', OWN]),
   // 重装侦察兵 / 远眺's 暴露 on the operators (content/enemies/helpers.js expose): their weak[limit]
@@ -427,6 +440,7 @@ export const KEY_FX = Object.freeze(/** @type {Record<string, FxSpec | readonly 
   'dusk:pending': keyed('dusk_t_2[spawn]', 'dusk', OWN),   // until 点睛's summon
   'halo2:t2': keyed('halo2_t_2[fx]', 'halo2', OWN),   // (_passiveBuffs) until the stacks are full …
   'halo2:t2full': keyedAll('halo2_t_2[full]', 'halo2', OWN),   // … then halo2_t_2[full]
+  'texas2:drizzleDot': Object.freeze(cite('texas2_s_1[dot]', /** @type {FxSpec} */ (['texas2', 'texas2_skill_01_hit_buff', OWN]))),   // S1's dot
   'texas2:swordplay': keyed('texas2_t_2', 'texas2', OWN),   // ended by ON_TARGET_KILLED
   // texas2_t_1[recast_effect] and [recast_effect_02]'s derived buff until the recast. (2026-10-21) The second is off while S3
   // runs and she is not stunned: skchr_texas2_3's AppearSwordRain creates texas2_s[no_effect_02] as the skill starts
@@ -538,6 +552,19 @@ export const HINT_FX = Object.freeze(/** @type {Record<string, FxSpec>} */ ({
   // (2026-12-25, official client) 山 T1's ATK cut (kits op-f12yin.js, status 'weaken'): the one ATK cut here whose buff names
   // an effect (his attacks' `_additiveActiveBuffs`, overrideEffectKey buff_weak) — any other 虚弱 draws none
   'f12yin_t_1[reduceAtk]': Object.freeze(cite('f12yin_t_1[reduceAtk]', /** @type {FxSpec} */ (['buff', 'buff_weak', HEAD]))),
+  // (official client) 浮空, 晕眩 and 沉睡 from a skill's own buff, not the shared one, by the client key its kit tags the status
+  // with; 'zumama[stun]' is 森蚺 S2's buff `stun`, written in her prefab with its own effect, not the buff table's row
+  'irene_s_1[levitate]': IRENE_WIND('irene_s_1[levitate]'),
+  'irene_s_2_levitate': IRENE_WIND('irene_s_2_levitate'),
+  'irene_s_3[levitate]': IRENE_WIND('irene_s_3[levitate]'),
+  'haruka_s_3_debuff': Object.freeze(cite('haruka_s_3_debuff', /** @type {FxSpec} */ (['haruka', 'haruka_skill_03_hit_buff', OWN]))),
+  'mostma_s_1': Object.freeze(cite('mostma_s_1', /** @type {FxSpec} */ (['mostma', 'mostma_skill_02_buff', OWN]))),
+  'zumama[stun]': Object.freeze(cite('stun', /** @type {FxSpec} */ (['zumama', 'zumama_skill_02_buff_02', OWN]))),
+  'blemsh_s_2[sleep]': Object.freeze(cite('blemsh_s_2[sleep]', /** @type {FxSpec} */ (['blemsh', 'blemsh_skill_02_buff_02', OWN]))),
+  // 提缇's sleeping allies are in 浅睡 (buff table row doze[inf]), not in the 沉睡 her enemies get
+  'doze[inf]': Object.freeze(cite('doze[inf]', /** @type {FxSpec} */ (['buff', 'buff_doze', OWN]))),
+  // 寻路者传令兵's shot: one buff for the 缴械 and the 沉默 (its two statuses share this effect)
+  'disarmed_and_cant_use_skill': Object.freeze(cite('disarmed_and_cant_use_skill', /** @type {FxSpec} */ (['common', 'common_disarm_01', OWN]))),
   // (2026-11-14) 萨尔贡 6's 流沙 on an enemy (content/bonds/nation/sargon.js SAND_SLOW_FX / SAND_BIND_FX): its 迟钝 is the shared
   // slow_down template, whose `{0}[internal]` names common_slow_01 (CN common.ab, spawn 4 head — the maintainer's official
   // capture: the »⌛« over the enemy), not the 减速 buff_slowdown; its 束缚 [tile_buff][unmovable] common_unmovable_01 (spawn 1)
@@ -996,10 +1023,13 @@ export function wantedStatusFx(v, out = WANT, ebuff = null, plays = null, readyO
   if (own) { const r = own('mode'); if (r) byOwn(r); }
   // 2026-11-12: the souls a 魂灵法骸 / 魂灵残迹 holds (fxgame.js soulFx counts them) — its [fx_ctrl]'s stack buffs, 1 … n together
   if (own && /** @type {number} */ (v._fxSouls) > 0) { const r = own('key', SOUL_TAGS[Math.min(SOUL_TAGS.length - 1, /** @type {number} */ (v._fxSouls))]); if (r) byOwn(r); }
-  if (f & UF.STUNNED) put(out, 'stun', STATUS_FX.stun);
+  // the 晕眩 and 沉睡 effects are their statuses' (below): the STUNNED bit also stands for a 浮空 and a rebirth, whose buffs
+  // name none. The flags alone draw them only on a view told of no status
+  const told = !!v.statuses?.size;
+  if (f & UF.STUNNED && !told) put(out, 'stun', STATUS_FX.stun);
   if (f & UF.FROZEN) put(out, 'freeze', frozenFx(v));
   if (f & UF.COLD) put(out, 'cold', STATUS_FX.cold);
-  if (f & UF.SLEEP) put(out, 'sleep', STATUS_FX.sleep);
+  if (f & UF.SLEEP && !told) put(out, 'sleep', STATUS_FX.sleep);
   if (f & UF.STEALTH) {
     const k = f & UF_CAMOU ? 'camou' : v.isEnemy ? 'stealth' : 'stealthAlly';
     // a 迷彩 whose applier SOURCE_FX names draws its buff's own effect (the statuses below), not the common one
@@ -1011,7 +1041,11 @@ export function wantedStatusFx(v, out = WANT, ebuff = null, plays = null, readyO
     // beside it (another 隐匿 the sim sends without a status cannot be told from the tile's)
     const tileOnly = k !== 'camou' && !r && !v.statuses?.has?.('stealth') && tileStealth(v.statuses);
     const camouOnly = k === 'camou' && !v.statuses?.has?.('camou') && ownCamou(v.statuses);   // (as a tile's)
-    if (r) byOwn(r); else if (!tileOnly && !camouOnly && (camouBy == null || !(camouBy in SOURCE_FX.camou))) put(out, k, STATUS_FX[k]);
+    const hide = !v.isEnemy && f & UF.SKILL ? SKILL_HIDDEN[fxCode(v)] : null;
+    const bySkill = hide && hide.skill === v.info?.skillIndex ? hide : null;
+    if (bySkill) byName(out, bySkill.spec);
+    const skillOnly = !!bySkill && bySkill.camou === (k === 'camou') && !v.statuses?.has?.(bySkill.camou ? 'camou' : 'stealth');
+    if (r) byOwn(r); else if (!skillOnly && !tileOnly && !camouOnly && (camouBy == null || !(camouBy in SOURCE_FX.camou))) put(out, k, STATUS_FX[k]);
   }
   if (v.statuses) {
     for (const k of v.statuses) {

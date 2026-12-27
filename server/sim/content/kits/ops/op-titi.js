@@ -46,7 +46,7 @@ export default withDefaultSkill('skchr_titi_3', /** @type {KitFns} */ ({
     /** @param {Battle} battle @param {Unit} unit @param {Unit} a */
     const ward = (battle, unit, a) => {
       const entered = !/** @type {BuffRec[]} */ (a.buffs).some((b) => (b.status ?? b.key) === 'sleep');
-      battle.addBuff(a, { key: 'titi:ward', flags: { sleep: true }, visible: true, status: 'sleep', data: { src: unit } });
+      battle.addBuff(a, { key: 'titi:ward', flags: { sleep: true }, visible: true, status: 'sleep', fxTag: 'doze[inf]', data: { src: unit } });
       battle.releaseBlocked(a);
       if (battle.hasHook('statusApplied')) battle.emit('statusApplied', { source: unit, target: a, status: 'sleep', duration: Infinity, entered });
     };
@@ -212,7 +212,7 @@ export default withDefaultSkill('skchr_titi_3', /** @type {KitFns} */ ({
           c.prevented = true;
           const entered = !/** @type {BuffRec[]} */ (a.buffs).some((b) => (b.status ?? b.key) === 'sleep');
           battle.addBuff(a, {
-            key: 'titi:allySleep', flags: { sleep: true, undying: true }, visible: true, status: 'sleep', data: { src: unit }, interval: 0.2,
+            key: 'titi:allySleep', flags: { sleep: true, undying: true }, visible: true, status: 'sleep', fxTag: 'doze[inf]', data: { src: unit }, interval: 0.2,
             onTick: ({ unit: x, buff }) => { if (x.hp >= x.s.maxHp - 1e-6) battle.removeBuff(x, buff); },
           });
           // other content (特质 "干员进入沉睡时") observes it like any sleep status

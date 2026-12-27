@@ -1136,12 +1136,20 @@ CN 플레이 제보, 관리자 결정 2026-11-14(2026-11-12의 「칸 둘마다 
 **⑤ 상태 이펙트** (관리자 요청 「冷氣·冻结·战栗·은신·위장 … 그 외 상태도 확인 후 같이」, 방법 1 = 공식 이펙트 그대로; `render/fxstatus.js` → `fxgame.js statusOn/Off`):
 공식은 상태를 아이콘 줄이 아니라 이펙트 프리팹으로 보인다(캡처 9·10). 프리팹은 `battle/prefabs/effects/buff.ab`·`common.ab`(`fx_extract.py --bundle buff/common`,
 index.json에 두 번들 추가 — 기존 125개 그대로), 전부 루프(`_isLoop` 1), 붙는 곳은 `_spawnLocation`(1 발, 2 몸 HIT, 4 머리, 5 바닥 중앙 — 데이터).
-상태 → 프리팹은 이름으로 맞춤 [추정·미조사: 클라 매핑을 아직 안 읽음, 상수 `COMMON_EFFECT_PREFIX`는 `common_`]:
+공식 클라에는 상태 → 프리팹 표가 없다(2026-12-28, 공식 클라에서 확인): 상태를 거는 버프가 제 `overrideEffectKey`(`loadFromDB` 버프는 클라 버프 표의 행)로 이펙트를 부른다. 상수 `COMMON_EFFECT_PREFIX`(`common_`)는 상태와 무관하고, 스킨이 바꾸지 않을 이펙트를 거르는 `CharacterSkinHooker.GatherEffectsBlackList`만 읽는다. 아래는 여러 버프가 같이 부르는 이펙트이고, 제 이펙트가 있는 버프는 「버프마다 제 상태 이펙트」:
 晕眩 `buff_stun`(머리) · 冻结은 아래 「클라 버프 표의 이펙트」 · 寒冷 `buff_cold`(머리 눈꽃 — 冻结 중에도) · 沉睡 `buff_sleep`(몸) · 沉默 `buff_silence`(머리) ·
 恐惧 `common_buff_fear` · 战栗 `common_buff_thrill`(머리 주먹 — 캡처 10; 예전엔 공포 아이콘으로 잘못 연결) · 缴械 `common_disarm_icon` · 减速·虚弱 없음(2026-12-25 — 아래 「약화·감속의 이펙트」) · 噩梦 `common_nightmare_debuff`(발, 2026-12-25) ·
 迟缓 `buff_sluggish`(발) · 攻速下降 `buff_attack_speed_reduction_01`(발) · 防御下降 `buff_defdown` · 法抗下降 `buff_magic_resistance_down` ·
 脆弱(4종) 없음(관리자 결정 2026-10-31 — 아래 「클라 버프 표의 이펙트」; 클라 버프 `weak[limit]`인 脆弱은 자기 `buff_weak[limit]`(머리) — docs/rules/fx.md 「`weak[limit]`의 이펙트」) · 浮空 `common_levitate_01`(바닥) · 적 隐匿 `common_invisible`(발; 그 ColorModifier대로 모델 회색 .5·α .894 — 예전 45 % 반투명 대신) ·
-아군 隐匿 `common_stealth` [추정] · 迷彩 `common_buff_micai_01`(몸) [추정: 세 변형 중 _01].
+아군 隐匿 `common_stealth` [추정] · 迷彩 `common_buff_micai_01`(몸, 공용 迷彩 버프들이 부르는 것).
+**버프마다 제 상태 이펙트** (2026-12-28, 공식 클라에서 확인 — 버프 템플릿 전부, 오퍼레이터·스킬·모듈·소환물·적 프리팹의 버프(EN·CN)): 전에는 상태 이름만 보고 공용 이펙트를 그리거나 제 이펙트 위에 겹쳐 그렸다. 키트가 상태에 클라 키를 `fxTag`로 달고 `fxstatus.js HINT_FX`가 그린다.
+  - 부양: 아이린 S1·S2·S3 `irene_wind_01`, 하루카 S3 `haruka_skill_03_hit_buff`. 기절: 모스티마 S2 `mostma_skill_02_buff`, 유넥티스 S2 `zumama_skill_02_buff_02`(S3 뒤 자기 기절은 공용), 선원·갑판장(`enemy_1160_hvyslr`) `enemy_hvyslr_2_buff`. 수면: 블레미샤인 S2 `blemsh_skill_02_buff_02`, 티티가 재우는 아군은 수면이 아니라 버프 표의 `doze[inf]` → `buff_doze`(적은 `sleep` 그대로).
+  - 패스파인더 전달자(`enemy_1219_mtrbty`)의 사격은 무장 해제와 침묵을 한 버프(`disarmed_and_cant_use_skill`)로 걸어 `common_disarm_01` 하나만 나온다. 텍사스 디 오메르토사 S1의 지속 피해 `texas2_s_1[dot]`은 맞은 적에게 `texas2_skill_01_hit_buff`(전에는 이름 규칙이 본인에게 그림).
+  - 숨는 스킬: 크루스 더 킨 글린트 S1 `kroos2_skill_01_buff`, 이네스 S2 `ines_skill_02_buff_01`만 나온다(`SKILL_HIDDEN`; 공용 이펙트는 다른 은신·위장이 같이 있을 때만).
+  - 모델 색: ColorModifier는 `common_invisible`에만 있다. 위장과 이네스 S2는 모델을 그대로 둔다(전에는 45 % 반투명; 이펙트 층이 꺼졌을 때만 남음). [화면 미확인]
+  - 기절·수면 이펙트는 그 상태가 걸렸을 때만 그린다. 시뮬의 STUNNED 표시는 부양과 적의 부활 중에도 켜져, 전에는 그때도 `buff_stun`이 나왔다.
+  - 알려진 차이: 같은 상태를 두 버프가 같이 걸면 공식은 둘 다, 우리는 먼저 걸린 것 하나를 그린다(시뮬의 상태는 이름당 하나).
+  - 재발 방지: `test/render/status-buff-fx.test.js` 「a status is drawn by the effect its buff names」, `test/render/tile-stealth-fx.test.js`(모델 색).
 **약화·감속의 이펙트** (2026-12-25, 공식 클라에서 확인 — 클라 버프 표, 버프 템플릿 전부, 오퍼레이터·스킬·모듈·소환물 프리팹의 버프(EN·CN)): 공격력 감소(`attr_down[atk]`)와 이동 속도 감소에는
   공용 이펙트가 없다. 버프마다 제 `overrideEffectKey`가 있을 때만 나온다. 전에는 상태 이름만 보고 약화에 `buff_weak`, 감속에 `buff_slowdown`을 늘 그렸다(토스카·메커니스트·아스카론 S2·모스티마 재능·왕 S2 …).
   - `buff_weak`를 부르는 버프 가운데 시뮬이 상태로 거는 것은 마운틴의 재능 '거력중권' `f12yin_t_1[reduceAtk]`와 무스 S1 `frncat_s_1[debuff]`(버프 이름이 클라 키)뿐이다. 마운틴은 약화 상태의 `fxTag`로 가린다(`fxstatus.js HINT_FX`). 상태가 아닌 버프로는 프라마닉스 S1의
@@ -1160,7 +1168,7 @@ index.json에 두 번들 추가 — 기존 125개 그대로), 전부 루프(`_is
   하나(`fxstatus.js STACK_FX palsy`; 시뮬이 층이 바뀔 때마다 fx `stacks`를 보냄). 麻痹震颤 0.5 s는 `palsying` → `common_061_numb_hit_01`(HIT 지점, 한 번,
   `_delayToFinish` 0.5; `fxgame.js palsyFx`, 그리면 2D 표시 대신). 缴械 `common_disarm_icon`은 그대로: 이 모드에서 缴械를 거는 것은 `enemy_1525_blkswb`의
   `enemy_blkswb_s[clear_sp]`뿐이고 그 버프가 이 이펙트를 부른다(표의 `disarmed_and_cant_use_skill` → `common_disarm_01`은 `common_disarm_icon`을
-  띄우는 껍데기 + 발 부분 — 거는 곳 없음). 战栗 `disarmed_combat` → `common_buff_thrill`, 晕眩·沉默·沉睡·迟缓·恐惧·寒冷도 표와 같다.
+  띄우는 껍데기 + 발 부분 — 패스파인더 전달자의 사격이 걺, 위 「버프마다 제 상태 이펙트」). 战栗 `disarmed_combat` → `common_buff_thrill`, 晕眩·沉默·沉睡·迟缓·恐惧·寒冷도 표와 같다.
   脆弱: 표의 취약 행(`weak`·`weak[phy]`·`weak[magic]`·`weak[ep]`의 `[inf]`/`[limit]`)은 `weak[limit]` 말고 이펙트가 없고, 예전에 모든 脆弱에 그리던
   공용 `buff_ fragile_01`은 클라 전체에서 `sktok_mine`·`sktok_dqmine`(이 모드에 없는 지뢰 토큰)의 `take_damage_scale_up[mine]`만 부른다 → 관리자 결정
   2026-10-31로 지움(이펙트 층이 꺼졌을 때의 아이콘은 그대로).

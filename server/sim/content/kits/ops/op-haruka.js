@@ -140,7 +140,7 @@ export default {
     function levitate(battle, u, e) {
       if (!e || !e.alive || e.side !== 'enemy' || e.s.flags.invulnerable || e.s.flags.untargetable) return;
       const dur = num(b3.levitate_duration);
-      if (!(dur > 0) || !battle.applyStatus(e, 'levitate', { duration: dur, source: u })) return;
+      if (!(dur > 0) || !battle.applyStatus(e, 'levitate', { duration: dur, source: u, fxTag: 'haruka_s_3_debuff' })) return;
       const iv = Math.max(0.1, num(b3.interval, 1)), scale = num(b3.atk_scale);
       let lastAtk = u.s.atk;
       battle.addBuff(e, {

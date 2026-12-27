@@ -5957,7 +5957,10 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     // kit-event-fx.test.js reads a quoted one in this file as a handler of that kit event
     'angel2_skill_2_buff_01', 'angel2_skill_2_buff_02', 'cetsyr_skill_02_trail_start', 'frostl_skill_02_buff_02', 'mizuki_skill_02_buff_02',
     'qiubai_skill_01_buff', 'ines_skill_03_getLabel_range_01', 'lumen_skill_01_range', 'nearl2_skill_02_buff_02', 'pallas_skill_03_buff_02',
-    'pepe_skill_03_hit_range_01', 'reckpr_skill2_hit_buff']);
+    'pepe_skill_03_hit_range_01', 'reckpr_skill2_hit_buff',
+    // the buffs that hide 寒芒克洛丝 (S1) and 伊内丝 (S2) and, on the enemy, 遥 S3's 浮空, 森蚺 S2's 晕眩 and 缄默德克萨斯 S1's dot: held
+    // with the status (fxstatus.js SKILL_HIDDEN, HINT_FX, KEY_FX)
+    'kroos2_skill_01_buff', 'ines_skill_02_buff_01', 'haruka_skill_03_hit_buff', 'zumama_skill_02_buff_02', 'texas2_skill_01_hit_buff']);
   // 2026-11-06: with the buffs a kit wears as statuses (fxstatus.js wornPrefabs), which those draw on whoever wears them
   let ownedOf = /** @type {Plays | null} */ (null), ownedSet = KIT_OWNED;
   const ownedNow = () => {

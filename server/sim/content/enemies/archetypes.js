@@ -1020,14 +1020,14 @@ const blockerOnly = (_b, e) => (e.blockedBy && e.blockedBy.alive ? [e.blockedBy]
  * A MeleeAttack SP skill that stuns what it hits (`_activeBuffs` stun, the skill's `stun` s): its blocker, ATK × `atk_scale`
  * (粉碎攻坚手 / 码头水手 `stuncombat`, 纠缠藤蔓 `StunAttack`).
  * `missable`: a cast that misses gives no stun — the buff table's (`isDamageMissable`); 码头水手's prefab carries a stun of its own without it.
- * @param {AbSkill | null | undefined} s @param {{ ready?: boolean, missable?: boolean }} [opts] @returns {AbList}
+ * @param {AbSkill | null | undefined} s @param {{ ready?: boolean, missable?: boolean, fxTag?: string | null }} [opts] `fxTag`: the stun's own effect (render/fxstatus.js) @returns {AbList}
  */
-const stunSkill = (s, { ready = false, missable = true } = {}) => spSkill(s, blockerOnly, (b, e, units) => {
+const stunSkill = (s, { ready = false, missable = true, fxTag = null } = {}) => spSkill(s, blockerOnly, (b, e, units) => {
   const dur = (s && s.bb.stun) || 0;
   for (const u of units) {
     // before the hit: one it knocks out and redeploys at once — 不屈, M3茧甲 — is another deployment, without the stun
     // (docs/rules/sim.md upstream 0.2.3 「N번째 공격마다 기절」)
-    if (dur > 0 && (!missable || !castMissed(b))) b.applyStatus(u, 'stun', { duration: dur, source: e });
+    if (dur > 0 && (!missable || !castMissed(b))) b.applyStatus(u, 'stun', { duration: dur, source: e, fxTag });
     spSkillHit(b, e, u, (s && s.bb.atk_scale) ?? 1);
   }
 }, { ready });
@@ -1094,7 +1094,7 @@ const deadSpawnSpot = (ab) => ({ map: true, bound: T(ab, 'DeadSpawn.offset_bound
 const kitDeathSpawn = (extra = []) => (ab) => [deathSpawn(ab.tS['DeadSpawn.enemy_key'], T(ab, 'DeadSpawn.cnt') ?? 0, { spot: deadSpawnSpot(ab) }), ...extra];
 
 /** 粉碎攻坚手 / 码头水手 · `stuncombat` (spSkill: its clip is its attack's; the prefab's ReadyEnemySkillEffect). @type {EnemyKit} */
-const kitStun3 = (ab, e) => stunSkill(ab.sk.stuncombat, { ready: true, missable: !e.defId.startsWith('enemy_1160_hvyslr') });
+const kitStun3 = (ab, e) => stunSkill(ab.sk.stuncombat, { ready: true, missable: !e.defId.startsWith('enemy_1160_hvyslr'), fxTag: e.defId.startsWith('enemy_1160_hvyslr') ? 'buff:stun' : null });
 
 /** @type {AbKit} */
 const kitSelfFear = (ab) => [selfFear(ab)];

@@ -421,8 +421,8 @@ function kitPfHerald(ab, e) {
     hit(b, e2, u) {
       if (!u || !u.alive || !u.deployed) return;
       if (dur > 0 && !castMissed(b)) {   // the ability's `_activeBuffs`: before the damage, none from a missed attack
-        b.applyStatus(u, 'disarm', { duration: dur, source: e2 });
-        b.applyStatus(u, 'silence', { duration: dur, source: e2 });
+        b.applyStatus(u, 'disarm', { duration: dur, source: e2, fxTag: 'disarmed_and_cant_use_skill' });   // (one buff gives both)
+        b.applyStatus(u, 'silence', { duration: dur, source: e2, fxTag: 'disarmed_and_cant_use_skill' });
       }
       headHit(b, e2, u, scale, 'arts');
     },
