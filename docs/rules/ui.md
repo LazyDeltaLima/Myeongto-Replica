@@ -2161,7 +2161,9 @@ upstream UI 12건 + `66297106`의 테스트 조각(관리자 결정 2026-10-09).
   - 공식 근거: 관리자 캡처(刺玫 — 维多利亚·助力 칸에 아이콘과 이름뿐). 프리팹 `act2autochess_character_info_subpanel_status`의
     `panel_camp_tag` → `camp_tag_group_basic`·`_extra_1..3` = `camp_tag`(63×63 그림)·`text_camp`(20px) 둘뿐, 둘 다 색 `#d0d0d0` — 우리 아이콘·이름도
     그 색으로. `UICharacterInfoStatusSubPanelInAutochess.SetData`는 `AutoChessBattleUtil.GetCharBondIds`의 맹약마다 `_SetCampIcon(bondId, image, text)`만
-    부르고, 맹약이 없으면 칸 배경을 `_campGroupBkgImgColorWhenEmpty`(알파 0)로 지운다. 클라 칸을 눌러 팝업이 열리는지는 안 봄 — 우리 동작 유지.
+    부르고, 맹약이 없으면 칸 배경을 `_campGroupBkgImgColorWhenEmpty`(알파 0)로 지운다. 공식 칸은 누르는 곳이 아니다
+    (2026-12-28 확인): 칸과 그 안의 그림·글자에 `Button`이 없고 `m_RaycastTarget`이 모두 0이며, 위 클래스에도 누름을 받는 필드가 없다. 눌러서 팝업을 여는 것은
+    우리 편의라 유지한다. 휴대폰 터치 칸 36.4×37.2 px의 예외는 「휴대폰 화면 조정」의 상세 카드 항목.
   - **아이콘 자리·크기**(2026-12-28, 관리자 제보 「아이콘이 살짝 위에 있다」): 프리팹의 칸 112×105에서 `camp_tag` 63×63의 중심은 칸 가운데보다 18 위, `text_camp`의
     중심은 32 아래다. 우리 칸 높이 .93rem에 맞춰 아이콘 상자 .56rem, 중심은 칸 위에서 .305rem. 맹약 문양은 128×128 스프라이트의 투명 여백이 빠진 그림이라
     `--nw`·`--nh`로 여백을 되살린다. 관리자 공식 캡처와도 맞는다(칸 위 끝에서 그림까지 칸 높이의 약 11 %).
