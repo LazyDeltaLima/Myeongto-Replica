@@ -3,7 +3,7 @@
 // from m.private.console (server/local-console.js consoleView).
 
 import { tName } from '../../../shared/i18n.js';
-import { strengthenedItemId } from '../../../shared/local.js';
+import { strengthenedItemId } from '../../../shared/itemRecord.js';
 
 export const DIY = 'diy';         // the bond filter's 自选-only choice
 export const DIY_KEY = 'diy:';    // entry key prefix of a 自选 candidate (a chess entry's key is its chessId)

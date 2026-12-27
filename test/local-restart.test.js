@@ -16,9 +16,8 @@ import { RestartNotice, RESTART_MARKS_MIN, parseRestartFile, restartFile, noStar
 import { S2C } from '../shared/protocol.js';
 import { installRestartNotice, restartBannerDue, restartClock } from '../public/js/ui/restartNotice.js';
 import { bannerVisible } from '../public/js/ui/connBanner.js';
-import { RESTART_FINAL_MIN } from '../shared/local.js';
 import { store } from '../public/js/store.js';
-import { ERR } from '../shared/constants.js';
+import { ERR, RESTART_FINAL_MIN } from '../shared/constants.js';
 import { TestClient } from './helpers/wsClient.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');

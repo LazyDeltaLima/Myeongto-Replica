@@ -18,7 +18,7 @@ import { net } from '../net.js';
 import { store, useStore } from '../store.js';
 import { FactionIcon } from './faction.js';
 import { diyPresetStore, applyFactionPreset, applyBasePreset, undoFactionPreset, clearPresetNotice, PRESET_NOTICE_MS, BASE_LINK } from './diyPresets.js';
-import { chatFaction } from '../../../shared/local.js';
+import { chatFaction } from '../../../shared/chat.js';
 import { PHASE } from '../../../shared/constants.js';
 import { t } from '../../../shared/i18n.js';
 import { cx } from '../util.js';

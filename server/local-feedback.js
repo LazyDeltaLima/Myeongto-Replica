@@ -1,5 +1,5 @@
 // Local patch, server side: the settlement screen's 피드백 보내기 (feedback) inbox. A player who just finished a match
-// sends a bug report or a suggestion (fb.send, shared/local.js); this server keeps it as one JSON file in
+// sends a bug report or a suggestion (fb.send, shared/protocol.js); this server keeps it as one JSON file in
 // SP_FEEDBACK_DIR/inbox/ for the operator to pull and triage. Nothing is posted anywhere from here: with
 // SP_FEEDBACK_REPO (`owner/name`) set, server/feedback-relay.js — a separate process, the one with network access — posts
 // each report the player sent as public as an issue of that repository (stage 2, maintainer decision 2026-10-09: every report,
@@ -33,8 +33,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
-import { ERR, APP_VERSION } from '../shared/constants.js';
-import { FEEDBACK_KINDS, FEEDBACK_TEXT_MAX, localVersion } from '../shared/local.js';
+import { ERR, APP_VERSION, localVersion } from '../shared/constants.js';
+import { FEEDBACK_KINDS, FEEDBACK_TEXT_MAX } from '../shared/feedback.js';
 import { matchStats } from './local-stats.js';
 import { buildTag } from './http/buildTag.js';
 import { asError } from './log.js';
@@ -202,7 +202,7 @@ export class FeedbackInbox {
   }
 
   /**
-   * fb.send from `session` (validated by shared/local.js): stored, or refused. `live` = the sender's console match still
+   * fb.send from `session` (validated by shared/protocol.js): stored, or refused. `live` = the sender's console match still
    * running ({ key, console }, server/local-patch.js liveConsoleFeedback), else null: a finished match is needed.
    * @param {{ playerId: string, addr?: string|null }} session
    * @param {{ id?: unknown, kind?: unknown, text?: unknown, diag?: unknown, battles?: unknown, match?: unknown, public?: unknown }} msg

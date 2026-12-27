@@ -9,7 +9,6 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { ascensionRelic } from '../../shared/ascensionRelics.js';
 import { UF } from '../../shared/constants.js';
-import { UF_CAMOU } from '../../shared/local.js';
 import { COLS } from '../../server/sim/constants.js';
 import { createBattleFromSpec } from '../../server/sim/spec.js';
 import { DataSource } from '../../server/sim/simdata.js';
@@ -58,7 +57,7 @@ function watch(spec, of = RELIC_FX) {
       const v = views.get(e[1]);
       if (e[3]) { v.statuses.add(e[2]); v.statusFrom.set(e[2], statusSource(views, e)); } else { v.statuses.delete(e[2]); v.statusFrom.delete(e[2]); }
     }
-    for (const u of b.allyUnits) if (views.has(u.id)) Object.assign(views.get(u.id), { alive: u.alive && u.deployed, flags: u.s.flags.camou ? UF.STEALTH | UF_CAMOU : 0 });
+    for (const u of b.allyUnits) if (views.has(u.id)) Object.assign(views.get(u.id), { alive: u.alive && u.deployed, flags: u.s.flags.camou ? UF.STEALTH | UF.CAMOU : 0 });
     syncStatusFx(views, layer, true);
     return new Map([...playing].map(([id, s]) => [id, [...s].filter((k) => of.has(k.split('#')[0]))]).filter(([, s]) => s.length));
   };

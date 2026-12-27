@@ -1,11 +1,13 @@
 // Normative message catalogue (DESIGN §8). Used by server (validation) and client (building requests).
 // Every client→server message is `{ t, rid?, ...fields }`. Unknown `t` or invalid fields ⇒ ERR.BAD_MSG.
 
-import { DIFFICULTIES, isAscensionStep, isGrade, NAME_MAX_LEN, ROOM_CODE_LEN, LARGE_SEATS, ROOM_SIZES, SPECTATOR_SEATS, EMOTES, GEO } from './constants.js';
+import { DIFFICULTIES, isAscensionStep, isGrade, NAME_MAX_LEN, ROOM_CODE_LEN, LARGE_SEATS, ROOM_SIZES, SPECTATOR_SEATS, EMOTES, GEO, DEBUG_LAYER_LEVELS } from './constants.js';
 import { isDir } from './dir.js';
 import { isDroppableChess } from './standIn.js';
 import { diySlotIds, validateDiyPicks } from './diy.js';
-import { extendProtocol } from './local.js'; // local patch: room chat, chat factions, emote sets
+import { EMOTE_SETS } from './emote-art.js';
+import { CHAT_MAX_LEN, chatFaction } from './chat.js';
+import { FEEDBACK_KINDS, FEEDBACK_TEXT_MAX, FEEDBACK_DIAG_MAX, FEEDBACK_BATTLES_MAX } from './feedback.js';
 import { isRulePreset, isQueuePreset, CUSTOM_MAX_JSON } from './ruleset.js';
 import { isSeasonId, seasonOf } from './seasons.js';
 import { cultivatedStats, isPotential, isCultivate, POTENTIAL_DEFAULT, CULTIVATE_DEFAULT } from './potential.js';
@@ -691,7 +693,8 @@ export const C2S = {
   'g.surrender': { fieldId: isId, battleId: (v) => isStr(v, 256) && v.length > 0,
     op: (v) => ['propose', 'yes', 'no', 'cancel'].includes(v) },
   'g.ready': { ready: isBool },
-  'g.emote': { id: (v) => EMOTES.includes(v) },
+  // `set`: 'user' pictures (shared/emote-art.js), missing = official
+  'g.emote': { id: (v) => EMOTES.includes(v), set: optional((v) => /** @type {readonly unknown[]} */ (EMOTE_SETS).includes(v)) },
   // playerId: the player tapped in the team panel (a 联防 / boss pair field shows two) — what an eliminated viewer or a
   // spectator seat follows from then on (Match.watchPref; community report of 2026-10-06, item 56)
   'g.watch': { fieldId: (v) => isStr(v, 32), playerId: isId, $optional: ['playerId'] },
@@ -730,6 +733,73 @@ export const C2S = {
     $optional: ['resolved', 'leaks', 'bossDmg', 'by', 'done', 'left', 'leaksBy', 'top'],
   },
   'b.result': { battleId: isId, result: isBattleResult },
+
+  // ---- room chat (server/local-patch.js): room.chat { text } → room.chat { seq, playerId, name, text, at, faction, kind?,
+  // spectator? }; room.chatlog { lines } (the recent lines, to a member who joins or resyncs). room.chatFaction { faction }
+  // → room.factions { factions: { [playerId]: factionId } } (all members, whenever it changes, and to whoever joins);
+  // cleared when the match ends.
+  // the server trims a line to CHAT_MAX_LEN code points (UTF-16 ×2 here, plus room for whitespace it collapses)
+  'room.chat': { text: (v) => isStr(v, CHAT_MAX_LEN * 4) },
+  'room.chatFaction': { faction: (v) => !!chatFaction(v) },
+  // ---- 콘솔 모드 (server/local-console.js consoleIntent checks who may send them: a console match's player, or any player in
+  // local debug mode; room.setConsole is a solo room's, before its match → room.state `console`)
+  'room.setConsole': { on: (v) => typeof v === 'boolean' },
+  'con.funds': { on: (v) => typeof v === 'boolean' },
+  'con.bandUnlimited': { on: (v) => typeof v === 'boolean' },
+  'con.end': { to: (v) => v === 'lobby' || v === 'result', victory: (v) => typeof v === 'boolean', $optional: ['victory'] },
+  'con.addDiy': {
+    charId: (v) => typeof v === 'string' && /^char_[A-Za-z0-9_]{1,40}$/.test(v),
+    tier: (v) => v === 5 || v === 6,
+    golden: (v) => typeof v === 'boolean',
+    skill: (v) => Number.isInteger(v) && v >= 0 && v <= 2,
+    module: (v) => typeof v === 'string' && /^[A-Za-z0-9_\-]{1,64}$/.test(v),
+    $optional: ['golden', 'skill', 'module'],
+  },
+  'con.addChess': {
+    chessId: (v) => typeof v === 'string' && /^chess_[A-Za-z0-9_]{1,60}$/.test(v),
+    golden: (v) => typeof v === 'boolean',
+    $optional: ['golden'],
+  },
+  'con.addItem': {
+    itemId: (v) => typeof v === 'string' && /^[A-Za-z0-9_]{1,80}$/.test(v),
+    golden: (v) => typeof v === 'boolean',
+    $optional: ['golden'],
+  },
+  'con.addEnemy': {
+    enemyKey: (v) => typeof v === 'string' && /^enemy_[A-Za-z0-9_]{1,60}$/.test(v),
+    count: (v) => Number.isInteger(v) && v >= 1 && v <= 20,
+    $optional: ['count'],
+  },
+  'con.clearEnemies': { enemyKey: (v) => typeof v === 'string' && /^enemy_[A-Za-z0-9_]{1,60}$/.test(v), $optional: ['enemyKey'] },
+  'con.jumpRound': { round: (v) => Number.isInteger(v) && v >= 1 && v <= 99 },
+  'con.presetBoard': {
+    bondId: (v) => typeof v === 'string' && /^[A-Za-z0-9_]{1,40}$/.test(v),
+    layers: (v) => /** @type {readonly unknown[]} */ (DEBUG_LAYER_LEVELS).includes(v),
+    $optional: ['bondId'],
+  },
+  'con.setBoss': {
+    final: (v) => typeof v === 'string' && /^boss_[A-Za-z0-9_]{1,40}$/.test(v),
+    hidden: (v) => typeof v === 'string' && /^boss_[A-Za-z0-9_]{1,40}$/.test(v),
+    $optional: ['final', 'hidden'],
+  },
+  'con.setLayers': {
+    bondId: (v) => typeof v === 'string' && /^[A-Za-z0-9_]{1,40}$/.test(v),
+    layers: (v) => Number.isInteger(v) && v >= 0 && v <= 99999,
+  },
+  'con.resetLayers': {},
+  // ---- feedback: the settlement screen's 피드백 보내기 (server/local-feedback.js checks the sender, cleans the text and stores it
+  // in its inbox); welcome `feedback: true` while the inbox is on, `feedbackIssues` (a repository's issue list) while
+  // reports sent with `public` become issues there (server/feedback-relay.js)
+  'fb.send': {
+    id: (v) => typeof v === 'string' && /^[a-z0-9]{8}$/.test(v),
+    kind: (v) => /** @type {readonly unknown[]} */ (FEEDBACK_KINDS).includes(v),
+    text: (v) => isStr(v, FEEDBACK_TEXT_MAX * 2) && v.trim().length > 0,
+    diag: (v) => isStr(v, FEEDBACK_DIAG_MAX),
+    battles: (v) => isStr(v, FEEDBACK_BATTLES_MAX) && /^[A-Za-z0-9+/]*={0,2}$/.test(v),
+    match: (v) => isStr(v, 32) && /^[a-z0-9-]*$/.test(v),
+    public: (v) => v === true,
+    $optional: ['diag', 'battles', 'match', 'public'],
+  },
 };
 
 // Server → client message types (documentation + client dispatch table keys).
@@ -774,6 +844,14 @@ export const S2C = [
   'b.start', 'b.pool', 'b.end',
   // server-run combat streaming (legacy / SP_COMBAT=server only)
   'b.snap', 'b.ev',
+  // room chat and chat factions (see C2S room.chat)
+  'room.chat', 'room.chatlog', 'room.factions',
+  // server.restart { inMs, mark? } (every connected socket; inMs null = called off) + welcome `restart: { inMs }` while a
+  // countdown runs — the deploy's server-restart notice (server/local-restart.js)
+  'server.restart',
+  // server.gen { id, state } (every connected socket when the server starts draining) + welcome `gen: { id, state }` on a
+  // named server — deploys that keep running matches (server/local-generation.js)
+  'server.gen',
 ];
 
 /**
@@ -914,5 +992,3 @@ export function fxDir(ev) {
 export function stateFx(ev) {
   return fxForm(ev) !== undefined || fxDir(ev) !== undefined || (Array.isArray(ev) && ev[0] === EV.FX && ev[1] === 'wangLink');
 }
-
-extendProtocol(C2S, S2C); // local patch (shared/local.js)

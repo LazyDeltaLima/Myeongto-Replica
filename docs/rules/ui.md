@@ -94,7 +94,7 @@ UI를 만들거나 고치는 사람이 모두 같은 기준으로 만들게 하�
   `NODE_ENV`가 `production`이 아닐 때(`debugMode`; Docker 이미지는 `NODE_ENV=production`이라 배포 서버는 절대 아님). `SP_DEBUG_FUNDS` 재화 고정도 이 조건.
 - **화면에 보내는 것**: 그 자리에만 `m.private.console = { console, fundsPin, pinValue, bandUnlimited, candidates, enemies, bountyBosses, boss, rounds,
   layers, layersEdited, layersBase, layerCap, note }`(`bandUnlimited`은 액티브 지령이 있는 전략이 없는 시즌 — 맹약 — 에선 `null`, `bountyBosses`는 아래 `con.addEnemy`), 콘솔 판이면 `m.public.console = true`(기록 제외에 씀; HUD 난이도 아래 「CONSOLE」 표시는 없앰 — 패널이 표시, 관리자 결정 2026-11-15).
-- **명령** (`shared/local.js` C2S, 처리는 `consoleIntent` 한 곳; 정비 단계만인 것은 준비 완료 뒤에도 됨):
+- **명령** (`shared/protocol.js` C2S, 처리는 `consoleIntent` 한 곳; 정비 단계만인 것은 준비 완료 뒤에도 됨):
   - `con.funds { on }` 재화를 `SP_DEBUG_FUNDS`(없으면 99)로 고정 / 실제 재화로(그 값에서 이어감). 플레이어별 `ps.debugFundsPin`, 봇은 항상 실제 재화.
     기본은 꺼짐(관리자 결정 2026-11-15): `SP_DEBUG_FUNDS`를 주고 서버를 띄울 때만 시작부터 고정된다.
     `funds` 접근자는 처음 고정할 때(또는 시작 때 `SP_DEBUG_FUNDS`가 있으면) 설치된다 — 그 전 서버 경로는 원본 그대로.
@@ -146,7 +146,7 @@ UI를 만들거나 고치는 사람이 모두 같은 기준으로 만들게 하�
   `bondBoardIcon/1_0`·`1_1` 원판 칩), 검색, 칸은 장비 교체 창과 같은 판(`ui/equipReplace.js swapAvatarArt`: 로컬 `equip_replace_avatart_bg`·`_frame`, 없으면 웹 목록의 같은 그림) 위 초상, 등급은 공용 `TierChip`;
   선발은 작은 창: 단계·일반/정예·스킬·모듈, 누른 칸 바로 아래(아래가 모자라면 위)에 뜨고 이름은 페이지의 번역된 `backups`에서) ·
   장비(희귀도 원판 `itemRarity/rN`, 일반/강화 — 강화는 합성되는 장비만: `upgradeNum` 100인 변형 구조체·호출 모듈 등은 맹약 표에 같은 글의
-  강화 레코드가 있어도 없는 것으로, `shared/local.js strengthenedItemId`, 서버 `con.addItem`도 같음) ·
+  강화 레코드가 있어도 없는 것으로, `shared/itemRecord.js strengthenedItemId`, 서버 `con.addItem`도 같음) ·
   적(일반/정예/보스 — 보스는 현상 수배 중간 보스, 칸에 빨간 「보스」 꼬리표, 수량, 다음 전투 대기열; 우리 편 유닛 — 모든 적 효과의 `enemy_exclude`가 함께 적는 키: 염의 가호, 규정은 맹약 소환물과 “모의 보물” — 은 빠지고,
   이름이 같은 공식 레코드 둘(덕로드·고프닉·눈물 흘리는 사내·동글이와 전략 '신비한 고객'이 바꿔 넣는 `_2` 형태)은 HP로 구분) · 라운드(1–마지막 네모 칸, 「N라운드 정비로 이동」, 완성 보드 블록, 리더 초상, 「기타」는 누를 수 있는 자금 고정·규정의 「액티브 전략 사용 횟수 무제한」(맹약에선 숨김)·콘솔 끝내기만 —
   콘솔 판의 고정 규칙(리더 라운드 승리·생명 0도 결산 없이 같은 라운드 정비)은 탭 아래 안내 한 줄, 관리자 결정 2026-11-15) ·
@@ -1247,16 +1247,16 @@ UI 배율이 작을수록 더 덮음). 왼쪽을 볼 때 끝이 잘려 보이는
 
 ## 위장 아이콘 (2026-10-06, 관리자 결정 「위장에 다른 아이콘을 붙여줘」)
 - 迷彩(위장)과 隐匿(은신)은 둘 다 반투명 + 같은 `stealth` 아이콘이라 구분이 안 됐다(위 "은신 아군이 적 스플래시에 맞음" — 迷彩는 스플래시를 맞는 게 공식).
-- 서버: b.snap 유닛 플래그에 `UF_CAMOU`(1024, `shared/local.js`)를 더한다 — `server/sim/snapshot.js flagsOf` 1줄. 迷彩이고 효력 있는 隐匿가 없을 때만
+- 서버: b.snap 유닛 플래그에 `UF.CAMOU`(1024, `shared/constants.js`)를 더한다 — `server/sim/snapshot.js flagsOf` 1줄. 迷彩이고 효력 있는 隐匿가 없을 때만
   (둘 다면 은신 아이콘). 반투명(`UF.STEALTH`)은 그대로 둘 다 켠다.
-- 클라이언트: `render/units.js _iconKeys`가 `UF_CAMOU`면 `camou` 아이콘(올리브색 원판에 위장 무늬, 은신은 회색 눈에 빗금), 상태 이름 `*:camou`는
+- 클라이언트: `render/units.js _iconKeys`가 `UF.CAMOU`면 `camou` 아이콘(올리브색 원판에 위장 무늬, 은신은 회색 눈에 빗금), 상태 이름 `*:camou`는
   `style.js` 추측표에서 `camou`로(이전엔 `stealth`) 가고 플래그가 정하므로 아이콘을 두 번 그리지 않는다. 아이콘 그림 `textures.js drawStatusIcon` `camou`
   (`STATUS_KEYS.push('camou')`, 원본처럼 캔버스에 그린 아이콘).
 - 공식 아이콘: 없음. 공식 전투 화면은 오퍼레이터 위에 상태 아이콘을 그리지 않고(이 원본의 아이콘 행은 원본이 만든 것), 클라이언트 UI에서 찾은 것은 적 도감
   유형 아이콘 `enemyTypeIcon/invisible_icon`(隐匿 적)뿐이다. 반투명 표현은 둘 다 유지 [추정: 공식도 迷彩 오퍼레이터를 반투명으로 그린다].
 - 한국어 이름표·툴팁: 상태 아이콘에 이름표가 없어서 추가하지 않았다(용어는 `ba.camou` = 위장).
 - 2026-10-14부터 상태 아이콘 줄 전체가 이펙트 층이 꺼졌을 때의 대체 표시다(「전투 화면 UI」 ⑤).
-- 확인: `test/local-patch-camou.test.js`(寒芒克洛丝 S1 迷彩 → `UF_CAMOU`, 叙拉古 隐匿 → 없음; 유닛 뷰 아이콘), headless Chromium 렌더 데모(포트 3103,
+- 확인: `test/local-patch-camou.test.js`(寒芒克洛丝 S1 迷彩 → `UF.CAMOU`, 叙拉古 隐匿 → 없음; 유닛 뷰 아이콘), headless Chromium 렌더 데모(포트 3103,
   寒芒克洛丝 S1 옆에 隐匿 오퍼레이터): 위장 무늬 아이콘과 은신 아이콘이 나란히 보임.
 
 ## 협동 방 초대 링크 문구 (2026-10-06)
@@ -1359,7 +1359,7 @@ UI 배율이 작을수록 더 덮음). 왼쪽을 볼 때 끝이 잘려 보이는
   `server.restart { inMs, mark }`, 취소는 `{ inMs: null }`. 카운트다운 중에 새로 접속하거나 다시 연결하면 `welcome.restart { inMs }`.
   `inMs`는 남은 시간이라 클라이언트 시계가 틀려도 맞다. 서버는 재시작을 직접 하지 않는다. 끝나고 10분이 지나도 재시작이 오지 않으면 취소로 본다.
   내부 `/healthz`에 `restartInSec`(없으면 null, 프록시 경유 응답에는 없음).
-- 마지막 5분(`shared/local.js RESTART_FINAL_MIN`, 관리자 제보 2026-10-09):
+- 마지막 5분(`shared/constants.js RESTART_FINAL_MIN`, 관리자 제보 2026-10-09):
   - 새 판 시작 막기: `room.start`를 `ERR.RESTARTING`(「서버가 곧 재시작되어 지금은 새 시뮬레이션을 시작할 수 없습니다」)으로 거부. 이미 진행 중인 판은 그대로.
     `SP_RESTART_NO_START_MIN`이 있으면 그 분(0 = 막지 않음). (같은 날 앞서 「일단 구현만 해놓고 활성화하진 마」로 꺼 두었다가 이 결정으로 켬.)
   - 연결 띠(`ui/connBanner.js`): 「서버 재시작까지 m:ss · 진행 중인 시뮬레이션은 종료됩니다」(0이 되면, 그리고 재시작한 서버에 다시 붙는 동안에는 연결 끊김 문구 대신 「서버를 재시작하는 중입니다 · 재시작이 끝나면 페이지가 자동으로 새로고침됩니다」, 관리자 요청 2026-10-11). 판 밖 = 아래 가운데,
@@ -1699,7 +1699,7 @@ upstream UI 12건 + `66297106`의 테스트 조각(관리자 결정 2026-10-09).
   소켓 수신 한도 64 KB 안(`FEEDBACK_BATTLES_MAX` 38000자)에 안 들어가면 오류 없는 오래된 전투부터 뺀다.
   측정(2026-10-09, 실제 매치 경로 1인+봇 3, 25전): 일반 전투 3–9 KB(gzip 약 1.2 KB), 연합 방어 8–18 KB(약 2 KB), 한 판 약 250 KB(합계 gzip 약 35 KB).
   「오류가 난 전투만」은 따로 고르지 않는다: 규칙이 틀린 버그는 오류 기록이 없어서 빠지기 때문.
-- 서버(`server/local-feedback.js`, `fb.send`는 `shared/local.js`): 판이 끝난 사람 자리·관전석(`onMatchEnd`)만 1시간 안에 보낼 수 있다.
+- 서버(`server/local-feedback.js`, `fb.send`는 `shared/protocol.js`): 판이 끝난 사람 자리·관전석(`onMatchEnd`)만 1시간 안에 보낼 수 있다.
   한 판 3건, 주소당 하루 10건, 전체 하루 200건(메모리, 재시작하면 초기화). `SP_FEEDBACK_DIR/inbox/FB-<UTC 날짜>-<id>.json` 하나에
   종류·내용(제어 문자 제거, 줄바꿈 유지)·진단·전투(풀어서, 4 MB 넘으면 버림)·버전·빌드·이 판의 `[stats]` 기록(이름 뺌, 방 코드·판 번호로 로그와 이어짐)·
   `sender`(주소의 HMAC-SHA256 앞 16자, 키는 `SP_FEEDBACK_DIR/.key`)를 쓴다. 90일 지난 파일은 시작할 때와 6시간마다 지운다.
@@ -1988,7 +1988,7 @@ upstream UI 12건 + `66297106`의 테스트 조각(관리자 결정 2026-10-09).
   - 결산 화면의 토스트(`html.sp-result`)는 화면 위 가운데가 아니라 왼쪽 큰 제목 칸 위(로고 자리)에, 그 칸 폭까지만 뜬다. 위 가운데의 토스트가 탭 줄을
     덮어 「대미지」·「연합 방어」가 눌리지 않았다(관리자 제보 2026-10-12 — 토스트는 눌러서 닫는 것이라 클릭을 가져감). 실제 앱 협동 방 + 디버그 승리로
     재현·확인(1920·1280·844×390).
-  - 플레이어 색: 채팅에서 고른 맹약 색(`shared/local.js CHAT_FACTIONS`, 채팅에 보이는 그대로 — 관리자 결정), 안 고른 플레이어·AI(고를 수 없음)는
+  - 플레이어 색: 채팅에서 고른 맹약 색(`shared/chat.js CHAT_FACTIONS`, 채팅에 보이는 그대로 — 관리자 결정), 안 고른 플레이어·AI(고를 수 없음)는
     기본 4색을 좌석 순서대로. 앞 좌석 색과 가까우면(OKLab 색차 × 100 < 15: 같은 맹약, 그리고 8색 중 쉐라그–에기르·염국–라테라노·염국–빅토리아·
     사르곤–빅토리아·쉐라그–시라쿠사·에기르–시라쿠사) 뒤 좌석이 기본색. 기본색도 쓰인 맹약 색과 가까우면 다음 기본색, 넷 다 가까우면 보라(맹약에 없는 색).
     좌석 순서로 정한다(관리자 결정: 누가 봐도 같은 색). 기본 4색끼리는 어두운 결산 배경에서 색약 구분을 검사한 묶음. 동맹 멤버 카드의 전략 줄 앞에 같은 색 점.

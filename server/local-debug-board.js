@@ -17,7 +17,6 @@ import { computeBonds } from './match/bondsMeta.js';
 import { createRng, deriveSeed } from './sim/rng.js';
 import { BOND_LAYER_CAP, layerGainRoom } from '../shared/constants.js';
 
-export const DEBUG_LAYER_LEVELS = Object.freeze(['keep', 'normal', 'strong', 'max']);
 const CORE_LAYERS = 150;  // docs/BALANCE.md §1.1, R14 core bond
 const ADDON_LAYERS = 90;  // the same row, each other active bond
 const STRONG = 1.4;       // tools/balance.mjs PROFILES.strong

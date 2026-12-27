@@ -1,5 +1,5 @@
 // 맹약별 선발 프리셋 (local feature, maintainer decisions 2026-10-09; docs/rules/diy.md 「맹약별 선발 프리셋」): per-browser
-// 自选编队 rosters — one for 不使用预设 (`base`) and one per chat faction of the season (shared/local.js chatFactionsOf — its
+// 自选编队 rosters — one for 不使用预设 (`base`) and one per chat faction of the season (shared/chat.js chatFactionsOf — its
 // nation bonds), each its own; a faction's is empty until the player fills it (an empty one is no preset). Picking a faction
 // (ui/factionPick.js chooseFaction: the chat, a strategy's linked preset) applies that faction's preset to the 自选 picks,
 // with a 撤销; a faction without a preset changes nothing.
@@ -29,13 +29,13 @@
 // Storage: localStorage `sp.pref.diyPresets` = { v: 3, presets, base, active, links } (each roster cleaned like the picks;
 // a v1 envelope without `base` takes the current picks as base when it showed none; v2 has no links) — one per 卫戍协议
 // season (maintainer decision 2026-11-13): the default season's under that key, another's under `diyPresets@<season>`
-// (loadoutSync.js seasonPref, as the picks), with that season's chat factions (shared/local.js chatFactionsOf: 规程 has no
+// (loadoutSync.js seasonPref, as the picks), with that season's chat factions (shared/chat.js chatFactionsOf: 规程 has no
 // 拉特兰 and has 乌萨斯 / 伊比利亚 / 莱塔尼亚). setPresetSeason (main.js, before loadoutSync.js setLoadoutSeason) loads them.
 
 import { createStore, loadPref, savePref } from '../store.js';
 import { loadoutStore, setDiyPicks, seasonPref } from './loadoutSync.js';
 import { cleanPicks, DIY_PREF, parseStoredDiy } from './diyModel.js';
-import { chatFactionsOf, seasonChatFaction } from '../../../shared/local.js';
+import { chatFactionsOf, seasonChatFaction } from '../../../shared/chat.js';
 import { DEFAULT_SEASON, seasonOf } from '../../../shared/seasons.js';
 import { isObj } from '../../../shared/values.js';
 

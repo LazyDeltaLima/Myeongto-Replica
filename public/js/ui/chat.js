@@ -32,7 +32,7 @@
 // Styles: public/css/chat.css.
 
 import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
-import { CHAT_MAX_LEN, CHAT_COOLDOWN_MS, chatFactionsOf, chatFaction } from '../../../shared/local.js';
+import { CHAT_MAX_LEN, CHAT_COOLDOWN_MS, chatFactionsOf, chatFaction } from '../../../shared/chat.js';
 import { html } from './components.js';
 import { net } from '../net.js';
 import { store, useStore, loadPref, savePref } from '../store.js';
@@ -316,7 +316,7 @@ function ChatLog({ lines, myId, blocked = [], noticeAfter = 0 }) {
 }
 
 /** The player's chat faction (room.state seat) and the picker: a chip left of the input (the faction's icon once
- *  picked, so the input keeps its width), the room season's factions (shared/local.js chatFactionsOf) with icon and
+ *  picked, so the input keeps its width), the room season's factions (shared/chat.js chatFactionsOf) with icon and
  *  name above it.
  * @param {{ disabled?: boolean }} p */
 function FactionPicker({ disabled }) {

@@ -8,7 +8,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { Client, sleep, hasChrome, startRealServer } from '../e2e/client.mjs';
 import { TestClient } from '../helpers/wsClient.js';
-import { CHAT_COOLDOWN_MS } from '../../shared/local.js';
+import { CHAT_COOLDOWN_MS } from '../../shared/chat.js';
 
 const ENABLED = process.env.SP_E2E === '1' && hasChrome();
 

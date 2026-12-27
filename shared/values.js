@@ -31,8 +31,8 @@ export const posIntOr = (v, d) => (Number.isInteger(v) && /** @type {number} */ 
 /** The value of `o`'s own field `k` (a data file's record of an id), null when it has none. @param {Record<string, any> | null | undefined} o any: as isObj's @param {unknown} k */
 export const ownValue = (o, k) => (o && typeof o === 'object' && typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : null);
 
-// The checks of a wire value (anything JSON can hold) that the message table (protocol.js), what local.js adds to it and
-// the battle results (server/sim/spec.js) share. Here, not in protocol.js: that imports local.js.
+// The checks of a wire value (anything JSON can hold) that the message table (protocol.js) and the battle results
+// (server/sim/spec.js) share.
 
 /** A field check: whether a wire value is right. @typedef {(v: unknown) => boolean} Check */
 /** A string of at most `max` characters. @param {unknown} v @param {number} [max] */

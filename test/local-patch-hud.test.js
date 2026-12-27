@@ -681,10 +681,9 @@ describe('⑤ official status effects (fxstatus.js → fxgame.js statusOn / stat
   });
   test('flags and statuses → wanted effects; stealth by side, 迷彩 by its flag; sync turns them on / off', async () => {
     const F = await import('../public/js/render/fxstatus.js');
-    const { UF_CAMOU } = await import('../shared/local.js');
     const enemy = { isEnemy: true, alive: true, flags: UF.FROZEN | UF.COLD | UF.STEALTH, statuses: new Set(['tremble', 'bind']) };
     assert.deepEqual([...F.wantedStatusFx(enemy).keys()].sort(), ['cold', 'freeze', 'stealth', 'tremble']);
-    const ally = { isEnemy: false, alive: true, flags: UF.STEALTH | UF_CAMOU, statuses: new Set() };
+    const ally = { isEnemy: false, alive: true, flags: UF.STEALTH | UF.CAMOU, statuses: new Set() };
     assert.deepEqual([...F.wantedStatusFx(ally).keys()], ['camou']);
     const calls = [];
     const fxGame = { statusReady: (b, n) => n !== 'common_buff_thrill', statusOn: (v, b, n, k) => { (v._fxStatusOn ||= new Set()).add(k); calls.push(['on', k]); }, statusOff: (v, k) => { v._fxStatusOn.delete(k); calls.push(['off', k]); } };

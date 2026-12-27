@@ -52,7 +52,7 @@ import { FactionIcon } from '../ui/faction.js';
 import { diyPresetStore, bandPresetChoice, linkBand, KEEP_LINK, BASE_LINK, presetSeasonOf } from '../ui/diyPresets.js';
 import { flushDiySync, flushLoadoutSync } from '../ui/loadoutSync.js';
 import { LoadoutButton } from './loadout.js';
-import { chatFactionsOf, chatFaction } from '../../../shared/local.js';
+import { chatFactionsOf, chatFaction } from '../../../shared/chat.js';
 import { PHASE } from '../../../shared/constants.js';
 import { data, localAsset } from '../data.js';
 import { audio } from '../audio.js';

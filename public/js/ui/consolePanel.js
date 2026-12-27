@@ -33,7 +33,7 @@ import { audio } from '../audio.js';
 import { data } from '../data.js';
 import { loadPref, savePref, useStore } from '../store.js';
 import { N_, t, tName } from '../../../shared/i18n.js';
-import { PHASE } from '../../../shared/constants.js';
+import { PHASE, DEBUG_LAYER_LEVELS } from '../../../shared/constants.js';
 import { cx } from '../util.js';
 /** @import { DebugEntry, DiyCandidate, EnemyEntry, ItemEntry, OwnedPiece } from './consoleLists.js' */
 
@@ -69,8 +69,9 @@ const TABS = [['ops', N_('干员')], ['items', N_('装备')], ['enemies', N_('�
 // the fold glyph (a panel with its edge arrow): the head's fold button and the phone rail's (maintainer decision
 // 2026-11-15: no tab icons, the key in the fold button's tooltip)
 const FOLD_ICON = html`<svg class="cxp__fold" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M9 4v16M16 9l-3 3 3 3"/></svg>`;
-/** con.presetBoard `layers` (server/local-debug-board.js DEBUG_LAYER_LEVELS) and their labels */
-const LAYER_LEVELS = [['keep', N_('保持当前')], ['normal', N_('常规')], ['strong', N_('较多')], ['max', N_('上限')]];
+/** The labels of the con.presetBoard `layers` (shared/constants.js DEBUG_LAYER_LEVELS) */
+const LAYER_LABELS = /** @type {Record<string, string>} */ ({ keep: N_('保持当前'), normal: N_('常规'), strong: N_('较多'), max: N_('上限') });
+const LAYER_LEVELS = DEBUG_LAYER_LEVELS.map((id) => [id, LAYER_LABELS[id]]);
 const NOTE_TEXT = {
   cleared: N_('最终攻势已通关。不结算，回到第{round}回合的整备'),
   hiddenCleared: N_('隐秘核心已通关。不结算，回到第{round}回合的整备'),

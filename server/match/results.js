@@ -15,7 +15,7 @@
 import { bondList } from './bondsMeta.js';
 import { boardOrder } from './board.js';
 import { unitRows } from './unitTally.js';
-import { chatFaction } from '../../shared/local.js';
+import { chatFaction } from '../../shared/chat.js';
 import { ascensionTrophyMul } from '../../shared/ruleset.js';
 /** @typedef {{ victory: boolean, hiddenReached: boolean, hiddenCleared: boolean, reason: string }} MatchOutcome */
 /** A config.titles record as the titles read it. @typedef {{ id?: string, stat?: unknown, rule?: unknown, onlyOnWin?: unknown, name?: string, picId?: string, text?: string, [key: string]: unknown }} TitleRec */

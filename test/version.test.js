@@ -6,9 +6,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { APP_VERSION, PROTOCOL_VERSION, DEV_BUILD } from '../shared/constants.js';
+import { APP_VERSION, PROTOCOL_VERSION, DEV_BUILD, localVersion } from '../shared/constants.js';
 import { isDevVersion } from '../tools/package.mjs';
-import { localVersion } from '../shared/local.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');

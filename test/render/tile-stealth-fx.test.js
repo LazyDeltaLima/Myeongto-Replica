@@ -11,7 +11,6 @@ import { installFakePixi, fakeViewCtx } from './fakepixi.js';
 import { presetCamera } from '../../public/js/render/projection.js';
 import * as F from '../../public/js/render/fxstatus.js';
 import { UF } from '../../shared/constants.js';
-import { UF_CAMOU } from '../../shared/local.js';
 import { makeBattle, chessRec, flatStage } from '../helpers/battleHarness.js';
 
 const WHY = 'a tile 隐匿 draws its tile buff\'s effect (docs/rules/fx.md 「공식 전투 이펙트 (2026-10-05)」 배기 구역 줄)';
@@ -81,6 +80,6 @@ test('units.js: a tile 隐匿 effect alone keeps the model\'s colour; common_inv
   assert.ok(Math.abs(alphaOf(UF.STEALTH, ['stealthAlly', F.PLAIN_STEALTH_FX[0]]) - base * 0.894) < 1e-9, 'with common_invisible: its α .894');
   assert.ok(Math.abs(alphaOf(UF.STEALTH, ['stealthAlly']) - base * 0.894) < 1e-9);
   assert.ok(Math.abs(alphaOf(UF.STEALTH, null) - base * 0.45) < 1e-9, 'no effect drawn: the ghost');
-  assert.ok(Math.abs(alphaOf(UF.STEALTH | UF_CAMOU, ['camou'], false) - base) < 1e-9, 'a 迷彩: none of its effects has a ColorModifier');
-  assert.ok(Math.abs(alphaOf(UF.STEALTH | UF_CAMOU, null, true) - base * 0.45) < 1e-9, '… the ghost while the effect layer is off');
+  assert.ok(Math.abs(alphaOf(UF.STEALTH | UF.CAMOU, ['camou'], false) - base) < 1e-9, 'a 迷彩: none of its effects has a ColorModifier');
+  assert.ok(Math.abs(alphaOf(UF.STEALTH | UF.CAMOU, null, true) - base * 0.45) < 1e-9, '… the ghost while the effect layer is off');
 });

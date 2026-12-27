@@ -14,7 +14,7 @@ import { useGameData } from '../ui/gameComponents.js';
 import { DAMAGE_TYPE_MARKS, DamageTypeLegend, DamageTypeSegs } from '../ui/damageTypes.js';
 import { fmtNum, diyRecordFor, cardStandIn, damageRanking, playerSum, leaderPool, leaderOf, leaderTypesOf, uniteFlows } from '../ui/gameLogic.js';
 import { data } from '../data.js';
-import { chatFaction } from '../../../shared/local.js';
+import { chatFaction } from '../../../shared/chat.js';
 import { t, N_ } from '../../../shared/i18n.js';
 import { cx } from '../util.js';
 

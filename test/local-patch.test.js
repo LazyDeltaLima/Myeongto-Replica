@@ -1,5 +1,5 @@
 // test/local-patch.test.js — the local patch (server/local-patch.js, server/sim/content/local-patch.js,
-// shared/local.js, the chat / faction / emote-set / resource-download client modules), kept out of the upstream test
+// shared/chat.js, the chat / faction / emote-set / resource-download client modules), kept out of the upstream test
 // files so that merging upstream releases stays conflict-free. Boots real servers in-process on random ports like
 // test/lobby.test.js.
 
@@ -15,7 +15,7 @@ import { TestClient } from './helpers/wsClient.js';
 import { makeMatch, specOf, battleOf } from './match/harness.js';
 import { ERR, EMOTES } from '../shared/constants.js';
 import { botCap, liveBots } from '../server/local-patch.js';
-import { CHAT_MAX_LEN, CHAT_COOLDOWN_MS, CHAT_FACTIONS, chatFaction, chatFactionsOf, seasonChatFaction } from '../shared/local.js';
+import { CHAT_MAX_LEN, CHAT_COOLDOWN_MS, CHAT_FACTIONS, chatFaction, chatFactionsOf, seasonChatFaction } from '../shared/chat.js';
 import { validateC2S, C2S, S2C } from '../shared/protocol.js';
 import { USER_EMOTE_PAGES, userEmoteArt, emoteSet } from '../shared/emote-art.js';
 import { bossPoolHp } from '../server/match/finalAssault.js';
@@ -30,9 +30,9 @@ import { familySource } from './helpers/sourceFamily.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const mod = (rel) => import(pathToFileURL(path.join(ROOT, 'public', 'js', rel)).href);
 
-// ---- shared/local.js -----------------------------------------------------------------------------------------------
+// ---- shared/chat.js ------------------------------------------------------------------------------------------------
 
-describe('protocol extension (shared/local.js)', () => {
+describe('room chat and emote set in the protocol (shared/protocol.js, shared/chat.js)', () => {
   test('room chat, chat factions and the emote set are part of the protocol tables', () => {
     assert.ok(C2S['room.chat'] && C2S['room.chatFaction']);
     for (const t of ['room.chat', 'room.chatlog', 'room.factions']) assert.ok(S2C.includes(t), t);
@@ -776,7 +776,7 @@ test('/healthz through the proxy: build only, no counters (server/local-patch.js
     const viaProxy = await (await fetch(url, { headers: { 'X-Forwarded-For': '1.2.3.4' } })).json();
     // + the deploy's generation for the page (server/local-generation.js): its name and whether it is draining
     assert.deepEqual(Object.keys(viaProxy).sort(), ['app', 'build', 'draining', 'gen', 'local', 'ok', 'version']);
-    assert.match(viaProxy.local, /^\d+\.\d+\.\d+$/, '`local` repeats APP_VERSION since 1.2.0 (shared/local.js localVersion) for the deploy script');
+    assert.match(viaProxy.local, /^\d+\.\d+\.\d+$/, '`local` repeats APP_VERSION since 1.2.0 (shared/constants.js localVersion) for the deploy script');
     assert.equal(viaProxy.build, direct.build);
   } finally { await srv.close(); }
 });

@@ -1,5 +1,5 @@
 // test/local-console.test.js — 콘솔 모드 (server/local-console.js, the room toggle in server/local-patch.js, the con.*
-// validators of shared/local.js, the panel's lists in public/js/ui/consoleLists.js): who may send con.* (a console
+// validators of shared/protocol.js, the panel's lists in public/js/ui/consoleLists.js): who may send con.* (a console
 // match's player on any server, anyone in local debug mode), each command, and the console match that never ends by
 // its rules (docs/rules/ui.md 「콘솔 모드」). The commands run on the real match path (test/match/harness.js).
 

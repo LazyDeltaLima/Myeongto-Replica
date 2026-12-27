@@ -41,7 +41,6 @@
 // Synced once per frame from the views' flags and 'status' keys (render/app.js).
 
 import { UF } from '../../../shared/constants.js';
-import { UF_CAMOU } from '../../../shared/local.js';
 import { cite } from './fx/cite.js';
 import { whenPlays } from './fx/conds.js';
 
@@ -1031,7 +1030,7 @@ export function wantedStatusFx(v, out = WANT, ebuff = null, plays = null, readyO
   if (f & UF.COLD) put(out, 'cold', STATUS_FX.cold);
   if (f & UF.SLEEP && !told) put(out, 'sleep', STATUS_FX.sleep);
   if (f & UF.STEALTH) {
-    const k = f & UF_CAMOU ? 'camou' : v.isEnemy ? 'stealth' : 'stealthAlly';
+    const k = f & UF.CAMOU ? 'camou' : v.isEnemy ? 'stealth' : 'stealthAlly';
     // a 迷彩 whose applier SOURCE_FX names draws its buff's own effect (the statuses below), not the common one
     const camouBy = k === 'camou' ? v.statusFrom?.get?.('camou')?.src : undefined;
     // an enemy's 隐匿 is its own invisible buff's effect: common_invisible for most, 假想敌：骨刺's enemy_acbunn_buff, 家族灭迹人's

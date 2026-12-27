@@ -19,7 +19,7 @@ import { diagnosticsText, matchBattles, battleCount as countBattles } from '../d
 import { copyText } from './clipboard.js';
 import { t, tc, N_ } from '../../../shared/i18n.js';
 import { net } from '../net.js';
-import { FEEDBACK_KINDS, FEEDBACK_TEXT_MAX, FEEDBACK_DIAG_MAX, FEEDBACK_BATTLES_MAX } from '../../../shared/local.js';
+import { FEEDBACK_KINDS, FEEDBACK_TEXT_MAX, FEEDBACK_DIAG_MAX, FEEDBACK_BATTLES_MAX } from '../../../shared/feedback.js';
 import { cx } from '../util.js';
 
 /** Whether this server keeps feedback (the last welcome's `feedback`) and the issue list reports are posted to, if any. */
@@ -39,7 +39,7 @@ export const issueSearchUrl = (issues, id) => `${issues}?q=${encodeURIComponent(
 /** A kind's label (context `feedback`: 错误 alone is too common a msgid). @param {string} k */
 const kindLabel = (k) => (k === 'bug' ? tc('feedback', '错误') : k === 'idea' ? tc('feedback', '建议') : tc('feedback', '其他'));
 
-/** A receipt id: 8 lower-case letters / digits (shared/local.js fb.send). @param {(n: number) => Uint8Array} [rand] */
+/** A receipt id: 8 lower-case letters / digits (shared/protocol.js fb.send). @param {(n: number) => Uint8Array} [rand] */
 export function feedbackId(rand = (n) => crypto.getRandomValues(new Uint8Array(n))) {
   const abc = 'abcdefghijklmnopqrstuvwxyz0123456789';
   return [...rand(8)].map((b) => abc[b % abc.length]).join('');

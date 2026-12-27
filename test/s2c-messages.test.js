@@ -28,6 +28,6 @@ test('every message type the server sends is in S2C, and every S2C type is sent'
   assert.ok(sent.has('m.public') && sent.has('m.roundDmg') && sent.has('room.state'), 'the sweep reads the frames');
   // a client message's name in the server's code (a replayed b.result) is no frame it sends
   const unlisted = [...sent].filter(([name]) => !S2C.includes(name) && !Object.hasOwn(C2S, name)).map(([name, files]) => `${name} (${files.join(', ')})`);
-  assert.deepEqual(unlisted, [], 'sent, but not in S2C: add it to shared/protocol.js S2C (or shared/local.js LOCAL_S2C) with its fields');
+  assert.deepEqual(unlisted, [], 'sent, but not in S2C: add it to shared/protocol.js S2C with its fields');
   assert.deepEqual(S2C.filter((name) => !sent.has(name)), [], 'in S2C, but the server never sends it: drop it from the list');
 });

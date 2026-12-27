@@ -1005,7 +1005,7 @@ export function fxAtlas() {
 }
 
 export const STATUS_KEYS = ['stun', 'freeze', 'cold', 'stealth', 'shield', 'fragile', 'sleep', 'invuln', 'silence', 'slow', 'bind', 'fear', 'weaken', 'levitate', 'taunt', 'burn', 'neural', 'necrosis', 'blocked', 'skill', 'doll', 'healFree', 'refraction'];
-STATUS_KEYS.push('camou'); // local patch: 迷彩 (위장) icon, apart from 隐匿 (render/units.js UF_CAMOU)
+STATUS_KEYS.push('camou'); // local patch: 迷彩 (위장) icon, apart from 隐匿 (render/units.js UF.CAMOU)
 
 /** @param {CanvasRenderingContext2D} c @param {string} key @param {number} x @param {number} y @param {number} s */
 function drawStatusIcon(c, key, x, y, s) {

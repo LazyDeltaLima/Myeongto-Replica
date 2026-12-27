@@ -96,7 +96,7 @@ test('seat colours: eight distinct hues for the 8-player seats, the first four u
 
 test('result charts: eight players without a faction get eight distinct colours; with factions no two share one', async () => {
   const { playerColors, colorDistance, SPARE_PLAYER_COLORS, DEFAULT_PLAYER_COLORS, MIN_COLOR_DE } = await load('public/js/ui/gameLogic/resultCharts.js');
-  const { CHAT_FACTIONS } = await load('shared/local.js');
+  const { CHAT_FACTIONS } = await load('shared/chat.js');
   const colorsOf = (factions) => [...playerColors(factions.map((f, i) => ({ playerId: `p${i}`, faction: f }))).values()];
   const plain = colorsOf(Array(8).fill(null)).map((x) => x.color);
   assert.equal(new Set(plain).size, 8);

@@ -22,7 +22,6 @@ import { UF, ANIM } from '../../shared/constants.js';
 import { DIE_ANIM_TIME, ATTACK_ANIM_TIME, DEPLOY_ANIM_TIME } from './constants.js';
 import { enemyStealthed } from './targeting.js';
 import { ownStun } from './buffs.js';
-import { UF_CAMOU, UF_LIFTOFF } from '../../shared/local.js'; // local patch
 /** @import { Unit } from './units.js' */
 
 /** @param {number} v */
@@ -113,14 +112,14 @@ export function flagsOf(u) {
   // 作战机制 §隐匿 "在被阻挡时开关会被关掉从而失去隐匿，阻挡状态解除后3s开关重新被开启"; targeting.js enemyStealthed): a
   // blocked 逐火 余烬 is drawn solid while the team beats it, and for 3 s after it slips away
   if (u.side === 'enemy' ? (f.stealth && enemyStealthed(u)) || f.camou : f.stealth || f.camou) bits |= UF.STEALTH;
-  if (f.camou && !(u.side === 'enemy' ? f.stealth && enemyStealthed(u) : f.stealth)) bits |= UF_CAMOU; // local patch: 迷彩 icon (shared/local.js)
+  if (f.camou && !(u.side === 'enemy' ? f.stealth && enemyStealthed(u) : f.stealth)) bits |= UF.CAMOU; // 迷彩 icon
   if (u.skill && u.skill.active && u.skill.kind !== 'passive') bits |= UF.SKILL;
   if (u.s.shield > 0 || /** @type {{ shieldHits: number }[]} */ (u.buffs).some((b) => b.shieldHits > 0)) bits |= UF.SHIELD;
   if (f.invulnerable) bits |= UF.INVULN;
   if (f.cold) bits |= UF.COLD;
   if (f.sleep) bits |= UF.SLEEP;   // (a 噩梦 is no sleep: the view draws it by its 'nightmare' status, render/fxstatus.js STATUS_FX)
   if (u.motion === 'FLY') bits |= UF.FLYING;
-  if (f.liftoff) bits |= UF_LIFTOFF;   // 起飞: drawn at the flyers' height (shared/local.js)
+  if (f.liftoff) bits |= UF.LIFTOFF;   // 起飞: drawn at the flyers' height
   return bits;
 }
 

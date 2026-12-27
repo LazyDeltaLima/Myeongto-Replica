@@ -44,7 +44,7 @@
 | 기능 | 주요 파일 | 자세히 |
 |---|---|---|
 | 한국어 번역 (UI·데이터·공식 문구) | `public/js/i18n/*`, `public/i18n/ko/*`, `tools/i18n/*` | — |
-| 협동 방 채팅, 채팅 맹약 (8개국, 맹약 아이콘) | `server/local-patch.js`, `shared/local.js`, `public/js/ui/chat.js`, `public/js/ui/faction.js`, `public/css/chat.css` | — |
+| 협동 방 채팅, 채팅 맹약 (8개국, 맹약 아이콘) | `server/local-patch.js`, `shared/chat.js`, `public/js/ui/chat.js`, `public/js/ui/faction.js`, `public/css/chat.css` | — |
 | 채팅 알림음 (다른 참가자의 새 채팅에 이모티콘 효과음, 설정에서 끄기·볼륨·간격·맹약 선택 알림) | `public/js/audio.js` `chatNotification`, `public/js/ui/chat.js`, `public/js/ui/settings.js` | `audio.md` 「채팅 알림음」 |
 | 로비 업데이트 소식 (허브의 「업데이트」 카드 — 휴대폰은 작전 팁 칸의 탭 — + 「업데이트 소식」 창, 원문 `CHANGELOG.md`) | `server/http/changelog.js`, `public/js/ui/patchNotes.js`, `public/js/screens/lobby.js`, `test/changelog.test.js` | `ui.md` 「로비 업데이트 소식」 |
 | 서버 재시작 예고 (배포 전 카운트다운, 마지막 5분 판 시작 거부) | `server/local-restart.js`, `public/js/ui/restartNotice.js`, `test/local-restart.test.js` | `ui.md` 「서버 재시작 예고」 |
@@ -114,7 +114,7 @@
 - 이 포크는 **자체 버전**(semver)을 쓴다. 1.0.0부터(공식 화면 재현판이 첫 정식판).
 - **1.2.0부터 버전은 하나**(관리자 결정 2026-10-09): 하드 포크로 원본 기반 숫자가 0.2.0에 멈췄고(0.2.1·0.2.2 수정은 이미 옮겨 와서 오히려
   틀린 정보), 그래서 `shared/constants.js APP_VERSION` 자체를 우리 버전으로 쓴다. `package.json`·`package-lock.json`·`CHANGELOG.md` 첫 항목이 같은 값
-  (`test/version.test.js`). `localVersion()`(`shared/local.js`)은 `APP_VERSION`을 그대로 돌려주며, 호환을 위해 `/healthz`·피드백 기록의 `local` 칸에 남는다.
+  (`test/version.test.js`). `localVersion()`(`shared/constants.js`)은 `APP_VERSION`을 그대로 돌려주며, 호환을 위해 `/healthz`·피드백 기록의 `local` 칸에 남는다.
   언어 팩의 `app` 범위 `>=0.2.0`은 1.2.0도 만족하므로 그대로 둔다.
 - 올리는 규칙(관리자 결정 2026-12-02 — 자리를 공식 위수협의의 업데이트 단위에 맞춘다. 그 전 규칙은 아래 「옛 규칙」):
   - **첫 자리(x.0.0)는 완전히 새로운 시즌이 추가될 때.** 2.0.0 = 「규정」 공개와 공식 행사 화면 이식(관리자 결정 2026-11-12).
@@ -147,6 +147,6 @@
   - 가끔 시간 문제로만 실패(단독 실행은 통과): `lobby` 「solo resume window」, `lobby-integration` 재접속, `match/realtime` 「real-time co-op over websockets」.
   - golden 다이제스트는 전투 규칙을 바꾸면 `npm run golden:update`로 다시 만든다(바뀐 결과가 의도한 것인지 먼저 확인).
 - 영역별 테스트 예: `test/local-patch.test.js`(서버 쪽 로컬 기능), `test/local-patch-battle.test.js`(전투 버그: 우타게 S2 그림·저지, 魔王 S3 재분배,
-  은신·위장 vs 스플래시, 污染秽蚀 vs 은신), `test/local-patch-camou.test.js`(위장 아이콘 `UF_CAMOU`), `test/local-patch-status-boomerang.test.js`
+  은신·위장 vs 스플래시, 污染秽蚀 vs 은신), `test/local-patch-camou.test.js`(위장 아이콘 `UF.CAMOU`), `test/local-patch-status-boomerang.test.js`
   (상태 이펙트 중첩, 回环射手 부메랑), `test/local-patch-hud.test.js`(전투 화면 UI: 화면 고정 단위, 아군 바 위치·색, 탄환 칸, 정비 칩, 장비 바, 적·보스 바,
   보스 SP, 원소 링, 공식 숫자, 상태 이펙트, 방향 표시).

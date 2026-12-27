@@ -5,14 +5,14 @@
 // hidden, byType?, finalByType?, hiddenByType? (the three by damage type), assist?: { leakerId: n } }; players[].unite { sent, through } (co-op); players[].faction (the chat faction);
 // bossPools { final, hidden: { maxHp, dealt } | null }.
 //
-// Player colors: the chat faction's own color (shared/local.js CHAT_FACTIONS, as the chat shows it) for a player who
+// Player colors: the chat faction's own color (shared/chat.js CHAT_FACTIONS, as the chat shows it) for a player who
 // picked one, else the default slot of the seat. Seats are taken in order, so every viewer sees the same colors (the
 // owner's decision of 2026-10-12): a color closer than MIN_COLOR_DE (OKLab ΔE × 100) to one an earlier seat holds — the
 // same faction, or one of the eight's six close pairs (쉐라그–에기르, 염국–라테라노, …) — falls back to a default slot; a
 // default slot itself only has to clear the faction colors in use (the four defaults are a set validated together), and
 // the spare violet (no faction is violet) comes when all four are too close; the other spares serve the 8-player mode.
 
-import { chatFaction } from '../../../../shared/local.js';
+import { chatFaction } from '../../../../shared/chat.js';
 import { damageShares } from './roundDamage.js';
 
 /** Default seat colors (a categorical set validated for the dark result screen: CVD ΔE ≥ 8 between neighbours). */

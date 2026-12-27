@@ -33,7 +33,7 @@
 // local-moderation.js). A line of a chat-banned browser (local-moderation.js chatMute) is shadowed: its sender gets it as
 // usual — now and in the history it resyncs, from any session of the same browser — and nobody else ever does (maintainer decision 2026-11-18: the ban covers
 // chat only and does not tell the banned player).
-// Chat faction: a seated player's nation tag (shared/local.js CHAT_FACTIONS) on their lines and avatar, announced as a
+// Chat faction: a seated player's nation tag (shared/chat.js CHAT_FACTIONS) on their lines and avatar, announced as a
 // `kind: 'faction'` line and sent as room.factions; shares the chat cooldown; spectators have none.
 //
 // Co-op leader HP: since 0.2.0 upstream's own rule (gamedata.js bossPoolShareOf, PR #209 — the same bloodPoint × alive
@@ -43,7 +43,7 @@ import { logMatchStats, logRoundEnd, logRoundStats, logsRounds } from './local-s
 import { FeedbackInbox } from './local-feedback.js';
 import { Moderation } from './local-moderation.js';
 import { ERR, MAX_SEATS } from '../shared/constants.js';
-import { CHAT_MAX_LEN, CHAT_COOLDOWN_MS, CHAT_HISTORY, seasonChatFaction } from '../shared/local.js';
+import { CHAT_MAX_LEN, CHAT_COOLDOWN_MS, CHAT_HISTORY, seasonChatFaction } from '../shared/chat.js';
 import { sendSession } from './net.js';
 import { OK, fail } from './reply.js';
 import { cleanLine } from './text.js';
@@ -266,7 +266,7 @@ function pickFaction(lobby, session, { faction }) {
   if (room.mode === 'solo') return fail(ERR.BAD_MSG, 'co-op rooms only');
   const seat = room.seatOf(session.playerId);
   if (!seat || seat.isBot) return fail(ERR.NOT_IN_ROOM);
-  if (!seasonChatFaction(faction, room.season)) return fail(ERR.BAD_MSG, 'not a chat faction of this season'); // shared/local.js chatFactionsOf
+  if (!seasonChatFaction(faction, room.season)) return fail(ERR.BAD_MSG, 'not a chat faction of this season'); // shared/chat.js chatFactionsOf
   const c = chatOf(room);
   if (c.factions.get(seat.playerId) === faction) return OK;
   const now = lobby.now();

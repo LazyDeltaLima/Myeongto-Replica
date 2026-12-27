@@ -11,7 +11,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { installFakePixi, fakeViewCtx } from './fakepixi.js';
 import { presetCamera } from '../../public/js/render/projection.js';
-import { UF_LIFTOFF } from '../../shared/local.js';
 import { UF } from '../../shared/constants.js';
 import { familySource } from '../helpers/sourceFamily.js';
 
@@ -100,7 +99,7 @@ test('UnitView.glide: the model goes out at the sweep speed, holds at the end fo
   const step = (s, n = Math.round(s * 60)) => { for (let i = 0; i < n; i++) v.update(s / n, cam, 0); };
   v.sync({ x: 4, y: 10, hp: 1000, maxHp: 1000, sp: 0, spMax: 0, flags: 0, anim: 0 });
   step(1 / 60);                    // on her tile, no skill
-  const snap = { x: 4, y: 10, hp: 1000, maxHp: 1000, sp: 0, spMax: 0, flags: UF_LIFTOFF | UF.SKILL, anim: 0 };   // S2 on, airborne (起飞)
+  const snap = { x: 4, y: 10, hp: 1000, maxHp: 1000, sp: 0, spMax: 0, flags: UF.LIFTOFF | UF.SKILL, anim: 0 };   // S2 on, airborne (起飞)
   v.sync(snap);
   v.glide(8, 10, { travel: 4 / 6, chant: 2.5 });
   step(1 / 3);
@@ -128,7 +127,7 @@ test('UnitView.glide: the model goes out at the sweep speed, holds at the end fo
 test('airborne lift: 予愿安洁莉娜 0.8, 凯尔希·思衡托 stays on her tile, 蒂比 0.8, a flyer FLY_HOVER', () => {
   const cam = presetCamera('prep', { width: 1280, height: 720 });
   const st = { picture: () => null, image: async () => null, spineEntry: () => null, spine: { acquire: async () => null, release() {} } };
-  for (const [defId, want, flags] of [[AGL, 0.8, UF_LIFTOFF | UF.SKILL], ['char_1052_kalts2', 0, UF_LIFTOFF], ['char_4191_tippi', 0.8, UF_LIFTOFF | UF.SKILL]]) {
+  for (const [defId, want, flags] of [[AGL, 0.8, UF.LIFTOFF | UF.SKILL], ['char_1052_kalts2', 0, UF.LIFTOFF], ['char_4191_tippi', 0.8, UF.LIFTOFF | UF.SKILL]]) {
     const v = new UnitView(fakeViewCtx(fake.P, { assets: st, cam: () => cam, lookupDef: () => recOf(defId) }), { id: 1, side: 'ally', kind: 'chess', defId, x: 4, y: 10, maxHp: 1000 }, {});
     v.sync({ x: 4, y: 10, hp: 1000, maxHp: 1000, sp: 0, spMax: 0, flags, anim: 0 });
     for (let i = 0; i < 120; i++) v.update(1 / 60, cam, 0);

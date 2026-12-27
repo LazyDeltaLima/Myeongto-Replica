@@ -12,10 +12,9 @@
 //   * everything else → the static files (static.js).
 // A route that throws is logged and answers 500.
 
-import { PROTOCOL_VERSION, APP_VERSION } from '../../shared/constants.js';
+import { PROTOCOL_VERSION, APP_VERSION, localVersion } from '../../shared/constants.js';
 import { buildTag } from './buildTag.js';
 import { setSecurityHeaders, sendError, sendJson, splitUrl } from './common.js';
-import { localVersion } from '../../shared/local.js'; // local patch: version label
 import { proxiedRequest } from './guards.js'; // local patch: /healthz through the proxy
 import { roomList } from '../local-rooms.js';
 import { CHANGELOG_URL, createChangelogReader } from './changelog.js';
@@ -62,7 +61,7 @@ export function createRequestHandler({ serveStatic, health, log, changelog = cre
       return;
     }
     const gen = health?.generation;
-    if (parts.rawPath === '/healthz' && proxiedRequest(req)) { sendJson(req, res, 200, { ok: true, version: PROTOCOL_VERSION, app: APP_VERSION, local: localVersion(), build: buildTag(), gen: gen?.id ?? null, draining: !!gen?.draining }); return; } // local patch: no counters through the proxy; `local` = shared/local.js localVersion
+    if (parts.rawPath === '/healthz' && proxiedRequest(req)) { sendJson(req, res, 200, { ok: true, version: PROTOCOL_VERSION, app: APP_VERSION, local: localVersion(), build: buildTag(), gen: gen?.id ?? null, draining: !!gen?.draining }); return; } // local patch: no counters through the proxy; `local` = shared/constants.js localVersion
     if (parts.rawPath === '/healthz') {
       sendJson(req, res, 200, healthReport(health));
       return;

@@ -14,8 +14,7 @@
 
 import os from 'node:os';
 import path from 'node:path';
-import { ERR } from '../shared/constants.js';
-import { RESTART_FINAL_MIN } from '../shared/local.js';
+import { ERR, RESTART_FINAL_MIN } from '../shared/constants.js';
 
 /** The minutes before the restart at which every connected player is told again (the first notice comes at the start). */
 export const RESTART_MARKS_MIN = Object.freeze([30, 10, 5, 3, 1]);

@@ -11,6 +11,11 @@ export const APP_VERSION = '2.1.9';
 /** A development build (the public `dev` branch): the title screen, the boot banner and the README say so, and
  * tools/package.mjs refuses to build a release zip from it without --allow-dev. */
 export const DEV_BUILD = /-dev$/.test(APP_VERSION);
+// local version (docs/rules/README.md 「버전 표기」): since 1.2.0 it is APP_VERSION itself — the hard fork has no
+// upstream base to show beside it. Kept for /healthz `local` and the feedback records, which the operator's deploy and
+// feedback scripts read (a server before 1.2.0 sends its own number there and the upstream base as `app`).
+/** @returns {string} the version */
+export const localVersion = () => APP_VERSION;
 
 export const MAX_SEATS = 4;
 /**
@@ -291,10 +296,25 @@ export function bossHitLimitOf(flags) {
   return n > 0 ? n : Infinity;
 }
 
-// Snapshot unit flag bits (DESIGN §8.2)
+/** Snapshot unit flag bits (DESIGN §8.2; server/sim/snapshot.js flagsOf). */
 export const UF = Object.freeze({
   BLOCKED: 1, STUNNED: 2, FROZEN: 4, STEALTH: 8, SKILL: 16, SHIELD: 32, INVULN: 64, COLD: 128, SLEEP: 256, FLYING: 512,
+  // CAMOU: the see-through state (STEALTH) is 迷彩 (위장, buffs.js camou), not 隐匿 — render/units.js shows its own icon (docs/LOCAL-PATCH.md "위장 아이콘"). Set only when no 隐匿 is in effect.
+  CAMOU: 1024,
+  // LIFTOFF: 起飞 (an airborne operator, buffs.js `liftoff`: 予愿安洁莉娜's skills, 凯尔希·思衡托's talent, 蒂比 …): render/units.js draws it at the
+  // flyers' height (FLY_HOVER) — the client lifts it as it does a flying unit (maintainer decision 2026-10-11; evidence: 予愿安洁莉娜 S3's
+  // range ring is authored 0.666 below / 0.414 in front of her feet, which puts it on her tile only from that height — docs/rules/render.md
+  // 「이륙 높이」)
+  LIFTOFF: 2048,
 });
+
+// the deploy's restart countdown (server/local-restart.js, public/js/ui/restartNotice.js): in its last RESTART_FINAL_MIN
+// minutes no new match starts and the connection banner counts down (maintainer 2026-10-09: 「재시작 직전 5분 전에 판을 막고,
+// 5분부터는 띠도 표시」)
+export const RESTART_FINAL_MIN = 5;
+
+/** The layer choices of the console's 완성 보드 (con.presetBoard `layers`; server/local-debug-board.js says what each puts on). */
+export const DEBUG_LAYER_LEVELS = Object.freeze(['keep', 'normal', 'strong', 'max']);
 
 export const ANIM = Object.freeze({ IDLE: 0, MOVE: 1, ATTACK: 2, SKILL: 3, DIE: 4, STUN: 5, DEPLOY: 6 });
 

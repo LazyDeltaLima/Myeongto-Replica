@@ -8,7 +8,6 @@
 // not met].
 
 import { UF, ANIM } from '../../../../shared/constants.js';
-import { UF_CAMOU } from '../../../../shared/local.js';
 import { statusFxKey } from '../fxstatus.js';
 import { LR_ADDON, parseDir } from '../face-turn.js';
 
@@ -32,9 +31,9 @@ const FLAGS = Object.freeze({
   STUNNED: (v) => !!((v.flags | 0) & UF.STUNNED),
   FROZEN: (v) => !!((v.flags | 0) & UF.FROZEN),
   COLD: (v) => !!((v.flags | 0) & UF.COLD),
-  // 隐匿 / 迷彩 share the stealth bit; 迷彩 adds UF_CAMOU (render/fxstatus.js wantedStatusFx)
-  INVISIBLE: (v) => ((v.flags | 0) & (UF.STEALTH | UF_CAMOU)) === UF.STEALTH,
-  CAMOUFLAGE: (v) => ((v.flags | 0) & (UF.STEALTH | UF_CAMOU)) === (UF.STEALTH | UF_CAMOU),
+  // 隐匿 / 迷彩 share the stealth bit; 迷彩 adds UF.CAMOU (render/fxstatus.js wantedStatusFx)
+  INVISIBLE: (v) => ((v.flags | 0) & (UF.STEALTH | UF.CAMOU)) === UF.STEALTH,
+  CAMOUFLAGE: (v) => ((v.flags | 0) & (UF.STEALTH | UF.CAMOU)) === (UF.STEALTH | UF.CAMOU),
   SILENCED: (v) => wears(v, 'silence'),
   FEARED: (v) => wears(v, 'fear'),
   DISARMED: (v) => wears(v, 'disarm'),

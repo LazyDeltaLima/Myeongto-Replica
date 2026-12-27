@@ -42,7 +42,7 @@ import { SkillSection, ModuleSection, ProfFilter, rowControlHit, QuickSkill, Qui
 import { useStore } from '../store.js';
 import { FactionIcon } from '../ui/faction.js';
 import { diyPresetStore, selectPreset, deletePreset, toggleBandLink, bandLinkTarget, BASE_LINK, presetSeasonOf } from '../ui/diyPresets.js';
-import { chatFactionsOf, chatFaction } from '../../../shared/local.js';
+import { chatFactionsOf, chatFaction } from '../../../shared/chat.js';
 import { t } from '../../../shared/i18n.js';
 import { cx } from '../util.js';
 

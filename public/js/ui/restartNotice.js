@@ -11,7 +11,7 @@
 import { store } from '../store.js';
 import { toast } from './toasts.js';
 import { t } from '../../../shared/i18n.js';
-import { RESTART_FINAL_MIN } from '../../../shared/local.js';
+import { RESTART_FINAL_MIN } from '../../../shared/constants.js';
 
 const TOAST_MS = 6000;
 /** Whether the connection banner shows the countdown: the last RESTART_FINAL_MIN minutes. @param {number | null} restartAt */

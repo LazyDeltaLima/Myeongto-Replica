@@ -11,7 +11,6 @@ import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { UF, ANIM } from '../../shared/constants.js';
-import { UF_CAMOU } from '../../shared/local.js';
 import { pauseIfNow, animPause, idlePause, clipOf, immuneTo } from '../../public/js/render/fx/pause.js';
 import { PAUSE_KEYS } from '../../public/js/render/fxplayer.js';
 import { familySource, blockOf } from '../helpers/sourceFamily.js';
@@ -59,7 +58,7 @@ test('pauseIfNow: the answered terms OR-ed (AND with `all`), the flags from the 
   assert.equal(pauseIfNow({ ...both, all: true }, view(UF.STUNNED)), false);
   const hid = { when: [{ flag: 'INVISIBLE', not: 1 }] };
   assert.equal(pauseIfNow(hid, view(UF.STEALTH)), false);
-  assert.equal(pauseIfNow(hid, view(UF.STEALTH | UF_CAMOU)), true, '迷彩 is no 隐匿');
+  assert.equal(pauseIfNow(hid, view(UF.STEALTH | UF.CAMOU)), true, '迷彩 is no 隐匿');
   assert.equal(pauseIfNow({ when: [{ combo: 'SLEEPING', not: 1 }] }, view(UF.SLEEP)), false);
   assert.equal(pauseIfNow({ when: [{ flag: 'SILENCED' }] }, view(0, { statuses: new Set(['silence']) })), true);
   assert.equal(pauseIfNow({ when: [{ back: 1 }] }, view(0, { dir: 'UP' })), true);

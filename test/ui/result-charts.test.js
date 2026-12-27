@@ -10,7 +10,7 @@ import {
   uniteFlows, hasUnitCharts, normalizeResult, leaderTypesOf,
 } from '../../public/js/ui/gameLogic.js';
 import { buildRecord, recordToResult, compactRecord } from '../../public/js/ui/stats.js';
-import { CHAT_FACTIONS, chatFaction } from '../../shared/local.js';
+import { CHAT_FACTIONS, chatFaction } from '../../shared/chat.js';
 
 const seats = (factions) => factions.map((f, i) => ({ playerId: `p${i}`, faction: f }));
 const colorsOf = (factions) => [...playerColors(seats(factions)).values()];

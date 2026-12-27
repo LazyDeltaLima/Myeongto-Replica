@@ -1,4 +1,4 @@
-// Local patch: the settlement screen's feedback (server/local-feedback.js inbox, shared/local.js fb.send, public/js/ui/
+// Local patch: the settlement screen's feedback (server/local-feedback.js inbox, shared/protocol.js fb.send, public/js/ui/
 // feedback.js packing, public/js/diag.js matchBattles).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,7 +13,7 @@ import { Match as RealMatch } from '../server/match/Match.js';
 import { FeedbackInbox, cleanFeedbackText, KEEP_DAYS, DAY_MS } from '../server/local-feedback.js';
 import { Moderation } from '../server/local-moderation.js';
 import { validateC2S } from '../shared/protocol.js';
-import { FEEDBACK_BATTLES_MAX } from '../shared/local.js';
+import { FEEDBACK_BATTLES_MAX } from '../shared/feedback.js';
 import { rememberBattle, clearBattles, matchBattles, battleCount, recordError, clearErrorLog, setBattleSource } from '../public/js/diag.js';
 import { packBattles, gzipBase64, feedbackId } from '../public/js/ui/feedback.js';
 import { TestClient } from './helpers/wsClient.js';

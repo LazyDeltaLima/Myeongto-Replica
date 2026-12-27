@@ -78,7 +78,6 @@ import { diamondTexture, shadowTexture, fxAtlas, tierChip, statusTexture, itemTe
 import { COLORS, TIER_COLORS, ENEMY_FRAME, UNIT, PROJ, statusIconKey, statusIconSuppressed } from './style.js';
 import { drawCrate, rowDepthKey, ROW_KEY, deviceBoxOf, DEVICE_BOX } from './tiles.js';
 import { CANNON_KEY } from '../../../shared/stage-cannon.js';
-import { UF_CAMOU, UF_LIFTOFF } from '../../../shared/local.js'; // local patch: 迷彩 icon; 起飞
 import { FacingMarker, facingTextures } from './facing.js'; // local patch: official facing marker
 import { EliteRing, eliteBadgeTexture, ELITE_BADGE } from './elite-mark.js'; // the prep elite ring (low quality) and badge (setting)
 import { faceOf, turnFace, turnWidth, dirVector, enemyLr, NEAR_SQ, SWITCH_TIME } from './face-turn.js'; // an operator turns to its target (「공격 방향」)
@@ -1326,7 +1325,7 @@ export class UnitView {
     this.flying = info.motion === 'FLY';
     this.hover = 0;               // flying: body height above the road / the ground under it
     this.sink = 0;                // 深水区: how far an enemy is drawn below the road (deepSink; z eases to −sink, its shadow fades out)
-    this.liftoff = false;         // an airborne (起飞) operator: drawn at the flyers' height too (shared/local.js UF_LIFTOFF)
+    this.liftoff = false;         // an airborne (起飞) operator: drawn at the flyers' height too (shared/constants.js UF.LIFTOFF)
     // a unit an Enemy prefab draws (an enemy, a walker, 炎佑 — its record's `assets.isEnemyModel`): its prefab's body height
     // (the record's `height`, absent = 0; HEIGHT_SPEED), whatever motion a kit gives it; null without such a record (FLY_HOVER)
     /** @type {number | null} */
@@ -2000,7 +1999,7 @@ export class UnitView {
     this.elFill = this.el ? s.elFill || 0 : 0; this.elUntil = this.el ? s.elUntil || 0 : 0; this.elDur = this.el ? s.elDur || 0 : 0;
     this.followSample(s, t);
     this.flying = !!(s.flags & UF.FLYING) || this.info.motion === 'FLY';
-    this.liftoff = !!(s.flags & UF_LIFTOFF);
+    this.liftoff = !!(s.flags & UF.LIFTOFF);
     // enemies keep to the road plane: ground enemies only ever walk low tiles (a rounding step onto a block edge must not
     // pop them up), and a flyer hovers its height (_ownHeight) above the road whatever tile it crosses — the official lift is one
     // constant over the route (docs/research/12), so a block under it is no step (GitHub #277: a flyer passing over one
@@ -2739,7 +2738,7 @@ export class UnitView {
 
   /** Whether what hides the unit leaves its model as it is: a 迷彩 while the effects draw, or a PLAIN_STEALTH_FX one is on. */
   _hiddenPlain() {
-    if (this.flags & UF_CAMOU && this._statusIcons === false) return true;
+    if (this.flags & UF.CAMOU && this._statusIcons === false) return true;
     const on = this._fxStatusOn;
     if (on?.size) for (const k of PLAIN_STEALTH_FX) if (on.has(k)) return true;
     return false;
@@ -3726,7 +3725,7 @@ export class UnitView {
     // 모양 아이콘을 제거해줘"): no shield icon over a summon — a trap's standing invulnerability is no status, and the view
     // cannot tell a skill's short one from it (only the UF.INVULN flag) [추정: summons show none]
     if (f & UF.INVULN && !this.isToken) push('invuln');
-    if (f & UF.STEALTH) push(f & UF_CAMOU ? 'camou' : 'stealth'); // local patch: 迷彩 (위장) has its own icon
+    if (f & UF.STEALTH) push(f & UF.CAMOU ? 'camou' : 'stealth'); // local patch: 迷彩 (위장) has its own icon
     for (const k of this.statuses) {
       if (out.length >= 4) break;
       if (k === 'skill') continue;
@@ -3737,7 +3736,7 @@ export class UnitView {
       const icon = statusIconKey(k);
       // flag-driven states are authoritative (a stale 'stun' status must not outlive the flag)
       if (!icon || icon === 'stun' || icon === 'freeze' || icon === 'sleep' || icon === 'stealth' || icon === 'invuln') continue;
-      if (icon === 'camou') continue; // local patch: flag-driven too (UF_CAMOU)
+      if (icon === 'camou') continue; // local patch: flag-driven too (UF.CAMOU)
       if (icon === 'cold' && (f & UF.FROZEN)) continue;
       push(icon);
     }

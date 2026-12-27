@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { launchBrowser, preparePage } from '../e2e/browser.mjs';
 import { TestClient } from '../helpers/wsClient.js';
-import { CHAT_FACTIONS } from '../../shared/local.js';
+import { CHAT_FACTIONS } from '../../shared/chat.js';
 
 const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const ENABLED = process.env.SP_E2E === '1' && existsSync(CHROME);

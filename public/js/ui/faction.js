@@ -1,4 +1,4 @@
-// Chat faction marks (local patch, shared/local.js CHAT_FACTIONS / server/local-patch.js): a faction is
+// Chat faction marks (local patch, shared/chat.js CHAT_FACTIONS / server/local-patch.js): a faction is
 // shown with its nation bond icon (data/assets.json bonds, a white glyph) tinted with the faction color.
 //
 //   FactionIcon     the tinted icon alone (chat picker, chip)
@@ -12,7 +12,7 @@ import { html } from './components.js';
 import { data, useData } from '../data.js';
 import { bondIconUrl } from '../assetUrls.js';
 import { useStore } from '../store.js';
-import { chatFaction } from '../../../shared/local.js';
+import { chatFaction } from '../../../shared/chat.js';
 import { t } from '../../../shared/i18n.js';
 
 /** Icon URL of a faction record, or null. @param {{ bond?: string } | null | undefined} f */

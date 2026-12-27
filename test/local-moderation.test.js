@@ -12,7 +12,7 @@ import { Moderation, NET_TTL_MS, SHARED_IDS, MOBILE_V4 } from '../server/local-m
 import { startServer } from '../server/index.js';
 import { StubMatch } from './helpers/StubMatch.js';
 import { TestClient } from './helpers/wsClient.js';
-import { CHAT_COOLDOWN_MS } from '../shared/local.js';
+import { CHAT_COOLDOWN_MS } from '../shared/chat.js';
 import { validateC2S } from '../shared/protocol.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');

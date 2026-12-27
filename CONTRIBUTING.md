@@ -169,7 +169,7 @@ This is a remake of the official mode; the official game decides.
   start with a date, and a change to a function takes the leading dates and the accounts of the old behaviour out of that
   function's comments. What stays: "maintainer decision YYYY-MM-DD", the official evidence, the reason beside an
   `[ASSUMED]`. No sweep over code you are not changing.
-- **Server-side hubs** of the fork's changes: `server/local-patch.js`, `shared/local.js`, `shared/local-diy.js`.
+- **Server-side hubs** of the fork's changes: `server/local-patch.js`, `shared/local-diy.js`.
 
 ## 5. Pull requests
 

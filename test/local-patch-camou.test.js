@@ -1,5 +1,5 @@
 // 迷彩 (위장) has its own status icon, apart from 隐匿 (은신) — maintainer decision 2026-10-06 (docs/LOCAL-PATCH.md
-// "위장 아이콘"). Snapshot flag UF_CAMOU (shared/local.js) → render/units.js icon 'camou' (textures.js atlas). Both keep
+// "위장 아이콘"). Snapshot flag UF.CAMOU (shared/constants.js) → render/units.js icon 'camou' (textures.js atlas). Both keep
 // the see-through look (UF.STEALTH).
 
 import { test, before, after } from 'node:test';
@@ -7,7 +7,6 @@ import assert from 'node:assert/strict';
 import { installFakePixi, fakeViewCtx } from './render/fakepixi.js';
 import { presetCamera } from '../public/js/render/projection.js';
 import { UF } from '../shared/constants.js';
-import { UF_CAMOU } from '../shared/local.js';
 import { makeBattle, castNow } from './helpers/battleHarness.js';
 import { flagsOf } from '../server/sim/snapshot.js';
 
@@ -23,8 +22,8 @@ after(() => fake.restore());
 const cam = () => presetCamera('normal', { width: 1280, height: 720 });
 const sample = (flags) => ({ x: 5, y: 10, hp: 1000, maxHp: 1000, sp: 0, spMax: 0, flags, anim: 0, vx: 0, vy: 0 });
 
-test('snapshot: 迷彩 sets UF_CAMOU next to UF.STEALTH; 隐匿 sets UF.STEALTH only (寒芒克洛丝 S1 = 迷彩)', () => {
-  assert.ok(UF_CAMOU > 0 && !Object.values(UF).includes(UF_CAMOU) && (UF_CAMOU & (UF_CAMOU - 1)) === 0, 'a free single bit');
+test('snapshot: 迷彩 sets UF.CAMOU next to UF.STEALTH; 隐匿 sets UF.STEALTH only (寒芒克洛丝 S1 = 迷彩)', () => {
+  assert.ok(UF.CAMOU > 0 && Object.values(UF).filter((v) => v === UF.CAMOU).length === 1 && (UF.CAMOU & (UF.CAMOU - 1)) === 0, 'a free single bit');
   const h = makeBattle({ seed: 1, units: [
     { chessId: 'chess_char_4_06_b', row: 10, col: 4, uid: 1, skillIndex: 0, carryState: { sp: 999 } },
     { chessId: 'chess_char_1_01_a', row: 10, col: 6, uid: 2 },
@@ -37,14 +36,14 @@ test('snapshot: 迷彩 sets UF_CAMOU next to UF.STEALTH; 隐匿 sets UF.STEALTH 
   assert.ok(kroos.s.flags.camou, 'S1 无痕 gives 迷彩');
   const fk = flagsOf(kroos);
   assert.ok(fk & UF.STEALTH, 'see-through like 隐匿');
-  assert.ok(fk & UF_CAMOU, '… marked as 迷彩');
+  assert.ok(fk & UF.CAMOU, '… marked as 迷彩');
   h.b.addBuff(other, { key: 'bond:siracusa:stealth', duration: 30, flags: { stealth: true }, status: 'stealth' });
   const fo = flagsOf(other);
   assert.ok(fo & UF.STEALTH);
-  assert.equal(fo & UF_CAMOU, 0, '隐匿 is not 迷彩');
+  assert.equal(fo & UF.CAMOU, 0, '隐匿 is not 迷彩');
   // both at once: 隐匿 wins the icon
   h.b.addBuff(kroos, { key: 't:stealth', duration: 30, flags: { stealth: true } });
-  assert.equal(flagsOf(kroos) & UF_CAMOU, 0);
+  assert.equal(flagsOf(kroos) & UF.CAMOU, 0);
 });
 
 test('render: the 迷彩 unit shows the camou icon, the 隐匿 one the stealth icon; a camou status never adds a second icon', () => {
@@ -54,7 +53,7 @@ test('render: the 迷彩 unit shows the camou icon, the 隐匿 one the stealth i
   assert.equal(style.statusIconKey('stealth'), 'stealth');
   const ctx = fakeViewCtx(fake.P, { cam });
   const a = new UnitView(ctx, { id: 1, side: 'ally', kind: 'chess', defId: 'char_x', tier: 3, x: 5, y: 10, maxHp: 1000, dir: 'RIGHT' });
-  a.sync(sample(UF.STEALTH | UF_CAMOU), 1);
+  a.sync(sample(UF.STEALTH | UF.CAMOU), 1);
   a.onStatus('camou', true);
   assert.deepEqual([...a._iconKeys()], ['camou']);
   const b = new UnitView(ctx, { id: 2, side: 'ally', kind: 'chess', defId: 'char_x', tier: 3, x: 6, y: 10, maxHp: 1000, dir: 'RIGHT' });

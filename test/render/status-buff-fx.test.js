@@ -8,7 +8,6 @@ import { makeBattle, enemyRec } from '../helpers/battleHarness.js';
 import * as F from '../../public/js/render/fxstatus.js';
 import { statusIconKey } from '../../public/js/render/style.js';
 import { UF } from '../../shared/constants.js';
-import { UF_CAMOU } from '../../shared/local.js';
 import { PLAYS } from '../helpers/fxPlays.js';
 import { activationEffects } from '../../public/js/render/fxmap.js';
 import { keyPlays } from '../helpers/fxBindings.js';
@@ -126,12 +125,12 @@ describe('client: status → the official buff effect', () => {
     assert.deepEqual(pallas(1), ['pallas_buff_01_start'], 'T1 英雄的诞生');
     assert.deepEqual(pallas(2), ['pallas_skill_03_buff_03'], 'S3 英勇的祝福 on a holder that is not 米诺斯');
     assert.deepEqual(pallas(3), ['pallas_buff_01_start', 'pallas_skill_03_buff_03'], 'both: S3\'s pauses T1\'s (pauseOther)');
-    const camou = (src) => tpl(unit('char_1035_wisdel', { flags: UF.STEALTH | UF_CAMOU, statuses: new Set(['camou']), statusFrom: new Map([['camou', { src, fx: null, n: 0 }]]) }));
+    const camou = (src) => tpl(unit('char_1035_wisdel', { flags: UF.STEALTH | UF.CAMOU, statuses: new Set(['camou']), statusFrom: new Map([['camou', { src, fx: null, n: 0 }]]) }));
     assert.deepEqual(camou('token_10035_wisdel_wward'), ['wisdel_camouflage_buff_01'], 'token_wisdel_host[Camouflage]');
     assert.deepEqual(camou('vulpis'), [], 'her own 迷彩 draws nothing: vulpis:camouShown does');
     assert.deepEqual(camou('kroos2'), ['common_buff_micai_01'], 'another applier keeps the common one');
     // (2026-12-27) a 迷彩 without the status, its buff with an effect of its own: 'turdus_s2[camouflage]' and 捕鳞蓑's
-    const alone = (key) => tpl(unit('char_1035_wisdel', { flags: UF.STEALTH | UF_CAMOU, statuses: new Set([key]) }));
+    const alone = (key) => tpl(unit('char_1035_wisdel', { flags: UF.STEALTH | UF.CAMOU, statuses: new Set([key]) }));
     assert.deepEqual(alone('turdus_s2[camouflage]'), ['turdus_skill_02_buff_01'], 'not the common one beside it');
     assert.deepEqual(alone('relic:rogue_2_relic_fight_132:camou'), ['rogue_2_relic_fight_132_buff']);
     // 묶음 S12: the equipment buffs held on their carrier
@@ -199,11 +198,11 @@ describe('client: status → the official buff effect', () => {
     // 寒芒克洛丝 S1's 迷彩 and 伊内丝 S2's 隐匿, by the skill; another 隐匿 beside it keeps the common effect
     const op = (id, skillIndex, flags, statuses = []) => names(unit(id, { info: { spine: id, defId: id, skillIndex }, flags, statuses: new Set(statuses) }));
     const KROOS = 'char_1021_kroos2', INES = 'char_4087_ines';
-    assert.deepEqual(op(KROOS, 0, UF.STEALTH | UF_CAMOU | UF.SKILL), ['kroos2_skill_01_buff']);
+    assert.deepEqual(op(KROOS, 0, UF.STEALTH | UF.CAMOU | UF.SKILL), ['kroos2_skill_01_buff']);
     assert.deepEqual(op(INES, 1, UF.STEALTH | UF.SKILL), ['ines_skill_02_buff_01']);
     assert.deepEqual(op(INES, 1, UF.STEALTH | UF.SKILL, ['stealth']), ['common_invisible', 'ines_skill_02_buff_01']);
     assert.deepEqual(op(INES, 1, UF.STEALTH, ['stealth']), ['common_invisible']);
-    assert.deepEqual(op(KROOS, 1, UF.STEALTH | UF_CAMOU | UF.SKILL), ['common_buff_micai_01']);
+    assert.deepEqual(op(KROOS, 1, UF.STEALTH | UF.CAMOU | UF.SKILL), ['common_buff_micai_01']);
   });
   test('the sim tags those buffs: 艾丽妮\'s 浮空 on the battle path', () => {
     const h = makeBattle({ defs: { enemies: { enemy_dummy: DUMMY } }, autoFinish: false, timeLimit: 60, seed: 1,

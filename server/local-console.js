@@ -28,7 +28,7 @@
 //                'hiddenCleared' | 'defeat' | 'eliminated'): the page shows its notice once per seq
 // m.public.console = true in a console match (main.js keeps no record of it; the HUD shows no mark — the panel is the sign).
 //
-// Commands (shared/local.js C2S, validated there; prep-only ones say so):
+// Commands (shared/protocol.js C2S, validated there; prep-only ones say so):
 //   con.funds { on }        the sender's funds pinned to pinValue (SP_DEBUG_FUNDS, else 99) or back to real funds
 //   con.bandUnlimited { on }   the sender's 规程 active 指令 without its use limits (ROUND_RESET / ALL_LIMIT counts and
 //                           COOLDOWN rounds; the cost and every other gate stay) or back to them — off by default
@@ -58,17 +58,17 @@
 // The successful commands are logged on the match (m.consoleLog, CONSOLE_LOG_MAX entries) and stored with a feedback
 // report sent from it (local-feedback.js).
 
-import { ERR, PHASE, BOND_LAYER_CAP } from '../shared/constants.js';
+import { ERR, PHASE, BOND_LAYER_CAP, DEBUG_LAYER_LEVELS } from '../shared/constants.js';
 import { PlayerState } from './match/PlayerState.js';
 import { Match } from './match/Match.js';
 import { diyRecord, diySlot, diySlotIds, isDiyModule } from '../shared/diy.js';
 import { localDiyPool } from '../shared/local-diy.js';
 import { checkDiyPicks, MODULE_NONE } from '../shared/protocol.js';
-import { strengthenedItemId } from '../shared/local.js';
+import { strengthenedItemId } from '../shared/itemRecord.js';
 import { diyGameData } from './match/player/diy.js';
 import { KITTED_CHARS } from './sim/content/kits/index.js';
 import { bandStages } from './sim/content/bands/meta.js';
-import { DEBUG_LAYER_LEVELS, applyDebugBoard, assignDebugBonds, bondMembers, debugBosses } from './local-debug-board.js';
+import { applyDebugBoard, assignDebugBonds, bondMembers, debugBosses } from './local-debug-board.js';
 import { OK, fail } from './reply.js';
 
 /**
@@ -84,7 +84,7 @@ import { OK, fail } from './reply.js';
  *   | { t: 'con.presetBoard', layers: 'keep' | 'normal' | 'strong' | 'max', bondId?: string }
  *   | { t: 'con.setBoss', final?: string, hidden?: string }
  *   | { t: 'con.setLayers', bondId: string, layers: number }
- *   | { t: 'con.resetLayers' }} ConsoleMsg a validated con.* message, one shape per `t` (shared/local.js C2S)
+ *   | { t: 'con.resetLayers' }} ConsoleMsg a validated con.* message, one shape per `t` (shared/protocol.js C2S)
  */
 
 export const DEBUG_PIN_DEFAULT = 99;
@@ -480,7 +480,7 @@ function run(m, ps, msg) {
 /**
  * Lobby side: a con.* message of `session` (server/local-patch.js onMessage).
  * @param {import('./lobby.js').Lobby} lobby @param {import('./net.js').Session} session
- * @param {{ t: string, [key: string]: unknown }} msg checked against shared/local.js C2S before it gets here
+ * @param {{ t: string, [key: string]: unknown }} msg checked against shared/protocol.js C2S before it gets here
  */
 export function consoleMessage(lobby, session, msg) {
   const room = lobby.roomOf(session);

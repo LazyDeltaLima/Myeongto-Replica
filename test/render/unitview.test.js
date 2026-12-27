@@ -597,7 +597,7 @@ describe('an enemy body stands at its prefab height (Enemy.HeightController)', (
 // back only when the take-off clip is over. The heights and clocks are her data record's `lift` (tools/build-data.mjs
 // opLift over char_modes.py height_moves), the record the field view's lookupDef hands the view.
 describe('司霆惊蛰 rises and lands on her charpack heights and clock', () => {
-  const LIFTOFF = 2048, SKILL = 16;   // shared/local.js UF_LIFTOFF, shared/constants.js UF.SKILL
+  const LIFTOFF = 2048, SKILL = 16;   // shared/constants.js UF.LIFTOFF, UF.SKILL
   const UNITS = JSON.parse(readFileSync(path.join(ROOT, 'data/backups.json'), 'utf8')).units;
   const lookupDef = () => UNITS.char_1043_leizi2;
   const sample = (flags) => ({ x: 5, y: 12, hp: 100, maxHp: 100, sp: 0, spMax: 0, flags, anim: 0 });
