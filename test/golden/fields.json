@@ -852,7 +852,7 @@
         "trap_185_vtlntw": [2,2,0,1700,16000]
       },
       "hooks": [1,56,6000,1334,1358,2476,2493,1151,28,35,112,112,0,38466,727,6,15,0,1,26,0,4,0],
-      "events": {"atk":1419,"castHit":46,"deploy":41,"die":35,"dmg":2475,"endScale":4,"engage":15,"face":71,"fx":906,"heal":4,"hide":10,"skill":224,"spawn":37,"status":1207,"swing":1388,"text":151,"tplfx":14,"voidHit":18},
+      "events": {"atk":1419,"castHit":46,"deploy":41,"die":35,"dmg":2475,"endScale":4,"engage":15,"face":71,"fx":926,"heal":4,"hide":10,"skill":224,"spawn":37,"status":1207,"swing":1388,"text":151,"tplfx":14,"voidHit":18},
       "fx": {
         "aoe": 38,
         "appear": 5,
@@ -873,6 +873,7 @@
         "kitHit": 7,
         "netStop": 4,
         "overclock": 1,
+        "parry": 20,
         "pull": 4,
         "quadShot": 2,
         "revive": 2,
@@ -942,8 +943,8 @@
         "trap_185_vtlntw": [2,2,0,1148,16000]
       },
       "hooks": [1,46,6000,275,275,481,479,1256,29,31,25,24,0,11249,97,2,21,2,1,22,0,0,2],
-      "events": {"atk":359,"castHit":1,"deploy":19,"die":29,"dmg":464,"engage":7,"face":15,"fx":210,"heal":6,"hide":4,"leak":2,"num":3,"skill":51,"spawn":37,"status":342,"swing":293,"text":1,"voidHit":17},
-      "fx": {"appear":2,"bandage":1,"charges":10,"disappear":2,"dodge":2,"enemySkill":18,"equip":11,"featherArrow":7,"flame":5,"garrisonGrant":1,"healField":1,"jungleSoul":2,"mote":27,"motes":24,"redistribute":15,"reweave":1,"riposte":2,"rockslide":1,"sandChains":4,"slash":42,"stacks":3,"summon":6,"sword":2,"talent":4,"telegraph":12,"truesilver":3,"vest":2},
+      "events": {"atk":359,"castHit":1,"deploy":19,"die":29,"dmg":464,"engage":7,"face":15,"fx":227,"heal":6,"hide":4,"leak":2,"num":3,"skill":51,"spawn":37,"status":342,"swing":293,"text":1,"voidHit":17},
+      "fx": {"appear":2,"bandage":1,"charges":10,"disappear":2,"dodge":2,"enemySkill":18,"equip":11,"featherArrow":7,"flame":5,"garrisonGrant":1,"healField":1,"jungleSoul":2,"mote":27,"motes":24,"parry":17,"redistribute":15,"reweave":1,"riposte":2,"rockslide":1,"sandChains":4,"slash":42,"stacks":3,"summon":6,"sword":2,"talent":4,"telegraph":12,"truesilver":3,"vest":2},
       "snaps": "aa928596 22b34b24 190e1470 986163ca 2f91de6f e3afe2b3 68f6b503 4d32eefc cf9feb99 c619ce67 117708ff 83438821 78762e46 5306fdc5 abaf1adb f5158000 bfad3524 4fef5144 c40c1afe d11fc498"
     },
     "boss-boss_7-pair": {

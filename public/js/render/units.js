@@ -1831,7 +1831,6 @@ export class UnitView {
     this.hpBg = bar(P, h, COLORS.hpBack, 0.85);
     this.hpGhost = bar(P, h, COLORS.hpGhost, 0.9);
     this.hpFill = bar(P, h, this.isEnemy ? (this.isBoss ? COLORS.hpBoss : COLORS.hpEnemy) : COLORS.hpAlly);
-    this.shieldBar = bar(P, h, COLORS.shield, 0.95);
     this.spBg = bar(P, h, COLORS.hpBack, 0.85);
     this.spFill = bar(P, h, COLORS.sp);
     this.spGlow = new P.Sprite(fxAtlas().tex.glow);
@@ -1840,7 +1839,7 @@ export class UnitView {
     this.spGlow.blendMode = P.BLEND_MODES.ADD;
     h.addChild(this.spGlow);
     // nothing shows until the first HUD update decides (a culled or prep view never draws bars)
-    for (const b of [this.hpBg, this.hpGhost, this.hpFill, this.shieldBar, this.spBg, this.spFill, this.spGlow]) b.visible = false;
+    for (const b of [this.hpBg, this.hpGhost, this.hpFill, this.spBg, this.spFill, this.spGlow]) b.visible = false;
     // local patch: official bars (hud-bars.js) — allies, enemies, bosses and the 卫戍协议 giant bosses
     const rec = this.isEnemy && this.ctx.lookupDef ? this.ctx.lookupDef(this.info) : null;
     const giant = giantBossOf(rec);
@@ -3325,14 +3324,9 @@ export class UnitView {
       this.hpFill.position.set(x0, cy); this.hpFill.width = bw * k; this.hpFill.height = bh;
       if (!this.isEnemy) this.hpFill.tint = k < 0.3 ? COLORS.hpAllyLow : COLORS.hpAlly;
     } else if (lp) /** @type {AllyBars | EnemyBars} */ (this.lpBars).hide();
-    // the official bars draw an ally's barrier amount inside the HP bar (hud-bars.js shieldedBar) and nothing for a hit-count
-    // 护盾 layer (BlockDamage `_showShieldUI` false in archet_t_2, kalts2_t_2[shield], mudrok_t_1, nearl2_s_2[shield]: its
-    // effects are the buff's own and the block's parry, fxgame.js) — no strip on an ally's official bars; it stays for an
-    // enemy's barrier and the plain bars
-    const shielded = showHp && (this.flags & UF.SHIELD) && !(lp && !this.isEnemy);
-    this.shieldBar.visible = !!shielded;
-    if (shielded && lp) { const u = hudU(this.ctx), b = /** @type {{ box: BarBox }} */ (this.lpBars).box; this.shieldBar.position.set(b.x0, b.top - 1.5 * u); this.shieldBar.width = b.w; this.shieldBar.height = Math.max(1.5, 2.5 * u); } // local patch: a strip over the official HP bar
-    else if (shielded) { this.shieldBar.position.set(x0, cy - bh / 2 - 1); this.shieldBar.width = bw; this.shieldBar.height = Math.max(1.5, bh * 0.35); }
+    // a barrier is a share of an ally's HP bar (hud-bars.js shieldedBar) and nothing else here: the client's UIHudEnemyHpSlider
+    // sets hpToShow / maxHp alone, and a hit-count 护盾 layer has no amount (BlockDamage `_showShieldUI` false) — those show by
+    // their buff's effect on the body and the block's parry (fxstatus.js, fxgame.js parryFx; docs/rules/ui.md 「전투 화면 UI」)
     // the official stored-charge mark over the unit (hud-bars.js SkillMark): an AUTO skill of several charges, while one is stored
     if (this.lpMark) { if (showBars && /** @type {number} */ (this.charge) > 0) this.lpMark.update(hs.x + sx, hs.y, hudU(this.ctx), /** @type {number} */ (this.charge), this.ctx.assets, this); else this.lpMark.hide(); }
     // a 猎手's rounds beside it (hud-bars.js HunterBar), made with the first ones it shows

@@ -14,7 +14,8 @@
 //             blackboard `sp` (「携带此技能时金币上限为N」; skill table spCost 0) — spBullets().
 //   shield: [[id, amount]] — an allied unit's barrier HP (屏障 / 护盾: the buffs' `shield` left, damage.js absorbs them), for
 //         the official HP bar's barrier part (client UIHudCharHpSlider + shieldUIController.shieldToShow; render/hud-bars.js
-//         shieldedBar). Allies only, as the client (its enemy HP sliders show none). A hit-count barrier (`shieldHits`) has
+//         shieldedBar). Allies only, as the client: its enemy HP slider shows none — an ally built from an enemy record (炎佑,
+//         the walkers) has that one too. A hit-count barrier (`shieldHits`) has
 //         no amount and is not listed.
 //   charge: [[id, n]] — an allied unit with `n` ≥ 1 stored charges of an AUTO skill that can be charged more than once
 //         (可充能N次: 瑕光 / 塞雷娅 S1 …), for the official mark over it (client UIHudCharSkillMarkPanel.UpdatePlugin: an
@@ -34,6 +35,8 @@
 //         boss SP bar (render/hud-bars.js; only bosses draw it).
 // The sim runs in the browser (public/js/battle/runner.js serves server/sim at /sim/), so this is client-side data.
 
+import { ENEMY_RECORD } from './targeting.js';
+
 /** @import { Battle } from './Battle.js' */
 /** @import { Unit } from './units.js' */
 /** @import { SkillRuntime } from './skills.js' */
@@ -52,7 +55,7 @@ export function hudLists(units, now = Infinity) {
     if (!u.alive || !u.deployed || u.hidden) continue;
     if (u.side === 'ally') {
       let sh = 0;
-      for (const b of /** @type {{ shield: number }[]} */ (u.buffs || [])) if (b && b.shield > 0) sh += b.shield;
+      if (!ENEMY_RECORD.test(u.defId)) for (const b of /** @type {{ shield: number }[]} */ (u.buffs || [])) if (b && b.shield > 0) sh += b.shield;
       if (sh >= 0.5) (out.shield || (out.shield = [])).push([u.id, Math.round(sh)]);
       const bar = bulletView(u.skill, u);
       if (bar) (out.ammo || (out.ammo = [])).push([u.id, bar[0], bar[1]]);

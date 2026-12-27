@@ -32,7 +32,8 @@ export const FX_KINDS = Object.freeze({
   cleanse: { a: 'healAoe', c: 0xdfffff, r: 0.9 }, revive: { a: 'summon', c: 0xfff0a8 }, reborn: { a: 'summon', c: 0xffd45a }, hpShare: { a: 'heal', c: 0xff9aa6 },
   spGain: { a: 'none', c: 0x6fd3ff }, reload: { a: 'sp', c: 0xffe066 },
   shield: { a: 'shield', c: 0xdfe8ff }, catShield: { a: 'shield', c: 0xffe0a8 }, saltWard: { a: 'shield', c: 0xbfeeff }, shell: { a: 'shield', c: 0xc8b890 },
-  vest: { a: 'shield', c: 0xdfe8ff }, sleepGuard: { a: 'shield', c: 0xa8b6ff }, truesilver: { a: 'shield', c: 0xfff3b8 }, shieldBreak: { a: 'shatter', c: 0xdfe8ff },
+  vest: { a: 'none', c: 0xdfe8ff }, // 阿利斯泰尔's vest: its barrier buff's effect on the body (fxTag 'buff:enemy_vtmstr_shld[fx]…')
+  sleepGuard: { a: 'shield', c: 0xa8b6ff }, truesilver: { a: 'shield', c: 0xfff3b8 }, shieldBreak: { a: 'shatter', c: 0xdfe8ff },
   turnDir: { a: 'none', c: 0xdfe8ff }, // a kit's mid-battle turn: state for the view, nothing drawn (shared/protocol.js fxDir)
   haul: { a: 'none', c: 0xffffff }, // a pull's time on an enemy: the view keeps its facing (app.js), the pull's own fx shows it
   netStop: { a: 'none', c: 0xffffff }, // 歌蕾蒂娅 S3's drawn 捕网 / 乌尔比安 S1's drawn anchor stops: its official effects end (render/fxgame.js harpoonStop)

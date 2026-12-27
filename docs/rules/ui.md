@@ -935,9 +935,13 @@ UI를 만들거나 고치는 사람이 모두 같은 기준으로 만들게 하�
   `Torappu/UI/Hp`, 클라 셰이더: uv.x > 1.003 − split이면 `_Color2`)의 `#bcdbdf` 불투명으로 그린다 — 따로 막대가 있는 게 아니라 HP 바가 배리어만큼 늘어난다. 아군만
   (적 HP 바에는 이 호출·머티리얼이 없다). 시뮬레이션이 `b.snap.shield = [[id, 남은 배리어]]`(버프 `shield` 합, `local-hud.js`)를 넘기고
   `hud-bars.js shieldedBar`가 같은 계산. 예: 烛煌(블레이즈 디 이그나이팅 스파크, 프라이멀 캐스터) 绝处重燃 쓰러짐 중 배리어 6000. 횟수형 배리어(`shieldHits`)는
-  양이 없어 안 그린다. 예전 「배리어 있음」 띠(HP 바 위 가는 줄)는 이제 아군 공식 바에서는 빼고(횟수형도 — 아래 「횟수형 护盾」), 적·공식 그림 없는 바에만 남김.
+  양이 없어 안 그린다(아래 「횟수형 护盾」).
   성능(관리자 요청 점검): 유닛 48개 전투에서 `ammoList` 0.5µs/스냅샷 = 스냅샷 전체(22.5µs)의 2.2 %, 칸은 `Texture.WHITE` 스프라이트라 배치가 늘지 않는다.
-- 보호막 줄(`UF.SHIELD`)은 공식 근거가 없어 적·옛 바에서만 HP 바 바로 위 얇은 줄로 유지. 상태 아이콘 줄은 머리 위 그대로(상태 표시 단계에서 바꿈).
+- **적의 보호막은 HP 막대에 안 보인다**(2026-12-27, 사용자 제보 — '툼스톤'; 공식 클라에서 확인): `UIHudEnemyHpSlider.UpdatePlugin`은 `hpToShow` / `maxHp`와 색만 넣고, 배리어 몫을 넣는
+  것(`UIFollowHpSlider.SetSplitValue`)은 아군 바 둘뿐이다. 적의 보호막은 그 버프의 몸 이펙트로 보인다(`docs/rules/fx.md` 「적 상태의 버프 이펙트」 — '툼스톤'·알리스테어·'즈자이' 등). 그래서 HP 바 위
+  흰 띠(`shieldBar`)를 모두 지움. 적 기록으로 만든 아군('염의 가호', 걷는 아군)도 클래스가 `Enemy`라 같은 바이고 배리어 몫이 없다(`local-hud.js`가 `shield`를 안 실음).
+  재발 방지: `test/sim/leader-barrier-layers.test.js`, `test/render/barrier-bar.test.js`.
+- 상태 아이콘 줄은 머리 위 그대로(상태 표시 단계에서 바꿈).
 - 횟수형 护盾(1회 피해를 통째로 막는 층, `shieldHits`; 2026-10-11 사용자 제보 「켈시 에스페란타 실드가 HP 바 위 가는 흰 줄 — 인게임과 다름」): 클라 버프 템플릿의
   `BlockDamage`가 `_showShieldUI` false — 아르케토 `archet_t_2`(EN), 켈시 에스페란타 `kalts2_t_2[shield]`(CN `buff_template_holder`), 머드락 `mudrok_t_1[shield_a/b/c]`,
   니어 더 래디언트 나이트 `nearl2_s_2[shield]` 모두 — 라 HP 바에는 아무것도 안 붙는다. 그래서 아군 공식 바의 띠를 뺐다(`units.js`). 보이는 것은 버프 자체 이펙트와

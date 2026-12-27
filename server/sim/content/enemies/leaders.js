@@ -554,7 +554,12 @@ function kitLeaderMisc(key, ab, e) {
         },
       }, {
         tick(b, e2, a, dt) { for (const p of b.players) b.addDp(p.playerId, -0.5 * b.flags.dpPerSec * dt); },
-      }, skill(s, (b, e2) => b.addBuff(e2, { key: 'ab:tombShield', shield: e2.s.maxHp * (s.bb.hp_ratio ?? 0), persist: true }), { atStrike: true })];
+      }, skill(s, (b, e2) => {
+        // enemy_flking_shiled: FinishBuffsById of the standing flking_shield[core], then a new one — template shield_all (every
+        // damage type; a hit taken whole plays the default block effect), INFINITY, its overrideEffectKey on the body
+        b.finishBuff(e2, 'ab:tombShield');
+        b.addBuff(e2, { key: 'ab:tombShield', shield: e2.s.maxHp * (s.bb.hp_ratio ?? 0), persist: true, visible: true, fxTag: 'buff:flking_shield[core]', blockFx: true });
+      }, { atStrike: true })];
     }
     case 'enemy_2048_smgrd': {
       // 持续在自身周围8格生成【国度】 (the 3×3 around its tile), 大幅降低其中我方单位的攻击速度; 对【国度】中的我方单位造成高额物理伤害.

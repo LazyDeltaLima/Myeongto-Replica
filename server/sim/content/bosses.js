@@ -1980,8 +1980,8 @@ function kitLucien(ab, e) {
 /** @param {AbState} ab @param {Unit} e @param {Battle} b @returns {AbList} */
 function kitLion(ab, e, b) {
   const eq = ab.sk.equip, eqA = ab.sk.equipA, st = ab.sk.store, stA = ab.sk.storeA, su = ab.sk.Suicide;
-  /** @type {{ sp: number, adv: boolean, vestSide: number }} the kit's state */
-  const P = { sp: 0, adv: false, vestSide: 0 };
+  /** @type {{ sp: number, adv: boolean, vestSide: number, vestFront: boolean }} the kit's state */
+  const P = { sp: 0, adv: false, vestSide: 0, vestFront: false };
   /** The x side (±1) the boss faces: its route's first column change from where it stands (none: +1). */
   const frontSide = (/** @type {Unit} */ e2) => {
     for (const l of (e2.route && e2.route.legs) || []) if (l && l.t === 'move' && Number.isFinite(l.c) && Math.abs(l.c - e2.x) > 1e-6) return Math.sign(l.c - e2.x);
@@ -2052,7 +2052,12 @@ function kitLion(ab, e, b) {
         // way: −x, the smaller column, for the official route (3,10) → (2,2)), then the other side each time. Until
         // 2026-10-15 the first was +x; maintainer decision 2026-10-15 [ASSUMED: facing while it waits = its route's way]
         const side = P.vestSide = P.vestSide ? -P.vestSide : frontSide(e2);
-        b2.addBuff(e2, { key: 'boss:vest', shield: (sk && sk.bb.dynamic) || 0, persist: true, visible: true, data: { side, cut: (sk && sk.bb.damage_resistance) || 0 } });
+        // its body effect goes by the same toggle (enemy_vtlionk_shld: `front` 1 — the first vest — makes [fx][back], 0
+        // [fx][front]), the standing one finished first (enemy_vtlionk_s2 FinishBuffsById); a hit the barrier takes whole plays
+        // the default block effect (its BlockDamage names none)
+        P.vestFront = !P.vestFront;
+        b2.finishBuff(e2, 'boss:vest');
+        b2.addBuff(e2, { key: 'boss:vest', shield: (sk && sk.bb.dynamic) || 0, persist: true, visible: true, blockFx: true, fxTag: `buff:enemy_vtmstr_shld[fx][${P.vestFront ? 'back' : 'front'}]`, data: { side, cut: (sk && sk.bb.damage_resistance) || 0 } });
         b2.fx('vest', { x: e2.x, y: e2.y, id: e2.id, side });
       } else if (q.defId === WAND_KEY) {
         // enemy_vtlionk_s2: SpawnTokenOnTargetTile trap_185_vtlntw (黄金回响) on the piece's tile

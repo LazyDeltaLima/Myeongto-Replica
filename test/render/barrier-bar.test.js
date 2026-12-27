@@ -42,11 +42,13 @@ describe('shieldedBar: the client slider math', () => {
 });
 
 describe('b.snap `shield` → the view', () => {
-  test('the sim lists allies\' barrier HP (not enemies\', not hit-count barriers); interp hands it to the sample', () => {
+  test('the sim lists allies\' barrier HP (not enemies\' nor an enemy-record ally\'s, not hit-count barriers); interp hands it to the sample', () => {
     const units = [
       { id: 1, alive: true, deployed: true, side: 'ally', buffs: [{ shield: 6000 }, { shield: 0 }] },
       { id: 2, alive: true, deployed: true, side: 'ally', buffs: [{ shieldHits: 2 }] },
       { id: 3, alive: true, deployed: true, side: 'enemy', buffs: [{ shield: 500 }] },
+      // built from an enemy record: the client's enemy HP slider, which shows no barrier
+      { id: 4, alive: true, deployed: true, side: 'ally', defId: 'enemy_9012_acloon', buffs: [{ shield: 500 }] },
     ];
     assert.deepEqual(hudLists(units).shield, [[1, 6000]]);
     const n = normalizeSnapshot({ t: 1, units: [[1, 2, 3, 10, 10, 0, 0, 0, 0], [2, 2, 3, 10, 10, 0, 0, 0, 0]], shield: [[1, 6000], [9, 5], 'x'] });
@@ -54,7 +56,7 @@ describe('b.snap `shield` → the view', () => {
     assert.equal(n.units.get(2).shield, undefined);
   });
 
-  test('a view with a barrier: the official bar grows by it and the presence strip stays off', () => {
+  test('a view with a barrier: the official bar grows by it', () => {
     const VP = { width: 1920, height: 1080 };
     const ctx = fakeViewCtx(fake.P, { assets: null, cam: () => presetCamera('prep', VP), viewport: () => VP });
     const v = new UnitView(ctx, { id: 1, side: 'ally', kind: 'op', defId: 'char_x', tier: 3, x: 5, y: 12, maxHp: 2000 }, {});
@@ -63,7 +65,6 @@ describe('b.snap `shield` → the view', () => {
     assert.ok(v.lpBars, 'official bars');
     assert.ok(near(v.lpBars.hp.width, 125 * 7000 / 8000, 1e-6));
     assert.ok(v.lpBars.shield.visible && near(v.lpBars.shield.width, v.lpBars.hp.width * 6000 / 7000, 1e-6));
-    assert.ok(!v.shieldBar.visible, 'no strip over it');
   });
 
   test('real battle: a barrier buff on an operator shows in the snapshot (amount and the SHIELD flag)', () => {

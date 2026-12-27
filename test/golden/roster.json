@@ -182,8 +182,8 @@
         "enemy_9016_acstmr": [1,1,0,0,8]
       },
       "hooks": [1,105,3300,519,519,598,687,205,87,91,18,18,0,16257,241,28,85,0,1,94,1,0,0],
-      "events": {"atk":585,"bounty":6,"castHit":2,"deploy":17,"die":91,"dmg":672,"engage":10,"face":80,"fx":158,"heal":169,"layer":1,"num":2,"skill":36,"spawn":101,"status":276,"swing":563,"text":36,"tplfx":2,"voidHit":18},
-      "fx": {"aoe":1,"blink":1,"ember":2,"enemySkill":2,"explode":9,"garrison":1,"haul":17,"mysticStore":19,"pulse":36,"reveal":1,"revive":2,"sleep":6,"stacks":1,"summon":55,"undying":1,"zone":4},
+      "events": {"atk":585,"bounty":6,"castHit":2,"deploy":17,"die":91,"dmg":672,"engage":10,"face":80,"fx":172,"heal":169,"layer":1,"num":2,"skill":36,"spawn":101,"status":277,"swing":563,"text":36,"tplfx":2,"voidHit":18},
+      "fx": {"aoe":1,"blink":1,"ember":2,"enemySkill":2,"explode":9,"garrison":1,"haul":17,"mysticStore":19,"parry":14,"pulse":36,"reveal":1,"revive":2,"sleep":6,"stacks":1,"summon":55,"undying":1,"zone":4},
       "snaps": "cb49ddcd be135c58 07f02286 27c5a51b 282bf433 a0676c52 ec5d1b78 bbd37cd8 ef66232b 98a77c04 95b8b1c6"
     },
     "roster-004": {
@@ -1811,8 +1811,8 @@
         "enemy_9006_actoxi": [12,4,6,9156,120666]
       },
       "hooks": [1,73,5100,486,486,1850,1850,18,45,66,81,82,0,7806,34,29,57,19,1,47,3,0,0],
-      "events": {"atk":687,"bounty":3,"deploy":16,"die":47,"dmg":1755,"engage":12,"face":34,"fx":154,"heal":18,"layer":3,"leak":19,"num":5,"skill":166,"spawn":69,"status":177,"swing":500,"text":83,"voidHit":95},
-      "fx": {"blink":1,"buff":2,"coin":20,"enemyShot":4,"enemySkill":4,"explode":13,"garrison":3,"hunterReload":8,"hunterRound":6,"parry":14,"shield":15,"shieldBreak":1,"stacks":10,"strike":9,"summon":4,"swire2Heal":8,"volley":11,"zone":21},
+      "events": {"atk":687,"bounty":3,"deploy":16,"die":47,"dmg":1755,"engage":12,"face":34,"fx":213,"heal":18,"layer":3,"leak":19,"num":5,"skill":166,"spawn":69,"status":181,"swing":500,"text":83,"voidHit":95},
+      "fx": {"blink":1,"buff":2,"coin":20,"enemyShot":4,"enemySkill":4,"explode":13,"garrison":3,"hunterReload":8,"hunterRound":6,"parry":73,"shield":15,"shieldBreak":1,"stacks":10,"strike":9,"summon":4,"swire2Heal":8,"volley":11,"zone":21},
       "snaps": "ab82f189 0834209c a18aa2bb ae1905e8 e427df36 503b45a4 b46fc5c7 3751861a 0283909e b29d69f1 5d5b27dc 88f96d30 75a9aad4 33282e3b 6488f422 738a6481 ccd06bbb"
     },
     "roster-028": {

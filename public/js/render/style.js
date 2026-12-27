@@ -85,7 +85,6 @@ export const COLORS = Object.freeze({
   sp: 0x6fd3ff,
   spReady: 0xffe066,
   spActive: 0xffb347,
-  shield: 0xdfe8ff,
 });
 
 /** Chess tier accents (theme.css --tier-1…6) and rarity-ish frames for enemies. */

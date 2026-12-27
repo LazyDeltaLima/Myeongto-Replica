@@ -422,7 +422,7 @@ test('#8 新约能天使 S2 开火成瘾症: the ally is the highest-仇恨值 o
   assert.ok(front.findBuff('angel2:stolen') && !back.findBuff('angel2:stolen'), 'the latest deployed (not the fastest attacker) is chosen');
   approx(front.s.shield, front.s.maxHp * bb.shield_max_hp_ratio, 'her shield: 180 % of HER max HP');
   approx(u.s.shield, u.s.maxHp * bb.shield_max_hp_ratio, 'his own: of his');
-  assert.ok(flagsOf(front) & UF.SHIELD, 'the ally shows the shield (b.snap flag: the HP-bar shield line)');
+  assert.ok(flagsOf(front) & UF.SHIELD, 'the ally shows the shield (b.snap flag)');
   const st = h.eventsOf('status').find((e) => e[1] === front.id && e[2] === 'angel2:barrier' && e[3] === 1);
   assert.ok(st && statusIconKey(st[2]) === 'shield', 'and the shield icon in its status row');
   const s0 = front.s.shield;

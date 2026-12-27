@@ -1478,7 +1478,7 @@
         "enemy_9028_acfncb": [1,0,1,0,4393]
       },
       "hooks": [1,136,6370,470,470,2664,2835,4087,55,128,28,28,18,19008,242,33,110,68,1,63,2,14,6],
-      "events": {"atk":542,"bounty":4,"castHit":3,"deploy":23,"die":60,"dmg":2779,"engage":12,"face":23,"fx":708,"heal":142,"layer":2,"leak":68,"skill":56,"spawn":127,"status":700,"swing":517,"text":8,"tplfx":6,"voidHit":13},
+      "events": {"atk":542,"bounty":4,"castHit":3,"deploy":23,"die":60,"dmg":2779,"engage":12,"face":23,"fx":710,"heal":142,"layer":2,"leak":68,"skill":56,"spawn":127,"status":704,"swing":517,"text":8,"tplfx":6,"voidHit":13},
       "fx": {
         "anchor": 2,
         "bulletClear": 1,
@@ -1498,6 +1498,7 @@
         "liberate": 1,
         "logosLexicon": 14,
         "palsy": 9,
+        "parry": 2,
         "phase": 5,
         "riposte": 3,
         "roadTiles": 2,
@@ -2638,8 +2639,8 @@
         "enemy_2008_flking": [1,0,1,16681,283]
       },
       "hooks": [1,62,5100,714,714,2141,2547,19360,23,50,61,62,0,20654,171,47,35,22,1,24,1,14,0],
-      "events": {"atk":783,"bounty":3,"castHit":3,"deploy":25,"die":28,"dmg":2279,"engage":12,"face":30,"fx":164,"heal":92,"layer":1,"leak":22,"skill":124,"spawn":52,"status":474,"swing":722,"tplfx":9,"voidHit":80},
-      "fx": {"burst":14,"crit":2,"emergency":3,"enemySkill":12,"enemySkillReady":18,"explode":15,"frostNova":3,"garrison":1,"haul":20,"healField":6,"hpShare":1,"kitHit":5,"liberate":1,"parry":6,"phase":1,"revive":1,"shield":1,"stacks":40,"substitute":3,"summon":2,"swap":3,"thorns":6},
+      "events": {"atk":783,"bounty":3,"castHit":3,"deploy":25,"die":28,"dmg":2279,"engage":12,"face":30,"fx":235,"heal":92,"layer":1,"leak":22,"skill":124,"spawn":52,"status":480,"swing":722,"tplfx":9,"voidHit":80},
+      "fx": {"burst":14,"crit":2,"emergency":3,"enemySkill":12,"enemySkillReady":18,"explode":15,"frostNova":3,"garrison":1,"haul":20,"healField":6,"hpShare":1,"kitHit":5,"liberate":1,"parry":77,"phase":1,"revive":1,"shield":1,"stacks":40,"substitute":3,"summon":2,"swap":3,"thorns":6},
       "snaps": "c6144a32 3080b4c3 ef678a05 a69b172f a3ef2553 8cb60b79 a3e61e63 14780c3f 9cc3ab5a abd60555 903b2c3a 554dccac fec6ac4c 8ead8e47 18e99180 0cbabf34 48398d45"
     },
     "roster-038": {

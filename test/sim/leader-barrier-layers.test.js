@@ -152,3 +152,36 @@ test('the enemy 泥岩\'s layers too; 鼠王\'s too (their default block effect,
   assert.deepEqual(parries(k.events, k.e.id), [['ab:sandDef[1]', 1, 0]], 'taken whole: common_buff_parry_01 on the render side');
   k.m.dispose?.();
 });
+
+// the client shows an enemy's barrier by its buff's effect on the body alone — its HP slider has no part for it (docs/rules/ui.md
+// 「전투 화면 UI」): the status names the client buff, and that buff has an effect in the enemy's extracted binding
+const MODES = new URL('../../public/assets/local/fx/enemy-modes.json', import.meta.url);
+const boundFx = (enemyKey, fx) => (fs.existsSync(MODES) ? JSON.parse(fs.readFileSync(MODES, 'utf8'))[enemyKey].buffFx[fx.slice('buff:'.length)] : null);
+
+test('“墓碑” through the real match path: its barrier shows flking_shield[core], takes every damage type with the default block effect, ends when spent and is made again by the next cast', async () => {
+  const { m, b, e, events } = await fieldWith('enemy_2008_flking');
+  const s = skb('enemy_2008_flking', 'refreshshield'), KEY = 'ab:tombShield';
+  const until = (t) => { while (b.time < t && !b.finished) b.step(); };
+  const ons = () => events.filter((x) => x[0] === 'status' && x[1] === e.id && x[2] === KEY).map((x) => x[3]);
+  while (!e.findBuff(KEY) && b.time < s.initCooldown + 3) b.step();
+  const amount = e.s.maxHp * s.bb.hp_ratio;
+  assert.equal(e.findBuff(KEY)?.shield, amount);
+  const fx = statusOn(events, e.id, KEY);
+  assert.equal(fx, 'buff:flking_shield[core]');
+  const bound = boundFx('enemy_2008_flking', fx);
+  if (bound) assert.deepEqual(bound, ['enemy_mdrock_skill_buff_01']);
+  b.dealDamage(null, e, { amount: 100, type: 'true' });
+  assert.deepEqual(parries(events, e.id), [[KEY, 1, 0]], 'a hit taken whole');
+  const left = e.findBuff(KEY).shield;
+  assert.equal(left, amount - 100);
+  const t = b.time;
+  until(t + s.cooldown + 2);
+  assert.equal(e.findBuff(KEY).shield, amount, 'whole again: a new buff');
+  assert.deepEqual(ons(), [1, 0, 1], 'the standing one is finished first');
+  b.dealDamage(null, e, { amount: amount + 50, type: 'true' });
+  b.step();
+  assert.ok(!e.findBuff(KEY));
+  assert.deepEqual(ons(), [1, 0, 1, 0], 'spent: its effect ends');
+  assert.deepEqual(b.errors.map((x) => x.error?.message), []);
+  m.dispose?.();
+});

@@ -5272,6 +5272,8 @@ test('阿利斯泰尔 防护背心: an animated vest gives a barrier and −80 %
   const st = skb('enemy_9032_aclionk', 'store').bb;
   assert.equal(v.shield, st.dynamic);
   assert.equal(v.data.side, -1, 'the first vest guards the FRONT (official `front` toggle from 0), the side it faces: −x');
+  const fxOf = () => h.eventsOf('status').filter((x) => x[1] === e.id && x[2] === 'boss:vest').map((x) => (x[3] ? x[5].fx : 0));
+  assert.deepEqual(fxOf(), ['buff:enemy_vtmstr_shld[fx][back]'], 'its body effect, by the same toggle (1 as the first starts)');
   const drop = (u, type) => { const s0 = v.shield; h.b.dealDamage(h.unit(u), e, { amount: 1000, type }); return s0 - v.shield; };
   for (const type of ['phys', 'arts']) {
     const cut = drop('t_gun', type), open = drop('t_mage', type);    // from the guarded side (−x), then the other side
@@ -5284,6 +5286,7 @@ test('阿利斯泰尔 防护背心: an animated vest gives a barrier and −80 %
   h.runUntil(() => !vest2.alive, skb('enemy_9032_aclionk', 'equip').spCost + 3);
   const v2 = e.findBuff('boss:vest');
   assert.equal(v2.data.side, 1);
+  assert.deepEqual(fxOf().slice(-2), [0, 'buff:enemy_vtmstr_shld[fx][front]'], 'the first one\'s ends, the other side\'s comes');
   const s0 = v2.shield;
   h.b.dealDamage(h.unit('t_mage'), e, { amount: 1000, type: 'phys' });
   const cut = s0 - v2.shield, s1 = v2.shield;
