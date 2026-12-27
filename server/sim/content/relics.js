@@ -20,7 +20,7 @@ import { ascensionRelic } from '../../../shared/ascensionRelics.js';
 import { atRootTile } from '../body.js';
 import { ATK_DOWN } from '../buffs.js';
 import { BUFF_PRIO, COLS, FATAL_PRIO, TICK } from '../constants.js';
-import { MISS_PRIORITY, hasHp, isHpLoss, onAttackOrSkill, rollAttackMiss } from '../damage.js';
+import { cutHitRate, hasHp, isHpLoss, onAttackOrSkill } from '../damage.js';
 import { hypot } from '../detmath.js';
 import { ENEMY_RECORD, PROF_BITS, absoluteRangeKeys, canTargetEnemy, missesGlobalBuffs } from '../targeting.js';
 import { N8, activeBondIds, bondLayers, bondMembers, directMods, isCoreBond, isGroundOp, isOp, onField, passiveBuff, playerOps, tierOf, tplFx } from './support/index.js';
@@ -796,7 +796,7 @@ export const BATTLE_RELICS = Object.freeze({
   rogue_1_relic_n14: dealtByDistance((d, v) => (d - v.from) / (v.to - v.from)),
   // 老者面: 持续伤害, no attack of the operator's, from a buff each enemy holds while it is blocked — a second after the block,
   // then every second, one that cannot be selected too (PeriodicDamageViaAtkToBlockees[Magic]). The miss is a 命中率 cut
-  // (damage.js rollAttackMiss)
+  // (damage.js cutHitRate)
   rogue_5_relic_blockg_2(battle, h) {
     const v = h.relic.values;
     /** @type {Map<Unit, { by: Unit, at: number }>} */
@@ -813,9 +813,8 @@ export const BATTLE_RELICS = Object.freeze({
         }
       }
     });
-    const rolls = new WeakMap();
     const chanceOf = (/** @type {Unit} */ e) => (isOp(e.blockedBy) && e.blockedBy?.ownerId === h.playerId ? v.miss : null);
-    battle.on('hit', (/** @type {HitEv} */ ev) => { rollAttackMiss(battle, rolls, ev, chanceOf); }, { priority: MISS_PRIORITY, calc: true });
+    cutHitRate(battle, chanceOf);
   },
   ...Object.fromEntries(SKILL_ATK.map((id) => [id, skillAtk])),
   rogue_5_relic_legacy_144: dodgeAtk('dodgePhys'), rogue_5_relic_legacy_145: dodgeAtk('dodgeArts'),

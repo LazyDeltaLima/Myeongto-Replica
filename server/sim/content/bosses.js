@@ -93,12 +93,12 @@ import {
   remainingRoute, stayRoute, stepToward, setHits, hitCount, setForm, lpLoss, blinkForward, canCast, unbalancedNow, absorbArts, shoot, attachShot,
   castStrikeAt, castLength, castView, triggerEnemySkill, multiHitTimes, atMultiHits, strikeOver, NO_TARGET,
 } from './enemies.js';
-import { afterCast } from './enemies/helpers.js';
+import { afterCast, castMiss, inCast } from './enemies/helpers.js';
 import { hypot, powi } from '../detmath.js';
 import { eventSteps, lifeTurns, pulseTurns, stopSteps } from '../projectiles.js';
 import { hitRect, bodyInRadius, segDist } from '../body.js';
 import { effectRecord } from './support/index.js';
-import { blockHit, isNormalDamage } from '../damage.js';
+import { blockHit, castMisses, isNormalDamage } from '../damage.js';
 import { boomLife, beforeHit } from './enemies/archetypes.js';
 /** @import { Battle } from '../Battle.js' */
 /** @import { Unit } from '../units.js' */
@@ -2046,7 +2046,7 @@ function kitLion(ab, e, b) {
     for (const q of storePool(b2, e2, sword).slice(0, n)) {
       if (q.defId === 'enemy_10028_vtswd') {
         const t = b2.rng.pick(targetsNear(b2, e2, range()));
-        if (t) { b2.fx('sword', { x: q.x, y: q.y, from: q.id, to: t.id }); hurt(b2, e2, t, e2.s.atk * ((sk && sk.bb.atk_scale) || 0), 'phys'); }
+        if (t) { b2.fx('sword', { x: q.x, y: q.y, from: q.id, to: t.id }); hurt(b2, e2, t, e2.s.atk * ((sk && sk.bb.atk_scale) || 0), 'phys', { missed: castMisses(b2, e2, 1) }); }   // (CommonAbilities/s2range, a RangedAttack: a roll of its own)
       } else if (q.defId === 'enemy_10029_vtshld') {
         // the guarded side alternates with every vest activated (official template enemy_vtlionk_shld `front` toggle,
         // the boss buff's `front` starting at 0): the first vest guards the FRONT, the side the boss faces (its route's
@@ -2726,7 +2726,7 @@ function kitArmor(ab, e) {
     if (slam) b2.fx('enemySkill', { x: e2.x, y: e2.y, id: e2.id, ability: slam.name, n: 1, ...castView(e2, slam, true) });
     const at = (slam && castStrikeAt(e2, slam.cast, slam.bb)) || 0, len = slam ? castLength(e2, slam.cast, slam.bb) : 0;
     // (both in the coroutine turn: its ability's waits)
-    b2.after(Math.max(0, at - 1e-9), () => { if (e2.alive && f.state === 'slam') strike(b2, e2); }, { owner: e2, coroutine: true, late: true });
+    b2.after(Math.max(0, at - 1e-9), inCast(b2, () => { if (e2.alive && f.state === 'slam') strike(b2, e2); }, castMiss(b2, e2, slam)), { owner: e2, coroutine: true, late: true });
     b2.after(Math.max(0, len - 1e-9), () => { if (e2.alive && f.state === 'slam') land(b2, e2); }, { owner: e2, coroutine: true, late: true });
   };
   // Launch (acfnc[trigger-armor-launch]): it plays Move_A_Begin in its first mode — acfnca[vfx] (enemy_acfnca_move_01) from
@@ -3287,8 +3287,9 @@ function kitJu(ab) {
   const crushStart = (/** @type {Battle} */ b2, /** @type {Unit} */ e2) => {
     b2.fx('enemySkill', { x: e2.x, y: e2.y, id: e2.id, ability: crush ? crush.name : 'CombatAoe' });
     const k = P.cast = { cuts: e2.castCuts, tgt: e2.blockedBy };
-    if (crush && crushHit > 0) afterCast(b2, e2, crush.cast, eventSteps(crushHit) * TICK, () => { if (e2.alive && P.cast === k && !ownSwingCut(e2, k)) crushNow(b2, e2); });
-    else crushNow(b2, e2);
+    const strike = inCast(b2, () => crushNow(b2, e2), castMiss(b2, e2, crush));   // (its blast is a buff's trigger: no part of the cast)
+    if (crush && crushHit > 0) afterCast(b2, e2, crush.cast, eventSteps(crushHit) * TICK, () => { if (e2.alive && P.cast === k && !ownSwingCut(e2, k)) strike(); });
+    else strike();
   };
   const crushNow = (/** @type {Battle} */ b2, /** @type {Unit} */ e2) => {
     const tgt = P.cast && P.cast.tgt;

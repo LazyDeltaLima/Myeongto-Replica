@@ -15,7 +15,7 @@
 //   failed roll misses as a whole: every target and hit of that attack, its splash, and the 晕眩 / 停顿 … it would carry (not
 //   the attacker's own marks and 元素损伤: docs/rules/sim.md 「명중률 감소는 한 우선순위에서 굴린다」). Here: one roll per enemy attack (its `attackId`) while the
 //   attacker stands in a Raidian's current attack range (S3's included), made by a battle-wide `hit` handler at
-//   MISS_PRIORITY — before the enemy content's own hit riders (content/enemies.js, priority 200) and everything else —
+//   cutHitRate, at MISS_PRIORITY — before the enemy content's own hit riders (content/enemies.js, priority 200) and everything else —
 //   which marks every damage instance of a missed attack (damage.js rollAttackMiss). A target's own 闪避 is a separate roll
 //   in the damage pipeline. [ASSUMED] the roll is made at the attack's first damage instance (a ranged enemy's at its
 //   projectile's arrival; it stands still through its attack clip) rather than at its wind-up; two Raidians' cuts never
@@ -35,14 +35,13 @@
 //   +0.2 whatever the number of enemies); HP / ATK in the stats; T1 changes at level 2 / 3 (composed talents).
 
 import { canTargetEnemy } from '../../../targeting.js';
-import { MISS_PRIORITY, rollAttackMiss } from '../../../damage.js';
+import { cutHitRate } from '../../../damage.js';
 import { bodyInRange } from '../../../body.js';
 import { num, talentBb, moduleBb, skillRec, statBuff, spTimeBonus, enemyInRange, up, batMod, skillBbOf, count, adjacent4 } from '../shared/tier1.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
-/** @import { HitEv } from '../../support/index.js' */
 
 const S1 = 'skchr_acsupo_1';
 const S2 = 'skchr_acsupo_2';
@@ -58,8 +57,8 @@ const s3On = (unit) => !!(unit.skill && unit.skill.active && unit.skill.id === S
 
 // ---- 诱引 (T2): one battle-wide handler over every Raidian of the battle -------------------------------------------
 /**
- * battle → { srcs: [{ unit, phys, arts }], last: WeakMap(enemy → { id, miss }) }.
- * @typedef {{ srcs: Array<{ unit: Unit, phys: number, arts: number }>, last: WeakMap<Unit, { id: unknown, miss: boolean }> }} LureState
+ * battle → { srcs: [{ unit, phys, arts }] }.
+ * @typedef {{ srcs: Array<{ unit: Unit, phys: number, arts: number }> }} LureState
  * @type {WeakMap<Battle, LureState>}
  */
 const LURE = new WeakMap();
@@ -77,20 +76,15 @@ function lureCut(st, e, type) {
   return Math.min(1, cut);
 }
 
-/** @param {Battle} battle @param {LureState} st @param {HitEv} ctx */
-function lureHit(battle, st, ctx) {
-  rollAttackMiss(battle, st.last, ctx, (e, type) => lureCut(st, e, type) || null);
-}
-
 /** @param {Battle} battle @param {Unit} unit @param {number} phys @param {number} arts */
 function installLure(battle, unit, phys, arts) {
   if (!phys && !arts) return;
   let st = LURE.get(battle);
   if (!st) {
-    st = { srcs: [], last: new WeakMap() };
+    st = { srcs: [] };
     LURE.set(battle, st);
     // no owner: it serves every Raidian of the battle, whichever is on the field
-    battle.on('hit', (ctx) => lureHit(battle, /** @type {LureState} */ (st), ctx), { priority: MISS_PRIORITY, calc: true });
+    cutHitRate(battle, (e, type) => lureCut(/** @type {LureState} */ (st), e, type) || null);
   }
   st.srcs.push({ unit, phys, arts });
 }

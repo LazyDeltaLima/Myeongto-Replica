@@ -27,7 +27,7 @@
 
 import { COLS } from '../../../constants.js';
 import { canTargetEnemy } from '../../../targeting.js';
-import { MISS_PRIORITY, rollAttackMiss } from '../../../damage.js';
+import { cutHitRate } from '../../../damage.js';
 import { talentBb, moduleBb, traitBb, onDamagedOrVoid, instantKind } from '../shared/tier1.js';
 import { aura } from '../shared/tier3.js';
 import { live, selectedSkill, skillGridOf, batOf, enemiesIn, ANY } from '../shared/tier6.js';
@@ -155,20 +155,17 @@ function ascalon(bb, chess, def) {
         const missPhys = Math.abs(num(bb['attack@damage_hitrate_physical'], -0.3));
         const missArts = Math.abs(num(bb['attack@damage_hitrate_magical'], -missPhys));
         const heal = () => { if (live(unit)) battle.heal(unit, unit, unit.s.maxHp * num(bb['attack@hp_ratio'], 0.05), { self: true }); };
-        const rolls = new WeakMap(); // one roll per attack (PRTS 命中率 「开始攻击时」)
         const chanceOf = (/** @type {Unit} */ e, /** @type {'phys' | 'arts'} */ type) => {
+          if (!unit.skill?.active || unit.skill.id !== 'skchr_ascln_3' || e.isFlying) return null;
           // (2026-10-07 port) rangeKeys is an array: the old `(unit.rangeKeys || new Set()).has?.(…)` was always
           // undefined, so the miss never happened — the same bug the 2026-10-06 audit fixed in S2
           const inR = unit.rangeKeySet || new Set(unit.rangeKeys || []);
           return inR.has(Math.round(e.y) * COLS + Math.round(e.x)) ? (type === 'arts' ? missArts : missPhys) : null;
         };
-        // at MISS_PRIORITY, as every 命中率 cut (damage.js rollAttackMiss)
-        battle.on('hit', (/** @type {HitEv} */ c) => {
-          if (!unit.skill?.active || unit.skill.id !== 'skchr_ascln_3' || c.source?.isFlying) return;
-          const missed = rollAttackMiss(battle, rolls, c, chanceOf);
-          // 敌人未命中自身: once per missed attack
-          if (missed === 'first' && c.target === unit) heal();
-        }, { owner: unit, priority: MISS_PRIORITY, calc: true });
+        cutHitRate(battle, chanceOf, { owner: unit });
+        // 敌人未命中自身: every damage on her a miss cancels, whoever's cut made it (ascln_s_3[self] ON_TAKE_DAMAGE,
+        // FilterModifierCancelReason HIT_FAILED)
+        battle.on('voidHit', (/** @type {HitEv} */ c) => { if (c.target === unit && c.dmg.cancelBy === 'hitFailed' && unit.skill?.active && unit.skill.id === 'skchr_ascln_3') heal(); }, { owner: unit });
         battle.on('dodge', (c) => { if (c.target === unit && unit.skill?.active && unit.skill.id === 'skchr_ascln_3') heal(); }, { owner: unit });
       }
     },

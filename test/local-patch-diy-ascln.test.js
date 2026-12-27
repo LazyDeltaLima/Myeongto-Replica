@@ -111,7 +111,7 @@ describe('阿斯卡纶 kit — research 2026-10-07 §4 fixes', () => {
     assert.equal(low.unit(1).buffs.find((x) => x.key === 'ascln:aspd').mods.aspd, t1.attack_speed, 'no high ground: base only');
   });
 
-  test('A6: S3 hit rate — one roll per enemy attack, every damage instance of it shares the result and a missed one stops the hook; one heal per missed attack', () => {
+  test('A6: S3 hit rate — one roll per enemy attack, every damage instance of it shares the result and a missed one stops the hook; one heal per missed damage on her', () => {
     const h = arena({ sk: 2 });
     const u = h.unit(1);
     const hitter = h.spawn('enemy_hitter', { pos: [10, 5] });
@@ -140,8 +140,8 @@ describe('阿斯卡纶 kit — research 2026-10-07 §4 fixes', () => {
     assert.equal(split, 0, 'both instances of an attack agree');
     const rate = misses / 300, want = Math.abs(recOf({ sk: 2 }).skill.bb['attack@damage_hitrate_physical']);
     assert.ok(Math.abs(rate - want) < 0.08, `miss rate ${rate.toFixed(3)} (want ${want})`);
-    // (a missed instance never reaches her own dodge roll, which heals too)
-    assert.ok(missHeals.every((n) => n === 1), `one heal per missed attack (${[...new Set(missHeals)]})`);
+    // (ascln_s_3[self] ON_TAKE_DAMAGE, HIT_FAILED: each of the two; a missed instance never reaches her own dodge roll, which heals too)
+    assert.ok(missHeals.every((n) => n === 2), `one heal per missed damage (${[...new Set(missHeals)]})`);
   });
 
   test('A7: taunt level −1 (data), S3 +2 → +1 — the 伏击客 profile adds no second −1', () => {

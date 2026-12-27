@@ -11,17 +11,18 @@ import { MISS_PRIORITY, rollAttackMiss } from '../../server/sim/damage.js';
 const EXUSIAI = 'chess_char_3_01_a';
 const E3 = getData({ season: 'act3autochess', log: { warn() {}, error() {}, info() {} } }).enemies;
 
-/** Enemy `key` beside two operators; `miss` = every attack of an enemy misses. */
-function field(key, miss) {
+/** Enemy `key` beside two operators; `miss` = every attack of an enemy misses, 'casts' = every skill cast of an attack class. `block`: a third one stands in its way. */
+function field(key, miss, block = null) {
   const h = makeBattle({
     ...(E3[key] ? { defs: { enemies: { [key]: E3[key] } } } : null),
     timeLimit: 60, autoFinish: false, seed: 1, flags: { dpInit: 50, dpPerSec: 0, dpMax: 999 },
-    units: [{ uid: 1, chessId: EXUSIAI, row: 10, col: 4 }, { uid: 2, chessId: EXUSIAI, row: 10, col: 5 }],
+    units: [{ uid: 1, chessId: EXUSIAI, row: 10, col: 4 }, { uid: 2, chessId: EXUSIAI, row: 10, col: 5 }, ...(block ? [{ uid: 3, chessId: block, row: 10, col: 3 }] : [])],
     enemies: [{ key, time: 0, pos: [3, 10], count: 1 }],
   });
+  if (miss === 'casts') h.b.on('castRoll', (c) => { c.missed = true; });
   h.step();
   const rolls = new WeakMap(), b = h.b;
-  if (miss) b.on('hit', (c) => { rollAttackMiss(b, rolls, c, () => 1); }, { priority: MISS_PRIORITY, calc: true });
+  if (miss === true) b.on('hit', (c) => { rollAttackMiss(b, rolls, c, () => 1); }, { priority: MISS_PRIORITY, calc: true });
   const e = b.enemies.find((x) => x.defId === key), [u, v] = [h.unit(1), h.unit(2)];
   assert.ok(e && u && v, key);
   for (const x of [u, v]) { x.hp = x.s.maxHp; x.baseDodge = null; }
@@ -126,4 +127,46 @@ test('the damage an enemy ability adds from `hitOut` / `struck` says whether its
   }
   assert.ok(seen >= 8, `the scan sees them (${seen})`);
   assert.deepEqual(bad, [], 'damage of the attack\'s own ability misses with it: pass `missed: c.dmg.missed` — docs/rules/sim.md 「명중률 감소는 한 우선순위에서 굴린다」');
+});
+
+const BLOCKER = 'chess_char_1_04_a';
+
+/** What lands from these while every skill cast misses, and why the client lets it: only the running projectile's or ability's miss counts
+ *  (`Entity._VerifyAbilityDamageMiss`), not for a buff's own trigger, nor for a damage of the BUFF kind. '-' = outside a cast. */
+const NOT_THE_CASTS = {
+  enemy_1272_nhtank: '-', enemy_1272_nhtank_2: '-',         // the 污染秽蚀 zone (true, BUFF)
+  enemy_1273_stmgun_2: 'Cannon',                            // enemy_stmgun_s, 0.2 s after each hit
+  enemy_1275_dwlock_2: 'DeathEye',                          // LineAttack: `_attackType` BUFF
+  enemy_1512_mcmstr: '-', enemy_2050_smsha: '-',            // the splash / chain of a normal attack (not rolled in this test)
+  enemy_1513_dekght_2: 'TripleAttack',                      // dekght_2[aoe], `interval` s after the arrow
+  enemy_1521_dslily: 'Rockfall',                            // dslily_rockfall[damage], 1 s later
+  enemy_2124_dyjsfg: '-',                                   // enemy_dyjsfg_t[combat_damage], the trample
+  enemy_9017_achunt: '-', enemy_9017_achunt_2: '-',         // the line's and the charge's damage (talents)
+  enemy_9021_acduml: '-', enemy_9021_acduml_2: '-', enemy_9022_acdumm: '-',   // their normal attack (not rolled in this test)
+  enemy_9033_acdeer: 'Lasso',                               // enemy_smdeer_lasso_damage (BUFF)
+  enemy_9037_aceel_2: 'ShieldGen',                          // 雷暴, whatever is cast meanwhile
+};
+
+test('an attack-class skill misses whole when its cast does: every enemy with one, all its casts missing', () => {
+  const base = getData({ log: { warn() {}, error() {}, info() {} } }).enemies;
+  const rolls = (c) => !!c && (!!c.roll || (c.subs || []).some(rolls));
+  /** @type {Record<string, Set<string>>} */
+  const landed = {}, missed = {}, stunned = {};
+  const put = (o, key, e) => { (o[key] ??= new Set()).add(e.mem.ab.casting?.a.name ?? '-'); };
+  for (const [key, def] of Object.entries({ ...E3, ...base })) {
+    if (!Object.values(def.raw?.skillCast ?? def.skillCast ?? {}).some(rolls)) continue;
+    for (const block of [null, BLOCKER]) {
+      const { h, b, e } = field(key, 'casts', block);
+      b.on('damaged', (c) => { if (c.source === e && c.target.side === 'ally' && c.type !== 'element' && c.amount > 0 && (!c.dmg.isAttack || c.dmg.tags.includes('spSkillHit'))) put(landed, key, e); });
+      b.on('voidHit', (c) => { if (c.source === e && c.dmg.cancelBy === 'hitFailed') put(missed, key, e); });
+      b.on('statusApplied', (c) => { if (c.source === e && c.status === 'stun') put(stunned, key, e); });
+      for (let i = 0; i < 30 * 50 && e.alive; i++) { for (const x of [...b.allies(), e]) x.hp = x.s.maxHp; h.step(); }
+    }
+  }
+  const list = (o) => Object.fromEntries(Object.entries(o).map(([k, l]) => [k, [...l].sort().join()]));
+  assert.deepEqual(list(landed), NOT_THE_CASTS, 'a damage of a missed cast landed: deal it inside the cast — a later part through helpers.js '
+    + 'afterCast / atCastEvent / inCast, a shot through addProjectile (docs/rules/sim.md 「명중률 감소는 한 우선순위에서 굴린다」)');
+  assert.ok(Object.keys(missed).length >= 20, `${Object.keys(missed).length} enemies' casts missed`);
+  for (const k of ['enemy_1040_bombd', 'enemy_1504_cqbw', 'enemy_1403_gunsho', 'enemy_10027_vtsk', 'enemy_1517_xi']) assert.ok(missed[k], k);
+  for (const k of ['enemy_1404_msnip', 'enemy_1516_jakill', 'enemy_2003_rockman']) assert.ok(missed[k] && !stunned[k], `${k}: no 晕眩 from a miss`);
 });

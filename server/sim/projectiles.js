@@ -224,6 +224,7 @@ export class ProjectileSystem {
       onWipe: typeof p.onWipe === 'function' ? p.onWipe : null,
       // runs when the cast that waits for it is cut (cut)
       onCut: typeof p.onCut === 'function' ? p.onCut : null,
+      miss: this.battle._castMiss,     // the cast's it was fired in (the client's Projectile.Init takes the ability's `damageMissFlag`)
       age: 0,
       maxAge: p.maxAge != null && p.maxAge > 0 ? p.maxAge : 10,
       moveScale: 1,
@@ -266,7 +267,7 @@ export class ProjectileSystem {
       else if (p.age >= p.maxAge) {
         p.done = true;
         const end = p.onExpire;
-        if (end) this.battle._safe(() => end({ battle: this.battle, projectile: p, target: null, x: p.x, y: p.y }), 'projectile.onExpire', p.source);
+        if (end) this.battle._safe(() => this._inCast(p, () => end({ battle: this.battle, projectile: p, target: null, x: p.x, y: p.y })), 'projectile.onExpire', p.source);
       }
       return;
     }
@@ -279,7 +280,7 @@ export class ProjectileSystem {
       p.x = p.tx; p.y = p.ty;
       if (--p.turns === 0) { this._land(p); return; }
       const turn = p.onTurn;
-      if (turn && this.battle._safe(() => { this.landing++; try { return turn(p); } finally { this.landing--; } }, 'projectile.onTurn', p.source) === true) p.done = true;
+      if (turn && this.battle._safe(() => { this.landing++; try { return this._inCast(p, () => turn(p)); } finally { this.landing--; } }, 'projectile.onTurn', p.source) === true) p.done = true;
       return;
     }
     const dx = p.tx + p.ax - p.x, dy = p.ty + p.ay - p.y;
@@ -294,6 +295,14 @@ export class ProjectileSystem {
     }
   }
 
+  /** `fn` with the miss of the cast `p` was fired in: the client asks the running projectile's flag before the ability's
+   * (`Entity._VerifyAbilityDamageMiss`). @template T @param {Projectile} p @param {() => T} fn @returns {T} */
+  _inCast(p, fn) {
+    const prev = this.battle._castMiss;
+    this.battle._castMiss = p.miss;
+    try { return fn(); } finally { this.battle._castMiss = prev; }
+  }
+
   /** @param {Projectile} p */
   _land(p) {
     p.done = true;
@@ -302,7 +311,7 @@ export class ProjectileSystem {
     const t = p.target && p.target.alive && p.target.deploySeq === p.tseq ? p.target : null;
     this.battle._safe(() => {
       this.landing++;
-      try { onHit({ battle: this.battle, projectile: p, target: t, x: p.x, y: p.y }); } finally { this.landing--; }
+      try { this._inCast(p, () => onHit({ battle: this.battle, projectile: p, target: t, x: p.x, y: p.y })); } finally { this.landing--; }
     }, 'projectile.onHit', p.source);
   }
 

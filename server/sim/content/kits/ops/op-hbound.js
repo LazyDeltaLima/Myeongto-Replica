@@ -26,13 +26,12 @@
 // - ALC-X: +sp_recovery_per_sec while any alchemy unit is out (PRTS "任何来源的任何炼金单元弹道"), in flight too.
 
 import { num, talentBb, moduleBb, skillRec, up, toggleBuff, enemiesInGrid, instantKind, alchemyOut, farthestForward, thrownAt, throwShot, landedArea, skillBbOf } from '../shared/tier1.js';
-import { MISS_PRIORITY, rollAttackMiss } from '../../../damage.js';
+import { cutHitRate } from '../../../damage.js';
 /** @import { KitFns, KitChess, KitSkill } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
 /** @import { Buff } from '../../../battle/status.js' */
-/** @import { HitEv } from '../../support/index.js' */
 
 const S1 = 'skchr_hbound_1';
 const S2 = 'skchr_hbound_2';
@@ -45,7 +44,7 @@ const WEIGHT_FRAMES = 3;
 /** hbound_autochess_delay_min / _max (EnsureBlackboardDefaultValue, `overrideIfExists`). */
 const DELAY_MIN = 0, DELAY_MAX = 1;
 const EPS = 1e-9;
-const STATE = new WeakMap();   // battle → the last roll per enemy
+const STATE = new WeakSet();   // the battles whose enemies' hits ask it
 /** A derived `[autochess]` buff's first tick: AssignRandomValueToBB → the battle random's Range(min, max). @param {Battle} battle */
 const firstDelay = (battle) => DELAY_MIN + (DELAY_MAX - DELAY_MIN) * battle.rng();
 
@@ -58,15 +57,11 @@ const firstDelay = (battle) => DELAY_MIN + (DELAY_MAX - DELAY_MIN) * battle.rng(
  *   heavySlow: number, heavyScale: number, hitAt: number, cut: number, heavyCut: number }} HbZone
  */
 
-/** One 'hit' handler per battle: an attack of an enemy holding the buff misses by one roll. No owner: the unit acts after she leaves. @param {Battle} battle */
+/** One set of handlers per battle: an attack of an enemy holding the buff misses by one roll. No owner: the unit acts after she leaves. @param {Battle} battle */
 function installHitRate(battle) {
   if (STATE.has(battle)) return;
-  const rolls = new WeakMap();
-  STATE.set(battle, rolls);
-  battle.on('hit', (/** @type {HitEv} */ c) => {
-    const held = /** @type {BuffRec | null} */ (c.source?.findBuff(HITRATE));
-    if (held) rollAttackMiss(battle, rolls, c, () => held.data.cut);
-  }, { priority: MISS_PRIORITY, calc: true });
+  STATE.add(battle);
+  cutHitRate(battle, (e) => /** @type {BuffRec | null} */ (e.findBuff(HITRATE))?.data.cut ?? null);
 }
 
 /** The first ground enemy of her own range (both selectors' AutoLoadBoxRange is not `_extendable`). @param {Battle} battle @param {Unit} unit */

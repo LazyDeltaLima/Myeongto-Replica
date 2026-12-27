@@ -120,7 +120,7 @@
 
 import { TICK, BUFF_PRIO } from '../constants.js';
 import { blockHit } from '../damage.js';
-import { afterCast, stOf, abOf, attach, safe, dispatch, canCast, elem, alliesInTiles, castLength, castView, castStrikeAt, castClip, strikeOver, NO_TARGET, BLEED_TAG, T, spAmmo } from './enemies/helpers.js';
+import { afterCast, stOf, abOf, attach, safe, dispatch, canCast, elem, alliesInTiles, castLength, castView, castStrikeAt, castClip, strikeOver, NO_TARGET, BLEED_TAG, T, spAmmo, castMiss } from './enemies/helpers.js';
 import { INVISIBLE_KITS } from './enemies/invisible.js';
 import { TIMES_KITS } from './enemies/times.js';
 import { ELEMENT_KITS } from './enemies/element.js';
@@ -179,7 +179,7 @@ export { HOVER_KEYS, blinkForward } from './enemies/archetypes.js';
  *   miss?: boolean, dur?: number, time?: number, cd?: number, cdKey?: string, max?: number, wait?: number, pre?: number,
  *   hit?: number, proj?: boolean, projFin?: boolean, chan?: ChanRec | null, chanBegin?: CastClip | null, chanLoop?: CastClip | null,
  *   chanEnd?: CastClip | null, resetMain?: boolean, waitFirst?: boolean, ignoreSil?: boolean, likeAttack?: boolean,
- *   times?: number, delta?: number, allEv?: boolean, hits?: number[], sel?: number, noT?: number | boolean,
+ *   times?: number, delta?: number, allEv?: boolean, hits?: number[], roll?: number, sel?: number, noT?: number | boolean,
  *   trig?: 'main' | 'search' | 'always' | 'never' }} AbCastRec
  * @typedef {{ dur: number, hit?: number }} CastClip
  * A three-part channel (ThreePartChannelingAnimation: its loop clip, `wait` = `_waitForAttachFinishEvent`).
@@ -444,10 +444,12 @@ function castSkill(b, e, a, k = null) {
   // `atStrike`: its effect waits for the frame its ability waits for (castStrikeAt) — nothing when the cast is cut, the enemy
   // gone or another cast begun before it. As a function it is that effect, and `fire` the cast's start (what lasts while
   // it casts: BuffDuringCasting's buffs, its target taken)
+  const miss = castMiss(b, e, s);   // (its 命中率 is rolled as the cast starts, before its targets are taken)
   const run = (/** @type {AbFn} */ fn) => {
-    const prev = b._castAbility;
+    const prev = b._castAbility, prevMiss = b._castMiss;
     b._castAbility = a.name ? { id: e.id, ability: a.name } : null;
-    try { return safe(b, e, () => fn(b, e, a)); } finally { b._castAbility = prev; }
+    b._castMiss = miss;
+    try { return safe(b, e, () => fn(b, e, a)); } finally { b._castAbility = prev; b._castMiss = prevMiss; }
   };
   // (a skill on its own cooldown, `k` null, casts no attack slot: a plain `atStrike` fires at once, a split one keeps its
   // two parts apart by the same frame, cut only by the enemy's death)

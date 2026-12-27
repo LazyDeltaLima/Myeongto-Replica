@@ -51,12 +51,12 @@ import { boundedCount, bbCap, textCount } from '../shared/bounds.js';
 import { bouncing } from '../shared/bouncing.js';
 import { num, talentBb, moduleBb, traitBb, statBuff, toggleBuff, onHitBy, enemiesInGrid, cheb, up, giveSp, skillBbOf, count, talentAt } from '../shared/tier1.js';
 import { canTargetEnemy } from '../../../targeting.js';
-import { MISS_PRIORITY, isHpLoss, rollAttackMiss } from '../../../damage.js';
+import { cutHitRate, isHpLoss } from '../../../damage.js';
 import { hypot } from '../../../detmath.js';
 /** @import { KitFns, KitAttack, BoomerangCtx, Grid } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
-/** @import { HitEv, DamagedEv } from '../../support/index.js' */
+/** @import { DamagedEv } from '../../support/index.js' */
 
 const S1 = 'skchr_narant_1';
 const S2 = 'skchr_narant_2';
@@ -93,8 +93,8 @@ function applyLoss(battle, e, per) {
 }
 
 // ---- T2 命中率: one battle-wide handler over every 娜仁图亚 of the battle -------------------------------------------------
-/** @typedef {{ srcs: Array<{ unit: Unit, phys: number, arts: number }>, last: WeakMap<Unit, { id: number, miss: boolean }> }} MissState */
-/** battle → { srcs: [{ unit, phys, arts }], last: WeakMap(enemy → { id, miss }) }. @type {WeakMap<Battle, MissState>} */
+/** @typedef {{ srcs: Array<{ unit: Unit, phys: number, arts: number }> }} MissState */
+/** battle → { srcs: [{ unit, phys, arts }] }. @type {WeakMap<Battle, MissState>} */
 const MISS = new WeakMap();
 /** @param {MissState} st @param {Unit} e @param {string} type */
 function missCut(st, e, type) {
@@ -105,19 +105,15 @@ function missCut(st, e, type) {
   }
   return Math.min(1, cut);
 }
-/** @param {Battle} battle @param {MissState} st @param {HitEv} ctx */
-function missHit(battle, st, ctx) {
-  rollAttackMiss(battle, st.last, ctx, (e, type) => missCut(st, e, type) || null);
-}
 /** @param {Battle} battle @param {Unit} unit @param {number} phys @param {number} arts */
 function installMiss(battle, unit, phys, arts) {
   if (!(phys > 0) && !(arts > 0)) return;
   let st = MISS.get(battle);
   if (!st) {
-    st = { srcs: [], last: new WeakMap() };
+    st = { srcs: [] };
     MISS.set(battle, st);
     // no owner: it serves every 娜仁图亚 of the battle, whichever is on the field
-    battle.on('hit', (/** @type {HitEv} */ ctx) => missHit(battle, /** @type {MissState} */ (st), ctx), { priority: MISS_PRIORITY, calc: true });
+    cutHitRate(battle, (e, type) => missCut(/** @type {MissState} */ (st), e, type) || null);
   }
   st.srcs.push({ unit, phys, arts });
 }

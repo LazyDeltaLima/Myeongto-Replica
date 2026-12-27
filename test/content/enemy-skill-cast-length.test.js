@@ -46,6 +46,8 @@ test('skillCast records the class of each skill\'s ability (attack_timing.py cas
   // for an attack event (`wait` 0); `projFin` = `_fireAttackFinishWhenProjectileInvalid` (the attack-finish event as its line goes)
   assert.deepEqual(c('enemy_1275_dwlock_2', 'deatheye').subs[0], { time: 0, proj: 1, projFin: 1, chan: { begin: 'Skill_Begin', loop: 'Skill_Loop', end: 'Skill_End', wait: 1 },
     chanBegin: { dur: 0.666667 }, chanEnd: { dur: 1.166667 }, wait: 0, pre: 0.6 });
+  // (`roll`: not for LineAttack, whose `_attackType` is BUFF — the client's miss check lets such damage through)
+  assert.equal(c('enemy_1275_dwlock_2', 'deatheye').subs[1].roll, 2);
   assert.equal(c('enemy_1272_nhtank', 'pollutedrangedatk').kind, 'par');
   assert.equal(c('enemy_1272_nhtank', 'pollutedrangedatk').one, 1, '`_finishAllAbilitiesIfOneFinish`');
   // a selectable group's children come from `_abilityConfigs[i]._ability`
@@ -54,7 +56,7 @@ test('skillCast records the class of each skill\'s ability (attack_timing.py cas
   // (its key `Born` is the clip `Revive` through the prefab animator's key table — docs/rules/sim.md 「적 클립의 키 표」)
   assert.deepEqual(c('enemy_9014_acstma', '2'), { family: 3, clip: 'Revive', dur: 4.433333, max: 1, time: 1 });
   assert.deepEqual(c('enemy_1404_msnip', 'crossattack'), {
-    family: 1, time: 2, cd: 2.5,
+    family: 1, time: 2, cd: 2.5, roll: 2,   // (a RangedAttack of arts damage: its cast rolls that 命中率)
     chan: { begin: 'Skill_Begin', loop: 'Skill_Loop', end: 'Skill_End',
       down: { begin: 'Skill_Begin_Down', loop: 'Skill_Loop_Down', end: 'Skill_End_Down' }, up: { begin: 'Skill_Begin_Up', loop: 'Skill_Loop_Up', end: 'Skill_End_Up' } },
     // its begin and end clips, the end clip's OnAttack frame (content/enemies.js castStrikeAt; the loop has none: no chanLoop)

@@ -5,7 +5,7 @@
 
 import { ELEMENT, ALLY_COLLIDER_RADIUS, TICK } from '../../constants.js';
 import { canTargetAlly, sortAllyTargets, areaSelectable, auraSelectable } from '../../targeting.js';
-import { mitigate } from '../../damage.js';
+import { castMisses, mitigate } from '../../damage.js';
 import { hypot } from '../../detmath.js';
 import { normShot, normMount } from '../../simdata.js';
 import { attachTurns, eventSteps, stopSteps } from '../../projectiles.js';
@@ -222,9 +222,9 @@ export function elem(b, src, tgt, el, amount, { ignoreSelect = false, tags = [] 
  * `isProjectile` = 远程途径 where no landing projectile says so (a buff's damage node with `_applyWay` RANGED, a jump drawn as a link).
  * @param {Battle} b @param {Unit | null} src @param {Unit | null | undefined} tgt @param {number} amount
  * @param {string} [type] @param {{ tags?: string[], isSkill?: boolean, ignoreSelect?: boolean,
- *   sourceless?: boolean, isProjectile?: boolean, missed?: boolean }} [opts] `missed`: with the attack it belongs to (damage.js makeDamageInfo)
+ *   sourceless?: boolean, isProjectile?: boolean, missed?: boolean }} [opts] `missed`: with the attack it belongs to (damage.js makeDamageInfo); a skill's comes from its cast (Battle._castMiss)
  */
-export function hurt(b, src, tgt, amount, type = 'phys', { tags = [], isSkill = true, ignoreSelect = false, sourceless = false, isProjectile = false, missed = false } = {}) {
+export function hurt(b, src, tgt, amount, type = 'phys', { tags = [], isSkill = true, ignoreSelect = false, sourceless = false, isProjectile = false, missed } = {}) {
   if (!tgt || !tgt.alive || !(amount > 0)) return 0;
   return b.dealDamage(src, tgt, { amount, type, isSkill, ignoreSelect, sourceless, isProjectile, missed, tags: ['enemyAbility', ...tags] });
 }
@@ -767,12 +767,41 @@ function spellByEvent(cast) {
   return cast.dur != null && cast.dur > 0 && cast.hit != null && Number.isFinite(cast.hit);
 }
 
+/** The attack-class child of cast record `c` whose 命中率 the cast rolls (`roll`): itself or, in a group, the first that has one. @param {AbCastRec | null | undefined} c @returns {number} */
+const castRoll = (c) => c?.roll || (c?.subs || []).map(castRoll).find((r) => r > 0) || 0;
+
+/**
+ * The miss roll of skill `s`'s cast by enemy `e`, made now — as the cast starts (damage.js castMisses): what Battle._castMiss is
+ * while the cast deals its damage. Null when no ability of the cast is an attack class.
+ * @param {Battle} b @param {Unit} e @param {AbSkill | null | undefined} s @returns {{ id: number, missed: boolean } | null}
+ */
+export function castMiss(b, e, s) {
+  const roll = castRoll(s?.cast);
+  return roll ? { id: e.id, missed: castMisses(b, e, roll) } : null;
+}
+
+/** `fn` to run later as a part of the cast running now (Battle._castMiss). What a buff's own trigger or timer does is no part of it:
+ *  the client's damage asks the running projectile or ability alone. @param {Battle} b @param {() => unknown} fn
+ *  @param {{ id: number, missed: boolean } | null} [miss] */
+export function inCast(b, fn, miss = b._castMiss) {
+  return () => {
+    const prev = b._castMiss;
+    b._castMiss = miss;
+    try { fn(); } finally { b._castMiss = prev; }
+  };
+}
+
+/** Whether the cast running now missed: its statuses of the buff table with `isDamageMissable` (晕眩, 寒冷) are not given then
+ *  (`AbilityStandard.OnCastOnTarget`, `Projectile.ActionController._AttachBuffs`). @param {Battle} b */
+export const castMissed = (b) => !!b._castMiss?.missed;
+
 /**
  * `fn` in the coroutine turn `t` s after now, for a wait of `cast`'s ability (battle/hooks.js after): the one that sees its clip's
  * event, or whole frames when it waits for a time.
  * @param {Battle} b @param {Unit} e @param {AbCastRec | null | undefined} cast @param {number} t @param {() => void} fn
  */
 export function afterCast(b, e, cast, t, fn) {
+  fn = inCast(b, fn);
   if (spellByEvent(cast)) b.after(t - 1e-9, fn, { owner: e, coroutine: true, late: true });
   else b.after(stopSteps(t) * TICK, fn, { owner: e, coroutine: true });
 }

@@ -9,7 +9,7 @@
 // enemy_bloodsucker_mark, which the auras of the 补给车 and the 集恨者 look for.
 
 import { ALLY_COLLIDER_RADIUS } from '../../constants.js';
-import { T, elem, hurt, areaAllies, allTargets, remainingRoute, spawnChildren, auraBuff, watchDeaths, silenced, mode, setForm, atCastEvent } from './helpers.js';
+import { T, elem, hurt, areaAllies, allTargets, remainingRoute, spawnChildren, auraBuff, watchDeaths, silenced, mode, setForm, atCastEvent, castMissed } from './helpers.js';
 import { interruptEnemyCast } from '../../ai.js';
 import { ep, afterMain, reborn, skill, spSkill } from './archetypes.js';
 import { hypot, powi } from '../../detmath.js';
@@ -221,7 +221,7 @@ function kitPunisher(ab) {
   return [...kitReborn('Attack')(ab), ...spSkill(s, pick, (b, e, hit) => {
     b.fx('explode', { x: e.x, y: e.y, r: DFAT_STUN_RADIUS, kind: 'dfatStun', id: e.id, ability: 'StunAttack' });
     for (const u of hit) {   // each its `_activeBuffs` stun, then its damage; one knocked out by an earlier hit is not alive
-      if (dur > 0) b.applyStatus(u, 'stun', { duration: dur, source: e });
+      if (dur > 0 && !castMissed(b)) b.applyStatus(u, 'stun', { duration: dur, source: e });
       hurt(b, e, u, e.s.atk, 'phys');
     }
   }, { ready: true })];

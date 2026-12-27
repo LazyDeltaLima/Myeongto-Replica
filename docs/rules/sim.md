@@ -6425,14 +6425,20 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
 
 ## 명중률 감소는 한 우선순위에서 굴린다 (2026-12-24, 빗나간 뒤는 2026-12-27 공식 클라에서 확인)
 
-- 적의 명중률을 깎는 다섯(라이디언 재능 2, 나란투야, 홈바운드 재능 1, 아스카론 S3, 유물 노자 얼굴)은 모두 `hit` 훅의 `damage.js MISS_PRIORITY`(300)에서 `rollAttackMiss`로 굴린다. 무적 대상에게도 굴린다(`calc`): 클라는 공격이 시작될 때(`AbstractBasicAttack.OnCastStart`) 대상을 보지 않고 굴린다.
+- 적의 명중률을 깎는 다섯(라이디언 재능 2, 나란투야, 홈바운드 재능 1, 아스카론 S3, 유물 노자 얼굴)은 모두 `damage.js cutHitRate`로 건다. 일반 공격은 `hit` 훅의 `MISS_PRIORITY`(300)에서 `rollAttackMiss`가 굴린다. 무적 대상에게도 굴린다(`calc`): 클라는 공격이 시작될 때(`AbstractBasicAttack.OnCastStart`) 대상을 보지 않고 굴린다.
 - **빗나가도 도는 것**: 클라는 피해를 다 계산하고 출처의 ON_OUTPUT_DAMAGE까지 돌린 뒤 `Entity.OnTakeDamage`에서 이유 `HIT_FAILED`로 취소한다. 그래서 빗나간 타격(`dmg.missed`)에는 `calc` 처리기만 이어서 돌고, `resolveDamage`가 그 뒤에 취소한다. 전에는 훅을 멈춰 적 자신의 부가가 하나도 안 돌았다(PRTS 「命中率」의 「부가 효과가 없다」는 클라와 다름).
   - 적의 표식·배율·피해 종류·소리(`hitOut`), 공격 능력의 버프(`_activeBuffs`: 롯체이서의 출혈, '폼페이'의 화상, 스컬슈레더의 방어력 감소, '산크타의 눈'의 탄약 빼앗기 등). 대상이 외드레르면 그의 S3 표식도 남는다(`hodrer_s_3[damage]` ON_TAKE_DAMAGE, 취소를 거르지 않음).
   - **원소 손상**: 빗나가거나 회피된 공격도 준다. `AbstractBasicAttack`은 피해 노드 뒤에 `AlwaysNext`를 두고 원소 노드를 잇고, `Entity.OnTakeEPDamage`는 무적만 보고 빗나감은 안 본다. 무적·수면 대상에게는 취소된다.
 - **안 도는 것**: 버프 표에서 `isDamageMissable`인 상태(기절·한랭·감속·침묵·수면 등)는 빗나간 공격이 안 건다(`AbilityStandard.OnCastOnTarget`). 적의 평타 상태(프로필 `onHitStatus`)는 그래서 굴린 뒤 `content/enemies.js onHitOut`이 건다. 회피된 타격에는 전처럼 걸린다.
 - **같은 능력의 다른 피해도 같이 빗나간다**: `Entity._VerifyAbilityDamageMiss`는 지금 도는 투사체, 없으면 능력의 `damageMissFlag`를 본다(공격 종류 BUFF와 출처 없는 피해만 빼고). 스플래시·튕김·돌진의 추가 피해는 `missed: c.dmg.missed`를 넘긴다. 와일드 트리케라비스트(`enemy_mhboar_t_atk`)는 피해 노드 뒤에 `AlwaysNext`가 없어, 그 피해가 취소되면 돌진이 안 끝난다.
 - 공격이 대상에 닿은 뒤의 부가는 적 능력의 `struck`(맞았든 취소됐든)에, HP에 닿은 피해만 보는 것(ON_AFTER_OUTPUT_DAMAGE, 준 피해만큼 회복)은 `dealt`에 적는다.
-- 재발 방지: `test/content/enemy_cancelled_attack.test.js`(빗나감·무적의 표식, 기절, 원소 손상, 스플래시, `missed`를 안 넘긴 피해의 훑기), `test/local-patch-diy-ascln.test.js`(A6: 빗나간 타격이 `calc` 아닌 핸들러에 닿지 않음).
+- **적의 스킬** (2026-12-27, 공식 클라에서 확인): 능력이 공격 클래스(`AbstractBasicAttack` = `MeleeAttack`·`RangedAttack`과 그 하위)인 스킬도 시전이 시작될 때 제 피해 종류의 명중률을 한 번 굴리고, 빗나가면 그 시전의 피해가 모두 취소된다(전: 스킬은 늘 맞음).
+  - 어느 스킬인지는 데이터 `skillCast.<스킬>.roll`(1 물리, 2 마법)이 정한다. 추출 `attack_timing.py cast_fields`가 프리팹에서 읽는다. 능력의 `_attackType`이 BUFF면 넣지 않는다(살카즈 왕정군 정예 캐스터(`enemy_1275_dwlock_2`)의 `LineAttack`, 살카즈 후예 기술자(`enemy_1223_dmech`)의 `charge_gunctrl`).
+  - 클라는 피해가 날 때 지금 도는 투사체, 없으면 지금 도는 능력의 `damageMissFlag`만 본다. 그래서 **버프가 제 주기로 내는 피해는 빗나가지 않는다**: '쇠퇴한 기사'(`enemy_1513_dekght_2`)의 폭발 화살, 고정밀 런디니움 방위군 자주포(`enemy_1273_stmgun_2`)의 `Cannon`, 살비엔토 주교 퀸투스(`enemy_1521_dslily`)의 `Rockfall`, '사미의 의지'(`enemy_9033_acdeer`)의 `Lasso`, 쥐서우(`enemy_2124_dyjsfg`)의 0.5초 뒤 폭발.
+  - 버프 표의 기절(`isDamageMissable`)도 빗나간 시전은 안 건다. 선원(`enemy_1160_hvyslr`)·갑판장(`enemy_1160_hvyslr_2`)의 기절은 프리팹이 직접 가진 버프라 걸린다. 원소 손상은 빗나가도 들어간다.
+  - 코드: `content/enemies.js castSkill`이 `castMiss`로 굴려 `Battle._castMiss`에 두고, `dealDamage`가 그 적의 피해에 붙인다. `addProjectile`과 `helpers.js afterCast`·`atCastEvent`가 이어 나른다. 시전의 일부를 `b.after`로 미루는 키트는 `inCast`로 감싼다. 감싸지 않은 `b.after`는 버프의 피해로 친다.
+  - 아스카론 S3의 회복은 자신에게 온 피해가 빗나갈 때마다다(`ascln_s_3[self]` ON_TAKE_DAMAGE, `HIT_FAILED`; 전: 공격마다 한 번).
+- 재발 방지: `test/content/enemy_cancelled_attack.test.js`(빗나감·무적의 표식, 기절, 원소 손상, 스플래시, `missed`를 안 넘긴 피해의 훑기, 공격 클래스 스킬 전부의 빗나간 시전), `test/local-patch-diy-ascln.test.js`(A6: 빗나간 타격이 `calc` 아닌 핸들러에 닿지 않음).
 
 ## 공격력 감소 `attr_down[atk]` — 유닛마다 가장 센 하나만 (2026-12-25, 공식 클라에서 확인)
 

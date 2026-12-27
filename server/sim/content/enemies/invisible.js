@@ -3,7 +3,7 @@
 
 import { enemyStealthed } from '../../targeting.js';
 import { ALLY_COLLIDER_RADIUS } from '../../constants.js';
-import { T, elem, hurt, targetsNear, byPriority, auraBuff, auraAllies, lineShot, crossTargets, mode, fixedShotFrom } from './helpers.js';
+import { T, elem, hurt, targetsNear, byPriority, auraBuff, auraAllies, lineShot, crossTargets, mode, fixedShotFrom, castMissed } from './helpers.js';
 import { stealth, onHitStatus, skill, kitStealth } from './archetypes.js';
 import { hypot } from '../../detmath.js';
 import { interruptEnemyCast } from '../../ai.js';
@@ -73,7 +73,7 @@ function kitCrossbow(ab) {
     // OnAttack frame: helpers.js fixedShotFrom, the data's `fromWays` (until 2026-12-16 a hand table CROSS_MUZZLE)
     lineShot(b, e, aim, s.proj || { key: 'projectile_enemy_msnip', move: 'FIXED_DIRECTION', speed: CROSS_BOLT_SPEED, delay: 0, life: 10 }, (u) => {
       if (!u || !u.alive) return;
-      if (bb.stun > 0) b.applyStatus(u, 'stun', { duration: bb.stun, source: e });   // the bolt's `_activeBuffs`: before its damage
+      if (bb.stun > 0 && !castMissed(b)) b.applyStatus(u, 'stun', { duration: bb.stun, source: e });   // the bolt's `_activeBuffs`: before its damage
       hurt(b, e, u, e.s.atk * (bb.atk_scale ?? 1), 'arts');
     }, { source: e, at: fixedShotFrom(e, s.proj) });
   } })];

@@ -953,6 +953,10 @@ def cast_fields(d, by_pid, depth=0, by_go=None):
         blackboard's `_cooldownKey` → `cdKey`), `face` its facing flag as the attack's (ability), `proj` 1 when it waits for its projectile to vanish (RangedAttack
         `_waitForProjectileInvalid`; `projFin` 1 when it then sends the attack-finish event,
         `_fireAttackFinishWhenProjectileInvalid`);
+      `roll` = the damage type (1 physical, 2 arts) whose 命中率 its cast rolls: an attack class (AbstractBasicAttack — MeleeAttack,
+        RangedAttack and theirs, known by its field `_deliveryParaWhenReplaceActionNode`) rolls it as the cast starts
+        (`OnCastStart` → `damageMissFlag`); left out where its own damage is of the BUFF kind (`_attackType` 4), which
+        `Entity._VerifyAbilityDamageMiss` lets through (docs/rules/sim.md 「명중률 감소는 한 우선순위에서 굴린다」);
       `sel` = `_selectTargetTiming` (0 left out: the targets are taken as the cast starts), `noT` 1 when its strike goes on
         with no target (`_allowNoTarget`, or an ability cast at its owner, with no target of its own): without it a strike
         that finds nobody ends the cast (`AbilityStandard.DoOnHasNoTarget`);
@@ -997,6 +1001,8 @@ def cast_fields(d, by_pid, depth=0, by_go=None):
     # a MultiMeleeAttack / MultiRangedAttack: `times` / `delta` / `allEv` as the attack's (ability)
     if a:
         rec.update({k: a[k] for k in ('times', 'delta', 'allEv') if k in a})
+    if '_deliveryParaWhenReplaceActionNode' in d and d.get('_attackType') != 4 and d.get('_damageType') in (1, 2):
+        rec['roll'] = num(d['_damageType'])
     if d.get('_selectTargetTiming'):
         rec['sel'] = num(d['_selectTargetTiming'])
     if d.get('_allowNoTarget') or '_selectTargetTiming' not in d:

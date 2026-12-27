@@ -3567,6 +3567,9 @@ function enemySkillCast(ctx, manifest, spineId, key) {
       // its targets taken as the cast starts (`_selectTargetTiming` 0, no `sel`) or at the strike, and whether a strike with
       // none goes on (`noT`) or ends the cast there (content/enemies.js strikeEnds)
       ...(s.sel ? { sel: s.sel } : {}), ...(s.noT ? { noT: 1 } : {}),
+      // the damage type (1 physical, 2 arts) whose 命中率 its cast rolls: an attack class (attack_timing.py cast_fields;
+      // content/enemies.js castSkill)
+      ...(s.roll ? { roll: s.roll } : {}),
       // a MultiMeleeAttack / MultiRangedAttack: `times` spells after the first, `delta` s apart (× the cast's scale), or each
       // at the clip's next OnAttack event (`allEv`, `_waitAttackEventForAllAttacks`)
       // — with `allEv` the clip's OnAttack frames (`hits`, the first is `hit`) time them

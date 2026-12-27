@@ -6,7 +6,7 @@ import { aggroCmp, areaSelectable } from '../../targeting.js';
 import {
   T, hurt, targetsNear, allTargets, areaAllies, areaAlliesInTiles, auraAllies, targetAndArea,
   byPriority, setForm, auraBuff, watchDeaths, unbalancedNow, shoot, mode, atCastEvent, castStrikeAt, castLength, castView, stOf, atMultiHits, NO_TARGET,
-  attachShot, attachPulses,
+  attachShot, attachPulses, inCast, castMissed, castMiss
 } from './helpers.js';
 import { lifeTurns } from '../../projectiles.js';
 /** @import { Projectile } from '../../projectiles.js' */
@@ -219,13 +219,13 @@ function kitLeaderMisc(key, ab, e) {
         for (const t of l) {
           if (!t.alive || !t.deployed) continue;
           const ch = /** @type {C4Charge} */ ({});
-          ch.blow = () => {
+          ch.blow = inCast(b, () => {   // (a cut cast's charge blows outside it: still its projectile's miss)
             if (!live.delete(ch)) return;
             b.projectiles.stop(ch.p);
             // (2026-11-14) where the charge stopped, its caster and target: the view's `_effectsWhenReached` there (fxgame.js estuckFx)
             b.fx('explode', { x: t.x, y: t.y, r: 0, kind: 'c4', ability: 'C4', caster: e2.id, tgt: t.id });
             if (t.alive && t.deployed) hurt(b, e2, t, e2.s.atk * (s.bb.atk_scale ?? 1), 'phys');
-          };
+          });
           b.fx('telegraph', { x: t.x, y: t.y, r: 0, dur: fuse, kind: 'c4', tgt: t.id });
           ch.p = attachShot(b, e2, t, s.proj, () => ch.blow(), { turns });
           live.add(ch);
@@ -498,7 +498,7 @@ function kitLeaderMisc(key, ab, e) {
         // `proj.from`, ai.js enemyEnds; until 2026-12-16 unit to unit)
         b.addProjectile({ from: e2, target: t, speed: s.proj?.speed || 10, visual: 'lob', source: e2, ends: enemyEnds(s.proj?.from, e2, t), onHit: (/** @type {{ target: Unit | null }} */ c) => {
           if (!c.target || !c.target.alive) return;
-          b.applyStatus(c.target, 'stun', { duration: s.bb.stun ?? 0, source: e2 });   // the stone's `_activeBuffs`: before its damage
+          if (!castMissed(b)) b.applyStatus(c.target, 'stun', { duration: s.bb.stun ?? 0, source: e2 });   // the stone's `_activeBuffs`: before its damage
           hurt(b, e2, c.target, e2.s.atk * (s.bb.atk_scale ?? 1), 'phys');
         } });
       } })];
@@ -734,15 +734,15 @@ function kitUglyThing(ab) {
       onKo(b, e) {                                  // 生命值降至0后自爆，造成大范围晕眩 (an area selection), 2.17 s into the 重生
         const x = e.x, y = e.y;
         b.fx('telegraph', { x, y, r: MCM_BOMB_RADIUS, dur: MCM_BOMB_DELAY, kind: 'mechBomb', id: e.id });
-        b.after(MCM_BOMB_DELAY, () => {
+        b.after(MCM_BOMB_DELAY, inCast(b, () => {
           if (!e.alive || e.removed) return;
           b.fx('explode', { x, y, r: MCM_BOMB_RADIUS, kind: 'mechBomb', id: e.id });
           for (const u of areaAllies(b, e, x, y, MCM_BOMB_RADIUS)) {
             if (u.isFlying) continue;                 // local patch: client bomb[reborning]/Trigger _targetMotion 1 (ground only)
-            if (bomb.stun > 0) b.applyStatus(u, 'stun', { duration: bomb.stun, source: e });   // `_activeBuffs`: before the damage
+            if (bomb.stun > 0 && !castMissed(b)) b.applyStatus(u, 'stun', { duration: bomb.stun, source: e });   // `_activeBuffs`: before the damage
             hurt(b, e, u, e.s.atk * (bomb.atk_scale ?? 0), 'phys');
           }
-        }, { owner: e });
+        }, castMiss(b, e, ab.sk['bomb[reborning]'])), { owner: e });
       },
       onReborn(b, e) {                              // 大祭司形态: 不进行攻击，无法被阻挡 (mode Bird: no `_combat`, no BLOCK_FREE buff —
                                                     // battle/blocking.js enemyHasCombat)，每秒受到真实伤害
@@ -784,7 +784,7 @@ function kitWarden(ab) {
       shoot(b, e, u, iron?.proj ?? null, (t) => {
         if (!t || !t.alive || !e.alive) return;
         const dur = (iron && iron.bb.stun) || 0;
-        if (dur > 0) b.applyStatus(t, 'stun', { duration: dur, source: e });
+        if (dur > 0 && !castMissed(b)) b.applyStatus(t, 'stun', { duration: dur, source: e });
         if (t.alive) spSkillHit(b, e, t, (iron && iron.bb.atk_scale) ?? 1, true);
       });
     }

@@ -228,6 +228,9 @@ export class Battle {
     this._idSeq = 0;
     this._attackSeq = 0;   // DamageInfo.attackId of normal attacks (one id per attack, all its damage instances)
     this._castAbility = /** @type {{ id: number, ability: string } | null} */ (null);   // { id, ability } while an enemy skill is cast (content/enemies.js onTick; battle/events.js fx)
+    // the running enemy skill cast's `damageMissFlag`, null outside one whose ability is an attack class (damage.js castMisses;
+    // set by content/enemies.js castSkill, carried by the cast's later spells and its projectiles)
+    this._castMiss = /** @type {{ id: number, missed: boolean } | null} */ (null);
     this._deploySeq = 0;
     this._spawnSeq = 0;
     this._line = /** @type {Array<Unit | Projectile>} */ ([]);   // battle/lifecycle.js _tickUnits: the units in tick order, their deploySeq then, which list, the allies sorted

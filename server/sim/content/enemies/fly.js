@@ -5,7 +5,7 @@ import { TICK, PROJECTILE_SPEEDS, ALLY_COLLIDER_RADIUS } from '../../constants.j
 import {
   num, T, hurt, targetsNear, allTargets, areaAllies, areaAlliesInTiles, fieldAllies, byPriority, spawnChildren,
   setForm, expose, shoot, mode, remainingRoute,
-  attachShot, atMultiHits, NO_TARGET,
+  attachShot, atMultiHits, NO_TARGET, inCast
 } from './helpers.js';
 import { enemyShot, enemyEnds } from '../../ai.js';
 import { BUFF_OF, enemyAura, allyAura, selfFear, skill, kitSelfFear, ep } from './archetypes.js';
@@ -233,7 +233,7 @@ function kitBombd(ab) {
       let landed = false, waited = false;
       const done = () => { if (landed && waited) finish(b, e); };
       pending = { a, rel: null };
-      pending.rel = b.after(BOMBD_RELEASE, () => {
+      pending.rel = b.after(BOMBD_RELEASE, inCast(b, () => {
         if (pending && e.alive && e.s.flags.stun) { interrupt(b, e); return; }  // stunned after this tick's ability pass
         // its target, taken as the cast began, is gone: the cast ends there (its `noT` is not set), the bomb still on the drone
         if (pending && e.alive && !(t.alive && t.deployed)) { interrupt(b, e); return; }
@@ -248,7 +248,7 @@ function kitBombd(ab) {
         b.addProjectile({ from: e, target: t, speed: s?.proj?.speed || PROJECTILE_SPEEDS.droneBomb, visual: 'droneBomb', source: e, hitDead: true, ends: enemyEnds(s?.proj?.from, e, t),
           onHit: (/** @type {{ target: Unit | null, x: number, y: number }} */ c) => { land(b, e, atk, c.target, c.x, c.y); landed = true; done(); } });
         b.after(BOMBD_POST_DELAY, () => { waited = true; done(); }, { owner: e });
-      }, { owner: e });
+      }), { owner: e });
       return { faceTo: t };   // its Boomb turns to the unit it drops on (`_faceToTarget`: its trigger's first; castSkill `face`)
     }, { cond: (b, e) => targetsNear(b, e, reach(e)).length > 0 }),
   ];

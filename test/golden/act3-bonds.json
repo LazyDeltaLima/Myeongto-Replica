@@ -1732,22 +1732,22 @@
       "bossHpLeft": null,
       "rngDraws": 97,
       "errors": {"count":0,"kinds":[]},
-      "players": {"p1":{"killed":18,"total":18,"perfect":true,"leaks":0,"leaksUncounted":0,"coins":0,"dmg":93934,"bossDmg":0,"heal":13567,"deaths":0,"layerGains":{}}},
+      "players": {"p1":{"killed":18,"total":18,"perfect":true,"leaks":0,"leaksUncounted":0,"coins":0,"dmg":93934,"bossDmg":0,"heal":13906,"deaths":0,"layerGains":{}}},
       "units": [
         ["p1",1,"op","chess_char_1_02_a",0,null,3590.4,1,2,2,6033,35,35,7,1],
-        ["p1",2,"op","chess_char_3_04_a",0,null,2111,1,5,3,18083,2763,2763,22,5],
+        ["p1",2,"op","chess_char_3_04_a",0,null,2111,1,5,3,18083,3101,3101,22,5],
         ["p1",3,"op","chess_char_3_07_a",1,null,3410,1,7,5,17305,433,333,17,1],
-        ["p1",4,"op","chess_char_3_02_a",2,null,1899,1,1,4,12093,0,0,11,1],
+        ["p1",4,"op","chess_char_3_02_a",2,null,1899,1,1,4,12048,0,0,11,1],
         ["p1",5,"op","chess_char_3_03_a",1,null,1561,1,3,0,0,312,489,2,1],
-        ["p1",6,"op","chess_char_3_05_a",1,null,1008,1,4,2,19696,281,104,30,1],
+        ["p1",6,"op","chess_char_3_05_a",1,null,1008,1,4,2,19742,281,104,30,1],
         ["p1",7,"op","chess_char_3_06_a",1,null,1712,1,6,0,0,288,6078,19,1],
         ["p1",8,"op","chess_char_3_08_a",1,null,1233,1,8,2,20724,9455,3765,35,1]
       ],
-      "enemies": {"enemy_1158_divman":[15,15,0,9034,61586],"enemy_1160_hvyslr":[2,2,0,2634,24883],"enemy_1161_tidmag":[1,1,0,1665,7465]},
-      "hooks": [1,26,1999,254,254,463,475,2186,18,18,12,11,9,8308,21,12,18,0,1,18,0,0,0],
-      "events": {"atk":292,"castHit":2,"deploy":8,"die":18,"dmg":474,"engage":6,"face":7,"fx":64,"heal":38,"skill":23,"spawn":26,"status":53,"swing":263,"text":1,"voidHit":5},
+      "enemies": {"enemy_1158_divman":[15,15,0,9022,61586],"enemy_1160_hvyslr":[2,2,0,2985,24883],"enemy_1161_tidmag":[1,1,0,1665,7465]},
+      "hooks": [1,26,1999,254,254,464,476,2343,18,18,12,11,9,8308,21,12,18,0,1,18,0,0,0],
+      "events": {"atk":292,"castHit":2,"deploy":8,"die":18,"dmg":475,"engage":6,"face":7,"fx":64,"heal":38,"skill":23,"spawn":26,"status":53,"swing":263,"text":1,"voidHit":5},
       "fx": {"charges":3,"devour":1,"dodge":5,"drone":38,"enemySkill":2,"enemySkillReady":4,"kitHit":3,"talent":1,"taraxaFly":2,"taraxaSplash":2,"volley":1,"zone":2},
-      "snaps": "f0c51b79 fee0c505 fee06b6c 6fa51741 03476793 6f6e5a80 6a65f1ed"
+      "snaps": "f0c51b79 fee0c505 fee06b6c 6fa51741 03476793 e5dc133a b0580a7c"
     },
     "bond-soloShip-high": {
       "about": "独行 high: tier 1 layers 999; chess_char_1_02_b chess_char_5_05_b chess_char_5_02_b chess_char_5_04_b chess_char_5_06_b chess_char_4_26_b chess_char_4_27_b chess_char_5_01_b",
