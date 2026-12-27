@@ -27,10 +27,10 @@
 import { useMemo, useState } from '../../vendor/hooks.module.js';
 import { html, Icon, Modal, TierChip } from '../ui/components.js';
 import { Img, RichText, GIcon, withoutNameHead } from '../ui/gameComponents.js';
-import { natSizeVars } from '../ui/components.js';
 import { bondIconUrl, bandIconUrl, enemyIconUrl, factionIconUrl, itemIconUrl } from '../assetUrls.js';
-import { ChessIcon } from '../ui/matchInfo.js';
-import { bondRoster, enemyTypeName, fmtNum } from '../ui/gameLogic.js';
+import { rosterIcon } from '../ui/matchInfo.js';
+import { BondEmblem, BondText, BondOps, bondKind } from '../ui/bondInfo.js';
+import { bondRequireCount, bondRoster, enemyTypeName, fmtNum } from '../ui/gameLogic.js';
 import { abilityRows } from '../ui/abilityLines.js';
 import { data, useData, localAsset } from '../data.js';
 import { useStore, loadPref, savePref } from '../store.js';
@@ -165,14 +165,11 @@ function Hero({ src, glyph = false, art = false, item = false, name, sub = null,
  * extracted as ui/handbook): a tile draws the white disc `img_bond_item_bkg` (117 of the 148 tile, 12 above its centre)
  * under a dark glyph in a 72 box (`img_icon_bond` #051b17); the left panel (`hero`) the grey disc
  * `img_left_bond_icon_bkg` (200 × 184) under a white glyph in a 150 box. The glyph is sized from its 128-unit sprite
- * rect (natSizeVars). Without the art, a light circle.
- * @param {{ bond: DataJson, m: DataJson, hero?: boolean }} props
+ * rect (BondGlyph's natSizeVars). Without the art, a light circle.
+ * @param {{ bond: DataJson, hero?: boolean }} props
  */
-function BondMark({ bond, m, hero = false }) {
-  const bg = localAsset('ui/handbook', hero ? 'img_left_bond_icon_bkg' : 'img_bond_item_bkg');
-  return html`<span class=${cx('sw-disc', hero && 'sw-disc--hero', !bg && 'no-art')} style=${bg ? `--disc:url("${bg}")` : null}>
-    <${Img} src=${bondIconUrl(m, bond?.bondId)} onLoad=${natSizeVars} fallback=${html`<span class="sw-disc__txt">${[...(bond?.name || '?')][0]}</span>`} />
-  </span>`;
+function BondMark({ bond, hero = false }) {
+  return BondEmblem({ bondId: bond.bondId, look: 'report', art: localAsset('ui/handbook', hero ? 'img_left_bond_icon_bkg' : 'img_bond_item_bkg'), class: hero && 'sw-disc--hero' });
 }
 
 /**
@@ -214,35 +211,33 @@ function EnemyThumb({ e, m, on = false, onClick = null, size = 'sm' }) {
 
 // ---- 盟约报告 ----------------------------------------------------------------------------------------------------------
 
-/** @param {{ bond: DataJson, m: DataJson, notOwned: string[] }} props */
-function BondPanel({ bond, m, notOwned }) {
+/** @param {{ bond: DataJson, notOwned: string[] }} props */
+function BondPanel({ bond, notOwned }) {
   const off = new Set(Array.isArray(notOwned) ? notOwned : []);
   const members = bondRoster(bond, (id) => data.lookup('chess', id));
   const anyOff = members.some((c) => off.has(c.id));
   const steps = Array.isArray(bond.thresholds) ? bond.thresholds.filter((/** @type {number} */ n) => Number.isFinite(n)) : [];
   return html`<div class="sw-detail">
-    <${Hero} glyph=${true} name=${bond.name} mark=${html`<${BondMark} bond=${bond} m=${m} hero=${true} />`} />
+    <${Hero} glyph=${true} name=${bond.name} mark=${html`<${BondMark} bond=${bond} hero=${true} />`} />
     <div class="sw-facts">
-      <span class="sw-pill">${t('激活所需人数')}<b class="num">${bond.activeCount ?? steps[0] ?? '—'}</b></span>
+      <span class="sw-pill">${t('激活所需人数')}<b class="num">${bondRequireCount(bond, steps) ?? '—'}</b></span>
       ${steps.length > 1 ? html`<span class="sw-pill sw-pill--ghost" title=${t('达到这些人数时效果增强')}>${t('档位')}<b class="num">${steps.join(' / ')}</b></span>` : null}
-      <span class="sw-kind">${bond.isCore ? t('核心盟约') : t('附加盟约')}</span>
+      <span class="sw-kind">${bondKind(bond)}</span>
     </div>
-    <div class="sw-text"><${RichText} as="p" text=${bond.descRaw || bond.desc || ''} /></div>
+    <div class="sw-text">${BondText({ bond, look: 'report' })}</div>
     ${members.length ? html`<div class="sw-box">
       <div class="sw-box__head">
         <span class="sw-box__k"><${Icon} name="user" />${t('对应干员')}<small class="num">${members.length}</small></span>
         ${anyOff ? html`<span class="sw-box__note"><span class="sw-box__swap" aria-hidden="true">⇄</span>${t('未持有的干员由替补干员上场')}</span>` : null}
       </div>
-      <div class="sw-ops">${members.map((c) => html`<span key=${c.id} class=${cx('sw-op', off.has(c.id) && 'is-standin')}>
-        <${ChessIcon} id=${c.id} />
-        ${off.has(c.id) ? html`<span class="sw-op__sub">${t('替补')}</span>` : null}
-      </span>`)}</div>
+      ${BondOps({ look: 'report', ops: members.map((c) => ({ id: c.id, name: c.name, class: off.has(c.id) && 'is-standin', portrait: rosterIcon(c),
+        tag: off.has(c.id) ? html`<span class="sw-op__sub">${t('替补')}</span>` : null })) })}
     </div>` : null}
   </div>`;
 }
 
-/** @param {{ m: DataJson, sel: string | undefined, onSel: (id: string) => void }} props */
-function BondsTab({ m, sel, onSel }) {
+/** @param {{ sel: string | undefined, onSel: (id: string) => void }} props */
+function BondsTab({ sel, onSel }) {
   const all = (data.list('bonds') || []).filter((b) => b && b.bondId).sort((a, b) => (a.identifier ?? 99) - (b.identifier ?? 99));
   const sections = [
     { id: 'core', name: t('核心盟约'), glyph: html`<${GIcon} name="flag" />`, items: all.filter((b) => b.isCore) },
@@ -250,7 +245,7 @@ function BondsTab({ m, sel, onSel }) {
   ];
   return sections.map((s) => s.items.length ? html`<${Section} key=${s.id} name=${s.name} glyph=${s.glyph} count=${s.items.length}>
     ${s.items.map((b) => html`<${Tile} key=${b.bondId} kind="bond" on=${sel === b.bondId} onClick=${() => onSel(b.bondId)} title=${b.name}>
-      <${BondMark} bond=${b} m=${m} />
+      <${BondMark} bond=${b} />
       <span class="sw-tile__cap">${b.name}</span>
     <//>`)}
   <//>` : null);
@@ -561,8 +556,8 @@ export function SweepReport({ onClose }) {
   if (!ready) {
     right = html`<p class="sw-loading">${t('正在读取报告…')}</p>`;
   } else if (tab === 'bonds') {
-    left = bond ? html`<${BondPanel} key=${bond.bondId} bond=${bond} m=${m} notOwned=${notOwned} />` : null;
-    right = html`<${BondsTab} m=${m} sel=${bond?.bondId} onSel=${setBondSel} />`;
+    left = bond ? html`<${BondPanel} key=${bond.bondId} bond=${bond} notOwned=${notOwned} />` : null;
+    right = html`<${BondsTab} sel=${bond?.bondId} onSel=${setBondSel} />`;
   } else if (tab === 'bands') {
     left = band ? html`<${BandPanel} key=${band.bandId} band=${band} m=${m} />` : null;
     right = html`<${BandsTab} m=${m} sel=${band?.bandId} onSel=${setBandSel} />`;

@@ -37,7 +37,7 @@
 
 import { useLayoutEffect, useRef } from '../../vendor/hooks.module.js';
 import { html, Button, Icon, MicroLabel, Tooltip, Modal, TierChip, natSizeVars } from './components.js';
-import { GIcon, Img, RichText } from './gameComponents.js';
+import { GIcon, Img } from './gameComponents.js';
 import { bannedPerBond, disabledBondSets, bondLineupNote, bondRoster, diyGetter, diyBannedPieces } from './gameLogic.js';
 import { bondIconUrl } from '../assetUrls.js';
 import { skinAvatarUrl } from './skins.js';
@@ -47,8 +47,7 @@ import { customSummary, CustomRulesInfo, customOpNames } from './customSummary.j
 import { officialBans } from '../../../shared/ruleset.js';
 import { isAscensionStep } from '../../../shared/constants.js';
 import { ascensionStackRows, ascensionCommonLines } from './ruleset.js';
-import { ascensionDeputLines } from './bondStrip.js';
-import { fitLine } from './fitLine.js';
+import { BondEmblem, BondText, BondOps, bondKind } from './bondInfo.js';
 import { cx } from '../util.js';
 
 /** @typedef {import('../data.js').DataJson} DataJson */
@@ -149,38 +148,32 @@ export function AscensionRulesInfo({ info }) {
   </div>`;
 }
 
-/** A tooltip operator's name: smaller while its longest word is wider than the cell, at 7 px broken inside the word. */
-const fitOpName = (/** @type {HTMLElement | null} */ el) => { if (el) fitLine(el, { min: 7 }); };
-
 /**
  * What a bond's tooltip says (maintainer decision 2026-12-27; docs/rules/ui.md 「맹약 아이콘의 상세 툴팁」): the disc, name,
  * 核心 / 附加, the counts that activate it, for a bond in D the incomplete-lineup note, the effect and its operators, each
- * with its name — the tooltip takes no pointer, so a portrait's own title could not be read. In a 临界 match 助力 adds its
- * second stage, the popup's own rule text (bondStrip.js ascensionDeputLines; maintainer decision 2026-12-24).
+ * with its name — the tooltip takes no pointer, so a portrait's own title could not be read. The parts are the bond
+ * popup's (bondInfo.js), 助力's second stage in a 临界 match among them (maintainer decision 2026-12-24).
  * @param {{ model: MatchInfoModel, bond: DataJson }} props
  */
 export function BondTip({ model, bond }) {
   const off = !!model.stateOf(bond.bondId);
-  const disc = outerArt(off ? 'img_bond_banned_bkg' : 'img_bond_bkg');
-  const deput = model.ascension ? ascensionDeputLines(bond.bondId, model.ascension.step, 0, bond.name) : null;
-  const desc = bond.descRaw || bond.desc || '';
   const steps = Array.isArray(bond.thresholds) ? bond.thresholds : [];
   const ops = model.rosterOf(bond);
   return html`<div class="bdt">
     <div class="bdt__head">
-      <span class=${cx('bdt__disc', !disc && 'no-art', off && 'is-off')} style=${disc ? `--disc:url("${disc}")` : null}><${Img} src=${bondIconUrl(data.get('assets'), bond.bondId)} alt="" /></span>
-      <b class="bdt__name">${bond.name}</b><span class="bdt__kind">${bond.isCore ? t('核心盟约') : t('附加盟约')}</span>
+      ${BondEmblem({ bondId: bond.bondId, look: 'tip', art: outerArt(off ? 'img_bond_banned_bkg' : 'img_bond_bkg'), class: off && 'is-off' })}
+      <b class="bdt__name">${bond.name}</b><span class="bdt__kind">${bondKind(bond)}</span>
       ${steps.length ? html`<span class="bdt__need">${t('激活所需人数')}<b class="num">${steps.join(' / ')}</b></span>` : null}
     </div>
     ${off ? html`<p class="bdt__note">${bondLineupNote(model.perBond.get(bond.bondId) || 0)}</p>` : null}
-    <${RichText} as="p" text=${deput ? `${desc}\n${deput.rule}` : desc} class="bdt__desc" />
+    ${BondText({ bond, look: 'tip', step: model.ascension?.step })}
     ${ops.length ? html`<h4 class="bdt__mh">${t('对应干员')}<small class="num">${ops.length}</small></h4>
-    <div class="bdt__ops">${ops.map((o) => html`<span key=${o.id} class=${cx('bdt__op', o.off && 'is-banned')}>
-      <${ChessIcon} id=${o.diy ? null : o.id} src=${o.diy ? skinAvatarUrl(data.get('assets'), o.rec, { own: true }) : null} name=${o.name} tier=${o.tier} banned=${o.off} />
-      <span class="bdt__opn" ref=${fitOpName}>${o.name}</span>
-    </span>`)}</div>` : null}
+    ${BondOps({ look: 'tip', ops: ops.map((o) => ({ id: o.id, name: o.name, class: o.off && 'is-banned', portrait: rosterIcon(o) })) })}` : null}
   </div>`;
 }
+
+/** The portrait of a bondRoster row (a 自选 pick is its operator). @param {ReturnType<typeof bondRoster>[number]} o */
+export const rosterIcon = (o) => html`<${ChessIcon} id=${o.diy ? null : o.id} src=${o.diy ? skinAvatarUrl(data.get('assets'), o.rec, { own: true }) : null} name=${o.name} tier=${o.tier} banned=${o.off} />`;
 
 /**
  * A bond disc with its tooltip (BondTip), for every place of the match info that draws one.

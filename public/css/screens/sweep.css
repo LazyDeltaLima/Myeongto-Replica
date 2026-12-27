@@ -156,13 +156,14 @@ button.sw-eth:hover { border-color: #fff; }
 /* the glyph's width as a share of the disc's (its height follows the picture): natural px × 72 / 128 of the 117 disc */
 .sw-disc img { width: calc(100% * 72 / 117 / 128 * var(--nw, 100)); height: auto; max-width: none; max-height: none;
   object-fit: fill; filter: brightness(0); opacity: .95; }
-.sw-disc__txt { font-size: max(calc(.3 * var(--t)), 15px); font-weight: 900; color: #051b17; }
+.sw-disc .bglyph { display: contents; } /* the glyph is sized from the disc */
+.sw-disc .bglyph__txt { font-size: max(calc(.3 * var(--t)), 15px); font-weight: 900; color: #051b17; }
 /* the left panel: the grey disc (200 × 184) and a white glyph of 150, 3 left and 4 below the disc's centre */
 .sw-hero__box.is-mark .sw-disc { --dw: max(1.75rem, 80px); margin: 0; }
 .sw-disc--hero { aspect-ratio: 200 / 184; }
 .sw-disc--hero.no-art { background: radial-gradient(circle, #59605f 0 62%, #3c4241 66%, transparent 68%); }
 .sw-disc--hero img { width: calc(100% * 150 / 200 / 128 * var(--nw, 100)); filter: none; opacity: 1; position: relative; left: -1.5%; top: 2.2%; }
-.sw-disc--hero .sw-disc__txt { color: #fff; }
+.sw-disc--hero .bglyph__txt { color: #fff; }
 /* 策略: the portrait (its own ring is part of the icon) */
 .sw-face { display: grid; place-items: center; width: 92%; aspect-ratio: 1; margin-bottom: 4%; overflow: hidden; }
 .sw-face img { width: 100%; height: 100%; object-fit: cover; }

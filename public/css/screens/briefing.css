@@ -192,6 +192,7 @@
 .bdt__head { display: flex; align-items: center; gap: max(.1rem, 6px); }
 .bdt__disc { flex: none; width: max(.5rem, 26px); height: max(.5rem, 26px); display: grid; place-items: center; background: var(--disc, none) center / 100% 100% no-repeat; }
 .bdt__disc.no-art { border-radius: 50%; background: var(--mint-500); }
+.bdt__disc .bglyph { display: contents; } /* the glyph is sized from the disc */
 .bdt__disc img { width: 48%; height: 48%; object-fit: contain; filter: brightness(0) opacity(.85); }
 .bdt__disc.is-off img { filter: brightness(0) invert(.79); }
 .bdt__disc.is-off.no-art { background: #4a4f4d; }

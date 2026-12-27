@@ -17,7 +17,8 @@ globalThis.fetch = async (url) => {
     return { ok: false, status: 404, json: async () => ({}) };
   }
 };
-const { BondPopup, ascensionDeputLines } = await import('../../public/js/ui/bondStrip.js');
+const { BondPopup } = await import('../../public/js/ui/bondStrip.js');
+const { ascensionDeputLines } = await import('../../public/js/ui/bondInfo.js');
 const { store } = await import('../../public/js/store.js');
 const { data } = await import('../../public/js/data.js');
 await data.loadAll('chess', 'bonds', 'assets', 'config');

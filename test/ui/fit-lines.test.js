@@ -61,8 +61,8 @@ describe('MultilineBestFit (ui/fitLine.js fitLines)', () => {
     assert.match(rule, /max-height: calc\(var\(--u\) \* \(35\.52 \+ 8\)\)/, `the box: char_name_text's 35.52 plus the 4 + 4 ink padding — ${WHY}`);
     assert.match(rule, /padding: calc\(var\(--u\) \* 4\) 0/, `the padding the max-height counts — ${WHY}`);
     assert.match(rule, /white-space: normal/, `the name wraps (horizontal overflow Wrap) — ${WHY}`);
-    const js = read('public/js/ui/bondStrip.js');
+    const js = read('public/js/ui/bondInfo.js');
     assert.match(js, /fitLinesRef\('\.bpop__mname', \{ sizes: 16 \}\)/, `char_name_text is 16 — ${WHY}`);
-    assert.match(js, /<span key=\$\{name\} class="bpop__mname" ref=\$\{fitMemberName\}>/, `the name span fits on mount, a new name remounts — ${WHY}`);
+    assert.match(js, /<span key=\$\{o\.name\} class=\$\{l\.name\} ref=\$\{l\.fit\}>/, `the name span fits on mount, a new name remounts — ${WHY}`);
   });
 });
