@@ -3090,11 +3090,12 @@ function enemyAttrPower(ctx, key, level) {
 }
 
 /**
- * Giant bosses (巨型单位) → enemies.json `giantBoss` { sx, off }, and every enemy's hit box → `hitArea` { w, h, dx, dy }, both
+ * Giant bosses (巨型单位) → enemies.json `giantBoss` { sx, off, delay? }, and every enemy's hit box → `hitArea` { w, h, dx, dy }, both
  * read from the prefab root by tools/local-extract/enemy_bindings.py (tools/assets/local-enemy-bindings.json; a season `_2`
  * copy with the same prefab shares them). `giantBoss`: the root is the client's EnemyGiantBoss — its `isGiantBoss` is true,
  * which keeps a 强制位移 to a tile (ForceSetToTilePosition: 余 S2, 黍 S3's mark) from moving it; `sx` / `off` are its HP
- * panel's `_bossHudScale.x` and `_bossHudOffset` [x, y] in UI world units (render/hud-bars.js giantBossOf). `hitArea` (`hitBox`):
+ * panel's `_bossHudScale.x` and `_bossHudOffset` [x, y] in UI world units (render/hud-bars.js giantBossOf), `delay` its
+ * `_hudDelayToAppear` (seconds the panel comes after the boss; none: 0). `hitArea` (`hitBox`):
  * the root's BoxCollider2D (body.js), on any enemy that has one — the root's own collider on the ENEMY layer is what every
  * range overlaps (a regular enemy's is the 0.1 circle; the client's RANGE layer meets only ENEMY / ALLY / NEUTRAL), so a
  * root box is the hit area whatever the class: the giant bosses and 冲击之械 (`enemy_9027_acfnca`, 1 × 2.95). `w` tiles along
@@ -3123,7 +3124,7 @@ function enemyGiantBoss(ctx, prefab, key) {
       + 'tools/assets/local-enemy-bindings.json — tools/local-extract/enemy_bindings.py (docs/rules/sim.md 「거대 보스」)');
   }
   const hitRadius = rad != null && Math.abs(rad - ENEMY_COLLIDER_RADIUS) > 1e-9 ? rad : null;
-  return { panel: g ? { sx: g.sx, off: [g.off[0], g.off[1]] } : null, hitArea: box, hitRadius };
+  return { panel: g ? { sx: g.sx, off: [g.off[0], g.off[1]], ...(g.delay > 0 ? { delay: g.delay } : {}) } : null, hitArea: box, hitRadius };
 }
 
 /**

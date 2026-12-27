@@ -26,7 +26,7 @@ const ctx = () => fakeViewCtx(fake.P, { cam, lookupDef: (info) => (info.side ===
 const view = (defId, id, extra = {}) => new UnitView(ctx(), { id, side: 'ally', kind: 'token', defId, spine: defId, tier: 1, x: 10, y: 8, dir: 'RIGHT', maxHp: 1000, hp: 1000, ...extra }, {});
 const at = (v, x, vx, tick) => v.sync({ x, y: 8, vx, vy: 0, hp: 1000, maxHp: 1000, sp: 0, spMax: 0, flags: 0, anim: 1 }, tick);
 
-test('a walking ally from an enemy record takes the enemy model\'s size, place and facing, with an ally\'s bars', () => {
+test('a walking ally from an enemy record takes the enemy model\'s size, place and facing, and its bar in the ally blue', () => {
   const w = view(LTS, 1, { walks: true });
   assert.equal(w.enemyModel, true);
   assert.equal(w.isEnemy, false, 'its side stays the ally\'s');
@@ -34,7 +34,7 @@ test('a walking ally from an enemy record takes the enemy model\'s size, place a
   assert.deepEqual(w.modelPlace, modelPlace([LTS, LTS], 'enemy', false), 'the enemies\' model place');
   assert.equal(w.dir, null, 'no deploy direction');
   assert.equal(w.face, null, 'no operator turn (Back / Front)');
-  assert.ok(w.lpMark, 'an ally\'s bars');
+  assert.deepEqual([w.lpBars.kind, w.lpBars.hp.tint, w.lpMark], ['normal', 0x49b2e3, null], 'the client\'s Enemy HUD (docs/rules/ui.md 「전투 화면 UI」 ①)');
   at(w, 9.5, -1, 1);
   assert.equal(w.visFacing, -1, 'walking left, it faces left');
   at(w, 10, 1, 2);

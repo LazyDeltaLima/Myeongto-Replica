@@ -183,7 +183,7 @@ export { HOVER_KEYS, blinkForward } from './enemies/archetypes.js';
  * A three-part channel (ThreePartChannelingAnimation: its loop clip, `wait` = `_waitForAttachFinishEvent`).
  * @typedef {{ [key: string]: unknown, loop?: unknown, wait?: boolean | number }} ChanRec
  * The cast an attack slot opened (onSkillSlot `ab.casting`).
- * @typedef {{ a: EnemyAbility, cast: AbCastRec, until: number, open: boolean, min?: number, chan?: boolean,
+ * @typedef {{ a: EnemyAbility, cast: AbCastRec, until: number, dur?: number, open: boolean, min?: number, chan?: boolean,
  *   hold?: boolean, fin?: boolean, live?: boolean }} AbCast
  * An enemy's ability state `e.mem.ab` (enemies/helpers.js abOf), plus the fields its kit keeps there.
  * @typedef {{ [key: string]: unknown, key: string, t: Record<string, number>, tS: Record<string, string>,
@@ -625,7 +625,7 @@ function onSkillSlot(b, c) {
   const dur = open ? PROJ_WAIT_MAX : own;
   a.left = Math.max(TICK, a.cd + dur);
   c.cast = { dur, atkCd: cast.resetMain && !open ? dur + (cast.waitFirst ? e.s.interval : 0) : e.s.interval };
-  ab.casting = dur > 0 ? { a, cast, until: b.time + dur, open, min: open ? b.time + own : 0 } : null;
+  ab.casting = dur > 0 ? { a, cast, until: b.time + dur, dur, open, min: open ? b.time + own : 0 } : null;
   castSkill(b, e, a, ab.casting);
   // a skill whose spell casts another one at once (TriggerEnemySkill with `_interruptCurAbility`, e.g. 复核洋流使者's
   // `0` → `1`): its fire hands that cast back (`a.next` = { dur }) and the slot plays it instead, cut like any skill cast
@@ -670,7 +670,7 @@ export function triggerEnemySkill(b, e, a, { interrupt = true, clearPalsy = fals
   const cast = s.cast, dur = castLength(e, cast, s.bb);
   if (a.cd != null) a.left = Math.max(TICK, a.cd + dur);
   e.atkCd = cast.resetMain ? dur + (cast.waitFirst ? e.s.interval : 0) : e.s.interval;
-  ab.casting = dur > 0 ? { a, cast, until: b.time + dur, open: false } : null;
+  ab.casting = dur > 0 ? { a, cast, until: b.time + dur, dur, open: false } : null;
   enemyCastStand(b, e, dur);
   castSkill(b, e, a, ab.casting);
   return true;

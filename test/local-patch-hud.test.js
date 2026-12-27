@@ -259,7 +259,8 @@ describe('enemy bars (enemy_hp_slider / enemy_boss_hp_slider / the giant boss pa
       assert.equal(enemy({ defId: k, boss: true }).lpBars.kind, 'giant', `${k}: the giant boss panel`);
     }
     assert.deepEqual(HB.giantBossOf(E.enemy_9033_acdeer).off, [0, 1.4]);
-    assert.deepEqual(HB.giantBossOf(E.enemy_1521_dslily), { sx: 0.765, off: [0, 1.02] });
+    assert.deepEqual(HB.giantBossOf(E.enemy_1521_dslily), { sx: 0.765, off: [0, 1.02], delay: 0.5 });
+    assert.equal(HB.giantBossOf(E.enemy_9021_acduml).delay, 0);
     assert.equal(HB.giantBossOf(E.enemy_1001_bigbo), null);
     assert.equal(HB.giantBossOf(null), null);
   });
@@ -271,7 +272,7 @@ describe('enemy bars (enemy_hp_slider / enemy_boss_hp_slider / the giant boss pa
     assert.ok(!n.lpBars.root.visible, 'full HP: no bar');
     n.sync(sample({ hp: 400 }), 0); n.update(1 / 60, cam(), 0);
     assert.ok(n.lpBars.root.visible);
-    assert.equal(n.lpBars.hp.tint, 0xea4700);
+    assert.equal(n.lpBars.hp.tint, 0xea4800, 'ColorRes.COLOR_FOR_ENEMY_HP');
     assert.ok(Math.abs(n.lpBars.hp.width - 105 * u * 0.4) < 1e-6);
     // hud_unit on the unit's point: the model stands at its prefab place (render.md 「모델 위치값·그림자」, 2026-10-24)
     assert.equal(n.hudAnchor, 0);
@@ -279,6 +280,7 @@ describe('enemy bars (enemy_hp_slider / enemy_boss_hp_slider / the giant boss pa
     const g = enemy({ defId: 'enemy_9021_acduml', boss: true });
     g.sync(sample({ hp: 1000 }), 0); g.update(1 / 60, cam(), 0);
     assert.ok(g.lpBars.root.visible, 'the giant boss panel always');
+    for (let i = 0; i < 300; i++) g.update(1 / 60, cam(), 0);   // (come up: GIANT_ANIM)
     assert.equal(g.lpBars.hp.tint, 0xff2b2b);
     assert.ok(Math.abs(g.lpBars.hp.width - 798 * 0.35 * u) < 1e-6, '279 units at 0.35');
     assert.ok(Math.abs(g.lpBars.hp.position.y - (g.screen.y + 85 * u)) < 1e-6, '85 units under the unit point');
@@ -286,8 +288,33 @@ describe('enemy bars (enemy_hp_slider / enemy_boss_hp_slider / the giant boss pa
 
   test('a hit flashes a giant boss bar', () => {
     const g = enemy({ defId: 'enemy_9021_acduml', boss: true });
-    g.sync(sample({ hp: 1000 }), 0); g.sync(sample({ hp: 900 }), 0);
-    assert.ok(g.lpBars.flash > 0);
+    g.sync(sample({ hp: 1000 }), 0); assert.equal(g.lpBars.hitAge, Infinity);
+    g.sync(sample({ hp: 900 }), 0); assert.equal(g.lpBars.hitAge, 0);
+  });
+
+  test('a giant boss panel comes up as the client\'s tweens: its delay, the plates from the middle, the fill from the left, one flash', () => {
+    const P = { ...fake.P, Texture: { ...fake.P.Texture, from: (url) => ({ url, width: 20, height: 20, baseTexture: { valid: true } }) } };
+    const g = new HB.EnemyBars(P, new fake.P.Container(), 'giant', { sx: 0.5, off: [0, 0], delay: 0.5 });
+    const assets = { localUrl: (d, n) => `/local/${d}/${n}.png` }, near = (a, b, m) => assert.ok(Math.abs(a - b) < 1e-6, `${m}: ${a} ≠ ${b}`);
+    let t = 0;
+    const to = (s, bar = {}) => { g.update(1000, 500, 1, 100, s - t, { hp: 1, ghost: 1, sp: 0.5, ...bar }, assets); t = s; };
+    to(0.4); assert.equal(g.root.visible, false, 'not yet: `_hudDelayToAppear`');
+    to(0.75);
+    const plate = g.hpRow.plate.rect;
+    near(plate.width, 800 * 0.5 * 0.75, 'half of 0.5 s: OutQuad 0.75 of the plate'); near(plate.position.x + plate.width / 2, 1000, 'from the middle');
+    assert.ok(g.root.visible && g.hp.width === 0 && !g.hitGlow.visible);
+    near(g.emblem.alpha, 0.75, 'the emblem fades in with it');
+    to(1.35);
+    near(plate.width, 400, 'the plates open'); near(g.hp.width, 399 * 0.75, 'the fill, half of 0.7 s on'); near(g.hp.position.x, 1000 - 199.5, 'from its left end');
+    assert.ok(g.hp.alpha > 0.4 && g.hp.alpha < 0.8 && g.hitGlow.visible, 'fading in, the first flash');
+    to(6);
+    near(g.hp.width, 399, 'open'); near(g.hp.alpha, 0.8, 'its own alpha'); near(g.spRow.fill.alpha, 0.8, 'the SP row\'s'); assert.ok(!g.hitGlow.visible);
+    g.hit(); to(6 + 1e-9); near(g.hitGlow.alpha, 0.85, 'a hit'); to(7.4); assert.ok(g.hitGlow.visible && g.hitGlow.alpha < 0.05); to(7.6); assert.ok(!g.hitGlow.visible);
+    // the SP skill's cast (default_sp_cast_slider) in the SP row's place
+    to(7.7, { cast: 0.25 });
+    assert.ok(!g.spRow.fill.visible && g.castRow.fill.visible); near(g.castRow.fill.width, 399 * 0.25, 'the share left');
+    assert.equal(g.castRow.fill.tint, 0xffffff); near(g.castRow.fill.position.y, g.hp.position.y + 15, 'its place');
+    to(7.8); assert.ok(g.spRow.fill.visible && !g.castRow.fill.visible);
   });
 
   test('an enemy\'s bullets (enemy_bullet_bar): #ebc9ff blocks on the one plate, the two rows at 51.8 / 58.8; none left, the HP bar alone at 55.3', () => {
@@ -362,6 +389,12 @@ describe('假想敌：管 official SP (content/bosses.js skillSp)', () => {
     assert.ok(echoBefore50, 'a dark 余音 stands between 40 and 50 s');
     assert.equal(first, null, `no cast before SP 50 (${first})`);
     assert.ok(at40 && at40[0][2] === 50 && Math.abs(at40[0][1] - 40) < 0.2, 'SP 40/50 at 40 s');
+    assert.equal(at40[0].length, 3, 'its attack is no SP skill\'s cast');
+    // the cast: the share of it left rides on the list (EnemyGiantBoss.get_skillRemainingProgress), falling until its last strike
+    // finds no echo left and ends it (NO_TARGET)
+    const left = [];
+    while (b.time < 60 && !(left.length && b.snapshot().bsp[0].length === 3)) { b.step(); const v = b.snapshot().bsp[0]; if (v.length > 3) { left.push(v[3]); assert.ok(v[1] < 1, 'the SP is spent as it begins'); } }
+    assert.ok(left.length > 30 && left[0] > 0.95 && left.at(-1) < 0.6 && left.every((x, i) => !i || x < left[i - 1]), `${left[0]} … ${left.at(-1)} (${left.length} ticks)`);
   });
 });
 

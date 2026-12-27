@@ -54,12 +54,12 @@
 //   operator waiting for its taken tile shows none. Sprites as above; none: units.js keeps its drawn ring.
 // Enemies (shown once hurt, at full HP too with the prefab's `_alwaysShowHp` — data `showHp`, units.js fullHpBar —, the giant panel
 // always):
-//   - `enemy_hp_slider`: 105×7 #ea4700 α.7 over the white α.7 loss, the sprite_bg plate 8 × 8.55 larger
+//   - `enemy_hp_slider`: 105×7 #ea4800 α.7 over the white α.7 loss, the sprite_bg plate 8 × 8.55 larger
 //     (enemy_slider_background), 55.3 under hud_unit (CN captures: ≈ 110 px at 2000 wide); an enemy whose SP is its ammo
 //     (prefab `_showSpAsBulletMode`: 圣堂剑士, the 寻路者 trio) has `enemy_bullet_bar` under it while a bullet is left: 105×7,
 //     one #ebc9ff block per bullet (`ui_battle_enemy_bullet_bar`'s _BulletColor) and no track image, straight on the one
 //     plate behind both rows, which stand at 51.8 / 58.8 (official client);
-//   - `enemy_boss_hp_slider` (an enemy of `levelType` BOSS without the giant panel: 铳, 卢西恩, 碎骨 …): 130×9 #ea2727 α.85, 43 under hud_unit, its
+//   - `enemy_boss_hp_slider` (an enemy of `levelType` BOSS without the giant panel: 铳, 卢西恩, 碎骨 …): 130×9 #ea2727 α.8, 43 under hud_unit, its
 //     sprite_bg plate 10 × 8 larger and the boss emblem (sprite_enemy_boss_hud_small 57×65, 7 under the bar's centre) behind
 //     the bar; its SP (`enemy_boss_sp_slider` 130×6 #ebc9ff α.7, plate 10 × 7 larger) right under it [추정 place];
 //   - the giant boss panel (`EnemyGiantBoss`, battle/[pack]common.ab panel_enemy_boss_info — the 卫戍协议 bosses whose prefab
@@ -68,13 +68,15 @@
 //     (sprite_enemy_boss_hp_bg, 9-sliced, 816×28: a grey α .76 core edged with dark lines); its SP (default_sp_slider
 //     798×8 #cab2d4 α.8, plate 800×12, frame 816×24) 15 under the HP bar's centre; the emblem (`avatar_small`: sprite_enemy_boss_hud_large,
 //     59×67 × 1.5, not narrowed) behind it, its centre 11.6 lower; a hit flash (hit_effect: sprite_bar_glow, 9-sliced, 818×31,
-//     #ff0000 α.78 — maintainer decision 2026-10-07) fading over HIT_FLASH s [추정]. Its place (official client:
+//     #ff0000 α.78 — maintainer decision 2026-10-07) at each hit; how it comes up and flashes: GIANT_ANIM. Its place (official client:
 //     UIEnemyGiantBossInfoPanel, UIFollower): the panel's top centre is on the boss's unit point, moved by the prefab's
 //     `_bossHudOffset` in the UI camera's world units (uiWorldPx: 100 units of a 1080-high canvas — not tiles), and the HP
 //     bar hangs 85 units under that (panel 200 high, hp_slider 15 over its middle). 萨米的意志 / 昆图斯 up 1.4 / 1.02, 管 II
 //     right 1.4 (docs/rules/ui.md 「거대 보스 패널의 자리」).
 //   Boss SP: the official enemy SP (enemy_database spData INCREASE_WITH_TIME — 管 0/50 +1/s, PRTS 「技力 0/50 自动回复」;
 //   阿利斯泰尔 25), b.snap `bsp` (server/sim/local-hud.js); only the bosses with SP show the bar (maintainer decision 2026-10-07).
+//   While its SP skill casts, the giant panel shows the cast's time left (default_sp_cast_slider) in that row's place.
+//   An enemy's record on our side (炎佑, the walkers) has the same bars — the client's class is Enemy — in the ally blue.
 
 import { loadPoints } from './fxpoints.js'; // the model's head point (the stored-charge mark)
 import { loadedTexture as texOf, textureFailed } from './url-texture.js';
@@ -177,20 +179,21 @@ export const RESPAWN_HUD = Object.freeze({ y: 105 * 1.25, size: 85 * 0.7 * 1.25,
 /**
  * The style of an enemy's bars (ENEMY_BAR, BOSS_BAR, GIANT_BAR): the parts only some have are optional.
  * @typedef {{ name: string, w: number, h: number, dy: number }} BarEmblem
- * @typedef {{ h: number, dy: number, color: number, alpha: number, grow: readonly number[], frameGrow?: readonly number[] }} BarSp
+ * @typedef {{ h: number, dy: number, color: number, alpha: number, grow: readonly number[], frameGrow?: readonly number[], frameAlpha?: number }} BarSp
  * @typedef {{ name: string, grow: readonly number[], alpha: number, border: readonly number[] }} BarFrame
  * @typedef {{ name: string, grow: readonly number[], tint: number, alpha: number, border: readonly number[] }} BarHit
  * @typedef {{ color: number, gapFactor: number, track?: number, trackAlpha?: number }} BulletStyle a bullet bar: its blocks' colour
  *   (the material's _BulletColor), its prefab's `_gapFactor` (bulletCells), the track image under the blocks (an ally's only)
  * @typedef {{ w: number, h: number, y: number, hp: number, alpha: number, plateAlpha: number, grow: readonly number[],
- *   hard?: boolean, bullets?: BulletStyle, emblem?: BarEmblem, sp?: BarSp, frame?: BarFrame, hit?: BarHit }} EnemyBarStyle
+ *   hard?: boolean, bullets?: BulletStyle, emblem?: BarEmblem, sp?: BarSp, cast?: BarSp, frame?: BarFrame, hit?: BarHit }} EnemyBarStyle
  */
 
-/** Enemy bars (see header), in HUD units; y: below hud_unit's centre (normal / boss) or the unit's point (giant). @type {EnemyBarStyle} */
-export const ENEMY_BAR = Object.freeze({ w: 105, h: 7, y: 55.3, hp: 0xea4700, alpha: 0.7, plateAlpha: 0.5, grow: Object.freeze([8, 8.55]), bullets: Object.freeze({ color: 0xebc9ff, gapFactor: 0.04 }) });
+/** Enemy bars (see header), in HUD units (`hp` / `alpha`: the client sets the fill's colour by side and rank as the bar is
+ * attached — UIHudEnemyHpSlider, ColorRes — over the prefab's own); y: below hud_unit's centre (normal / boss) or the unit's point (giant). @type {EnemyBarStyle} */
+export const ENEMY_BAR = Object.freeze({ w: 105, h: 7, y: 55.3, hp: 0xea4800, alpha: 0.7, plateAlpha: 0.5, grow: Object.freeze([8, 8.55]), bullets: Object.freeze({ color: 0xebc9ff, gapFactor: 0.04 }) });
 /** @type {EnemyBarStyle} */
 export const BOSS_BAR = Object.freeze({
-  w: 130, h: 9, y: 43, hp: 0xea2727, alpha: 0.85, plateAlpha: 0.5, grow: Object.freeze([10, 8]),
+  w: 130, h: 9, y: 43, hp: 0xea2727, alpha: 0.8, plateAlpha: 0.5, grow: Object.freeze([10, 8]),
   emblem: Object.freeze({ name: 'sprite_enemy_boss_hud_small', w: 57, h: 65, dy: 7 }),
   sp: Object.freeze({ h: 6, dy: 7.5, color: 0xebc9ff, alpha: 0.7, grow: Object.freeze([10, 7]) }),
 });
@@ -199,25 +202,40 @@ export const GIANT_BAR = Object.freeze({
   w: 798, h: 10, y: 85, hp: 0xff2b2b, alpha: 0.8, plateAlpha: 0.39, grow: Object.freeze([2, 2]), hard: true,
   frame: Object.freeze({ name: 'sprite_enemy_boss_hp_bg', grow: Object.freeze([18, 18]), alpha: 0.39, border: Object.freeze([11, 10, 11, 10]) }),
   sp: Object.freeze({ h: 8, dy: 15, color: 0xcab2d4, alpha: 0.8, grow: Object.freeze([2, 4]), frameGrow: Object.freeze([18, 16]) }),
-  hit: Object.freeze({ name: 'sprite_bar_glow', grow: Object.freeze([20, 21]), tint: 0xff0000, alpha: 0.78, border: Object.freeze([18, 12, 18, 12]) }),
+  cast: Object.freeze({ h: 8, dy: 15, color: 0xffffff, alpha: 0.784, grow: Object.freeze([2, 0]), frameGrow: Object.freeze([18, 16]), frameAlpha: 1 }),
+  hit: Object.freeze({ name: 'sprite_bar_glow', grow: Object.freeze([20, 21]), tint: 0xff0000, alpha: 0.784, border: Object.freeze([18, 12, 18, 12]) }),
   emblem: Object.freeze({ name: 'sprite_enemy_boss_hud_large', w: 59 * 1.5, h: 67 * 1.5, dy: 11.6 }),
 });
 /** A giant boss's element ring (the panel's own `ep_slider`): units under the unit's point (moved by the panel's offset too), scale. */
 export const GIANT_EP = Object.freeze({ y: 135, scale: 1.8 });
-/** Seconds a giant boss's hit flash fades over [추정]. */
-export const HIT_FLASH = 0.35;
 /**
- * The giant boss panel of an enemy record (data/enemies.json `giantBoss` { sx, off }: its prefab root is the client's
- * EnemyGiantBoss — `_bossHudScale.x` and `_bossHudOffset` in UI world units (uiWorldPx), read by tools/local-extract/enemy_bindings.py), or null.
- * @typedef {{ sx: number, off: number[] }} GiantBoss
- * @param {{ giantBoss?: { sx?: unknown, off?: unknown } | null } | null | undefined} rec
+ * How the giant panel comes up and flashes (official client: UIEnemyGiantBossInfoPanel), in game seconds, every tween on
+ * DOTween's default ease (OutQuad): the plates spread from the middle over `spread` while the emblem fades in; then the fill
+ * grows from its left end over `fill`, coming from α `from` to its own over `fillFade`, and the glow flashes once (up over
+ * the first half of `flash`, down over the second); the SP row is there from the start, from α `from` over `spFade`. A hit
+ * restarts the glow at α `hitFrom`: to its own α by half of `flash`, gone by the end.
+ */
+export const GIANT_ANIM = Object.freeze({ spread: 0.5, fill: 0.7, from: 0.4, fillFade: 3, spFade: 1.5, flash: 1.5, hitFrom: 0.85 });
+/** DOTween's default ease (OutQuad) of the share `t` / `d` of a tween. @param {number} t @param {number} d */
+const eased = (t, d) => { const k = clamp(t / d, 0, 1); return k * (2 - k); };
+/** α of the glow `t` s into a flash that starts at `a0` and peaks at `a1`. @param {number} t @param {number} a0 @param {number} a1 */
+function flashAlpha(t, a0, a1) {
+  const k = eased(t, GIANT_ANIM.flash);
+  return k <= 0.5 ? a0 + (a1 - a0) * 2 * k : a1 * (2 - 2 * k);
+}
+/**
+ * The giant boss panel of an enemy record (data/enemies.json `giantBoss` { sx, off, delay? }: its prefab root is the client's
+ * EnemyGiantBoss — `_bossHudScale.x` and `_bossHudOffset` in UI world units (uiWorldPx), `_hudDelayToAppear` the game seconds it comes after the boss —, read by
+ * tools/local-extract/enemy_bindings.py), or null.
+ * @typedef {{ sx: number, off: number[], delay?: number }} GiantBoss
+ * @param {{ giantBoss?: { sx?: unknown, off?: unknown, delay?: unknown } | null } | null | undefined} rec
  * @returns {GiantBoss | null}
  */
 export function giantBossOf(rec) {
   const g = rec && rec.giantBoss;
   if (!g || !(Number(g.sx) > 0)) return null;
   const off = Array.isArray(g.off) ? g.off : [0, 0];
-  return { sx: Number(g.sx), off: [Number(off[0]) || 0, Number(off[1]) || 0] };
+  return { sx: Number(g.sx), off: [Number(off[0]) || 0, Number(off[1]) || 0], delay: Number(g.delay) || 0 };
 }
 
 /** The client's overload ratio of a 过载 skill (BasicSkill.get_overloadRatio): the share of its run left when it overloads. */
@@ -423,13 +441,20 @@ function drawBullets(o, ammo, x0, y, w, h, { color, gapFactor, track, trackAlpha
 
 /** One row of an enemy's bars: its plate(s) and fills. @typedef {{ frame?: Plate, plate: Plate, ghost?: PIXI.Sprite, fill: PIXI.Sprite }} BarRow */
 
+/** α of the white delayed loss on an enemy's HP bar. */
+const GHOST_ALPHA = 0.7;
+/** @param {BarRow | null} row */
+function hideRow(row) {
+  if (row) for (const o of [row.frame?.slice, row.frame?.rect, row.plate.slice, row.plate.rect, row.fill]) if (o) o.visible = false;
+}
+
 /**
- * The HP bar of an enemy (see header): `kind` 'normal' | 'boss' | 'giant' (`giant` = its giantBossOf panel). `hit()`
- * flashes a giant's bar; textures of the emblem / frame / glow come from `assets` once loaded (none: plain bars).
+ * The HP bar of an enemy (see header): `kind` 'normal' | 'boss' | 'giant' (`giant` = its giantBossOf panel), `ally`: an
+ * enemy's record on our side (its HP in the ally blue, ColorRes.COLOR_FOR_ALLY_HP). `hit()` flashes a giant's bar; textures of the emblem / frame / glow come from `assets` once loaded (none: plain bars).
  */
 export class EnemyBars {
-  /** @param {typeof PIXI} P @param {PIXI.Container} parent @param {string} kind @param {GiantBoss | null} [giant] */
-  constructor(P, parent, kind, giant = null) {
+  /** @param {typeof PIXI} P @param {PIXI.Container} parent @param {string} kind @param {GiantBoss | null} [giant] @param {boolean} [ally] */
+  constructor(P, parent, kind, giant = null, ally = false) {
     this.P = P; this.kind = kind; this.giant = giant;
     this.anchor = HUD_ANCHOR;
     const B = this.B = kind === 'giant' ? GIANT_BAR : kind === 'boss' ? BOSS_BAR : ENEMY_BAR;
@@ -446,35 +471,63 @@ export class EnemyBars {
       if (B.frame) r.frame = new Plate(P, this.root, { name: B.frame.name, border: B.frame.border, tint: 0xffffff, alpha: B.frame.alpha });
       r.plate = B.hard ? new Plate(P, this.root, { name: null, border: [0, 0, 0, 0], alpha: B.plateAlpha, bare: B.plateAlpha })
         : new Plate(P, this.root, { ...PLATE, alpha: B.plateAlpha, bare: B.plateAlpha * PLATE.core });
-      if (!sp) r.ghost = rect(P, this.root, 0xffffff, 0.7);
+      if (!sp) r.ghost = rect(P, this.root, 0xffffff, GHOST_ALPHA);
       r.fill = rect(P, this.root, color, alpha);
       return r;
     };
-    this.hpRow = row(B.hp, B.alpha, false);
+    this.hpRow = ally ? row(ALLY_BAR.hp, ALLY_BAR.alpha, false) : row(B.hp, B.alpha, false);
     this.hp = this.hpRow.fill; this.ghost = this.hpRow.ghost;
     /** @type {BarRow | null} */
     this.spRow = null;
+    /** @type {BarRow | null} */
+    this.castRow = null;   // (a giant's cast slider, in the SP row's place)
     /** @type {PIXI.Sprite[]} */
     this.blocks = [];
-    this.flash = 0;
+    this.age = giant ? -(giant.delay || 0) : 0;   // game seconds since a giant's panel came up (GIANT_ANIM)
+    this.spAge = 0;
+    this.hitAge = Infinity;
     this.root.visible = false;
   }
 
   hide() { this.root.visible = false; }
 
-  /** A hit: a giant's bar flashes (HIT_FLASH). */
-  hit() { if (this.hitGlow) this.flash = HIT_FLASH; }
+  /** A hit: a giant's bar flashes (GIANT_ANIM). */
+  hit() { if (this.hitGlow) this.hitAge = 0; }
 
   /**
-   * Draw for the unit's point (x, y), `u` px per unit, `wu` px per UI world unit (the giant's offset: uiWorldPx), `dt` s; `hp` / `ghost` shares of
-   * the max HP, `sp` a boss's SP share (null: none), `ammo` [left, max] (its bullets: 圣堂剑士, the 寻路者 trio); `assets` for the sprites.
-   * @param {number} x @param {number} y @param {number} u @param {number} wu @param {number} dt
-   * @param {{ hp: number, ghost: number, sp?: number | null, ammo?: readonly number[] | null }} bar
+   * A row under the HP bar in style `S` — the SP (`old` = `spRow`) or the cast (`castRow`) — at its place for the HP bar's
+   * centre (cx, cy), its fill the share `k` at alpha `alpha`; made at its first use. Returns the row.
+   * @param {BarRow | null} old @param {BarSp} S @param {number} k @param {number} alpha @param {number} cx @param {number} cy @param {number} u @param {number} sx
    * @param {HudAssets} assets
    */
-  update(x, y, u, wu, dt, { hp, ghost, sp = null, ammo = null }, assets) {
+  _under(old, S, k, alpha, cx, cy, u, sx, assets) {
+    const B = this.B, w = B.w * sx * u, sy = cy + S.dy * u;
+    let q = old;
+    if (!q) {
+      const P = this.P;
+      q = /** @type {BarRow} */ ({});
+      if (B.frame) q.frame = new Plate(P, this.root, { name: B.frame.name, border: B.frame.border, tint: 0xffffff, alpha: S.frameAlpha ?? B.frame.alpha });
+      q.plate = B.hard ? new Plate(P, this.root, { name: null, border: [0, 0, 0, 0], alpha: B.plateAlpha, bare: B.plateAlpha })
+        : new Plate(P, this.root, { ...PLATE, alpha: S.alpha, bare: S.alpha * PLATE.core });
+      q.fill = rect(P, this.root, S.color, S.alpha);
+    }
+    if (q.frame) q.frame.update(assets, cx, sy, B.w, S.h, /** @type {readonly number[]} */ (S.frameGrow), u, sx);
+    q.plate.update(assets, cx, sy, B.w + (B.hard ? S.grow[0] : 0), S.h + (B.hard ? S.grow[1] : 0), B.hard ? [0, 0] : S.grow, u, sx);
+    q.fill.visible = true; q.fill.alpha = alpha; q.fill.position.set(cx - w / 2, sy); q.fill.width = w * clamp(k, 0, 1); q.fill.height = S.h * u;
+    return q;
+  }
+
+  /**
+   * Draw for the unit's point (x, y), `u` px per unit, `wu` px per UI world unit (the giant's offset: uiWorldPx), `dt` game s; `hp` / `ghost` shares of
+   * the max HP, `sp` a boss's SP share (null: none), `cast` the share left of the SP skill it casts (null: none; a giant's), `ammo` [left, max] (its bullets: 圣堂剑士, the 寻路者 trio); `assets` for the sprites.
+   * @param {number} x @param {number} y @param {number} u @param {number} wu @param {number} dt
+   * @param {{ hp: number, ghost: number, sp?: number | null, cast?: number | null, ammo?: readonly number[] | null }} bar
+   * @param {HudAssets} assets
+   */
+  update(x, y, u, wu, dt, { hp, ghost, sp = null, cast = null, ammo = null }, assets) {
     const B = this.B;
-    this.root.visible = true;
+    if (this.giant) this.age += dt;
+    this.root.visible = this.age >= 0;
     const sx = this.giant ? this.giant.sx : 1;
     const w = B.w * sx * u, h = B.h * u;
     let cx = x, cy;
@@ -490,44 +543,47 @@ export class EnemyBars {
     if (this.emblem) {
       const t = tex(/** @type {BarEmblem} */ (B.emblem).name);
       this.emblem.visible = !!t;
-      if (t) { this.emblem.texture = t; this.emblem.position.set(cx, cy + /** @type {BarEmblem} */ (B.emblem).dy * u); this.emblem.width = /** @type {BarEmblem} */ (B.emblem).w * u; this.emblem.height = /** @type {BarEmblem} */ (B.emblem).h * u; }
+      if (t) { this.emblem.texture = t; this.emblem.position.set(cx, cy + /** @type {BarEmblem} */ (B.emblem).dy * u); this.emblem.width = /** @type {BarEmblem} */ (B.emblem).w * u; this.emblem.height = /** @type {BarEmblem} */ (B.emblem).h * u; if (this.giant) this.emblem.alpha = eased(this.age, GIANT_ANIM.spread); }
     }
     if (this.hitGlow) {
-      this.flash = Math.max(0, this.flash - dt);
-      const t = this.flash > 0 ? tex(/** @type {BarHit} */ (B.hit).name) : null;
+      // (a hit during the first flash: the two tweens write the same colour, the hit's is taken [ASSUMED: the engine's order])
+      this.hitAge += dt;
+      const peak = /** @type {BarHit} */ (B.hit).alpha, first = this.age - GIANT_ANIM.spread;
+      const glow = this.hitAge < GIANT_ANIM.flash ? flashAlpha(this.hitAge, GIANT_ANIM.hitFrom, peak) : first > 0 && first < GIANT_ANIM.flash ? flashAlpha(first, 0, peak) : 0;
+      const t = glow > 0 ? tex(/** @type {BarHit} */ (B.hit).name) : null;
       this.hitGlow.visible = !!t;
       if (t) {
         const g = /** @type {BarHit} */ (B.hit).grow;
-        this.hitGlow.texture = t; this.hitGlow.alpha = /** @type {BarHit} */ (B.hit).alpha * (this.flash / HIT_FLASH);
+        this.hitGlow.texture = t; this.hitGlow.alpha = glow;
         this.hitGlow.scale.set(u * sx, u); this.hitGlow.width = B.w + g[0]; this.hitGlow.height = B.h + g[1];
         this.hitGlow.position.set(cx - (B.w + g[0]) * u * sx / 2, cy - (B.h + g[1]) * u / 2);
       }
     }
-    const r = this.hpRow;
-    if (r.frame) r.frame.update(assets, cx, cy, B.w, B.h, /** @type {BarFrame} */ (B.frame).grow, u, sx);
-    r.plate.update(assets, cx, mid, B.w + (B.hard ? B.grow[0] : 0), rows * B.h + (B.hard ? B.grow[1] : 0), B.hard ? [0, 0] : B.grow, u, sx);
-    /** @type {PIXI.Sprite} */ (r.ghost).position.set(x0, cy); /** @type {PIXI.Sprite} */ (r.ghost).width = w * clamp(ghost, 0, 1); /** @type {PIXI.Sprite} */ (r.ghost).height = h;
-    r.fill.position.set(x0, cy); r.fill.width = w * clamp(hp, 0, 1); r.fill.height = h;
-    let bottom = cy + h / 2;
-    // a boss's SP row (BOSS_BAR / GIANT_BAR sp) under the HP bar
-    const S = B.sp;
-    if (S && sp != null) {
-      if (!this.spRow) {
-        const P = this.P, row = /** @type {BarRow} */ ({});
-        if (B.frame) row.frame = new Plate(P, this.root, { name: B.frame.name, border: B.frame.border, tint: 0xffffff, alpha: B.frame.alpha });
-        row.plate = B.hard ? new Plate(P, this.root, { name: null, border: [0, 0, 0, 0], alpha: B.plateAlpha, bare: B.plateAlpha })
-          : new Plate(P, this.root, { ...PLATE, alpha: S.alpha, bare: S.alpha * PLATE.core });
-        row.fill = rect(P, this.root, S.color, S.alpha);
-        this.spRow = row;
-      }
-      const q = this.spRow, sy = cy + S.dy * u;
-      if (q.frame) q.frame.update(assets, cx, sy, B.w, S.h, /** @type {readonly number[]} */ (S.frameGrow), u, sx);
-      q.plate.update(assets, cx, sy, B.w + (B.hard ? S.grow[0] : 0), S.h + (B.hard ? S.grow[1] : 0), B.hard ? [0, 0] : S.grow, u, sx);
-      q.fill.visible = true; q.fill.position.set(x0, sy); q.fill.width = w * clamp(sp, 0, 1); q.fill.height = S.h * u;
-      bottom = sy + S.h * u / 2;
-    } else if (this.spRow) {
-      for (const o of [this.spRow.frame?.slice, this.spRow.frame?.rect, this.spRow.plate.slice, this.spRow.plate.rect, this.spRow.fill]) if (o) o.visible = false;
+    const r = this.hpRow, lost = /** @type {PIXI.Sprite} */ (r.ghost);
+    let open = sx, grown = 1;   // the plates' and the fill's share of their width (a giant's coming up)
+    if (this.giant) {
+      const filling = this.age - GIANT_ANIM.spread, k = eased(filling, GIANT_ANIM.fillFade);
+      open = Math.max(1e-3, eased(this.age, GIANT_ANIM.spread)) * sx;
+      grown = eased(filling, GIANT_ANIM.fill);
+      r.fill.alpha = GIANT_ANIM.from + (B.alpha - GIANT_ANIM.from) * k;
+      lost.alpha = GIANT_ANIM.from + (GHOST_ALPHA - GIANT_ANIM.from) * k;
     }
+    if (r.frame) r.frame.update(assets, cx, cy, B.w, B.h, /** @type {BarFrame} */ (B.frame).grow, u, open);
+    r.plate.update(assets, cx, mid, B.w + (B.hard ? B.grow[0] : 0), rows * B.h + (B.hard ? B.grow[1] : 0), B.hard ? [0, 0] : B.grow, u, open);
+    lost.position.set(x0, cy); lost.width = w * clamp(ghost, 0, 1) * grown; lost.height = h;
+    r.fill.position.set(x0, cy); r.fill.width = w * clamp(hp, 0, 1) * grown; r.fill.height = h;
+    let bottom = cy + h / 2;
+    // a boss's SP row (BOSS_BAR / GIANT_BAR sp) under the HP bar; while a giant's SP skill casts, the cast slider there
+    // (UIEnemyGiantBossInfoPanel._UpdateInternal: isSkillAffecting && isSpCostSkill → skillRemainingProgress)
+    const C = cast != null ? B.cast : null, S = !C && sp != null ? B.sp : null;
+    if (S) {
+      if (this.giant && this.age > 0) this.spAge += dt;
+      const a = this.giant ? GIANT_ANIM.from + (S.alpha - GIANT_ANIM.from) * eased(this.spAge, GIANT_ANIM.spFade) : S.alpha;
+      this.spRow = this._under(this.spRow, S, /** @type {number} */ (sp), a, cx, cy, u, sx, assets);
+    } else hideRow(this.spRow);
+    if (C) this.castRow = this._under(this.castRow, C, /** @type {number} */ (cast), C.alpha, cx, cy, u, sx, assets); else hideRow(this.castRow);
+    const under = C || S;
+    if (under) bottom = cy + (under.dy + under.h / 2) * u;
     if (B.bullets) drawBullets(this, bullets, x0, cy + h, w, h, B.bullets);
     if (bullets) bottom += h;
     this.box = { x0, w, top: cy - h / 2 };

@@ -562,14 +562,16 @@ def read_root_physics(game, pattern='battle/enm_pfb*.ab'):
 
 def giant_boss(tree):
     """A prefab whose root is an EnemyGiantBoss (the class with `_bossHudScale`; the client's `isGiantBoss` is true only
-    there) → {sx, off}: its HP panel's scale `_bossHudScale.x` and offset `_bossHudOffset` [x, y] (UI world units); its hit area is
+    there) → {sx, off, delay?}: its HP panel's scale `_bossHudScale.x`, offset `_bossHudOffset` [x, y] (UI world units) and the
+    seconds it appears after the boss (`_hudDelayToAppear`, left out when 0); its hit area is
     the record's `hitBox` (read_root_physics — tools/build-data.mjs stops on a giant boss without one). None for any other."""
     rootmb = next((d for gp, d, _ in tree if isinstance(d.get('_modes'), list)), None)
     s = (rootmb or {}).get('_bossHudScale')
     if not isinstance(s, dict):
         return None
     o = rootmb.get('_bossHudOffset') or {}
-    return {'sx': round(s['x'], 3), 'off': [round(o.get('x', 0), 3), round(o.get('y', 0), 3)]}
+    d = rootmb.get('_hudDelayToAppear') or 0
+    return {'sx': round(s['x'], 3), 'off': [round(o.get('x', 0), 3), round(o.get('y', 0), 3)], **({'delay': round(d, 3)} if d > 0 else {})}
 
 
 def enum(lst, v):

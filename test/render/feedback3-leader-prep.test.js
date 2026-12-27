@@ -98,7 +98,7 @@ test('the leader\'s view (render/app.js setLeader: a giant boss, not a prep view
     const { UnitView } = await import('../../public/js/render/units.js');
     const cam = presetCamera('bossPrep', { width: 1600, height: 900 });
     const v = new UnitView(fakeViewCtx(fake.P, { cam: () => cam, lookupDef: () => ({ giantBoss: { sx: 0.35 } }) }), { id: 'leader:x', kind: 'enemy', side: 'enemy', defId: 'enemy_9013_acstmk', spine: 'enemy_9013_acstmk', tier: 3, x: 10, y: 3, facing: -1, maxHp: 1, boss: true });
-    v.update(1 / 60, cam, 0);
+    for (let i = 0; i < 300; i++) v.update(1 / 60, cam, i / 60);   // (the panel comes up: GIANT_ANIM)
     // local patch (LOCAL-PATCH.md 「전투 화면 UI」): enemies draw the official bars (hud-bars.js EnemyBars, `lpBars`)
     const bars = v.lpBars;
     assert.ok(bars && bars.root.visible, 'HP bar shown');

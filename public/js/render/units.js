@@ -1297,6 +1297,8 @@ export class UnitView {
     // shows while the HP is not full — a summon's while its element gauge is not, too (_updateHud)
     const id = String(info.defId ?? '');
     const enemyRecord = this.enemyModel || id.startsWith('enemy_');
+    /** Its HUD is the client's Enemy one (hud-bars.js EnemyBars, the enemy ring): an enemy's record, on whichever side. */
+    this.enemyHud = enemyRecord;
     this.fullHpBar = !!rec?.showHp || !(enemyRecord || id.startsWith('token_'));
     // its HUD's point on its body (the record's `uiPoint` [du, dv]: its prefab root's `_uiMountPoint`, tools/build-data.mjs
     // enemyUiPoint — 开天汽水瓶 / 遮天面包机), else the unit's point (`screen`) — docs/rules/ui.md 「전투 화면 UI」 뜨는 높이
@@ -1841,13 +1843,13 @@ export class UnitView {
     // nothing shows until the first HUD update decides (a culled or prep view never draws bars)
     for (const b of [this.hpBg, this.hpGhost, this.hpFill, this.spBg, this.spFill, this.spGlow]) b.visible = false;
     // local patch: official bars (hud-bars.js) — allies, enemies, bosses and the 卫戍协议 giant bosses
-    const rec = this.isEnemy && this.ctx.lookupDef ? this.ctx.lookupDef(this.info) : null;
-    const giant = giantBossOf(rec);
+    const rec = this.enemyHud && this.ctx.lookupDef ? this.ctx.lookupDef(this.info) : null;
+    const giant = this.isEnemy ? giantBossOf(rec) : null;
     if (giant) this.fullHpBar = true;   // the giant boss panel is no HUD slider: it stands from the start
-    // (an ally's and an enemy's bars take different update arguments: isEnemy picks the call, _updateHud)
+    // (the two take different update arguments: enemyHud picks the call, _updateHud)
     /** @type {AllyBars | EnemyBars} */
-    this.lpBars = (!this.isEnemy ? new AllyBars(P, h) : new EnemyBars(P, h, giant ? 'giant' : this.isBoss || rec?.rank === 'BOSS' ? 'boss' : 'normal', giant));
-    this.lpMark = !this.isEnemy ? new SkillMark(P, h) : null; // the official stored-charge mark (b.snap `charge`)
+    this.lpBars = (!this.enemyHud ? new AllyBars(P, h) : new EnemyBars(P, h, giant ? 'giant' : this.isBoss || rec?.rank === 'BOSS' ? 'boss' : 'normal', giant, !this.isEnemy));
+    this.lpMark = !this.enemyHud ? new SkillMark(P, h) : null; // the official stored-charge mark (b.snap `charge`)
     // (`hudAnchor`: _applyPlace set it before, from the constructor)
     this.lpBars.anchor = /** @type {number} */ (this.hudAnchor);
     if (this.lpMark) this.lpMark.anchor = /** @type {number} */ (this.hudAnchor);
@@ -3308,10 +3310,10 @@ export class UnitView {
       if (this.ghostHp < this.hp) this.ghostHp = this.hp;
       else this.ghostHp = Math.max(this.hp, this.ghostHp - this.maxHp * dt * 0.9);
       const g = this.maxHp > 0 ? clamp(this.ghostHp / this.maxHp, 0, 1) : 0;
-      if (lp && this.isEnemy) {
+      if (lp && this.enemyHud) {
         // (an enemy's SP is its bullets: sim/content/enemies/helpers.js spAmmo)
-        lpBottom = /** @type {EnemyBars} */ (this.lpBars).update(hs.x, hs.y, hudU(this.ctx), hudWorld(this.ctx), dt,
-          { hp: k, ghost: g, ammo: this.spMax > 0 ? [this.sp, this.spMax] : null, sp: this.bsp ? clamp(this.bsp[0] / this.bsp[1], 0, 1) : null }, this.ctx.assets);
+        lpBottom = /** @type {EnemyBars} */ (this.lpBars).update(hs.x, hs.y, hudU(this.ctx), hudWorld(this.ctx), dt * (this.ctx.animRate?.() || 1),
+          { hp: k, ghost: g, cast: this.bsp?.[2] ?? null, ammo: this.spMax > 0 && !this.noSp ? [this.sp, this.spMax] : null, sp: this.bsp ? clamp(this.bsp[0] / this.bsp[1], 0, 1) : null }, this.ctx.assets);
       } else if (lp) {
         // the bullet bar whenever the sim lists it (b.snap `ammo`, sim local-hud.js bulletView): a running ammo skill, or a
         // bullet-mode skill while it is affecting — a passive one (琳琅诗怀雅's coins) carries no UF.SKILL
@@ -3392,11 +3394,11 @@ export class UnitView {
     }
     // element gauge row under the bars (b.snap `elem`); redeploy ring above a knocked-down operator (b.snap `down`)
     if (lp) { // local patch: the official element ring at the feet (hud-bars.js ElementRing); without its art the row under the bars
-      const u = hudU(this.ctx), w = (this.isEnemy ? 105 : 125) * u, side = this.isEnemy ? 'enemy' : 'ally';
+      const u = hudU(this.ctx), w = (this.enemyHud ? 105 : 125) * u, side = this.enemyHud ? 'enemy' : 'ally';
       const want = showBars && !!this.el;
       // 2026-11-15: the row stands in only where the ring's art cannot come ('none'); while it loads, neither
       const art = want && !this._elRing ? epRingState(this.P, this.ctx.assets, side) : null;
-      if (art === 'ready') { this._elRing = new ElementRing(this.P, this.hud, side); this._elRing.anchor = /** @type {number} */ (this.hudAnchor); if (this.isEnemy) this._elRing.giant = /** @type {EnemyBars} */ (this.lpBars).giant; }
+      if (art === 'ready') { this._elRing = new ElementRing(this.P, this.hud, side); this._elRing.anchor = /** @type {number} */ (this.hudAnchor); if (this.enemyHud) this._elRing.giant = /** @type {EnemyBars} */ (this.lpBars).giant; }
       const ring = want && !!this._elRing && this._elRing.update(this.ctx.assets, /** @type {string} */ (this.el), this.elementLeft(), this.elementCooling(), hs.x, hs.y, u, dt, hudWorld(this.ctx));
       if (!ring && this._elRing) this._elRing.hide();
       this._updateElementBar(want && !ring && art !== 'loading', lpBottom ? /** @type {{ box: BarBox }} */ (this.lpBars).box.x0 : hs.x - w / 2, lpBottom ? /** @type {{ box: BarBox }} */ (this.lpBars).box.w : w,

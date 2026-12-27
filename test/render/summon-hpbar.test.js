@@ -12,6 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { installFakePixi, fakeViewCtx } from './fakepixi.js';
 import { presetCamera } from '../../public/js/render/projection.js';
+import { hudUnit } from '../../public/js/render/hud-bars.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (f) => JSON.parse(readFileSync(path.join(ROOT, f), 'utf8'));
@@ -32,7 +33,7 @@ const ally = (defId, extra = {}) => new UnitView(fakeViewCtx(fake.P, { cam, look
   { id: 1, side: 'ally', kind: 'token', defId, tier: 1, x: 11, y: 10, maxHp: 1000, hp: 1000, ...extra }, {});
 const at = (v, hp, sp = 0, spMax = 0) => { v.sync({ x: 11, y: 10, hp, maxHp: 1000, sp, spMax, flags: 0, anim: 0 }, (v._t = (v._t ?? 0) + 1)); v.update(1 / 60, cam(), 0.1); };
 const hpShown = (v) => v.lpBars.root.visible && v.lpBars.hp.visible;
-const spShown = (v) => v.lpBars.root.visible && v.lpBars.sp.visible;
+const spShown = (v) => v.lpBars.root.visible && !!v.lpBars.sp?.visible;
 
 test('every summon: at full HP its bar shows only with the record\'s `showHp`, once hurt unless `hideHp`', () => {
   assert.equal(SUMMONS.length, 43);
@@ -80,6 +81,12 @@ test('an ally built from an enemy record (炎佑, 莱塔尼亚\'s and 谢拉格\
     assert.equal(v.lpBars.root.visible, false, `${id} at full HP`);
     at(v, 500, 3, 10);
     assert.deepEqual([hpShown(v), spShown(v)], [true, false], `${id} hurt`);
+    // the client's class is Enemy: its bar (enemy_hp_slider, 105 × 7 at 55.3), coloured by side (COLOR_FOR_ALLY_HP)
+    const b = v.lpBars, u = hudUnit(v.ctx.viewport?.());
+    assert.equal(b.kind, 'normal');
+    assert.deepEqual([b.hp.tint, b.hp.alpha], [0x49b2e3, 0.7]);
+    assert.ok(Math.abs(b.hp.width - 105 * 0.5 * u) < 1e-6 && Math.abs(b.hp.position.y - (v.hudPt.y + (55.3 - v.hudAnchor) * u)) < 1e-6, `${id}: size and place`);
+    assert.deepEqual([b.spRow, b.blocks.length, v.lpMark], [null, 0, null]);
     for (let i = 0; i < 300; i++) v.update(1 / 60, cam(), 0.1 + i / 60);
     assert.equal(hpShown(v), true, `${id} 5 s after the hit: no timer in the client's mask`);
     at(v, 1000, 3, 10);

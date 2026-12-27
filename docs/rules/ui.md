@@ -868,6 +868,9 @@ UI를 만들거나 고치는 사람이 모두 같은 기준으로 만들게 하�
   `test/render/summon-hpbar.test.js`
 - 적 기록으로 만든 아군('염의 가호' 炎佑, 걷는 아군)은 적과 같은 `Enemy.get_hudPluginMask`라 HP 바는 다쳤을 때만, SP 줄은 없음(2026-12-27, 공식
   클라에서 확인 — 2026-10-23 관리자 제보 「공식은 SP 바 없이 HP 바만」과 같음): sim이 SP를 보내도 렌더가 안 그림(`units.js noSp`).
+  바 자체도 적의 것 `enemy_hp_slider`(105×7, 자리 55.3, 원소 링도 적의 것)이고 색만 아군 색 `#49b2e3` α.7(2026-12-27, 공식 클라에서 확인 —
+  `UIHudEnemyHpSlider._SetHpSliderFillColorBySide`: 편이 아군이면 `isEnemyLikeNeutral`(보통 `Enemy`는 거짓)이 아닌 한 `ColorRes.COLOR_FOR_ALLY_HP`).
+  `units.js enemyHud`(적 기록인가)가 `EnemyBars`를 고른다 — 전에는 편으로 골라 오퍼레이터 바(125×7, 54.5)였다. 재발 방지: `test/render/summon-hpbar.test.js`
   [실제 판 이상 없음 2026-10-28]
   '염의 가호'의 HP 바도 HP가 가득이 아닌 동안 늘 보인다(관리자 결정 2026-12-27 「공식대로」). 2026-10-23부터 기억에 따라 HP가 바뀐 뒤 2초만
   보이던 예외는 지움 — 공식 마스크에는 타이머가 없다. 시험 `test/render/summon-hpbar.test.js`
@@ -996,21 +999,27 @@ CN 플레이 제보, 관리자 결정 2026-11-14(2026-11-12의 「칸 둘마다 
   HP 비트를 따로 켜는 `m_showSpUIFlag`는 버프 노드 `ModifyEnemySpUIFlag`만 켜고, 그것을 쓰는 템플릿 셋(`enemy_dhnzzh_passive_mark`·`enemy_xdagt_t[undead]`·
   `xb2animal_show_sp`)의 적은 이 모드에 없다. 거대 보스는 마스크 0이고 패널이 따로라 늘 보인다. 보스 바를 쓰는 적은 `levelType` BOSS 전부다
   (`UIUnitHUD.Attach` → `Enemy.get_isBoss`) — 일반 라운드에 나오는 W·쇄골 등도(전에는 리더 적만). 재발 방지: `test/render/enemy-hud-point.test.js`
-- 일반·정예: `enemy_hp_slider` 105×7 `#ea4700` α.7, 흰 α.7 잔상, `sprite_bg` 받침 8 × 8.55 크게(`enemy_slider_background`; 위 그림자 설명), `hud_unit` 아래 55.3(캡처 ≈110px).
-- 보스(거대 패널이 아닌 보스 — 铳·卢西恩 등): `enemy_boss_hp_slider` 130×9 `#ea2727` α.85, `hud_unit` 아래 43, `sprite_bg` 받침 10×8 크게
+- 일반·정예: `enemy_hp_slider` 105×7 `#ea4800` α.7(색은 프리팹이 아니라 붙을 때 코드가 정함 — `ColorRes.COLOR_FOR_ENEMY_HP`, 2026-12-27), 흰 α.7 잔상, `sprite_bg` 받침 8 × 8.55 크게(`enemy_slider_background`; 위 그림자 설명), `hud_unit` 아래 55.3(캡처 ≈110px).
+- 보스(거대 패널이 아닌 보스 — 铳·卢西恩 등): `enemy_boss_hp_slider` 130×9 `#ea2727` α.8(`ColorRes.COLOR_FOR_ENEMY_BOSS_HP`, 2026-12-27 — 전의 α.85는 프리팹 값), `hud_unit` 아래 43, `sprite_bg` 받침 10×8 크게
   (처음엔 딱딱한 사각형이라 테두리로 보였다 — 관리자 캡처 14로 그림자 받침임을 확인); 문양 `sprite_enemy_boss_hud_small`(57×65, 바 중심 7 아래)이 바 뒤에;
   SP(`enemy_boss_sp_slider` 130×6 `#ebc9ff` α.7, 받침 10×7 크게)는 HP 바로 아래 [추정 위치] — SP 있는 보스만.
 - 거대 보스(관리자 제보): 보스 프리팹에 `_bossHudScale`이 있는 적(`EnemyGiantBoss`)은 `battle/[pack]common.ab`의
   `panel_enemy_boss_info`를 쓴다 — HP 798×10 × x 배율(胄·管·阿利斯泰尔·萨米的意志 0.35, 昆图斯 0.765; 관 캡처 ≈281 × 9.3단위 ✓) `#ff2b2b` α.8,
   흰 α.7 잔상, 검정 α.39 딱딱한 받침(800×12 — 캡처 14의 SP 바 둘레 검은 테가 이것)과 흰 α.39 테(`sprite_enemy_boss_hp_bg` 9-slice 816×28: 회색 가운데 위아래에
   어두운 선; 테두리도 가로 배율로 눌림), SP(`default_sp_slider` 798×8 `#cab2d4` α.8, 받침 800×12, 테 816×24)는 HP 중심 15 아래, 문양은 `avatar_small` = `sprite_enemy_boss_hud_large` 59×67 × 1.5(가로로 안 눌림, HP 중심 11.6 아래 — 2026-12-27, 프리팹 값; 전의 16.3·폭 39는 캡처에서 그림의 진한 부분만 잰 값),
-  맞을 때 빛(`hit_effect` = `sprite_bar_glow` 9-slice 818×31 `#ff0000` α.78 — 관리자 결정, 0.35초 사라짐 [추정·화면]). 자리는 아래 「거대 보스 패널의 자리」. 값은 enemies.json `giantBoss`(프리팹 뿌리가 `EnemyGiantBoss`인 적 전부를 `enemy_bindings.py`가 읽음, 2026-11-20 — 그전 손 표 `GIANT_BOSS`에는 규정의 기계·고치가 빠져 있었다; sim.md 「거대 보스」).
+  맞을 때 빛(`hit_effect` = `sprite_bar_glow` 9-slice 818×31 `#ff0000` α.784 — 관리자 결정; 길이는 아래 「거대 보스 패널의 움직임」). 자리는 아래 「거대 보스 패널의 자리」. 값은 enemies.json `giantBoss`(프리팹 뿌리가 `EnemyGiantBoss`인 적 전부를 `enemy_bindings.py`가 읽음, 2026-11-20 — 그전 손 표 `GIANT_BOSS`에는 규정의 기계·고치가 빠져 있었다; sim.md 「거대 보스」).
 - **거대 보스 패널의 자리**(2026-12-27, 공식 클라에서 확인 — `UIEnemyGiantBossInfoPanel.Attach`·`_DoAttach`, `UIFollower`, 프리팹 `panel_enemy_boss_info`): 패널의 위 가운데(피벗 (0.5, 1), 높이 200)가
   보스의 유닛 점(`uiPoint` — 프리팹에서 비어 자기 transform)을 따라가고, 거기에 `_bossHudOffset`을 **UI 카메라의 월드 단위**로 더한다(`ui_camera` 직교 크기 5.4 → 화면 높이 = 10.8, 곧 1 = 1080 높이에서 100단위.
   타일이 아니다). 패널 안에서 HP 바는 가운데 위 15라 유닛 점 **아래 85**, SP는 아래 100, 원소 링(`ep_slider`, ×1.8)은 아래 135단위. '사미의 의지' 위 1.4(HP 바가 점 위 55단위), 쿠인투스 위 1.02, 관 II 오른쪽 1.4.
   `_lockHudPosition`이 켜진 보스만 화면에 고정되는데 이 모드에는 없다. 전에는 HP 바 중심을 발에 두고 타일 단위로 옮겼다. 공식 CN 규정 보스전 화면(1920×1080)의 바는 왼쪽 끝 1585.8·중심 y 522.5 px, 이 규칙(그 화면의
   UI 배율 0.965)으로는 1585.3·524 px. 그 화면의 보스 몸은 이펙트에 가려 못 알아봤고, 위 1.4·폭 0.35가 맞는 보스가 '사미의 의지'뿐이라 그 보스로 봤다 [추정·화면]. 구현 `hud-bars.js uiWorldPx`·`GIANT_BAR`·`GIANT_EP`,
   재발 방지: `test/local-patch-hud.test.js`
+- **거대 보스 패널의 움직임**(2026-12-27, 공식 클라에서 확인 — `UIEnemyGiantBossInfoPanel._DoAttach`·`_StartTweenAnim`·`_StartPostTweenScaleX`·`_StartHpSliderTweenAnim`·
+  `_StartSpSliderTweenAnim`·`_StartExtraTween`·`_InitHitTween`·`_UpdateInternal`; 시간은 게임 시간, 곡선은 DOTween 기본 OutQuad): ① 보스가 나오고 `_hudDelayToAppear` 뒤(쿠인투스·'사미의 의지' 0.5초, 나머지 0 —
+  `enemy_bindings.py` → enemies.json `giantBoss.delay`) 받침과 테가 가운데에서 0.5초에 펼쳐지고 문양이 같이 켜짐 → HP가 왼쪽 끝에서 0.7초에 차고 α는 0.4에서 제 값까지 3초, 빛이 한 번(1.5초: 앞 절반에 켜지고 뒤 절반에 꺼짐).
+  SP 줄은 처음부터 있고 α 0.4 → 제 값 1.5초. ② 맞을 때마다 빛이 α.85에서 다시 시작해 절반에 .784, 1.5초에 꺼짐(전에는 0.35초). 처음 빛과 겹치면 맞은 빛 [추정·엔진: 두 트윈의 갱신 순서]. ③ SP를 쓰는 스킬을
+  시전하는 동안 SP 줄 자리에 시전 막대 `default_sp_cast_slider`(798×8 흰색 α.784, 받침 800×8, 테 α1)가 남은 몫을 보임 = 1 − 능력의 쿨다운 진행(`_timeMode` 1이면 클립 길이 — 관·알리스테어,
+  0이면 공격 간격 — 기계). 스냅숏 `b.snap.bsp`의 넷째 값(`local-hud.js spCast`). 구현 `hud-bars.js GIANT_ANIM`, 재발 방지: `test/local-patch-hud.test.js`
 - **적의 탄환 칸**(2026-12-27, 공식 클라에서 확인 — 프리팹 `enemy_bullet_bar`·`enemy_slider_background`, `UIHudEnemyBulletBar`; 관리자 결정 2026-12-27 「공식 그림대로」): SP가 탄약인 적(프리팹 `_showSpAsBulletMode` — 성당 검사,
   규정의 패스파인더 스나이퍼·진지 파괴자·전달자)은 HP 바 바로 아래 105×7에 남은 탄마다 칸 하나. 칸은 머티리얼 `ui_battle_enemy_bullet_bar`의 `_BulletColor` `#ebc9ff`(불투명), `_gapFactor` 0.04(위 「칸 나누기」 식)이고,
   아군 같은 색 받침은 없이 HP 바와 같이 쓰는 검은 판 위에 바로 놓인다(판은 두 줄을 다 덮음). 탄이 남은 동안(`get_needToShow`: SP > 0) HP 바 51.8 · 탄환 58.8단위, 다 쓰면 줄이 없어지고 HP 바만 55.3(슬라이더 격자가 보이는 줄을 가운데로 모음).

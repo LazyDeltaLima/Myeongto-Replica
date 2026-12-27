@@ -143,8 +143,8 @@ export function normalizeSnapshot(snap) {
     }
   }
   // local patch (LOCAL-PATCH.md 「전투 화면 UI」): b.snap `ammo` [[id, left, max]] rides on the tuple as `.ammo` (sample `ammo`)
-  // and `bsp` [[id, sp, max]] (a boss's official SP) as `.bsp`, `hunt` [[id, left, max]] (a 猎手's rounds) as `.hunt`
-  for (const [key, list] of /** @type {Array<['ammo' | 'bsp' | 'hunt', unknown]>} */ ([['ammo', snap.ammo], ['bsp', snap.bsp], ['hunt', snap.hunt]])) if (Array.isArray(list)) for (const e of list) { const tu = Array.isArray(e) && units.get(e[0]); if (tu && finite(e[2]) > 0) tu[key] = [Math.max(0, finite(e[1])), finite(e[2])]; }
+  // and `bsp` [[id, sp, max, cast?]] (a boss's official SP; the share left of its SP skill's cast) as `.bsp`, `hunt` [[id, left, max]] (a 猎手's rounds) as `.hunt`
+  for (const [key, list] of /** @type {Array<['ammo' | 'bsp' | 'hunt', unknown]>} */ ([['ammo', snap.ammo], ['bsp', snap.bsp], ['hunt', snap.hunt]])) if (Array.isArray(list)) for (const e of list) { const tu = Array.isArray(e) && units.get(e[0]); if (tu && finite(e[2]) > 0) tu[key] = key === 'bsp' && Number.isFinite(e[3]) ? [Math.max(0, finite(e[1])), finite(e[2]), clamp(e[3], 0, 1)] : [Math.max(0, finite(e[1])), finite(e[2])]; }
   // b.snap `shield` [[id, amount]] (an ally's barrier HP, sim local-hud.js) rides on the tuple as `.shield`
   if (Array.isArray(snap.shield)) for (const e of snap.shield) { const tu = Array.isArray(e) && units.get(e[0]); if (tu && finite(e[1]) > 0) tu.shield = finite(e[1]); }
   // b.snap `charge` [[id, n]] (an AUTO charge skill's stored charges, sim local-hud.js chargeMark) rides on it as `.charge`

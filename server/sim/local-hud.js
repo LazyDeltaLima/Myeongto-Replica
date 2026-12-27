@@ -31,8 +31,9 @@
 //   hunt: [[id, left, max]] — the rounds of a 猎手 (professions.js installHunter), for the official bar beside it (client
 //         HunterBulletBarPluginTalent.get_needDisplay: once the trait shows its rounds — from its start —, but not in the
 //         born state nor while an ammo skill runs; render/hud-bars.js HunterBar). hunterRounds().
-//   bsp:  [[id, sp, max]] — an enemy's official SP (`e.mem.lpSp`, content/bosses.js: 管 / 弦 skillSp, 阿利斯泰尔) for the
-//         boss SP bar (render/hud-bars.js; only bosses draw it).
+//   bsp:  [[id, sp, max, cast?]] — an enemy's official SP (`e.mem.lpSp`, content/bosses.js: 管 / 弦 skillSp, 阿利斯泰尔) for the
+//         boss SP bar (render/hud-bars.js; only bosses draw it). `cast`, while a skill of its with an SP cost is cast: the
+//         share of the cast's time left (EnemyGiantBoss.get_skillRemainingProgress). spCast().
 // The sim runs in the browser (public/js/battle/runner.js serves server/sim at /sim/), so this is client-side data.
 
 import { ENEMY_RECORD } from './targeting.js';
@@ -66,10 +67,28 @@ export function hudLists(units, now = Infinity) {
       if (overloadMark(u.skill)) (out.ovl || (out.ovl = [])).push(u.mem?.hornS2Over ? [u.id, 1] : [u.id]);
     } else {
       const v = u.mem && u.mem.lpSp;
-      if (v && v[1] > 0) (out.bsp || (out.bsp = [])).push([u.id, Math.round(v[0] * 10) / 10, v[1]]);
+      if (v && v[1] > 0) {
+        const c = spCast(u, now), row = [u.id, Math.round(v[0] * 10) / 10, v[1]];
+        if (c != null) row.push(c);
+        (out.bsp || (out.bsp = [])).push(row);
+      }
     }
   }
   return out;
+}
+
+/**
+ * The share (0..1) left at `now` of the cast of enemy `u`'s skill with an SP cost, or null while it casts none. As the
+ * client: its last skill `isSpCostSkill` (spCost > 0) and `isSkillAffecting` (the ability casting), 1 − the ability's
+ * cooldownProgress, whose timer restarts as the cast begins: its period the attack interval (`_timeMode` 0: 械's SP
+ * skills) or the cast itself, the clip as it is (1: 管's, 阿利斯泰尔's) — castLength in content/enemies.js.
+ * @param {Unit} u @param {number} now
+ */
+export function spCast(u, now) {
+  const ab = u.mem?.ab, k = ab?.casting;
+  if (!k || !(k.dur > 0) || !(now < k.until - 1e-9) || !(ab.sk?.[k.a?.name]?.sp > 0)) return null;
+  const period = (k.cast?.time ?? 0) === 0 ? u.s.interval : k.dur;
+  return period > 0 ? Math.round(Math.min(1, Math.max(0, 1 - (k.dur - (k.until - now)) / period)) * 1000) / 1000 : 0;
 }
 
 /**

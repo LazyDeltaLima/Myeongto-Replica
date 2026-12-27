@@ -49,7 +49,7 @@ test('an enemy with `_alwaysShowHp` shows its HP bar at full HP; the others only
   assert.equal(shown(plain), true, 'once hurt');
 });
 
-test('a boss is no exception (Enemy.get_hudPluginMask has no boss branch); a giant boss\'s own panel stands from the start', () => {
+test('a boss is no exception (Enemy.get_hudPluginMask has no boss branch); a giant boss\'s own panel stands from the start (its `_hudDelayToAppear` on)', () => {
   const make = (defId, id, boss) => new UnitView(fakeViewCtx(fake.P, { cam, lookupDef: (info) => ENEMIES[info.defId] ?? null }),
     { id, side: 'enemy', kind: 'enemy', defId, boss, x: 5, y: 12, maxHp: 1000, hp: 1000, motion: 'WALK' }, {});
   const plain = Object.keys(ENEMIES).filter((k) => ENEMIES[k].rank === 'BOSS' && !ENEMIES[k].giantBoss);
@@ -67,7 +67,7 @@ test('a boss is no exception (Enemy.get_hudPluginMask has no boss branch); a gia
   }
   for (const id of giants) {
     const v = make(id, 2, true);
-    run(v, 0.1);
+    run(v, (ENEMIES[id].giantBoss.delay ?? 0) + 0.1);
     assert.deepEqual([v.lpBars.kind, shown(v)], ['giant', true], id);
   }
 });
