@@ -238,7 +238,7 @@ function kitFello(ab) {
   const k = T(ab, 'DamageUp.scale_ratio') ?? 0, add = T(ab, 'DamageUp.add_on') ?? 1, heal = T(ab, 'vampire.heal_scale') ?? 0;
   const key = ab.tS['Summon.enemy_key'], cnt = T(ab, 'Summon.cnt') ?? 0;
   return [{
-    hitOut(c, b) {
+    scaleOut(c, b) {
       if (!c.dmg.isAttack || !c.target) return;
       const n = b.aliveEnemies().filter((o) => o.blockedBy === c.target).length;
       c.dmg.amount *= Math.abs(k * n + add);

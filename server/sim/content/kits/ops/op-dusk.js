@@ -113,7 +113,7 @@ export default {
           battle.on('hit', (c) => {
             if (c.source !== unit || !unit.skill?.active || c.dmg.type !== 'arts' || !c.target || c.target.side !== 'enemy') return;
             if (c.target.hpRatio < cut) c.dmg.mul *= mul;
-          }, { owner: unit });
+          }, { owner: unit, calc: true });
         }
         if (sid === 'skchr_dusk_3') {
           // 优先攻击未阻挡的敌人

@@ -274,7 +274,7 @@ function lemuen(bb, chess, def) {
         if (c.source !== unit || !c.target) return;
         const d = hypot(c.target.x - unit.x, c.target.y - unit.y);
         c.dmg.mul *= 1 + ds * Math.max(0, Math.min(1, (d - lo) / Math.max(1e-6, hi - lo)));
-      }, { owner: unit });
+      }, { owner: unit, calc: true });
     } : undefined,
     talents: [
       { install(battle, unit) { // 跨境追缉许可

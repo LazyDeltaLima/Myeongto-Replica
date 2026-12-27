@@ -306,7 +306,7 @@ function wisdel(bb, chess, def) {
         battle.on('hit', (c) => {
           if (c.source !== unit || !c.dmg?.isAttack || c.dmg.isSplash || c.dmg.tags?.includes('wisdelShot')) return;
           c.dmg.mul = num(c.dmg.mul, 1) * mainScale;
-        }, { owner: unit });
+        }, { owner: unit, calc: true });
         // S1's shot: S1_Common's projectile_chr_wisdel_s1 HIT, on each enemy of its blast (its aftershocks: `blast`'s `at`)
         if (sid === 'skchr_wisdel_1') battle.on('hit', (c) => {
           if (c.source === unit && c.dmg.isAttack && c.dmg.isSkill) c.dmg.k = 'wisdel:s1';

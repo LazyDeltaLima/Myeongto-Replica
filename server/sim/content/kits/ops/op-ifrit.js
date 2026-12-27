@@ -232,7 +232,7 @@ export default {
             if (c.source !== unit || !e || e.side !== 'enemy' || c.dmg.type === 'element' || !up(unit)) return;
             const d = hypot(e.x - unit.x, e.y - unit.y);
             c.dmg.mul *= 1 + ds * (hi > lo ? Math.max(0, Math.min(1, (d - lo) / (hi - lo))) : 1);
-          }, { owner: unit });
+          }, { owner: unit, calc: true });
         }
         // BLA-D “热成形记忆”: 8 % of each arts damage she deals as 灼燃损伤
         const ep = num(tb.ep_damage_ratio);

@@ -1314,7 +1314,7 @@
         "enemy_9020_actrpc": [1,0,0,25595,796058]
       },
       "hooks": [1,71,6000,1370,1370,5325,6817,4706,37,52,68,64,191,34789,1407,7,13,0,1,42,0,24,0],
-      "events": {"atk":1702,"blk":1,"castHit":25,"deploy":52,"die":52,"dmg":5295,"engage":24,"face":59,"fx":2675,"heal":657,"num":32,"skill":132,"spawn":53,"status":908,"swing":1412,"text":60,"tplfx":4,"voidHit":450},
+      "events": {"atk":1702,"blk":1,"castHit":25,"deploy":52,"die":52,"dmg":5295,"engage":24,"face":59,"fx":2675,"heal":657,"num":33,"skill":132,"spawn":53,"status":908,"swing":1412,"text":60,"tplfx":4,"voidHit":450},
       "fx": {
         "airstrike": 40,
         "beam": 7,

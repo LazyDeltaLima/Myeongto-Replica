@@ -132,8 +132,10 @@ function pasngr(bb, chess, def) {
           const t = ctx.target;
           if (ctx.source !== unit || !t || t.side !== 'enemy' || ctx.dmg.type === 'element') return;
           if (ctx.dmg.isAttack && t.hpRatio >= thr - 1e-9) battle.addBuff(t, { key, duration: dur, refresh: 'replace', source: unit, visible: true });
-          if (t.findBuff(key)) ctx.dmg.mul *= ds;
         }, { owner: unit, calc: true }); // pasngr_t_1: her attacks' _additiveActiveBuffs
+        battle.on('hit', (ctx) => {   // pasngr_t_1[enhance] ON_TAKE_DAMAGE: not on a hit cancelled before
+          if (ctx.source === unit && ctx.target?.side === 'enemy' && ctx.dmg.type !== 'element' && ctx.target.findBuff(key)) ctx.dmg.mul *= ds;
+        }, { owner: unit });
       } },
       { install(battle, unit) { // 孤卒: no enemy on the 4 surrounding tiles
         const atk = num(t1.atk), spr = num(t1.sp_recovery_per_sec);

@@ -216,7 +216,7 @@ function yu(bb, chess, def) {
           if (!s || ctx.dmg.type !== 'arts' || !ctx.target || ctx.target.side !== 'enemy' || !ctx.target.findBuff('burnBurst')) return;
           if (s !== unit && !(s.kind === 'op' && s.ownerId === unit.ownerId && live(unit) && s3On(unit))) return;
           if (opsOf(battle, unit.ownerId).length >= cnt) ctx.dmg.mul *= ds;
-        }, { owner: unit });
+        }, { owner: unit, calc: true });
       } },
     ],
   };

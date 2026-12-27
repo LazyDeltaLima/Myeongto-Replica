@@ -259,7 +259,7 @@ export default {
           battle.on('hit', (c) => {
             const d = c.dmg;
             if (c.source === unit && d.isAttack && d.isSplash && !tagged(d, HAMMER_TAG)) d.mul *= splashMul;
-          }, { owner: unit });
+          }, { owner: unit, calc: true });
         } },
         { install(battle, unit) { // 万众巨潮: every operator of the field ATK / DEF + while a skill of hers runs (students ×)
           const a = num(t1.atk), d = num(t1.def), x = num(t1.scale_bonus, 1);

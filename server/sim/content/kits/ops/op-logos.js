@@ -359,7 +359,7 @@ export default {
             if (!d || d.type !== 'arts' || !ctx.target || ctx.target.side !== 'enemy') return;
             const m = /** @type {BuffRec | null} */ (ctx.target.findBuff(T2_KEY));
             if (m && m.data && m.data.value > 0) { d.amount += m.data.value; d.expectAdd = (d.expectAdd ?? 0) + m.data.value; }   // (the target's event: expected too)
-          }, { priority: -50 }));
+          }, { priority: -50, calc: true }));   // (ON_BEING_CALCULATE_DAMAGE: before a cancel)
         } },
       ],
       install(battle, unit) {

@@ -12,7 +12,8 @@
 //   spawn(b,e,a,ab) · dealt(c,…) ('damaged' by one of e's ATTACKS on an ally, non-element) · taken(c,…) ('damaged' on e,
 //   non-element) · gauge(c,…) ('damaged' on e by an element gauge hit, 元素损伤) · healed(c,…) ('heal' on e, natural
 //   regeneration aside; `c.amount` before the max-HP clamp) · hitIn(c,…) ('hit' on e, late: after every other hit
-//   handler) · hitOut(c,…) ('hit' from e, early) ·
+//   handler) · hitOut(c,…) ('hit' from e, early) · scaleOut(c,…) (its
+//   damage multipliers: a missed or cancelled hit has them too, so it changes nothing but `c.dmg`'s numbers) ·
 //   (`c.source` is null for 无来源 damage — element bursts; target-side reactions that must still fire, e.g. damage
 //   sharing, read `c.source || c.credit`, `credit` naming the unit that filled the gauge) ·
 //   castStart(c,…) (enemyBeforeAttack of e: the client's ON_BEFORE_ATTACK, as a swing — or, `c.skill`, a skill in the
@@ -204,11 +205,11 @@ export { HOVER_KEYS, blinkForward } from './enemies/archetypes.js';
  *   projAlive?(b: Battle, e: Unit, a: EnemyAbility): unknown,
  *   onCut?(b: Battle, e: Unit, a: EnemyAbility): unknown,
  *   dealt?: AbHook<DamagedEv>, taken?: AbHook<DamagedEv>, gauge?: AbHook<DamagedEv>, healed?: AbHook<HealEv>,
- *   hitIn?: AbHook<HitEv>, hitOut?: AbHook<HitEv>, castStart?: AbHook<EnemyBeforeAttackEv>, before?: AbHook<BeforeAttackEv>, attack?: AbHook<AttackEv>,
+ *   hitIn?: AbHook<HitEv>, hitOut?: AbHook<HitEv>, scaleOut?: AbHook<HitEv>, castStart?: AbHook<EnemyBeforeAttackEv>, before?: AbHook<BeforeAttackEv>, attack?: AbHook<AttackEv>,
  *   blocked?: AbHook<BlockedEv>, killed?: AbHook<KilledEv>, death?: AbHook<DeathEv>, otherDeath?: AbHook<DeathEv>,
  *   status?: AbHook<StatusEv>, burst?: AbHook<BurstEv>, _acc?: number, casts?: number }} EnemyAbility
  * The hooks an ability may have (dispatch's `name`).
- * @typedef {'dealt' | 'taken' | 'gauge' | 'healed' | 'hitIn' | 'hitOut' | 'castStart' | 'before' | 'attack' | 'blocked' | 'killed'
+ * @typedef {'dealt' | 'taken' | 'gauge' | 'healed' | 'hitIn' | 'hitOut' | 'scaleOut' | 'castStart' | 'before' | 'attack' | 'blocked' | 'killed'
  *   | 'death' | 'otherDeath' | 'status' | 'burst'} AbHookName
  */
 /**
@@ -242,6 +243,9 @@ export function ensureInstalled(b) {
   st.installed = true;
   b.on('enemySpawn', ({ enemy }) => onSpawn(b, enemy), { priority: 100 });
   b.on('hit', (c) => onHitOut(b, c), { priority: 200 });
+  const scaleOut = (/** @type {HitEv} */ c) => { if (c.source?.side === 'enemy' && c.source.mem.ab) dispatch(b, c.source, 'scaleOut', c); };
+  b.on('hit', scaleOut, { priority: 200, calc: true });
+  b.on('missedHit', scaleOut);
   b.on('hit', (c) => onHitIn(b, c), { priority: -500 });
   // the chalice's enemy_lrrook[dmgCore] runs at event priority LOWEST: after the hurt enemy's own ON_TAKE_DAMAGE graphs,
   // its shields included — so on what passed them (hpDamage)

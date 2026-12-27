@@ -163,7 +163,7 @@ export function onLayers(battle, pid, bondId, fn) {
   }, { priority: -100 });
 }
 
-/** @param {Battle} battle @param {Unit} unit @param {(c: HitEv) => void} fn */
+/** The multipliers of the unit's damage: a hit its target cancels has them too (`calc`), so `fn` changes nothing but `dmg`'s numbers. @param {Battle} battle @param {Unit} unit @param {(c: HitEv) => void} fn */
 export function onUnitHit(battle, unit, fn) {
   const st = core(battle);
   if (!st.hitFns.has(unit)) st.hitFns.set(unit, []);
@@ -173,7 +173,7 @@ export function onUnitHit(battle, unit, fn) {
   battle.on('hit', (/** @type {HitEv} */ c) => {
     const list = c.source ? st.hitFns.get(c.source) : undefined;
     if (list) for (let i = 0; i < list.length; i++) list[i](c);
-  });
+  }, { calc: true });
 }
 
 /**

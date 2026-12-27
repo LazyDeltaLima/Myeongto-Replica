@@ -309,7 +309,7 @@ export default {
           battle.on('hit', ({ source, dmg }) => {
             if (source !== unit || !a.n || !direct(dmg) || (dmg.type !== 'arts' && dmg.type !== 'elemental')) return;
             dmg.mul *= 1 + num(t0.arcane_step) * a.n;
-          }, { owner: unit });
+          }, { owner: unit, calc: true });
           // oxi_t_1_burning_damage: every non-DoT arts damage she deals adds ep_damage_ratio × that damage of 灼燃损伤
           battle.on('damaged', ({ source, target, amount, dmg }) => {
             if (source !== unit || !(amount > 0) || dmg?.type !== 'arts' || !direct(dmg) || target?.side !== 'enemy' || !hasHp(target)) return;

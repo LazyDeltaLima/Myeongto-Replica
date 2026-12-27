@@ -6202,7 +6202,13 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   피해 종류, 위셔델 S1 소리, Stormeye 대역 S3 추가 피해 대상, 트라고디아(`phatm2_t_1` `_additiveActiveBuffs`)·비르투오사 S2(`cello_s_2[attack]`
   ON_OUTPUT_DAMAGE)의 원소 손상. 그래서 이 둘과 오올헤약 띄움에 추정으로 적었던 「피한 타격에도 실렸다」는 공식 클라로 확인됐다. 굼 재능의 기절은 전에 HP에 닿은 타격만
   따랐으나(`'damaged'`) `critical_stun`이 피해 전 CreateBuff라 이제 피하거나 취소된 타격·무적·수면 대상에도 붙는다.
-- 단지 않은 것: 피해 배율만 바꾸는 출처 쪽 처리기(취소된 피해에서 남는 것이 없음)(공격 배율은 공격값을 넘겨받는 효과가 읽으므로 단다 — 「공격 배율과 피해 배율」), 받는 쪽 `hit` 처리기(위 받는 쪽 계산), 공식 그래프를 가리지
+- **배율도 단다**(2026-12-27, 버프 템플릿으로 가림): 출처의 ON_OUTPUT_DAMAGE·ON_OUTPUT_MODIFIER 피해 배율은 취소된 타격의 값에도 들어 있고, 빨간 「0」과 노란 「miss」가 그 값으로 치명타를 가른다(`ui.md` 「전투 화면 UI」 ④). 전투 결과는 그대로다.
+  - `calc`: 거리 비례 모듈(안드레아나·파투스·르무엔·아코르트·아로마·이프리트), 파투스 S3, 시 S2, 외드레르·울피아누스의 CRU-Y, 아이린의 SWO-X, 탈룰라 재능 1, 벨로네·키치세이·네크라스·지마 더 레이징 타이드의 재능, 위(`char_2026_yu`)의 모듈, 위셔델의 주 대상 배율, 본원 술사의 PRI-X, 쉐라그 맹약, 주둔 `act2autochess_gar_eff_ab_damageScaleByBond`, 장비 넷(`…acarm063`·`acarm120`·`acarm144`·`acarm158`), 임계 유물 '대춧빛 얼굴'과 `rogue_6_relic_fight_9`.
+  - 적의 배율은 `content/enemies.js`의 `scaleOut`에 적는다(피해의 숫자만 바꿈). `hitOut`은 전처럼 취소된 타격에 안 돈다.
+  - 명중률로 빗나간 공격은 `hit` 훅이 `MISS_PRIORITY`에서 멈추므로, 숫자를 가르기 전에 훅 `missedHit`으로 `scaleOut`만 돌린다. 다른 `calc` 처리기는 안 돈다: 외드레르 S3의 표식처럼 적의 공격에 남기는 것이 있다.
+  - 대상의 ON_TAKE_DAMAGE 배율에는 안 단다: `DamageScale`은 취소된 피해면 그대로 끝난다. 패신저 재능 1의 배율(`pasngr_t_1[enhance]`), 르무엔의 수배(`char_lemuen_range_aim`), W 재능 2(`cqbw_t_2`), 거리 유물(`rogue_6_damage_scale_by_distance` 등)이 이쪽이다.
+  - 재발 방지: `test/sim/head-text.test.js` 「every 'hit' handler that scales what its source deals is `calc`」(예외 목록 `NOT_CALC`에 이유).
+- 단지 않은 것: 배율과 표식·셈이 한 처리기에 있어 달면 전투 결과가 바뀌는 다섯(카넬리안의 PLX-Y, 리프레사 재능, 임계 유물 '어두운 밤의 망토'·'붉은 태양의 왕관', '가상적: 군생', '양변의 기계'의 첫 피해), 받는 쪽 `hit` 처리기(위 받는 쪽 계산), 공식 그래프를 가리지
   못한 것(메테오라이트 재능 버프를 푸는 때 `op-meteo.js`, 비비아나 촛불 재계산 — 남는 것 없음).
 - 장비·맹약·주둔·밴드(2026-12-14, 버프 템플릿으로 가림 — 공식 클라에서 확인). ON_OUTPUT_MODIFIER·ON_OUTPUT_DAMAGE는 대상 `OnTakeDamage`의 무적·수면·회피
   취소보다 먼저 돌므로, 그 그래프의 FilterDamageModifer `_filterModifierCancelled`는 그 전에 취소된 피해만 거른다 — 회피된 타격과 무적·수면 대상을 친 타격은
@@ -6222,14 +6228,14 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   限伤('limit')은 게임 모드 `OnEntityApplyModifier`라 둘 다 출처 ON_OUTPUT 뒤다. 출처 사건 전에 취소하는 대상 ON_BEFORE_APPLYING_MODIFIER의
   `CancelModifier`(`immune_env_damage`·`acloon_gather_attribute`·`enemy_mpascl_*` 등 15개)는 이 모드에서 아군이 적에게 낸 피해를 거르지 않는다(환경 피해,
   炎佑가 받는 원소 손상, 이 모드에 없는 적). 그래서 그 거름은 우리 취소된 타격을 하나도 빼지 않는다(전의 `outputOnVoid`를 지움; 재발 방지:
-  `test/content/items_act3_battle.test.js` 「电流维式重锤 …」의 취소된 타격). 그대로 둔 것: 피해 배율만 바꾸는 것, `_filterModifierCancelled`가 있는 ON_AFTER_OUTPUT_DAMAGE·ON_TAKE_DAMAGE(「伊比利亚骨刺刀」 `…acarm133`,
+  `test/content/items_act3_battle.test.js` 「电流维式重锤 …」의 취소된 타격). 그대로 둔 것: `_filterModifierCancelled`가 있는 ON_AFTER_OUTPUT_DAMAGE·ON_TAKE_DAMAGE(「伊比利亚骨刺刀」 `…acarm133`,
   해구 실험체 `…acarm078`, 규정 아케인·이베리아·카시미어·시라쿠사·옌 6), 실제 깎인 HP를 보는 것(`…acarm132` `FilterModifierByRealDelta`, 坚守·乌萨斯 몫).
 - 받는 쪽 계산(2026-12-14 공식 클라에서 확인): `BattleFormula.CalculateDamage(target, source, triggerTargetEvent, triggerSourceEvent, …)`는 출처
   `OnCalculateDamage` → 대상 `Entity.OnBeingCalculateDamage`(→ `BuffContainer.OnBeingCalculateDamage`: 끝나거나 꺼진 버프만 건너뛰고 그 버프의
   ON_BEING_CALCULATE_DAMAGE) → 계산 → 출처 `OnAfterCalculateDamage` 차례라, 받는 쪽 계산도 무적·수면 취소 전에 돈다. 그러나 이 모드의 버프 템플릿에서
   ON_BEING_CALCULATE_DAMAGE를 쓰는 것은 로고스 재능 2 `logos_t_2[core]`(`AtkAdditionUpBeforeCalcDamage`: 법술 피해의 공격력 덧셈만)와 스노우헌터 S2
-  `snhunt_2[atk_up]`(배율을 고르고 `FinishBuff` — 우리는 같은 타격 안에서 배율만 고름)뿐이고(`dctwch_barrier_damage_resist`는 이 모드에 없음), 둘 다
-  취소된 피해에서 남기는 것이 없어 받는 쪽 `hit` 처리기에는 `calc`를 달지 않았다(`unhurtable`은 출처가 있을 때 출처의 `calc` 처리기만 돌린다).
+  `snhunt_2[atk_up]`(배율을 고르고 `FinishBuff` — 우리는 같은 타격 안에서 배율만 고름)뿐이다(`dctwch_barrier_damage_resist`는 이 모드에 없음). 로고스의 덧셈은 숫자에
+  들므로 `calc`를 단다(2026-12-27). 스노우헌터의 것은 키트가 공격 배율로 고른다.
 - 취소된 피해에서도 도는 그 밖의 것(2026-12-14 공식 클라에서 확인): `Entity.ApplyModifier`는 대상 `OnBeforeApplyingModifier`(여기서 취소 이유 5면 끝) →
   출처 `OnOutputModifier`·`OnOutputDamage` → 대상 `_OnApplyingModifier`(→ `OnTakeDamage`의 무적·회피 취소와 받는 쪽 ON_TAKE_DAMAGE) 차례다. 그래서
   ① 출처의 ON_OUTPUT_MODIFIER: 불피스폴리아 재능 1 `vulpis_t_1` 추가 법술 피해는 회피·처리기 취소·限伤된 타격에도 나간다(무적·수면 대상이면 추가 피해도 같이
@@ -6391,7 +6397,7 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
 
 ## 명중률 감소는 한 우선순위에서 굴리고 멈춘다 (2026-12-24)
 
-- 적의 명중률을 깎는 다섯(라이디언 재능 2, 나란투야, 홈바운드 재능 1, 아스카론 S3, 유물 노자 얼굴)은 모두 `hit` 훅의 `damage.js MISS_PRIORITY`(300)에서 `rollAttackMiss`로 굴리고, 빗나가면 훅을 거기서 멈춘다. 적 자신의 명중 부가(`content/enemies.js`, 우선순위 200)와 그 아래 핸들러는 빗나간 공격을 보지 못한다(PRTS 命中率: 빗나간 공격은 피해 출력 사건 앞에서 실패로 처리되어 부가 효과가 없다). 아스카론 S3만 우선순위 5로 듣고 멈추지 않아 빗나간 공격에도 적의 부가가 먼저 돌았다 — 같게 고침.
+- 적의 명중률을 깎는 다섯(라이디언 재능 2, 나란투야, 홈바운드 재능 1, 아스카론 S3, 유물 노자 얼굴)은 모두 `hit` 훅의 `damage.js MISS_PRIORITY`(300)에서 `rollAttackMiss`로 굴리고, 빗나가면 훅을 거기서 멈춘다. 적 자신의 명중 부가(`content/enemies.js`, 우선순위 200)와 그 아래 핸들러는 빗나간 공격을 보지 못한다(숫자만 바꾸는 `scaleOut`은 「miss」를 가르려고 돈다 — 「무적·수면 대상에게 간 피해의 계산」)(PRTS 命中率: 빗나간 공격은 피해 출력 사건 앞에서 실패로 처리되어 부가 효과가 없다). 아스카론 S3만 우선순위 5로 듣고 멈추지 않아 빗나간 공격에도 적의 부가가 먼저 돌았다 — 같게 고침.
 - 재발 방지: `test/local-patch-diy-ascln.test.js`(A6: 빗나간 타격이 우선순위 200 핸들러에 닿지 않음).
 
 ## 공격력 감소 `attr_down[atk]` — 유닛마다 가장 센 하나만 (2026-12-25, 공식 클라에서 확인)

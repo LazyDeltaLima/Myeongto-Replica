@@ -579,6 +579,7 @@ function kitLeaderMisc(key, ab, e) {
       // DamageUp's ×2.5 (CheckContainsBuff on the target) hits a holder wherever the boss is. Until 2026-11-21 the kit
       // covered only the 3×3 it stood on.
       const inFog = (/** @type {Unit} */ u) => !ENEMY_RECORD.test(u.defId ?? '');
+      const fogged = (/** @type {Unit} */ t) => t.side === 'ally' && !!t.findBuff('ab:blackFog');
       const giveFog = (/** @type {Battle} */ b, /** @type {Unit} */ u, /** @type {number} */ aspd) => { if (!u.hidden && u.kind !== 'device' && inFog(u)) b.addBuff(u, { key: 'ab:blackFog', refresh: 'keep', mods: { aspd }, visible: true }); };
       const fogOf = (/** @type {Battle} */ b) => {
         const st = stOf(b);
@@ -624,12 +625,11 @@ function kitLeaderMisc(key, ab, e) {
           // entering later gets the whole list from Battle.fieldMeta's `tileBind` — tileBindView)
           b.fx('tileBind', { x: e2.x, y: e2.y, id: e2.id, by: 'enemy_2048_smgrd', key: BLACKFOG_GLOBAL_BUFF, tiles: [...added].map(tileXY) });
         },
+        scaleOut(c) { if (c.dmg.isAttack && fogged(c.target)) c.dmg.amount *= T(ab, 'DamageUp.atk_scale') ?? 1; },
         hitOut(c, b, e2) {
           const t = c.target;
-          const fog = t.side === 'ally' && !!t.findBuff('ab:blackFog');
-          if (c.dmg.isAttack && fog) c.dmg.amount *= T(ab, 'DamageUp.atk_scale') ?? 1;
           // enemy_smgrd_damage_up (ON_CALCULATE_DAMAGE): PlayAudio on the target — smgrd_damage_up inside the 国度, else smgrd_damage
-          if (c.dmg.isAttack) b.fx('kitHit', { x: t.x, y: t.y, id: e2.id, k: fog ? 'smgrd:up' : 'smgrd:hit' });
+          if (c.dmg.isAttack) b.fx('kitHit', { x: t.x, y: t.y, id: e2.id, k: fogged(t) ? 'smgrd:up' : 'smgrd:hit' });
         },
       }];
     }
@@ -994,7 +994,7 @@ function kitMace(ab) {
   /** @param {AbSkill | undefined} s @returns {AbFn} */
   const near = (s) => (b, e) => targetsNear(b, e, (s && s.bb.range_radius) || 0)[0] ?? null;
   return [resist(), {
-    hitOut(c, b, e) { const p = penOn(c, e); if (c.dmg.isAttack && p > 0) c.dmg.defIgnorePct = Math.min(1, (c.dmg.defIgnorePct || 0) + p); },
+    scaleOut(c, b, e) { const p = penOn(c, e); if (c.dmg.isAttack && p > 0) c.dmg.defIgnorePct = Math.min(1, (c.dmg.defIgnorePct || 0) + p); },
     taken(c, b, e) {                                             // 【瞬息杀机】 every hp_ratio of max HP lost (second form)
       if (!P.form2 || !(cs.ratio > 0)) return;
       while (e.alive && e.hpRatio <= P.next - cs.ratio + 1e-9 && P.next - cs.ratio > 1e-9) {

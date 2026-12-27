@@ -45,7 +45,7 @@ export const BUFFS = {
   act3autochess_equip_acarm144_global_buff: late(function act3_expellerBaton(battle, u, p, S) {
     const sc = num(p.damage_scale, 1);
     if (sc === 1) return;
-    S.on('hit', (c) => { if (ownHit(c, u) && holdsResistable(c.target)) c.dmg.mul *= sc; });
+    S.on('hit', (c) => { if (ownHit(c, u) && holdsResistable(c.target)) c.dmg.mul *= sc; }, 0, true);
   }),
   // 动能单手弩 (规程, act3autochess_equip_acarm150_global_buff; also 动能轰击弩): ON_CALCULATE_DAMAGE Dice prob ⇒ AtkScaleUp
   //   atk_scale — that damage's attack multiplier ×1.3 ("使该次攻击力提升至130%"): the amount before DEF / RES. It rolls on a
@@ -76,7 +76,7 @@ export const BUFFS = {
   act3autochess_equip_acarm158_global_buff: late(function act3_volatileReaction(battle, u, p, S) {
     const sc = num(p.damage_scale, 1);
     if (sc === 1) return;
-    S.on('hit', (c) => { if (ownHit(c, u) && c.target.s.flags.burstLock) c.dmg.mul *= sc; });
+    S.on('hit', (c) => { if (ownHit(c, u) && c.target.s.flags.burstLock) c.dmg.mul *= sc; }, 0, true);
   }),
   // 精准狙击镜: damage ×damage_scale against targets more than radius tiles away — the client graph act1autochess_acarm063_buff
   // scales when CheckDistance (squared distance ≤ radius²) fails, so a target exactly radius away gets none (the text
@@ -86,7 +86,7 @@ export const BUFFS = {
     S.on('hit', (c) => {
       if (c.source !== u || !c.target || c.target.side !== 'enemy' || c.dmg.type === 'element') return;
       if (hypot(c.target.x - u.x, c.target.y - u.y) > r + 1e-6) c.dmg.mul *= sc;
-    });
+    }, 0, true);
   }),
   // 防暴盾: while blocking, damage from units it does not block ×damage_scale
   act1autochess_equip_acarm060_global_buff: late(function chess_item_4_05_e(battle, u, p, S) {
@@ -112,7 +112,7 @@ export const BUFFS = {
       let m = sc;
       if (t > win + 1e-9) m = minus < 0 ? Math.max(1, sc + minus * Math.floor((t - win) / step + 1e-9)) : 1;
       if (m !== 1) c.dmg.mul *= m;
-    });
+    }, 0, true);
   }),
   // 源石溶剂: the text's "每秒流失 damage 点生命值" is officially 每秒受到 damage 点真实伤害 (PRTS 盟约记录 修正 "并非流失", 备注
   // "造成无来源真实持续环境伤害"; the `periodic_damage` template — also 狂暴宿主 "自身每秒受到N无来源真实伤害"): a damage instance,

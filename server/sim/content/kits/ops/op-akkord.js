@@ -41,7 +41,7 @@ export default {
             if (!dmg.isAttack) return;
             const d = hypot(target.x - unit.x, target.y - unit.y);
             dmg.mul *= 1 + ds * (mx > mn ? Math.max(0, Math.min(1, (d - mn) / (mx - mn))) : 1);
-          });
+          }, 0, true);
         }
       } }],
     };

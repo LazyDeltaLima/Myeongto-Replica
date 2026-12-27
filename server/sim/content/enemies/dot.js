@@ -101,7 +101,7 @@ function kitTank(ab, e) {
     },
     // SP full: this attack is 秽蚀轰击 (a blocked hit lands at once, inside this attack, while `a.skill` is set)
     before(c, b, e2, a) { const A = /** @type {TankAb} */ (a); A.skill = A.sp >= max; },
-    hitOut(c, b, e2, a) { if (c.dmg.isAttack && !a.skill && c.target === e2.blockedBy) c.dmg.amount *= melee; },
+    scaleOut(c, b, e2, a) { if (c.dmg.isAttack && !a.skill && c.target === e2.blockedBy) c.dmg.amount *= melee; },
     attack(c, b, e2, a) {
       const A = /** @type {TankAb} */ (a);
       if (!A.skill) { A.sp = Math.min(max, A.sp + 1); return; }

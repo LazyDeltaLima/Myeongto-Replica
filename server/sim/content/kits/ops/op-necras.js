@@ -389,7 +389,7 @@ export default {
           battle.on('hit', (/** @type {HitEv} */ ctx) => {
             if (ctx.source !== me || !ctx.target || ctx.target.side !== 'enemy') return;
             if (lowHp > 0 && lowMul !== 1 && ctx.target.hpRatio < lowHp) ctx.dmg.mul = (ctx.dmg.mul ?? 1) * lowMul;
-          }, { owner: me });
+          }, { owner: me, calc: true });
         },
       };
     };

@@ -19,7 +19,7 @@
  *   ammoUsed: SkillEv, statusApplied: StatusEv, beforeStatus: BeforeStatusEv, hit: HitEv, damaged: DamagedEv,
  *   attack: AttackEv, fatal: FatalEv, heal: HealEv, tick: TickEv, elementBurst: BurstEv, layerGain: LayerGainEv }} HookPayloads
  * A registered hook (on): `removed` once it is taken off, `once` drops it after its first run. `calc` marks a 'hit' handler
- * that is the source's ON_CALCULATE_DAMAGE: it also runs for a hit the target's 无敌 / 沉睡 cancels (damage.js dealDamage).
+ * the client runs before the target can cancel the hit: it also runs for a hit the target's 无敌 / 沉睡 cancels (damage.js unhurtable).
  * @typedef {{ name: string, fn: HookFn, priority: number, owner: unknown, seq: number, removed: boolean, once: boolean, calc: boolean }} Hook
  * What the error report reads of a hook's or callback's owner (a unit, mostly).
  * @typedef {{ defId?: string, name?: string }} Named

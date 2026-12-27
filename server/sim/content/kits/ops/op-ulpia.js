@@ -315,7 +315,7 @@ export default {
         const blockedScale = num(tb.damage_scale, 1);
         if (blockedScale !== 1) battle.on('hit', (c) => {
           if (c.source === unit && c.target?.side === 'enemy' && c.target.blockedBy) c.dmg.mul *= blockedScale;
-        }, { owner: unit });
+        }, { owner: unit, calc: true });
         if (num(tb.heal_scale) > 0) permBuff(battle, unit, 'ulpia:module', { healingTakenMul: num(tb.heal_scale) });
       },
     };

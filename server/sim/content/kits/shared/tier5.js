@@ -146,7 +146,7 @@ function burstDamageUp(battle, unit, mul) {
   battle.on('hit', (/** @type {HitEv} */ c) => {
     if (c.source !== unit || !c.target || c.target.side !== 'enemy' || c.dmg.type === 'element') return;
     if (c.target.s.flags.burstLock) c.dmg.mul *= mul;
-  }, { owner: unit });
+  }, { owner: unit, calc: true });
 }
 
 /**

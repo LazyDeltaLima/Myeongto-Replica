@@ -92,7 +92,7 @@ function kitShadowKiller(ab) {
   return [stealth(), {
     spawn(b, e, a) { a.power = true; a.on = true; },
     tick(b, e, a) { const on = enemyStealthed(e); if (on && !a.on) a.power = true; a.on = on; },
-    hitOut(c, b, e, a) { if (a.power && c.dmg.isAttack) c.dmg.amount *= scale; },
+    scaleOut(c, b, e, a) { if (a.power && c.dmg.isAttack) c.dmg.amount *= scale; },
     attack(c, b, e, a) { a.power = false; },
   }];
 }

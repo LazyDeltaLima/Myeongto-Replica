@@ -465,7 +465,7 @@ const kitIceSlime = (/** @type {AbState} */ ab) => [deathBoom({ scale: T(ab, 'bo
 /** 雪怪小队 / 雪怪小队破冰者: its attack on a 冻结 target × `atkup.atk_scale` (template e2c_frozen_atkscale: ON_CALCULATE_DAMAGE,
  *  CheckAbnormalFlag FROZEN on the target, AtkScaleUp). */
 /** @type {AbKit} */
-const kitFrozenAtk = (ab) => [{ hitOut(c) { if (c.dmg.isAttack && c.target.s.flags.freeze) c.dmg.amount *= T(ab, 'atkup.atk_scale') ?? 1; } }];
+const kitFrozenAtk = (ab) => [{ scaleOut(c) { if (c.dmg.isAttack && c.target.s.flags.freeze) c.dmg.amount *= T(ab, 'atkup.atk_scale') ?? 1; } }];
 
 /**
  * “帝国的甲胄” 回忆里的誓死 (`Skills/Appear`; docs/rules/sim.md 「“帝国的甲胄”」, 공식 클라에서 확인): cast once (`_maxTriggerTime` 1), in
@@ -814,7 +814,7 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
       b.heal(e, e, e.s.maxHp * (T(ab, 'Attack.hp_ratio') ?? 0), { self: true });
       b.addBuff(e, { key: 'ab:torture', refresh: 'stack', stacks: 1, maxStacks: T(ab, 'Attack.max_stack_cnt') ?? 1, persist: true, mods: { atkPct: T(ab, 'Attack.atk') ?? 0 } });
     },
-    hitOut(c, b, e) { if (c.dmg.isAttack && c.target !== e.blockedBy) c.dmg.amount *= T(ab, 'Attack.attack@ranged_atk_scale') ?? 1; },
+    scaleOut(c, b, e) { if (c.dmg.isAttack && c.target !== e.blockedBy) c.dmg.amount *= T(ab, 'Attack.attack@ranged_atk_scale') ?? 1; },
   }],
   // 血珀 · no 唤血祭坛 in this mode to pulse it (its handbook line): it loses Passive.hp_ratio of its max HP every 1 s
   // (the enemy table's talent Passive, `hp_ratio` 0.1 — until 2026-10-29 it stayed inert for good); a loss, not a kill:
@@ -854,7 +854,7 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
     });
   }, { cond: (b, e) => e.hpRatio < 0.5 })],
   enemy_10027_vtsk: (ab) => [                                        // “帝国的甲胄” · entrance barrage around the highest-HP unit; ranged ×0.8; 3-hit charge attack
-    { hitOut(c, b, e) { if (c.dmg.isAttack && c.target !== e.blockedBy) c.dmg.amount *= T(ab, 'range.attack@atk_scale_range') ?? 1; } },
+    { scaleOut(c, b, e) { if (c.dmg.isAttack && c.target !== e.blockedBy) c.dmg.amount *= T(ab, 'range.attack@atk_scale_range') ?? 1; } },
     vtskAppear(ab.sk.Appear), vtskTriple(ab.sk.MultiCombat),
   ],
   enemy_10044_wintun: (ab) => {                                      // 咸鳞汁推荐者 · fast with the barrel; first attack (SILENCE): big hit + buff zone for enemies
@@ -868,7 +868,7 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
       // Unit.ActivateMode and gone with M1 at the switch to M2 (the tick below), not at the smash (2026-12-07, 공식 클라에서 확인 —
       // prefab; until then the speed lasted until the smash, longer while silenced)
       spawn(b, e) { b.addBuff(e, { key: 'ab:barrel', persist: true, mods: { moveMul: T(ab, '1.move_speed') ?? 1 } }); },
-      hitOut(c, b, e, a) { if (!a.done && c.dmg.isAttack) c.dmg.amount *= s.blockee_atk_scale ?? 1; },
+      scaleOut(c, b, e, a) { if (!a.done && c.dmg.isAttack) c.dmg.amount *= s.blockee_atk_scale ?? 1; },
       attack(c, b, e, a) {
         if (a.done) return;
         a.done = true;

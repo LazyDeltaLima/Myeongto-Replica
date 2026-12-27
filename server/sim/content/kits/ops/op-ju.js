@@ -119,7 +119,7 @@ export default {
             if (c.source !== unit || !c.target || c.target.side !== 'enemy') return;
             if (massScale !== 1 && !c.dmg.noCalc && c.target.weight >= mass) c.dmg.amount *= massScale;
             if (hr > 0 && ds !== 1 && c.target.hpRatio <= hr) c.dmg.mul *= ds;
-          }, { owner: unit, calc: true }); // ju_e_002[atk] ON_CALCULATE_DAMAGE (ju_e_002_t_scale ON_OUTPUT_DAMAGE leaves nothing on a cancelled hit)
+          }, { owner: unit, calc: true }); // ju_e_002[atk] ON_CALCULATE_DAMAGE, ju_e_002_t_scale ON_OUTPUT_DAMAGE
         }
         // S2's extra damage: the aura's checks and the queue, which outlives the skill (not the unit)
         const hpRatio = num(b2.hp_ratio, 0.5), extra = num(b2.atk_scale_s2_extra, 1);

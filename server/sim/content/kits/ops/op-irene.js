@@ -260,7 +260,7 @@ export default {
         statBuff(battle, unit, 'trait:irene:pierce', { defIgnoreFlat: num(tb.def_penetrate_fixed) });
         // SWO-X “审判官口粮”: 技能造成的伤害提升10%
         const skillMul = num(tb.damage_scale, 1);
-        if (skillMul !== 1) onHitBy(battle, unit, ({ dmg }) => { if (dmg.isSkill) dmg.mul *= skillMul; });
+        if (skillMul !== 1) onHitBy(battle, unit, ({ dmg }) => { if (dmg.isSkill) dmg.mul *= skillMul; }, 0, true);
         if (unit.skill?.id === S2) guardActivation(battle, unit, grid2);
       },
     };

@@ -388,7 +388,7 @@ export default {
               const r = c.target.hpRatio;
               const t = hpHi > hpLo ? Math.min(1, Math.max(0, (hpHi - r) / (hpHi - hpLo))) : (r <= hpLo ? 1 : 0);
               c.dmg.mul *= 1 + addLo + (addHi - addLo) * t;
-            });
+            }, 0, true);
           }
         } },
         { install(battle, unit) { // 街头直觉

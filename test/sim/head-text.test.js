@@ -284,6 +284,104 @@ test('a cancelled hit: 无敌, 沉睡 and a CancelModifier leave a red 0 of a cr
   assert.deepEqual(run({}, 1.6, {}, cancels((d) => { d.cancel = true; })), [], 'an attack that makes no damage in the client');
 });
 
+test('a cancelled hit: the multipliers of its source are in the value the red 0 and the yellow 「miss」 are judged on, a target\'s own not', () => {
+  // 精准狙击镜 (ON_OUTPUT_MODIFIER DamageScale) and what the target takes more make it a critical together, neither alone
+  const zero = (/** @type {string[]} */ items, col = 10) => {
+    const h = field([{ uid: 1, chessId: EXUSIAI, row: 10, col: 4, items }], [{ key: 'e_wall', time: 0, pos: [10, col], count: 1 }]);
+    h.step();
+    const u = h.unit(1), e = h.b.enemies[0];
+    h.b.addBuff(e, { key: 'test:state', persist: true, mods: { dmgTakenMul: 1.45 }, flags: { invulnerable: true } });
+    assert.equal(h.b.dealDamage(u, e, { ...expecting(1000), type: 'true' }), 0);
+    return h.eventsOf('num').map((x) => x.slice(2));
+  };
+  assert.deepEqual(zero([]), []);
+  assert.deepEqual(zero(['chess_item_3_02_e_a']), [[0, 1]], RED);
+  assert.deepEqual(zero(['chess_item_3_02_e_a'], 5), [], 'a target too near for it');
+  // 机理分析's scale is its target's ON_TAKE_DAMAGE: DamageScale leaves a cancelled hit alone
+  const pasngr = field([{ uid: 1, chessId: 'chess_char_6_05_a', row: 10, col: 4 }], [{ key: 'e_wall', time: 0, pos: [3, 10], count: 1 }]);
+  pasngr.step();
+  const pu = pasngr.unit(1), pe = pasngr.b.enemies[0];
+  pasngr.b.addBuff(pe, { key: 'test:state', persist: true, mods: { dmgTakenMul: 1.45 }, flags: { invulnerable: true } });
+  pasngr.b.dealDamage(pu, pe, { ...expecting(1000), type: 'true', isAttack: true });
+  assert.ok(pe.buffs.some((b) => String(b.key).startsWith('pasngr:enhance')), 'the mark is on all the same');
+  assert.deepEqual(pasngr.eventsOf('num'), []);
+  // 山海众头目's marked attack (AtkScaleUp ×2) missed by a cut 命中率: its scale comes after the roll's place in the hook
+  const missed = (/** @type {boolean} */ power) => {
+    const h = field([{ uid: 1, chessId: EXUSIAI, row: 10, col: 4 }], [{ key: 'enemy_1299_ymkilr', time: 0, pos: [3, 10], count: 1 }]);
+    h.step();
+    const u = h.unit(1), e = h.b.enemies[0], rolls = new WeakMap();
+    for (const a of e.mem.ab.list) if ('power' in a) a.power = power;
+    h.b.on('hit', (c) => { if (rollAttackMiss(h.b, rolls, c, () => 1)) c.stopPropagation = true; }, { priority: MISS_PRIORITY });
+    let whole = 0;
+    h.b.on('hit', () => { whole++; }, { calc: true });
+    assert.equal(h.b.dealDamage(e, u, { ...expecting(5000), type: 'phys', isAttack: true, attackId: 'a1' }), 0);
+    assert.equal(whole, 0, 'no other handler runs for a missed attack, a `calc` one neither (赫德雷 S3 marks whoever hits him)');
+    return words(h).map((x) => x[1]);
+  };
+  assert.deepEqual(missed(true), ['hitFailed'], RED);
+  assert.deepEqual(missed(false), []);
+});
+
+const TAKEN = 'a multiplier of the target (ON_TAKE_DAMAGE): DamageScale leaves a cancelled hit alone';
+/** The 'hit' handlers and `hitOut`s that change a hit's numbers and do not run for a cancelled one: how many in the file, and why. @type {Record<string, [number, string]>} */
+const NOT_CALC = {
+  'bonds/addon/battle.js': [1, TAKEN],
+  'bonds/nation/ursus.js': [1, TAKEN],
+  'items/effects/damage.js': [2, TAKEN],
+  'kits/ops/op-acrbot.js': [1, TAKEN],
+  'kits/ops/op-aglna2.js': [1, TAKEN],
+  'kits/ops/op-billro.js': [2, "PLX-Y looks at its aura anew at each hit; S3's stack goes on in the same handler"],
+  'kits/ops/op-cetsyr.js': [1, TAKEN],
+  'kits/ops/op-clemnt.js': [1, TAKEN],
+  'kits/ops/op-closur.js': [1, TAKEN],
+  'kits/ops/op-cqbw.js': [1, TAKEN],
+  'kits/ops/op-etlchi.js': [1, 'the least damage on her own candle, which is never 无敌'],
+  'kits/ops/op-glady.js': [1, TAKEN],
+  'kits/ops/op-gvial2.js': [2, TAKEN],
+  'kits/ops/op-judge.js': [1, TAKEN],
+  'kits/ops/op-lemuen.js': [1, TAKEN],
+  'kits/ops/op-lessng.js': [1, TAKEN],
+  'kits/ops/op-liesel.js': [1, 'counts the enemies at the first damage of an attack'],
+  'kits/ops/op-mlyss.js': [1, TAKEN],
+  'kits/ops/op-mudrok.js': [2, TAKEN],
+  'kits/ops/op-oxi.js': [1, TAKEN],
+  'kits/ops/op-pasngr.js': [1, TAKEN],
+  'kits/ops/op-rosesa.js': [1, TAKEN],
+  'kits/ops/op-skadi2.js': [2, TAKEN],
+  'kits/ops/op-tinman.js': [1, TAKEN],
+  'kits/ops/op-varkis.js': [1, TAKEN],
+  'kits/ops/op-vigil.js': [1, TAKEN],
+  'relics.js': [1, "铁卫-垒沙 is its target's"],
+  'tokens.js': [2, TAKEN],
+  'bosses.js': [1, "量变之械's bonus ends in the same graph"],
+  'enemies/special.js': [1, "凋零萨卡兹's mark goes on in the same handler"],
+};
+
+test('every \'hit\' handler that scales what its source deals is `calc`: a cancelled hit has the multiplier too', () => {
+  const dir = new URL('../../server/sim/content/', import.meta.url);
+  /** @type {Record<string, number>} */
+  const found = {};
+  let calc = 0;
+  for (const f of fs.readdirSync(dir, { recursive: true }).map((x) => String(x).replaceAll('\\', '/')).filter((x) => x.endsWith('.js'))) {
+    const s = fs.readFileSync(new URL(f, dir), 'utf8');
+    for (const m of s.matchAll(/(?<![\w.])hitOut\(c\b[^)]*\) \{/g)) {   // an enemy ability's: its multipliers go into `scaleOut` (content/enemies.js)
+      let depth = 1, j = m.index + m[0].length;
+      for (; j < s.length && depth > 0; j++) if (s[j] === '{') depth++; else if (s[j] === '}') depth--;
+      if (/(\.mul|\.amount)\s*[*+]?=[^=]/.test(s.slice(m.index, j))) found[f] = (found[f] ?? 0) + 1;
+    }
+    for (const m of s.matchAll(/\.on\('hit',|(?<!function )onHitBy\(battle|(?<!function )onUnitHit\(battle/g)) {
+      let depth = 0, j = s.indexOf('(', m.index);
+      for (; j < s.length; j++) if (s[j] === '(') depth++; else if (s[j] === ')' && --depth === 0) break;
+      const call = s.slice(m.index, j + 1);
+      if (!/(\.mul|\.amount)\s*[*+]?=[^=]/.test(call)) continue;
+      if (/calc: (true|out)\b|, true\)$/.test(call)) calc++; else found[f] = (found[f] ?? 0) + 1;
+    }
+  }
+  assert.ok(calc > 60, `the scan sees them (${calc})`);
+  assert.deepEqual(found, Object.fromEntries(Object.entries(NOT_CALC).map(([f, [n]]) => [f, n])),
+    'a multiplier of the source (ON_CALCULATE_DAMAGE, ON_OUTPUT_DAMAGE) needs `calc: true`, or a critical hit on a 无敌 target shows no red 0; one of the target (ON_TAKE_DAMAGE) goes into NOT_CALC with its reason — docs/rules/sim.md 「무적·수면 대상에게 간 피해의 계산」');
+});
+
 test('a cancelled hit: 转译基底·α and the 狼群 that loses a wolf show the 0, the wolves not the damage they were spared', () => {
   const h = field([{ uid: 1, chessId: EXUSIAI, row: 10, col: 4 }], [{ key: 'enemy_10081_mpplai', time: 0, pos: [3, 10], count: 1 }]);
   h.step();

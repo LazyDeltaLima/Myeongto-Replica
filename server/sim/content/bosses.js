@@ -3150,7 +3150,7 @@ function kitEel(ab, e) {
       hitIn(c) { // aceel[shield]
         if (P.shield && resist > 0 && (c.dmg.type === 'phys' || c.dmg.type === 'arts')) c.dmg.mul *= 1 - resist;
       },
-      hitOut(c) {
+      scaleOut(c) {
         if (!c.dmg.isAttack) return;
         const chained = (c.dmg.tags || []).includes('aceelChain');
         if (P.power) c.dmg.mul *= powerScale;                                                   // aceel[power-atk] ON_OUTPUT_DAMAGE: DamageScale

@@ -65,7 +65,7 @@ export default {
         onHitBy(battle, unit, ({ dmg }) => {
           const n = /** @type {BuffRec | null} */ (unit.findBuff(TALENT))?.stacks ?? 0;
           if (n > 0) dmg.mul *= 1 + ds * n;
-        });
+        }, 0, true);
       } }],
       install(battle, unit) {
         const v = num(b1.atk), cap = Math.floor(num(b1.max_stack_cnt));

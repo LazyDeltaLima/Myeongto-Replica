@@ -650,10 +650,10 @@ function voided(battle, hs, target, dmg, source, why) {
  * A hit on a 无敌 / 沉睡 target: the official damage node calculates first (`Nodes.AdvancedApplyDamage.Execute` →
  * `BattleUtil.CalculateDamageBySource` → the source's `Entity.OnCalculateDamage`, its buffs' ON_CALCULATE_DAMAGE) and the
  * target cancels it after (`Entity.ApplyModifier` → `OnTakeDamage`: `IsUnhurtableWithModifier`). So the source's 'hit'
- * handlers registered as `calc` (the ON_CALCULATE_DAMAGE ones: 结城理 S3's 弱点伤害 and its effect moment, 艾雅法拉's
+ * handlers registered as `calc` (ON_CALCULATE_DAMAGE, ON_OUTPUT_MODIFIER, ON_OUTPUT_DAMAGE: 结城理 S3's 弱点伤害 and its effect moment, 艾雅法拉's
  * CCR-Y SP) still run — then the source's buff check — and the hit is voided; the other 'hit' handlers do not. The target's
- * ON_BEING_CALCULATE_DAMAGE runs before the cancel too (`BattleFormula.CalculateDamage`), but the mode's two (逻各斯 T2,
- * 雪猎 S2) leave nothing on a cancelled hit, so no target-side handler is `calc` (rules/sim.md 「무적·수면 대상에게 간 피해의 계산」).
+ * ON_BEING_CALCULATE_DAMAGE runs before the cancel too (`BattleFormula.CalculateDamage`): 逻各斯 T2's addition is `calc` as well.
+ * A target's ON_TAKE_DAMAGE multiplier never is: `DamageScale` leaves a cancelled hit alone (rules/sim.md 「무적·수면 대상에게 간 피해의 계산」).
  * @param {Battle} battle @param {Unit | null} hs @param {Unit} target @param {DamageInfo} dmg @param {Unit | null} source
  */
 function unhurtable(battle, hs, target, dmg, source) {
@@ -818,7 +818,11 @@ function resolveDamage(battle, source, target, dmg) {
     battle._buffCheck(hs);
     battle._buffCheck(target);
     if (!target.alive || !target.deployed) return 0;
-    if (dmg.cancel) return voided(battle, hs, target, dmg, source, 'cancel');
+    if (dmg.cancel) {
+      // the miss stopped the hook above the attacker's own multipliers, which the client has in the value its 「miss」 is judged on
+      if (dmg.cancelBy === 'hitFailed' && battle._hooks.missedHit) battle.emit('missedHit', { source: hs, target, dmg, credit: source });
+      return voided(battle, hs, target, dmg, source, 'cancel');
+    }
     if (dmg.type === 'element') return applyElement(battle, source, target, dmg);
     ts = target.s; // handlers may have changed the target's buffs (fragile, invulnerable, dodge…): never use stale stats
     if (ts.flags.invulnerable || sleepBlocks(target, hs, dmg)) return voided(battle, hs, target, dmg, source, 'invulnerable');

@@ -175,7 +175,7 @@ export default {
         if (vs !== 1) {
           battle.on('hit', (c) => {
             if (c.source === unit && c.target && c.target.side === 'enemy' && c.target.blockedBy) c.dmg.mul *= vs;
-          }, { owner: unit });
+          }, { owner: unit, calc: true });
         }
         // S2's passive part: 攻击力+16% while 余烬重荷 is his skill
         if (unit.skill?.id === S2) statBuff(battle, unit, S2_PASSIVE_KEY, { atkPct: num(b2.atk) });

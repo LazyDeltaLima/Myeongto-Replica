@@ -273,12 +273,13 @@ const hitByEnemy = (fn) => (/** @type {Battle} */ battle, /** @type {Holding} */
 /**
  * “Damage dealt +x %”: every hit of a unit of the holder's that `who` takes, of any type (元素损伤 is none), × what
  * `scale(unit, target, values, type)` gives (the client's DamageScale nodes on the calculated damage), after what changes the hit's type.
- * @param {(u: Unit) => boolean} who @param {(u: Unit, target: Unit, v: Values, type: string) => number} scale
+ * `out`: the buff is on the unit (ON_OUTPUT_DAMAGE), so a hit the target cancels is scaled too; `scale` then only reads.
+ * @param {(u: Unit) => boolean} who @param {(u: Unit, target: Unit, v: Values, type: string) => number} scale @param {boolean} [out]
  */
-const dealtBy = (who, scale) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
+const dealtBy = (who, scale, out = false) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
   battle.on('hit', ({ source: u, target, dmg }) => {
-    if (u?.side === 'ally' && u.ownerId === h.playerId && who(u) && !dmg.cancel) dmg.mul *= scale(u, target, h.relic.values, dmg.type);
-  }, { priority: -100 });
+    if (u?.side === 'ally' && u.ownerId === h.playerId && who(u) && (out || !dmg.cancel)) dmg.mul *= scale(u, target, h.relic.values, dmg.type);
+  }, { priority: -100, calc: out });
 };
 /**
  * … to an enemy, by the distance of the two positions as it lands: `share(tiles, values)`, 0 … 1, of `values.dmg` (DamageScaleBaseOnDistance).
@@ -785,11 +786,11 @@ export const BATTLE_RELICS = Object.freeze({
   // 枣面: physical and Arts damage both ways (damage_resistance_magic_physical[when_block], damage_scale_magic_physical[when_block])
   rogue_5_relic_blockg_1(battle, h) {
     hitByEnemy(({ source, target, dmg }, v) => { if (isPhysOrArts(dmg.type) && isOp(target) && source.blockedBy === target) dmg.mul *= 1 - v.taken; })(battle, h);
-    dealtBy(isOp, (u, e, v, type) => (isPhysOrArts(type) && e.blockedBy === u ? 1 + v.dealt : 1))(battle, h);
+    dealtBy(isOp, (u, e, v, type) => (isPhysOrArts(type) && e.blockedBy === u ? 1 + v.dealt : 1), true)(battle, h);
   },
   // 战术背心: a 屏障 with something left; a 护盾 that stops whole hits has no such value (buff template
   // rogue_6_char_shield_damage_scale, FilterByShieldValue > 0) [ASSUMED·CN: the node is not in the EN client, read by its fields]
-  rogue_6_relic_fight_9: dealtBy(isOp, (u, target, v) => (u.s.shield > 0 ? 1 + v.dmg : 1)),
+  rogue_6_relic_fight_9: dealtBy(isOp, (u, target, v) => (u.s.shield > 0 ? 1 + v.dmg : 1), true),
   // Blaze的电锯 / Scout的狙击镜: linear, the most on the spot and none from `dist` tiles on / none up to `from` and the most from `to` on
   rogue_6_relic_legacy_123: dealtByDistance((d, v) => 1 - d / v.dist),
   rogue_1_relic_n14: dealtByDistance((d, v) => (d - v.from) / (v.to - v.from)),
