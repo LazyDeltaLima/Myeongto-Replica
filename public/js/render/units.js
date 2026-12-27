@@ -1382,7 +1382,8 @@ export class UnitView {
     this.faceThird = !!this.face?.third;   // the Down face of a three-faced model, shown as `faceUd` is
     /** @type {{ t: number, shown: boolean } | null} */
     this.turnS = null;
-    this.hp = Number(info.maxHp) || 1; this.maxHp = Number(info.maxHp) || 1; this.ghostHp = this.hp;
+    this.hp = Number(info.maxHp) || 1; this.maxHp = Number(info.maxHp) || 1;
+    this.ghost = 1;   // the delayed loss behind the HP bar, a share of the max HP as the bar's: one max HP may give way to another of a wholly different size (an ember's 5 hits after its warrior's 5000)
     this.sp = 0; this.spMax = 0;
     this.flags = 0; this.anim = /** @type {number} */ (ANIM.IDLE);
     this.statuses = new Set();
@@ -2861,7 +2862,7 @@ export class UnitView {
     this._dieSkill = false;
     this.dying = 0; this.remove = false; this.alpha = 1; this.deadLook = null;
     this.down = null; this.shadowKept = false;
-    this.hp = this.maxHp; this.ghostHp = this.hp;
+    this.hp = this.maxHp; this.ghost = 1;
     if (this.actor) this.actor.revive();
   }
 
@@ -3306,11 +3307,9 @@ export class UnitView {
     let lpBottom = 0;
     // HP
     this.hpBg.visible = this.hpFill.visible = this.hpGhost.visible = showHp && !lp;
+    const k = this.maxHp > 0 ? clamp(this.hp / this.maxHp, 0, 1) : 0;
+    const g = this.ghost = Math.max(k, this.ghost - dt * 0.9);   // (followed while the bar is hidden too: the first loss shown starts from the HP before it)
     if (showHp || (lp && spAlone)) {
-      const k = this.maxHp > 0 ? clamp(this.hp / this.maxHp, 0, 1) : 0;
-      if (this.ghostHp < this.hp) this.ghostHp = this.hp;
-      else this.ghostHp = Math.max(this.hp, this.ghostHp - this.maxHp * dt * 0.9);
-      const g = this.maxHp > 0 ? clamp(this.ghostHp / this.maxHp, 0, 1) : 0;
       if (lp && this.enemyHud) {
         // (an enemy's SP is its bullets: sim/content/enemies/helpers.js spAmmo)
         lpBottom = /** @type {EnemyBars} */ (this.lpBars).update(hs.x, hs.y, hudU(this.ctx), hudWorld(this.ctx), dt * (this.ctx.animRate?.() || 1),
@@ -3320,7 +3319,7 @@ export class UnitView {
         // bullet-mode skill while it is affecting — a passive one (琳琅诗怀雅's coins) carries no UF.SKILL
         const u = hudU(this.ctx), active = !!(this.flags & UF.SKILL) || this.lifeCast;
         const sp = this.spMax > 0 && !this.noSp ? clamp(this.sp / this.spMax, 0, 1) : null;
-        const bar = shieldedBar(this.hp, this.maxHp, this.ghostHp, /** @type {number} */ (this.barrier));
+        const bar = shieldedBar(this.hp, this.maxHp, g * this.maxHp, /** @type {number} */ (this.barrier));
         lpBottom = /** @type {AllyBars} */ (this.lpBars).update(hs.x + sx, hs.y, u, { hp: showHp ? bar.hp : null, ghost: bar.ghost, split: bar.split, sp, cast: active, ammo: this.ammo, overload: this.overload, overloaded: this.overloaded }, this.ctx.assets);      }
       this.hpBg.position.set(x0 - 1, cy); this.hpBg.width = bw + 2; this.hpBg.height = bh + 2;
       this.hpGhost.position.set(x0, cy); this.hpGhost.width = bw * g; this.hpGhost.height = bh;
