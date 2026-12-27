@@ -16,8 +16,8 @@
 //   phaseArt(kind)         { cls, style } — kind 'round' | 'choose' | 'result'
 //   RoundStartBanner       the banner (screens/game.js shows it for the ROUND_START banner when phaseArt('round') has art)
 //   BattleEndBanner        the battle-end banner (screens/game.js, on the own battle's result when phaseArt('result') has art)
-//   useRoundGold(phase, f, rg, round) the funds the round start credited: the server's m.private `roundGold` (local patch
-//                          server/local-patch.js — Match.startRound's income + pending + onRoundStart grants), else own
+//   useRoundGold(phase, f, rg, round) the funds the round start credited: the server's m.private `roundGold`
+//                          (server/match/match/phases.js — Match.startRound's income + pending + onRoundStart grants), else own
 //                          funds now − the last funds known before ROUND_START (upstream server; often 0: m.private
 //                          with the new funds arrives before the throttled m.public that switches the phase)
 //   useTurnFlash(on)       true for TURN_FLASH_MS after `on` turns true (the client's panel_your_turn_show)
@@ -265,7 +265,7 @@ export function BattleEndBanner({ perfect, lost = 0, duration = 1800, onDone }) 
 
 /**
  * The funds the round start credited (the banner's 获得), while it is ROUND_START; null otherwise. The server's
- * `roundGold { round, gain }` (m.private, server/local-patch.js) of this round when present; else own funds now minus the
+ * `roundGold { round, gain }` (m.private, server/match/player/views.js) of this round when present; else own funds now minus the
  * funds of the last render before the phase became ROUND_START.
  * @param {string} phase @param {number|null|undefined} funds own m.private funds
  * @param {{ round: number, gain: number }|null} [rg] m.private roundGold @param {number | null} [round] m.public round

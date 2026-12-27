@@ -86,7 +86,7 @@
 | 스킬 효과음 보강 (ON_SKILL_START가 없는 스킬은 ON_ABILITY_START/ON_CUSTOM_TRIGGER [start]/ON_ABILITY_ON/HIT 뱅크) | `tools/assets/skill-sfx.mjs` | `audio.md` |
 | 스킬 모드 공격·타격음 + 공식 믹서 그룹 볼륨 + 믹서 스냅샷 | `public/js/audioOfficial.js`, `public/js/audioSnapshot.js`, `tools/assets/skill-mode-sfx.mjs`, `test/local-patch-audio.test.js`, `test/local-patch-skill-music.test.js`, `test/local-patch-skill-snapshot.test.js` | `audio.md` |
 | 더빙 효과음 (浊心斯卡蒂: 음성 언어의 더빙판 배치·스킬 시작음에 대사가 섞여 있음 — 공식 `soundFxVoiceLang`; 그 스킬은 작전중 대사 없음 `charWord: false`) | `tools/assets/skill-mode-sfx.mjs dubbedSfx`, `public/js/audio.js unitDub`, `public/js/voicePolicy.js`, `tools/local-extract/skill_cast.py`, `test/audio-dub.test.js` | `audio.md` 「더빙 효과음」 |
-| 라운드 작전 종료 효과음 (내 일반 전투 결과에 공식 `ui.ON_ACT1AUTOCHESS_BATTLEOVER_*`) | `public/js/audioOfficial.js battleOverOf` | `audio.md` 「작전 종료 효과음」 |
+| 라운드 작전 종료 효과음 (내 일반 전투 결과에 공식 `ui.ON_ACT1AUTOCHESS_BATTLEOVER_*`) | `public/js/ui/gameLogic/phases.js battleOverOf` | `audio.md` 「작전 종료 효과음」 |
 | 랜덤 매칭 성사·실패·취소음, 방 입장음, 대기 중 숨은 탭에서도 소리 유지 + 탭 제목 깜빡임 | `public/js/ui/matchQueue.js queueCue`, `public/js/screens/room.js joinedDoctors`, `public/js/audio.js keepAwake` | `audio.md` 「랜덤 매칭·방 알림음」 |
 | 카운트다운 경고음을 공식대로 주황이 되는 순간 1회 (단계별 공식 경고 시간) | `public/js/ui/gameLogic/phases.js countdownWarnAt`, `public/js/ui/components.js Countdown onWarn` | `audio.md` 「카운트다운 경고음」 |
 | 갱신 버튼 강조 (전략이 다음 수동 갱신에 작용할 때 테두리가 빛남: 두요야 라운드 첫 2회, 오키드 매번, 페페 특수 갱신 대기, 키아베 N번째 갱신 직전, 규정 피구리노 라운드 첫 갱신; '추종자들'·투기 주사위로 받은 지령도 같음 — 전략 처리기의 `onNextRefresh`가 `onRefresh`와 같은 판정으로 답한다) | `server/sim/content/bands/meta.js` `onNextRefresh`, `server/match/player/views.js` `refreshBoost`, `public/css/refresh-boost.css`, `test/local-patch.test.js` | — |

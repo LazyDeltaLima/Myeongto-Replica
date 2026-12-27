@@ -505,7 +505,7 @@ export function ShopBar({ priv, editable, collapsed, canExpand = true, onCollaps
   // if the goods are special — isSpecialGoods COMB / BUFF —, else _normal). 刷新 (button and R key alike, the server's
   // refresh count; a strategy's 「特殊刷新」 too — its goods are normal ones): every card rises from below and the row fades
   // in (game-shop.css .shopbar__cards.is-rolled). A new pick-one offer taking the row (晋升奖励 = COMB, a strategy's /
-  // item's offer = BUFF; shop.rewardOffer.seq — server/local-patch.js) plays the special clip: the same plus the orange
+  // item's offer = BUFF; shop.rewardOffer.seq — server/match/player/acquire.js) plays the special clip: the same plus the orange
   // sweep and stars (shopRollFx.js) — once per offer, not again when it is reopened after 稍后. A round start's reroll and
   // the bar's first draw do not play either (whether the official server moves refreshSeq there is server logic, not
   // in the client). The class stays for the clip's length only, so a later remount of the row does not replay it.

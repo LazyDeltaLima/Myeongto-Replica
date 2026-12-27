@@ -189,7 +189,9 @@ public/assets/ ─────────▶ public/js/render/, public/js/audio
   `server/sim/` (`server/http/simPrivate.js SIM_PRIVATE`: `nodeData.js`, the data loader the browser never loads — the
   static server refuses it and the preload list leaves it out), whose Node builtins are listed as notes. In `public/js/`
   the layers point one way: `battle/` imports nothing of `ui/`, `screens/` or `render/`, `render/` nothing of `ui/` or
-  `screens/`, `ui/` nothing of `screens/`; nothing imports `main.js`, only the debug page its `debug/`, `i18n/` stands
+  `screens/`, `ui/` nothing of `screens/`; the modules at the top of `public/js/` (the entries `main.js` and `debug.js`
+  aside) import none of these folders, and `ui/gameLogic/` only itself and `shared/` (plus the pure `render/pen.js` and
+  `render/prepfield.js`); nothing imports `main.js`, only the debug page its `debug/`, `i18n/` stands
   alone, and outside `public/` only `shared/` is imported. The script is
   `--strict` (exit 1 on any violation, so CI stops), and `test/check-imports.test.js` pins the tree at no violations. The kit layout test (`test/content/kits_layout.test.js`) also refuses Node-only imports, clocks and
   `Math.random` in kits.
