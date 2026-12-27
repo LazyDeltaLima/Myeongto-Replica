@@ -454,7 +454,7 @@ most strict errors were, and the JSDoc that fixed them:
   from `u.swing` (`Swing | null`) once, and an enemy's with its targets required. `--` on an optional field goes
   through a cast of its object, `/** @type {{ boomerangsOut: number }} */ (u.trait).boomerangsOut--`. Enemy fields
   set outside the spawn (`palsyUntil`, `trace`) are declared in `types/sim-members.d.ts`.
-- the enemy abilities (content/enemies.js, bosses.js, local-patch.js): the runtime model of enemies.js's header is
+- the enemy abilities (content/enemies.js, bosses.js): the runtime model of enemies.js's header is
   typed there once — `AbState` (`e.mem.ab`, with its `AbSkill` table and the open `AbCast`), `EnemyAbility` (its
   methods, the kit's own fields beside them), `AbList` (what a kit returns, falsy entries included) and `EnemyKit`.
   A kit's `@returns {AbList}` (or a list's `@type {AbList}`, `push` included) types every method's parameters by

@@ -38,7 +38,6 @@ import * as garrisons from './garrisons.js';
 import * as items from './items.js';
 import * as bands from './bands.js';
 import * as choices from './choices.js';
-import * as localPatch from './local-patch.js';
 import * as relics from './relics.js';
 import { withUnitLoadouts } from '../simdata.js';
 import { isPotential } from '../../../shared/potential.js';
@@ -63,14 +62,13 @@ import { isPotential } from '../../../shared/potential.js';
 const DOMAINS = [
   ['tokens', tokens], ['devices', devices], ['enemies', enemies], ['bosses', bosses], ['bonds', bonds],
   ['garrisons', garrisons], ['items', items], ['bands', bands], ['choices', choices],
-  ['local-patch', localPatch], // enemy fixes
   ['relics', relics], // the relics of a 临界 match: last, so a relic acts on units every other module has set up
 ];
 
 /** Merged kit registry: operator charId → (bb, chess, def) => Kit, then the 补位 stand-in kits (kits/index.js). */
 export { KITS };
 
-/** Domain modules in install order: tokens, devices, enemies, bosses, bonds, garrisons, items, bands, choices, local-patch, relics. */
+/** Domain modules in install order: tokens, devices, enemies, bosses, bonds, garrisons, items, bands, choices, relics. */
 const MODULES = Object.freeze(DOMAINS);
 
 /**

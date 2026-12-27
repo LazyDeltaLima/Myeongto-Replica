@@ -46,6 +46,13 @@ export function tileBindView(battle) {
   return fog && fog.tiles.size ? [{ key: BLACKFOG_GLOBAL_BUFF, by: 'enemy_2048_smgrd', tiles: [...fog.tiles].map(tileXY) }] : null;
 }
 
+/**
+ * The targetable units a skill's trigger / selector of `_targetMotion` 1 (ground only) picks from: no flyer. For the picks
+ * alone — the area a projectile then covers has its own filter (docs/rules/sim.md 「적 비행 유닛 공격 전수 조사」).
+ * @param {Battle} b @param {Unit} e
+ */
+const groundPicks = (b, e) => allTargets(b, e).filter((u) => !u.isFlying);
+
 /** 转译基底·α: the original form's immunities (its passive enemy_mpplai_passive_p0: STUNNED, FROZEN, COLD, LEVITATE, FEARED
  *  and the SLEEPING combo — PRTS "免疫晕眩/沉睡/寒冷/冻结/浮空/恐惧"; 失衡免疫, its UNBALANCE_IMMUNE, is the buff's noDisplace). */
 const TRANSLATOR_IMMUNE = Object.freeze(['stun', 'sleep', 'cold', 'freeze', 'levitate', 'fear']);
@@ -246,9 +253,10 @@ function kitLeaderMisc(key, ab, e) {
       const bar = artsBarrier(T(ab, 'shield.dynamic') ?? 0, { key: 'ab:sandDef', whileUp: { defFlat: T(ab, 'defup.def') ?? 0 },
         layers: ['mousek_shield[a]', 'mousek_shield[b]', 'mousek_shield[c]'], brokeForm: 'noShield', brokeMode: 'NoShield', blockFx: true });
       const ds = ab.sk.DriftSand, ss = ab.sk.SandStorm, mk = ab.sk.Mark;
-      // the skills' selectors (and the marks'): the whole field (GlobalRange), `_postFilter` 19 the highest max HP first,
+      // the skills' selectors (and the marks'): the whole field (GlobalRange), ground units only (`_targetMotion` 1; the two
+      // projectiles collide on 3 — PRTS 「弹道可对空」 — and take the flyers in their boxes), `_postFilter` 19 the highest max HP first,
       // 20 the lowest first
-      const byMaxHp = (/** @type {number} */ dir) => (/** @type {Battle} */ b, /** @type {Unit} */ e2) => allTargets(b, e2).sort((p, q) => dir * (p.s.maxHp - q.s.maxHp) || aggroCmp(p, q))[0] ?? null;
+      const byMaxHp = (/** @type {number} */ dir) => (/** @type {Battle} */ b, /** @type {Unit} */ e2) => groundPicks(b, e2).sort((p, q) => dir * (p.s.maxHp - q.s.maxHp) || aggroCmp(p, q))[0] ?? null;
       const highest = byMaxHp(-1), lowest = byMaxHp(1);
       // `Skills/Mark` (공식 클라에서 확인 2026-11-21, prefab enemy_1509_mousek): an AbilityParallelGroup of two
       // GloballUniqueBuffAbility — `MaxHpAsc` mousek_mark[a] (effect mousek_skill_02_buff) on the lowest-max-HP unit, the one
@@ -282,7 +290,7 @@ function kitLeaderMisc(key, ab, e) {
         // the unit MaxHpAsc's Skill_1 turns to as the cast starts (`_faceToTarget`: the input target, its trigger's pick);
         // MaxHpDes faces front (`_faceToFront`, the data's `face` 3 — not read by the view)
         return picks[0] ? { faceTo: picks[0] } : null;
-      }, { avail: () => !M.marked, cond: (b, e2) => allTargets(b, e2).length > 0 });
+      }, { avail: () => !M.marked, cond: (b, e2) => groundPicks(b, e2).length > 0 });
       /** @type {EnemyAbility} */
       const track = {
         tick(b, e2) { mA.tick(b, e2); mB.tick(b, e2); },
@@ -301,7 +309,7 @@ function kitLeaderMisc(key, ab, e) {
           const t = highest(b, e2);
           a.at = t ? { t, x: t.x, y: t.y, r: t.tileR, c: t.tileC } : null;
           return t;   // the cast's target as it begins ('enemySkill' tgt): its `_castTargetEffects` go there
-        }, { cond: (b, e2) => allTargets(b, e2).length > 0, atStrike: (b, e2, a) => {
+        }, { cond: (b, e2) => groundPicks(b, e2).length > 0, atStrike: (b, e2, a) => {
           const at0 = /** @type {{ t: Unit, x: number, y: number, r: number, c: number } | null} */ (a.at);
           a.at = null;
           if (!at0) return;
@@ -322,7 +330,7 @@ function kitLeaderMisc(key, ab, e) {
           const t = lowest(b, e2);
           a.at = t ? { t, x: t.x, y: t.y } : null;
           return t;   // (as DriftSand's)
-        }, { cond: (b, e2) => allTargets(b, e2).length > 0, atStrike: (b, e2, a) => {
+        }, { cond: (b, e2) => groundPicks(b, e2).length > 0, atStrike: (b, e2, a) => {
           const at0 = /** @type {{ t: Unit, x: number, y: number } | null} */ (a.at);
           a.at = null;
           if (!at0) return;
@@ -777,6 +785,8 @@ function kitWarden(ab) {
   const iron = ab.sk.ironsandstorm, pierce = ab.sk.armorpiercing;
   const P = { killer: false };
   const pool = spPool();
+  // (its Trigger takes ground units only, `_targetMotion` 1 — PRTS stuns all but 「禁锢装置/飞行单位」 —, as its attack's
+  // selector does: reachTargets reads the attack's `canTarget`, data `attackMotion` 1)
   const ironSkill = spSkill(iron, (b, e) => reachTargets(b, e, (iron && iron.bb.max_target) ?? 1), (b, e, units) => {
     for (const u of units) {
       shoot(b, e, u, iron?.proj ?? null, (t) => {
@@ -853,7 +863,8 @@ function kitXi(ab) {
   const cross = ab.sk.CrossAttack, sb = ab.sk.ShieldBurst, sb2 = ab.sk.ShieldBurstReborn;
   const mk = ab.sk.CrossAttackMark, mk2 = ab.sk.CrossAttackMarkReborn;
   const P = { form2: false, marked: false, marked2: false };
-  const byDist = (/** @type {Battle} */ b, /** @type {Unit} */ e) => allTargets(b, e).sort((p, q) => hypot(p.x - e.x, p.y - e.y) - hypot(q.x - e.x, q.y - e.y) || aggroCmp(p, q));
+  // the cross's and the marks' selectors: ground units only (`_targetMotion` 1); the bolt collides on 3 (PRTS 「弹道可击中飞行单位」)
+  const byDist = (/** @type {Battle} */ b, /** @type {Unit} */ e) => groundPicks(b, e).sort((p, q) => hypot(p.x - e.x, p.y - e.y) - hypot(q.x - e.x, q.y - e.y) || aggroCmp(p, q));
   // 【纬地经天】's marks — no stat (template `empty`), only the client effect enemy_xi_skill_01_buff_02 and the sound
   // enemy_xi_mark_audio on the unit the next cross will take: Modes/Default `CrossAttackMark` enemy_xi_mark[a] on the nearest
   // (AdvancedSelector `_postFilter` 11, as the cross's), Modes/Reborn `CrossAttackMarkReborn` (an AbilityParallelGroup)
@@ -933,7 +944,7 @@ function kitXi(ab) {
   // with `_cooldown` 0: nothing to stand through, but the main attack's cooldown restarts as it ends
   // (`_resetMainAbilityCdWhenCastEnd`, `_resetCdWaitFirstPeriod`). Until 2026-11-21 neither was cast: the first attack came
   // one interval earlier and no unit was marked.
-  const anyone = (/** @type {Battle} */ b, /** @type {Unit} */ e) => allTargets(b, e).length > 0;
+  const anyone = (/** @type {Battle} */ b, /** @type {Unit} */ e) => groundPicks(b, e).length > 0;
   const k1 = skill(mk, () => { P.marked = true; m1.start(); }, { avail: () => !P.form2 && !P.marked, cond: (b, e) => anyone(b, e) });
   const k2 = skill(mk2, () => { P.marked2 = true; m2a.start(); m2b.start(); }, { avail: () => P.form2 && !P.marked2, cond: (b, e) => anyone(b, e) });
   /** @type {EnemyAbility} */
@@ -952,7 +963,7 @@ function kitXi(ab) {
       const at = (/** @type {Unit} */ t) => ({ t, x: t.x, y: t.y, r: t.tileR, c: t.tileC });
       a.picks = !l.length ? [] : P.form2 && l.length > 1 ? [at(l[0]), at(l[l.length - 1])] : [at(l[0])];   // 额外对最远目标释放
       return { faceTo: l[0] ?? null };   // its CrossAttack turns to the nearest (`_faceToTarget`: its trigger's first; castSkill `face`)
-    }, { cond: (b, e) => allTargets(b, e).length > 0, atStrike: (b, e, a) => {
+    }, { cond: (b, e) => groundPicks(b, e).length > 0, atStrike: (b, e, a) => {
       const l = /** @type {Array<{ t: Unit, x: number, y: number, r: number, c: number }> | null} */ (a.picks) || [];
       a.picks = null;
       for (const p of l) crossAt(b, e, p);

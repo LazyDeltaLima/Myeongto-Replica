@@ -10,7 +10,6 @@ import fs from 'node:fs';
 import { makeBattle, chessRec } from '../helpers/battleHarness.js';
 import * as enemiesMod from '../../server/sim/content/enemies.js';
 import * as bossesMod from '../../server/sim/content/bosses.js';
-import * as simPatch from '../../server/sim/content/local-patch.js';
 
 const SEASONS = [[undefined, 'data/enemies.json'], ['act3autochess', 'data/seasons/act3autochess/enemies.json']];
 const read = (f) => JSON.parse(fs.readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8'));
@@ -25,7 +24,7 @@ function field({ season, walls, flyer, extra = [], flat }) {
   walls.forEach(([r, c, block], i) => { chess[`t_w${i}`] = WALL(`t_w${i}`, block ?? 0); kits[`t_w${i}`] = quiet; units.push({ chessId: `t_w${i}`, row: r, col: c }); });
   chess.t_fly = WALL('t_fly'); kits.t_fly = quiet; units.push({ chessId: 't_fly', row: flyer[0], col: flyer[1] });
   const h = makeBattle({
-    season, content: 'generic', extraContent: [enemiesMod, bossesMod, simPatch, ...extra], seed: 7, autoFinish: false, timeLimit: 600,
+    season, content: 'generic', extraContent: [enemiesMod, bossesMod, ...extra], seed: 7, autoFinish: false, timeLimit: 600,
     defs: { chess }, kits, units, ...(flat ? { flat } : {}),
   });
   h.step();
@@ -56,9 +55,9 @@ const REACHES = {
   enemy_1373_ltnhor: SEL3('残党乐团圆号手 Skills/attackTwoTarget/Selector'), enemy_1373_ltnhor_2: SEL3('Skills/attackTwoTarget/Selector (as enemy_1373_ltnhor)'),
   enemy_1376_ltndru: '残党乐团鼓手 aoeAttack: selector 1 is only whom it faces, the damage is the buff enemy_ltndru[AOE]\'s AOEDamage on every motion',
   enemy_1376_ltndru_2: 'aoeAttack: as enemy_1376_ltndru',
-  enemy_1509_mousek: '鼠王 唱沙 / 沙狱: their Triggers are 1 (NO_AIR_PICKS: the centre is ground), projectile_mousek_s1 / _s2 collide on 3 — a flyer in the 7-tile cross / the 3 × 3 box is hit',
+  enemy_1509_mousek: '鼠王 唱沙 / 沙狱: their Triggers are 1 (leaders.js groundPicks: the centre is ground), projectile_mousek_s1 / _s2 collide on 3 — a flyer in the 7-tile cross / the 3 × 3 box is hit',
   enemy_1513_dekght_2: SEL3('凋零骑士 Skill/TripleAttack/Trigger'),
-  enemy_1517_xi: '“自在” 纬地经天: its Selector is 1 (NO_AIR_PICKS: the centre is ground), projectile_enemy_xi_s collides on 3 — a flyer on the cross line is hit',
+  enemy_1517_xi: '“自在” 纬地经天: its Selector is 1 (leaders.js groundPicks: the centre is ground), projectile_enemy_xi_s collides on 3 — a flyer on the cross line is hit',
   enemy_1525_blkswb: SEL3('锏 Skills/CircleAttack/Trigger'),
   enemy_2003_rockman: SEL3('迷路的巨像 Skills/StunAttack/Trigger'),
   enemy_2016_csphtm: SEL3('卢西恩 Skill/Aoe/Selector'), enemy_2017_csphts: SEL3('不祥幻影 Skills/Aoe/Selector'),
@@ -78,7 +77,7 @@ const REACHES = {
 
 describe('enemy skills and areas vs a flying ally', () => {
   test(`sweep: what reaches the flyer, its normal attack held to the ground, is listed with the official reason (${RULE})`, () => {
-    // the normal attack held to the ground: the engine's candidates and a kit's own 'before' picks (after content, as local-patch.js does)
+    // the normal attack held to the ground: the engine's candidates and a kit's own 'before' picks (after content, as enemies.js refilterAttackMotion does)
     const hold = (key) => ({ install(b) {
       b.on('enemySpawn', ({ enemy }) => { if (enemy && enemy.defId === key) enemy.profile.canTarget = (u) => !u.isFlying; }, { priority: 98 });
       b.on('beforeAttack', (c) => { if (c.attacker && c.attacker.defId === key) c.targets = (c.targets || []).filter((t) => t && !t.isFlying); }, { priority: 48 });

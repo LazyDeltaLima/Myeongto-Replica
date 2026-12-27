@@ -12,7 +12,6 @@ import { fileURLToPath } from 'node:url';
 import { makeBattle, chessRec } from '../helpers/battleHarness.js';
 import * as enemiesMod from '../../server/sim/content/enemies.js';
 import * as bossesMod from '../../server/sim/content/bosses.js';
-import * as simPatch from '../../server/sim/content/local-patch.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const load = (f) => (existsSync(path.join(ROOT, f)) ? JSON.parse(readFileSync(path.join(ROOT, f), 'utf8')) : {});
@@ -22,7 +21,7 @@ const WALL = chessRec({ id: 'w1', profession: 'TANK', stats: { atk: 0, maxHp: 1e
 /** A field with one wall operator at (10, 3) (`row`, `col` to move it) and the enemy defs `keys`. */
 function arena(keys, { row = 10, col = 3 } = {}) {
   const h = makeBattle({
-    content: 'generic', extraContent: [enemiesMod, bossesMod, simPatch], seed: 7, autoFinish: false, timeLimit: 600, captureNoisy: true,
+    content: 'generic', extraContent: [enemiesMod, bossesMod], seed: 7, autoFinish: false, timeLimit: 600, captureNoisy: true,
     defs: { chess: { w1: WALL }, enemies: Object.fromEntries(keys.map((k) => [k, E[k]])) }, kits: { w1: () => ({ trait: { noAttack: true } }) },
     enemies: [], units: [{ chessId: 'w1', row, col }],
   });

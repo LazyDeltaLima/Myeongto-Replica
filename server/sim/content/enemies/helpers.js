@@ -245,12 +245,12 @@ export function alliesInTiles(b, r, c, shape = 'plus', n = 1) {
 /** Allies within radius that enemy `e` could target (ranged rules: stealth / untargetable skipped).
  * @param {Battle} b @param {Unit} e @param {number} r @param {{ ranged?: boolean, x?: number, y?: number }} [opts] */
 export function targetsNear(b, e, r, { ranged = true, x = e.x, y = e.y } = {}) {
-  return b.alliesInRadius(x, y, r).filter((a) => canTargetAlly(e, a, ranged) && !(e.lpGroundPicks && a.isFlying)); // local patch: client skill selector 1 (local-patch.js NO_AIR_PICKS)
+  return b.alliesInRadius(x, y, r).filter((a) => canTargetAlly(e, a, ranged));
 }
 
 /** Every targetable ally on the field. @param {Battle} b @param {Unit} e */
 export function allTargets(b, e) {
-  return b.allies().filter((a) => canTargetAlly(e, a, true) && !(e.lpGroundPicks && a.isFlying)); // local patch: client skill selector 1 (local-patch.js NO_AIR_PICKS)
+  return b.allies().filter((a) => canTargetAlly(e, a, true));
 }
 
 /**

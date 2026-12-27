@@ -11,7 +11,7 @@ upstream v0.2.0(0.1.4 이후 350커밋)을 병합했다. 충돌은 UI·이펙트
 | 옛 파일 | 새 파일 | 옮긴 local patch |
 |---|---|---|
 | `server/sim/Battle.js` | `server/sim/battle/*.js` | `battle/events.js` snapshot의 `hudLists`(+ import), `battle/tiles.js isReservedTile(r, c, except)` |
-| `server/sim/content/enemies.js` | `content/enemies/*.js` | `enemies/helpers.js targetsNear·allTargets`(lpGroundPicks), `enemies/archetypes.js artsBarrier`(blocked 숫자), `enemies/leaders.js`(기계 폭탄·破桎而出 비행 제외) |
+| `server/sim/content/enemies.js` | `content/enemies/*.js` | `enemies/archetypes.js artsBarrier`(blocked 숫자), `enemies/leaders.js`(대상 고르기 `groundPicks`, 기계 폭탄·破桎而出 비행 제외) |
 | `server/sim/content/kits/tier1~6.js` | `kits/ops/op-<code>.js` (2026-12-02까지 `chess_char_<t>_<n>-<code>.js`) + `kits/shared/tier*.js` | `4_16-texas2`(swordRain src), `4_25-cetsyr`(魔王 S3 재분배 대상), `5_06-etlchi`(频次 2곳), `6_18-whitw2`(드론 위치 fx), `6_19-blkkgt`(lpExpectDiv) |
 | `server/match/PlayerState.js` | `server/match/player/*.js` | (우리 선발 loadout `diy` 줄은 upstream 자선으로 대체되어 없어짐) |
 | `server/match/Match.js` | `server/match/match/*.js` | `match/intents.js` 이모티콘 세트(`emote(ps, id, set)` + import) |

@@ -108,8 +108,6 @@ declare module '../server/sim/units.js' {
     uniteRuntime?: boolean;
     // an enemy whose SP is its ammo (content/enemies/helpers.js spAmmo): its bullets, sent as its SP (snapshot.js)
     lpAmmo?: { left: number, max: number };
-    // an enemy whose skill selectors pick no flying ally (content/local-patch.js NO_AIR_PICKS; enemies/helpers.js targetsNear)
-    lpGroundPicks?: boolean;
     // a summon that walks and holds no tile (content/bonds/walker.js; battle/deploy.js, battle/blocking.js)
     walks?: boolean;
     // a summoned obstacle (battle/summons.js)

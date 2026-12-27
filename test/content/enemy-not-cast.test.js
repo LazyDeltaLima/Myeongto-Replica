@@ -11,7 +11,6 @@ import { fileURLToPath } from 'node:url';
 import { makeBattle, chessRec } from '../helpers/battleHarness.js';
 import * as enemiesMod from '../../server/sim/content/enemies.js';
 import * as bossesMod from '../../server/sim/content/bosses.js';
-import * as simPatch from '../../server/sim/content/local-patch.js';
 import { NOT_CAST } from './enemy-not-cast-list.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -26,8 +25,7 @@ const WALL = chessRec({ id: 'w1', profession: 'TANK', stats: { atk: 0, maxHp: 1e
 /** The lower-case names of the abilities enemy `key` (record `rec`) is built with. */
 function abilities(key, rec) {
   const h = makeBattle({
-    // (the sim's local patch too: it swaps 圣堂剑士's kit after enemies.js builds it — content/index.js loads it everywhere)
-    content: 'generic', extraContent: [enemiesMod, bossesMod, simPatch], seed: 7, autoFinish: false, timeLimit: 600,
+    content: 'generic', extraContent: [enemiesMod, bossesMod], seed: 7, autoFinish: false, timeLimit: 600,
     defs: { chess: { w1: WALL }, enemies: { [key]: rec } }, kits: { w1: () => ({ trait: { noAttack: true } }) },
     enemies: [], units: [{ chessId: 'w1', row: 10, col: 6 }],
   });

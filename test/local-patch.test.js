@@ -21,7 +21,6 @@ import { USER_EMOTE_PAGES, userEmoteArt, emoteSet } from '../shared/emote-art.js
 import { bossPoolHp } from '../server/match/finalAssault.js';
 import { makeBattle, chessRec } from './helpers/battleHarness.js';
 import * as enemiesMod from '../server/sim/content/enemies.js';
-import * as simPatch from '../server/sim/content/local-patch.js';
 import * as bossesMod from '../server/sim/content/bosses.js';
 import { BOSS_HIT_LIMIT } from '../shared/constants.js';
 import { COLS } from '../server/sim/constants.js';
@@ -833,7 +832,7 @@ describe('“帝国的甲胄” barrage and charged triple (docs/rules/sim.md �
   const WALL = (id, hp) => chessRec({ id, profession: 'TANK', stats: { atk: 0, maxHp: hp, def: 0, res: 0, blockCnt: 3 }, rangeGrid: [[0, 0]], skill: null });
   const NOATK = () => ({ trait: { noAttack: true } });
   const arena = (units, extra = []) => makeBattle({
-    content: 'generic', extraContent: [enemiesMod, simPatch, ...extra], seed: 7, autoFinish: false, timeLimit: 600, captureNoisy: true, hooks: ['damaged'],
+    content: 'generic', extraContent: [enemiesMod, ...extra], seed: 7, autoFinish: false, timeLimit: 600, captureNoisy: true, hooks: ['damaged'],
     defs: { chess: { t_wall: WALL('t_wall', 2e7), t_wall2: WALL('t_wall2', 1e7) } }, kits: { t_wall: NOATK, t_wall2: NOATK }, units,
   });
   const put = (h, pos) => h.spawn(VTSK, { pos, routeIndex: 0, mods: { speedMul: 0 } });
@@ -1032,14 +1031,14 @@ describe('圣堂剑士 spends ammo for 赐我力量！ (server/sim/content/enemi
   });
 });
 
-// ---- 深池暗影术师 never attacks a flying ally (server/sim/content/local-patch.js) ------------------------------------
+// ---- 深池暗影术师 never attacks a flying ally (server/sim/content/enemies.js holdAttackMotion) ------------------------------------
 
-describe('深池暗影术师 / 队长: 不会攻击飞行单位 (server/sim/content/local-patch.js)', () => {
+describe('深池暗影术师 / 队长: 不会攻击飞行单位 (server/sim/content/enemies.js holdAttackMotion)', () => {
   const WALL = (id) => chessRec({ id, profession: 'TANK', stats: { atk: 0, maxHp: 2e7, def: 0, res: 0, blockCnt: 0 }, rangeGrid: [[0, 0]], skill: null });
   // a flying ally (the 炎佑 dragon is one) deployed after the ground wall: the engine's order (latest deployed) picks it first
-  const field = (extra, key, secs = 10, season = undefined, minAttacks = 3) => {
+  const field = (key, secs = 10, season = undefined, minAttacks = 3) => {
     const h = makeBattle({
-      season, content: 'generic', extraContent: extra, seed: 7, autoFinish: false, timeLimit: 600,
+      season, content: 'generic', extraContent: [enemiesMod, bossesMod], seed: 7, autoFinish: false, timeLimit: 600,
       defs: { chess: { t_wall: WALL('t_wall'), t_wall2: WALL('t_wall2') } }, kits: { t_wall: () => ({ trait: { noAttack: true } }), t_wall2: () => ({ trait: { noAttack: true } }) },
       units: [{ chessId: 't_wall', row: 10, col: 6 }, { chessId: 't_wall2', row: 10, col: 8 }],
     });
@@ -1053,29 +1052,20 @@ describe('深池暗影术师 / 队长: 不会攻击飞行单位 (server/sim/cont
     return { w, fly };
   };
 
-  test('upstream: it shoots the flying ally (drop the patch when this fails)', () => {
-    const { fly } = field([enemiesMod], 'enemy_1168_dumage');
-    assert.ok(fly.stats.taken > 0);
-  });
-
-  // sweep 2026-10-06: client prefab normal-attack target filter _targetMotion 1 (ground) + PRTS 「不会攻击飞行单位」/「不可对空」,
-  // upstream lets them shoot a flyer (docs/LOCAL-PATCH.md 「적 비행 유닛 공격 전수 조사」)
+  // sweep 2026-10-06: client prefab normal-attack target filter _targetMotion 1 (ground) + PRTS 「不会攻击飞行单位」/「不可对空」
+  // (docs/rules/sim.md 「적 비행 유닛 공격 전수 조사」)
   const SWEPT = ['enemy_1019_jshoot', 'enemy_1019_jshoot_2', 'enemy_1023_jmage', 'enemy_1050_lslime', 'enemy_1158_divman', 'enemy_1162_magmot',
     'enemy_1183_mlasrt', 'enemy_1203_sfhu', 'enemy_1203_sfhu_2', 'enemy_1283_sgkill', 'enemy_1283_sgkill_2', 'enemy_1501_demonk', 'enemy_1517_xi',
     'enemy_2005_axetro', 'enemy_10027_vtsk'];
   const FLYER = { isFlying: true, ground: true, s: { flags: {} } }, GROUNDED = { isFlying: false, ground: true, s: { flags: {} } };
-  const ruleOf = (extra, key) => {
-    const h = makeBattle({ content: 'generic', extraContent: extra, seed: 7, autoFinish: false, timeLimit: 60, units: [] });
+  const ruleOf = (key) => {
+    const h = makeBattle({ content: 'generic', extraContent: [enemiesMod, bossesMod], seed: 7, autoFinish: false, timeLimit: 60, units: [] });
     h.step();
     const e = h.spawn(key, { pos: [6, 8], routeIndex: 0, mods: { speedMul: 0 } });
     h.run(0.2);
     const ct = e.profile.canTarget;
     return { air: typeof ct !== 'function' || !!ct(FLYER), ground: typeof ct !== 'function' || !!ct(GROUNDED) };
   };
-
-  test('sweep: upstream lets every swept enemy shoot a flyer (drop a key when this fails for it)', () => {
-    for (const key of SWEPT) assert.deepEqual(ruleOf([enemiesMod, bossesMod], key), { air: true, ground: true }, key);
-  });
 
   // the ground-only normal attack is data: the prefab's attack selector, read by tools/local-extract/enemy_projectiles.py
   // (attack_motion) into data/enemies.json `attackMotion` (docs/rules/sim.md 「적 비행 유닛 공격 전수 조사」)
@@ -1084,35 +1074,33 @@ describe('深池暗影术师 / 队长: 不会攻击飞行单位 (server/sim/cont
     return rec ? [rec.attackMotion, rec.attackMotionModes ?? null] : null;
   };
 
-  test('sweep: patched, every swept enemy keeps ground targets and skips flyers', () => {
+  test('sweep: every swept enemy keeps ground targets and skips flyers', () => {
     for (const key of SWEPT) {
       assert.deepEqual(motionOf(key), [1, null], `${key}: its data attackMotion is WALK_ONLY (rerun tools/local-extract/enemy_projectiles.py, then tools/build-data.mjs)`);
-      assert.deepEqual(ruleOf([enemiesMod, bossesMod, simPatch], key), { air: false, ground: true }, key);
+      assert.deepEqual(ruleOf(key), { air: false, ground: true }, key);
     }
   });
 
   // maintainer decision 「공식 클라이언트를 따라 막아」: client normal attack 1 though PRTS is silent / forms or selectors mixed
   const CLIENT_ONLY = ['enemy_2010_csdcr', 'enemy_1252_lysytb_2', 'enemy_1427_lrnazg', 'enemy_1509_mousek', 'enemy_1504_cqbw', 'enemy_1516_jakill',
     'enemy_10098_crhro', 'enemy_10099_crvln'];
-  // upstream 0.2.2 grounds these itself (c250ff66 假想敌：骨刺, 977215e1 斩胄之剑 / 破胄之锤 — ported 2026-10-09): the data rule then changes nothing for them
-  const NOW_UPSTREAM = ['enemy_9008_acbunn', 'enemy_9014_acstma', 'enemy_9015_acstmb'];
+  // their kits ground them too (`canTarget`, and the blades' own picks in `before`)
+  const OWN_RULE = ['enemy_9008_acbunn', 'enemy_9014_acstma', 'enemy_9015_acstmb'];
 
-  test('now upstream\'s own rule: 假想敌：骨刺 and the 胄 blades skip flyers without the patch (their data says so too)', () => {
-    for (const key of NOW_UPSTREAM) {
+  test('假想敌：骨刺 and the 胄 blades, whose kits have the rule too, skip flyers and keep ground targets', () => {
+    for (const key of OWN_RULE) {
       assert.equal(motionOf(key)?.[0], 1, `${key}: data attackMotion WALK_ONLY`);
-      assert.deepEqual(ruleOf([enemiesMod, bossesMod], key), { air: false, ground: true }, key);
-      assert.deepEqual(ruleOf([enemiesMod, bossesMod, simPatch], key), { air: false, ground: true }, `${key} patched`);
+      assert.deepEqual(ruleOf(key), { air: false, ground: true }, key);
     }
   });
 
-  test('client-only: upstream lets them shoot a flyer; patched, ground only (主角阵营角色 in its Default mode, 扎罗 in both)', () => {
+  test('client-only: ground only (主角阵营角色 in its Default mode, 扎罗 in both)', () => {
     for (const key of CLIENT_ONLY) {
       assert.equal(motionOf(key)?.[0], 1, `${key}: data attackMotion WALK_ONLY in the mode it comes in`);
-      assert.deepEqual(ruleOf([enemiesMod, bossesMod], key), { air: true, ground: true }, `upstream ${key}`);
-      assert.deepEqual(ruleOf([enemiesMod, bossesMod, simPatch], key), { air: false, ground: true }, key);
+      assert.deepEqual(ruleOf(key), { air: false, ground: true }, key);
     }
-    const wolf = (extra) => {
-      const h = makeBattle({ content: 'generic', extraContent: extra, seed: 7, autoFinish: false, timeLimit: 60, units: [] });
+    const wolf = () => {
+      const h = makeBattle({ content: 'generic', extraContent: [enemiesMod, bossesMod], seed: 7, autoFinish: false, timeLimit: 60, units: [] });
       h.step();
       const e = h.spawn('enemy_1535_wlfmster', { pos: [6, 8], routeIndex: 0, mods: { speedMul: 0 } });
       h.run(0.2);
@@ -1121,14 +1109,13 @@ describe('深池暗影术师 / 队长: 不会攻击飞行单位 (server/sim/cont
       e.form = 'form2';
       return [form1, air()];
     };
-    assert.deepEqual(wolf([enemiesMod, bossesMod]), [true, true], 'upstream 扎罗');
     // its M1 `_attack` has a NeverTrigger (it only fights its blocker): the data holds M2's Attack/Trigger 1 alone
     assert.deepEqual(motionOf('enemy_1535_wlfmster'), [1, null]);
-    assert.deepEqual(wolf([enemiesMod, bossesMod, simPatch]), [false, false], '扎罗: ground only (M2 Attack/Trigger 1; M1 never attacks unblocked)');
+    assert.deepEqual(wolf(), [false, false], '扎罗: ground only (M2 Attack/Trigger 1; M1 never attacks unblocked)');
     // a mode of its own: 主角阵营角色's Shooting mode takes ALL (the sim has no such form)
     assert.deepEqual(motionOf('enemy_10098_crhro'), [1, { Default: 1, Shooting: 3 }]);
     const hero = (() => {
-      const h = makeBattle({ content: 'generic', extraContent: [enemiesMod, bossesMod, simPatch], seed: 7, autoFinish: false, timeLimit: 60, units: [] });
+      const h = makeBattle({ content: 'generic', extraContent: [enemiesMod, bossesMod], seed: 7, autoFinish: false, timeLimit: 60, units: [] });
       h.step();
       const e = h.spawn('enemy_10098_crhro', { pos: [6, 8], routeIndex: 0, mods: { speedMul: 0 } });
       h.run(0.2);
@@ -1144,8 +1131,8 @@ describe('深池暗影术师 / 队长: 不会攻击飞行单位 (server/sim/cont
     'enemy_1213_mtrsnp', 'enemy_1216_cansld', 'enemy_1219_mtrbty', 'enemy_1224_dsuply', 'enemy_1224_dsuply_2', 'enemy_1429_lrwzrd',
     'enemy_1429_lrwzrd_2', 'enemy_1436_dsdivi', 'enemy_1436_dsdivi_2', 'enemy_2135_shkrbt', 'enemy_9029_acfnc', 'enemy_9029_acfnc_2',
     'enemy_9034_acblk', 'enemy_9035_acspider', 'enemy_9035_acspider_2'];
-  const ruleIn = (season, extra, key) => {
-    const h = makeBattle({ season, content: 'generic', extraContent: extra, seed: 7, autoFinish: false, timeLimit: 60, units: [] });
+  const ruleIn = (season, key) => {
+    const h = makeBattle({ season, content: 'generic', extraContent: [enemiesMod, bossesMod], seed: 7, autoFinish: false, timeLimit: 60, units: [] });
     h.step();
     const e = h.spawn(key, { pos: [6, 8], routeIndex: 0, mods: { speedMul: 0 } });
     h.run(0.2);
@@ -1153,17 +1140,16 @@ describe('深池暗影术师 / 队长: 不会攻击飞行单位 (server/sim/cont
     return { air: typeof ct !== 'function' || !!ct(FLYER), ground: typeof ct !== 'function' || !!ct(GROUNDED) };
   };
 
-  test('规程 sweep: without the patch they shoot a flyer; patched, ground only (docs/rules/sim.md 「적 비행 유닛 공격 전수 조사」)', () => {
+  test('规程 sweep: ground only (docs/rules/sim.md 「적 비행 유닛 공격 전수 조사」)', () => {
     for (const key of REGULATION) {
       assert.equal(motionOf(key, 'act3autochess')?.[0], 1, `${key}: data attackMotion WALK_ONLY (rerun tools/local-extract/enemy_projectiles.py --season-new, then tools/build-data.mjs --season act3autochess)`);
-      assert.deepEqual(ruleIn('act3autochess', [enemiesMod, bossesMod], key), { air: true, ground: true }, `unpatched ${key}`);
-      assert.deepEqual(ruleIn('act3autochess', [enemiesMod, bossesMod, simPatch], key), { air: false, ground: true }, key);
+      assert.deepEqual(ruleIn('act3autochess', key), { air: false, ground: true }, key);
     }
   });
 
   test('寻路者传令兵 (规程): its HeadShot picks and the 3 × 3 shell of 寻路者破阵者 never take the flyer beside the ground wall', () => {
     for (const [key, ammo] of [['enemy_1219_mtrbty', 1], ['enemy_1216_cansld', 2]]) {
-      const { w, fly } = field([enemiesMod, bossesMod, simPatch], key, 40, 'act3autochess', ammo); // (a HeadShot for each round of ammo)
+      const { w, fly } = field(key, 40, 'act3autochess', ammo); // (a HeadShot for each round of ammo)
       assert.equal(fly.stats.taken ?? 0, 0, `${key}: the flyer is never hit`);
       assert.ok(w.stats.taken > 0, `${key}: the ground wall is`);
     }
@@ -1171,7 +1157,7 @@ describe('深池暗影术师 / 队长: 不会攻击飞行单位 (server/sim/cont
 
   test('寻路者传令兵 (规程): its second HeadShot, the first target disarmed, goes to the other ground ally, not the flyer', () => {
     const h = makeBattle({
-      season: 'act3autochess', content: 'generic', extraContent: [enemiesMod, bossesMod, simPatch], seed: 7, autoFinish: false, timeLimit: 600,
+      season: 'act3autochess', content: 'generic', extraContent: [enemiesMod, bossesMod], seed: 7, autoFinish: false, timeLimit: 600,
       defs: { chess: { t_wall: WALL('t_wall'), t_wall2: WALL('t_wall2'), t_wall3: WALL('t_wall3') } },
       kits: { t_wall: () => ({ trait: { noAttack: true } }), t_wall2: () => ({ trait: { noAttack: true } }), t_wall3: () => ({ trait: { noAttack: true } }) },
       units: [{ chessId: 't_wall3', row: 11, col: 7 }, { chessId: 't_wall', row: 10, col: 6 }, { chessId: 't_wall2', row: 10, col: 8 }],
@@ -1187,14 +1173,14 @@ describe('深池暗影术师 / 队长: 不会攻击飞行单位 (server/sim/cont
   });
 
   test('a kit that picks its own attack targets (“灵幛”: everyone in reach) still skips the flyer', () => {
-    const { w, fly } = field([enemiesMod, bossesMod, simPatch], 'enemy_1427_lrnazg', 16);
+    const { w, fly } = field('enemy_1427_lrnazg', 16);
     assert.equal(fly.stats.taken ?? 0, 0, 'the flyer is never hit');
     assert.ok(w.stats.taken > 0, 'the ground wall is');
   });
 
   for (const key of ['enemy_1168_dumage', 'enemy_1168_dumage_2']) {
     test(`${key}: only the ground ally in range is shot`, () => {
-      const { w, fly } = field([enemiesMod, simPatch], key);
+      const { w, fly } = field(key);
       assert.equal(fly.stats.taken ?? 0, 0, 'the flyer is never hit');
       assert.ok(w.stats.taken > 0, 'the ground wall is');
     });
@@ -1226,20 +1212,20 @@ describe('深池暗影术师 / 队长: 不会攻击飞行单位 (server/sim/cont
   });
 });
 
-// ---- enemy skills whose client selector is ground only (sim/content/local-patch.js NO_AIR_PICKS + enemies.js) -----------
+// ---- enemy skills whose client selector is ground only (sim/content/enemies/leaders.js groundPicks) -----------------
 // EN client: the skill's Trigger / Selector _targetMotion 1 picks a ground target; a projectile whose own collision is 3
 // (鼠王 唱沙 / 沙狱, “自在” 纬地经天 — PRTS 「弹道可击中飞行单位」) still hits a flyer around that target. 杰斯顿 铁砂暴's
 // stuns (PRTS 「禁锢装置/飞行单位以外的我方单位」), “自在” 破桎而出 (「所有非飞行我方单位」) and “巨大的丑东西”'s 重生 bomb
-// (bomb[reborning]/Trigger 1) are ground only. docs/LOCAL-PATCH.md 「적 비행 유닛 공격 전수 조사」.
+// (bomb[reborning]/Trigger 1) are ground only. docs/rules/sim.md 「적 비행 유닛 공격 전수 조사」.
 
 describe('enemy skills with a ground-only client selector skip a flying ally', () => {
   const ALLY = (id, maxHp) => chessRec({ id, profession: 'TANK', stats: { atk: 0, maxHp, def: 0, res: 0, blockCnt: 0 }, rangeGrid: [[0, 0]], skill: null });
   // allies: [chessId, row, col, maxHp, flying]
-  const field = (extra, allies, key, pos, mods = {}) => {
+  const field = (allies, key, pos, mods = {}) => {
     const chess = {}, kits = {};
     for (const [id, , , hp] of allies) { chess[id] = ALLY(id, hp); kits[id] = () => ({ trait: { noAttack: true } }); }
     const h = makeBattle({
-      content: 'generic', extraContent: extra, seed: 7, autoFinish: false, timeLimit: 600, hooks: ['damaged', 'statusApplied'], captureNoisy: true,
+      content: 'generic', extraContent: [enemiesMod, bossesMod], seed: 7, autoFinish: false, timeLimit: 600, hooks: ['damaged', 'statusApplied'], captureNoisy: true,
       defs: { chess }, kits, units: allies.map(([chessId, row, col]) => ({ chessId, row, col })),
     });
     h.step();
@@ -1253,41 +1239,32 @@ describe('enemy skills with a ground-only client selector skip a flying ally', (
   const slotsFor = (e) => e.mem.ab.list.filter((a) => a && a.fire && a.cd != null).length * e.s.interval;
   const skillHits = (h, e, t) => h.hooksOf('damaged').filter((c) => c.target === t && c.source === e && c.dmg && !c.dmg.isAttack).length;
   const stuns = (h, t) => h.hooksOf('statusApplied').filter((c) => c.status === 'stun' && c.target === t).length;
-  const UP = [enemiesMod, bossesMod], PATCHED = [enemiesMod, bossesMod, simPatch];
 
   // 鼠王: 唱沙 on the highest max HP, 沙狱 on the lowest — both flyers here; t_near flies next to the ground target
   const MOUSE = [['t_g', 10, 6, 2e7], ['t_near', 10, 7, 1e7, true], ['t_hi', 12, 2, 3e7, true], ['t_lo', 9, 10, 1e5, true]];
-  const mouse = (extra) => {
-    const r = field(extra, MOUSE, 'enemy_1509_mousek', [12, 9], { atkMul: 0.01 });
+  const mouse = () => {
+    const r = field(MOUSE, 'enemy_1509_mousek', [12, 9], { atkMul: 0.01 });
     r.h.run(0.5);
     fireSkills(r.e);
     r.h.run(2 + slotsFor(r.e));
     return r;
   };
-  test('鼠王 upstream: 唱沙 / 沙狱 centre on a flyer (drop NO_AIR_PICKS when this fails)', () => {
-    const { h, u, e } = mouse(UP);
-    assert.ok(skillHits(h, e, u.t_hi) > 0 || !!u.t_lo.findBuff('ab:sandStorm'), 'a flyer is the centre');
-  });
-  test('鼠王 patched: 唱沙 / 沙狱 centre on the ground unit; their projectiles (collision 3) still take the flyer next to it', () => {
-    const { h, u, e } = mouse(PATCHED);
+  test('鼠王: 唱沙 / 沙狱 centre on the ground unit; their projectiles (collision 3) still take the flyer next to it', () => {
+    const { h, u, e } = mouse();
     assert.equal(skillHits(h, e, u.t_hi), 0, '唱沙 not on the highest-HP flyer');
     assert.ok(!u.t_lo.findBuff('ab:sandStorm'), '沙狱 not on the lowest-HP flyer');
     assert.ok(skillHits(h, e, u.t_g) > 0 && u.t_g.findBuff('ab:sandStorm'), 'both centre on the ground unit');
     assert.ok(skillHits(h, e, u.t_near) > 0 && u.t_near.findBuff('ab:sandStorm'), 'the flyer in the cross / circle is still hit (弹道可对空)');
   });
 
-  // 杰斯顿 狱警: 铁砂暴 stuns up to max_target 2 in range — the ground target and (upstream) the flyer next to it
-  const jakill = (extra) => {
-    const r = field(extra, [['t_g', 10, 6, 2e7], ['t_fly', 10, 7, 2e7, true]], 'enemy_1516_jakill', [10, 8], { atkMul: 0.01 });
+  // 杰斯顿 狱警: 铁砂暴 stuns up to max_target 2 in range — the ground target, not the flyer next to it
+  const jakill = () => {
+    const r = field([['t_g', 10, 6, 2e7], ['t_fly', 10, 7, 2e7, true]], 'enemy_1516_jakill', [10, 8], { atkMul: 0.01 });
     r.h.run(40);
     return r;
   };
-  test('杰斯顿 upstream: 铁砂暴 stuns the flyer too (drop NO_AIR_PICKS when this fails)', () => {
-    const { h, u } = jakill(UP);
-    assert.ok(stuns(h, u.t_fly) > 0);
-  });
-  test('杰斯顿 patched: 铁砂暴 stuns the ground unit only', () => {
-    const { h, u } = jakill(PATCHED);
+  test('杰斯顿: 铁砂暴 stuns the ground unit only', () => {
+    const { h, u } = jakill();
     assert.ok(stuns(h, u.t_g) > 0, 'the ground target is stunned');
     assert.equal(stuns(h, u.t_fly), 0, 'the flyer is not');
   });
@@ -1295,8 +1272,8 @@ describe('enemy skills with a ground-only client selector skip a flying ally', (
   // “自在”: 纬地经天 on the nearest (a flyer here), 破桎而出 within 3 (the flyer inside, the ground unit outside); t_row flies on
   // the ground unit's row, out of the burst
   const XI = [['t_g', 10, 4, 2e7], ['t_row', 10, 5, 2e7, true], ['t_fly', 11, 8, 2e7, true]];
-  const xi = (extra) => {
-    const r = field(extra, XI, 'enemy_1517_xi', [10, 9], { atkMul: 1 });
+  const xi = () => {
+    const r = field(XI, 'enemy_1517_xi', [10, 9], { atkMul: 1 });
     r.h.run(0.5);
     fireSkills(r.e);
     // the 15 s barrier holds (no ally attacks) ⇒ burst; “自在” channels it standing, so the cross waits for a slot after it
@@ -1304,12 +1281,8 @@ describe('enemy skills with a ground-only client selector skip a flying ally', (
     r.h.run(18 + 2 * slotsFor(r.e));
     return r;
   };
-  test('“自在” upstream: 纬地经天 centres on the nearest flyer (drop NO_AIR_PICKS when this fails)', () => {
-    const { h, u, e } = xi(UP);
-    assert.ok(skillHits(h, e, u.t_fly) > 0);
-  });
-  test('“自在” patched: no skill on the flyer; the cross on the ground unit still hits the flyer in its line (弹道可击中飞行单位)', () => {
-    const { h, u, e } = xi(PATCHED);
+  test('“自在”: no skill on the flyer; the cross on the ground unit still hits the flyer in its line (弹道可击中飞行单位)', () => {
+    const { h, u, e } = xi();
     assert.ok(h.hooksOf('damaged').some((c) => c.source === e && c.dmg && (c.dmg.tags || []).includes('enemyAbility')), 'it cast');
     assert.equal(u.t_fly.stats.taken ?? 0, 0, 'neither the cross nor the burst on the flyer');
     assert.ok(skillHits(h, e, u.t_g) > 0, 'the cross centres on the ground unit');
@@ -1317,16 +1290,15 @@ describe('enemy skills with a ground-only client selector skip a flying ally', (
   });
 
   // “巨大的丑东西”: knocked out, its 重生 bomb (radius 3, 16 s stun) 2.17 s later
-  const ugly = (extra) => {
-    const r = field(extra, [['t_g', 10, 6, 2e7], ['t_fly', 10, 7, 2e7, true]], 'enemy_1512_mcmstr', [10, 8], { atkMul: 0 });
+  const ugly = () => {
+    const r = field([['t_g', 10, 6, 2e7], ['t_fly', 10, 7, 2e7, true]], 'enemy_1512_mcmstr', [10, 8], { atkMul: 0 });
     r.h.run(0.5);
     r.h.b.dealDamage(null, r.e, { amount: 1e12, type: 'true', canDodge: false });
     r.h.run(4);
     return r;
   };
-  // (the bomb's filter is an edit inside enemies.js — no upstream variant to run here; before it, the flyer was stunned)
-  test('“巨大的丑东西” patched: the 重生 bomb stuns the ground unit only (bomb[reborning]/Trigger 1)', () => {
-    const { h, u } = ugly(PATCHED);
+  test('“巨大的丑东西”: the 重生 bomb stuns the ground unit only (bomb[reborning]/Trigger 1)', () => {
+    const { h, u } = ugly();
     assert.ok(stuns(h, u.t_g) > 0, 'the ground unit is stunned');
     assert.equal(stuns(h, u.t_fly), 0, 'the flyer is not');
   });

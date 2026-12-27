@@ -67,7 +67,7 @@
   쿨타임 15초(처음 10초)마다 일반 공격 대신 시전하고, **그 시전이** 클립 `Skill_2`(4.967초)의 공격 순간 3.033초에 막은 유닛을 0.1초 × 클립 배율 간격으로 `times` 3번 각 공격력
   100% 친다. 대상은 시전 시작에 막던 유닛이고 다시 고르지 않는다(`_refreshInputTargetOnCheckSpell` 없음) — 그 유닛이 없어지면 헛치고, 시전이 끊기면 남은 타격이 없다.
   2026-12-11까지는 시전이 피해 없이 지나가고 다음 일반 공격에 2타가 더 붙었다.
-- 코드: 키트 하나 `server/sim/content/enemies/special.js vtskAppear`·`vtskTriple`(전에는 `content/local-patch.js`가 원본 키트를 대신하는 두 벌). 재발 방지:
+- 코드: 키트 하나 `server/sim/content/enemies/special.js vtskAppear`·`vtskTriple`(전에는 따로 둔 모듈이 원본 키트를 대신하는 두 벌). 재발 방지:
   `test/local-patch.test.js` 「“帝国的甲胄” barrage and charged triple」.
 
 ### 假想敌：胄 드론 연동과 限伤
@@ -85,7 +85,7 @@
 - 로컬: 탄약 5발을 탄환 칸으로 표시(ui.md 「전투 화면 UI」 ② 「적의 탄환 칸」), 6초마다 시전(Skill 모션) → 탄약 −1, 공격력·이동 속도 강화, 탄약 0이면 끝.
   기절·빙결·수면 중 시도는 실패(탄약·횟수 그대로, 6초 뒤 다시 시도 — `StunState.CheckSwitchOut`, 공식 클라에서 확인).
   2026-12-13부터 진짜 시전이다 — 돌던 공격을 끊고 `Skill` 1초 동안 서 있으며 강화는 그 공격 사건에(「적 스킬 = 일반 공격 차례」 재능이 강제로 시전하는 스킬).
-  코드: `server/sim/content/enemies.js` `kitForeverEnhance` 하나(전에는 `content/local-patch.js`가 스폰 때 옛 6초 타이머 키트를 떼고 갈아 끼웠고, 그때 임계의 카드 「부여: 지연」·「부여: 견고」·「부여: 항마」가 준 능력도 함께 떨어졌다).
+  코드: `server/sim/content/enemies.js` `kitForeverEnhance` 하나(전에는 따로 둔 모듈이 스폰 때 옛 6초 타이머 키트를 떼고 갈아 끼웠고, 그때 임계의 카드 「부여: 지연」·「부여: 견고」·「부여: 항마」가 준 능력도 함께 떨어졌다).
 
 ### 더블린 그림자 캐스터 (深池暗影术师, `enemy_1168_dumage`/`_2`, 수배·전술 특훈 - 굴절 II) — 2026-10-06
 관리자 제보(여러 마리가 한꺼번에 공격)를 조사했다 — 공격 타이밍은 수정 없음, 비행 유닛 공격 안 함을 추가.
@@ -133,14 +133,14 @@
     2형태(杀手)는 근접이라 저지한 유닛만 쳐서 규칙이 있어도 차이 없음(프리팹에 일반 공격 필터 없음).
   - `enemy_10098_crhro` / `enemy_10099_crvln`: 기본 형태 1 → 제외. 사격 형태 `Shooting`(3·3 / 3·1)은 공식에서도 이 모드에서 켜지지 않아 시뮬에 없다(2026-11-21 다시 확인, 공식 클라에서 확인 — 버프 템플릿·두 시즌의 레벨 파일·`activity_table`): 재능 `enemy_crhro[inside]`·`enemy_crvln[inside]`는 촬영 구역 버프 `env_act43side[shooting]`이 있을 때만 `Shooting`으로 바꾸는데, 그 버프는 촬영 구역 이벤트(`act43side`)의 환경 버프 `env_act43side[common]`이 구역에 들어설 때만 주고, 위수 협의의 레벨(`globalBuffs` 없음)·`activity_table`의 두 시즌 항목에는 그것이 없다(아래 「일반 공격 타이밍」 「적의 모드 전환」의 잇지 않은 적).
   - `enemy_9014_acstma` / `enemy_9015_acstmb`: 바깥 공격 선택자 1(안쪽 3) → 제외. 2026-10-09: upstream `977215e1`(PRTS 「不可对空」)이 `canTarget`과
-    키트의 `before` 대상까지 막아 `NO_AIR_KEYS`에서 뺌(골극도 같음, `c250ff66`) — 테스트 「now upstream's own rule」.
+    키트의 `before` 대상까지 막아 `NO_AIR_KEYS`에서 뺌(골극도 같음, `c250ff66`) — 테스트 「假想敌：骨刺 and the 胄 blades」.
   - `enemy_1404_msnip` 강화 석궁 기습자: 일반 공격 필터 없음, 십자 사격 3 → 그대로.
   - `enemy_1305_mhslim` 작열 원석충 / `_2` 폭염 원석충 (2026-10-10 재확인, 관리자 제보 「공중을 못 칠 텐데 염의 가호를 친다」): 일반 공격
     `Modes/Default/Body/Attack/Selector` `_targetMotion 3`(클라 열거형 `MotionMask` WALK_ONLY 1·FLY_ONLY 2·ALL 3), 능력 문구도 灼燃损伤뿐 → 비행을 치는 것이 맞다, 그대로
     (본편의 근접 원석충과 다른 원거리 변종).
   - 직접 공격 대상을 고르는 키트(`before`에서 `c.targets`를 바꿈: '영장'은 범위 안 전원, 갑주 칼날은 범위 안 전원)는 엔진 후보 필터를 거치지 않아,
     내용 처리(우선도 50) 뒤 우선도 49 `beforeAttack`에서 대상 목록을 한 번 더 거른다(비면 공격 안 함).
-- 테스트: `test/local-patch.test.js` 「sweep」 2개(원본은 모두 공중 허용, 로컬은 지상만), 「client-only」(8종 + 자로 형태별; 갑주 칼날 2종은 2026-10-09부터 「now upstream's own rule」), '영장' 직접 대상 선택 재필터, 실제 대전 경로 2개(굴절 II 캐스터, 은신 I 석궁병 + 炎佑).
+- 테스트: `test/local-patch.test.js` 「sweep」(모두 지상만), 「client-only」(8종 + 자로 형태별; 갑주 칼날 2종과 골극은 「假想敌：骨刺 and the 胄 blades」), '영장' 직접 대상 선택 재필터, 실제 대전 경로 2개(굴절 II 캐스터, 은신 I 석궁병 + 炎佑).
 - **스킬·범위 피해** (2026-10-06 2차, 같은 관리자 결정): 스킬마다 **대상을 고르는 선택자**(Trigger/Selector)와 **투사체 충돌 선택자**를 따로 읽었다
   (`battle/enm_pfb_*.ab` + `battle/prefabs/[uc]projectiles.ab`의 `_targetMotion` / `_targetOptions.targetMotion`; 1차 조사는 적 프리팹의 Trigger만 봤다).
   결과: 대상 선택은 지상만인데 그 대상 주변을 치는 투사체는 3(공중 포함)인 경우가 있어, 효과별로 따로 맞췄다.
@@ -157,9 +157,9 @@
 | `enemy_1272_nhtank` 부패의 전차 | 秽蚀轰击 / 污染秽蚀 | Attack·AttackPolluted Trigger 1 | `projectile_enemy_nhtank_polluted` 3, `ignoreTargetFree` 1 | 「…（可对空，无视无法选择、迷彩…）」 | — | 변경 없음: 대상은 원래 지상(`canTarget`), 구역은 공중 포함이 맞음 |
 | `enemy_1050_lslime` '폼페이' | 저지 시 자폭 | `RangeDamageAbility/Trigger` 1 | — | 「…（不可对空）」 | 이미 비행 제외 | 변경 없음 |
 
-- 구현: 대상 고르기는 원본 공용 함수 `allTargets`·`targetsNear`(`content/enemies.js`)에 한 줄씩 — 적에 `lpGroundPicks`가 있으면 비행 아군을 뺀다.
-  `content/local-patch.js` `NO_AIR_PICKS`(래트킹·제셀톤·즈자이)가 스폰 때 표시를 단다. 이 세 적이 두 함수를 쓰는 곳은 모두 클라이언트 1인 대상 선택뿐이다.
-  범위 쪽(즈자이 破桎而出, 거대하고 못생긴 것 자폭)은 같은 적의 다른 범위가 공중을 쳐서 공용 표시로 못 묶으므로 `enemies.js` 그 자리에서 `isFlying`을 거른다
+- 구현: 대상 고르기는 적의 키트가 한다(`content/enemies/leaders.js`) — 래트킹(唱沙·沙狱·표식)과 즈자이(纬地经天·표식)는 `groundPicks`(고를 수 있는 아군에서
+  비행을 뺀 것), 제셀톤 铁砂暴은 일반 공격과 같은 규칙(`archetypes.js reachTargets`가 읽는 `canTarget`, 자료 `attackMotion` 1).
+  범위 쪽(즈자이 破桎而出, 거대하고 못생긴 것 자폭)은 같은 적의 다른 범위가 공중을 쳐서 그 자리(`leaders.js`)에서 `isFlying`을 거른다
   (원본 '폼페이' 자폭·`dmgZone`의 `noAir`와 같은 방식). 起飞(이륙) 아군은 원래대로 `areaSelectable`/`evadesGround`가 처리한다.
 - 테스트: 「enemy skills with a ground-only client selector」 8개 — 래트킹·제셀톤·즈자이 원본(비행 선택) / 로컬(지상만, 투사체 3인 범위는 비행도 맞음),
   거대하고 못생긴 것 로컬, 실제 대전 경로(“鼠王” 현상 수배 `enemyeffect_b_11` + 炎 6명 → 炎佑: 唱沙·沙狱 중심이 용이 아님; 수정 전에는 용이 중심이 됨).
@@ -238,7 +238,7 @@
     - 테스트: `test/content/bonds_act3.test.js` 「规程 莱塔尼亚 6: “一个乐部” neither shoots nor walks to a flying enemy…」(수정 전 코드에서 실패 확인),
       「规程 谢拉格 6: 覆雪苏醒 shoots ground and air…」. 재발 방지: 원인 제거 — 2026-11-20부터 소환물 기록의 `attackMotion`
       (아래 「손 목록 대신 자료」)을 `walker.js walkerHitsFly`가 읽는다.
-  - 테스트: `test/local-patch.test.js` 「规程 sweep」(규정 시즌, 패치 없이 공중 허용 / 패치로 지상만)·「寻路者传令兵 (规程)」 두 개,
+  - 테스트: `test/local-patch.test.js` 「规程 sweep」(규정 시즌, 모두 지상만)·「寻路者传令兵 (规程)」 두 개,
     `test/content/enemies_bosses.test.js` 변형의 베이스 α 시험의 특전술사 비행 줄.
   - **손 목록 대신 자료** (2026-11-20 이어서, 공식 클라에서 확인 — EN 프리팹, EN에 없는 규정 적은 CN): 위 두 조사의 손 목록
     (`NO_AIR_KEYS` 50여 종·자로의 `NO_AIR_FORMS`)과 걷는 소환물의 손 플래그 `air`를 지우고, 추출이 모드마다 일반 공격의 선택자를 읽는다.
@@ -250,8 +250,8 @@
     편을 안 고르는 선택자(`_targetSide` 1)도 0. 모르는 꼴이면 추출이 멈춘다. `tools/build-data.mjs attackMotion`이 `data/enemies.json`에
     `attackMotion`(들어오는 모드 = 값이 있는 첫 모드의 값)과, 모드마다 다를 때만 `attackMotionModes`({모드: 값})를 쓴다 — 두 시즌 118종,
     다른 것은 주인공 진영 캐릭터(`Default` 1·`Shooting` 3, 사격 모드는 시뮬에 없음)와 “잠들지 않는 설산”(`Giant` 3·`SnowyMountain` 1) 둘.
-    - 시뮬: `content/local-patch.js`가 스폰 때 값에 1이 아닌 비트가 빠진 적의 `profile.canTarget`을 키트 자신의 규칙과 겹쳐 감싸고(`targeting.js
-      attackMotionOf` — 폼 이름을 대소문자 없이 모드와 맞추고, 없으면 들어오는 모드), 우선도 49 `beforeAttack` 재필터도 그 값으로 한다. 자로는 M1
+    - 시뮬: `content/enemies.js holdAttackMotion`이 스폰 때(우선도 99, 키트 다음) 값에 1이 아닌 비트가 빠진 적의 `profile.canTarget`을 키트 자신의 규칙과 겹쳐 감싸고(`targeting.js
+      attackMotionOf` — 폼 이름을 대소문자 없이 모드와 맞추고, 없으면 들어오는 모드), 우선도 49 `beforeAttack` 재필터(`refilterAttackMotion`)도 그 값으로 한다. 자로는 M1
       `_attack`이 NeverTrigger(저지한 유닛만 침)라 값이 M2의 1뿐 — 두 형태 모두 지상만(M1은 원래 비행을 못 쳐 동작 같음). 걷는 소환물은 자기 기록의
       값(`bonds/walker.js walkerHitsFly`)으로 비행 적을 쏘고 쫓고, 설산 覆雪坐定 프로필도 `SnowyMountain` 값에서.
     - 손 목록과 대조: 목록의 적은 모두 1로 나왔고, 목록 밖의 1인 적(무덤지기 석상 `Fly`, 살카즈 부패의 전차, 스컬슈레더·'툼스톤' `Ignite`, '거대하고

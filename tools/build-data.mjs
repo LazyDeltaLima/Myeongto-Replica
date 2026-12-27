@@ -3465,7 +3465,7 @@ function enemyProjectiles(ctx, spineId, key, applyWay) {
  * attack_motion: the client's MotionMask WALK_ONLY 1, FLY_ONLY 2, ALL 3 of its UnitMode `_attack` selector, with the
  * `_attackTrigger`'s when the input target is included) → enemies.json `attackMotion` (the mask of its first mode that
  * attacks — the one it comes in) and `attackMotionModes` ({mode: mask}, only when its modes differ). The sim keeps a flying
- * ally out of the attack of a mode without the FLY bit (server/sim/content/local-patch.js; docs/rules/sim.md 「적 비행 유닛
+ * ally out of the attack of a mode without the FLY bit (server/sim/content/enemies.js holdAttackMotion; docs/rules/sim.md 「적 비행 유닛
  * 공격 전수 조사」). Absent: the prefab's attack takes nobody of our side, or the prefab was not read.
  */
 function attackMotion(motion, where) {

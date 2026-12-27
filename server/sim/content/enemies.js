@@ -120,6 +120,7 @@
 
 import { TICK, BUFF_PRIO } from '../constants.js';
 import { blockHit } from '../damage.js';
+import { attackMotionOf, motionTakes } from '../targeting.js';
 import { afterCast, stOf, abOf, attach, safe, dispatch, canCast, elem, alliesInTiles, castLength, castView, castStrikeAt, castClip, strikeOver, NO_TARGET, BLEED_TAG, T, spAmmo, castMiss } from './enemies/helpers.js';
 import { INVISIBLE_KITS } from './enemies/invisible.js';
 import { TIMES_KITS } from './enemies/times.js';
@@ -242,6 +243,7 @@ export function ensureInstalled(b) {
   if (st.installed) return st;
   st.installed = true;
   b.on('enemySpawn', ({ enemy }) => onSpawn(b, enemy), { priority: 100 });
+  b.on('enemySpawn', ({ enemy }) => holdAttackMotion(enemy), { priority: 99 });   // on top of the rule its kit just set
   b.on('hit', (c) => onHitOut(b, c), { priority: 200, calc: true });
   b.on('voidHit', (c) => onStruck(b, c));
   b.on('hit', (c) => onHitIn(b, c), { priority: -500 });
@@ -250,6 +252,7 @@ export function ensureInstalled(b) {
   b.on('hpDamage', (c) => chaliceShare(b, c), { priority: BUFF_PRIO.LOWEST });
   b.on('damaged', (c) => onDamaged(b, c), { priority: 50 });
   b.on('beforeAttack', (c) => onBeforeAttack(b, c), { priority: 50 });
+  b.on('beforeAttack', (c) => refilterAttackMotion(c), { priority: 49 });   // after the kits' own picks
   b.on('attack', (c) => { if (c.attacker && c.attacker.side === 'enemy') dispatch(b, c.attacker, 'attack', c); }, { priority: 50 });
   b.on('blocked', (c) => dispatch(b, c.enemy, 'blocked', c), { priority: 50 });
   b.on('kill', (c) => onKill(b, c), { priority: 1000 });
@@ -293,6 +296,42 @@ function onSpawn(b, e) {
   }
   // a 临界 match's 赋予 card, on top of the enemy's own abilities (enemies/grants.js)
   if (e.mods?.grant) attach(b, e, safe(b, e, () => grantAbilities(e.mods?.grant)) || []);
+}
+
+/**
+ * Does the normal attack of enemy `e` leave some unit out by its motion in a mode (data `attackMotion` / `attackMotionModes`:
+ * the prefab's UnitMode `_attack` selector `_targetMotion`; docs/rules/sim.md 「적 비행 유닛 공격 전수 조사」)?
+ * @param {Unit | null | undefined} e
+ */
+function motionFiltered(e) {
+  if (!e || e.side !== 'enemy' || !e.profile || !e.def) return false;
+  const d = /** @type {{ attackMotion?: number, attackMotionModes?: Record<string, number> | null }} */ (e.def);
+  return /** @type {number} */ (d.attackMotion) > 0 && (d.attackMotion !== 3 || Object.values(d.attackMotionModes || {}).some((v) => v !== 3));
+}
+
+/**
+ * The attack's motion filter on the engine's candidates, on top of the kit's own `canTarget`: a flyer is no candidate of a
+ * ground-only mode. (A 起飞 ally is already out of a ground enemy's reach: targeting.js evadesGround.)
+ * @param {Unit} e
+ */
+function holdAttackMotion(e) {
+  if (!motionFiltered(e)) return;
+  const p = /** @type {AttackProfile} */ (e.profile), own = p.canTarget;
+  p.canTarget = typeof own === 'function'
+    ? (/** @type {Unit} */ u) => motionTakes(attackMotionOf(e.def, e.form), u) && own(u)
+    : (/** @type {Unit} */ u) => motionTakes(attackMotionOf(e.def, e.form), u);
+}
+
+/**
+ * A kit that picks its attack's targets itself in `before` (“灵幛” everyone in reach, the 胄 blades …) bypasses the engine's
+ * candidates: its picks keep to the mode's motion too (none left = no attack).
+ * @param {BeforeAttackEv} c
+ */
+function refilterAttackMotion(c) {
+  const e = c.attacker;
+  if (!motionFiltered(e)) return;   // (no own field on the enemy: one object shape, feedback1-transform.test.js)
+  const mask = attackMotionOf(e.def, e.form);
+  c.targets = (c.targets || []).filter((/** @type {Unit | null} */ t) => t && motionTakes(mask, t));
 }
 
 /** @param {Battle} b @param {HitEv} c */
