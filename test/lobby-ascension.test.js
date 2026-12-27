@@ -1,7 +1,8 @@
 // test/lobby-ascension.test.js — 临界 (feat, maintainer decisions 2026-12-21; server/lobby.js and server/matchmaking.js
-// 「临界」, shared/ruleset.js `ascension`, shared/seasons.js `ascension` / HIDDEN_FEATURES): the hidden switch, the
+// 「临界」, shared/ruleset.js `ascension`, shared/seasons.js `ascension`): the
 // season's presets (临界 in 休闲's place, casual read as classic), the room's step on 终极模拟 through room.state, the
-// public room list, the hand-over and m.public, no AI seats, and the queue that waits for the oldest public 临界 room.
+// public room list, the hand-over and m.public, no AI seats, and the queue that waits for the oldest public 临界 room; and a season switch
+// not released yet (shared/seasons.js HIDDEN_FEATURES, SP_FEATURES), with 临界's hidden for the test (hideFeature).
 import { describe, test, before, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -14,35 +15,43 @@ import {
   PRESET_LABELS, RULE_OPTIONS, RULE_PRESETS, QUEUE_PRESETS, isRulePreset, isQueuePreset, resolveRuleset, rulesetKey,
   seasonPreset, seasonPresets, seasonQueuePresets,
 } from '../shared/ruleset.js';
-import { HIDDEN_FEATURES, offeredFeatures, seasonOpen } from '../shared/seasons.js';
+import { hideFeature, offeredFeatures, seasonOpen } from '../shared/seasons.js';
 import { makeMatch } from './match/harness.js';
 
 const ACT2 = 'act2autochess';
 const ACT3 = 'act3autochess';
-const OPEN = ['ascension'];
 
-test('the switch: hidden until SP_FEATURES names it; only 盟约 has it; its presets put 临界 in 休闲\'s place', () => {
-  assert.deepEqual([...HIDDEN_FEATURES], ['ascension']);
-  assert.deepEqual(offeredFeatures(''), []);
-  assert.deepEqual(offeredFeatures(undefined), []);
-  assert.deepEqual(offeredFeatures(' ascension , bogus'), ['ascension']);
-  assert.equal(seasonOpen(ACT2, 'ascension', null), false, 'hidden: off without SP_FEATURES');
-  assert.equal(seasonOpen(ACT2, 'ascension', OPEN), true);
-  assert.equal(seasonOpen(ACT2, 'ascension', new Set(OPEN)), true);
-  assert.equal(seasonOpen(ACT3, 'ascension', OPEN), false, '规程 keeps its presets');
-  assert.equal(seasonOpen(ACT3, 'soloGrades', null), true, 'a released switch needs no SP_FEATURES');
+test('a hidden switch: off until SP_FEATURES names it, whatever the season says; released, it needs no name', () => {
+  assert.deepEqual(offeredFeatures('ascension'), [], 'released: SP_FEATURES has nothing to turn on');
+  assert.equal(seasonOpen(ACT2, 'ascension', null), true);
+  const show = hideFeature('ascension');
+  try {
+    assert.deepEqual(offeredFeatures(''), []);
+    assert.deepEqual(offeredFeatures(undefined), []);
+    assert.deepEqual(offeredFeatures(' ascension , bogus'), ['ascension']);
+    assert.equal(seasonOpen(ACT2, 'ascension', null), false, 'off without SP_FEATURES');
+    assert.equal(seasonOpen(ACT2, 'ascension', ['ascension']), true);
+    assert.equal(seasonOpen(ACT2, 'ascension', new Set(['ascension'])), true);
+    assert.equal(seasonOpen(ACT3, 'ascension', ['ascension']), false, 'a season without the switch');
+    assert.equal(seasonOpen(ACT3, 'soloGrades', null), true, 'another switch is not hidden');
+    assert.deepEqual([...seasonPresets(ACT2, null)], [...RULE_PRESETS]);
+    assert.equal(seasonPreset('ascension', ACT2, null), 'classic', 'hidden: classic');
+  } finally { show(); }
+  assert.equal(seasonOpen(ACT2, 'ascension', null), true);
+});
 
-  assert.deepEqual([...seasonPresets(ACT2, null)], [...RULE_PRESETS]);
-  assert.deepEqual([...seasonPresets(ACT2, OPEN)], ['classic', 'ascension', 'custom']);
-  assert.deepEqual([...seasonPresets(ACT3, OPEN)], ['classic', 'casual', 'custom']);
-  assert.deepEqual([...seasonQueuePresets(ACT2, OPEN)], ['classic', 'ascension']);
-  assert.deepEqual([...seasonQueuePresets(ACT3, OPEN)], [...QUEUE_PRESETS]);
-  assert.equal(seasonPreset('casual', ACT2, OPEN), 'classic', 'a remembered casual where 临界 took its place');
-  assert.equal(seasonPreset('ascension', ACT2, null), 'classic', 'hidden: classic');
-  assert.equal(seasonPreset('ascension', ACT3, OPEN), 'classic', 'another season: classic');
-  assert.equal(seasonPreset('ascension', ACT2, OPEN), 'ascension');
-  assert.equal(seasonPreset('custom', ACT2, OPEN), 'custom');
-  assert.equal(seasonPreset('casual', ACT3, OPEN), 'casual');
+test('only 盟约 has 临界, in 休闲\'s place, on every server and before the page knows its server (`open` null)', () => {
+  for (const open of [null, []]) {
+    assert.deepEqual([...seasonPresets(ACT2, open)], ['classic', 'ascension', 'custom']);
+    assert.deepEqual([...seasonPresets(ACT3, open)], ['classic', 'casual', 'custom']);
+    assert.deepEqual([...seasonQueuePresets(ACT2, open)], ['classic', 'ascension']);
+    assert.deepEqual([...seasonQueuePresets(ACT3, open)], [...QUEUE_PRESETS]);
+    assert.equal(seasonPreset('casual', ACT2, open), 'classic', 'a remembered casual where 临界 took its place');
+    assert.equal(seasonPreset('ascension', ACT3, open), 'classic', 'another season: classic');
+    assert.equal(seasonPreset('ascension', ACT2, open), 'ascension');
+    assert.equal(seasonPreset('custom', ACT2, open), 'custom');
+    assert.equal(seasonPreset('casual', ACT3, open), 'casual');
+  }
 
   const rs = resolveRuleset('ascension');
   assert.equal(rs.preset, 'ascension');
@@ -108,12 +117,12 @@ class RecordingMatch extends StubMatch {
   constructor(opts) { super(opts); started.push(opts); }
 }
 
-describe('临界 rooms and queue (SP_FEATURES ascension)', () => {
+describe('临界 rooms and queue', () => {
   let srv;
   let pool;
   const cap = quietLog();
   before(async () => {
-    srv = await startServer({ port: 0, host: '127.0.0.1', log: cap.log, MatchClass: RecordingMatch, seasons: [ACT2, ACT3], features: OPEN,
+    srv = await startServer({ port: 0, host: '127.0.0.1', log: cap.log, MatchClass: RecordingMatch, seasons: [ACT2, ACT3],
       queueConfirmMs: 1500 });
     pool = clientPool(() => `ws://127.0.0.1:${srv.port}/ws`);
   });
@@ -123,10 +132,10 @@ describe('临界 rooms and queue (SP_FEATURES ascension)', () => {
     assert.deepEqual(cap.errors, [], 'no server errors logged');
   });
 
-  test('the first pong names the hidden switches the server runs', async () => {
+  test('the first pong names the seasons, and no hidden switch: there is none', async () => {
     const c = await pool.connect();
     const pong = await c.request({ t: 'ping', c: 1 });
-    assert.deepEqual(pong.features, ['ascension']);
+    assert.equal('features' in pong, false);
     assert.deepEqual(pong.seasons, [ACT2, ACT3]);
   });
 
@@ -323,18 +332,34 @@ describe('临界 rooms and queue (SP_FEATURES ascension)', () => {
   });
 });
 
-describe('临界 hidden (no SP_FEATURES)', () => {
+describe('a hidden switch on a server (临界 as if not released)', () => {
   let srv;
   let pool;
+  let show;
   const cap = quietLog();
   before(async () => {
+    show = hideFeature('ascension');
     srv = await startServer({ port: 0, host: '127.0.0.1', log: cap.log, MatchClass: RecordingMatch, seasons: [ACT2], features: [] });
     pool = clientPool(() => `ws://127.0.0.1:${srv.port}/ws`);
   });
   afterEach(async () => { srv.lobby.queue.shutdown(); await pool.closeAll(); });
   after(async () => {
+    show();
     await srv?.close();
     assert.deepEqual(cap.errors, [], 'no server errors logged');
+  });
+
+  test('a server that names it says so in the first pong and offers it', async () => {
+    const named = await startServer({ port: 0, host: '127.0.0.1', log: cap.log, MatchClass: RecordingMatch, seasons: [ACT2], features: ['ascension'] });
+    const c = await TestClient.connect(`ws://127.0.0.1:${named.port}/ws`);
+    try {
+      assert.deepEqual((await c.request({ t: 'ping', c: 1 })).features, ['ascension']);
+      c.id = (await c.hello('N')).playerId;
+      assert.equal((await createRoom(c, { ruleset: 'ascension' })).ruleset.preset, 'ascension');
+    } finally {
+      await c.terminate().catch(() => {});
+      await named.close();
+    }
   });
 
   test('盟约 keeps classic / casual / custom; an asked 临界 is classic; the queue counts are as before', async () => {

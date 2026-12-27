@@ -27,6 +27,8 @@ function clientPool(getUrl) {
     },
   };
 }
+/** The queues' season here: 盟约 has 临界 in place of the 休闲 queue. */
+const ACT3 = 'act3autochess';
 const quietLog = () => {
   const errors = [];
   return { errors, log: { info() {}, warn() {}, debug() {}, error: (...a) => errors.push(a.map(String).join(' ')) } };
@@ -34,7 +36,7 @@ const quietLog = () => {
 const ok = async (c, msg) => { const r = await c.request(msg); assert.equal(r.t, 'ok', `${msg.t}: ${JSON.stringify(r)}`); return r; };
 
 async function queued(c, ruleset, difficulty = 'NORMAL') {
-  await ok(c, ruleset ? { t: 'room.queue', difficulty, ruleset } : { t: 'room.queue', difficulty });
+  await ok(c, { t: 'room.queue', difficulty, season: ACT3, ...(ruleset ? { ruleset } : {}) });
   return c.waitFor('room.queueState', (s) => s.queued && s.difficulty === difficulty && s.ruleset === (ruleset ?? 'classic'));
 }
 async function players(pool, n, prefix = 'P') {
@@ -44,7 +46,7 @@ async function players(pool, n, prefix = 'P') {
 }
 const found = (c, pred = () => true) => c.waitFor('room.matchFound', pred);
 const started = (c) => c.waitFor('room.state', (s) => s.inMatch === true);
-const countsOf = (c, pred) => c.waitFor('lobby.queueCounts', pred);
+const countsOf = async (c, pred) => (await c.waitFor('lobby.queueCounts', (m) => pred(m.seasons[ACT3]))).seasons[ACT3];
 
 test('protocol: room.queue takes an optional known preset', () => {
   assert.equal(validateC2S({ t: 'room.queue', difficulty: 'HARD' }), null);
@@ -79,7 +81,7 @@ describe('랜덤 매칭 per ruleset', () => {
     assert.equal(last.count, 2, 'its own queue only');
     for (const c of ps) await c.expectNone('room.matchFound');
     ps[3].clearInbox();
-    await ok(ps[3], { t: 'room.queue', difficulty: 'NORMAL', ruleset: 'classic' });
+    await ok(ps[3], { t: 'room.queue', difficulty: 'NORMAL', season: ACT3, ruleset: 'classic' });
     assert.equal((await ps[3].waitFor('room.queueState', (s) => s.queued)).count, 3);
     assert.equal((await ps[2].waitFor('room.queueState', (s) => s.queued && s.count === 1)).ruleset, 'casual');
   });

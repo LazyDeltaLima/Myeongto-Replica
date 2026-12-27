@@ -203,12 +203,13 @@ describe('공개방 (server/lobby.js, server/matchmaking.js)', () => {
     const h1 = await pool.player('H1');
     const h2 = await pool.player('H2');
     const h3 = await pool.player('H3');
-    const custom = await room(h2, { ruleset: 'custom', custom: { leaders: { hp: 200 } } });
+    const season = 'act3autochess'; // 盟约 has 临界 in 休闲's place
+    const custom = await room(h2, { season, ruleset: 'custom', custom: { leaders: { hp: 200 } } });
     await wait(5);
-    const casual = await room(h1, { ruleset: 'casual' });
-    await room(h3, { difficulty: 'HARD' });
+    const casual = await room(h1, { season, ruleset: 'casual' });
+    await room(h3, { season, difficulty: 'HARD' });
     const regular = await pool.player('Reg');
-    await queue(regular, { ruleset: 'casual' });
+    await queue(regular, { season, ruleset: 'casual' });
     const offer = await offerOf(regular);
     assert.equal(offer.room.code, casual.code);
     assert.deepEqual([offer.players, offer.accepted, offer.mine, offer.ruleset, offer.difficulty], [1, 0, false, 'casual', 'NORMAL']);
@@ -216,10 +217,10 @@ describe('공개방 (server/lobby.js, server/matchmaking.js)', () => {
     assert.ok(offer.inMs > 0 && offer.inMs <= 1200);
     assert.ok(!JSON.stringify(offer).includes(h1.id), 'no playerId in the offer');
     const classic = await pool.player('Cls');
-    await queue(classic);
+    await queue(classic, { season });
     await classic.expectNone('room.matchFound', () => true, 300); // no classic NORMAL public room; the custom one is quick-only
     const quick = await pool.player('Quick');
-    await queue(quick, { quick: true });
+    await queue(quick, { season, quick: true });
     const q = await offerOf(quick);
     assert.equal(q.room.code, custom.code, 'a quick player: either room fits; one Doctor each, the one made public first');
     assert.equal(q.quick, true);
@@ -437,7 +438,7 @@ describe('공개방 (server/lobby.js, server/matchmaking.js)', () => {
     const host = await pool.player('Host');
     const r = await room(host);
     const p = await pool.player('P');
-    await queue(p, { ruleset: 'casual' }); // no casual room: just waiting
+    await queue(p, { ruleset: 'ascension' }); // no 临界 room: just waiting
     await p.waitFor('room.queueState', (s) => s.queued, W);
     await ok(p, { t: 'room.join', code: r.code });
     assert.equal((await p.waitFor('room.queueState', (s) => s.queued === false, W)).reason, 'room');

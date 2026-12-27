@@ -84,7 +84,7 @@ test('the balance log covers 终极模拟 of both seasons, not a custom or a con
 test('[stats-round]: a start line, the rounds and an end line — after a restart vote too; the seat is a hash of its browser', async () => {
   const lines = [];
   const log = { info: (...a) => lines.push(a.map(String).join(' ')), warn() {}, debug() {}, error() {} };
-  const srv = await startServer({ port: 0, host: '127.0.0.1', log, MatchClass: RealMatch, features: ['ascension'], seedFn: () => 77 });
+  const srv = await startServer({ port: 0, host: '127.0.0.1', log, MatchClass: RealMatch, seedFn: () => 77 });
   const recs = () => lines.filter((l) => l.startsWith('[stats-round] ')).map((l) => JSON.parse(l.slice('[stats-round] '.length)));
   let a;
   try {

@@ -3191,16 +3191,16 @@ CN 11-01부터 들어온 전투 HUD 요소 넷(EN 10-14 클라에는 없음). �
 
 재발 방지: `test/ui/status-bubbles.test.js`(규정 실제 판 경로의 완벽 작전 — 서버·브라우저 전투 둘 다 그 필드가 끝날 때, 정산 전 —·탈락·퇴장 줄, 맹약은 없음, 차례), `test/match/bosshit-ticker.test.js`(단계·퍼센트), `test/match/standin-ownership.test.js`(정예 줄의 기물·대체).
 
-## 규칙 모드 — 임계 (2026-12-22, 관리자 결정 2026-12-21, 공개 전)
+## 규칙 모드 — 임계 (2026-12-22, 관리자 결정 2026-12-21)
 - 공식에 없는 단계식 상위 난이도(`feat`). 맹약(`act2autochess`)의 규칙 줄에서 **캐주얼 자리에 「임계」**(`临界`, 영어 Critical; 관리자 결정 2026-12-23 — 그 전의 가제는 「승천」`飞升`이었고 코드 식별자 `ascension`은 그대로 둔다)이 들어가 클래식 / 임계 / 커스텀이 된다. 다른 시즌(규정)의 규칙 줄은 그대로다. 시즌 기능 `shared/seasons.js ascension`(맹약만 켬), 프리셋 목록 `shared/ruleset.js seasonPresets`·`seasonQueuePresets`. **단계 표기는 「임계 n단계」다**(`临界 {n}阶`, 짧은 꼴 「n단계」 `{n}阶`, 영어 Stage n; 관리자 결정 2026-12-23 — 그 전의 「A{n}」은 가제 Ascension의 머리글자였다. 브리핑 규칙 상자의 칸은 「10단계」를 다 써서 데스크톱에서도 두 줄이 될 수 있고, 로비 요약의 규칙 줄은 「n단계: 규칙」으로 쌍점을 둔다). 코드와 서버 로그의 `A${step}`, 골든 시나리오 이름은 그대로.
-- **숨김 손잡이**: 공개 전이라 `HIDDEN_FEATURES`의 기능은 서버의 환경 변수 `SP_FEATURES`(쉼표 목록, `SP_SEASONS` 꼴)가 이름을 댈 때만 켜진다(`offeredFeatures`·`seasonOpen`, `server/lobby.js features`). 서버는 첫 pong에 `features`를 싣는다. 손잡이가 꺼져 있으면 모든 것이 예전 그대로다.
+- **공개**(관리자 결정 2026-12-27): 모든 서버가 맹약에서 임계를 제공한다. 공개 전 시즌 기능을 숨기는 장치는 목록이 빈 채로 다음 기능을 위해 둔다: `shared/seasons.js HIDDEN_FEATURES`에 든 기능은 서버의 환경 변수 `SP_FEATURES`(쉼표 목록, `SP_SEASONS` 꼴)가 이름을 댈 때만 켜지고(`offeredFeatures`·`seasonOpen`, `server/lobby.js features`), 켠 것이 있으면 서버가 첫 pong에 `features`를 싣는다. 시험은 `hideFeature`로 기능 하나를 숨겨 이 장치를 본다(`test/lobby-ascension.test.js` 「a hidden switch」, `test/ui/season-picker.test.js`).
 - 임계는 **클래식 규칙에 리더 피해 상한 완화만 켠 것**이다(`resolveRuleset('ascension')`: `bossHitClamp`만 참, 나머지 옵션은 공식 값 — `RULE_OPTIONS`의 옵션이 `ascension` 값을 가지면 그 값, 없으면 공식 값). 상한 완화는 관리자 결정 2026-12-23: 임계의 유물은 한 방을 따로 곱하고(첫 타격 300%, 스킬 직후 최종 공격력, 거리 비례) 그 배율이 타격마다 달라 플레이어가 30만 선을 미리 알 수 없으며, 더 어려운 적 카드를 고르고 받은 보상이 그 한 방을 무효로 만들어서는 안 된다. 그래서 30만 이상의 한 방은 300,000으로 들어간다(`sim.md` 「캐주얼 규칙 모드의 리더 피해 상한 완화」). 999중첩 상한은 공식대로 둔다(같은 날 결정). 규칙 줄 툴팁의 임계 줄은 끝에 「리더 피해 상한 완화 사용」을 붙이고 각주(공식 규칙의 설명)가 따라온다(`ui/ruleset.js rulesetTip`; `test/ruleset.test.js`, 실제 매치의 전투 깃발은 `test/match/ruleset-match.test.js`). 나머지 캐주얼 편의 기능 셋은 커스텀 창의 「캐주얼 값으로」(`CUSTOM_CASUAL`)에만 남는다. 그 시즌에 없는 프리셋은 클래식으로 읽는다(`seasonPreset`): 임계가 켜진 맹약의 기억된·인계된 `casual`, 임계가 없는 곳의 `ascension`.
 - 방(`server/lobby.js` 머리말 「临界」): 임계 방은 솔로·협동(4인·8인) 모두 **단계 1–10**(`ascension`, `shared/constants.js MAX_ASCENSION`)을 갖고 난이도는 **초월 고정**이다. `room.create { ascension? }`·`room.setDifficulty { ascension? }`(없으면 1, 또는 그 방의 단계; 다른 방이면 `BAD_MSG`), `room.state`·공개방 목록·매칭 제안의 방 카드·인계 스냅숏·`m.public`에 `ascension`. **AI 팀원 없음**: `room.addBot`은 `ROOM_FULL`, 임계로 바꾸면 AI 좌석이 비고, 인계된 AI 좌석은 버린다. 서버는 해금을 검증하지 않는다(해금은 브라우저 기록). 손님 화면의 「방장이 해금한 n단계까지」를 위해 방장 페이지가 자기 해금을 `room.create`·`room.setDifficulty { ascensionOpen }`으로 보내고 `room.state`·인계 스냅숏에 `ascensionOpen`으로 실린다(준비 상태는 안 풀림, 방장이 바뀌거나 임계가 아니게 되면 비움 — 새 방장 페이지가 다시 보냄). 재발 방지: `test/lobby-ascension.test.js` 「the host's unlocked steps」.
 - 매칭(`server/matchmaking.js` 머리말 「临界」): 임계 대기열은 초월이고, **그룹을 만들지 않으며**(사람끼리도, 빠른 매칭 박사와도) 8인 「바로 시작」 투표도 없다(`BAD_TARGET`) — 아무도 고르지 않은 단계로 방이 서지 않게. 맞는 임계 공개방(같은 인원)이 생길 때까지 기다리고, 제안은 **먼저 공개된 방부터**다(사람 수를 보지 않음). 빠른 매칭 박사는 지금처럼 임계 공개방도 받는다(잠정). 맹약의 캐주얼 대기열은 없어지고 `casual`로 줄을 서면 클래식 대기열이다. `lobby.queueCounts`의 그 시즌 칸은 `classic`·`ascension`.
 - 사다리 수치는 `docs/rules/sim.md` 「임계 사다리」.
 - **판 화면**(관리자 결정 2026-12-21, 시안 그림 4): 브리핑(과 같은 부품을 쓰는 전략 선택·선발 편성 확정의 「본판 정보」 창, 판 안 「본판 정보」 탭)의 핵심 맹약 위, 커스텀 규칙 상자 자리에 **「임계 n단계 규칙」 상자**(`ui/matchInfo.js AscensionRulesInfo`, ③ 커스텀 상자 `.crs` + `.crs--asc`) — 지금 걸린 규칙만(뒤 단계가 바꾼 줄은 빠짐, 결정 94), 줄마다 단계 「n단계」를 임계 색으로 따로 두고 글은 `ui/ruleset.js ascensionStackRows`(로비 요약과 같은 사다리 표·버프 값; 리더 체력은 협동·솔로 값). **모든 단계에 걸리는 규칙**은 상자 맨 앞에 단계 자리에 「공통」(임계 색이 아니라 흰 글자 `--text-hi`)을 둔 줄로 적는다(관리자 결정 2026-12-24, `ui/ruleset.js ascensionCommonLines`): 고르기 라운드(`shared/ascensionCards.js ASCENSION_PICKS`)와, 프리셋이 켠 동안의 리더 적 대미지 상한 완화(`RULE_OPTIONS.bossHitClamp`의 `label`·`noteN`). `ascensionStackRows`에는 섞지 않는다(로비의 단계 요약이 같이 읽는다). 조력 2단계는 상자가 아니라 조력 맹약의 설명에 있다: 판 안 맹약 팝업(`ui/bondStrip.js ascensionDeputLines`)과, 같은 글을 브리핑·정보 창의 조력 맹약 툴팁 둘째 줄(`ui/matchInfo.js bondTipContent`, 휴대폰은 길게 누름; 휴대폰 글자 11 px 이상). 휴대폰의 상자 글자는 11 px. 난이도 꼬리표는 그 판의 단계(`m.public`·`m.result`의 `ascension`)가 있으면 이름 「임계 n단계」(`components.js ascensionName`), 색 `--ascension`, 문양은 초월 그림 그대로: 결산 히어로·꼬리표 대신 쓰는 곳의 `DifficultyTag`(`ascension`), 판 시작 단계 머리의 판(`ui/matchChrome.js StepChain` — 판 이름이 임계를 말하므로 옆의 규칙 꼬리표 「임계」는 두지 않음), 전투 HUD의 모드 판(`ui/battleArt.js ModePanel`). 재발 방지: `test/ui/ascension-briefing-ui.test.js`.
 - **로비·대기실 화면**(관리자 결정 2026-12-21, 시안 안 A): 규칙 줄(`RulesetSwitch`)은 그 시즌의 프리셋(`seasonPresets`, 대기실은 방의 시즌)이고, 기억된 `casual`은 화면에서도 `seasonPreset`으로 클래식이다. 임계 방의 「시뮬레이션 선택」은 난이도 카드 대신 **단계 목록**(`screens/lobby.js AscList`, 규정 등급 줄 `.grow` 그대로): 줄마다 「임계 An」과 그 단계가 더하는 것(`ui/ruleset.js ascensionStepLine` — 사다리 표와 `config.json ascension.effects`의 버프 값에서 만든 글, 9단계는 「+5% → +10% (3단계 대체)」), 상태 칸 클리어 / 새 단계 / 잠김(해금 너머는 흐리고 자물쇠, 고를 수 없음). 왼쪽 요약은 「임계 n단계」, 두 줄(「초월 시뮬레이션 규칙에 An까지의 규칙을 더합니다.」 또는 손님은 「방장이 고릅니다 (방장이 해금한 n단계까지)」 / 「내 최고 기록 n단계」), 효과 줄은 지금 걸린 규칙(`shared/ruleset.js ascensionStack`), 힌트 「클리어하면 (n+1)단계가 열립니다」·협동 「방 전원이…」. 단계는 `lobby.ascension`에 기억하고 해금까지로 자른다. 만들기·확인은 `room.create`·`room.setDifficulty { difficulty: 'ABYSS', ascension, ascensionOpen }`(대기실 「확인」은 임계면 늘 보냄 — 규칙을 임계로 바꾸면 서버가 1단계·해금 없음으로 둠), 방장을 넘겨받은 페이지는 `ascensionOpen`이 없으면 한 번 보낸다. 손님 화면의 잠김은 방장의 해금(없으면 방의 단계)까지, 상태 칸은 자기 기록. 모드 캡슐(대기실 막대·공개방 줄·매칭 제안)의 난이도 칸은 「n단계」(코드 없음, 이름·빛은 임계 색, 문양은 초월 그림 그대로, `ui/modeCapsule.js ModeSegs`). 임계 방은 빈자리의 「AI 팀원 추가」가 없고 「AI 팀원 한도 도달」 안내도 없다(`roomFacts.canAddBot`, `SeatCard`). 연합 매칭에서 임계를 고르면 난이도 카드 넷 대신 「임계 시뮬레이션」 카드 하나(초월 `DifficultyCard`, 글 「초월 고정」·「단계는 방장이 정합니다 (1–10단계)」·「내 최고 기록」), 대기열·공개방 맞춤은 초월로 찾고, 힌트 「가장 오래 기다린 임계 공개방부터 들어갑니다」. 임계 대기는 처음부터 「공개방으로 열고 기다리기」와 임계용 문구(「凑齐 n 名」·「AI 队友补上」 없음), 8인 「바로 시작」 제안 없음(`ui/matchQueue.js ascensionQueue`); 그 공개방의 단계는 페이지의 가장 높은 해금. 화면: 2026-12-22 Windows Chrome 데스크톱 1600×900·휴대폰 740×360 터치 measure(단독 단계 목록, 연합 매칭 임계, 공개방 목록, 대기실 막대, 손님 화면 — 공개방 줄과 손님 화면은 store에 넣은 값). 재발 방지: `test/ui/ascension-lobby-ui.test.js`.
-- **숨김 손잡이**: 서버가 켠 시즌 손잡이(`SP_FEATURES`)는 첫 pong의 `features`로 오고 store `ui.features`에 담긴다(`public/js/ui/season.js installSeasons`; 없으면 `[]`, 받기 전 `null`). 화면의 프리셋 목록은 모두 `shared/ruleset.js seasonPresets(season, ui.features)` 하나를 읽는다 — 통계의 규칙 줄, 업적 창(`screens/achievements.js`)과 로비 업적 카드의 규칙 꼬리표(`achievementRuleset`의 `presets`: 목록에 없는 값은 클래식). 맹약에서 임계가 켜지면 옛 캐주얼 기록은 지우지 않고 보이지 않는다(기억된 `casual`은 `seasonPreset`으로 클래식, 관리자 결정 2026-12-21). 임계 색은 토큰 `--ascension: #d21fff`(보라; `theme.css`, 관리자 결정 2026-12-21, 값은 2026-12-27 — 커스텀 연보라 `#b48cff`와 색상 각도 27° 떨어짐) 하나: `.rtag--ascension`, `.crs--asc`(커스텀 규칙 상자 `.crs`의 보라를 그 색으로), `.hub-ach__rs.rtag--ascension`. 임계 자리의 초월 아이콘도 이 색이다(관리자 결정 2026-12-27): 붉은 공식 그림의 모양만 `mask`로 쓰고 색을 칠한다 — `DifficultyIcon`의 `tint`(단계 목록, 연합 매칭의 임계 카드, 이름표), 모드 막대 `.rs-mode__ico.is-tint`, 전투 상단 `.bmode.is-tint`, 브리핑 이름판 `.sh-mode.is-tint`(9분할 그림이라 `-webkit-mask-box-image`; 없는 Firefox는 붉은 그림 그대로). 「시뮬레이션 선택」 왼쪽의 이름 상자(「임계 n단계」, `.proto-brief`)도 임계 색이고, 그 위 함선 그림은 초월의 붉은색 그대로다(관리자 결정 2026-12-27). 초월 난이도 자신의 아이콘은 바뀌지 않는다.
+- **화면의 프리셋 목록과 임계 색**: 화면의 프리셋 목록은 모두 `shared/ruleset.js seasonPresets(season, ui.features)` 하나를 읽는다(`ui.features` = 서버가 켠 숨긴 기능, 첫 pong의 `features`; 없으면 `[]`, 받기 전 `null` — `public/js/ui/season.js installSeasons`; 임계는 숨긴 기능이 아니라 pong 전에도 보인다) — 통계의 규칙 줄, 업적 창(`screens/achievements.js`)과 로비 업적 카드의 규칙 꼬리표(`achievementRuleset`의 `presets`: 목록에 없는 값은 클래식). 맹약의 옛 캐주얼 기록은 지우지 않고 보이지 않는다(기억된 `casual`은 `seasonPreset`으로 클래식, 관리자 결정 2026-12-21). 임계 색은 토큰 `--ascension: #d21fff`(보라; `theme.css`, 관리자 결정 2026-12-21, 값은 2026-12-27 — 커스텀 연보라 `#b48cff`와 색상 각도 27° 떨어짐) 하나: `.rtag--ascension`, `.crs--asc`(커스텀 규칙 상자 `.crs`의 보라를 그 색으로), `.hub-ach__rs.rtag--ascension`. 임계 자리의 초월 아이콘도 이 색이다(관리자 결정 2026-12-27): 붉은 공식 그림의 모양만 `mask`로 쓰고 색을 칠한다 — `DifficultyIcon`의 `tint`(단계 목록, 연합 매칭의 임계 카드, 이름표), 모드 막대 `.rs-mode__ico.is-tint`, 전투 상단 `.bmode.is-tint`, 브리핑 이름판 `.sh-mode.is-tint`(9분할 그림이라 `-webkit-mask-box-image`; 없는 Firefox는 붉은 그림 그대로). 「시뮬레이션 선택」 왼쪽의 이름 상자(「임계 n단계」, `.proto-brief`)도 임계 색이고, 그 위 함선 그림은 초월의 붉은색 그대로다(관리자 결정 2026-12-27). 초월 난이도 자신의 아이콘은 바뀌지 않는다.
 - **결산 상자**(라이브 결산만, 기록 다시 보기는 없음): 이긴 임계 판이면 `.result__players` 맨 위(탭 아래, 동맹 구성원 카드 위)에 「{n}단계 클리어」 상자 — 「{n+1}단계 해금」(협동은 「(방 전원)」, 10단계 다음은 없음)·「최고 기록 {앞}단계 → {n}단계」(새 최고일 때)·협동 「트로피 초월 보상 ×(1 + 0.05n)」. 「앞」은 이 판 기록(`recordId`)을 뺀 그 시즌 기록의 `ascensionProgress`(main.js가 결산 기록을 먼저 저장하므로; `screens/result.js ascensionOutcome`).
 - **새로 해금한 단계가 골라진다**(관리자 결정 2026-12-26): n단계를 이겨 n+1단계가 새로 열리면 n+1단계가 골라진다(판정은 결산 상자의 「해금」과 같은 `shared/constants.js ascensionUnlock`). 이미 깼던 단계를 다시 깨면 그대로다. 방은 서버가 시뮬레이션이 끝날 때 방장의 해금(`ascensionOpen`)으로 재어 옮기고(`server/lobby.js selectNextAscension`, `ascensionOpen`도 같이; 방장의 해금을 모르면 — 시뮬레이션 중에 방장이 바뀜 — 그대로), 로비가 기억하는 단계(`lobby.ascension`)는 결산을 받은 페이지마다 자기 기록으로 재어 옮긴다(`ui/stats.js newlyUnlockedStep`, 손님도; 관전자와 결산 다시 받기는 아님). 패배·재시작 투표·콘솔 모드는 그대로 둔다. 재발 방지: `test/lobby-ascension.test.js` 「a won match that unlocks the next step」, `test/ui/stats.test.js` 「the lobby selects the step a clear newly unlocks」.
 - **통계**(관리자 결정 2026-12-21): 임계 보기면 첫 카드 「최고로 깬 단계」(「{best}단계」, 없으면 —), 난이도 표가 단계 표(첫 열 「단계」, 행 「임계 {n}단계」 임계 색, 「히든 코어 클리어」 열은 그대로), 기록 탭 난이도 칸도 「임계 {n}단계」. 개요의 히든 코어 카드는 모든 규칙 모드에서 하나(값 「클리어 / 도달」, 도달은 작게). 화면: 2026-12-22 Windows Chrome 데스크톱 1600×900·휴대폰 740×360 터치 measure(결산 협동·솔로, 통계 임계·클래식).
@@ -3208,7 +3208,7 @@ CN 11-01부터 들어온 전투 HUD 요소 넷(EN 10-14 클라에는 없음). �
 - 줄인 기록(최근 30판 밖)이 시즌을 잃던 것을 고침: 줄인 꼴이 `season`을 빼먹어 규정 기록이 맹약 통계에 섞였다.
 - 재발 방지: `test/lobby-ascension.test.js`, `test/ui/stats.test.js` 「临界 progress」, `test/match/results.test.js` 「临界」, `test/ui/season-picker.test.js` 「features」, `test/ui/achievements.test.js` 「규칙 모드 apart」.
 
-### 임계 고르기 화면 (2026-12-24, 관리자 결정 2026-12-21·2026-12-24, 공개 전)
+### 임계 고르기 화면 (2026-12-24, 관리자 결정 2026-12-21·2026-12-24)
 
 - 4·7·10라운드 휴식 기간의 적 강화 카드 3택과 이어지는 유물 3택(규칙은 [sim.md](sim.md) 「임계 세 회차의 카드」)은 교편·지령 변경과 같은 개인 선택 화면(`ui/choiceOverlay.js`, 공식
   `autochess_battle_effect_choose_panel`·`card_small_item`)이다. 갈래는 `m.private.personalChoice.kind`의 `enemyCard`·`relic`이고, 두 걸음의 말(제목·부탁·안내·시간이 끝났을 때·접힌 단추 이름·준비가
@@ -3235,7 +3235,7 @@ CN 11-01부터 들어온 전투 HUD 요소 넷(EN 10-14 클라에는 없음). �
   「배치 가능 인원」 사이(위에서 42 %)에 선다. 모든 선택 화면에 공통이다. 740×360에서 모래시계는 ✓처럼 첫 카드의 왼쪽 테두리에 조금 걸친다.
 - 재발 방지: `test/ui/ascension-choice.test.js`(모든 카드·유물의 글, 실제 매치의 두 걸음과 그동안 꺼진 적 미리보기 단추), `test/match/ascension-cards.test.js` 「the card says how many enemies a round of its pick gains」(「구성: 증원」의 `from`·`to`가 웨이브에서 나오는 범위와 같은지).
 
-### 임계 판 안 표시 (2026-12-24, 관리자 결정 2026-12-24, 공개 전)
+### 임계 판 안 표시 (2026-12-24, 관리자 결정 2026-12-24)
 
 공식에 없는 모드라 화면 전부가 우리 것이다. 고른 것을 판 안에서 다시 보는 자리는 둘이고, 그림 칸·눈금·글은 고르기 화면의 부품(`ui/ascensionPicks.js`)을 그대로 쓴다.
 
@@ -3250,7 +3250,7 @@ CN 11-01부터 들어온 전투 HUD 요소 넷(EN 10-14 클라에는 없음). �
 - 화면(2026-12-24, 모의 화면 `?held=1`·`?held=8`, Windows Chrome 1600×900·740×360 터치): `tools/ui-check.mjs measure` 세 상태(목록, 팀원 정보 창에서 칸을 누름, 8인 방) 종료 0. 공식 화면이 없어 `compare`는 없음. [화면 미확인: 동료의 전장을 볼 때의 목록, 최종 공세에서 카드가 빠진 모습 — 시험만]
 - 재발 방지: `test/ui/ascension-held.test.js`(실제 매치의 `relicNow`와 `leaderHp`, 걸린 카드 고르기, 값의 글, 목록 줄, 팀원 정보 창의 칸), `test/match/ascension-leader-cards.test.js`(정비에서 보낸 `leaderHp`가 전투의 리더 HP 풀과 같음).
 
-### 맹약 팝업의 유물 줄 (2026-12-26, 관리자 결정 2026-12-26, 공개 전)
+### 맹약 팝업의 유물 줄 (2026-12-26, 관리자 결정 2026-12-26)
 
 공식에 없는 표시다(`feat`). 임계의 중·상급 최대 HP·방어력 유물은 고수·조력의 인원수를 더하므로(`docs/rules/sim.md` 「임계의 유물」 「맹약 인원수」) 구성원 1명에 인원수가 2로 보인다. 맹약 띠의 툴팁 「(유물 +n 포함)」은 터치 화면에서 볼 수 없어, 조화의 +1처럼 팝업 안에서 푼다.
 
@@ -3262,7 +3262,7 @@ CN 11-01부터 들어온 전투 HUD 요소 넷(EN 10-14 클라에는 없음). �
 - 개발용 화면: `dev/game-mock.html?relics=<유물 id들>`(구성원 1명 + 그 유물들).
 - 재발 방지: `test/ui/ascension-relic-row.test.js`(실제 경로: 본인·동료의 팝업, `relic` 없는 항목, 금지된 맹약), `test/content/ascension_relics.test.js`(표의 `bond`).
 
-### 임계 적 미리보기 (2026-12-24, 관리자 결정 2026-12-24, 공개 전)
+### 임계 적 미리보기 (2026-12-24, 관리자 결정 2026-12-24)
 
 걸린 적 강화 카드가 이번 라운드의 적을 어떻게 바꿨는지를 적 미리보기와 적 정보에서 보인다. 공식에 없는 모드라 모두 우리 것이다.
 
@@ -3274,7 +3274,7 @@ CN 11-01부터 들어온 전투 HUD 요소 넷(EN 10-14 클라에는 없음). �
 - 화면(2026-12-24, 모의 화면 `?held=1`과 `&card=<카드 id>`, Windows Chrome 1600×900·740×360 터치): `tools/ui-check.mjs measure` 다섯 상태(추가 카드의 미리보기, 부여 카드의 미리보기, 단순 보기의 미리보기, 적 정보 목록, 적 정보 카드) 종료 0. 공식 화면이 없어 `compare`는 없음. 휴대폰에서는 띠의 설명이 두 줄로 접힌다. 단순 보기의 발밑 글자는 겹쳐 선 뒤 모형에 일부 가린다. [화면 미확인: 실제 판의 미리보기(모의 화면의 가짜 적 구성으로만 봄), 동료의 전장을 볼 때의 띠, 전투 중 연 적 카드의 꼬리표 — 시험만]
 - 재발 방지: `test/ui/ascension-preview.test.js`(실제 매치의 미리보기 목록과 전투의 부여 대상이 같음, 모형의 표시, 목록 묶기, 카드의 꼬리표, 띠).
 
-### 임계 결산의 카드와 유물 (2026-12-24, 관리자 결정 2026-12-24, 공개 전)
+### 임계 결산의 카드와 유물 (2026-12-24, 관리자 결정 2026-12-24)
 
 임계 시뮬레이션의 결산에 사람마다 고른 적 강화 카드와 유물을 남긴다. 공식에 없는 모드라 모두 우리 것이다.
 

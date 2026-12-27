@@ -160,8 +160,8 @@ export function inviteSeasonOf(search, invited) {
 export function installSeasons({ net, target = store, notify = (text) => toast(text, 'info', { ttl: 5000 }) }) {
   const offPong = net.on('pong', (/** @type {unknown} */ raw) => {
     const m = /** @type {{ seasons?: unknown, features?: unknown } | null | undefined} */ (raw);
-    // the hidden season switches the server runs (shared/seasons.js offeredFeatures: 临界 behind SP_FEATURES): named by
-    // the first pong only when there are some, so a first pong without them is none (`[]`); later pongs never carry them
+    // the hidden season switches the server runs (shared/seasons.js offeredFeatures): named by the first pong only when
+    // there are some, so a first pong without them is none (`[]`); later pongs never carry them
     const had = target.get().ui.features;
     if (Array.isArray(m?.features)) {
       const features = offeredFeatures(/** @type {unknown[]} */ (m.features).filter((f) => typeof f === 'string').join(','));

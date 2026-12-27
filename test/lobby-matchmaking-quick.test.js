@@ -12,6 +12,7 @@ import { TestClient } from './helpers/wsClient.js';
 import { ERR, DIFFICULTIES } from '../shared/constants.js';
 import { validateC2S } from '../shared/protocol.js';
 
+const ACT3 = 'act3autochess';
 const quietLog = () => {
   const errors = [];
   return { errors, log: { info() {}, warn() {}, debug() {}, error: (...a) => errors.push(a.map(String).join(' ')) } };
@@ -52,12 +53,15 @@ describe('快速匹配', () => {
     c.id = (await c.hello(name)).playerId;
     return c;
   };
-  /** `n` new Doctors queued with `fields` (quick or a regular queue); each waits for its own waiting state. */
+  /**
+   * `n` new Doctors queued in 规程 (盟约 has no 休闲 queue) with `fields` (quick or a regular queue); each waits for its own
+   * waiting state.
+   */
   const queued = async (n, prefix, fields) => {
     const ps = [];
     for (let i = 0; i < n; i++) {
       const c = await player(`${prefix}${i + 1}`);
-      await ok(c, { t: 'room.queue', difficulty: 'NORMAL', ...fields });
+      await ok(c, { t: 'room.queue', difficulty: 'NORMAL', season: ACT3, ...fields });
       ps.push(c);
     }
     return ps;
@@ -175,7 +179,7 @@ describe('快速匹配', () => {
     const [p] = await quick(1);
     await p.waitFor('room.queueState', (s) => s.queued && s.quick);
     p.clearInbox();
-    await ok(p, { t: 'room.queue', difficulty: 'NORMAL', ruleset: 'casual' });
+    await ok(p, { t: 'room.queue', difficulty: 'NORMAL', season: ACT3, ruleset: 'casual' });
     const st = await p.waitFor('room.queueState', (s) => s.queued);
     assert.equal(st.ruleset, 'casual');
     assert.ok(!st.quick);
@@ -186,9 +190,10 @@ describe('快速匹配', () => {
     const watcher = await player('W');
     await quick(2);
     await queued(1, 'K', { ruleset: 'casual' });
-    const msg = await watcher.waitFor('lobby.queueCounts', (m) => m.quick?.NORMAL === 2 && m.counts.casual.NORMAL === 1);
-    assert.deepEqual(Object.keys(msg.quick), DIFFICULTIES);
-    assert.equal(msg.counts.classic.NORMAL, 0);
-    assert.equal(msg.counts8.classic.NORMAL, 0);
+    const msg = await watcher.waitFor('lobby.queueCounts', (m) => m.seasons[ACT3].quick?.NORMAL === 2 && m.seasons[ACT3].counts.casual.NORMAL === 1);
+    const own = msg.seasons[ACT3];
+    assert.deepEqual(Object.keys(own.quick), DIFFICULTIES);
+    assert.equal(own.counts.classic.NORMAL, 0);
+    assert.equal(own.counts8.classic.NORMAL, 0);
   });
 });

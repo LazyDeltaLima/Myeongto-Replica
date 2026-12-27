@@ -32,7 +32,7 @@ one network, counting rooms with a connected human), `SP_BOT_EMOTES=0` (silences
 `SP_DEBUG_PAGE=1` (`/debug.html`, the effect and sound arena), `SP_DEBUG_FUNDS`
 (pins the human players' funds), `SP_VERIFY`, `SP_COMBAT=server`, `SP_SEASONS` (comma-separated season ids of `shared/seasons.js`
 that are not public yet, offered to rooms: a season being built), `SP_FEATURES` (comma-separated season switches of
-`shared/seasons.js` HIDDEN_FEATURES that are not released yet, turned on: `ascension`), `SP_SHUTDOWN_TIMEOUT_MS` (how long a SIGINT / SIGTERM
+`shared/seasons.js` HIDDEN_FEATURES that are not released yet, turned on; none now), `SP_SHUTDOWN_TIMEOUT_MS` (how long a SIGINT / SIGTERM
 shutdown may take before the process exits 1, 1000–300000, default 5000), `SP_MODERATION_DIR` (the browser-id key and the
 ban sightings, `server/local-moderation.js`; unset = no bans), `SP_BAN_DIR` (the ban list `bans.json`; unset = `SP_MODERATION_DIR`). A deployed server leaves the debug ones unset.
 

@@ -14,6 +14,8 @@ import { TestClient } from './helpers/wsClient.js';
 import { PHASE } from '../shared/constants.js';
 
 /** generous waits: the whole suite runs these next to heavy files */
+/** The season with the 休闲 preset (盟约 has 临界 in its place). */
+const ACT3 = 'act3autochess';
 const W = 6000;
 
 describe('briefing reroll vote', () => {
@@ -48,7 +50,7 @@ describe('briefing reroll vote', () => {
 
   test('solo: a reroll starts a new match with a new seed and the next matchNo; no replay, no [stats] line', async () => {
     const a = await player('Solo');
-    await ok(a, { t: 'room.create', mode: 'solo', difficulty: 'NORMAL', ruleset: 'casual' });
+    await ok(a, { t: 'room.create', mode: 'solo', difficulty: 'NORMAL', season: ACT3, ruleset: 'casual' });
     const st = await a.waitFor('room.state', (s) => s.hostId === a.id, W);
     await ok(a, { t: 'room.start' });
     await a.waitFor('room.state', (s) => s.inMatch && s.matchNo === 1, W);
@@ -73,7 +75,7 @@ describe('briefing reroll vote', () => {
   test('co-op: a reroll vote short of unanimous starts the strategy draft once everyone is ready; the room stays in its match', async () => {
     const a = await player('Host');
     const b = await player('Guest');
-    await ok(a, { t: 'room.create', mode: 'coop', difficulty: 'NORMAL', ruleset: 'casual' });
+    await ok(a, { t: 'room.create', mode: 'coop', difficulty: 'NORMAL', season: ACT3, ruleset: 'casual' });
     const st = await a.waitFor('room.state', (s) => s.hostId === a.id, W);
     await ok(b, { t: 'room.join', code: st.code });
     await ok(b, { t: 'room.ready', ready: true });
@@ -96,7 +98,7 @@ describe('briefing reroll vote', () => {
 
   test('room.diy reaches the running match during its briefing (맹약별 선발 프리셋), and only the next one from the prep on', async () => {
     const a = await player('Diy');
-    await ok(a, { t: 'room.create', mode: 'solo', difficulty: 'NORMAL', ruleset: 'casual' });
+    await ok(a, { t: 'room.create', mode: 'solo', difficulty: 'NORMAL' });
     const st = await a.waitFor('room.state', (s) => s.hostId === a.id, W);
     await ok(a, { t: 'room.diy', picks: { chess_char_6_diy1_a: { charId: 'char_1035_wisdel', skillIndex: 0 } } });
     await ok(a, { t: 'room.start' });

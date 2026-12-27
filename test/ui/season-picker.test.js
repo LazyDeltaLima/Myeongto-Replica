@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { DEFAULT_SEASON, SEASONS, defineSeason, newestPublicSeason } from '../../shared/seasons.js';
+import { DEFAULT_SEASON, SEASONS, defineSeason, hideFeature, newestPublicSeason } from '../../shared/seasons.js';
 import { createStore, initialState } from '../../public/js/store.js';
 import {
   offeredSeasonsOf, hasSeasonPicker, pickedSeason, activeSeason, seasonFields, seasonQueueCounts, parseSeasonParam,
@@ -126,7 +126,8 @@ test('installSeasons: the first pong offers the seasons; a room of another seaso
   assert.equal(told.length, 1);
 }));
 
-test('installSeasons: the first pong\'s `features` (the hidden season switches) → ui.features; none named is []', () => withStorage(() => {
+test('installSeasons: the first pong\'s `features` (the hidden season switches) → ui.features; none named is []', (t) => withStorage(() => {
+  t.after(hideFeature('ascension')); // no switch is hidden now: 临界's as if not released
   const handlers = {};
   const net = { on: (t, fn) => { handlers[t] = fn; return () => {}; } };
   const target = createStore(state({ season: DEFAULT_SEASON }));

@@ -34,8 +34,7 @@
 //     difficulty is the grade's, and its matches play `mode_single_<grade>` (modeIdFor). A grade in any other room is
 //     BAD_MSG. Its co-op rooms have 4 or 8 seats as in every season (maintainer request 2026-11-16) and its custom ruleset
 //     is open.
-//   * 临界 (feat, maintainer decisions 2026-12-21; shared/ruleset.js `ascension`, shared/seasons.js `ascension` — hidden:
-//     only a server whose SP_FEATURES names it, Lobby.features, offers it; the first pong says `features`): in a season
+//   * 临界 (feat, maintainer decisions 2026-12-21; shared/ruleset.js `ascension`, shared/seasons.js `ascension`): in a season
 //     with it the 规则 presets are classic / ascension / custom (seasonPresets), and a preset the room's season lacks — a
 //     remembered or handed-over casual there, an ascension elsewhere — reads as classic (seasonPreset, seasonRuleset). A
 //     临界 room, solo or co-op (4 or 8 seats), carries a step 1–10 (`ascension`: room.state, the hand-over, the public
@@ -760,7 +759,7 @@ export class Lobby {
     this.opts = { ...LOBBY_DEFAULTS, ...options };
     /** the seasons a room may name (shared/seasons.js): the public ones and SP_SEASONS, or options.seasons */
     this.seasons = new Set(Array.isArray(this.opts.seasons) ? this.opts.seasons : offeredSeasons(process.env.SP_SEASONS));
-    /** the hidden season switches this server runs (header 「临界」): SP_FEATURES, or options.features */
+    /** the hidden season switches this server runs (shared/seasons.js HIDDEN_FEATURES): SP_FEATURES, or options.features */
     this.features = new Set(offeredFeatures(Array.isArray(this.opts.features) ? this.opts.features.join(',') : process.env.SP_FEATURES));
     /** @type {Map<string, Room>} */
     this.rooms = new Map();
@@ -1860,7 +1859,7 @@ export class Lobby {
   /**
    * The first pong of every socket (net.js connectInfo, before any hello): `seasons` = the 卫戍协议 seasons rooms may name
    * (shared/seasons.js), only when there are several — the title and the lobby then show the season picker; `features`
-   * = the hidden season switches this server runs (header 「临界」), only when there are any.
+   * = the hidden season switches this server runs (shared/seasons.js HIDDEN_FEATURES), only when there are any.
    */
   connectInfo() {
     const info = { ...(this.seasons.size > 1 ? { seasons: [...this.seasons] } : {}), ...(this.features.size ? { features: [...this.features] } : {}) };

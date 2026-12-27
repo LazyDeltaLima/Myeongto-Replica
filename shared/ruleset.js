@@ -6,7 +6,7 @@
 //                   a relaxed 限伤 on leaders (a hit over the limit lands as the limit instead of being cancelled)
 //   custom  (自定义) the room's host picks every setting (CUSTOM_OFFICIAL lists them); never in the public matchmaking
 //                   (QUEUE_PRESETS): only for 独立模拟 and the rooms made with a code
-//   ascension (临界) a season with the switch `ascension` (shared/seasons.js, hidden until released) has it in 休闲's
+//   ascension (临界) a season with the switch `ascension` (shared/seasons.js: 盟约) has it in 休闲's
 //                   place: classic options on 终极模拟 with a step, and the relaxed 限伤 (feat, maintainer decisions
 //                   2026-12-21, 2026-12-23 — the step, the AI seats and the queue are the lobby's, server/lobby.js
 //                   「临界」; seasonPresets)
@@ -85,7 +85,7 @@ export const isRulePreset = (v) => typeof v === 'string' && ALL_PRESETS.includes
 export const isQueuePreset = (v) => typeof v === 'string' && ALL_QUEUE_PRESETS.includes(v);
 
 /**
- * Whether a season runs 临界 on a server (or its page) whose released hidden switches are `open`
+ * Whether a season runs 临界 on a server (or its page) whose offered hidden switches are `open`
  * (shared/seasons.js seasonOpen, offeredFeatures).
  * @param {unknown} season @param {ReadonlySet<string> | readonly string[] | null | undefined} open
  */

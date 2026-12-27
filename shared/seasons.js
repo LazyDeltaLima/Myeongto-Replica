@@ -81,16 +81,25 @@ const SEASON_FEATURES = Object.freeze({
   pickBondPerPower: false,
   /** The 规则 switch offers 临界 in 休闲's place: classic rules (shared/ruleset.js `ascension`) on 终极模拟 with a step
    * 1–10 (shared/constants.js MAX_ASCENSION), no AI teammates, and its matchmaking queue waits for a public room (feat,
-   * maintainer decisions 2026-12-21; docs/rules/ui.md 「규칙 모드 — 임계」). Not released yet (HIDDEN_FEATURES). */
+   * maintainer decisions 2026-12-21; docs/rules/ui.md 「규칙 모드 — 임계」). */
   ascension: false,
 });
 
 /**
- * Season switches not released yet: on only where the server names them in its `SP_FEATURES` list (comma-separated,
- * like SP_SEASONS) — the lobby (server/lobby.js `features`) and the page that server's first pong told (`features`).
- * A switch here stays off everywhere else, whatever the season's entry says (seasonOpen).
+ * Season switches not released yet (none now): on only where the server names them in its `SP_FEATURES` list
+ * (comma-separated, like SP_SEASONS) — the lobby (server/lobby.js `features`) and the page that server's first pong told
+ * (`features`). A switch here stays off everywhere else, whatever the season's entry says (seasonOpen).
  */
-export const HIDDEN_FEATURES = Object.freeze(/** @type {(keyof typeof SEASON_FEATURES)[]} */ (['ascension']));
+const HIDDEN_FEATURES = /** @type {(keyof typeof SEASON_FEATURES)[]} */ ([]);
+
+/**
+ * Tests only: hide a switch, as one not released yet, and return the function that takes it out again.
+ * @param {keyof typeof SEASON_FEATURES} name
+ */
+export function hideFeature(name) {
+  HIDDEN_FEATURES.push(name);
+  return () => { HIDDEN_FEATURES.splice(HIDDEN_FEATURES.indexOf(name), 1); };
+}
 
 /**
  * The hidden switches a server turns on: those its `SP_FEATURES` list names.

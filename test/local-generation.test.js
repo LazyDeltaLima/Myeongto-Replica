@@ -199,7 +199,7 @@ describe('server generation: waiting rooms handed to the new server', () => {
 
   test('drain: the waiting room comes back on the new server with its code, host, seats, AI seat and settings', async () => {
     const host = await connect(a, 'Host');
-    await host.request({ t: 'room.create', mode: 'coop', difficulty: 'HARD', ruleset: 'casual' });
+    await host.request({ t: 'room.create', mode: 'coop', difficulty: 'HARD', season: 'act3autochess', ruleset: 'casual' });
     await host.request({ t: 'room.addBot' });
     const code = (await host.waitFor('room.state', (m) => m.seats.some((s) => s?.isBot))).code;
     const guest = await connect(a, 'Guest');

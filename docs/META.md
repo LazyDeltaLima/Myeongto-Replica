@@ -553,7 +553,7 @@ it fits in the existing parts:
   player's 指令 (`setBandCommand`, `ps.bandCommand`) instead of adding a bounty; the bots take the first card whose 指令
   their rules use (`botPickBandCommand`). `m.private.personalChoice.kind` tells the two apart. docs/rules/sim.md
   「규정 전략」 「지령 바꾸기」 has the rules.
-* **临界's picks** (a feature the official mode lacks, hidden until released) use it too: the preps of rounds 4 / 7 / 10 open
+* **临界's picks** (a feature the official mode lacks) use it too: the preps of rounds 4 / 7 / 10 open
   `kind: 'enemyCard'` (three records of shared/ascensionCards.js), and the card taken opens `kind: 'relic'`
   (`Match.openAscensionPick` / `takeEnemyCard` / `offerRelicChoice`, match/ascension.js). Every player's three are a
   draw of their own, the cards and the relics. The same gates and Ready rule;

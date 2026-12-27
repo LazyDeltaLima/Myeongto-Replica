@@ -30,6 +30,8 @@ function clientPool(getUrl) {
     },
   };
 }
+/** The season with the 休闲 preset (盟约 has 临界 in its place). */
+const ACT3 = 'act3autochess';
 const quietLog = () => {
   const errors = [];
   return { errors, log: { info() {}, warn() {}, debug() {}, error: (...a) => errors.push(a.map(String).join(' ')) } };
@@ -94,17 +96,17 @@ describe('room ruleset (lobby)', () => {
     assert.equal(presetOf(st), 'classic');
     assert.equal(st.ruleset.options.infoReroll, false);
     const b = await pool.player('B');
-    const cs = await createRoom(b, { ruleset: 'casual' });
+    const cs = await createRoom(b, { season: ACT3, ruleset: 'casual' });
     assert.equal(presetOf(cs), 'casual');
     assert.equal(cs.ruleset.options.bossHitClamp, true);
     const s = await pool.player('S');
-    const solo = await createRoom(s, { ruleset: 'casual' }, 'solo');
+    const solo = await createRoom(s, { season: ACT3, ruleset: 'casual' }, 'solo');
     assert.equal(presetOf(solo), 'casual');
   });
 
   test('host-only; every seat sees it; a change un-readies the guests; a malformed preset never reaches the lobby', async () => {
     const host = await pool.player('Host');
-    const st = await createRoom(host);
+    const st = await createRoom(host, { season: ACT3 });
     const guest = await pool.player('Guest');
     const js = await joinRoom(guest, st.code);
     assert.equal(presetOf(js), 'classic');
@@ -122,7 +124,7 @@ describe('room ruleset (lobby)', () => {
 
   test('the match gets it at the start; it cannot change during the match; the room keeps it for the next match', async () => {
     const host = await pool.player('Host');
-    const st = await createRoom(host);
+    const st = await createRoom(host, { season: ACT3 });
     const guest = await pool.player('Guest');
     await joinRoom(guest, st.code);
     await ok(host, { t: 'room.setRuleset', preset: 'casual' });
@@ -193,7 +195,7 @@ describe('room ruleset (lobby)', () => {
     assert.equal(again.ruleset.custom.flow.rounds, 18);
     assert.deepEqual({ ...again.ruleset.custom.bonds.pick }, { yanShip: 'ban' });
     lobby.disposeRoom(again, 'test');
-    const old = lobby.adoptRoom({ ...snap, code: undefined, hostId: null, seats: [human(2), null, null, null], spectators: [], ruleset: 'casual' });
+    const old = lobby.adoptRoom({ ...snap, code: undefined, hostId: null, seats: [human(2), null, null, null], spectators: [], season: ACT3, ruleset: 'casual' });
     assert.equal(old.ruleset.preset, 'casual');
     lobby.disposeRoom(old, 'test');
   });
