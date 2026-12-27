@@ -1141,7 +1141,7 @@ index.json에 두 번들 추가 — 기존 125개 그대로), 전부 루프(`_is
 恐惧 `common_buff_fear` · 战栗 `common_buff_thrill`(머리 주먹 — 캡처 10; 예전엔 공포 아이콘으로 잘못 연결) · 缴械 `common_disarm_icon` · 减速·虚弱 없음(2026-12-25 — 아래 「약화·감속의 이펙트」) · 噩梦 `common_nightmare_debuff`(발, 2026-12-25) ·
 迟缓 `buff_sluggish`(발) · 攻速下降 `buff_attack_speed_reduction_01`(발) · 防御下降 `buff_defdown` · 法抗下降 `buff_magic_resistance_down` ·
 脆弱(4종) 없음(관리자 결정 2026-10-31 — 아래 「클라 버프 표의 이펙트」; 클라 버프 `weak[limit]`인 脆弱은 자기 `buff_weak[limit]`(머리) — docs/rules/fx.md 「`weak[limit]`의 이펙트」) · 浮空 `common_levitate_01`(바닥) · 적 隐匿 `common_invisible`(발; 그 ColorModifier대로 모델 회색 .5·α .894 — 예전 45 % 반투명 대신) ·
-아군 隐匿 `common_stealth` [추정] · 迷彩 `common_buff_micai_01`(몸, 공용 迷彩 버프들이 부르는 것).
+아군 隐匿도 `common_invisible`(시라쿠사 맹약·위장복의 버프가 부르는 것) · 迷彩 `common_buff_micai_01`(몸, 공용 迷彩 버프들이 부르는 것).
 **버프마다 제 상태 이펙트** (2026-12-28, 공식 클라에서 확인 — 버프 템플릿 전부, 오퍼레이터·스킬·모듈·소환물·적 프리팹의 버프(EN·CN)): 전에는 상태 이름만 보고 공용 이펙트를 그리거나 제 이펙트 위에 겹쳐 그렸다. 키트가 상태에 클라 키를 `fxTag`로 달고 `fxstatus.js HINT_FX`가 그린다.
   - 부양: 아이린 S1·S2·S3 `irene_wind_01`, 하루카 S3 `haruka_skill_03_hit_buff`. 기절: 모스티마 S2 `mostma_skill_02_buff`, 유넥티스 S2 `zumama_skill_02_buff_02`(S3 뒤 자기 기절은 공용), 선원·갑판장(`enemy_1160_hvyslr`) `enemy_hvyslr_2_buff`. 수면: 블레미샤인 S2 `blemsh_skill_02_buff_02`, 티티가 재우는 아군은 수면이 아니라 버프 표의 `doze[inf]` → `buff_doze`(적은 `sleep` 그대로).
   - 패스파인더 전달자(`enemy_1219_mtrbty`)의 사격은 무장 해제와 침묵을 한 버프(`disarmed_and_cant_use_skill`)로 걸어 `common_disarm_01` 하나만 나온다. 텍사스 디 오메르토사 S1의 지속 피해 `texas2_s_1[dot]`은 맞은 적에게 `texas2_skill_01_hit_buff`(전에는 이름 규칙이 본인에게 그림).
