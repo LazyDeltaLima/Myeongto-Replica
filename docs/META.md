@@ -187,7 +187,8 @@ A `choice:<effectId>` registry handler overrides the default application (§2.4)
   (normal / 联防: re-simulated from t = 0) or, on a boss field, to the partner's replica (DESIGN §14). The session stays
   resumable for 10 min (net.js `reconnectWindowMs`); a **solo** run's for the official `constants.singleReconnectTime`
   (86 400 s = 24 h, lobby.js `soloResumeWindowMs`) — nothing in a solo run is timed, so it simply waits. `onReconnect`
-  resends `m.public`, `m.private` and the `b.start` of the field the player is on / watching.
+  resends `m.public`, `m.private`, the last `m.roundDmg` (in 联防 this round's) and the `b.start` of the field the player
+  is on / watching, plus its own battle's (`aside`) while it watches another field.
 * `g.autoplay { on }` ("AI 托管"): the bot plays the seat (drafts, buying, placement, an open 教鞭 choice, ready) until turned off.
 * `onLeave` (quit / reconnect window expired): 中途退出 counts as elimination (research 00-INDEX §3, 01 §9, 06 §7 /
   §10.3): every copy the seat holds returns to the shared pool at once; the seat leaves the round loop and the Final

@@ -194,9 +194,16 @@ export class MatchPlatform {
         // (a player seat: the casts say what `!ps.spectator` means — the plain configuration does not narrow on it)
         /** @type {PlayerState} */ (ps)._lastPriv = null;
         this._sendPrivate(/** @type {PlayerState} */ (ps), true);
-        if (/** @type {PlayerState} */ (ps).roundDmg) this.sendTo(playerId, /** @type {PlayerState} */ (ps).roundDmg); // the last round's damage panel (settle.js _sendRoundDamage)
+        // the round damage panel (settle.js _sendRoundDamage): the last round's numbers; in 联防 the own battle is over and
+        // its field gone, so a page loaded anew reads this round's from here before the settlement sends them
+        const over = this.phase === PHASE.UNITE ? this.lastResults.get(playerId) : null;
+        if (over) this._sendRoundDamage(/** @type {PlayerState} */ (ps), over);
+        else if (/** @type {PlayerState} */ (ps).roundDmg) this.sendTo(playerId, /** @type {PlayerState} */ (ps).roundDmg);
       }
-      if (this.clientCombat) this._resendBattle(ps);
+      if (this.clientCombat) {
+        this._resendBattle(ps);
+        if (!ps.spectator) this._sendOwnAside(/** @type {PlayerState} */ (ps));
+      }
       else if (!this.fields.length && this._follows(ps)) this._followScout(ps, { keep: true });
       else {
         let fid = this.watchers.get(playerId);

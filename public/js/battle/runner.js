@@ -30,7 +30,9 @@
 // stops its reports; a forced / timeout b.end (the first end counts) ends it as soon as the Battle exists, without
 // catching up; a second b.start of it updates its flags (never a second Battle); b.pool and the solo pause reach it. A
 // b.start of another field supersedes it: an authority, or a battle the server already ended, is still built and kept, a
-// display replica is dropped. The next prep's clear() drops it.
+// display replica is dropped, unless it is the player's own battle (the round damage panel reads it). The next prep's
+// clear() drops it. A b.start with `aside` (a resync while the player watches another field) is the own battle too: built
+// and kept, never shown by that message.
 // A b.result lost with the socket (the request failed DISCONNECTED / OFFLINE, or timed out twice) is kept and sent
 // again when the session is back online ('status' → 'online') or when a b.start still names this finished battle
 // authoritative (the server is waiting for it); the server takes a duplicate idempotently. A server refusal is final.
@@ -51,7 +53,8 @@
 // (layers − temp, then + temp), as the official HUD does.
 //
 // The sim (≈ 0.2–1 ms per tick) runs on the main thread: one battle at a time is stepped for display (plus an
-// authoritative one if it is not the one on screen). stats() exposes the measured cost.
+// authoritative one and the player's own one, whoever runs it, if they are not the one on screen: ownDamage reads the
+// own battle, and a replica that stood still kept its numbers of that moment). stats() exposes the measured cost.
 //
 //   import { battleRunner } from './battle/runner.js'     (browser singleton wired to net.js + store.js; null in Node)
 //   battleRunner.on('snap' | 'ev' | 'field' | 'state', fn) → off
@@ -366,6 +369,14 @@ export function createBattleRunner(deps) {
   function uniteLeftMap() {
     const e = cur;
     return !loading && e && e.kind === 'unite' && e.left ? { ...e.left } : null;
+  }
+
+  /** The latest own battle built here that is not a 联防 one: the battle the round damage panel reads (ownDamage) | null. */
+  function ownBattle() {
+    /** @type {Entry | null} */
+    let m = null;
+    for (const e of entries.values()) if (e.own && e.kind !== 'unite' && (!m || e.seq > m.seq)) m = e;
+    return m;
   }
 
   /** The latest own battle built here (b.start without `watch`), on screen or stepping off screen: its summary | null. */
@@ -710,7 +721,7 @@ export function createBattleRunner(deps) {
     if (e.battle.finished) finished(e);
   }
 
-  function running(/** @type {Entry} */ e) { return !e.battle.finished && (e === cur || (e.authoritative && !e.resultSent)); }
+  function running(/** @type {Entry} */ e) { return !e.battle.finished && (e === cur || (e.authoritative && !e.resultSent) || e === ownBattle()); }
 
   function frame() {
     rafH = null;
@@ -779,11 +790,13 @@ export function createBattleRunner(deps) {
   async function onStart(/** @type {Bag} */ msg) {
     if (!msg || typeof msg !== 'object' || !msg.spec || typeof msg.battleId !== 'string') return;
     const speed = Number(msg.speed) > 0 ? Number(msg.speed) : 2;
-    const seq = ++startSeq;
+    // `aside`: the own battle of a player who watches another field — kept and stepped, the view stays where it is
+    const aside = !!msg.aside;
+    const seq = aside ? -1 : ++startSeq;
     const prep = pending.get(msg.battleId);
     const existing = entries.get(msg.battleId) || prep;
     if (existing) {
-      existing.seq = seq;
+      if (!aside) existing.seq = seq;
       const was = existing.authoritative;
       existing.authoritative = !!msg.authoritative && !existing.resultSent;
       existing.watch = !!msg.watch;
@@ -798,6 +811,11 @@ export function createBattleRunner(deps) {
         existing.t0 = clock() - ((Number(msg.elapsed) || 0) / speed) * 1000;
         existing.lastProgressAt = -Infinity;
         if (existing.battle.finished) { existing.done = false; finished(existing); }
+      }
+      if (aside) {
+        publishState();
+        schedule();
+        return prep ? prep.ready : undefined;
       }
       if (prep) {
         // being prepared: the view asked for again, shown when ready (one Battle per battleId)
@@ -839,7 +857,7 @@ export function createBattleRunner(deps) {
     noteAuthGt(e, lastPool);
     pending.set(e.battleId, e);
     if (e.own) rememberBattle(e); // kept for the settlement screen's feedback (diag.js)
-    loading = e;
+    if (!aside) loading = e;
     publishState();
     e.ready = prepare(e);
     return e.ready;
@@ -849,10 +867,11 @@ export function createBattleRunner(deps) {
    * Build a pending entry's Battle once the sim is loaded, apply the b.end that came meanwhile, catch it up silently to
    * the field's clock and register it (shown when it is still the view asked for). It is dropped when clear() removed it
    * (or a new b.start replaced it after a clear) and when a b.start of another field superseded it — unless it is an
-   * authority (it must finish and report) or the server already ended it (switching back shows the end).
+   * authority (it must finish and report), the server already ended it (switching back shows the end) or it is the
+   * player's own battle (ownBattle: it catches up off screen).
    */
   async function prepare(/** @type {Entry} */ e) {
-    const wanted = () => pending.get(e.battleId) === e && (e.seq === startSeq || e.authoritative || !!e.endReason);
+    const wanted = () => pending.get(e.battleId) === e && (e.seq === startSeq || e.authoritative || !!e.endReason || (e.own && e.kind !== 'unite'));
     try {
       let sim;
       try { sim = await ensureSim(); } catch (err) {
@@ -1079,9 +1098,7 @@ export function createBattleRunner(deps) {
      * @returns {{ battleId: string, kind: string, done: boolean, units: Array<{ uid: number|null, ownerUid: number|null, dmg: number }> }|null}
      */
     ownDamage(ownerId) {
-      /** @type {Entry | null} */
-      let m = null;
-      for (const e of entries.values()) if (e.own && e.kind !== 'unite' && e.battle && (!m || e.seq > m.seq)) m = e;
+      const m = ownBattle();
       const ps = m && Array.isArray(m.battle.players) ? m.battle.players.find((/** @type {Bag} */ p) => p && p.playerId === ownerId) : null;
       if (!m || !ps) return null;
       return { battleId: m.battleId, kind: m.kind, done: !!m.done, units: liveUnitDamage(ps.units) };

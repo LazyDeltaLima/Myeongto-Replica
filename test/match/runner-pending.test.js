@@ -257,6 +257,40 @@ test('a display replica superseded during the catch-up is dropped (no Battle kep
   r.runner.dispose();
 });
 
+test('the own battle as a display replica (its field was taken over) is kept when another field supersedes it: the round damage panel reads it', async () => {
+  const r = rig();
+  await startAt(r, 'catch-up', { ...START, authoritative: false });
+  r.net.emit('b.start', watched());
+  await r.frames(5);
+  const e = r.runner._entries.get(START.battleId);
+  assert.ok(e && e.battle, 'the own battle is built (docs/rules/ui.md 「라운드 대미지 패널」)');
+  const ticks = e.battle.tickCount;
+  await r.frames(30, 1000 / 60);
+  assert.ok(e.battle.tickCount > ticks, 'and stepped off screen');
+  assert.deepEqual(r.shown, [watched().battleId], 'it never takes the view');
+  r.runner.dispose();
+});
+
+test('b.start aside (a resync while the player watches another field): the own battle is built, stepped and read by the panel, the view stays on the watched field; the same message for a held battle only updates it', async () => {
+  const r = rig();
+  r.load();
+  r.net.emit('b.start', watched());
+  const aside = { ...START, authoritative: false, aside: true, elapsed: 4 };
+  r.net.emit('b.start', aside);
+  await r.frames(60, 1000 / 60);
+  const e = r.runner._entries.get(START.battleId);
+  assert.ok(e && e.battle.time > 4, `caught up to the field's clock and stepped (${e?.battle.time})`);
+  assert.equal(r.runner.ownDamage('p_0')?.battleId, START.battleId);
+  assert.equal(r.runner.state().mine?.battleId, START.battleId);
+  r.net.emit('b.start', aside);
+  await r.frames(5);
+  assert.equal(r.runner.state().battleId, watched().battleId);
+  assert.equal(r.runner.state().loading, false);
+  assert.deepEqual(r.shown, [watched().battleId], 'the view never left the watched field');
+  assert.equal(r.built.length, 2, 'one Battle per field');
+  r.runner.dispose();
+});
+
 test('solo pause during the catch-up: the paused time is not caught up', async () => {
   const r = rig();
   await startAt(r, 'catch-up');

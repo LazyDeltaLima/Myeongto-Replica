@@ -3,6 +3,8 @@
 //   - the real match path, client-side combat and the server-run fallback: one m.roundDmg per round to every human
 //     still in the match (never a bot), at the round's settle, boss rounds included; each operator once, its damage
 //     the own battle's (never the 联防 one), summing to at most the battle's damage; a reconnect gets the last again
+//   - a resync during the battle phases: the own battle comes beside a watched field's (b.start aside), and in 联防 this
+//     round's numbers, not the round before's
 //   - the fold on its own: a summon counts for its summoner (a board summon piece and a battle-created unit), a unit no
 //     operator stands behind counts for nobody, most damage first; the live reading walks ownerUnit up to a board uid
 
@@ -95,6 +97,44 @@ test('real match path, client-side combat: one m.roundDmg per round to each huma
 
 test('real match path, server-run combat: the same messages', () => {
   check(runCoop({ seed: 12, clientCombat: false }), 'server');
+});
+
+test('real match path: a resync while a teammate is watched brings the own battle too; one in 联防 brings this round\'s numbers', () => {
+  // a page loaded anew holds neither: its panel showed the round before's #1 until the settlement
+  const h = makeMatch({ mode: 'coop', difficulty: 'HARD', humans: 2, bots: 2, seed: 11, captureFrames: false, clientCombat: true, clients: false, instant: false });
+  h.autoHumans();
+  const m = h.m;
+  const resync = () => {
+    const before = h.sent.length;
+    m.onDisconnect('p_0');
+    m.onReconnect('p_0');
+    return h.sent.slice(before).filter(([id]) => id === 'p_0').map(([, x]) => x);
+  };
+  m.start();
+  let watched = null;
+  let unite = null;
+  for (let i = 0; i < 40000 && h.ended == null && !(watched && unite); i++) {
+    h.sched.advance(100);
+    if (!watched && m.phase === PHASE.COMBAT && m.round >= 2) {
+      const mate = m.fields.find((f) => !f.players.includes('p_0'));
+      assert.deepEqual(m.handle('p_0', { t: 'g.watch', fieldId: mate.fieldId }), { ok: true });
+      watched = { mate: mate.fieldId, starts: resync().filter((x) => x.t === 'b.start') };
+      // back home: one b.start, nothing aside
+      m.handle('p_0', { t: 'g.watch', fieldId: 'n:p_0' });
+      watched.home = resync().filter((x) => x.t === 'b.start');
+    }
+    if (!unite && m.phase === PHASE.UNITE && m.round >= 2 && m.lastResults.get('p_0')?.unitStats?.length) {
+      const msgs = resync();
+      unite = { round: m.round, dmg: msgs.filter((x) => x.t === 'm.roundDmg'), starts: msgs.filter((x) => x.t === 'b.start'),
+        want: foldRoundDamage(m.players.get('p_0').board.values(), m.lastResults.get('p_0').unitStats) };
+    }
+  }
+  m.dispose();
+  assert.ok(watched && unite, 'the seed reaches a watched battle and a 联防');
+  assert.deepEqual(watched.starts.map((x) => [x.fieldId, x.watch, !!x.aside]), [[watched.mate, true, false], ['n:p_0', false, true]]);
+  assert.deepEqual(watched.home.map((x) => [x.fieldId, x.watch, !!x.aside]), [['n:p_0', false, false]]);
+  assert.deepEqual(unite.dmg.map((x) => [x.round, x.units]), [[unite.round, unite.want]]);
+  assert.deepEqual(unite.starts.map((x) => [x.kind, !!x.aside]), [['unite', false]]);
 });
 
 test('foldRoundDamage: summons count for their summoner, ownerless units for nobody, most damage first', () => {

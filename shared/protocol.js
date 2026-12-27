@@ -770,7 +770,7 @@ export const S2C = [
   // settle.js _sendRoundDamage), to the player whose pieces they are; sent again on a resync
   'm.roundDmg',
   // client-side combat (DESIGN §14): b.start { battleId, fieldId, kind, spec, authoritative, startAt, serverNow, elapsed,
-  // speed, watch? } · b.pool { hp, max, teamLp, acked: { [fieldId]: cumulative boss damage counted },
+  // speed, watch?, aside? (a resync while another field is watched: the own battle, kept off screen) } · b.pool { hp, max, teamLp, acked: { [fieldId]: cumulative boss damage counted },
   // gt: { [fieldId]: game s its authority has simulated (client-run fields only) } } ·
   // b.end { battleId, fieldId, reason }
   'b.start', 'b.pool', 'b.end',

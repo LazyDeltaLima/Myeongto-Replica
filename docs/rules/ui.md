@@ -2732,8 +2732,18 @@ upstream v0.2.4 → 0.3.1 사이 버그 수정 커밋 중 우리에게도 있던
     전처럼 서버 시계를 따른다. 상한은 authority가 제때 보고하는 동안 걸리지 않게 넉넉히 잡았다. 보고마다 복제본을 멈췄다 풀거나 authority 뒤에
     두면, 다른 필드의 피해(`b.pool` hp)를 authority와 다른 전투 시각에 받아 전투가 다르게 흘렀다(짝의 숫자가 절반까지 어긋남). 그래서
     authority가 느린 판에서도 복제본은 2~3초 앞설 수 있다. 같은 측정에서 정산과의 차이는 20~50%로 줄었지만, 접전이면 정산 때 1위가 바뀔 수
-    있다. 일반 라운드에서는 정산 때 1위가 바뀐 경우가 728번 중 16번이었고, 모두 0.5초 읽기 사이에 들어간 마지막 타격이었다(재접속·인계·서버
-    실행 경로는 측정 안 함). 재발 방지: `test/match/runner.test.js`(「REPLICA_LEAD_MAX_S」), `test/match/clientCombat.test.js`(`b.pool` `gt`).
+    있다. 일반 라운드에서는 정산 때 1위가 바뀐 경우가 728번 중 16번이었고, 모두 0.5초 읽기 사이에 들어간 마지막 타격이었다.
+    재발 방지: `test/match/runner.test.js`(「REPLICA_LEAD_MAX_S」), `test/match/clientCombat.test.js`(`b.pool` `gt`).
+  - 자기 전투를 자기 브라우저가 맡지 않을 때(제보 2026-11-20 「일반 라운드도」): 자기 화면에 머무는 동안은 재접속, 새로고침, 서버 인계(12초 무응답)
+    뒤에도 패널 숫자가 정산과 같았다. 같은 spec을 다시 돌리면 같은 전투가 나오기 때문이다. 틀린 숫자는 세 곳에서 나왔다.
+    ① 팀원 전투를 보는 중에 자기 전투가 서버로 넘어가면, 화면 밖의 자기 전투가 멈춰 그 순간의 숫자가 「실시간」 점을 단 채 정산까지 남았다.
+    보스전 짝(복제본 쪽)이 다른 조의 전투를 볼 때도 같았다. ② 팀원 전투를 보는 중에 새로고침하면 서버가 보던 전투만 다시 보내, 패널이 지난
+    라운드의 값을 보였다. ③ 연합 방어 중에 새로고침해도 지난 라운드의 값이었다.
+    고침: 러너는 연합 방어가 아닌 자기 전투를 누가 맡았든 화면 밖에서 계속 돌린다(`runner.js ownBattle`, 패널이 읽는 전투와 같은 함수). 다시 동기화할
+    때 다른 전투를 보고 있으면 서버가 자기 전투도 `b.start aside`로 보내고, 러너는 화면을 바꾸지 않고 그것을 돌린다(`_sendOwnAside`). 연합 방어
+    중의 재동기화는 이번 라운드의 `m.roundDmg`를 보낸다(`platform.js _resync`). 남는 것: 브라우저가 필드 시계보다 많이 늦어 기한(제한 시간 + 15초)에
+    서버로 넘어가면, 화면의 전투도 그만큼 뒤에 있어 정산 때 숫자가 뛴다. 재발 방지: `test/match/runner.test.js`(「steps off screen as a display
+    replica too」), `test/match/runner-pending.test.js`(「b.start aside」), `test/match/round-damage.test.js`(「a resync while a teammate is watched」).
 - 시험: `test/match/round-damage.test.js`(실제 매치 경로 — 클라이언트 전투·서버 전투: 사람에게만 라운드마다 한 번, 최종 공세 라운드 포함, 보드
   오퍼레이터만·한 번씩·대미지 순, 합 ≤ 그 전투의 대미지, 다시 연결 때 재전송; 합산·`liveUnitDamage` 단위), `test/ui/round-damage.test.js`(값 우선순위·
   앞 판 메시지 무시·줄·설정·문구). 화면: 모의 화면(`/dev/game-mock.html` — `m.roundDmg`를 보내고, 모의 전투는 브라우저 시뮬이 아니라

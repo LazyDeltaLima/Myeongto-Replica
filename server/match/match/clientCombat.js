@@ -116,11 +116,12 @@ export class MatchClientCombat {
   }
 
   /**
-   * b.start of a field for one recipient (`watch`: not a player of the field).
-   * @param {MatchField} f @param {string} pid @param {{ watch?: boolean }} [opts]
+   * b.start of a field for one recipient (`watch`: not a player of the field; `aside`: the browser keeps the battle off
+   * screen, _sendOwnAside).
+   * @param {MatchField} f @param {string} pid @param {{ watch?: boolean, aside?: boolean }} [opts]
    * @this {Match}
    */
-  _startMsg(f, pid, { watch = false } = {}) {
+  _startMsg(f, pid, { watch = false, aside = false } = {}) {
     // `bench`: the field's players' 整备区 drawn standing still (规程; views.js battleBench), only when there is one
     const bench = this.battleBench(f);
     return {
@@ -130,16 +131,28 @@ export class MatchClientCombat {
       startAt: f.startAt, serverNow: this.sched.now(), elapsed: Math.round(this._fieldElapsed(f) * 1000) / 1000,
       speed: this.gameSpeed, watch: !!watch, done: !!f.done,
       ...(bench.length ? { bench } : null),
+      ...(aside ? { aside: true } : null),
     };
   }
 
-  /** @param {string} pid @param {MatchField} f @param {{ watch?: boolean }} [opts] @this {Match} */
+  /** @param {string} pid @param {MatchField} f @param {{ watch?: boolean, aside?: boolean }} [opts] @this {Match} */
   _sendStart(pid, f, opts = {}) {
     const ps = this.players.get(pid) || this.spectators.get(pid);
     if (!ps || ps.isBot || ps.left || !ps.connected) return false;
     const sent = this.sendTo(pid, this._startMsg(f, pid, opts));
     if (sent && f.surrendered) this.sendTo(pid, { t: 'b.end', battleId: f.battleId, fieldId: f.fieldId, reason: 'surrender' });
     return sent;
+  }
+
+  /**
+   * A resync while the player watches another field: its own battle too, off screen. A page loaded anew holds none, and
+   * its round damage panel showed the round before's numbers until the settlement (docs/rules/ui.md 「라운드 대미지 패널」).
+   * @param {PlayerState} ps
+   * @this {Match}
+   */
+  _sendOwnAside(ps) {
+    const own = this.fields.find((f) => f.cc && f.kind !== 'unite' && f.players.includes(ps.playerId));
+    if (own && this.watchers.get(ps.playerId) !== own.fieldId) this._sendStart(ps.playerId, own, { aside: true });
   }
 
   /**

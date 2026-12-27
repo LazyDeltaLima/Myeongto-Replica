@@ -322,6 +322,31 @@ test('a boss pair partner\'s display replica runs no more than REPLICA_LEAD_MAX_
   r2.runner.dispose();
 });
 
+test('the own battle steps off screen as a display replica too: taken over by the server while a teammate is watched, and a boss pair partner watching the other pair', async () => {
+  // it stood still: the round damage panel kept the numbers of that moment until the settlement (docs/rules/ui.md
+  // 「라운드 대미지 패널」)
+  const start = realStart(7303);
+  const other = { ...start, battleId: `${start.battleId}w`, fieldId: 'n:mate', authoritative: false, watch: true, elapsed: 0 };
+  for (const [label, own, takeover] of [['takeover', start, true], ['partner', { ...start, authoritative: false }, false]]) {
+    const r = rig();
+    r.net.emit('b.start', own);
+    await r.settle();
+    r.advance(1000);
+    r.net.emit('b.start', other);
+    await r.settle();
+    if (takeover) r.net.emit('b.end', { battleId: start.battleId, fieldId: start.fieldId, reason: 'takeover' });
+    const e = r.runner._entries.get(start.battleId);
+    const at = e.battle.time;
+    const sent = r.net.sent.length;
+    r.advance(2000);
+    assert.ok(e.battle.time - at > 3.8, `${label}: the battle ownDamage reads stood still off screen (${at} → ${e.battle.time})`);
+    assert.equal(r.runner.ownDamage('p_0').battleId, start.battleId);
+    assert.ok(!r.net.sent.slice(sent).some((x) => x.battleId === start.battleId), `${label}: a replica never reports`);
+    assert.equal(r.store.get().match.field.fieldId, 'n:mate', `${label}: the view stays`);
+    r.runner.dispose();
+  }
+});
+
 test('watching the other pair\'s boss field (maintainer decision 2026-11-20): the server lets a fighting player watch it, the own boss battle steps off screen to its end and reports the server-identical result; back home shows it', async () => {
   const h = makeMatch({ mode: 'coop', difficulty: 'FUNNY', humans: 1, bots: 3, seed: 7310, captureFrames: false, clientCombat: true, clients: false });
   h.autoHumans();
