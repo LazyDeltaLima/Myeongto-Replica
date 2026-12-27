@@ -606,7 +606,8 @@ const inShare = (i, share) => Math.floor((i + 1) * share) > Math.floor(i * share
  *          A 折射 or 元素 round plays the weaker rule of ruleInType. Without `chain`, a round whose normal and elite enemies are
  *          one has nothing to replace: ONE_KIND_COUNT's share of the normal actions gets units instead (maintainer decision
  *          2026-12-26)
- *   raid   `swap`: `count` normal actions of the enemy's motion, spread evenly, spawn it; in a wave without one — every
+ *   raid   `swap`: `count` normal actions of the enemy's motion, spread evenly in the order they come (one: the middle
+ *          one, the later of two; maintainer decision 2026-12-28), spawn it; in a wave without one — every
  *          enemy of a round flies when its 特训敌人 does — a walker takes the place of flying ones, at their time, on the
  *          ground route an added walker takes (addedRoute; maintainer decision 2026-12-26);
  *          `add`: `raiders`, inserted by bountyPlan like a bounty's units
@@ -648,7 +649,8 @@ export function cardWave(gd, wave, cardRule, onRoute = () => true) {
   else if (rule.kind === 'raid') {
     const fly = isFlyKey(gd, rule.enemy);
     const normals = slots.filter((s) => s.cls === 'normal'), same = normals.filter((s) => isFlyKey(gd, s.spec.enemyKey) === fly);
-    const own = same.length ? same : normals;
+    // a template lists its actions in no order of time: by the list, the middle one is the first to come in rounds 4–7
+    const own = (same.length ? same : normals).sort((a, b) => a.spec.time - b.spec.time);
     const other = same.length ? undefined : addedRoute(wave.routes, hostAction(gd, wave, { fly })?.s, fly);
     const n = Math.min(rule.count, own.length);
     for (let i = 0; i < n; i++) {

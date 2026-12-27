@@ -167,6 +167,9 @@ test('来袭, swapped in: one normal action, the count by the formula — of the
     const a = act(wave, was);
     assert.equal(cls(wave, was), 'normal', at);
     assert.ok(s.enemyKey === enemy && s.count === replacedCount(gd, a.tplKey, a.tplCount, enemy), at);
+    const normals = wave.spawns.filter((x) => act(wave, x) && cls(wave, x) === 'normal'), walkers = normals.filter((x) => !isFlyKey(gd, x.enemyKey));
+    const times = (walkers.length ? walkers : normals).map((x) => x.time).sort((p, q) => p - q);
+    assert.equal(s.time, times[Math.floor(times.length / 2)], `${at}: the middle one in time, not in the template's list (server/match/waves.js cardWave; docs/rules/sim.md 「임계 세 회차의 카드」)`);
     if (!isFlyKey(gd, was.enemyKey)) { ground++; assert.equal(s.routeIndex, was.routeIndex, at); return; }
     flyers++;
     assert.ok(wave.spawns.every((x) => isFlyKey(gd, x.enemyKey)), `${at}: a walker takes a flyer's place only in a round without walkers`);
