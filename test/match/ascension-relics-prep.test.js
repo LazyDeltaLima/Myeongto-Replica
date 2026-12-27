@@ -229,29 +229,33 @@ test('《杜林地上环游记》 in a boss field and in 联防', () => {
 
 test('Max HP → 坚守, DEF → 助力: a relic is one more member once a real one is on the board, and the relics add up', () => {
   const why = 'docs/rules/sim.md 「임계의 유물」 「맹약 인원수」: server/match/bondsMeta.js relicMembers';
-  const [HEMO, KIT, SHIELD, MIRROR] = ['a20', 'a21', 'a11', 'a12'].map((x) => `rogue_1_relic_${x}`);
+  const [HEMO, KIT, DEVICE, SHIELD, MIRROR, STEAM] = ['a20', 'a21', 'a22', 'a11', 'a12', 'a13'].map((x) => `rogue_1_relic_${x}`);
   const state = (ps, id) => { const b = ps.bonds[id]; return [b.count, b.tier, b.relic ?? 0]; };
   const put = (m, ps, c) => give(m, ps, c, 'board', legalTileFor(m, ps, c));
   const members = (bond) => DATA.bonds[bond].visibleMembers;
   {
-    const { h, m, ps } = taken(HEMO);
+    const { h, m, ps } = taken(KIT);
     clear(ps);
     assert.deepEqual(state(ps, 'steadShip'), [0, 0, 0], `no 坚守 operator on the board: the relic counts nothing (${why})`);
     put(m, ps, members('steadShip')[0]);
     assert.deepEqual(state(ps, 'steadShip'), [2, 1, 1], why);
-    m.takeRelic(ps, ascensionRelic(KIT));
+    m.takeRelic(ps, ascensionRelic(HEMO));
+    assert.deepEqual(state(ps, 'steadShip'), [2, 1, 1], `the grade 1 relic is Max HP alone (${why})`);
+    m.takeRelic(ps, ascensionRelic(DEVICE));
     assert.deepEqual(state(ps, 'steadShip'), [3, 2, 2], `two relics: two more (${why})`);
     assert.equal(bondList(m.gd, ps.bondsView(), { full: true }).find((b) => b.bondId === 'steadShip').relic, 2, 'the view says where the count is from');
     assert.equal(ps.bonds.deputShip.count, 0, 'another bond: untouched');
     h.invariants(); m.dispose();
   }
   {
-    const { h, m, ps } = taken(SHIELD);
+    const { h, m, ps } = taken(MIRROR);
     clear(ps);
     const op = members('deputShip')[0];
     put(m, ps, op);
     assert.deepEqual(state(ps, 'deputShip'), [2, 1, 1], why);
-    m.takeRelic(ps, ascensionRelic(MIRROR));
+    m.takeRelic(ps, ascensionRelic(SHIELD));
+    assert.deepEqual(state(ps, 'deputShip'), [2, 1, 1], `the grade 1 relic is DEF alone (${why})`);
+    m.takeRelic(ps, ascensionRelic(STEAM));
     assert.deepEqual(state(ps, 'deputShip'), [3, 2, 2], `助力's second stage counts the relics too (${why})`);
     const before = ps.layers.deputShip ?? 0;
     shortWave(m, 0);

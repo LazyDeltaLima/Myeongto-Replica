@@ -27,7 +27,7 @@ await data.loadAll('chess', 'bonds', 'assets', 'config');
 const { ascensionRelic } = await import('../../shared/ascensionRelics.js');
 const { DATA, makeMatch, give, legalTileFor, clearPieces } = await import('../match/harness.js');
 
-const [HEMO, KIT, SHIELD] = ['a20', 'a21', 'a11'].map((x) => `rogue_1_relic_${x}`); // 难闻的止血剂, 急救药箱 (Max HP), 异铁小圆盾 (DEF)
+const [DEVICE, KIT, MIRROR, HEMO] = ['a22', 'a21', 'a12', 'a20'].map((x) => `rogue_1_relic_${x}`); // 未知仪器, 急救药箱 (Max HP), 军团护心镜 (DEF), 难闻的止血剂 (Max HP without a member)
 const WHY = 'docs/rules/ui.md 「맹약 팝업의 유물 줄」: ui/bondStrip.js BondPopup reads the entry\'s `relic` and the held relics\' `bond`';
 
 function* walk(v) {
@@ -65,14 +65,14 @@ function held(relics, o = {}, pid = 'p_0') {
 }
 
 test('bondRelics: the held relics whose record names the bond, in the order held', () => {
-  assert.deepEqual(bondRelics([SHIELD, HEMO, 'nope', KIT], 'steadShip').map((r) => r.id), [HEMO, KIT]);
-  assert.deepEqual(bondRelics([SHIELD, HEMO], 'deputShip').map((r) => r.id), [SHIELD]);
-  assert.deepEqual(bondRelics([SHIELD, HEMO], 'yanShip'), []);
+  assert.deepEqual(bondRelics([MIRROR, DEVICE, 'nope', HEMO, KIT], 'steadShip').map((r) => r.id), [DEVICE, KIT]);
+  assert.deepEqual(bondRelics([MIRROR, DEVICE], 'deputShip').map((r) => r.id), [MIRROR]);
+  assert.deepEqual(bondRelics([MIRROR, DEVICE], 'yanShip'), []);
   assert.deepEqual(bondRelics(null, 'steadShip'), []);
 });
 
 test('the own popup of 坚守: one row with the held relics\' pictures, 藏品 +n and their names; none in another bond\'s popup', () => {
-  const { h, m, ps } = held([HEMO, SHIELD, KIT], { mode: 'solo' });
+  const { h, m, ps } = held([DEVICE, MIRROR, KIT], { mode: 'solo' });
   const view = popupView({ open: { id: 'steadShip' }, pub: m.publicView(), priv: ps.privateView(), myId: 'p_0' });
   assert.deepEqual([view.entry.count, view.entry.relic], [3, 2], 'the server\'s entry: 1 operator + 2 relics');
   const row = byClass(popup(view), 'bpop__relic');
@@ -82,8 +82,8 @@ test('the own popup of 坚守: one row with the held relics\' pictures, 藏品 +
   const notes = byClass(popup(view), 'bpop__hnote').filter((x) => x.props['data-relic']);
   assert.deepEqual(notes.map((x) => [x.props['data-relic'], textOf(x)]), [[2, '（含藏品 +2）']], 'the count in the head says the relics are in it, like 调和\'s');
   assert.equal(row[0].props['data-relic'], 2);
-  assert.deepEqual(pics(row[0]), [['relic', HEMO], ['relic', KIT]], 'the 坚守 relics only, not the DEF one');
-  assert.equal(textOf(row[0]).replace(/\s+/g, ' ').trim(), '藏品 +2持有难闻的止血剂、急救药箱：坚守激活人数 +2', WHY);
+  assert.deepEqual(pics(row[0]), [['relic', DEVICE], ['relic', KIT]], 'the 坚守 relics only, not the DEF one');
+  assert.equal(textOf(row[0]).replace(/\s+/g, ' ').trim(), '藏品 +2持有未知仪器、急救药箱：坚守激活人数 +2', WHY);
   // 助力: the DEF relic is held but the bond has no operator on the board — the server adds nothing, the popup shows no row
   const deput = popupView({ open: { id: 'deputShip' }, pub: m.publicView(), priv: ps.privateView(), myId: 'p_0' });
   assert.equal(byClass(BondPopup({ bondId: 'deputShip', entry: deput.entry, priv: deput.priv, relics: deput.relics, onClose() {} }), 'bpop__relic').length, 0,
@@ -108,10 +108,10 @@ test('a teammate\'s popup reads their relics from m.public, not the viewer\'s', 
 test('without the server\'s `relic` no row; with it but no known holder the row still says the +n; a 本局禁用 popup never shows it', () => {
   const plain = { bondId: 'steadShip', count: 2, active: true, tier: 1, layers: 0, thresholds: [2] };
   const priv = { board: [], hand: [], temp: [] };
-  assert.equal(byClass(BondPopup({ bondId: 'steadShip', entry: plain, priv, relics: [HEMO], onClose() {} }), 'bpop__relic').length, 0, 'the held relic alone adds nothing');
+  assert.equal(byClass(BondPopup({ bondId: 'steadShip', entry: plain, priv, relics: [DEVICE], onClose() {} }), 'bpop__relic').length, 0, 'the held relic alone adds nothing');
   const blind = byClass(BondPopup({ bondId: 'steadShip', entry: { ...plain, relic: 1 }, priv, relics: null, onClose() {} }), 'bpop__relic');
   assert.equal(blind.length, 1);
   assert.deepEqual(pics(blind[0]), []);
   assert.equal(textOf(blind[0]).replace(/\s+/g, ' ').trim(), '藏品 +1坚守激活人数 +1');
-  assert.equal(byClass(BondPopup({ bondId: 'steadShip', entry: { ...plain, relic: 1 }, priv, relics: [HEMO], onClose() {}, off: true }), 'bpop__relic').length, 0);
+  assert.equal(byClass(BondPopup({ bondId: 'steadShip', entry: { ...plain, relic: 1 }, priv, relics: [DEVICE], onClose() {}, off: true }), 'bpop__relic').length, 0);
 });

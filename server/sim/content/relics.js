@@ -1055,7 +1055,7 @@ export const BATTLE_RELICS = Object.freeze({
 const fundsNow = { onRelicTake: (ctx) => { ctx.addFunds(valuesOf(ctx).funds, 'relic'); } };
 
 /**
- * Max HP → 坚守, DEF → 助力: the relic counts as `members` more members of its record's `bond` (shared/ascensionRelics.js)
+ * Max HP → 坚守, DEF → 助力 (the grades 2 and 3; those of grade 1 give the number alone): the relic counts as `members` more members of its record's `bond` (shared/ascensionRelics.js)
  * once the holder has a real one on the board (maintainer decision 2026-12-26; server/match/bondsMeta.js `relicMembers`).
  * @type {MetaHandlers}
  */
@@ -1063,8 +1063,7 @@ const countsForBond = { onRelicTake: (ctx) => { const { bond, values } = /** @ty
 
 /** @type {Readonly<Record<string, MetaHandlers>>} */
 export const PREP_RELICS = Object.freeze({
-  rogue_1_relic_a20: countsForBond, rogue_1_relic_a21: countsForBond, rogue_1_relic_a22: countsForBond,
-  rogue_1_relic_a11: countsForBond, rogue_1_relic_a12: countsForBond, rogue_1_relic_a13: countsForBond,
+  rogue_1_relic_a21: countsForBond, rogue_1_relic_a22: countsForBond, rogue_1_relic_a12: countsForBond, rogue_1_relic_a13: countsForBond,
   rogue_1_relic_r11: fundsNow,
   rogue_1_relic_r13: fundsNow,
   // 幸运硬币
