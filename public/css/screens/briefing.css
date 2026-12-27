@@ -186,8 +186,31 @@
 .brief-h--chess .brief-h__icon { width: calc(var(--ou) * 26); height: calc(var(--ou) * 37); margin: 0 calc(var(--ou) * 7); }
 .brief-bonds__row { display: flex; flex-wrap: wrap; gap: 0 calc(var(--ou) * 3); padding: calc(var(--ou) * 8) calc(var(--ou) * 12) 0; }
 .brief-bond { position: relative; display: block; }
-/* the 临界 second stage in the 助力 disc's tooltip (ui/matchInfo.js bondTipContent): readable on a phone */
-.brief-deput { font-size: max(1em, 11px); }
+/* a bond disc's tooltip (ui/matchInfo.js BondTip): the shared .tooltip, wider; the report's bond panel (.sw-*) in it */
+.tooltip.tooltip--bond { box-sizing: border-box; width: min(calc(100vw - 16px), max(5.6rem, 420px)); max-width: none; padding: max(.14rem, 8px) max(.16rem, 10px); white-space: normal; }
+.bdt { display: flex; flex-direction: column; gap: max(.1rem, 5px); }
+.bdt__head { display: flex; align-items: center; gap: max(.1rem, 6px); }
+.bdt__disc { flex: none; width: max(.5rem, 26px); height: max(.5rem, 26px); display: grid; place-items: center; background: var(--disc, none) center / 100% 100% no-repeat; }
+.bdt__disc.no-art { border-radius: 50%; background: var(--mint-500); }
+.bdt__disc img { width: 48%; height: 48%; object-fit: contain; filter: brightness(0) opacity(.85); }
+.bdt__disc.is-off img { filter: brightness(0) invert(.79); }
+.bdt__disc.is-off.no-art { background: #4a4f4d; }
+.bdt__name { font-size: max(.24rem, 14px); font-weight: 900; color: var(--text-hi); white-space: nowrap; }
+.bdt__kind { font-size: max(.14rem, 10px); color: var(--text-lo); white-space: nowrap; }
+.bdt__need { margin-left: auto; font-size: max(.15rem, 11px); color: var(--text-md); white-space: nowrap; }
+.bdt__need b { margin-left: .06rem; font-size: max(.2rem, 13px); color: var(--text-hi); }
+.bdt__note { margin: 0; font-size: max(.14rem, 10px); line-height: 1.4; color: var(--amber); }
+.bdt__desc { margin: 0; font-size: max(.15rem, 11px); line-height: 1.5; color: var(--text-md); white-space: pre-line; word-break: keep-all; overflow-wrap: anywhere; }
+.bdt__mh { margin: 0; padding-top: max(.08rem, 4px); border-top: 1px solid var(--line); font-size: max(.15rem, 11px); font-weight: 700; color: var(--text-hi); }
+.bdt__mh small { margin-left: .08rem; font-size: max(.14rem, 10px); font-weight: 400; color: var(--text-lo); }
+.bdt__ops { --ci: max(.56rem, 34px); display: grid; grid-template-columns: repeat(auto-fill, minmax(max(.84rem, 47px), 1fr)); gap: max(.1rem, 5px) max(.03rem, 2px); padding-top: max(.05rem, 3px); }
+.bdt__op { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: max(.07rem, 4px); }
+.bdt__op .chessico { --ci: inherit; }
+.bdt__op .chessico__tier.tier { --tier-h: max(calc(var(--cu) * 35), 12px); }
+/* the name wraps between words; fitLine (is-wrap) breaks a word only where 7 px is still too wide */
+.bdt__opn { width: 100%; font-size: max(.12rem, 9px); line-height: 1.25; text-align: center; color: var(--text-md); word-break: keep-all; overflow-wrap: normal; }
+.bdt__opn.is-wrap { overflow-wrap: anywhere; }
+.bdt__op.is-banned .bdt__opn { color: var(--text-dim); }
 /* bond_item 110 × 160: the 131 × 130 disc 15 above the middle, the 60-unit glyph box, the name 50 under the middle */
 .ibd { position: relative; display: block; width: calc(var(--ou) * 110); height: calc(var(--ou) * 160); }
 .ibd__disc { position: absolute; left: 50%; top: calc(var(--ou) * 65); width: calc(var(--ou) * 131); height: calc(var(--ou) * 130);
@@ -378,7 +401,6 @@
 .bgrp-ro.is-narrow .bgrp__bar { left: 0; top: auto; bottom: 0; width: 100%; height: calc(var(--u) * 12); }
 .brief-bonds--groups { padding-bottom: 0; }
 .modal__box.minfo-dlg { position: relative; }
-.minfo-dlg .bpop { left: auto; right: .3rem; top: .7rem; width: min(5.2rem, calc(100% - .6rem)); max-height: calc(100% - .9rem); z-index: 12; }
 
 /* the two columns: left 880 (+ the scroll bar's room) scrolling, right panel_enemy_info 350. The official 0.9 scale
    (.0135rem) leaves wide side margins on a 16:9 screen; the view grows to the width less .2rem a side, capped at
@@ -447,6 +469,3 @@
 .brief2-desc ul { margin: 0; padding-left: 1.1em; }
 .brief2-desc li + li { margin-top: calc(var(--u) * 4); }
 .brief2-desc__round { display: block; margin-bottom: calc(var(--u) * 6); color: #f4a710; font-weight: 600; }
-/* the bond detail over the right column */
-.brief2 .bpop { left: auto; right: .5rem; top: .24rem; width: 5.2rem; max-height: calc(100% - .34rem); z-index: 12; }
-@media (max-width: 1000px) { .brief2 .bpop { right: .2rem; top: .1rem; width: 6rem; max-height: calc(100% - .2rem); } }

@@ -308,6 +308,23 @@ export function memberLit(bond, row) {
 }
 
 /**
+ * A bond's operators outside a board (the match info's bond tooltip, the S.W.E.E.P. report): its visible members plus the
+ * player's 自选 picks that carry the bond (bondMembers), the banned ones kept and marked `off`; those who can appear
+ * first, then the higher tier, then the shop's order.
+ * @param {Bag} bond bonds.json record
+ * @param {(id: string) => Bag | null | undefined} getChess the chess lookup (with picks: gameLogic/diy.js diyGetter)
+ * @param {{ picks?: Bag | null, banned?: Iterable<string> }} [opts] `picks`: m.private, read for its 自选 picks only (no hand, no
+ *   board); `banned`: chess ids out of this match
+ */
+export function bondRoster(bond, getChess, { picks = null, banned = [] } = {}) {
+  const off = new Set(banned);
+  const order = (/** @type {string} */ id) => getChess(id)?.shopSortId ?? 0;
+  return bondMembers(bond, picks ? { diy: picks.diy, diyBanned: picks.diyBanned } : null, [], getChess)
+    .filter((r) => !!getChess(r.id)).map((r) => ({ ...r, off: off.has(r.id) }))
+    .sort((a, b) => Number(a.off) - Number(b.off) || b.tier - a.tier || order(a.id) - order(b.id));
+}
+
+/**
  * Banned-member count per bond (briefing / info drawer red badge).
  * @param {any[]} bonds bonds.json records
  * @param {string[]} bannedChess
@@ -341,16 +358,14 @@ export function disabledBondSets(pub, staticInactive = []) {
   return { drawn, off };
 }
 
-/**
- * Briefing tooltip of a bond disc.
- * @param {string} name
- * @param {'off'|'drawn'|null} state from disabledBondSets
- * @param {number} bannedN banned operators of the bond
- */
-export function briefingBondTip(name, state, bannedN = 0) {
-  if (state === 'off') return t('{name}：本局禁用（该盟约不会激活）', { name });
-  if (state === 'drawn' || bannedN > 0) return bannedN ? t('{name}：部分盟约所含干员阵容不完整（{bannedN} 名干员无法出现）', { name, bannedN }) : t('{name}：部分盟约所含干员阵容不完整', { name });
-  return name;
+/** The tip of a bond the mode never activates (disabledBondSets `off`). @param {string} name */
+export function bondOffTip(name) {
+  return t('{name}：本局禁用（该盟约不会激活）', { name });
+}
+
+/** The note of a bond in the drawn set D (disabledBondSets `drawn`). @param {number} bannedN its banned operators */
+export function bondLineupNote(bannedN) {
+  return bannedN ? t('所含干员阵容不完整（{bannedN} 名干员无法出现）', { bannedN }) : t('所含干员阵容不完整');
 }
 
 /**
@@ -359,7 +374,7 @@ export function briefingBondTip(name, state, bannedN = 0) {
  * enabled bond stay in the pool (server pool.js drawDisabledBonds) — 标准's 深靛 洛洛 阿罗玛 夕 圣聆初雪 still show 奥术 — and
  * the server left such a bond out of m.private.bonds, so without a mark a card read "奥术 0/2 未激活" with three 奥术
  * operators deployed (player report after 0.1.0: "奥术盟约不生效"). The shop / reward cards, the detail card's bond chips
- * and the bond popup mark these 本局禁用 (briefingBondTip 'off'); since 0.1.3 the server also lists such a bond the player
+ * and the bond popup mark these 本局禁用 (bondOffTip); since 0.1.3 the server also lists such a bond the player
  * has members of (`off: true`, server/match/bondsMeta.js offBondCounts) and the strip shows it as a grey 本局禁用 disc.
  * @param {any} mode config.json modes[modeId] (data.js getMode), or null
  * @returns {Set<string>}

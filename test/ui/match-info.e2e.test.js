@@ -213,7 +213,7 @@ describe('GitHub issue #8 item 1: 本局信息 in the strategy draft (real serve
     const drawn = await centre(page, `.minfo-dlg .brief-bond[data-bond="${want.greyed[0]}"] .ibd__disc`);
     await page.mouse.move(drawn.x, drawn.y);
     await page.waitForSelector('.tooltip.is-shown', { visible: true, timeout: 3000 });
-    assert.match(await page.$eval('.tooltip.is-shown', (el) => el.textContent), /: 일부 소속 오퍼레이터가 등장하지 않음/);
+    assert.match(await page.$eval('.tooltip.is-shown', (el) => el.querySelector('.bdt__note')?.textContent || ''), /^일부 소속 오퍼레이터가 등장하지 않음/);
     const status = await page.$eval('[data-testid="match-info-status"]', (el) => el.textContent.trim());
     assert.equal(status, '내 차례입니다', 'solo: untimed — no seconds');
     const box = await page.$eval('.minfo-dlg', (el) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; });

@@ -10,7 +10,7 @@ import { buildDeployMap } from '../../server/match/board.js';
 import { applyCard } from '../../server/match/choices.js';
 import {
   placementContext, canPlace, deploySets, stageOverrides, deployMap, effectiveStage, normalizeResult, disabledBondSets,
-  briefingBondTip, watchTarget, switcherLabel, dropIntent, dropFailureReason, shopBlockReason,
+  bondOffTip, bondLineupNote, watchTarget, switcherLabel, dropIntent, dropFailureReason, shopBlockReason,
   completesMerge, handFull, tileKey,
 } from '../../public/js/ui/gameLogic.js';
 import { PHASE, GEO } from '../../shared/constants.js';
@@ -135,16 +135,14 @@ describe('result screen', () => {
 });
 
 describe('briefing bond labels', () => {
-  test('drawn bonds read "部分盟约所含干员阵容不完整" (still activatable), static ones "本局禁用"', () => {
+  test('drawn bonds read "所含干员阵容不完整" (still activatable), static ones "本局禁用"', () => {
     const pub = { disabledBonds: ['a', 'b', 's'], drawnDisabledBonds: ['a', 'b'] };
     const sets = disabledBondSets(pub, ['s']);
     assert.deepEqual([...sets.drawn].sort(), ['a', 'b']);
     assert.deepEqual([...sets.off], ['s']);
-    const tip = briefingBondTip('坚守', 'drawn', 2);
-    assert.match(tip, /部分盟约所含干员阵容不完整/);
-    assert.doesNotMatch(tip, /本局禁用/);
-    assert.match(briefingBondTip('坚守', 'off', 0), /本局禁用/);
-    assert.equal(briefingBondTip('坚守', null, 0), '坚守');
+    assert.equal(bondLineupNote(2), '所含干员阵容不完整（2 名干员无法出现）');
+    assert.equal(bondLineupNote(0), '所含干员阵容不完整');
+    assert.match(bondOffTip('坚守'), /^坚守：本局禁用/);
     // older payloads: disabledBonds minus the static list
     assert.deepEqual([...disabledBondSets({ disabledBonds: ['a', 's'] }, ['s']).drawn], ['a']);
   });

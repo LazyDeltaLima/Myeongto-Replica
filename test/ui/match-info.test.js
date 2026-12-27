@@ -1,7 +1,7 @@
 // GitHub issue #8 item 1 (v0.1.1): "选策略时没法返回查看禁用的干员和盟约" — once the match moved on from the briefing to the
 // strategy draft there was no way to see the disabled bonds and the banned operators again, though players choose a
 // strategy partly by them. ui/matchInfo.js is now the one implementation of the briefing's bond rows (greyed: the drawn
-// set D, drawn as the client's stage-info bond items; briefingBondTip — the mode's static inactive bonds are left out as
+// set D, drawn as the client's stage-info bond items; BondTip — the mode's static inactive bonds are left out as
 // the client's view leaves them out, and the rows sort as the client sorts them), the legend
 // and 本局禁用干员 grouped by greyed bond as the client groups them (by tier within a group): the briefing renders it (MatchInfo), the draft's 本局信息 dialog renders the same blocks
 // (MatchInfoDialog), and the in-game 本局信息 tab reads the same model (matchInfoModel). The dialog's status line repeats
@@ -26,9 +26,8 @@ globalThis.fetch = async (url) => {
 };
 
 const { matchInfoModel, MatchBondRow, MatchLegend, BannedOperators, BannedGroups, MatchInfo, MatchInfoDialog, InfoBond, InfoTitle, ChessIcon,
-  BondGroups, BondGroupsView, IncompleteTip, groupRows, namesOverflow, fitTip, NARROW_UNITS, TIP_MIN_PX } = await import('../../public/js/ui/matchInfo.js');
-const { briefingBondTip } = await import('../../public/js/ui/gameLogic.js');
-const { Tooltip, Modal, Button } = await import('../../public/js/ui/components.js');
+  BondGroups, BondGroupsView, BondHover, BondTip, IncompleteTip, groupRows, namesOverflow, fitTip, NARROW_UNITS, TIP_MIN_PX } = await import('../../public/js/ui/matchInfo.js');
+const { Tooltip, Modal, Button, tipPosition } = await import('../../public/js/ui/components.js');
 const { draftInfoStatus } = await import('../../public/js/screens/bandDraft.js');
 const { data, getMode } = await import('../../public/js/data.js');
 const { DATA, makeMatch } = await import('../match/harness.js');
@@ -103,29 +102,25 @@ test('matchInfoModel: D and the mode-off bonds, the client\'s order, banned oper
   assert.deepEqual([empty.bonds.length, empty.banned.length, empty.sets.drawn.size, empty.sets.off.size], [0, 0, 0, 0]);
 });
 
-test('MatchBondRow: greyed by state (the stage-info banned item), the tip with the banned-member count', () => {
+test('MatchBondRow: greyed by state (the stage-info banned item), each disc under its bond\'s tooltip', () => {
   const m = model();
   const row = MatchBondRow({ title: '附加盟约', micro: 'ADD-ON BONDS', bonds: m.addon, model: m });
   const head = [...walk(row)].find((v) => v.type === InfoTitle);
   assert.deepEqual([head.props.kind, head.props.title, head.props.micro], ['temp', '附加盟约', 'ADD-ON BONDS'], 'the client\'s temp_bond_title bar');
   const cell = (id) => [...walk(row)].find((v) => v.props?.['data-bond'] === id);
   const item = (id) => [...walk(cell(id))].find((v) => v.type === InfoBond);
-  const tipOf = (id) => [...walk(row)].find((v) => v.type === Tooltip && v.key === id);
+  const tipOf = (id) => [...walk(row)].find((v) => v.type === BondHover && v.key === id);
   // 奥术: switched off by the mode — not in the row at all (the client view skips it)
   assert.equal(cell('arcaneShip'), undefined);
   assert.equal(tipOf('arcaneShip'), undefined);
-  // 坚守: drawn (D) — greyed as well, marked incomplete, the 阵容不完整 tip
+  // 坚守: drawn (D) — greyed as well, marked incomplete
   assert.ok(hasClass(cell('steadShip'), 'is-off') && hasClass(cell('steadShip'), 'is-incomplete'));
   assert.equal(item('steadShip').props.off, true);
-  assert.equal(tipOf('steadShip').props.text, briefingBondTip('坚守', 'drawn', m.perBond.get('steadShip')));
-  assert.match(tipOf('steadShip').props.text, /部分盟约所含干员阵容不完整/);
-  // 精准: enabled — a lit item; the tip still counts its 2 banned members
+  assert.deepEqual([tipOf('steadShip').props.bond, tipOf('steadShip').props.model === m], [DATA_BOND('steadShip'), true]);
+  // 精准: enabled — a lit item
   assert.ok(!hasClass(cell('preciShip'), 'is-off'));
   assert.equal(item('preciShip').props.off, false);
-  assert.equal(tipOf('preciShip').props.text, '精准：部分盟约所含干员阵容不完整（2 名干员无法出现）');
-  // 助力: untouched — lit, the plain name
   assert.equal(item('deputShip').props.off, false);
-  assert.equal(tipOf('deputShip').props.text, '助力');
   // the item: the glyph, the banned mark only when greyed, the name
   const lit = InfoBond({ bond: DATA_BOND('deputShip'), off: false });
   const grey = InfoBond({ bond: DATA_BOND('steadShip'), off: true });
@@ -133,6 +128,54 @@ test('MatchBondRow: greyed by state (the stage-info banned item), the tip with t
   assert.equal([...walk(lit)].some((v) => hasClass(v, 'ibd__mark') || hasClass(v, 'ibd__x')), false);
   assert.equal([...walk(grey)].some((v) => hasClass(v, 'ibd__mark') || hasClass(v, 'ibd__x')), true);
   assert.match(textOf(grey), /坚守/);
+});
+
+const TIP_RULE = 'docs/rules/ui.md 「맹약 아이콘의 상세 툴팁」';
+test('BondTip: the bond, its counts, the note of a bond in D, the effect and its operators (the banned ones marked, last)', () => {
+  const m = model();
+  const tip = (id, mi = m) => BondTip({ model: mi, bond: DATA_BOND(id) });
+  const part = (v, c) => [...walk(v)].find((x) => hasClass(x, c));
+  const ops = (v) => [...walk(v)].filter((x) => x.type === ChessIcon).map((x) => x.props);
+  const lit = tip('preciShip'), grey = tip('steadShip');
+  assert.equal(textOf(part(grey, 'bdt__name')), '坚守');
+  assert.equal(textOf(part(grey, 'bdt__need')), `激活所需人数${DATA_BOND('steadShip').thresholds.join(' / ')}`);
+  assert.match(textOf(part(grey, 'bdt__note')), new RegExp(`^所含干员阵容不完整（${m.perBond.get('steadShip')} 名干员无法出现）$`), TIP_RULE);
+  assert.equal(part(lit, 'bdt__note'), undefined, 'a lit bond has no note');
+  assert.equal(part(lit, 'bdt__desc').props.text, DATA_BOND('preciShip').descRaw);
+  // every visible member, the two banned ones marked and last, the higher tier first in each part
+  const rows = ops(lit);
+  assert.deepEqual(rows.map((o) => o.id).sort(), [...DATA_BOND('preciShip').visibleMembers].sort());
+  assert.deepEqual(rows.map((o) => o.banned), rows.map((_, i) => i >= rows.length - 2), TIP_RULE);
+  for (const on of [false, true]) { const t = rows.filter((o) => o.banned === on).map((o) => o.tier); assert.deepEqual(t, [...t].sort((a, b) => b - a)); }
+  const names = [...walk(lit)].filter((x) => hasClass(x, 'bdt__opn')).map(textOf);
+  assert.deepEqual(names, rows.map((o) => o.name), 'each operator is named: the tooltip takes no pointer');
+});
+
+test('BondTip on a real match: the viewer\'s 自选 pick is an operator of its bonds; without m.private it is not', async () => {
+  await data.loadAll('backups');
+  const h = makeMatch({ mode: 'solo', difficulty: 'HARD', humans: 1, seed: 3 }).start();
+  const pub = h.m.publicView();
+  const diyData = { chess: data.get('chess'), backups: data.get('backups') };
+  const slot = Object.values(DATA.chess).find((c) => c.isDiy && c.tier === 5 && !c.isGolden).chessId;
+  const priv = { diy: { [slot]: { charId: 'char_2027_wang', skillIndex: 0, uniEquipId: null } }, board: [{ kind: 'chess', id: 'chess_char_1_02_a', items: [] }] };
+  const rosterOf = (p) => matchInfoModel(pub, { ...SRC(pub.modeId), priv: p, diyData }).rosterOf(DATA_BOND('yanShip'));
+  const mine = rosterOf(priv).filter((o) => o.diy);
+  assert.deepEqual(mine.map((o) => [o.id, o.rec.charId, o.off]), [[slot, 'char_2027_wang', false]], TIP_RULE);
+  assert.ok(rosterOf(priv).every((o) => !o.onBoard && !o.owned), 'the board is the bond popup\'s');
+  assert.equal(rosterOf(null).some((o) => o.diy), false);
+  h.m.dispose();
+});
+
+test('tipPosition: over the anchor, else under it, else beside it on the roomier side; always inside the screen', () => {
+  const at = (left, top, w = 40, h = 40) => ({ left, top, width: w, height: h, right: left + w, bottom: top + h });
+  const view = { width: 740, height: 360 };
+  const box = { width: 420, height: 331 };
+  assert.deepEqual(tipPosition(at(300, 200), { width: 100, height: 50 }, view, 'top'), { top: 142, left: 270, place: 'top' });
+  assert.deepEqual(tipPosition(at(300, 20), { width: 100, height: 50 }, view, 'top'), { top: 68, left: 270, place: 'bottom' });
+  assert.deepEqual(tipPosition(at(300, 300), { width: 100, height: 50 }, view, 'bottom'), { top: 242, left: 270, place: 'top' });
+  // too tall for either: beside, not over the disc
+  assert.deepEqual(tipPosition(at(600, 100), box, view, 'top'), { top: 8, left: 172, place: 'side' }, TIP_RULE);
+  assert.deepEqual(tipPosition(at(100, 300), box, view, 'top'), { top: 21, left: 148, place: 'side' }, TIP_RULE);
 });
 
 test('MatchLegend: the grey of D only (the mode-off bonds are not shown, so no "或本模式禁用")', () => {
@@ -254,7 +297,7 @@ test('draftInfoStatus: the dialog repeats the turn and its seconds (warning at �
 test('the briefing, the strategy draft and the in-game 本局信息 tab all read ui/matchInfo.js (no second copy to drift)', () => {
   const brief = read('public/js/screens/briefing.js');
   // (+ the 规程 solo two-column view's blocks: BondGroups, IncompleteTip, BannedOperators, InfoBond, stageArt)
-  assert.match(brief, /import \{ MatchInfo, matchInfoModel, BondGroups, IncompleteTip, BannedOperators, InfoBond, stageArt \} from '\.\.\/ui\/matchInfo\.js';/);
+  assert.match(brief, /import \{ MatchInfo, matchInfoModel, BondGroups, BondHover, IncompleteTip, BannedOperators, InfoBond, stageArt \} from '\.\.\/ui\/matchInfo\.js';/);
   assert.match(brief, /<section class="brief__right">\s*<\$\{MatchInfo\} model=\$\{info\} \/>\s*<\/section>/);
   // (+ the viewer's 自选 pieces out of the shop: priv / diyData, 0.2.0 WE2)
   assert.match(brief, /const info = matchInfoModel\(pub, \{ bonds: gd\.list\('bonds'\), chess: gd\.chess, mode, priv, diyData: \{ chess: data\.get\('chess'\), backups: data\.get\('backups'\) \} \}\);/);

@@ -23,7 +23,7 @@ globalThis.fetch = async (url) => {
 };
 
 const { data } = await import('../../public/js/data.js');
-const { matchInfoModel, MatchInfo, AscensionRulesInfo } = await import('../../public/js/ui/matchInfo.js');
+const { BondHover, BondTip, matchInfoModel, MatchInfo, AscensionRulesInfo } = await import('../../public/js/ui/matchInfo.js');
 const { StepChain } = await import('../../public/js/ui/matchChrome.js');
 const { DifficultyTag, difficultyColor } = await import('../../public/js/ui/components.js');
 const { loadingArt } = await import('../../public/js/ui/battleArt.js');
@@ -75,19 +75,17 @@ test('the 助力 disc\'s tooltip adds the 临界 second stage in a 临界 match 
     const rows = [...walk(MatchInfo({ model }))].filter((n) => typeof n.type === 'function' && n.props?.bonds);
     const out = {};
     for (const row of rows) {
-      for (const tip of [...walk(row.type(row.props))].filter((n) => n.props?.text !== undefined && n.props?.children)) {
-        const id = [...walk(tip.props.children)].find((n) => n.props?.['data-bond'])?.props['data-bond'];
-        out[id] = tip.props.text;
+      for (const tip of [...walk(row.type(row.props))].filter((n) => n.type === BondHover)) {
+        out[tip.props.bond.bondId] = [...walk(BondTip(tip.props))].find((n) => n.props?.class === 'bdt__desc').props.text;
       }
     }
     return out;
   };
   const asc = tips(PUB);
-  assert.equal(typeof asc.deputShip, 'object', `maintainer decision 2026-12-24, ${RULE}`);
-  const rule = [...walk(asc.deputShip)].map((n) => n.props?.text).find((x) => typeof x === 'string');
-  assert.match(rule, /层数达到30层后.*\(10\+0\.3×层数\)/);
-  assert.ok(Object.entries(asc).every(([id, v]) => id === 'deputShip' || typeof v === 'string'), 'the other discs keep their tooltip');
-  assert.equal(typeof tips({ ...PUB, ascension: undefined }).deputShip, 'string');
+  const plain = tips({ ...PUB, ascension: undefined });
+  assert.match(asc.deputShip, /层数达到30层后.*\(10\+0\.3×层数\)/, `maintainer decision 2026-12-24, ${RULE}`);
+  assert.ok(asc.deputShip.startsWith(`${plain.deputShip}\n`), 'after the bond\'s own effect');
+  assert.ok(Object.keys(asc).length > 20 && Object.entries(asc).every(([id, v]) => id === 'deputShip' || v === plain[id]), 'the other discs keep their tooltip');
 });
 
 test('the difficulty tags name a 临界 match 「临界 An」 in the 临界 colour', () => {

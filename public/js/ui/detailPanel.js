@@ -37,7 +37,7 @@
 import { useEffect } from '../../vendor/hooks.module.js';
 import { html, Icon, TierChip, MicroLabel, Button, confirmDialog, useTicker } from './components.js';
 import { Img, RichText, UnitThumb, BondGlyph, GIcon, diyToken, itemSkillIconUrl } from './gameComponents.js';
-import { attackInterval, rangeGridBox, fmtNum, tileKey, chessLoadout, nextThreshold, bondRequireCount, bondTier, briefingBondTip, pieceBondIds, grantedBonds, morphPairings, ownStandIn, standInOf, standInLoadout, standInLabel, standInTip, standInForText, ownDiyRecord, ownDiyPick, diyRecordFor, pickGetter, unitPick, unitCultivation } from './gameLogic.js';
+import { attackInterval, rangeGridBox, fmtNum, tileKey, chessLoadout, nextThreshold, bondRequireCount, bondTier, bondOffTip, pieceBondIds, grantedBonds, morphPairings, ownStandIn, standInOf, standInLoadout, standInLabel, standInTip, standInForText, ownDiyRecord, ownDiyPick, diyRecordFor, pickGetter, unitPick, unitCultivation } from './gameLogic.js';
 import { chessPortraitUrl, loadoutSkillIconUrl, skillRecordIconUrl, profIconUrl, subProfIconUrl, itemIconUrl, enemyIconUrl, tokenAvatarUrl, factionIconUrl, uiUrl, moduleTypeIconUrl } from '../assetUrls.js';
 import { abilityRows } from './abilityLines.js';
 import { data } from '../data.js';
@@ -328,7 +328,7 @@ export function BondChips({ bondIds, bonds = [], onBond = null, off = null, gran
       const harmonyTag = !isOff && Number.isInteger(e.harmony) && /** @type {number} */ (e.harmony) > 0 ? t('（含调和 +{harmony}）', { harmony: e.harmony }) : '';
       // … and what 临界's relics added (the entry's `relic`)
       const relicTag = !isOff && Number.isInteger(e.relic) && /** @type {number} */ (e.relic) > 0 ? t('（含藏品 +{relic}）', { relic: e.relic }) : '';
-      const label = isOff ? briefingBondTip(rec?.name || id, 'off')
+      const label = isOff ? bondOffTip(rec?.name || id)
         : `${rec?.name || id}${isoTag}${cap != null ? t('：在场 {count}/{cap}', { count, cap }) : t('：在场 {count}', { count })}${harmonyTag}${relicTag}${active ? t('，已激活 {tier} 阶', { tier }) : t('，未激活')}`;
       const body = isOff
         ? html`

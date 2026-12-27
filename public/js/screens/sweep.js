@@ -30,7 +30,7 @@ import { Img, RichText, GIcon, withoutNameHead } from '../ui/gameComponents.js';
 import { natSizeVars } from '../ui/components.js';
 import { bondIconUrl, bandIconUrl, enemyIconUrl, factionIconUrl, itemIconUrl } from '../assetUrls.js';
 import { ChessIcon } from '../ui/matchInfo.js';
-import { enemyTypeName, fmtNum } from '../ui/gameLogic.js';
+import { bondRoster, enemyTypeName, fmtNum } from '../ui/gameLogic.js';
 import { abilityRows } from '../ui/abilityLines.js';
 import { data, useData, localAsset } from '../data.js';
 import { useStore, loadPref, savePref } from '../store.js';
@@ -217,10 +217,8 @@ function EnemyThumb({ e, m, on = false, onClick = null, size = 'sm' }) {
 /** @param {{ bond: DataJson, m: DataJson, notOwned: string[] }} props */
 function BondPanel({ bond, m, notOwned }) {
   const off = new Set(Array.isArray(notOwned) ? notOwned : []);
-  const ids = Array.isArray(bond.visibleMembers) && bond.visibleMembers.length ? bond.visibleMembers : (bond.members || []);
-  const members = ids.map((/** @type {string} */ id) => data.lookup('chess', id)).filter(Boolean)
-    .sort((/** @type {DataJson} */ a, /** @type {DataJson} */ b) => (b.tier - a.tier) || ((a.shopSortId ?? 0) - (b.shopSortId ?? 0)));
-  const anyOff = members.some((/** @type {DataJson} */ c) => off.has(c.chessId));
+  const members = bondRoster(bond, (id) => data.lookup('chess', id));
+  const anyOff = members.some((c) => off.has(c.id));
   const steps = Array.isArray(bond.thresholds) ? bond.thresholds.filter((/** @type {number} */ n) => Number.isFinite(n)) : [];
   return html`<div class="sw-detail">
     <${Hero} glyph=${true} name=${bond.name} mark=${html`<${BondMark} bond=${bond} m=${m} hero=${true} />`} />
@@ -235,9 +233,9 @@ function BondPanel({ bond, m, notOwned }) {
         <span class="sw-box__k"><${Icon} name="user" />${t('对应干员')}<small class="num">${members.length}</small></span>
         ${anyOff ? html`<span class="sw-box__note"><span class="sw-box__swap" aria-hidden="true">⇄</span>${t('未持有的干员由替补干员上场')}</span>` : null}
       </div>
-      <div class="sw-ops">${members.map((/** @type {DataJson} */ c) => html`<span key=${c.chessId} class=${cx('sw-op', off.has(c.chessId) && 'is-standin')}>
-        <${ChessIcon} id=${c.chessId} />
-        ${off.has(c.chessId) ? html`<span class="sw-op__sub">${t('替补')}</span>` : null}
+      <div class="sw-ops">${members.map((c) => html`<span key=${c.id} class=${cx('sw-op', off.has(c.id) && 'is-standin')}>
+        <${ChessIcon} id=${c.id} />
+        ${off.has(c.id) ? html`<span class="sw-op__sub">${t('替补')}</span>` : null}
       </span>`)}</div>
     </div>` : null}
   </div>`;

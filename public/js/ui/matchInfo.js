@@ -16,7 +16,7 @@
 // The blocks are hookless (unit-tested by calling them) and drawn as the client's stage-info view
 // (ui/autochess/[uc]autochessouter.ab prefab_auto_chess_stage_info_*; sprites from the local-client extraction
 // ui/outer, with a CSS fallback): the 核心盟约 / 附加盟约 rows of bond items (bond_item: the mint img_bond_bkg disc with a
-// dark glyph, or for a greyed bond the grey img_bond_banned_bkg with the img_bond_banned mark — tooltip briefingBondTip),
+// dark glyph, or for a greyed bond the grey img_bond_banned_bkg with the img_bond_banned mark — tooltip BondTip),
 // the legend, and 本局禁用干员 grouped by bond (chess_banned_group: the greyed bond, a divider, its banned operators each
 // under img_chess_banned_mask + the img_chess_banned corner). The client builds one group per banned bond the mode keeps
 // from that bond's members in the banned list (AutoChessStageInfoGroupViewModel._LoadBondDataFromIdRange →
@@ -38,7 +38,7 @@
 import { useLayoutEffect, useRef } from '../../vendor/hooks.module.js';
 import { html, Button, Icon, MicroLabel, Tooltip, Modal, TierChip, natSizeVars } from './components.js';
 import { GIcon, Img, RichText } from './gameComponents.js';
-import { bannedPerBond, disabledBondSets, briefingBondTip, diyBannedPieces } from './gameLogic.js';
+import { bannedPerBond, disabledBondSets, bondLineupNote, bondRoster, diyGetter, diyBannedPieces } from './gameLogic.js';
 import { bondIconUrl } from '../assetUrls.js';
 import { skinAvatarUrl } from './skins.js';
 import { data, localAsset } from '../data.js';
@@ -48,6 +48,7 @@ import { officialBans } from '../../../shared/ruleset.js';
 import { isAscensionStep } from '../../../shared/constants.js';
 import { ascensionStackRows, ascensionCommonLines } from './ruleset.js';
 import { ascensionDeputLines } from './bondStrip.js';
+import { fitLine } from './fitLine.js';
 import { cx } from '../util.js';
 
 /** @typedef {import('../data.js').DataJson} DataJson */
@@ -61,7 +62,8 @@ import { cx } from '../util.js';
  *   diyBanned: Array<{ slotId: string, charId: string, name: string }>,
  *   custom: Array<{ key: string, tab: string, text: string }> | null,
  *   ascension: { step: number, common: string[], rows: Array<{ step: number, text: string }> } | null,
- *   groups: { groups: string[][], picked: number } | null, addonIncomplete: boolean, bannedAll: string[] }} MatchInfoModel
+ *   groups: { groups: string[][], picked: number } | null, addonIncomplete: boolean, bannedAll: string[],
+ *   rosterOf: (bond: DataJson) => ReturnType<typeof bondRoster> }} MatchInfoModel
  */
 
 /**
@@ -83,7 +85,8 @@ import { cx } from '../util.js';
  *   (ui/customSummary.js), null for the other presets; ascension: a 临界 match's step and the ladder rules in force
  *   (ui/ruleset.js ascensionStackRows, a co-op room's leader HP rows), else null; groups: 规程 solo's two core bond groups (m.public bondGroups,
  *   the bonds the data knows, in the server's order) and the picked one, else null; addonIncomplete: an add-on bond is
- *   in D (the 附加盟约 tip); bannedAll: m.public bannedChess as it is (the bond detail's banned members);
+ *   in D (the 附加盟约 tip); bannedAll: m.public bannedChess as it is; rosterOf: a bond's operators for its tooltip
+ *   (gameLogic bondRoster: the viewer's 自选 picks among them, the banned ones marked and last);
  *   customBanned: the banned chess a 自定义 match's 干员 tab bans (ruleset custom ops.pick 'ban', maintainer request
  *   2026-12-19 — the official view has no such group: BannedGroups draws it after the bond groups), by tier
  */
@@ -112,9 +115,12 @@ export function matchInfoModel(pub, { bonds = [], chess = () => null, mode = nul
   const bg = pub?.bondGroups;
   const groups = bg && Array.isArray(bg.groups) && bg.groups.length === 2 && bg.groups.every(Array.isArray) && (bg.picked === 0 || bg.picked === 1)
     ? { groups: bg.groups.map((/** @type {string[]} */ g) => g.filter((id) => bondIds.has(id))), picked: bg.picked } : null;
+  /** @type {string[]} */
+  const bannedAll = (Array.isArray(pub?.bannedChess) ? pub.bannedChess : []).filter((/** @type {unknown} */ id) => typeof id === 'string');
+  const own = priv && diyData ? diyGetter(chess, priv, diyData) : chess;
   return {
-    groups, addonIncomplete: addon.some((b) => sets.drawn.has(b.bondId)),
-    bannedAll: (Array.isArray(pub?.bannedChess) ? pub.bannedChess : []).filter((/** @type {unknown} */ id) => typeof id === 'string'),
+    groups, addonIncomplete: addon.some((b) => sets.drawn.has(b.bondId)), bannedAll,
+    rosterOf: (bond) => bondRoster(bond, own, { picks: priv && diyData ? priv : null, banned: bannedAll }),
     sets, stateOf, bonds: list, core, addon,
     banned: known.filter((id) => listed.has(id)), perBond: bannedPerBond(list, known), bannedGroups, customBanned,
     diyBanned: priv && diyData ? diyBannedPieces(priv, chess, diyData) : [],
@@ -143,14 +149,45 @@ export function AscensionRulesInfo({ info }) {
   </div>`;
 }
 
+/** A tooltip operator's name: smaller while its longest word is wider than the cell, at 7 px broken inside the word. */
+const fitOpName = (/** @type {HTMLElement | null} */ el) => { if (el) fitLine(el, { min: 7 }); };
+
 /**
- * A bond disc's tooltip (briefingBondTip); in a 临界 match the 助力 disc adds its second stage, the popup's own rule text
- * (bondStrip.js ascensionDeputLines; maintainer decision 2026-12-24 — not in the rules box).
- * @param {MatchInfoModel} model @param {DataJson} bond @param {string} tip
+ * What a bond's tooltip says (maintainer decision 2026-12-27; docs/rules/ui.md 「맹약 아이콘의 상세 툴팁」): the disc, name,
+ * 核心 / 附加, the counts that activate it, for a bond in D the incomplete-lineup note, the effect and its operators, each
+ * with its name — the tooltip takes no pointer, so a portrait's own title could not be read. In a 临界 match 助力 adds its
+ * second stage, the popup's own rule text (bondStrip.js ascensionDeputLines; maintainer decision 2026-12-24).
+ * @param {{ model: MatchInfoModel, bond: DataJson }} props
  */
-function bondTipContent(model, bond, tip) {
+export function BondTip({ model, bond }) {
+  const off = !!model.stateOf(bond.bondId);
+  const disc = outerArt(off ? 'img_bond_banned_bkg' : 'img_bond_bkg');
   const deput = model.ascension ? ascensionDeputLines(bond.bondId, model.ascension.step, 0, bond.name) : null;
-  return deput ? html`<span class="brief-deput">${tip}${'\n'}<${RichText} text=${deput.rule} /></span>` : tip;
+  const desc = bond.descRaw || bond.desc || '';
+  const steps = Array.isArray(bond.thresholds) ? bond.thresholds : [];
+  const ops = model.rosterOf(bond);
+  return html`<div class="bdt">
+    <div class="bdt__head">
+      <span class=${cx('bdt__disc', !disc && 'no-art', off && 'is-off')} style=${disc ? `--disc:url("${disc}")` : null}><${Img} src=${bondIconUrl(data.get('assets'), bond.bondId)} alt="" /></span>
+      <b class="bdt__name">${bond.name}</b><span class="bdt__kind">${bond.isCore ? t('核心盟约') : t('附加盟约')}</span>
+      ${steps.length ? html`<span class="bdt__need">${t('激活所需人数')}<b class="num">${steps.join(' / ')}</b></span>` : null}
+    </div>
+    ${off ? html`<p class="bdt__note">${bondLineupNote(model.perBond.get(bond.bondId) || 0)}</p>` : null}
+    <${RichText} as="p" text=${deput ? `${desc}\n${deput.rule}` : desc} class="bdt__desc" />
+    ${ops.length ? html`<h4 class="bdt__mh">${t('对应干员')}<small class="num">${ops.length}</small></h4>
+    <div class="bdt__ops">${ops.map((o) => html`<span key=${o.id} class=${cx('bdt__op', o.off && 'is-banned')}>
+      <${ChessIcon} id=${o.diy ? null : o.id} src=${o.diy ? skinAvatarUrl(data.get('assets'), o.rec, { own: true }) : null} name=${o.name} tier=${o.tier} banned=${o.off} />
+      <span class="bdt__opn" ref=${fitOpName}>${o.name}</span>
+    </span>`)}</div>` : null}
+  </div>`;
+}
+
+/**
+ * A bond disc with its tooltip (BondTip), for every place of the match info that draws one.
+ * @param {{ model: MatchInfoModel, bond: DataJson, class?: string, children?: unknown }} props
+ */
+export function BondHover({ model, bond, class: cls, children }) {
+  return html`<${Tooltip} class=${cls} tipClass="tooltip--bond" text=${html`<${BondTip} model=${model} bond=${bond} />`}>${children}<//>`;
 }
 
 /**
@@ -232,8 +269,7 @@ export function InfoBond({ bond, off, small = false, glyph = null }) {
 
 /**
  * One row of bonds (核心盟约 / 附加盟约, MatchInfoModel core / addon — the mode's switched-off bonds are not in them): a
- * greyed item (the banned mark) for a bond in the drawn set D; the tooltip says how many of its operators cannot appear
- * (briefingBondTip). `extra`: after the title (the 附加盟约 tip, IncompleteTip).
+ * greyed item (the banned mark) for a bond in the drawn set D; the tooltip tells the bond (BondHover). `extra`: after the title (the 附加盟约 tip, IncompleteTip).
  * @param {{ title: string, micro: string, bonds: DataJson[], model: MatchInfoModel, kind?: 'perm'|'temp', extra?: unknown }} props
  */
 export function MatchBondRow({ title, micro, bonds, model, kind = 'temp', extra = null }) {
@@ -243,7 +279,7 @@ export function MatchBondRow({ title, micro, bonds, model, kind = 'temp', extra 
       ${bonds.map((b) => {
         const state = model.stateOf(b.bondId);
         const off = !!state;
-        return html`<${Tooltip} key=${b.bondId} text=${bondTipContent(model, b, briefingBondTip(b.name, state, model.perBond.get(b.bondId) || 0))}>
+        return html`<${BondHover} key=${b.bondId} model=${model} bond=${b}>
           <div class=${cx('brief-bond', off && 'is-off', state === 'drawn' && 'is-incomplete')} data-bond=${b.bondId}>
             <${InfoBond} bond=${b} off=${off} />
           </div>
@@ -336,9 +372,7 @@ export function BondGroups({ model, onPick = null, hint = null }) {
   const bondOf = (/** @type {string} */ id) => model.bonds.find((b) => b.bondId === id) || { bondId: id, name: id };
   const item = (/** @type {string} */ id, /** @type {boolean} */ off) => {
     const bond = bondOf(id);
-    const tip = briefingBondTip(bond.name, off ? 'drawn' : null, off ? model.perBond.get(id) || 0 : 0);
-    const inner = html`<${InfoBond} bond=${bond} off=${off} />`;
-    return html`<div key=${id} class="bgrp__cell" data-bond=${id}><span class="bgrp__bond" title=${tip}>${inner}</span></div>`;
+    return html`<div key=${id} class="bgrp__cell" data-bond=${id}><${BondHover} model=${model} bond=${bond} class="bgrp__bond"><${InfoBond} bond=${bond} off=${off} /><//></div>`;
   };
   const key = (/** @type {number} */ i) => (/** @type {KeyboardEvent} */ e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); /** @type {(i: number) => void} */ (onPick)(i); } };
   return html`<div class=${cx('bgrp', hint && 'has-hint', onPick && 'is-pickable', !art && 'no-art')} style=${art || null} role=${onPick ? 'radiogroup' : null} data-testid="bond-groups">
@@ -461,7 +495,7 @@ export function BannedGroups({ model, onChess = null }) {
   const custom = model.customBanned || [];
   return html`<div class="brief-bgroups">
     ${(model.bannedGroups || []).map(({ bond, chess }) => html`<div key=${bond.bondId} class="brief-bgroup" data-bond=${bond.bondId}>
-      <${Tooltip} text=${bondTipContent(model, bond, briefingBondTip(bond.name, model.stateOf(bond.bondId), model.perBond.get(bond.bondId) || 0))}>
+      <${BondHover} model=${model} bond=${bond}>
         <div class="brief-bgroup__bond"><${InfoBond} bond=${bond} off=${true} small=${true} /></div>
       <//>
       ${splitBar}${ops(chess)}

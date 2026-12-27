@@ -29,7 +29,7 @@ import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
 import { html, Button, Icon, Modal } from '../ui/components.js';
 import { useGameData, Img, RichText } from '../ui/gameComponents.js';
 import { StepHeader, ExitModal } from '../ui/matchChrome.js';
-import { MatchInfo, matchInfoModel, BondGroups, IncompleteTip, BannedOperators, InfoBond, stageArt } from '../ui/matchInfo.js';
+import { MatchInfo, matchInfoModel, BondGroups, BondHover, IncompleteTip, BannedOperators, InfoBond, stageArt } from '../ui/matchInfo.js';
 import { MatchIntel } from '../ui/matchIntel.js';
 import { LoadoutButton } from './loadout.js';
 import { useFitLine } from '../ui/fitLine.js';
@@ -186,7 +186,7 @@ function GroupsMain({ pub, info, me, closing, mode, gd }) {
         hint=${html`<span ref=${hint} class="brief2__hint">${hintText}</span>`} />
       <${GroupsTitle} kind="addon" title=${t('附加盟约')} tip=${info.addonIncomplete ? html`<${IncompleteTip} />` : null} />
       <div class="brief2__addon">${info.addon.map((/** @type {any} */ b) => html`<div key=${b.bondId} class="brief2__cell" data-bond=${b.bondId}>
-        <span class="bgrp__bond" title=${b.name}><${InfoBond} bond=${b} off=${!!info.stateOf(b.bondId)} /></span>
+        <${BondHover} model=${info} bond=${b} class="bgrp__bond"><${InfoBond} bond=${b} off=${!!info.stateOf(b.bondId)} /><//>
       </div>`)}</div>
       <${BannedOperators} model=${info} />
     </section>

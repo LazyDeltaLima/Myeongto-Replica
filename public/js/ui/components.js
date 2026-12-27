@@ -662,9 +662,9 @@ export function DialogHost() {
 
 // ---- Tooltip -----------------------------------------------------------------------------------
 
-/** @typedef {{ id: number, content: unknown, rect: DOMRect, placement: string }} TipState */
+/** @typedef {{ id: number, content: unknown, rect: DOMRect, placement: string, cls?: string }} TipState */
 /** @type {TipState | null} */
-let tipState = null; // { id, content, rect, placement }
+let tipState = null; // { id, content, rect, placement, cls }
 let tipSeq = 0;
 /** @type {Set<() => void>} */
 const tipListeners = new Set();
@@ -675,9 +675,10 @@ const TOUCH_TIP_MS = 450;
 
 /**
  * Hover/focus tooltip around its children. Content renders in <TooltipLayer/> (fixed, viewport-clamped).
- * @param {{ text: unknown, placement?: 'top'|'bottom', delay?: number, block?: boolean, class?: string, children?: unknown }} props
+ * `tipClass`: a class of the tooltip's box (a wider one).
+ * @param {{ text: unknown, placement?: 'top'|'bottom', delay?: number, block?: boolean, class?: string, tipClass?: string, children?: unknown }} props
  */
-export function Tooltip({ text, placement = 'top', delay = 120, block = false, class: cls, children }) {
+export function Tooltip({ text, placement = 'top', delay = 120, block = false, class: cls, tipClass, children }) {
   const ref = useRef(/** @type {HTMLElement | null} */ (null));
   const idRef = useRef(0);
   const timer = useRef(/** @type {ReturnType<typeof setTimeout> | undefined} */ (undefined)); // a timer handle (clearTimeout(undefined) is a no-op)
@@ -692,7 +693,7 @@ export function Tooltip({ text, placement = 'top', delay = 120, block = false, c
       const el = ref.current;
       const content = textRef.current; // the text of the render current when the delay ends (a click may change it)
       if (!el || !el.isConnected || content == null || content === '') return;
-      setTip({ id: idRef.current, content, rect: el.getBoundingClientRect(), placement });
+      setTip({ id: idRef.current, content, rect: el.getBoundingClientRect(), placement, cls: tipClass });
     }, delay);
   };
   const hide = () => {
@@ -737,6 +738,28 @@ export function Tooltip({ text, placement = 'top', delay = 120, block = false, c
   </span>`;
 }
 
+/**
+ * Where a tooltip box goes: over its anchor (or under it: `placement`), else on the other side of it, else beside it
+ * where the screen has more room; always inside the screen.
+ * @param {{ left: number, right: number, top: number, bottom: number, width: number, height: number }} r the anchor
+ * @param {{ width: number, height: number }} b the box
+ * @param {{ width: number, height: number }} view the screen
+ * @param {string} placement 'top' | 'bottom'
+ * @returns {{ top: number, left: number, place: 'top'|'bottom'|'side' }}
+ */
+export function tipPosition(r, b, view, placement) {
+  const m = 8;
+  const inside = (/** @type {number} */ v, /** @type {number} */ size, /** @type {number} */ room) => Math.round(Math.max(m, Math.min(room - size - m, v)));
+  const over = r.top - b.height - m;
+  const under = r.bottom + m;
+  const fits = { top: over >= m, bottom: under + b.height <= view.height - m };
+  const [first, second] = /** @type {Array<'top'|'bottom'>} */ (placement === 'bottom' ? ['bottom', 'top'] : ['top', 'bottom']);
+  const place = fits[first] ? first : fits[second] ? second : 'side';
+  if (place !== 'side') return { top: Math.round(place === 'top' ? over : under), left: inside(r.left + r.width / 2 - b.width / 2, b.width, view.width), place };
+  const beside = r.left > view.width - r.right ? r.left - b.width - m : r.right + m;
+  return { top: inside(r.top + r.height / 2 - b.height / 2, b.height, view.height), left: inside(beside, b.width, view.width), place };
+}
+
 /** Renders the active tooltip. Mount once (UiHosts does). */
 export function TooltipLayer() {
   const [, force] = useReducer(/** @type {(c: number, a: void) => number} */ ((c) => c + 1), 0);
@@ -749,23 +772,12 @@ export function TooltipLayer() {
   useLayoutEffect(() => {
     const el = boxRef.current;
     if (!tipState || !el) { if (pos) setPos(null); return; }
-    const r = tipState.rect;
-    const b = el.getBoundingClientRect();
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    const m = 8;
-    let place = tipState.placement;
-    let top = place === 'bottom' ? r.bottom + m : r.top - b.height - m;
-    if (place === 'top' && top < m) { place = 'bottom'; top = r.bottom + m; }
-    if (place === 'bottom' && top + b.height > vh - m) { place = 'top'; top = Math.max(m, r.top - b.height - m); }
-    let left = r.left + r.width / 2 - b.width / 2;
-    left = Math.max(m, Math.min(vw - b.width - m, left));
-    const next = { top: Math.round(top), left: Math.round(left), place, id: tipState.id };
+    const next = { ...tipPosition(tipState.rect, el.getBoundingClientRect(), { width: window.innerWidth, height: window.innerHeight }, tipState.placement), id: tipState.id };
     if (!pos || pos.top !== next.top || pos.left !== next.left || pos.id !== next.id || pos.place !== next.place) setPos(next);
   });
   if (!tipState) return null;
   const ready = pos && pos.id === tipState.id;
-  return html`<div ref=${boxRef} class=${cx('tooltip', ready && 'is-shown', ready && `tooltip--${pos.place}`)} role="tooltip"
+  return html`<div ref=${boxRef} class=${cx('tooltip', tipState.cls, ready && 'is-shown', ready && `tooltip--${pos.place}`)} role="tooltip"
     style=${ready ? `top:${pos.top}px;left:${pos.left}px` : 'top:-9999px;left:-9999px'}>${tipState.content}</div>`;
 }
 
