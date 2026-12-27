@@ -911,10 +911,13 @@ function resolveDamage(battle, source, target, dmg) {
 }
 
 /**
- * A unit's `stats.byType` slot of a damage type (shared/roundDamage.js DAMAGE_TYPES): only the round damage panel reads it.
+ * A unit's `stats.byType` / `bossByType` slot of a damage type (shared/roundDamage.js DAMAGE_TYPES): only the round damage panel
+ * and the settlement's charts read them.
  * @type {Readonly<Record<string, number>>}
  */
 const TYPE_SLOT = Object.freeze({ phys: 0, arts: 1, true: 2, elemental: 3 });
+/** @param {DamageIn | null} dmg none (流失) = true damage */
+const typeSlot = (dmg) => (dmg && TYPE_SLOT[dmg.type]) ?? TYPE_SLOT.true;
 
 /**
  * Remove HP (after mitigation) and run damaged/fatal/kill bookkeeping. Also used by `battle.loseHp` (流失).
@@ -934,7 +937,7 @@ export function applyHpLoss(battle, source, target, amount, dmg, voidSent = fals
     }
     dealt = Math.max(0, before - pool.hp);
     if (!Number.isFinite(dealt)) dealt = 0; // a misbehaving pool (NaN hp) must not poison damage stats
-    if (pid != null) { const pp = battle._pp(pid); if (pp) pp.bossDamage += dealt; if (/** @type {Unit} */ (source).stats) /** @type {Unit} */ (source).stats.boss += dealt; }
+    if (pid != null) { const pp = battle._pp(pid); if (pp) pp.bossDamage += dealt; const st = /** @type {Unit} */ (source).stats; if (st) { st.boss += dealt; if (st.bossByType) st.bossByType[typeSlot(dmg)] += dealt; } }
     battle._syncBossHp(target);
   } else {
     const before = target.hp;
@@ -957,7 +960,7 @@ export function applyHpLoss(battle, source, target, amount, dmg, voidSent = fals
   if (source && source.side !== target.side) {
     source.stats.dmg += dealt;
     const byType = source.stats.byType; // a Unit's; a stand-in source may have none, and a tally must never cost a hit
-    if (byType) byType[TYPE_SLOT[dmg?.type] ?? TYPE_SLOT.true] += dealt;
+    if (byType) byType[typeSlot(dmg)] += dealt;
     if (source.side === 'ally' && source.ownerId != null) { const pp = battle._pp(source.ownerId); if (pp) pp.damageDealt += dealt; }
   }
   target.stats.taken += dealt;

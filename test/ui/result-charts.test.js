@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   playerColors, colorDistance, DEFAULT_PLAYER_COLORS, SPARE_PLAYER_COLORS, MIN_COLOR_DE, damageRanking, playerSum, leaderPool,
-  uniteFlows, hasUnitCharts, normalizeResult,
+  uniteFlows, hasUnitCharts, normalizeResult, leaderTypesOf,
 } from '../../public/js/ui/gameLogic.js';
 import { buildRecord, recordToResult, compactRecord } from '../../public/js/ui/stats.js';
 import { CHAT_FACTIONS, chatFaction } from '../../shared/local.js';
@@ -65,6 +65,15 @@ test('damage ranking: sorted by the chosen column, zero rows dropped; player sum
   assert.equal(leaderPool({ final: null, hidden: null }, 'sum'), null);
 });
 
+test('damage ranking: each number\'s shares by damage type follow the round choice; without type numbers there are none', () => {
+  const u = { id: 'x', dmg: 100, final: 40, hidden: 10, byType: [75, 25, 0, 0], finalByType: [0, 40, 0, 0], hiddenByType: [0, 0, 10, 0] };
+  const row = (round) => damageRanking([{ playerId: 'a', units: [u] }], { round })[0];
+  assert.deepEqual([row('sum').totalParts, row('sum').leaderParts], [[0.75, 0.25, 0, 0], [0, 0.8, 0.2, 0]]);
+  assert.deepEqual([row('final').leaderParts, row('hidden').leaderParts], [[0, 1, 0, 0], [0, 0, 1, 0]]);
+  assert.deepEqual(leaderTypesOf({ id: 'y' }), [0, 0, 0, 0]);
+  assert.deepEqual([damageRanking(players)[0].totalParts, damageRanking(players)[0].leaderParts], [null, null], 'an older payload: plain bars');
+});
+
 test('联防 flows: helper → leaker pairs, per-leaker rescued / sent / through, operator ranking', () => {
   const fl = uniteFlows(players);
   assert.deepEqual([fl.helped('a', 'b'), fl.helped('b', 'a'), fl.helped('a', 'a')], [3, 2, 0]);
@@ -79,7 +88,7 @@ const raw = () => ({
   bossPools: { final: { maxHp: 1000, dealt: 1000 }, hidden: null }, uniteRounds: 3,
   players: [
     { playerId: 'me', seat: 0, name: 'Me', faction: 'yan', unite: { sent: 4, through: 1 }, stats: { dmgDealt: 9 },
-      units: [{ id: 'chess_x_b', golden: true, tier: 6, dmg: 9.4, final: 3, hidden: 0, sold: true, summon: true, assist: { you: 2, bad: -1 } }] },
+      units: [{ id: 'chess_x_b', golden: true, tier: 6, dmg: 9.4, final: 3, hidden: 0, byType: [6, 3.4, 0, 0], finalByType: [3, 0, 0, 0], hiddenByType: 'bad', sold: true, summon: true, assist: { you: 2, bad: -1 } }] },
     { playerId: 'you', seat: 1, name: 'You', stats: {} },
   ],
 });
@@ -98,7 +107,7 @@ test('stats record: a settled record keeps the tabs\' fields for the re-view (bo
   const rec = buildRecord(raw(), { myId: 'me', now: 1 });
   const back = normalizeResult(recordToResult(rec), null);
   assert.ok(hasUnitCharts(back));
-  assert.deepEqual(back.players[0].units[0], { id: 'chess_x_b', golden: true, tier: 6, dmg: 9, final: 3, hidden: 0, sold: true, summon: true, assist: { you: 2 } });
+  assert.deepEqual(back.players[0].units[0], { id: 'chess_x_b', golden: true, tier: 6, dmg: 9, final: 3, hidden: 0, byType: [6, 3, 0, 0], finalByType: [3, 0, 0, 0], sold: true, summon: true, assist: { you: 2 } });
   assert.deepEqual([back.players[0].faction, back.players[0].unite, back.bossPools.final, back.uniteRounds], ['yan', { sent: 4, through: 1 }, { maxHp: 1000, dealt: 1000 }, 3]);
   const big = raw();
   big.players[0].units = Array.from({ length: 30 }, (_, i) => ({ id: `chess_${i}`, dmg: i }));

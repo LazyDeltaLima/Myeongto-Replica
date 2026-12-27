@@ -40,7 +40,7 @@ import { diyTokenOwner, diyRecordOf } from '../../shared/diy.js';
  * One entry of `unitsEnd` or `unitStats`.
  * @typedef {{ uid?: unknown, defId?: unknown, kind?: unknown, hpPct?: unknown, sp?: unknown, skillActive?: unknown,
  *   alive?: unknown, respawnLeft?: unknown, dmg?: unknown, kills?: unknown, heal?: unknown, taken?: unknown,
- *   attacks?: unknown, boss?: unknown, byType?: unknown, assist?: unknown, ownerUid?: unknown }} RawUnit
+ *   attacks?: unknown, boss?: unknown, byType?: unknown, bossByType?: unknown, assist?: unknown, ownerUid?: unknown }} RawUnit
  * The result as rebuilt here: the sim's BattleResult, without what only the sim holds (`resolved` may be absent).
  * @typedef {Pick<PlayerResult, 'killed' | 'total' | 'leaked' | 'perfect' | 'layerGains' | 'tempLayerGains' | 'coins'
  *   | 'damageDealt' | 'bossDamage' | 'healingDone' | 'deaths' | 'resolved'> & {
@@ -536,8 +536,10 @@ export function validateClientResult(spec, payload, { gd = null } = {}) {
         // the settlement charts' fields (server/match/unitTally.js, which also caps a player's units at what the server
         // credited the player): leader damage on boss fields only, 联防 knock-outs only of a leaker of this field, a
         // summoner only on this player's board
-        if (bossLike && Number(u.boss) > 0) us.boss = Number(u.boss);
-        if (Array.isArray(u.byType) && u.byType.length === 4) us.byType = u.byType.map((v) => Math.max(0, Number(v) || 0)); // the round damage panel
+        const types = (/** @type {unknown} */ l) => (Array.isArray(l) && l.length === 4 ? l.map((v) => Math.max(0, Number(v) || 0)) : null);
+        const byType = types(u.byType), bossByType = types(u.bossByType);
+        if (bossLike && Number(u.boss) > 0) { us.boss = Number(u.boss); if (bossByType) us.bossByType = bossByType; }
+        if (byType) us.byType = byType;
         if (spec.kind === 'unite' && u.assist && typeof u.assist === 'object') {
           /** @type {Record<string, number>} */
           const a = {};

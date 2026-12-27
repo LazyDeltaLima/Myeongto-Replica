@@ -344,11 +344,11 @@ describe('match UI of a not-owned chess', () => {
   test('result lineup: a lineup entry with standInFor draws the stand-in with the mark; the elite too; others the chess', () => {
     const gd = { chess: getChess, backups: BACKUPS };
     const th = expand(LineupThumb({ u: { id: getChess(SILVER).goldenId, golden: true, tier: 4, standInFor: getChess(SILVER).charId }, gd }));
-    assert.ok([...walk(th)].some((v) => hasClass(v, 'uthumb__si') && v.props['data-standin'] === SHARP), 'the mark');
+    assert.ok([...walk(th)].some((v) => hasClass(v, 'avfr__si') && v.props['data-standin'] === SHARP), 'the mark');
     assert.ok(srcsOf(th).some((x) => x.includes('char_609_acguad')), 'the stand-in\'s avatar');
     assert.equal(th.props.title, 'Sharp（银灰的替补）');
     const plain = expand(LineupThumb({ u: { id: SILVER, tier: 4 }, gd }));
-    assert.ok(![...walk(plain)].some((v) => hasClass(v, 'uthumb__si')));
+    assert.ok(![...walk(plain)].some((v) => hasClass(v, 'avfr__si')));
     assert.equal(plain.props.title, '银灰');
   });
 

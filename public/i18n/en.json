@@ -1534,6 +1534,7 @@
   "本局没有发生联防": "No Unite battle in this match",
   "{name}的敌人": "{name}'s enemies",
   "{n} 只": "{n}",
+  "两列各自按比例绘制": "each column has its own scale",
   "颜色 = 玩家，两列各自按比例绘制": "color = player, each column has its own scale",
   "占领袖生命值": "Share of leader HP",
   "{helper} → {leaker}的敌人 {n} 只": "{helper} → {n} of {leaker}'s enemies",

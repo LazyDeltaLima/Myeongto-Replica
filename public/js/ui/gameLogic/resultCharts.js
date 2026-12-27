@@ -2,7 +2,7 @@
 // the players' colors, the per-operator ranking, the leader-pool shares, the 联防 flows. Re-exported from ../gameLogic.js.
 //
 // m.result players[].units (server/match/unitTally.js): { id, golden, tier, diy?, standInFor?, sold?, summon?, dmg, final,
-// hidden, assist?: { leakerId: n } }; players[].unite { sent, through } (co-op); players[].faction (the chat faction);
+// hidden, byType?, finalByType?, hiddenByType? (the three by damage type), assist?: { leakerId: n } }; players[].unite { sent, through } (co-op); players[].faction (the chat faction);
 // bossPools { final, hidden: { maxHp, dealt } | null }.
 //
 // Player colors: the chat faction's own color (shared/local.js CHAT_FACTIONS, as the chat shows it) for a player who
@@ -13,6 +13,7 @@
 // the spare violet (no faction is violet) comes when all four are too close; the other spares serve the 8-player mode.
 
 import { chatFaction } from '../../../../shared/local.js';
+import { damageShares } from './roundDamage.js';
 
 /** Default seat colors (a categorical set validated for the dark result screen: CVD ΔE ≥ 8 between neighbours). */
 export const DEFAULT_PLAYER_COLORS = Object.freeze(['#3987e5', '#d95926', '#199e70', '#c98500']);
@@ -26,10 +27,12 @@ export const MIN_COLOR_DE = 15;
 
 /**
  * @typedef {{ color: string, source: 'faction'|'default'|'clash', faction: string|null }} ChartColor
- * @typedef {{ id?: string, dmg?: number, final?: number, hidden?: number, assist?: Record<string, number>|null, [key: string]: any }} ChartUnit
+ * @typedef {{ id?: string, dmg?: number, final?: number, hidden?: number, byType?: number[],
+ *   finalByType?: number[], hiddenByType?: number[], assist?: Record<string, number>|null, [key: string]: any }} ChartUnit
  *   a normalized result unit row (normalizeResult)
  * @typedef {{ playerId: string, units?: ChartUnit[], unite?: { sent?: number, through?: number }|null, [key: string]: any }} ChartPlayer
  * @typedef {{ maxHp: number, dealt: number }} BossPool
+ * @typedef {{ playerId: string, unit: ChartUnit, total: number, leader: number, totalParts: number[]|null, leaderParts: number[]|null }} RankRow
  */
 /** @param {number} c */
 const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -79,6 +82,8 @@ export function playerColors(players) {
 /** A unit row's leader damage for a round choice: 'sum' (both rounds), 'final' or 'hidden'. */
 /** @param {ChartUnit} u @param {'sum'|'final'|'hidden'} [round] */
 export const leaderOf = (u, round = 'sum') => (round === 'final' ? u.final || 0 : round === 'hidden' ? u.hidden || 0 : (u.final || 0) + (u.hidden || 0));
+/** Its leader damage by type for the same choice. @param {ChartUnit} u @param {'sum'|'final'|'hidden'} [round] @returns {number[]} */
+export const leaderTypesOf = (u, round = 'sum') => [0, 1, 2, 3].map((i) => (round === 'hidden' ? 0 : u.finalByType?.[i] || 0) + (round === 'final' ? 0 : u.hiddenByType?.[i] || 0));
 /** Sum of a 联防 assist map. */
 /** @param {ChartUnit | null | undefined} u */
 export const assistSum = (u) => (u && u.assist ? Object.values(u.assist).reduce((s, n) => s + (Number(n) || 0), 0) : 0);
@@ -88,17 +93,18 @@ export const assistSum = (u) => (u && u.assist ? Object.values(u.assist).reduce(
 export const hasUnitCharts = (r) => !!(r && Array.isArray(r.players) && r.players.some((p) => Array.isArray(p.units) && p.units.length));
 
 /**
- * The damage tab's ranking: every operator of every player, sorted by the chosen column.
+ * The damage tab's ranking: every operator of every player, sorted by the chosen column; `totalParts` / `leaderParts` =
+ * each number's shares by damage type (damageShares, null without them).
  * @param {ChartPlayer[]} players normalized result players (units)
  * @param {{ sort?: 'total'|'leader', round?: 'sum'|'final'|'hidden' }} [o]
- * @returns {Array<{ playerId: string, unit: ChartUnit, total: number, leader: number }>}
+ * @returns {RankRow[]}
  */
 export function damageRanking(players, { sort = 'leader', round = 'sum' } = {}) {
-  /** @type {Array<{ playerId: string, unit: ChartUnit, total: number, leader: number }>} */
+  /** @type {RankRow[]} */
   const rows = [];
   for (const p of players || []) for (const u of p.units || []) {
     const total = u.dmg || 0, leader = leaderOf(u, round);
-    if (total > 0 || leader > 0) rows.push({ playerId: p.playerId, unit: u, total, leader });
+    if (total > 0 || leader > 0) rows.push({ playerId: p.playerId, unit: u, total, leader, totalParts: damageShares(u.byType), leaderParts: damageShares(leaderTypesOf(u, round)) });
   }
   const key = sort === 'total' ? (/** @type {{ total: number }} */ x) => x.total : (/** @type {{ leader: number }} */ x) => x.leader;
   return rows.sort((a, b) => key(b) - key(a) || b.total - a.total);

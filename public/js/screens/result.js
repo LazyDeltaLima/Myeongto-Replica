@@ -25,7 +25,7 @@
 
 import { useEffect, useMemo, useState } from '../../vendor/hooks.module.js';
 import { html, Button, Icon, MicroLabel, DifficultyTag, Tabs } from '../ui/components.js';
-import { useGameData, Img, FieldedThumb, BandIcon, PlayerAvatar, BondGlyph, LpTower, Sprite } from '../ui/gameComponents.js';
+import { useGameData, Img, FieldedCell, BandIcon, PlayerAvatar, BondGlyph, LpTower, Sprite } from '../ui/gameComponents.js';
 import { normalizeResult, fmtNum, hasUnitCharts, playerColors } from '../ui/gameLogic.js';
 import { DamageTab, UniteTab } from './resultCharts.js';
 import { PicksTab, hasPicks } from './resultPicks.js';
@@ -39,6 +39,7 @@ import { sentText } from '../ui/lang.js';
 import { FeedbackButton } from '../ui/feedback.js'; // local patch: the settlement screen's feedback
 import { seasonSettleLogo } from '../ui/seasonArt.js';
 import { playerSkins } from '../ui/skins.js';
+import { avatarFrameVar } from '../ui/playerDetail.js';
 import { settingsStore } from '../ui/settings.js';
 import { t, tParts, N_ } from '../../../shared/i18n.js';
 import { peekStatsRecords, recordsOfSeason, recordId, roomModeOf, ascensionProgress } from '../ui/stats.js';
@@ -76,15 +77,15 @@ export function resultBonds(bonds, bondRec = () => null) {
 }
 
 /**
- * One unit of a final lineup (ui/gameComponents.js FieldedThumb: a 自选 piece draws its operator, a 补位 piece its
- * stand-in). `own`: the viewer's own lineup, drawn in this browser's chosen skins (UnitThumb ownSkin); another player's
- * (`pid`) in the skins they published (m.public players[].skins) while 其他玩家的皮肤 is on (UnitThumb skinsOf;
+ * One unit of a final lineup or a chart row (ui/gameComponents.js FieldedCell, the teammates dialog's operator cell: a 自选
+ * piece draws its operator, a 补位 piece its stand-in). `own`: the viewer's own lineup, drawn in this browser's chosen skins (ownSkin); another player's
+ * (`pid`) in the skins they published (m.public players[].skins) while 其他玩家的皮肤 is on (skinsOf;
  * docs/rules/ui.md 「스킨 고르기」).
- * @param {{ u: Parameters<typeof FieldedThumb>[0]['u'], own?: boolean, pid?: string | null }} props
+ * @param {{ u: Parameters<typeof FieldedCell>[0]['u'], own?: boolean, pid?: string | null }} props
  */
 export function LineupThumb({ u, own = false, pid = null }) {
   const skinsOf = own ? null : playerSkins(store.get().match?.public?.players, pid, settingsStore.get().otherSkins !== false);
-  return html`<${FieldedThumb} u=${{ ...u, golden: !!u.golden }} ownSkin=${own} skinsOf=${skinsOf} />`;
+  return html`<${FieldedCell} u=${u} ownSkin=${own} skinsOf=${skinsOf} />`;
 }
 
 /** @param {{ p: ResultPlayer, myId: string | null, titles: DataJson[], best: Record<string, string>, solo?: boolean, color?: string | null }} props */
@@ -222,7 +223,7 @@ export function ResultView({ res, pub = null, myId = null, backLabel, onBack, qu
   const settleLogo = seasonSettleLogo(res?.season || data.season());
   const defaultLogo = html`<${Sprite} k="entry/season_logo_settle" class="result__logoimg" fallback=${html`<${MicroLabel} tone="mint">STRONGHOLD PROTOCOL</${MicroLabel}>`} />`;
 
-  return html`<div class=${cx('screen', 'result', r.victory ? 'is-win' : 'is-lose', chat && 'has-chat')}>
+  return html`<div class=${cx('screen', 'result', r.victory ? 'is-win' : 'is-lose', chat && 'has-chat')} style=${avatarFrameVar() || undefined}>
     <div class="result__bg" aria-hidden="true" style=${bg ? `--result-bg:url("${bg}")` : undefined}></div>
     <div class="result__grid" aria-hidden="true"></div>
     <main class="result__main">

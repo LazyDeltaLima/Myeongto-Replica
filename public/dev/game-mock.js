@@ -612,6 +612,9 @@ function buildResult(victory) {
       const lineup = shuffle(S.pool).slice(0, 8 + (i % 2)).map((c, k) => ({ id: k < 3 ? c.goldenId : c.chessId, golden: k < 3, tier: c.tier, row: 9 + (k % 4), col: 2 + k, items: [] }));
       const dmgDealt = [2310000, 1720000, 980000, 402000][i];
       const units = lineup.map((u, k) => ({ id: u.id, golden: u.golden, tier: u.tier, dmg: split(dmgDealt, k), final: split(leader[i], k), hidden: split(hiddenLeader[i], k) }));
+      // by damage type (物理, 法术, 真实, 元素): an operator deals one type, or a mix of two or three
+      const MIX = [[.78, .12, .1, 0], [0, .86, 0, .14], [1, 0, 0, 0], [.35, .45, .2, 0], [0, 1, 0, 0], [.6, 0, .4, 0], [0, .55, .05, .4]];
+      units.forEach((u, k) => { const by = (n) => MIX[(k + i * 2) % MIX.length].map((v) => Math.round(v * n)); Object.assign(u, { byType: by(u.dmg), finalByType: by(u.final), hiddenByType: by(u.hidden) }); });
       // the first unit has a summon behind it, one operator was sold mid-match
       units[0].summon = true;
       units.push({ id: S.pool[(i * 5 + 3) % S.pool.length].chessId, golden: false, tier: 5, dmg: Math.round(dmgDealt * 0.05), final: 0, hidden: 0, sold: true });

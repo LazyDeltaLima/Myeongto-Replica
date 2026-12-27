@@ -215,8 +215,8 @@ export class Unit {
     this.trait = {};            // profession runtime state
     // boss: damage to a shared leader pool (damage.js); assist: 联防 knock-outs of other players' enemies, by the leaker
     // (battle/deploy.js, created on the first one) — the settlement's per-operator charts (server/match/unitTally.js)
-    // byType: `dmg` by damage type (damage.js, the round damage panel)
-    this.stats = { dmg: 0, byType: [0, 0, 0, 0], kills: 0, heal: 0, taken: 0, attacks: 0, boss: 0, assist: /** @type {Record<string, number> | null} */ (null) };
+    // byType / bossByType: `dmg` / `boss` by damage type (damage.js; the round damage panel, the settlement's charts)
+    this.stats = { dmg: 0, byType: [0, 0, 0, 0], kills: 0, heal: 0, taken: 0, attacks: 0, boss: 0, bossByType: [0, 0, 0, 0], assist: /** @type {Record<string, number> | null} */ (null) };
     this.hidden = false;        // enemies inside a DISAPPEAR segment
     this.shown = false;         // … that a forced skill cast drew again where it vanished (battle/spawns.js _showHidden)
     this.moving = false;        // enemies: walked this tick (drawn on the move clip; ai.js updateEnemy)

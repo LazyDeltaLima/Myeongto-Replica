@@ -58,6 +58,13 @@ function checkResult(res, label) {
     for (const u of p.units) {
       for (const k of ['dmg', 'final', 'hidden']) assert.ok(Number.isInteger(u[k]) && u[k] >= 0, `${label} ${p.playerId} ${u.id}.${k}`);
       if (!res.hiddenReached) assert.equal(u.hidden, 0);
+      // the damage types split each number: the settlement's stacked bars (docs/rules/ui.md 「결산 대미지 · 연합 방어 탭」)
+      for (const k of ['dmg', 'final', 'hidden']) {
+        const types = u[k === 'dmg' ? 'byType' : `${k}ByType`];
+        assert.equal(Array.isArray(types), u[k] > 0, `${label} ${p.playerId} ${u.id}: ${k} by type exactly when there is any`);
+        // rounded per battle and type
+        if (types) assert.ok(types.length === 4 && Math.abs(types.reduce((s, v) => s + v, 0) - u[k]) <= 200, `${label} ${p.playerId} ${u.id}: ${k} ${u[k]} = Σ ${types}`);
+      }
       for (const [leaker, n] of Object.entries(u.assist || {})) {
         assert.notEqual(leaker, p.playerId, 'no knock-out of the own enemies');
         assert.ok(byId.has(leaker) && Number.isInteger(n) && n > 0);
@@ -114,12 +121,14 @@ test('tallyBattle: summons count for their summoner (board summon piece, battle-
 
 test('tallyBattle: leader damage is scaled down to what the pool credited the player; damage is taken as reported', () => {
   const ps = fakePs([{ uid: 1, kind: 'chess', id: 'chess_x_a' }, { uid: 3, kind: 'chess', id: 'chess_y_a' }]);
-  tallyBattle(gd, ps, [{ uid: 1, dmg: 500, boss: 300 }, { uid: 3, dmg: 200, boss: 100 }], { boss: 'final', bossCap: 200 });
+  tallyBattle(gd, ps, [{ uid: 1, dmg: 500, byType: [400, 100, 0, 0], boss: 300, bossByType: [200, 100, 0, 0] }, { uid: 3, dmg: 200, boss: 100 }], { boss: 'final', bossCap: 200 });
   tallyBattle(gd, ps, [{ uid: 1, dmg: 10, boss: 10 }], { boss: 'hidden', bossCap: 50 });
   const rows = unitRows(gd, ps);
   const x = rows.find((r) => r.id === 'chess_x_a'), y = rows.find((r) => r.id === 'chess_y_a');
   assert.deepEqual([x.final, y.final, x.hidden], [150, 50, 10], 'final scaled ×0.5 (400 reported, 200 credited); hidden under its cap');
   assert.deepEqual([x.dmg, y.dmg], [510, 200]);
+  assert.deepEqual([x.byType, x.finalByType, x.hiddenByType], [[400, 100, 0, 0], [100, 50, 0, 0], undefined], 'the types are scaled with their number; none reported, none sent');
+  assert.equal(y.byType, undefined);
 });
 
 test('unitRows: one row per base chess through an elite promotion; sold operators marked; 联防 assists kept by leaker', () => {
@@ -139,6 +148,8 @@ test('b.result wire check: the unit fields are optional and bounded (boss ≥ 0,
   const withUnit = (u) => ({ ...base, perPlayer: { p_0: { ...base.perPlayer.p_0, unitStats: [{ uid: 1, defId: 'char_x', dmg: 1, kills: 0, heal: 0, taken: 0, attacks: 0, ...u }] } } });
   assert.ok(isBattleResult(withUnit({})));
   assert.ok(isBattleResult(withUnit({ boss: 12.5, assist: { p_1: 3 }, ownerUid: 7 })));
+  assert.ok(isBattleResult(withUnit({ boss: 12.5, bossByType: [12.5, 0, 0, 0] })));
+  assert.ok(!isBattleResult(withUnit({ bossByType: [1, 2, 3, 4, 5] })));
   assert.ok(!isBattleResult(withUnit({ boss: -1 })));
   assert.ok(!isBattleResult(withUnit({ assist: { p_1: 1.5 } })));
   const assist = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`p_${i}`, 1]));

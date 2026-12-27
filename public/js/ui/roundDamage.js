@@ -12,7 +12,8 @@
 
 import { useEffect, useState } from '../../vendor/hooks.module.js';
 import { html } from './components.js';
-import { useGameData, Img } from './gameComponents.js';
+import { useGameData, OperatorCell } from './gameComponents.js';
+import { DamageTypeLegend, DamageTypeSegs } from './damageTypes.js';
 import { skinArt, skinAvatarUrl } from './skins.js';
 import { avatarFrameVar } from './playerDetail.js';
 import { fmtNum, isCombatPhase, ownDiyRecord, ownStandIn, roundDamageSource, roundDamageRows, ROUND_DAMAGE_ROWS } from './gameLogic.js';
@@ -78,8 +79,6 @@ const Swords = () => html`<svg class="icon rdmg__ic" viewBox="0 0 24 24" width="
 
 const pct = (/** @type {number} */ x) => (x > 0 && x < 0.01 ? '<1%' : `${Math.round(x * 100)}%`);
 
-/** The damage types in shared/roundDamage.js's DAMAGE_TYPES order: class and legend word (detailPanel.js DMG; 元素 = 'elemental'). */
-const TYPE_MARKS = [['phys', N_('物理')], ['arts', N_('法术')], ['true', N_('真实')], ['elem', N_('元素')]];
 /** @type {Array<['dmg' | 'heal', string]>} */
 const TABS = [['dmg', N_('伤害')], ['heal', N_('治疗')]];
 
@@ -128,18 +127,16 @@ export function RoundDamage({ pub, priv, myId, place, spectator = false }) {
         <span class="rdmg__sp"></span>
         <button type="button" class="rdmg__x" aria-label=${t('收起')} title=${t('收起')} onClick=${() => toggle(false)}>–</button>
       </header>
-      ${rows.some((r) => r.parts) ? html`<div class="rdmg__legend">${TYPE_MARKS.map(([id, label]) => html`<span key=${id} class=${`is-${id}`}>${t(label)}</span>`)}</div>` : null}
+      ${rows.some((r) => r.parts) ? html`<${DamageTypeLegend} class="rdmg__legend" />` : null}
       <ol class="rdmg__rows">
         ${rows.map((r, i) => {
           const rec = recOf(r.piece);
           const golden = !!gd.chess(r.piece.id)?.isGolden;
           const name = rec?.name || r.piece.id;
           const val = html`<span class="rdmg__val num">${fmtNum(r.value)}${full ? html`<small>${pct(r.share)}</small>` : null}</span>`;
-          const bar = html`<span class="rdmg__track"><i class=${r.parts ? 'is-stack' : heal ? 'is-heal' : ''} style=${`width:${(r.bar * 100).toFixed(1)}%`}>${r.parts
-            ? TYPE_MARKS.map(([id], k) => ((/** @type {number[]} */ (r.parts))[k] > 0 ? html`<span key=${id} class=${`is-${id}`} style=${`flex-grow:${(/** @type {number[]} */ (r.parts))[k].toFixed(3)}`}></span>` : null)) : null}</i></span>`;
+          const bar = html`<span class="rdmg__track"><i class=${r.parts ? 'dtybar' : heal ? 'is-heal' : ''} style=${`width:${(r.bar * 100).toFixed(1)}%`}>${r.parts ? html`<${DamageTypeSegs} parts=${r.parts} />` : null}</i></span>`;
           return html`<li key=${r.uid} class=${cx('rdmg__row', !heal && i === 0 && r.value > 0 && 'is-top')} title=${`${name}: ${fmtNum(r.value)}`}>
-            <span class=${cx('rdmg__av avfr', golden && 'is-golden')}><span class="avfr__av"><${Img} src=${rec ? skinAvatarUrl(m, rec, { skin: r.piece.skin }, sk) : null} alt=""
-              fallback=${html`<b class="rdmg__glyph">${[...name][0] || '?'}</b>`} /></span><i class="avfr__fr" aria-hidden="true"></i></span>
+            <${OperatorCell} class="rdmg__av" src=${rec ? skinAvatarUrl(m, rec, { skin: r.piece.skin }, sk) : null} name=${name} golden=${golden} />
             ${full ? html`<span class="rdmg__nm">${name}</span>${val}${bar}` : html`${bar}${val}`}
           </li>`;
         })}

@@ -270,19 +270,59 @@ export function UnitThumb({ kind = 'chess', id, golden, size = 'md', tier, showT
 /**
  * The thumbnail of an operator as it fielded, from a row that names its chess id (`u.id`) and what it fielded as: a 自选
  * slot (`u.diy`, the pick) draws its operator; a 补位 piece (`u.standInFor`) its stand-in, with the small 「替补」 mark —
- * the title names the chess it fielded for; a summon row (`u.kind` 'token') its summon. The result screen's lineup and
- * charts (m.result rows) and 规程's leader ranking (m.public leaderTop rows) draw through it: a bare UnitThumb of a 自选
+ * the title names the chess it fielded for; a summon row (`u.kind` 'token') its summon. 规程's leader ranking (m.public
+ * leaderTop rows) draws through it, the settlement through FieldedCell below: a bare UnitThumb of a 自选
  * slot id draws the slot record, whose art is none (its glyph 「선」). `ownSkin` / `skinsOf` as UnitThumb.
  * @param {{ u: { id: string, kind?: string, diy?: Bag | null, golden?: boolean, tier?: number, [key: string]: unknown }, size?: string,
  *   ownSkin?: boolean, skinsOf?: Record<string, string>|null }} props
  */
 export function FieldedThumb({ u, size = 'sm', ownSkin = false, skinsOf = null }) {
-  const chess = u.kind === 'token' ? null : data.lookup('chess', u.id);
+  const { chess, si, own } = u.kind === 'token' ? { chess: null, si: null, own: null } : fieldedRecord(u);
+  return html`<${UnitThumb} kind=${u.kind === 'token' ? 'token' : 'chess'} id=${u.id} golden=${u.golden} tier=${u.tier} size=${size} rec=${own}
+    ownSkin=${ownSkin} skinsOf=${skinsOf} title=${si ? tr('{name}（{note}）', { name: si.name, note: standInForText(chess.name) }) : undefined} />`;
+}
+
+/**
+ * An operator's cell as the teammates dialog draws it (autochess_player_detail_chess_item: the portrait 56 in the frame 64,
+ * a golden piece's frame orange, the tier numeral in the corner), sized by `--avfr` (css/player-detail.css). The frame's
+ * art is `--pd-frame` on an ancestor (ui/playerDetail.js avatarFrameVar). Shared by that dialog, the round damage rows and
+ * the settlement; `children`: what the caller lays over the portrait.
+ * @param {{ src: string | null, name?: string, golden?: boolean, tier?: number | null, title?: string, class?: string, children?: unknown }} props
+ */
+export function OperatorCell({ src, name = '', golden = false, tier = null, title, class: cls, children = null }) {
+  return html`<span class=${cx('avfr', cls, golden && 'is-golden')} title=${title}>
+    <span class="avfr__av"><${Img} src=${src} fallback=${html`<b class="avfr__glyph">${[...(name || '?')][0]}</b>`} /></span>
+    <i class="avfr__fr" aria-hidden="true"></i>
+    ${children}
+    ${tier ? html`<b class="avfr__rk num">${TIER_NUMERALS[Math.max(1, Math.min(6, tier | 0))]}</b>` : null}
+  </span>`;
+}
+const TIER_NUMERALS = ['', 'Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', 'Ⅵ'];
+
+/**
+ * FieldedThumb's row (`u`) in the OperatorCell: the settlement's lineups and charts.
+ * @param {Pick<Parameters<typeof FieldedThumb>[0], 'u' | 'ownSkin' | 'skinsOf'>} props
+ */
+export function FieldedCell({ u, ownSkin = false, skinsOf = null }) {
+  if (u.kind === 'token') {
+    const name = data.lookup('tokens', u.id)?.name || '';
+    return html`<${OperatorCell} src=${tokenAvatarUrl(data.get('assets'), u.id)} name=${name} title=${name} />`;
+  }
+  const { chess, rec, si } = fieldedRecord(u);
+  const name = rec?.name || '';
+  return html`<${OperatorCell} src=${rec ? skinAvatarUrl(data.get('assets'), rec, { own: ownSkin, of: skinsOf }) : null} name=${name} golden=${!!u.golden} tier=${u.tier ?? rec?.tier}
+    title=${si ? tr('{name}（{note}）', { name: si.name, note: standInForText(chess.name) }) : name}>
+    ${si ? html`<span class="avfr__si" data-standin=${si.charId} aria-hidden="true">${tr('替补')}</span>` : null}
+  <//>`;
+}
+
+/** What a fielded row draws: its 自选 pick's record, its 补位 stand-in's (`si`), else the chess. @param {{ id: string, diy?: Bag | null, standInFor?: unknown }} u */
+function fieldedRecord(u) {
+  const chess = data.lookup('chess', u.id);
   const backups = data.get('backups');
   const dr = u.diy && chess ? diyRecordFor(chess, u.diy, { chess: data.get('chess'), backups }) : null;
   const si = !dr && chess ? cardStandIn(chess, { unit: u, backups }) : null;
-  return html`<${UnitThumb} kind=${u.kind === 'token' ? 'token' : 'chess'} id=${u.id} golden=${u.golden} tier=${u.tier} size=${size} rec=${dr || si}
-    ownSkin=${ownSkin} skinsOf=${skinsOf} title=${si ? tr('{name}（{note}）', { name: si.name, note: standInForText(chess.name) }) : undefined} />`;
+  return { chess, rec: dr || si || chess, si, own: dr || si };
 }
 
 /**
@@ -294,11 +334,8 @@ export function FieldedThumb({ u, size = 'sm', ownSkin = false, skinsOf = null }
  * @returns {string|null}
  */
 export function fieldedAvatarUrl(u, { ownSkin = false, skinsOf = null } = {}) {
-  const chess = data.lookup('chess', u.id);
-  if (!chess) return null;
-  const backups = data.get('backups');
-  const dr = u.diy ? diyRecordFor(chess, u.diy, { chess: data.get('chess'), backups }) : null;
-  const rec = dr || cardStandIn(chess, { unit: u, backups }) || chess;
+  const { rec } = fieldedRecord(u);
+  if (!rec) return null;
   return skinAvatarUrl(data.get('assets'), rec, { own: ownSkin, of: skinsOf });
 }
 

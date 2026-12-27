@@ -1,6 +1,6 @@
 // Result screen tabs beside 同盟成员 (a feature of this fork, maintainer decision 2026-10-12; docs/rules/ui.md 「결산 대미지 ·
 // 연합 방어 탭」): 伤害 — every operator's damage over the whole match next to its leader damage (合计 / 最终攻势 / 隐秘核心),
-// with the players' shares of the leader's HP — and 联防 — who knocked out the enemies another player let through, by
+// each bar split by damage type, with the players' shares of the leader's HP — and 联防 — who knocked out the enemies another player let through, by
 // player and by operator (co-op only). The numbers are m.result players[].units / unite / bossPools
 // (server/match/unitTally.js); the data side is ui/gameLogic/resultCharts.js. A player's color is its chat faction's
 // (playerColors). The official settlement has neither tab.
@@ -11,7 +11,8 @@
 import { useState } from '../../vendor/hooks.module.js';
 import { html } from '../ui/components.js';
 import { useGameData } from '../ui/gameComponents.js';
-import { fmtNum, diyRecordFor, cardStandIn, damageRanking, playerSum, leaderPool, leaderOf, uniteFlows } from '../ui/gameLogic.js';
+import { DAMAGE_TYPE_MARKS, DamageTypeLegend, DamageTypeSegs } from '../ui/damageTypes.js';
+import { fmtNum, diyRecordFor, cardStandIn, damageRanking, playerSum, leaderPool, leaderOf, leaderTypesOf, uniteFlows } from '../ui/gameLogic.js';
 import { data } from '../data.js';
 import { chatFaction } from '../../../shared/local.js';
 import { t, N_ } from '../../../shared/i18n.js';
@@ -92,15 +93,25 @@ export function DamageTab({ r, myId, colors, Thumb }) {
   const shown = all ? rows : rows.slice(0, TOP_DAMAGE);
   const byId = new Map(players.map((p) => [p.playerId, p]));
   const roundName = t(ROUND_NAMES[round]);
-  /** @param {boolean} on @param {number} v @param {number} max @param {string | undefined} color */
-  const cell = (on, v, max, color) => html`<span class=${cx('rch-track', !on && 'is-off')}><span class="rch-bar" style=${`width:${(v / max) * 100}%;background:${color}`}></span></span>
+  // a result without the type numbers (an older stored record) keeps the bars in the player's color
+  const typed = rows.some((x) => x.totalParts || x.leaderParts);
+  /** @param {boolean} on @param {number} v @param {number} max @param {number[] | null} parts @param {string | undefined} color */
+  const cell = (on, v, max, parts, color) => html`<span class=${cx('rch-track', !on && 'is-off')}><span class=${cx('rch-bar', parts && 'dtybar')} style=${`width:${(v / max) * 100}%${parts ? '' : `;background:${color}`}`}>${parts ? html`<${DamageTypeSegs} parts=${parts} />` : null}</span></span>
     <span class=${cx('rch-val num', !on && 'is-off')}>${v > 0 ? fmtNum(v) : '—'}</span>`;
+  /** The numbers by type under a tooltip line. @param {unknown} types */
+  const typeLine = (types) => {
+    const list = DAMAGE_TYPE_MARKS.map(([, label], k) => [t(label), Math.round(Number(Array.isArray(types) ? types[k] : 0) || 0)]).filter(([, n]) => Number(n) > 0);
+    return list.length ? `  ${list.map(([w, n]) => `${w} ${n.toLocaleString('en-US')}`).join(' / ')}` : null;
+  };
   /** @param {ReturnType<typeof damageRanking>[number]} x @param {string} name @param {ChartPlayer} p */
   const tip = (x, name, p) => [
     `${name} / ${p.name}`,
     `${t('造成伤害')}: ${Math.round(/** @type {number} */ (x.unit.dmg)).toLocaleString('en-US')}`,
+    typeLine(x.unit.byType),
     r.bossPools.final ? `${t('领袖伤害')} / ${t('最终攻势')}: ${Math.round(/** @type {number} */ (x.unit.final)).toLocaleString('en-US')}` : null,
+    r.bossPools.final ? typeLine(leaderTypesOf(x.unit, 'final')) : null,
     r.bossPools.hidden ? `${t('领袖伤害')} / ${t('隐秘核心')}: ${Math.round(/** @type {number} */ (x.unit.hidden)).toLocaleString('en-US')}` : null,
+    r.bossPools.hidden ? typeLine(leaderTypesOf(x.unit, 'hidden')) : null,
     pool ? `${t('占领袖生命值')} (${roundName}): ${pctOf(leaderOf(x.unit, round), pool.maxHp)}` : null,
     x.unit.summon ? t('含召唤物') : null,
   ].filter(Boolean).join('\n');
@@ -117,6 +128,7 @@ export function DamageTab({ r, myId, colors, Thumb }) {
       ]} />
       <${Legend} players=${players} colors=${colors} focus=${focus} setFocus=${setFocus} valueText=${(/** @type {ChartPlayer} */ p) => pctOf(share(p), base)} />` : null}
     </div>
+    ${typed ? html`<${DamageTypeLegend} class="rch-types" />` : null}
     <div class="rch-rank" role="list">
       <div class="rch-row is-head">
         <span></span><span></span><span class="rch-cap">${t('点击排序')}</span>
@@ -130,12 +142,12 @@ export function DamageTab({ r, myId, colors, Thumb }) {
           <span class="rch-no num">${i + 1}</span>
           <span class=${cx('rch-thumb', x.unit.sold && 'is-sold')}><${Thumb} u=${x.unit} gd=${gd} own=${x.playerId === myId} pid=${x.playerId} /></span>
           <span class="rch-nm"><b>${name}</b><small>${coop ? html`<i class="rch-dot" style=${`background:${color}`}></i>${p.name}` : null}${x.unit.sold ? html`<em>${t('已出售')}</em>` : null}${x.unit.summon ? html`<em>${t('含召唤物')}</em>` : null}</small></span>
-          ${cell(!byLeader, x.total, maxT, color)}${cell(byLeader, x.leader, maxL, color)}
+          ${cell(!byLeader, x.total, maxT, x.totalParts, color)}${cell(byLeader, x.leader, maxL, x.leaderParts, color)}
         </div>`;
       })}
     </div>
     ${rows.length > TOP_DAMAGE ? html`<button type="button" class="rch-more" onClick=${() => setAll(!all)}>${all ? t('仅显示前 {n} 名', { n: TOP_DAMAGE }) : t('显示全部 {n} 名', { n: rows.length })}</button>` : null}
-    <p class="rch-cap">${t('颜色 = 玩家，两列各自按比例绘制')}</p>
+    <p class="rch-cap">${typed ? t('两列各自按比例绘制') : t('颜色 = 玩家，两列各自按比例绘制')}</p>
   </div>`;
 }
 

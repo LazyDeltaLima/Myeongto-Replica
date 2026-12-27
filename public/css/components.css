@@ -69,6 +69,17 @@
 .btn:not(:disabled):active { transform: translateY(1px); filter: brightness(.94); }
 .btn:focus-visible { outline: none; }
 
+/* ---- damage by type (js/ui/damageTypes.js): the legend and a bar's segments; sizes come from the screen ---- */
+.dty--phys { --dty: #e6e1d6; }
+.dty--arts { --dty: #5fb4ff; }
+.dty--true { --dty: #f2c14e; }
+.dty--elem { --dty: #b57bff; }
+.dtylegend { display: flex; flex-wrap: wrap; }
+.dtylegend span { display: inline-flex; align-items: center; white-space: nowrap; }
+.dtylegend span::before { content: ''; background: var(--dty); }
+.dtybar { display: flex; overflow: hidden; }
+.dtybar span { flex: 0 1 0; min-width: 1px; background: var(--dty); }
+
 .btn__icon { width: 1.15em; height: 1.15em; }
 /* the label is a flex item (a block) whose line box is the button's `line-height: 1`, but the glyphs' content area is
    about 1.4em (the CJK fonts), so its own box cut 0.2em off the top and bottom (3 px at 15 px; tools/ui-check.mjs

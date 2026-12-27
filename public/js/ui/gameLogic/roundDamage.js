@@ -25,6 +25,17 @@ export function roundDamageSource({ round = null, live = null, msg = null, board
 }
 
 /**
+ * A row's four damage-type numbers (shared/roundDamage.js DAMAGE_TYPES) as shares of their own sum; null when the report
+ * gave none (an older payload or record: the plain bar).
+ * @param {unknown} types @returns {number[] | null}
+ */
+export function damageShares(types) {
+  const list = Array.isArray(types) ? types.map((v) => Math.max(0, Number(v) || 0)) : [];
+  const sum = list.reduce((a, v) => a + v, 0);
+  return sum > 0 ? list.map((v) => v / sum) : null;
+}
+
+/**
  * The rows of a tab: every operator still on the board (a sold one has no piece to name — its number stays in the total),
  * most first, `share` of the total, `bar` against the top one. 'dmg' lists everyone, with `parts`, the row's damage by type
  * as shares of its own sum (null when the battle reported none: the plain bar); 'heal' lists those who healed.
@@ -45,8 +56,7 @@ export function roundDamageRows(pairs, board, limit, tab = 'dmg') {
     total += value;
     const piece = byUid.get(uid);
     if (!piece || (heal && !(value > 0))) continue;
-    const sum = heal ? 0 : types.reduce((a, v) => a + (Number(v) || 0), 0);
-    all.push({ uid, piece, value, parts: sum > 0 ? types.map((v) => (Number(v) || 0) / sum) : null });
+    all.push({ uid, piece, value, parts: heal ? null : damageShares(types) });
   }
   all.sort((a, b) => b.value - a.value || a.uid - b.uid);
   const top = all.length ? all[0].value : 0;

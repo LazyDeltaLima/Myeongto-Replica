@@ -80,7 +80,7 @@ const DAMAGED_KEY = `${FULL_KEY}.damaged`;
  * @typedef {{ id: string, golden: boolean, tier: number, items: string[], kind?: 'token', diy?: RecDiy,
  *   standInFor?: string | null }} LineupEntry
  * @typedef {{ id: string, golden: boolean, tier: number, dmg: number, final: number, hidden: number, diy?: RecDiy,
- *   standInFor?: string | null, sold?: boolean, summon?: boolean, assist?: Record<string, number> }} UnitRow
+ *   byType?: number[], finalByType?: number[], hiddenByType?: number[], standInFor?: string | null, sold?: boolean, summon?: boolean, assist?: Record<string, number> }} UnitRow
  * @typedef {{ bondId: string, layers: number, active: boolean }} BondRow
  * @typedef {{ maxHp: number, dealt: number }} BossPool
  * @typedef {{ final: BossPool | null, hidden: BossPool | null }} BossPools
@@ -227,6 +227,7 @@ function normalizePlayerRow(raw, quit = false) {
   const units = (Array.isArray(p.units) ? p.units : []).filter(isObj).slice(0, MAX_UNITS).map((u) => {
     /** @type {UnitRow} */
     const e = { id: str(u.id) || '', golden: bool(u.golden), tier: int(u.tier, 0), dmg: pos(u.dmg), final: pos(u.final), hidden: pos(u.hidden) };
+    for (const k of /** @type {const} */ (['byType', 'finalByType', 'hiddenByType'])) if (Array.isArray(u[k]) && u[k].length === 4) e[k] = u[k].map(pos);
     if (isObj(u.diy) && str(u.diy.charId)) {
       e.diy = { charId: str(u.diy.charId), skillIndex: Number.isInteger(u.diy.skillIndex) ? /** @type {number} */ (u.diy.skillIndex) : 0, uniEquipId: str(u.diy.uniEquipId) };
     }

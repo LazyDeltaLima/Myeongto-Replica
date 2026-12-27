@@ -4,6 +4,7 @@
 //   dmg      damage dealt to enemies in every battle the player fought (own battles, 联防, boss rounds) — the per-unit
 //            share of stats.dmgDealt (造成伤害)
 //   final    damage to the Final Assault leader's shared pool; hidden: to the Hidden Core leader's
+//   byType, finalByType, hiddenByType   those three by damage type (shared/roundDamage.js DAMAGE_TYPES), when there is any
 //   assist   联防 knock-outs of enemies other players let through, by the leaker (playerId → count)
 //
 // An operator is one row however often it was merged, elited or rebought: the key is its base chess id (a 自选 slot:
@@ -28,7 +29,7 @@ const MAX_UNIT_ROWS = 24;
 /**
  * One row of unitRows.
  * @typedef {{ id: string, golden: boolean, tier: number|null, diy?: object, standInFor?: string, sold?: true,
- *   summon?: true, dmg: number, final: number, hidden: number, assist?: Record<string, number> }} UnitRow
+ *   summon?: true, dmg: number, final: number, hidden: number, byType?: number[], finalByType?: number[], hiddenByType?: number[], assist?: Record<string, number> }} UnitRow
  */
 
 /**
@@ -54,12 +55,17 @@ function rowOf(gd, ps, piece) {
   const pick = typeof ps.diyPickOf === 'function' ? ps.diyPickOf(piece.id) : null;
   const key = pick ? `diy:${pick.charId}` : gd.baseIdOf(piece.id);
   let row = ps.unitTally.get(key);
-  if (!row) ps.unitTally.set(key, (row = { key, id: piece.id, dmg: 0, final: 0, hidden: 0, assist: {}, summon: false }));
+  if (!row) ps.unitTally.set(key, (row = { key, id: piece.id, dmg: 0, final: 0, hidden: 0, byType: [0, 0, 0, 0], finalByType: [0, 0, 0, 0], hiddenByType: [0, 0, 0, 0], assist: {}, summon: false }));
   row.id = piece.id;
   row.diy = pick ? { charId: pick.charId, skillIndex: pick.skillIndex, uniEquipId: pick.uniEquipId } : null;
   const si = !pick && typeof ps.fieldsStandIn === 'function' && ps.fieldsStandIn(piece.id) ? gd.standIn(piece.id) : null;
   row.standInFor = si && si.standInFor ? si.standInFor : null;
   return row;
+}
+
+/** Add a report's four damage-type numbers (none reported: nothing). @param {number[]} to @param {unknown} from @param {number} scale */
+function addTypes(to, from, scale) {
+  if (Array.isArray(from)) for (let i = 0; i < to.length; i++) to[i] += Math.max(0, Number(from[i]) || 0) * scale;
 }
 
 /**
@@ -89,7 +95,8 @@ export function tallyBattle(gd, ps, unitStats, { boss = null, bossCap = null } =
     const lead = boss ? Math.max(0, Number(u.boss) || 0) * scale : 0;
     let assists = 0;
     row.dmg += dmg;
-    if (boss) row[boss] += lead;
+    addTypes(row.byType, u.byType, 1);
+    if (boss) { row[boss] += lead; addTypes(row[`${boss}ByType`], u.bossByType, scale); }
     if (u.assist && typeof u.assist === 'object') {
       for (const [src, n] of Object.entries(u.assist)) {
         if (src === ps.playerId || !(Number(n) > 0)) continue;
@@ -122,6 +129,10 @@ export function unitRows(gd, ps) {
     if (!(r.dmg >= 0.5) && !(r.final >= 0.5) && !(r.hidden >= 0.5) && !assistSum) continue;
     /** @type {UnitRow} */
     const e = { id: r.id, golden: gd.isGolden(r.id), tier: gd.tierOf(r.id) ?? null, dmg: Math.round(r.dmg), final: Math.round(r.final), hidden: Math.round(r.hidden) };
+    for (const k of /** @type {const} */ (['byType', 'finalByType', 'hiddenByType'])) {
+      const types = r[k].map(Math.round);
+      if (types.some((/** @type {number} */ v) => v > 0)) e[k] = types;
+    }
     if (r.diy) e.diy = { ...r.diy };
     if (r.standInFor) e.standInFor = r.standInFor;
     if (!owned.has(r.key)) e.sold = true;

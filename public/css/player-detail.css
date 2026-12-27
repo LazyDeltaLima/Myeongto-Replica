@@ -100,7 +100,8 @@
 .pdetail__ops { padding-left: calc(10px * var(--k)); }
 /* The item itself (.avfr, its edge --avfr = 64 official units): the portrait 56 in the middle, the frame over it — the
    char_avatar_frame mask (--pd-frame on an ancestor's style) or a 2-unit grey border without the art. One rule for every
-   row that borrows the item: the round damage rows (ui/roundDamage.js, maintainer decision 2026-12-21). */
+   row that borrows the item (gameComponents.js OperatorCell): the round damage rows (maintainer decision 2026-12-21) and
+   the settlement (maintainer decision 2026-12-27). */
 .avfr { position: relative; flex: none; width: var(--avfr); height: var(--avfr); }
 .avfr__av { position: absolute; inset: 6.25%; overflow: hidden; background: #222; }
 .avfr__av img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -110,15 +111,16 @@
 }
 .avfr.is-golden .avfr__fr { border-color: #e9871c; }
 [style*='--pd-frame'] .avfr.is-golden .avfr__fr { background: #e9871c; }
+.avfr__glyph { display: grid; place-items: center; width: 100%; height: 100%; color: #ccc; font-weight: 400; font-size: calc(var(--avfr) * .34); }
+/* the tier numeral: 12 in a 17 box, 4 in from the corner; a small cell keeps it readable */
+.avfr__rk { --rk: max(calc(var(--avfr) * .1875), 6px); position: absolute; left: 6.25%; bottom: 6.25%; min-width: calc(var(--rk) * 1.417); padding: 0 calc(var(--rk) / 6); box-sizing: content-box;
+  background: rgba(0, 0, 0, .85); color: #fff; font-size: var(--rk); font-weight: 700; line-height: 1.417; text-align: center; }
+.avfr.is-golden .avfr__rk { color: #ffb43c; }
+/* the 「替补」 mark of a 补位 stand-in (as .uthumb__si), over the numeral's corner */
+.avfr__si { position: absolute; right: 6.25%; top: 6.25%; font-size: max(calc(var(--avfr) * .2), 8px); line-height: 1.2; padding: 0 .02rem; white-space: nowrap; background: var(--ice); color: var(--ice-900); font-weight: 700; opacity: .9; pointer-events: none; }
 .pdetail__op { --avfr: calc(64px * var(--k)); }
-.pdetail__glyph { display: grid; place-items: center; width: 100%; height: 100%; color: #ccc; font-style: normal; font-size: calc(22px * var(--k)); }
 .pdetail__gg { position: absolute; left: 50%; bottom: calc(3px * var(--k)); width: calc(56px * var(--k)); height: calc(22px * var(--k)); transform: translateX(-50%); pointer-events: none;
   background: var(--pd-gold, linear-gradient(0deg, rgba(233, 135, 28, .55), rgba(233, 135, 28, 0))) center / 100% 100% no-repeat; }
-.pdetail__rk {
-  position: absolute; left: calc(4px * var(--k)); bottom: calc(4px * var(--k)); min-width: calc(17px * var(--k)); height: calc(17px * var(--k)); padding: 0 2px;
-  background: rgba(0, 0, 0, .85); color: #fff; font-size: calc(12px * var(--k)); font-weight: 700; line-height: calc(17px * var(--k)); text-align: center;
-}
-.pdetail__op.is-golden .pdetail__rk { color: #ffb43c; }
 /* the field's own equipment bar (render/hud-bars.js EquipBar, shop_hud's equip_bg 74 × 30 with equip_0 / equip_1 at
    −12.8 / +13: equip_normal_icon 23 × 6 per item, a golden item's equip_gold_icon 31 × 14 — maintainer report
    2026-11-19: the dialog reuses it, not the dialog prefab's own slot bar), at .6 of its size over the portrait's top

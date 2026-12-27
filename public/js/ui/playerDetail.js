@@ -18,7 +18,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from '../../vendor/hooks.module.js';
 import { html, BondDisc, doctorNo } from './components.js';
-import { Img, BandTip, bandEffectHead } from './gameComponents.js';
+import { Img, BandTip, OperatorCell, bandEffectHead } from './gameComponents.js';
 import { sortBonds } from './gameLogic.js';
 import { bondIconUrl, bandIconUrl } from '../assetUrls.js';
 import { bondBoardOf } from './hudArt.js';
@@ -68,7 +68,7 @@ const artVar = (/** @type {string} */ name, /** @type {string} */ sprite) => {
 };
 
 /** The operator item's frame (char_avatar_frame) as `--pd-frame` for a style, '' without the local extract: the rows that
- *  borrow the item (css/player-detail.css .avfr — the round damage rows, ui/roundDamage.js) set it on their own root. */
+ *  borrow the item (gameComponents.js OperatorCell — the round damage rows, the settlement) set it on their own root. */
 export const avatarFrameVar = () => artVar('frame', 'char_avatar_frame');
 
 /**
@@ -126,13 +126,10 @@ function Operators({ lineup, own, skins }) {
       // the field's equipment bar (render/hud-bars.js EquipBar): equip_bg with a white pill per item, a golden item's
       // gold pill; none without items or past two slots (the field shows none there either)
       const eq = Array.isArray(u.equip) && u.equip.length && !(/** @type {number} */ (u.slots) > 2) ? u.equip.slice(0, 2) : null;
-      return html`<span key=${i} class=${cx('pdetail__op avfr', u.golden && 'is-golden')} title=${name || undefined}>
-        <span class="avfr__av"><${Img} src=${src} fallback=${html`<i class="pdetail__glyph">${[...(name || '?')][0]}</i>`} /></span>
-        <i class="avfr__fr" aria-hidden="true"></i>
+      return html`<${OperatorCell} key=${i} class="pdetail__op" src=${src} name=${name} title=${name || undefined} golden=${!!u.golden} tier=${tier}>
         ${u.golden ? html`<i class="pdetail__gg" aria-hidden="true"></i>` : null}
-        <b class="pdetail__rk num">${ROMAN[tier]}</b>
         ${eq ? html`<span class="pdetail__eq" aria-label=${`${eq.length}/2`}>${eq.map((g, k) => html`<i key=${k} class=${cx(k ? 'is-r' : 'is-l', g && 'is-gold')}></i>`)}</span>` : null}
-      </span>`;
+      <//>`;
     })}
   </div>`;
 }

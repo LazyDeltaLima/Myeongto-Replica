@@ -15,7 +15,7 @@
  *   alive: boolean, respawnLeft?: number }} UnitEnd
  * A unit's tally for the settlement charts (`unitStats`, server/match/unitTally.js).
  * @typedef {{ id: number, uid: number | null, defId: string, name: string, kind: string, dmg: number, kills: number,
- *   heal: number, taken: number, attacks: number, byType?: number[], boss?: number, assist?: Record<string, number>,
+ *   heal: number, taken: number, attacks: number, byType?: number[], boss?: number, bossByType?: number[], assist?: Record<string, number>,
  *   ownerUid?: number }} UnitStat
  * A player's part of the BattleResult (`_perPlayer`; `resolved` derived at result time).
  * @typedef {{ killed: number, total: number, leaked: LeakEntry[], perfect: boolean, killedInTotal: number,
@@ -502,7 +502,7 @@ export class BattleLifecycle {
           dmg: Math.round(u.stats.dmg), kills: u.stats.kills, heal: Math.round(u.stats.heal), taken: Math.round(u.stats.taken), attacks: u.stats.attacks,
         });
         if (u.stats.dmg > 0) e.byType = u.stats.byType.map(Math.round);
-        if (u.stats.boss > 0) e.boss = Math.round(u.stats.boss);
+        if (u.stats.boss > 0) { e.boss = Math.round(u.stats.boss); e.bossByType = u.stats.bossByType.map(Math.round); }
         if (u.stats.assist) e.assist = { ...u.stats.assist };
         let o = u.ownerUnit;
         for (let i = 0; o && o.uid == null && i < 8; i++) o = o.ownerUnit;

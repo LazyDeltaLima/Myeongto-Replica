@@ -539,7 +539,7 @@ export function compactResult(res) {
       unitStats: cap(p.unitStats, 160).filter(Boolean).map((u) => {
         /**
          * @type {{ uid: number | null, defId: string | null, kind: string, dmg: number, kills: number, heal: number,
-         *   taken: number, attacks: number, boss?: number, byType?: number[], assist?: Record<string, number>,
+         *   taken: number, attacks: number, boss?: number, byType?: number[], bossByType?: number[], assist?: Record<string, number>,
          *   ownerUid?: number }}
          */
         const o = {
@@ -549,7 +549,9 @@ export function compactResult(res) {
         };
         // the settlement charts' fields (server/match/unitTally.js), only when present
         if (fnum(u.boss) > 0) o.boss = Math.round(fnum(u.boss));
-        if (Array.isArray(u.byType) && u.byType.length === 4) o.byType = u.byType.map((/** @type {unknown} */ v) => Math.max(0, Math.round(fnum(v)))); // the round damage panel
+        for (const k of /** @type {const} */ (['byType', 'bossByType'])) { // the round damage panel, the settlement charts
+          if (Array.isArray(u[k]) && u[k].length === 4) o[k] = u[k].map((/** @type {unknown} */ v) => Math.max(0, Math.round(fnum(v))));
+        }
         if (u.assist && typeof u.assist === 'object') {
           /** @type {Record<string, number>} */
           const a = {};
