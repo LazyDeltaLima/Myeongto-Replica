@@ -1,7 +1,8 @@
 /* Official 卫戍协议 battle dialogs (js/ui/battleArt.js; docs/rules/ui.md 「공식 위수협약 UI」). Sizes and places are the
    client prefabs' in the 1280×720 canvas unit --pu (1 unit = 1.5 px at 1920 wide, as css/hud-art.css); sprites are the
    local-client extraction's, handed in as --ba-* variables. Motion follows the prefabs' clips where their lengths are
-   known; the curves themselves are [추정] (eased in / out, not keyed). */
+   known; the curves are not keyed from the clips: the entrances' are [추정], the closing one is a maintainer decision
+   (2026-12-26), beside the official one in docs/rules/ui.md 「공식 창이 닫히는 모습」. */
 
 .bart { --pu: var(--ui-u, .015rem); position: fixed; inset: 0; z-index: var(--z-banner); pointer-events: none; overflow: hidden;
   animation: bart-in .3s var(--ease-out) both; }
