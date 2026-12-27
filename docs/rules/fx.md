@@ -5458,7 +5458,7 @@ CN 11-08 갱신으로 바뀐 이펙트 번들 중 우리 추출물(EN)이 있는
 | `tempChessRegionClearWarningEffect` | `map_act1autochess_warning_01` | 준비 단계에 임시 정비 구역의 기물이 선 칸마다 빨간 네모 |
 | `maskEffectWhenGainChess` | `map_act1autochess_gainchess_01` | 새로 얻은 기물(`ON_SELF_GAIN_NEW_CHESS`, 합성 정예 포함)이 정비 구역·임시 정비 구역 칸에 놓일 때 그 칸에 한 번 |
 
-- **끝나는 때**: 앞의 둘은 끌기 상태를 나갈 때(`ON_EXIT_AUTOCHESS_DRAG_STATE`) 끝난다. 끌기 상태는 방향 고르기까지 포함하므로 판에 놓은 뒤에도 방향을 고르는 동안 남는다. 우리는 `holdPiece`가 풀릴 때, 방향 고르기가 안 열리면 놓고 0.4초 뒤 끈다.
+- **끝나는 때**: 앞의 둘은 끌기 상태를 나갈 때(`ON_EXIT_AUTOCHESS_DRAG_STATE`) 끝난다. 끌기 상태는 방향 고르기까지 포함하므로 판에 놓은 뒤에도 방향을 고르는 동안 남는다. 우리도 `holdPiece`가 풀릴 때 끄고, 방향 고르기가 안 열리면(방향 없이 놓는 소환물) 놓는 즉시 끈다. 전에는 방향 고르기가 열리기를 0.4초 기다려, 늑대 무리(소환물) 등을 놓은 뒤에도 두 표시가 남았다. 재발 방지: 원인 제거 — 기다리는 시간 없이 `render/app.js stepPrepDrag`가 끌기(`dragState`)와 방향 고르기(`held`)만 읽는다.
 - **놓을 수 있는 칸**: 공식은 배치 칸 강조와 같은 판정(`AutoChessDragState._CheckBuildable`)을 쓴다. 우리도 같은 `canPlace` 하나를 쓴다.
 - **규정**: 임시 정비 구역 자리가 장비 구역이라 빨간 네모를 안 그린다 [추정·CN: 읽은 EN 클라에는 장비 구역이 없음].
 - 바닥 층에 그리고 한도에 걸려 사라지지 않는다(`fxgame.js setBandTiles`, `id`가 있으면 하나가 옮겨 다님; 한 번짜리는 `playOnTile`). 칸이나 상태가 바뀔 때만 다시 맞춘다. 품질 낮음은 안 그린다.

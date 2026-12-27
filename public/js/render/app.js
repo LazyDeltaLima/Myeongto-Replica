@@ -525,9 +525,9 @@ export async function createFieldView(host, options = {}) {
   // ({ bundle, name, x, y, z } in world space); `bandSync` one more sync pass after the marks went
   /** @type {ReturnType<typeof bandMarkFxByUid>} */
   let bandMarkUids = new Map(), /** @type {{ bundle: string, name: string, x: number, y: number, z: number }[]} */ bandTiles = [], bandSync = false, bandTilesWait = false;
-  // 2026-12-22 (render/fxprep.js): the drag the place hint and the bench frame show for — `tile` the hinted one, `dropped` the
-  // time it was dropped on the board (they stay through the direction step, `wasHeld`: holdPiece took it); the warned tiles
-  /** @type {{ uid: unknown, tile: ReturnType<typeof placeHintTile>, deck: boolean, dropped: number | null, wasHeld: boolean } | null} */
+  // the drag the place hint and the bench frame show for (render/fxprep.js) — `tile` the hinted one; it outlives the drop
+  // only through the direction step (stepPrepDrag); the warned tiles
+  /** @type {{ uid: unknown, tile: ReturnType<typeof placeHintTile>, deck: boolean } | null} */
   let prepDrag = null;
   /** @type {ReturnType<typeof tempWarnTiles>} */
   let warnTiles = [];
@@ -1839,11 +1839,14 @@ export async function createFieldView(host, options = {}) {
     if (prepDrag?.deck) out.push({ bundle: PREP_FX_BUNDLE, name: PREP_FX.deck, ...boardWorld(GEO.HAND_ROW, 0, true), x: deckFrameCol(prepXf.toDisp) });
     return out;
   }
-  /** The drag's tile effects go with the direction step (or 400 ms after a drop that opened none). @param {number} now */
-  function stepPrepDrag(now) {
-    if (!prepDrag || prepDrag.dropped == null) return;
-    if (held.has(prepDrag.uid)) { prepDrag.wasHeld = true; return; }
-    if (prepDrag.wasHeld || now - prepDrag.dropped > 400) { prepDrag = null; bandSync = true; }
+  /**
+   * The drag's tile effects go as the piece is neither dragged nor held by the direction step (the client's drag state's
+   * exit). A drop's own handlers open that step (holdPiece) before the next frame, so a drop that opens none — a summon
+   * placed without a direction — ends them at once.
+   */
+  function stepPrepDrag() {
+    if (!prepDrag || dragState || held.has(prepDrag.uid)) return;
+    prepDrag = null; bandSync = true;
   }
 
   /** @param {DragPiece} piece */
@@ -1865,7 +1868,7 @@ export async function createFieldView(host, options = {}) {
     const key = 'p:' + p.uid;
     const v = views.get(key);
     if (!v) return;
-    prepDrag = { uid: p.uid, tile: null, deck: deckFrameOn(prepPieces, p.uid), dropped: null, wasHeld: false };
+    prepDrag = { uid: p.uid, tile: null, deck: deckFrameOn(prepPieces, p.uid) };
     bandSync = true;
     dragState = { uid: p.uid, key, view: v, from: p.from, home: v._home || { x: v.x, y: v.y, z: v.z } };
     if (v instanceof ItemView) {
@@ -1931,8 +1934,7 @@ export async function createFieldView(host, options = {}) {
     /** the drop target (`onTile`: a board tile or a hand slot) */
     const t = /** @type {DragSlot} */ (p.target);
     const onTile = !!(t && (t.area === 'board' || t.area === 'hand'));
-    if (prepDrag && t?.area === 'board' && !(v instanceof ItemView)) prepDrag.dropped = performance.now(); // its direction step may follow
-    else prepDrag = null;
+    if (t?.area !== 'board' || v instanceof ItemView) prepDrag = null; // (else its direction step may follow: stepPrepDrag)
     bandSync = true;
     if (v instanceof ItemView) {
       // the copy goes; dropped on a tile, the item flies there from where the copy stood, else it never left its slot
@@ -2850,7 +2852,7 @@ export async function createFieldView(host, options = {}) {
       // 2026-11-12: 规程's 指令 marks (fxband.js) in the prep — the operators' every frame while there are some (their views
       // are rebuilt, the layer loads late), the tiles' when they changed or until the effect index is up; a battle or
       // enterPrepMode's clear() takes both with the views and the layer's effects
-      stepPrepDrag(now);
+      stepPrepDrag();
       if (mode === 'prep' && (bandMarkUids.size || bandSync || bandTilesWait)) {
         if (bandMarkUids.size || bandSync) syncBandMarks(views, fxGame, true, bandMarkUids);
         if (bandSync || bandTilesWait) bandTilesWait = !fxGame.setBandTiles(prepTileFx());
