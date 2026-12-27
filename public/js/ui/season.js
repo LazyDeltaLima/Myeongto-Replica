@@ -10,7 +10,7 @@
 // (main.js); rooms are created and 랜덤 매칭 queued in the picked one. The update news and 作战提示 are the same in
 // every season.
 
-import { useState } from '../../vendor/hooks.module.js';
+import { useState, useEffect } from '../../vendor/hooks.module.js';
 import { DEFAULT_SEASON, isSeasonId, seasonInfo, seasonOf, newestPublicSeason, offeredSeasons, offeredFeatures } from '../../../shared/seasons.js';
 import { store, useStore, shallowEqual, loadPref, savePref } from '../store.js';
 /** @import { AppState } from '../store.js' */
@@ -21,6 +21,9 @@ import { setDocTitle } from './lang.js';
 
 /** The remembered pick (store.js loadPref). */
 export const SEASON_PREF = 'season';
+
+/** The seasons this browser has already been shown as NEW (store.js loadPref). */
+export const SEASONS_SEEN_PREF = 'seasonsSeen';
 
 /**
  * The seasons the server offers (ui.seasons, from the first pong). Before that pong answers (ui.seasons null) the page
@@ -190,9 +193,17 @@ export function installSeasons({ net, target = store, notify = (text) => toast(t
   return () => { offPong?.(); offStore?.(); offTitle?.(); };
 }
 
-/** The NEW mark of a season other than the default. @param {{ id: string }} p */
-function NewMark({ id }) {
-  return id === DEFAULT_SEASON ? null : html`<span class="season-new">NEW</span>`;
+/**
+ * The offered seasons this browser meets for the first time, remembered as seen at once: NEW marks a season on the first
+ * lobby visit only, as the patch notes' NEW does (ui/patchNotes.js). The default season is never new.
+ * @param {string[]} offered @returns {string[]}
+ */
+export function takeNewSeasons(offered) {
+  const stored = loadPref(SEASONS_SEEN_PREF, null);
+  const seen = /** @type {unknown[]} */ (Array.isArray(stored) ? stored : []);
+  const fresh = offered.filter((id) => id !== DEFAULT_SEASON && !seen.includes(id));
+  if (fresh.length) savePref(SEASONS_SEEN_PREF, [...seen, ...fresh]);
+  return fresh;
 }
 
 /** The line of the title's invitation card naming the room's season, when the link names another than the picked one. */
@@ -210,7 +221,13 @@ export function InviteSeason() {
 export function SeasonChip({ onPick = pickSeason }) {
   const st = useStore((s) => ({ offered: offeredSeasonsOf(s), picked: pickedSeason(s) }), shallowEqualDeep);
   const [open, setOpen] = useState(false);
+  const [fresh, setFresh] = useState(/** @type {string[]} */ ([]));
   const ref = useOutsideClose(open, setOpen);
+  // the first pong can add seasons to the public ones: the marks already up stay for the visit
+  useEffect(() => {
+    const met = takeNewSeasons(st.offered);
+    if (met.length) setFresh((had) => had.concat(met));
+  }, [st.offered.join()]);
   if (st.offered.length < 2) return null;
   /** @param {string} id */
   const choose = (id) => { setOpen(false); if (id !== st.picked) onPick(id); };
@@ -222,7 +239,7 @@ export function SeasonChip({ onPick = pickSeason }) {
     ${open ? html`<div class="season-menu" role="menu">
       ${st.offered.map((id) => html`<button key=${id} type="button" role="menuitemradio" aria-checked=${id === st.picked ? 'true' : 'false'}
         class=${`season-menu__row${id === st.picked ? ' is-on' : ''}`} onClick=${() => choose(id)}>
-        <span class="season-menu__name">${seasonName(id)}<${NewMark} id=${id} /></span><span class="season-menu__check" aria-hidden="true">${id === st.picked ? '✓' : ''}</span>
+        <span class="season-menu__name">${seasonName(id)}${fresh.includes(id) ? html`<span class="season-new">NEW</span>` : null}</span><span class="season-menu__check" aria-hidden="true">${id === st.picked ? '✓' : ''}</span>
       </button>`)}
       <div class="season-menu__foot">${t('干员调配与统计按赛季分开保存；作战提示与更新公告共用')}</div>
     </div>` : null}

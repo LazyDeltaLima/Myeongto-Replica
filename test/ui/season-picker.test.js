@@ -11,6 +11,7 @@ import { createStore, initialState } from '../../public/js/store.js';
 import {
   offeredSeasonsOf, hasSeasonPicker, pickedSeason, activeSeason, seasonFields, seasonQueueCounts, parseSeasonParam,
   installSeasons, pickSeason, loadPickedSeason, inviteSeasonOf, followActiveSeason,
+  takeNewSeasons,
 } from '../../public/js/ui/season.js';
 import { inviteLink } from '../../public/js/screens/room.js';
 import { seasonPref, setLoadoutSeason, installOwnershipSync } from '../../public/js/ui/loadoutSync.js';
@@ -163,6 +164,17 @@ test('pickSeason remembers a registry season only', () => withStorage((ls) => {
   assert.equal(ls.has('sp.pref.season'), false);
   pickSeason(NEXT);
   assert.equal(loadPickedSeason(), NEXT);
+}));
+
+test('a season is NEW on the first lobby visit only, and the default never', () => withStorage((ls) => {
+  assert.deepEqual(takeNewSeasons([DEFAULT_SEASON]), []);
+  assert.equal(ls.has('sp.pref.seasonsSeen'), false, 'nothing new: nothing remembered');
+  assert.deepEqual(takeNewSeasons([DEFAULT_SEASON, NEXT]), [NEXT], 'the first visit');
+  assert.deepEqual(takeNewSeasons([DEFAULT_SEASON, NEXT]), [], 'every later one');
+  assert.deepEqual(takeNewSeasons([DEFAULT_SEASON, NEXT, 'later']), ['later'], 'a season added later is new once');
+  assert.deepEqual(takeNewSeasons([DEFAULT_SEASON, NEXT, 'later']), []);
+  ls.set('sp.pref.seasonsSeen', '"bogus"');
+  assert.deepEqual(takeNewSeasons([DEFAULT_SEASON, NEXT]), [NEXT], 'an unreadable record counts as none');
 }));
 
 test('loadout settings per season: the default keeps the old keys, another season its own', () => withStorage(() => {

@@ -1093,7 +1093,7 @@ img.dd__i { opacity: .85; }
   background: linear-gradient(90deg, var(--mint-700), transparent 26%, transparent 74%, var(--mint-700));
 }
 .topbar__left { justify-self: start; display: flex; align-items: center; gap: .18rem; min-width: 0; }
-/* the NEW mark of a 卫戍协议 season other than the default (ui/season.js: the title's tabs, the lobby's season menu) */
+/* the NEW mark of a 卫戍协议 season on this browser's first lobby visit (ui/season.js takeNewSeasons: the lobby's season menu) */
 .season-new { display: inline-block; margin-left: .06rem; padding: 0 .05rem; font: 800 max(.11rem, 9px)/1.5 var(--font-num);
   color: #111; background: var(--gold); letter-spacing: .02em; vertical-align: middle; }
 .topbar__sep { width: 1px; height: .28rem; background: var(--line-2); }
