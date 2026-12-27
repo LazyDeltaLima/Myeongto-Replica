@@ -15,7 +15,7 @@
 //   avail    ROUND_RESET n (n uses a round) · ALL_LIMIT n (n a match) · COOLDOWN n (n rounds after a use; a handler may
 //            set `ev.cooldown`: 私募基金's 「冷却回合数等同于获得资金」) · DEFAULT (no limit: the cost keys price it)
 //   unusableAtSpecialRecruit — refused while a reward offer holds the shop row (the client's isSpecialRecruit: the same
-//            flag refuses 刷新 / 冻结, server/local-patch.js 「특수 상품 연출」)
+//            flag refuses 刷新 / 冻结, docs/rules/ui.md 「상점 화면」)
 // The client's skill classes exist only in the CN client (AutoChessPlayerSkillStatus, AutoChessBattleSceneUsePlayerSkillUp);
 // what they check is read from the table's fields and texts. [ASSUMED·CN] PREP only, and not after Ready (as every prep
 // intent: player/prep.js _gate); a COOLDOWN of n used in round r is ready again in round r + n (it counts down at each

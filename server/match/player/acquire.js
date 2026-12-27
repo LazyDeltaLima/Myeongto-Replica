@@ -14,9 +14,11 @@
  */
 /**
  * A queued pick-one offer (pushRewardOffer, pushItemOffer, effects): its tier, `source` ('merge' = the promotion reward),
- * the bar's `label` and its cards at their price; `seq` its number (server/local-patch.js: a new one plays the clip).
+ * the bar's `label` and its cards at their price; `seq` its number among the player's offers
+ * (PlayerState.offerSeq), sent as shop.rewardOffer.seq: a new one plays the shop's special clip once (docs/rules/ui.md
+ * 「상점 화면」).
  * @typedef {{ tier: number | null, source: string, label: string | null,
- *   slots: Array<{ kind: string, id: string, price: number, sold: boolean }>, seq?: number }} Offer
+ *   slots: Array<{ kind: string, id: string, price: number, sold: boolean }>, seq: number }} Offer
  */
 /**
  * The fields of an item's data record this file reads.
@@ -287,7 +289,7 @@ export class PlayerAcquire {
       }
     }
     if (!list.length) return null;
-    const offer = { tier: t, source, label: typeof label === 'string' && label ? label : null, slots: list.slice(0, MAX_OFFER_SLOTS).map((id) => ({ kind: 'chess', id, price: ro.price, sold: false })) };
+    const offer = { tier: t, source, label: typeof label === 'string' && label ? label : null, slots: list.slice(0, MAX_OFFER_SLOTS).map((id) => ({ kind: 'chess', id, price: ro.price, sold: false })), seq: ++this.offerSeq };
     this.offers.push(offer);
     this.dirty();
     return offer;
@@ -303,7 +305,7 @@ export class PlayerAcquire {
   pushItemOffer(ids, { source = 'effect', tier = null, label = null } = {}) {
     const list = [...new Set(Array.isArray(ids) ? ids : [])].filter((id) => this.gd.item(id) && this.m.itemPool.canGain(id)).slice(0, MAX_OFFER_SLOTS);
     if (!list.length) return null;
-    const offer = { tier: Number.isInteger(tier) ? tier : null, source, label: typeof label === 'string' && label ? label : null, slots: list.map((id) => ({ kind: 'item', id, price: 0, sold: false })) };
+    const offer = { tier: Number.isInteger(tier) ? tier : null, source, label: typeof label === 'string' && label ? label : null, slots: list.map((id) => ({ kind: 'item', id, price: 0, sold: false })), seq: ++this.offerSeq };
     this.offers.push(offer);
     this.dirty();
     return offer;

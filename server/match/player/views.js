@@ -28,7 +28,7 @@ export class PlayerViews {
    * The outfit a piece wears (docs/rules/upstream.md 「오퍼레이터 스킨」), or null: an operator its player's choice for
    * the operator of its body (skinFor: a 补位 stand-in's body, a 自选 slot's pick); a summon its owner piece's — the
    * owner's skinId, which the client turns into the summon's own outfit through the skin's `tokenSkinMap`; an item none.
-   * @param {any} p a board / hand / temp piece
+   * @param {Piece | null | undefined} p a board / hand / temp piece
    * @returns {string|null}
    * @this {PlayerState}
    */
@@ -148,6 +148,8 @@ export class PlayerViews {
       alive: this.alive,
       lp: this.lp,
       funds: this.funds,
+      // the round-start dialog's 获得 (public/js/ui/phaseArt.js useRoundGold); absent before the first round
+      ...(this._roundGold ? { roundGold: { round: this._roundGold.round, gain: Math.max(0, this._roundGold.gain) } } : {}),
       bandId: this.bandId,
       // 规程's active 指令: stage, cost, uses, cooldown, usable (server/match/match/bandSkill.js bandSkillView)
       bandSkill: typeof this.m.bandSkillView === 'function' ? this.m.bandSkillView(this) : null,
@@ -178,13 +180,16 @@ export class PlayerViews {
         freeRefreshes: this.shop.freeRefreshes,
         // the player's 刷新 count this match: the bar plays the official card_item_refresh when it goes up (ui/shopBar.js)
         refreshes: this.stats.refreshes,
+        // the strategy acts on the player's next manual refresh (onNextRefresh, content/bands/meta.js): the refresh button's
+        // border glows (public/css/refresh-boost.css)
+        refreshBoost: this.m.dispatch(this, 'onNextRefresh', { acts: false }, { quiet: true }).acts === true,
         frozen: this.shop.frozen,
         slots,
         // the kind of every slot in display order, empty ones included (an empty item slot draws as one)
         kinds: this._shopKinds().slice(),
         // `source` 'merge' = the promotion reward (晋升奖励); any other offer (a strategy, an item, a 特质) carries the
-        // `label` the bar shows instead; `queued` = offers waiting behind it (player report #6 after 0.1.0)
-        rewardOffer: offer ? { tier: offer.tier, source: offer.source === 'merge' ? 'merge' : 'special', label: offer.label || null, queued: this.offers.length - 1, slots: offer.slots.map((s) => ({ kind: s.kind === 'item' ? 'item' : 'chess', id: s.id, price: s.price, sold: !!s.sold })) } : null,
+        // `label` the bar shows instead; `queued` = offers waiting behind it (player report #6 after 0.1.0); `seq`: Offer.seq
+        rewardOffer: offer ? { tier: offer.tier, source: offer.source === 'merge' ? 'merge' : 'special', label: offer.label || null, queued: this.offers.length - 1, seq: offer.seq, slots: offer.slots.map((s) => ({ kind: s.kind === 'item' ? 'item' : 'chess', id: s.id, price: s.price, sold: !!s.sold })) } : null,
       },
       hand: this.hand.map((p) => (p ? this.pieceView(p) : null)),
       // the whole temp row, the hidden queue behind the five visible 临时整备区 slots included; the client draws only the five

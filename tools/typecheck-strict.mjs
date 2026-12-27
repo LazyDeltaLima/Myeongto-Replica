@@ -56,6 +56,7 @@ const ANY_FREE = [
   'public/js/render',
   'public/js/ui/prefab',
   'server/sim/battle',
+  'server/sim/content/bands',
   'server/sim/content/bonds/nation',
   'server/sim/content/enemies',
   'server/sim/content/items/effects',

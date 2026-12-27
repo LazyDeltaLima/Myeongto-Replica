@@ -229,8 +229,16 @@ export class PlayerState {
      *   kinds?: string[], layout?: { chess: number, item: number } }}
      */
     this.shop = { level: 1, upgradePrice: this.gd.upgradeBase(1) ?? 0, slots: [], frozen: false, freeRefreshes: 0 };
-    /** reward offers queue (merge rewards, special refreshes): { tier, source, label, slots: [{ kind, id, price, sold }] } */
+    /** reward offers queue (merge rewards, special refreshes): { tier, source, label, slots: [{ kind, id, price, sold }], seq } */
     this.offers = /** @type {import('./player/acquire.js').Offer[]} */ ([]);
+    /** the number of the last offer queued (Offer.seq) */
+    this.offerSeq = 0;
+    /**
+     * the funds the current round start credited (`gain`: income, pending funds, onRoundStart grants), counted by
+     * addFunds while Match.startRound holds it `open`; null before the first round (m.private `roundGold`)
+     * @type {{ round: number, gain: number, open: boolean } | null}
+     */
+    this._roundGold = null;
     /** @type {Array<Piece | null>} */
     this.hand = new Array(HAND_SIZE).fill(null);
     /** @type {Array<Piece | null>} */

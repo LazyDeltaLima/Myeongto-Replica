@@ -450,14 +450,21 @@ export class MatchPhases {
       this.wave = buildNormalWave(this.gd, this.rngWaves, this.factions, r);
     }
     if (r === 1) this.logRound(() => startRecord(this));
-    for (const ps of alive) ps.startRound(r);
-    for (const ps of alive) this.dispatch(ps, 'onRoundStart', { round: r, shopFresh: ps._shopFresh || [] });
-    // an eliminated player's pending 信标 gift still goes to its teammate (effects flagged afterElimination; GitHub #86)
-    for (const ps of this.order) {
-      if (ps.alive) continue;
-      try { this.dispatcher.dispatchEliminated(ps, 'onRoundStart', { round: r }); } catch (e) { this.reportError('dispatch onRoundStart (eliminated)', e); }
+    // every fund credited from here to the recompute is the round start's 获得 (m.private `roundGold`): the client cannot
+    // diff its funds, m.private with the new ones goes out before the throttled m.public that says ROUND_START
+    for (const ps of this.order) ps._roundGold = { round: r, gain: 0, open: true };
+    try {
+      for (const ps of alive) ps.startRound(r);
+      for (const ps of alive) this.dispatch(ps, 'onRoundStart', { round: r, shopFresh: ps._shopFresh || [] });
+      // an eliminated player's pending 信标 gift still goes to its teammate (effects flagged afterElimination; GitHub #86)
+      for (const ps of this.order) {
+        if (ps.alive) continue;
+        try { this.dispatcher.dispatchEliminated(ps, 'onRoundStart', { round: r }); } catch (e) { this.reportError('dispatch onRoundStart (eliminated)', e); }
+      }
+      for (const ps of alive) ps.recompute();
+    } finally {
+      for (const ps of this.order) if (ps._roundGold) ps._roundGold.open = false;
     }
-    for (const ps of alive) ps.recompute();
     this.setDeadline(DELAYS.ROUND_START / 1000, () => this.afterRoundStart(), { silent: this.soloUntimed });
     this.markPublic();
     // eliminated humans and spectator seats scout the board of the player they follow through the round's prep, not

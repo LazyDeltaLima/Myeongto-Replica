@@ -131,8 +131,6 @@ export function consoleAllowed(m, ps, env = process.env) {
 
 const FIXED_FUNDS = debugMode() ? debugFunds() : null;
 let fundsPinInstalled = false;
-/** Whether the funds accessor is installed (local-patch.js roundGold reads the gross credit while pinned). */
-export const fundsPinActive = () => fundsPinInstalled;
 /** The value the player's funds are pinned to, or null. */
 export const fundsPinOf = (/** @type {PlayerState} */ ps) => (ps.isBot ? null : ps.debugFundsPin === undefined ? FIXED_FUNDS : ps.debugFundsPin);
 function installFundsPin() {

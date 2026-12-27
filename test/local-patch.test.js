@@ -1405,7 +1405,7 @@ test('佩佩 博学多通: special refreshes do not stack — one saved from Lv2
   m.dispose();
 });
 
-test('갱신 버튼 강조: 佩佩\'s pending special refresh makes the refresh button glow in 盟约 and in 规程, whose table names the rule shop_up_bond_refresh_once (server/local-patch.js refreshBoost reads it through bands/meta.js bandRuleKey; docs/rules/README.md)', async () => {
+test('갱신 버튼 강조: 佩佩\'s pending special refresh makes the refresh button glow in 盟约 and in 规程, whose table names the rule shop_up_bond_refresh_once (the same handler under both names: bands/meta.js onNextRefresh; docs/rules/README.md)', async () => {
   const { ACT3 } = await import('./helpers/seasonPieces.js');
   for (const season of [null, 'act3autochess']) {
     const h = makeMatch({ mode: 'solo', humans: 1, seed: 1, ...(season ? { data: ACT3, season, modeId: 'mode_single_1' } : {}) }).start();
@@ -1424,8 +1424,74 @@ test('갱신 버튼 강조: 佩佩\'s pending special refresh makes the refresh 
   }
 });
 
-test('특수 상품 연출: each pick-one offer the shop row shows carries a new shop.rewardOffer.seq; a 特殊刷新 refresh sends no special mark (server/local-patch.js)', async () => {
-  await import('../server/local-patch.js');
+// Every strategy that acts on the manual refresh lights the button exactly when the next refresh sets it off: what the
+// refresh did (the strategy's grant, funds, bond cards) is compared with what the view said before it, over two rounds.
+test('갱신 버튼 강조: the button glows before a refresh exactly when that refresh sets the strategy off — 두요야·오키드·키아베 (맹약), 피구리노·키아베 (규정), and a 지령 of 피구리노 taken from it (bands/meta.js onNextRefresh and onRefresh ask one function)', async () => {
+  const { ACT3 } = await import('./helpers/seasonPieces.js');
+  const act3 = { data: ACT3, season: 'act3autochess', modeId: 'mode_single_1' };
+  // expected: the glow before refresh 1, 2, … of round 1, then of round 2
+  const T = true, F = false;
+  const cases = [
+    { name: '두요야', band: 'band_duyaoy', expect: [[T, T, F, F], [T, T, F]] },
+    { name: '오키드', band: 'band_orchid', expect: [[T, T, T], [T]] },
+    // 맹약 키아베: every 6th refresh of the match, so round 2 goes on counting
+    { name: '키아베', band: 'band_chiave', grants: true, expect: [[F, F, F, F], [F, T, F, F, F, F, F, T, F]] },
+    { name: '전략 없음', band: null, expect: [[F, F], [F]] },
+    { name: '규정 피구리노', band: 'band_siracusa', season: act3, funds: true, expect: [[T, F, F], [T, F]] },
+    // 규정 키아베: the 4th of the round, once a round
+    { name: '규정 키아베', band: 'band_bond', season: act3, grants: true, expect: [[F, F, F], [F, F, F, T, F, F, F, F]] },
+    { name: '규정, 피구리노의 지령을 받음', band: 'band_amiya', command: 'band_siracusa', season: act3, funds: true, expect: [[T, F, F], [T, F]] },
+  ];
+  for (const c of cases) {
+    // a match whose shop holds the 시라쿠사 operators 키아베 gives, at shop level 4
+    const start = (/** @type {number} */ seed) => makeMatch({ mode: 'solo', humans: 1, seed, ...(c.season ?? {}) }).start();
+    let h = start(1);
+    for (let seed = 2; [...h.m.disabledBonds].includes('siracusaShip'); seed++) { h.m.dispose(); h = start(seed); }
+    h.toPrep(1, c.season ? { band: 'band_amiya' } : {});
+    const m = h.m, ps = h.ps('p_0');
+    ps.shop.level = 4; ps.bandId = c.band; ps.counters = {};
+    if (c.command) ps.bandCommand = c.command;
+    let gifts = 0;
+    const acquire = ps.acquireChess;
+    ps.acquireChess = function (id, o) { if (o?.source === 'band') gifts++; return acquire.call(this, id, o); };
+    c.expect.forEach((glows, k) => {
+      m.round = 1 + k; ps.round.refreshes = 0;
+      glows.forEach((want, i) => {
+        const at = `${c.name}, round ${m.round}, refresh ${i + 1}`;
+        ps.funds = 50; ps.shop.freeRefreshes = 0;
+        for (const p of [...ps.hand, ...ps.temp]) if (p && p.kind === 'chess') ps._detach(ps.find(p.uid));
+        assert.equal(ps.privateView().shop.refreshBoost, want, at);
+        const before = gifts;
+        assert.equal(m.handle('p_0', { t: 'g.refresh' }).ok, true, at);
+        if (c.grants) assert.equal(gifts - before, want ? 1 : 0, `${at}: the operator given`);
+        if (c.funds) assert.equal(ps.funds - 50 + m.gd.refreshPrice, want ? 1 : 0, `${at}: the funds given`);
+      });
+    });
+    assert.equal(m.dispatcher.errors, 0, c.name);
+    m.dispose();
+  }
+});
+
+test('라운드 시작 획득 재화: m.private roundGold is what the round start credited — also under the console\'s funds pin — and nothing earned later in the round (Match.startRound, PlayerEconomy.addFunds)', async () => {
+  const h = makeMatch({ mode: 'solo', humans: 1, seed: 1 }).start();
+  const m = h.m, ps = h.ps('p_0');
+  assert.equal('roundGold' in ps.privateView(), false, 'no round has started');
+  h.toPrep(1);
+  assert.deepEqual(ps.privateView().roundGold, { round: 1, gain: m.gd.income(1) });
+  ps.addFunds(7);
+  assert.equal(ps.privateView().roundGold.gain, m.gd.income(1), 'a later gain is not the round start\'s');
+  ps.pendingFunds = 3; ps.funds = 0;
+  m.startRound(2);
+  assert.deepEqual(ps.privateView().roundGold, { round: 2, gain: m.gd.income(2) + 3 });
+  assert.equal(ps.funds, m.gd.income(2) + 3);
+  // the pin's accessor (local-console.js installFundsPin): the funds read the same before and after the credit
+  Object.defineProperty(ps, 'funds', { configurable: true, get: () => 99, set() {} });
+  m.startRound(3);
+  assert.deepEqual(ps.privateView().roundGold, { round: 3, gain: m.gd.income(3) });
+  m.dispose();
+});
+
+test('특수 상품 연출: each pick-one offer the shop row shows carries a new shop.rewardOffer.seq; a 特殊刷新 refresh sends no special mark (Offer.seq, server/match/player/acquire.js)', async () => {
   const { makeMatch } = await import('./match/harness.js');
   const h = makeMatch({ mode: 'solo', humans: 1, seed: 1 }).start();
   h.toPrep(1);

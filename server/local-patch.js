@@ -47,10 +47,7 @@ import { CHAT_MAX_LEN, CHAT_COOLDOWN_MS, CHAT_HISTORY, seasonChatFaction } from 
 import { sendSession } from './net.js';
 import { OK, fail } from './reply.js';
 import { cleanLine } from './text.js';
-import { PlayerState } from './match/PlayerState.js';
-import { Match } from './match/Match.js';
-import { consoleMessage, debugMode, fundsPinActive, fundsPinOf, isConsoleMessage } from './local-console.js';
-import { bandRuleKey } from './sim/content/bands/meta.js';
+import { consoleMessage, debugMode, isConsoleMessage } from './local-console.js';
 
 export { debugFunds, debugMode, DEBUG_PIN_DEFAULT } from './local-console.js';
 
@@ -58,6 +55,7 @@ export { debugFunds, debugMode, DEBUG_PIN_DEFAULT } from './local-console.js';
  * @typedef {import('./lobby.js').Lobby} Lobby
  * @typedef {import('./lobby.js').Room} Room
  * @typedef {import('./net.js').Session} Session
+ * @typedef {import('./match/Match.js').Match} Match
  */
 
 /** SP_MAX_BOTS: AI teammates a room may hold, or null when only the seats limit them (unset). */
@@ -335,100 +333,6 @@ export function onMatchEnd(lobby, room, summary = null) {
   c.factions.clear();
   lobby.broadcastRoom(room, factionsMsg(c));
 }
-
-// 갱신 버튼 강조 (refresh boost): m.private shop.refreshBoost = the player's strategy acts on its NEXT manual refresh, so
-// the client makes the refresh button's border glow (public/js/ui/shopBar.js, css/refresh-boost.css). Mirrors the
-// conditions of the band handlers in server/sim/content/bands/meta.js:
-//   杜遥夜 band_first_self_refresh_present_char   the round's first 2 manual refreshes
-//   梓兰   band_shop_refresh_copy_max_lv_char      every manual refresh
-//   佩佩   up_shop_next_refresh_must_present_bond_char  a special refresh is pending (after a listed level-up)
-//   贾维   refresh_shop_count_gain_coin_bond_char_chess the next refresh completes refresh_count, round cap not reached
-// A season's other name for one of these rules (规程's 佩佩 shop_up_bond_refresh_once) is read through bandRuleKey, the
-// handler table's own aliases, so no season's spelling is listed here.
-/** @param {PlayerState} ps */
-export function refreshBoost(ps) {
-  return bandBuffs(ps).some((b) => buffBoosts(ps, b));
-}
-
-/** @typedef {{ key?: string, bb?: Record<string, unknown> }} BandBuff a band's buff record (data/bands.json `buffs`) */
-
-/** @param {PlayerState} ps @returns {BandBuff[]} */
-const bandBuffs = (ps) => {
-  const band = ps.bandId ? ps.gd.band(ps.bandId) : null;
-  return band && Array.isArray(band.buffs) ? band.buffs : [];
-};
-
-/** Whether this band buff acts on the player's next manual refresh. @param {PlayerState} ps @param {BandBuff | null} b */
-function buffBoosts(ps, b) {
-  const bb = b?.bb || {};
-  const c = (/** @type {string} */ k) => (Number.isFinite(/** @type {Record<string, number>} */ (ps.counters)?.[k]) ? /** @type {Record<string, number>} */ (ps.counters)[k] : 0);
-  const n = (/** @type {unknown} */ v, /** @type {number} */ d) => (Number.isFinite(Number(v)) ? Math.trunc(Number(v)) : d);
-  switch (b?.key ? bandRuleKey(b.key) : null) {
-    case 'band_first_self_refresh_present_char': return (ps.round?.refreshes || 0) < 2;
-    case 'band_shop_refresh_copy_max_lv_char': return true;
-    case 'up_shop_next_refresh_must_present_bond_char': return c('band:pepe:special') > 0;
-    case 'refresh_shop_count_gain_coin_bond_char_chess': {
-      const every = n(bb.refresh_count, 0);
-      const used = c('band:chiave:r') === ps.m?.round ? c('band:chiave') : 0;
-      return every > 0 && (c('band:chiave:refreshes') + 1) % every === 0 && used < n(bb.max_count, Infinity);
-    }
-    default: return false;
-  }
-}
-
-// 특수 상품 연출: the client plays card_whole_refresh_special instead of _normal when the shop's goods it is showing are
-// special — a pick-one reward offer (the client's AutoChessBattleShopMainView._RenderUnfoldView: on a
-// refreshSeq change, isSpecialRecruit = the server's isSpecialGoods != NORMAL — COMB / BUFF; the same flag refuses 刷新 /
-// 冻结 with 「请选择奖励」, AutoChessBattleUIController._OnShopRefresh). Our offers (晋升奖励 = COMB, a strategy's /
-// item's / 特质's offer = BUFF) take the shop row in the same way, so each queued offer gets a number the view sends as
-// shop.rewardOffer.seq: a new one plays the special clip once (ui/shopBar.js, docs/rules/ui.md 「상점 화면」). A strategy's
-// 「特殊刷新」 refresh (杜遥夜 / 梓兰 / 佩佩) leaves normal goods and plays the normal clip.
-/** @typedef {(this: PlayerState, ...args: unknown[]) => { seq?: number } | null | undefined} PushOffer */
-const offerMethods = /** @type {Record<string, PushOffer>} */ (/** @type {unknown} */ (PlayerState.prototype));
-// a function that writes `this.x` reads as a constructor to the type checker, so the counter moves here
-const nextOfferSeq = (/** @type {PlayerState} */ ps) => (ps.offerSeq = (Number(ps.offerSeq) || 0) + 1);
-for (const k of ['pushRewardOffer', 'pushItemOffer']) {
-  const upstream = offerMethods[k];
-  /** @type {PushOffer} */
-  const pushOffer = function pushOffer(...args) {
-    const offer = upstream.apply(this, args);
-    if (offer) offer.seq = nextOfferSeq(this);
-    return offer;
-  };
-  offerMethods[k] = pushOffer;
-}
-
-const upstreamPrivateView = PlayerState.prototype.privateView;
-PlayerState.prototype.privateView = function privateView() {
-  const v = upstreamPrivateView.call(this);
-  try { if (v && v.shop) /** @type {{ refreshBoost?: boolean }} */ (v.shop).refreshBoost = refreshBoost(this); } catch { /* display only */ }
-  if (v && v.shop && v.shop.rewardOffer) /** @type {{ seq?: number }} */ (v.shop.rewardOffer).seq = Number(this.offers?.[0]?.seq) || 0;
-  return v;
-};
-
-// The round-start dialog's 获得 (public/js/ui/phaseArt.js useRoundGold): the funds Match.startRound credited each player
-// (income + pending + onRoundStart grants), sent as m.private `roundGold { round, gain }`. The client cannot diff its
-// funds: m.private (new funds) goes out before the throttled m.public (phase ROUND_START), so its baseline was already
-// the new value (0 on every round), and a debug-pinned player's funds never change. While pinned, the gross credit counts.
-const upstreamMatchStartRound = Match.prototype.startRound;
-Match.prototype.startRound = /** @param {number} r */ function startRound(r) {
-  const list = Array.isArray(this.order) ? this.order : [];
-  for (const ps of list) if (ps) ps._roundGold = { round: r, gain: 0, on: true };
-  try { return upstreamMatchStartRound.call(this, r); } finally { for (const ps of list) if (ps && ps._roundGold) ps._roundGold.on = false; }
-};
-const upstreamAddFunds = PlayerState.prototype.addFunds;
-PlayerState.prototype.addFunds = /** @param {number} n @param {{ reason?: string }} [opts] */ function addFunds(n, opts) {
-  const got = upstreamAddFunds.call(this, n, opts);
-  const rg = this._roundGold;
-  if (rg && rg.on) rg.gain += fundsPinOf(this) == null || !fundsPinActive() ? got : Math.trunc(Number(n) || 0);
-  return got;
-};
-const upstreamRoundGoldView = PlayerState.prototype.privateView;
-PlayerState.prototype.privateView = function privateView() {
-  const v = upstreamRoundGoldView.call(this);
-  try { if (v && this._roundGold) /** @type {{ roundGold?: { round: number, gain: number } }} */ (v).roundGold = { round: this._roundGold.round, gain: Math.max(0, this._roundGold.gain) }; } catch { /* display only */ }
-  return v;
-};
 
 // ---- request guards of the HTTP layer (server/http/guards.js) ----------------------------------------------------
 

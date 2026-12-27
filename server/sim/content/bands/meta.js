@@ -29,7 +29,7 @@
 //   first_sell_char_chess_exchange_char_chess_in_shop  巫恋     first sale of a normal op per round: swapped with a random shop chess (sells at 0; 温蒂 keeps 3)
 //   round_start_gain_char_chess_in_shop_every_n_round  松桐     prep start, round % n = 0: a random shop chess for free (its slot empties)
 //   round_start_gain_coin_by_bond_char_chess_buy       玛恩纳   each <bond> chess bought → +count funds next round (≤ max_count / round)
-//   refresh_shop_count_gain_coin_bond_char_chess       贾维     every refresh_count manual refreshes (match total) → <bond> chess ≤ shop level (≤ max_count / round)
+//   refresh_shop_count_gain_coin_bond_char_chess       贾维     every refresh_count manual refreshes (盟约: match total; 规程: of the round) → <bond> chess ≤ shop level (≤ max_count / round)
 //   preparation_start_add_special_goods_every_n_round  娜仁图亚 prep start, round % n = 0: pick choice_cnt of refresh_cnt items of pool (free)
 // "进入休整期时" / "休整期开始时" = onPrepStart: PREP opens after the round's 机变 draft (the client's game states SP_PREPARE →
 // PREPARE; research 01 §4.1 steps 4 and 6; upstream #851: 老鲤's R3 operators came before the R3 draft). The five keys above
@@ -46,7 +46,7 @@ import { buffsOf, num, bandRecord, gameData, itemIdOfKey } from '../support/inde
 import { metaBonds } from '../support/meta.js';
 import * as garrisons from '../garrisons.js';
 import { splitList as list } from '../../../../shared/values.js';
-import { roundCount, int } from './progress.js';
+import { BAND_COUNTER, roundCount, roundRefreshes, chiavePerRound, chiaveRefreshes, int } from './progress.js';
 
 /** @import { MetaCtx, MetaHandlers, MetaHook, MetaRegistry } from '../../../match/effectsMeta.js' */
 /** @import { SpawnSpec } from '../../../match/waves.js' */
@@ -147,6 +147,10 @@ function rollBond(ctx, bond) {
 
 // ---------------------------------------------------------------------------------------------------------------
 // buff key → (params[], bandId) → hooks
+//
+// A key that acts on the manual refresh answers onNextRefresh too — will the player's next one set it off? — which lights
+// the refresh button (PlayerViews.privateView `refreshBoost`). Where the answer depends on a count, both hooks ask one
+// function: `ahead` = the refreshes still to come, 1 before the refresh (onNextRefresh), 0 once it is counted (onRefresh).
 
 /** @type {Record<string, BandKeyFn>} */
 const K = {};
@@ -172,10 +176,14 @@ K.prep_finish_char_bond_add_layer = (ps, bandId, stage) => ({
   },
 });
 
+/** 「每回合前2次主动刷新」: the number is the text's (no blackboard field). */
+const DUYAOYE_REFRESHES = 2;
+const duyaoyeActs = (/** @type {MetaCtx} */ ctx, /** @type {number} */ ahead) => roundRefreshes(ctx) + ahead <= DUYAOYE_REFRESHES;
 K.band_first_self_refresh_present_char = (ps) => ({
+  onNextRefresh(ctx, ev) { if (duyaoyeActs(ctx, 1)) ev.acts = true; },
   onRefresh(ctx) {
     const p = ps[0];
-    if ((ctx.roundStats().refreshes || 0) > 2) return;
+    if (!duyaoyeActs(ctx, 0)) return;
     const need = Math.max(1, int(p.count, 1));
     const idx = chessSlots(ctx);
     const slots = ctx.shopSlots();
@@ -192,6 +200,7 @@ K.band_first_self_refresh_present_char = (ps) => ({
 });
 
 K.band_shop_refresh_copy_max_lv_char = () => ({
+  onNextRefresh(ctx, ev) { ev.acts = true; },
   onRefresh(ctx) {
     const slots = ctx.shopSlots();
     const idx = chessSlots(ctx);
@@ -267,15 +276,17 @@ K.band_coin_cost_gain_random_char_by_shop_level = (ps) => ({
 // with it (blackboard `price` 0 read as its price) [ASSUMED: `cnt` / `price` 0 change nothing]. The pending refreshes do
 // not stack: one saved from Lv2 and the one of Lv4 still make one special refresh (official play report of 2026-10-26;
 // the client only gets a 「specialRefresh」 flag).
+const PEPE_SPECIAL = 'band:pepe:special';
 K.up_shop_next_refresh_must_present_bond_char = (ps) => ({
   onLevelUp(ctx, ev) {
     const p = ps[0];
     if (!list(p.lvlist).map(Number).includes(ev.level)) return;
-    ctx.setCounter('band:pepe:special', 1);
+    ctx.setCounter(PEPE_SPECIAL, 1);
   },
+  onNextRefresh(ctx, ev) { if (ctx.counter(PEPE_SPECIAL) > 0) ev.acts = true; },
   onRefresh(ctx) {
-    if (ctx.counter('band:pepe:special') <= 0) return;
-    ctx.incCounter('band:pepe:special', -1);
+    if (ctx.counter(PEPE_SPECIAL) <= 0) return;
+    ctx.incCounter(PEPE_SPECIAL, -1);
     const bond = ps[0].bond;
     const slots = ctx.shopSlots();
     for (const i of chessSlots(ctx)) {
@@ -313,11 +324,11 @@ K.first_buy_in_round_char_price_change = (ps) => ({
   onPrice(ctx, ev) {
     const p = ps[0];
     if (ev.kind !== 'chess' || !hasBond(ctx, ev.id, p.bond)) return;
-    if (roundCounter(ctx, 'band:sciurus') >= Math.max(1, int(p.n, 1))) return;
+    if (roundCounter(ctx, BAND_COUNTER.sciurus) >= Math.max(1, int(p.n, 1))) return;
     ctx.setPrice(Math.min(num(ev.price, 0), int(p.price, 1)));
   },
   onBuy(ctx, ev) {
-    if (ev.kind === 'chess' && hasBond(ctx, ev.slot.id, ps[0].bond)) bumpRound(ctx, 'band:sciurus');
+    if (ev.kind === 'chess' && hasBond(ctx, ev.slot.id, ps[0].bond)) bumpRound(ctx, BAND_COUNTER.sciurus);
   },
 });
 K.round_buy_bond_char_price = K.first_buy_in_round_char_price_change;
@@ -348,7 +359,7 @@ K.round_start_bond_check_gain_layer = (ps) => ({
 
 // 凯瑟琳 gives 突变细胞 at most once per player and match (upstream #677, maintainer decision 2026-10-22 taking the
 // upstream maintainer's official play memory; activity_table aceffect_band_26 names no limit) [ASSUMED]: once a pick
-// from her offer took the cell (player/prep.js pickReward → counter band:cathy:cellTaken), her later offers leave it
+// from her offer took the cell (player/prep.js pickReward → counter cathyCellTaken), her later offers leave it
 // out. 昆图斯's fixed cell does not use the allowance [ASSUMED].
 K.up_shop_add_special_goods = (ps, bandId) => ({
   onLevelUp(ctx) {
@@ -356,7 +367,7 @@ K.up_shop_add_special_goods = (ps, bandId) => ({
     const cathy = bandId === 'band_cathy';
     // 突变细胞 by the default season's key (another season's id of the same item: support itemIdOfKey)
     const cell = itemIdOfKey('chess_item_5_08_e', ctx);
-    const exclude = cathy && cell && ctx.counter('band:cathy:cellTaken') ? [cell] : [];
+    const exclude = cathy && cell && ctx.counter(BAND_COUNTER.cathyCellTaken) ? [cell] : [];
     const ids = rollItems(ctx, p.pool, Math.max(1, int(p.count, 3)), exclude);
     if (ids.length) ctx.offerItems(ids, { source: cathy ? 'band:band_cathy' : 'band' });
   },
@@ -394,7 +405,7 @@ K.round_start_activate_char_chess_effect_in_board = (ps) => ({
 // [추정·화면: the shown price of that case]. The 特质 that read a sell price (旅骨, 棘刺) read the operator's own price
 // [추정·화면: 0 not seen on an official screen].
 const vodfoxPending = (/** @type {MetaCtx} */ ctx, /** @type {BandParams[]} */ ps, /** @type {{ kind: string, id: string } | null | undefined} */ piece) => !!(piece && piece.kind === 'chess' && isNormalChess(ctx, piece.id)
-  && roundCount(ctx, 'band:vodfox') < Math.max(1, int(ps[0].count, 1)) && chessSlots(ctx).length);
+  && roundCount(ctx, BAND_COUNTER.vodfox) < Math.max(1, int(ps[0].count, 1)) && chessSlots(ctx).length);
 K.first_sell_char_chess_exchange_char_chess_in_shop = (ps) => ({
   onSellPrice(ctx, ev) {
     if (vodfoxPending(ctx, ps, ev.piece)) ev.price = ctx.gd.fixedSellPrice(ev.piece.id) ?? 0;
@@ -408,7 +419,7 @@ K.first_sell_char_chess_exchange_char_chess_in_shop = (ps) => ({
     // no swap after all: the operator's own price (sellGainOf took the swap's)
     if (!got) { ev.gain = Number.isFinite(piece.sellPrice) && piece.sellPrice >= 0 ? piece.sellPrice : ctx.gd.sellPrice(piece.id); return; }
     ctx.setShopSlot(i, { kind: 'chess', id: piece.id });
-    bumpRound(ctx, 'band:vodfox');
+    bumpRound(ctx, BAND_COUNTER.vodfox);
   },
 });
 
@@ -434,28 +445,36 @@ K.round_start_gain_coin_by_bond_char_chess_buy = (ps) => ({
     const p = ps[0];
     if (ev.kind !== 'chess' || !hasBond(ctx, ev.slot.id, p.bond)) return;
     const n = int(p.count, 1), max = int(p.max_count, Infinity);
-    const used = roundCounter(ctx, 'band:mlynar');
+    const used = roundCounter(ctx, BAND_COUNTER.mlynar);
     const add = Math.min(n, max - used);
     if (add <= 0) return;
     ctx.addPendingFunds(add);
-    bumpRound(ctx, 'band:mlynar', add);
+    bumpRound(ctx, BAND_COUNTER.mlynar, add);
   },
 });
 
 // 规程's 玛恩纳 业务指标: the same text under a new key
 K.buy_bond_char_gain_coin = K.round_start_gain_coin_by_bond_char_chess_buy;
 
-K.refresh_shop_count_gain_coin_bond_char_chess = (ps) => ({
-  onRefresh(ctx) {
-    const p = ps[0];
-    const every = int(p.refresh_count, 0);
-    if (every <= 0) return;
-    if (ctx.incCounter('band:chiave:refreshes', 1) % every !== 0) return;
-    if (roundCounter(ctx, 'band:chiave') >= int(p.max_count, Infinity)) return;
-    const id = rollBond(ctx, p.bond);
-    if (id && ctx.grantChess(id, { source: 'band' })) bumpRound(ctx, 'band:chiave');
-  },
-});
+// 贾维 团伙行动: 盟约 「主动刷新6次调度中心后」 counts over the match, 规程 「每回合内主动刷新4次调度中心后」 within the round
+// (progress.js chiavePerRound); at most max_count grants a round
+const CHIAVE_GRANTS = 'band:chiave';
+K.refresh_shop_count_gain_coin_bond_char_chess = (ps, _bandId, stage) => {
+  const p = ps[0];
+  const every = int(p.refresh_count, 0);
+  const completes = (/** @type {MetaCtx} */ ctx, /** @type {number} */ ahead) => every > 0
+    && (chiaveRefreshes(ctx, stage) + ahead) % every === 0 && roundCount(ctx, CHIAVE_GRANTS) < int(p.max_count, Infinity);
+  return {
+    onNextRefresh(ctx, ev) { if (completes(ctx, 1)) ev.acts = true; },
+    onRefresh(ctx) {
+      if (chiavePerRound(stage)) bumpRound(ctx, BAND_COUNTER.chiaveRefreshes);
+      else ctx.incCounter(BAND_COUNTER.chiaveRefreshes, 1);
+      if (!completes(ctx, 0)) return;
+      const id = rollBond(ctx, p.bond);
+      if (id && ctx.grantChess(id, { source: 'band' })) bumpRound(ctx, CHIAVE_GRANTS);
+    },
+  };
+};
 
 K.preparation_start_add_special_goods_every_n_round = (ps) => ({
   onPrepStart(ctx) {
@@ -491,8 +510,8 @@ K.promote_char_extra_award = (ps) => ({
   onMerge(ctx, ev) {
     if (!ev || ev.kind !== 'chess') return;
     const p = ps[0];
-    if (roundCounter(ctx, 'band:bonus') >= Math.max(1, int(p.count, 1))) return;
-    bumpRound(ctx, 'band:bonus');
+    if (roundCounter(ctx, BAND_COUNTER.bonus) >= Math.max(1, int(p.count, 1))) return;
+    bumpRound(ctx, BAND_COUNTER.bonus);
     for (let k = 0; k < Math.max(1, int(p.n, 1)); k++) ctx.promotionReward();
   },
 });
@@ -527,17 +546,17 @@ K.promote_equip_extra_award = (ps) => ({
 /** @param {MetaCtx} ctx @param {BandParams} p */
 function sandDiscount(ctx, p) {
   const need = Math.max(1, int(p.count, 3));
-  if (ctx.counter('band:narant:gained') < need) return;
+  if (ctx.counter(BAND_COUNTER.narantGained) < need) return;
   if (ctx.counter('band:narant:level') === ctx.shopLevel()) return;
   if (ctx.shopLevel() >= ctx.gd.maxShopLevel) return;
-  ctx.incCounter('band:narant:gained', -need);
+  ctx.incCounter(BAND_COUNTER.narantGained, -need);
   ctx.setCounter('band:narant:level', ctx.shopLevel());
   ctx.discountLevelUp(Math.max(0, int(p.value, 0)));
 }
 K.gain_bond_cnt_shop_up_discount = (ps) => ({
   onGain(ctx, ev) {
     if (!ev || ev.kind !== 'chess' || !ev.piece || !hasBond(ctx, ev.piece.id, ps[0].bond)) return;
-    ctx.incCounter('band:narant:gained', 1);
+    ctx.incCounter(BAND_COUNTER.narantGained, 1);
     sandDiscount(ctx, ps[0]);
   },
   onLevelUp(ctx) { sandDiscount(ctx, ps[0]); },
@@ -550,7 +569,7 @@ K.buy_bond_char_cnt_gain_equip = (ps) => ({
     const p = ps[0];
     if (ev.kind !== 'chess' || !hasBond(ctx, ev.slot.id, p.bond)) return;
     const every = Math.max(1, int(p.count, 3));
-    if (ctx.incCounter('band:lolo:bought', 1) % every !== 0) return;
+    if (ctx.incCounter(BAND_COUNTER.loloBought, 1) % every !== 0) return;
     for (let k = 0; k < Math.max(1, int(p.count2, 1)); k++) {
       const id = ctx.rollItem({ maxTier: Math.max(1, ctx.shopLevel()) });
       if (id) ctx.grantItem(id, { source: 'band' });
@@ -560,16 +579,16 @@ K.buy_bond_char_cnt_gain_equip = (ps) => ({
 
 // 裁度 量体裁衣 "每回合首次主动刷新后获得1资金": in a round with round % `round` = 0, the `refresh_count`-th manual refresh of
 // the round (onRefresh is the manual one; a free refresh counts) → +coin funds at once
-K.n_round_refresh_cnt_gain_coin = (ps) => ({
-  onRefresh(ctx) {
-    const p = ps[0];
-    const every = Math.max(1, int(p.round, 1));
-    if (ctx.round % every !== 0) return;
-    if ((ctx.roundStats().refreshes || 0) !== Math.max(1, int(p.refresh_count, 1))) return;
-    const coin = int(p.coin, 0);
-    if (coin > 0) ctx.addFunds(coin, 'band');
-  },
-});
+K.n_round_refresh_cnt_gain_coin = (ps) => {
+  const p = ps[0];
+  const coin = int(p.coin, 0);
+  const pays = (/** @type {MetaCtx} */ ctx, /** @type {number} */ ahead) => coin > 0 && ctx.round % Math.max(1, int(p.round, 1)) === 0
+    && roundRefreshes(ctx) + ahead === Math.max(1, int(p.refresh_count, 1));
+  return {
+    onNextRefresh(ctx, ev) { if (pays(ctx, 1)) ev.acts = true; },
+    onRefresh(ctx) { if (pays(ctx, 0)) ctx.addFunds(coin, 'band'); },
+  };
+};
 
 // “追随者们” 好多委托 「被动效果：每次进入休整期时，从2个随机指令中选择1个并替换当前指令」: gain_band_skill_from_pool_in_prep
 // { choice_event: skill_change_2 } — at every prep start a personal choice (the table's choice event, choiceType
@@ -1434,19 +1453,6 @@ export function bandMetaHandler(bandId, data = null, { part = 'all', counter = S
 
 /** The prep buff keys this file handles (the coverage report, content/coverage.js). */
 export const PREP_BAND_KEYS = Object.freeze(Object.keys(K));
-
-/**
- * The name a buff key's rule is written under: a season's other name for the same rule (`K.shop_up_bond_refresh_once =
- * K.up_shop_next_refresh_must_present_bond_char`) gives the first name, so code outside this file that asks about a
- * rule names it once and every season's spelling follows. An unknown key is returned as it is.
- * @param {string} key @returns {string}
- */
-export function bandRuleKey(key) {
-  const fn = Object.hasOwn(K, key) ? K[key] : null;
-  if (!fn) return key;
-  for (const k of PREP_BAND_KEYS) if (K[k] === fn) return k;
-  return key;
-}
 
 /** @param {MetaRegistry} registry @param {Record<string, unknown> | null} [data] the season's data the handlers are for (shared/seasons.js) */
 export function registerMeta(registry, data = gameData()) {

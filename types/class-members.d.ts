@@ -47,7 +47,7 @@ declare module '../server/match/Match.js' {
     MatchBoss, MatchSettle, MatchRestart, MatchSurrender, MatchBandSkill, MatchAscension {
     // made on first use by a part, absent until then
     /** playerId → the m.public player row's entries at the last broadcast (match/messaging.js) */
-    _pubRowsSent?: Map<string, any>;
+    _pubRowsSent?: Map<string, unknown>;
     // the AI teammates' reactions (server/match/botEmotes.js): the round whose settle they reacted to, merges per seat
     _botEmotesSettledRound?: number;
     _botEmotesMerges?: Map<string, number>;
@@ -56,7 +56,7 @@ declare module '../server/match/Match.js' {
     _botTraits?: Map<string, { recurring: number, gain: number, econ: number }>;
     // the console mode of a solo room (server/local-patch.js, server/local-console.js)
     console?: boolean;
-    consoleLog?: Array<Record<string, any>>;
+    consoleLog?: Array<Record<string, unknown>>;
     _consoleEnding?: boolean;
     _consoleRevived?: boolean;
     // the console's view (server/local-console.js consoleView, made on first use), its last notice, a retry's cleared flag
@@ -73,14 +73,11 @@ declare module '../server/match/PlayerState.js' {
     PlayerPrep, PlayerRound, PlayerViews, PlayerDiy {
     // 规程's 确定自选编队 (match/diyChoose.js initDiyLineups, from the Match constructor): the picks this match may field,
     // the ones chosen, and the seat's 准备就绪
-    diyLineup?: Record<string, any> | null;
+    diyLineup?: Record<string, unknown> | null;
     diyChosen?: string[];
     diyChooseReady?: boolean;
     /** a merge held back while an effect hands out several items (effectsMeta.js) */
     _deferItemMerge?: number;
-    // server/local-patch.js: the last offer's number, the round's gold gains for the round-start view
-    offerSeq?: number;
-    _roundGold?: { round: number, gain: number, on: boolean };
     /** console mode: the seat quit with the console's 「끝내기」 (server/local-console.js) */
     _consoleQuit?: boolean;
     // server/local-console.js: the funds pin (con.funds; undefined = the env default) and the real funds under it, the
@@ -102,7 +99,7 @@ declare module '../server/match/PlayerState.js' {
     // loadout, the chess owned when its last prep ended
     _botFocus?: import('../server/match/bot.js').BondPlan;
     _botFocusId?: string;
-    _botRangeRecs?: Map<string, Record<string, any>>;
+    _botRangeRecs?: Map<string, Record<string, unknown>>;
     _botSeenUids?: Set<number>;
   }
 }

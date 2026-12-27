@@ -16,7 +16,7 @@ const LIVE_LAYER_PHASES = new Set([PHASE.ROUND_START, PHASE.SP_DRAFT, PHASE.PREP
 /**
  * A card of the 调度中心: an operator or an item on sale at `basePrice` (_rollChessSlot / _rollItemSlot), frozen, sold;
  * effects may add fields.
- * @typedef {{ kind: string, id: string, basePrice: number, frozen: boolean, sold: boolean, [field: string]: any }} ShopSlot
+ * @typedef {{ kind: string, id: string, basePrice: number, frozen: boolean, sold: boolean, [field: string]: unknown }} ShopSlot
  */
 
 export class PlayerEconomy {
@@ -25,7 +25,11 @@ export class PlayerEconomy {
     if (!Number.isFinite(n) || n === 0) return 0;
     const v = Math.trunc(n);
     const before = this.funds;
-    this.funds = Math.max(0, this.funds + v);
+    const after = Math.max(0, before + v);
+    this.funds = after;
+    // the round-start dialog's 获得: what was credited, also while the console pins the funds (local-console.js: they read
+    // the same before and after)
+    if (this._roundGold?.open) this._roundGold.gain += after - before;
     if (v > 0) this.stats.fundsGained += v;
     this.dirty();
     return this.funds - before;
