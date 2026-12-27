@@ -83,6 +83,7 @@ import { rotateOffset, normDir, mirrorDir, oppositeDir } from '../sim/dir.js';
 import { itemKey } from './gamedata.js';
 import { canonicalBuffKey } from '../sim/content/items/aliases.js';
 import { seasonFeature } from '../../shared/seasons.js';
+import { bossHalfOf } from '../../shared/bossHalf.js';
 import { computeBonds } from './bondsMeta.js';
 import { isFlyKey, withBounties } from './waves.js';
 import { mitigate } from '../sim/damage.js';
@@ -734,8 +735,6 @@ function traceLine(points) {
   return out;
 }
 
-/** Boss field → own board: board.js boardTileOf (board rows 9–12 are boss rows 2–5; the right side mirrored). */
-const BOSS_MID_COL = 10;
 /** Dwell (s) the planner assumes on a leader's first own tiles (several leaders fight from their spawn point). */
 const BOSS_DWELL = 30;
 /** A leader is modeled as LEADER_WEIGHT enemies of LEADER_HP each (its route draws the damage dealers). */
@@ -797,15 +796,12 @@ export function fieldModel(m, ps = null) {
   const routes = wave && Array.isArray(wave.routes) ? wave.routes : [];
   // a card's added enemies are not in `wave.spawns` (cardWave `raiders`): withBounties puts them on their routes
   const spawns = card && ps && wave ? withBounties(gd, m.round, wave, [], ps.playerId) : wave && Array.isArray(wave.spawns) ? wave.spawns : [];
-  // boss pair templates route to both goals: keep the routes ending on this player's half (mirrored for 'R')
-  const ownRoute = (/** @type {Rec} */ rt) => {
-    if (!boss || !Array.isArray(rt.end)) return true;
-    const endCol = rt.end[1];
-    return boss.side === 'R' ? endCol > BOSS_MID_COL : endCol <= BOSS_MID_COL;
-  };
+  // boss pair templates route to both goals: keep the routes ending on this player's half (mirrored for 'R');
+  // the leader's own route is always kept (below)
+  const ownRoute = (/** @type {Rec} */ rt) => !boss || !Array.isArray(rt.end) || bossHalfOf(rt.end[1]) === boss.side;
   const mirrorRoute = (/** @type {Rec} */ rt) => {
     // the right player fights the mirror image of the routes that end on the left goal (its own copy of the leader)
-    if (!boss || boss.side !== 'R' || !Array.isArray(rt.end) || rt.end[1] > BOSS_MID_COL) return rt;
+    if (!boss || boss.side !== 'R' || !Array.isArray(rt.end) || bossHalfOf(rt.end[1]) !== 'L') return rt;
     const mc = (/** @type {number[]} */ [r, c]) => [r, BOSS_MIRROR_COL - c];
     return { ...rt, start: mc(rt.start), end: mc(rt.end), checkpoints: Array.isArray(rt.checkpoints) ? rt.checkpoints.map(mc) : [] };
   };

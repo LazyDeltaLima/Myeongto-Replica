@@ -47,6 +47,7 @@
 
 import { createRng, deriveSeed } from '../sim/rng.js';
 import { gateOf } from '../../shared/constants.js';
+import { bossHalfOf } from '../../shared/bossHalf.js';
 import { widenRoute, wideHalves } from '../sim/wideStage.js';
 import { keepUnbanned, customStagePool, customEnemyTypes, CUSTOM_FIRST_HALF_STAGES, CUSTOM_FIRST_HALF_WEIGHT_OF } from '../../shared/ruleset.js';
 import { seasonFeature } from '../../shared/seasons.js';
@@ -537,9 +538,6 @@ export function buildBossWave(gd, rng, factions, round, { bossId, solo }) {
   };
 }
 
-/** Boss-field column that splits the left (L) and the right (R) player's half (the goals are at cols 2–3 / 17). */
-const BOSS_MID_COL = 10;
-
 /**
  * Route index of the first template route with the requested motion (fallback 0). `side` ('L' | 'R') prefers a route
  * that ends on that player's half of a boss field (pair templates route to both goals).
@@ -549,7 +547,7 @@ export function routeByMotion(routes, fly, side = null) {
   /** @param {WaveRoute | null} r */
   const ok = (r) => r && (fly ? r.motion === 'FLY' : r.motion !== 'FLY' && r.motion !== 'E_NUM');
   if (side === 'L' || side === 'R') {
-    const j = routes.findIndex((r) => ok(r) && Array.isArray(r.end) && (side === 'R' ? r.end[1] > BOSS_MID_COL : r.end[1] < BOSS_MID_COL));
+    const j = routes.findIndex((r) => ok(r) && Array.isArray(r.end) && bossHalfOf(r.end[1]) === side);
     if (j >= 0) return j;
   }
   const i = routes.findIndex(ok);
@@ -565,7 +563,7 @@ function addedRoute(routes, host, fly, side = null) {
   const at = host && Number.isInteger(host.routeIndex) ? /** @type {number} */ (host.routeIndex) : -1;
   const r = routes[at];
   const motionOk = r && (fly ? r.motion === 'FLY' : r.motion !== 'FLY' && r.motion !== 'E_NUM');
-  const sideOk = !(side === 'L' || side === 'R') || (r && Array.isArray(r.end) && (side === 'R' ? r.end[1] > BOSS_MID_COL : r.end[1] < BOSS_MID_COL));
+  const sideOk = !(side === 'L' || side === 'R') || (r && Array.isArray(r.end) && bossHalfOf(r.end[1]) === side);
   return motionOk && sideOk ? at : routeByMotion(routes, fly, side);
 }
 
@@ -816,13 +814,17 @@ export function grantSpawns(card, specs) {
 
 /**
  * The half of a boss field a route crosses first. Every escort of a pair template comes out of the gate in the middle,
- * walks one player's half, vanishes and walks the other's: it is the first one's (maintainer decision 2026-12-26).
+ * walks one player's half, vanishes and walks the other's: it is the first one's (maintainer decision 2026-12-26), so the
+ * gate's own column, on neither half, is passed over.
  * @param {WaveRoute | null | undefined} route
  */
 function firstHalf(route) {
   const points = /** @type {Array<number[] | undefined>} */ (route ? [route.start, ...(Array.isArray(route.checkpoints) ? route.checkpoints : []), route.end] : []);
-  const col = points.find((p) => Array.isArray(p) && p[1] !== BOSS_MID_COL)?.[1];
-  return col == null ? null : col < BOSS_MID_COL ? 'L' : 'R';
+  for (const p of points) {
+    const half = Array.isArray(p) ? bossHalfOf(p[1]) : null;
+    if (half) return half;
+  }
+  return null;
 }
 
 /** Is it an escort of a leader template — neither the leader nor its parts? @param {{ tag?: string | null }} s */

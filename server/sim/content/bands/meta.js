@@ -41,7 +41,8 @@
 // traits (SERVER_PREP_START) run on onPrepStart too (server/match/effectsMeta.js GARRISON_HOOK), after the strategy's grants
 // of the same dispatch (global → band → bonds → garrisons). A round without a 机变 draft keeps the old moment.
 
-import { GEO, ERR, gateOf } from '../../../../shared/constants.js';
+import { ERR, gateOf } from '../../../../shared/constants.js';
+import { bossHalfOf } from '../../../../shared/bossHalf.js';
 import { buffsOf, num, bandRecord, gameData, itemIdOfKey } from '../support/index.js';
 import { metaBonds } from '../support/meta.js';
 import * as garrisons from '../garrisons.js';
@@ -1178,8 +1179,6 @@ const DUCK_BAND = 'band_ducklord';
 const DUCK_COINS = 1;
 /** Battle kinds the swap applies to (PRTS: the Final Assault and the Hidden Core too). */
 const DUCK_KINDS = new Set(['normal', 'boss', 'hidden']);
-/** Boss-field column between the left ('L') and the right ('R') player's half (the goals are at cols 2–3 / 17). */
-const BOSS_MID_COL = (GEO.BOSS_RECT.c0 + GEO.BOSS_RECT.c1) / 2;
 
 /** @param {MetaCtx} ctx */
 function duckParams(ctx) {
@@ -1213,8 +1212,7 @@ export function duckReplace(ctx, spawns, p, ownerPlayerId, { routes = null, side
   const onHalf = (/** @type {SpawnSpec} */ s) => {
     if (!half) return true;
     const r = Array.isArray(routes) ? routes[s.routeIndex] : null;
-    const c = r && Array.isArray(r.end) ? Number(r.end[1]) : NaN;
-    return side === 'R' ? c > BOSS_MID_COL : c < BOSS_MID_COL;
+    return !!r && Array.isArray(r.end) && bossHalfOf(r.end[1]) === side;
   };
   // one entry per enemy of the player (split multi-count specs), in spawn-time order
   const flat = [];
