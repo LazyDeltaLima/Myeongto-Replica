@@ -276,8 +276,7 @@ export default {
               const src = ctx.source;
               if (src && bodyInRange(src, unit.rangeKeySet ?? new Set(unit.rangeKeys ?? []))) return;
               if (battle.rng() >= p) return;
-              evadeHit(battle, unit, d);
-              if (battle.hasHook('dodge')) battle.emit('dodge', { source: ctx.credit ?? src, target: unit, dmg: d });
+              evadeHit(battle, ctx);
             }, { owner: unit, priority: -50 });
           }
         }

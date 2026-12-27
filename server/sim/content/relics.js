@@ -273,7 +273,7 @@ const hitByEnemy = (fn) => (/** @type {Battle} */ battle, /** @type {Holding} */
 /**
  * “Damage dealt +x %”: every hit of a unit of the holder's that `who` takes, of any type (元素损伤 is none), × what
  * `scale(unit, target, values, type)` gives (the client's DamageScale nodes on the calculated damage), after what changes the hit's type.
- * `out`: the buff is on the unit (ON_OUTPUT_DAMAGE), so a hit the target cancels is scaled too; `scale` then only reads.
+ * `out`: the buff is on the unit (ON_OUTPUT_DAMAGE), so a hit the target cancels is scaled too, and `scale` is asked for it.
  * @param {(u: Unit) => boolean} who @param {(u: Unit, target: Unit, v: Values, type: string) => number} scale @param {boolean} [out]
  */
 const dealtBy = (who, scale, out = false) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
@@ -288,8 +288,8 @@ const dealtBy = (who, scale, out = false) => (/** @type {Battle} */ battle, /** 
  */
 const dealtByDistance = (share) => dealtBy(isUnit, (u, e, v) => (e.side === 'enemy' ? 1 + v.dmg * Math.max(0, Math.min(1, share(hypot(e.x - u.x, e.y - u.y), v))) : 1));
 /**
- * 黑夜披肩 / 红日冠冕: × `values.dmg` for the first hit of each operator on each enemy, dodged or stopped by a shield too (buff
- * template rogue_6_char_first_damage: the mark is put on as the damage goes out, by its source — a new deployment is another one).
+ * 黑夜披肩 / 红日冠冕: × `values.dmg` for the first hit of each operator on each enemy, dodged, stopped by a shield or on a 无敌 / 沉睡 one too (buff
+ * template rogue_6_char_first_damage, ON_OUTPUT_DAMAGE: the mark is put on as the damage goes out, by its source — a new deployment is another one).
  * @param {(u: Unit) => boolean} who
  */
 const firstHit = (who) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
@@ -302,7 +302,7 @@ const firstHit = (who) => (/** @type {Battle} */ battle, /** @type {Holding} */ 
     if (met.has(e)) return 1;
     marks.set(u, met.add(e));
     return v.dmg;
-  })(battle, h);
+  }, true)(battle, h);
 };
 const isPhysOrArts = (/** @type {string} */ type) => type === 'phys' || type === 'arts';
 

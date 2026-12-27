@@ -972,7 +972,7 @@ registration order. `battle.off(handle)` / `battle.off(name, fn)` / `battle.offO
 | `elementBurst` | `{ source, target, element }` | before the burst's lock/effects; same-element fills of `target` are already refused |
 | `elementBurstEnd` | `{ target, element }` | the unit's 爆发冷却 ended (a burst lock expired or was removed while it was on; `element` = the last to burst), its gauges just reset (ON_EP_BREAK_FINISH); `burstElementOf(unit)` (damage.js) names the element of a burst running or resolving, null otherwise |
 | `palsyTrigger` | `{ enemy, buff, keep }` | a 麻痹 stack interrupts the enemy's normal attack ("触发麻痹"), before the stack is used: set `keep` to leave it (真言 噤声限域); a handler may kill the enemy (its turn ends) |
-| `dodge` | `{ source, target, dmg }` | an attack was dodged |
+| `dodge` | `{ source, target, dmg }` | an attack was dodged, by the target's dodge stat or a kit's own evade (`damage.js evadeHit`); not a miss of the attacker's 命中率 |
 | `boomerangCaught` | `{ unit, attackId, isSkill, x, y }` | a 回环射手 boomerang came back to its thrower (`ai.js throwBoomerang`; `isSkill` = thrown by a skill attack): 娜仁图亚 LPS-Y "每回收5次回旋投射物", S3 "投射物全部回收时" |
 | `layerGain` | `{ playerId, bondId, n, reason, source, tile }` | mutable `n` before recording (魔王 +1 …), then clamped to the room left under `BOND_LAYER_CAP` (999, none with `flags.noLayerCap`); not emitted for a bond already at the cap; `tile` = `[r, c]` where `source` stands — or was knocked out this very instant ("被击倒时" gains) — else null (`addLayers` opts.tile overrides) |
 | `merchantPay` | `{ unit, cost, cancel }` | a merchant (行商) is about to pay its periodic DP; change `cost` or set `cancel` |

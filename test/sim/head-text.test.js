@@ -98,10 +98,10 @@ test('miss: an attack its 命中率 fails says it in the other colour, an invuln
   assert.deepEqual(run({ mods: { dmgTakenMul: 1.6 }, flags: { invulnerable: true } }).out, []);
 });
 
-test('miss: a kit\'s own evade names its reason through damage.js evadeHit, the one place besides the engine that shows a dodge', () => {
+test('miss: a kit\'s own evade names its reason through damage.js evadeHit, the one place besides the engine that shows a dodge and sends the `dodge` hook', () => {
   const dir = new URL('../../server/sim/content/', import.meta.url);
-  const own = fs.readdirSync(dir, { recursive: true }).map(String).filter((f) => f.endsWith('.js') && /fx\('dodge'/.test(fs.readFileSync(new URL(f, dir), 'utf8')));
-  assert.deepEqual(own, [], 'an evade written by hand shows no 「miss」: call evadeHit (docs/rules/ui.md 「머리 위 SP·코스트 글자」)');
+  const own = fs.readdirSync(dir, { recursive: true }).map(String).filter((f) => f.endsWith('.js') && /(?:fx|emit)\('dodge'/.test(fs.readFileSync(new URL(f, dir), 'utf8')));
+  assert.deepEqual(own, [], 'an evade written by hand shows no 「miss」, or its `dodge` hook comes twice: call evadeHit (docs/rules/ui.md 「머리 위 SP·코스트 글자」)');
   const h = field([{ uid: 1, chessId: FLAMETAIL, row: 10, col: 4, skillIndex: 0 }], [{ key: 'e_wall', time: 0, pos: [3, 10], count: 1 }]);
   h.step();
   const u = h.unit(1), e = h.b.enemies[0];

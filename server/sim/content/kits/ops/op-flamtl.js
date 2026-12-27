@@ -99,8 +99,7 @@ export default withDefaults({
             const d = c.dmg;
             if (c.target !== unit || d.cancel || d.type !== 'phys' || !d.isAttack || !c.source || c.source.side !== 'enemy' || !unit.findBuff('flamtl:evade')) return;
             battle.removeBuff(unit, 'flamtl:evade');
-            evadeHit(battle, unit, d);
-            battle.emit('dodge', { source: c.source, target: unit, dmg: d });
+            evadeHit(battle, c);
           }, { owner: unit, priority: 20 });
         }
         const ma = num(tb.atk, 0), md = num(tb.def, 0); // module SOL-X: 阻挡敌人时攻击力和防御力各+8%
@@ -110,8 +109,7 @@ export default withDefaults({
           const d = c.dmg;
           if (c.target !== unit || !skillActive(unit) || d.cancel || !d.canDodge || (d.type !== 'phys' && d.type !== 'arts')) return;
           if (!battle.rng.chance(p)) return;
-          evadeHit(battle, unit, d);
-          battle.emit('dodge', { source: c.source, target: unit, dmg: d });
+          evadeHit(battle, c);
         }, { owner: unit, priority: 20 });
       },
       talents: [

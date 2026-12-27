@@ -104,7 +104,7 @@ export default {
             last = battle.time;
             if (unit.hasBuff('tippi:evade')) battle.removeBuff(unit, 'tippi:evade');
           }
-          if (s2Dodged || dodged) evadeHit(battle, unit, dmg);
+          if (s2Dodged || dodged) evadeHit(battle, ctx);
         }, 5);
       } }],
     };

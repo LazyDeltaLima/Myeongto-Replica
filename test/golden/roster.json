@@ -241,7 +241,7 @@
         "enemy_1504_cqbw": [1,0,1,1877,980],
         "enemy_2009_csaudc": [1,0,1,0,490]
       },
-      "hooks": [1,57,3300,440,439,1567,1603,1884,28,50,18,18,0,11021,47,33,37,21,1,30,0,4,0],
+      "hooks": [1,57,3300,440,439,1567,1603,1884,28,50,18,18,0,11021,47,33,37,21,1,30,0,4,2],
       "events": {"atk":564,"bounty":1,"deploy":17,"die":29,"dmg":1497,"engage":9,"face":7,"fx":203,"heal":102,"leak":21,"num":1,"skill":36,"spawn":53,"status":200,"swing":466,"text":1,"tplfx":493,"voidHit":116},
       "fx": {"aoe":4,"burst":4,"camouflage":2,"counter":14,"dodge":2,"dollEnd":1,"drone":54,"enemySkill":5,"enemySkillEnd":2,"enemySkillReady":4,"explode":1,"liberate":1,"overload":1,"parry":1,"phase":1,"shield":2,"shieldBreak":1,"stacks":97,"substitute":2,"summon":1,"swap":1,"takeoff":1,"telegraph":1},
       "snaps": "c5521981 6e397651 58165f0f 52397152 22d92f99 d7c92709 b46f7453 239c8057 0b85df04 acf4615b 0310ce81"
@@ -363,7 +363,7 @@
         "enemy_1511_mdrock": [1,1,0,1244,43648],
         "enemy_2017_csphts": [1,1,0,959,9600]
       },
-      "hooks": [1,101,4200,405,405,1621,1577,9929,78,86,29,26,0,20879,73,38,79,0,1,78,0,0,5],
+      "hooks": [1,101,4200,405,405,1621,1577,9929,78,86,29,26,0,20879,73,38,79,0,1,78,0,0,6],
       "events": {"atk":417,"bounty":6,"castHit":6,"deploy":22,"die":86,"dmg":1577,"engage":7,"face":54,"fx":142,"heal":14,"hide":4,"skill":57,"spawn":101,"status":472,"swing":443,"text":50,"tplfx":672,"voidHit":48},
       "fx": {"buff":1,"champagneBomb":10,"coin":13,"dodge":6,"enemyShot":2,"enemySkill":5,"explode":2,"parry":45,"passengers":3,"phase":2,"shieldBreak":1,"stacks":9,"summon":10,"swire2Throw":10,"takeoff":6,"tokenMode":5,"zone":12},
       "snaps": "8434633b f51ecd1f 9bfeed1a b0e2f7ec 8c4037d5 d83ef47a a5898545 076e5b9f 52a45649 120c9523 0b3e9e59 a6644900 255fe09e e0884854"
@@ -1588,7 +1588,7 @@
         "enemy_1439_dslntf_2": [1,0,0,2326,9778],
         "enemy_2048_smgrd": [1,0,0,9557,3991]
       },
-      "hooks": [1,51,3300,329,330,736,904,2883,35,35,22,20,0,10884,55,40,35,0,1,35,0,4,0],
+      "hooks": [1,51,3300,329,330,736,904,2883,35,35,22,20,0,10884,55,40,35,0,1,35,0,4,1],
       "events": {"atk":511,"bounty":2,"deploy":13,"die":35,"dmg":842,"engage":8,"face":17,"fx":83,"heal":91,"skill":42,"spawn":50,"status":199,"swing":350,"tplfx":246,"voidHit":63},
       "fx": {"beam":21,"buff":3,"burst":4,"dodge":1,"enemySkill":6,"enemySkillEnd":1,"explode":1,"kitHit":26,"phase":1,"stacks":3,"takeoff":1,"telegraph":6,"tileBind":9},
       "snaps": "7ffeec16 c628089b 9be383fc c7bc8b77 e4f9bcfa f0c5d1ff 562af99e 02fd2d92 3ea1b7fb cbae58d1 ee24af54"

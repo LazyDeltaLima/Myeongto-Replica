@@ -30,10 +30,10 @@ export default {
           onStart({ battle, unit, skill }) {
             if (unit.mem.sundial) battle.off(unit.mem.sundial);
             const p = num(bb.prob);
-            unit.mem.sundial = p > 0 ? onHitOn(battle, unit, ({ source, credit, dmg }) => { // the evade is target-side: a 无来源 burst counts via its credit
-              const src = source || credit;
+            unit.mem.sundial = p > 0 ? onHitOn(battle, unit, (ctx) => { // the evade is target-side: a 无来源 burst counts via its credit
+              const { dmg } = ctx, src = ctx.source || ctx.credit;
               if (!skill.active || dmg.cancel || dmg.type !== 'phys' || !src || src.side !== 'enemy') return;
-              if (battle.rng.chance(p)) evadeHit(battle, unit, dmg);
+              if (battle.rng.chance(p)) evadeHit(battle, ctx);
             }, 5) : null;
           },
           onEnd({ battle, unit }) {

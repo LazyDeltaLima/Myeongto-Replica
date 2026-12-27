@@ -246,6 +246,16 @@ test('黑夜披肩 / 红日冠冕: ×3 for the first damage of each operator on 
     near(hit(u, e), base, 'the second');
     near(hit(w, e, { type: 'arts' }), base * V(id).dmg, 'another operator');
     near(hit(u, x, { type: 'phys' }), base * V(id).dmg, 'another enemy');
+    // ON_OUTPUT_DAMAGE comes before the target cancels the hit: 无敌, asleep or by a buff of its own, the first is spent
+    const stop = (/** @type {any} */ c) => { c.dmg.cancel = true; };
+    for (const [why, flags] of [['无敌', { invulnerable: true }], ['沉睡', { sleep: true }], ['cancelled', null]]) {
+      const y = foe(14, 5), hook = flags ? null : b.on('hit', stop, { priority: 10 });
+      if (flags) b.addBuff(y, { key: 'x', flags });
+      assert.equal(b.dealDamage(u, y, { amount: 1, type: 'true' }), 0, why);
+      if (flags) b.removeBuff(y, 'x'); else b.off(hook);
+      near(hit(u, y), base, `spent on a hit its target cancelled: ${why}`);
+      near(hit(w, y), base * V(id).dmg, `another operator's is not: ${why}`);
+    }
     b.kill(u, null);
     assert.ok(b.redeploy(u));
     near(hit(u, e), base * V(id).dmg, 'deployed again');

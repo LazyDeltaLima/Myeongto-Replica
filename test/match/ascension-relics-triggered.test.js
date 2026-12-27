@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bondMembers } from '../../server/sim/content/support/index.js';
-import { DATA, clearPieces } from './harness.js';
+import { DATA, clearPieces, give, legalTileFor } from './harness.js';
 import { makeBattle } from '../helpers/battleHarness.js';
 import { ascensionRelic } from '../../shared/ascensionRelics.js';
 import { atPrep, battleOf, hold, melee, near, normalSpec, opsOf } from './ascension-relics-board.js';
@@ -255,6 +255,35 @@ test('设计师量尺 and “法术杀手”: a dodge of their own, ATK after a 
   for (let i = 0; i < 500 && dodged.size < 2; i++) for (const type of ['phys', 'arts']) { u.hp = u.s.maxHp; b.dealDamage(e, u, { amount: 1, type }); }
   assert.equal(dodged.size, 2);
   assert.deepEqual(dodgedOf(u), [{ atkPct: V(RULER).atk }]);
+  m.dispose();
+});
+
+test('设计师量尺: an evade of the operator\'s own kit is a dodge too, once (拉普兰德 S1, 蒂比; the client\'s Evade node always calls Entity.OnEvadeDamage)', () => {
+  const { m, ps } = atPrep();
+  clearPieces(ps, { hand: false });
+  const ids = ['chess_char_2_16_b', 'chess_char_2_13_b'];
+  assert.ok(ps.setLoadout({ chess_char_2_16_a: { skill: 0 }, chess_char_2_13_a: { skill: 0 } }));
+  for (const id of ids) give(m, ps, id, 'board', legalTileFor(m, ps, id));
+  const { b, ops, e } = fight(m, ps, [RULER]);
+  const [sundial, tippi] = ids.map((id) => ops.find((u) => u.defId === id));
+  assert.equal(sundial.skill.id, 'skchr_whitew_1');
+  sundial.skill.setSpTotal(sundial.skill.spCost);
+  for (let i = 0; i < 3000 && !(sundial.skill.active && tippi.hasBuff('tippi:evade')); i++) {
+    for (const u of [...ops, e]) u.hp = u.s.maxHp;
+    if (!sundial.skill.active) sundial.skill.activate();
+    b.step();
+  }
+  assert.ok(sundial.skill.active && tippi.hasBuff('tippi:evade'), 'S1 on, her dodge ready');
+  let seen = [];
+  b.on('dodge', ({ source, target, dmg }) => { seen.push([source, target, dmg.type]); });
+  b.rng.chance = () => true;
+  for (const u of [sundial, tippi]) {
+    b.removeBuff(u, 'relic:evade');
+    seen = [];
+    assert.equal(b.dealDamage(e, u, { amount: 1, type: 'phys', isAttack: true, canDodge: false }), 0, u.defId);
+    assert.ok(seen.length === 1 && seen[0][0] === e && seen[0][1] === u, `${u.defId}: ${seen.length} dodges`);
+    assert.deepEqual(u.buffs.find((x) => x.key === 'relic:evade')?.mods, { atkPct: V(RULER).atk }, u.defId);
+  }
   m.dispose();
 });
 

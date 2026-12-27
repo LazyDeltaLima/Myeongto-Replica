@@ -146,9 +146,7 @@ export default {
         battle.on('hit', (c) => {
           if (c.target !== unit || !unit.skill?.active || !c.source || c.source.side !== 'enemy' || !c.dmg.isAttack) return;
           if (!meleeAttacker(c.source, unit) || !(prob > 0) || !battle.rng.chance(prob)) return;
-          evadeHit(battle, unit, c.dmg);
-          // a dodge like the engine's (listeners of the `dodge` hook — items/bonds — see it too)
-          if (battle.hasHook('dodge')) battle.emit('dodge', { source: c.source, target: unit, dmg: c.dmg });
+          evadeHit(battle, c);
           unit.skill.recoverAmmo(refill, true);
         }, { owner: unit });
       },

@@ -342,8 +342,7 @@ function chen3(bb, chess, def) {
           if (c.target !== unit || !dodge || !d || d.cancel || !d.canDodge || (d.type !== 'phys' && d.type !== 'arts')) return;
           const p = d.type === 'phys' ? unit.s.dodgePhys : unit.s.dodgeArts;
           if (!(p > 0 && battle.rng() < p)) { dodge = false; battle.removeBuff(unit, 'chen3:evade'); }
-          evadeHit(battle, unit, d);
-          battle.emit('dodge', { source: c.credit ?? c.source, target: unit, dmg: d });
+          evadeHit(battle, c);
         }, { owner: unit, priority: -1000 });
         battle.every(0.2, () => {
           if (!live(unit) || battle.time - since < T) return;

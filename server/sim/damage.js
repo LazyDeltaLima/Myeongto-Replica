@@ -460,13 +460,23 @@ export function rollAttackMiss(battle, rolls, { source: e, target, dmg: d }, cha
 
 /**
  * A hit evaded by its target's own buff, from a kit's `hit` handler (the client's `Evade` node: cancel reason MISS): cancels it
- * and names the reason for the head text (`voided`). A buff whose template is a BlockDamage calls blockHit instead. The caller emits the `dodge` hook where its evade counts as one.
- * @param {Battle} battle @param {Unit} target @param {DamageIn} dmg
+ * and names the reason for the head text (`voided`). A buff whose template is a BlockDamage calls blockHit instead.
+ * @param {Battle} battle @param {{ source: Unit | null, credit?: Unit | null, target: Unit, dmg: DamageIn }} ctx the `hit` event
  */
-export function evadeHit(battle, target, dmg) {
+export function evadeHit(battle, { source, credit, target, dmg }) {
   if (!dmg.cancel) dmg.cancelBy = 'miss';   // (Modifier.Cancel: the first reason stays)
   dmg.cancel = true;
+  evaded(battle, credit ?? source, target, dmg);
+}
+
+/**
+ * Every evade of the target's own, by its dodge stat or a kit's buff: the client's `Evade` node always calls `Entity.OnEvadeDamage`
+ * (ON_EVADE_DAMAGE, hook `dodge`). `source`: the unit credited with the hit, a 无来源 one's too. A miss of the attacker's 命中率 is none.
+ * @param {Battle} battle @param {Unit | null} source @param {Unit} target @param {DamageIn} dmg
+ */
+function evaded(battle, source, target, dmg) {
   battle.fx('dodge', { x: target.x, y: target.y, id: target.id });
+  if (battle._hooks.dodge) battle.emit('dodge', { source, target, dmg });
 }
 
 /**
@@ -832,8 +842,7 @@ function resolveDamage(battle, source, target, dmg) {
   if (dmg.canDodge && (type === 'phys' || type === 'arts')) {
     const p = type === 'phys' ? ts.dodgePhys : ts.dodgeArts;
     if (p > 0 && battle.rng() < p) {
-      battle.fx('dodge', { x: target.x, y: target.y, id: target.id });
-      if (battle._hooks.dodge) battle.emit('dodge', { source, target, dmg });
+      evaded(battle, source, target, dmg);
       return voided(battle, hs, target, dmg, source, 'dodge');
     }
   }
