@@ -125,12 +125,11 @@ const afterMain = (fn) => ({ spawn(b, e) { /** @type {AttackProfile} */ (e.profi
  * `scale` × ATK as a splash — an area selection (areaAllies / areaAlliesInTiles: no 隐匿 ally, the blocker included
  * (GitHub #97), no airborne 起飞 one for a ground enemy; 迷彩 is not checked — DESIGN §22.12). `tiles` 1 = the target's tile and
  * its 8 neighbours (格子判定), else `radius` around the target (中点判定). `noAir`: "不可对空" (a flying ally — the 炎佑
- * dragon — is skipped; without it "可溅射飞行单位"). `dodge`: the splash hits may be dodged (烹泉 / 沏虹, whose PRTS 天赋 calls
- * them 法术普通伤害 — a normal attack's damage); a 溅射伤害 splash cannot. `onEach(b, e, u)` runs on every unit hit,
- * before its damage (the projectile's buffs).
- * @param {{ scale?: number, meleeScale?: number, unblocked?: boolean, tiles?: number, radius?: number, noAir?: boolean, dodge?: boolean, fxKind?: string, onEach?: ((b: Battle, e: Unit, u: Unit) => unknown) | null }} [opts] @returns {EnemyAbility}
+ * dragon — is skipped; without it "可溅射飞行单位"). `onEach(b, e, u)` runs on every unit hit, before its damage (the
+ * projectile's buffs).
+ * @param {{ scale?: number, meleeScale?: number, unblocked?: boolean, tiles?: number, radius?: number, noAir?: boolean, fxKind?: string, onEach?: ((b: Battle, e: Unit, u: Unit) => unknown) | null }} [opts] @returns {EnemyAbility}
  */
-function splashAttack({ scale = 1, meleeScale = 1, unblocked = true, tiles = 0, radius = 0, noAir = false, dodge = false, fxKind = 'splash', onEach = null } = {}) {
+function splashAttack({ scale = 1, meleeScale = 1, unblocked = true, tiles = 0, radius = 0, noAir = false, fxKind = 'splash', onEach = null } = {}) {
   return {
     before(c, b, e, a) { a.splash = !unblocked || !e.blockedBy; /** @type {AttackProfile} */ (e.profile).atkScale = a.splash ? scale : meleeScale; },
     hitOut(c, b, e, a) {
@@ -141,7 +140,7 @@ function splashAttack({ scale = 1, meleeScale = 1, unblocked = true, tiles = 0, 
       for (const u of area) {
         if (u === t || (noAir && u.isFlying)) continue;
         if (onEach) onEach(b, e, u);
-        hurt(b, e, u, e.s.atk * scale, c.dmg.type, { tags: ['splash'], canDodge: dodge, missed: c.dmg.missed });
+        hurt(b, e, u, e.s.atk * scale, c.dmg.type, { tags: ['splash'], missed: c.dmg.missed });
       }
       if (onEach) onEach(b, e, t);
     },
@@ -848,7 +847,7 @@ function bleedOnHit(dmg, dur) {
     if (!(dmg > 0 && dur > 0)) return;
     b.addBuff(u, {
       key: 'ab:bleed', duration: dur, refresh: 'replace', interval: 1, visible: true, fxTag: BUFF_OF.bleed,
-      onTick: (/** @type {BuffTick} */ { battle, unit }) => battle.dealDamage(e, unit, { amount: dmg, type: 'arts', canDodge: false, ignoreSelect: true, sourceless: true, tags: ['enemyAbility', BLEED_TAG] }),
+      onTick: (/** @type {BuffTick} */ { battle, unit }) => battle.dealDamage(e, unit, { amount: dmg, type: 'arts', ignoreSelect: true, sourceless: true, tags: ['enemyAbility', BLEED_TAG] }),
     });
   });
 }

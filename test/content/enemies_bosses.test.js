@@ -3879,6 +3879,7 @@ test('假想敌：胄 + 刺胄之弹: the shell flies to the highest-ATK operato
   assert.equal(zoneHits(target).length, 1, 'hit at the arrival');
   approx(zoneHits(target)[0].amount, value);
   assert.ok(zoneHits(target)[0].dmg.tags.includes('splash'));
+  assert.ok(!zoneHits(target)[0].source && zoneHits(target)[0].credit, '无来源 (NoSourceDamage), credited');
   assert.equal(zoneHits(h.unit('t_wall2')).length, 1, 'neighbour tile hit too');
   assert.equal(zoneHits(h.unit('t_wall3')).length, 0);
   assert.ok(!target.findBuff('boss:helmShellDot'), 'no DoT buff: the zone itself hits again');
@@ -5817,7 +5818,7 @@ test(`${nm('enemy_1535_wlfmster')}: leaking in its first form ends every 溶血�
   assert.deepEqual(caged.map((u) => u.hp), hp, 'no HP lost after the leak');
 });
 
-test(`${nm('enemy_1203_sfhu')}: its attack splash (法术普通伤害) can be dodged; its death blast (法术溅射伤害) cannot`, () => {
+test(`${nm('enemy_1203_sfhu')}: its attack splash (法术普通伤害) and its death blast (法术溅射伤害) can both be dodged`, () => {
   // PRTS 烹泉 天赋: "普通攻击对目标对及目标周围半径1.0范围内的所有我方单位造成法术普通伤害", "死亡爆炸（…造成攻击力100%法术溅射伤害…）"
   const h = arena({ units: [{ chessId: 't_gun', row: 10, col: 6 }, { chessId: 't_wall', row: 11, col: 6 }, { chessId: 't_wall2', row: 10, col: 5 }], hooks: ['damaged', 'dodge'], captureNoisy: true });
   h.step();
@@ -5832,7 +5833,8 @@ test(`${nm('enemy_1203_sfhu')}: its attack splash (法术普通伤害) can be do
   h.b.addBuff(g, { key: 'test:dodge', persist: true, mods: { dodgeArts: 1 } });
   const t0 = g.stats.taken, atk = e.s.atk;
   killed(h, e, null);
-  approx(g.stats.taken - t0, atk, 1e-6, 'the death blast is not dodged');
+  assert.ok(h.hooksOf('dodge').some((c) => c.target === g && c.dmg.tags.includes('teaBoom') && c.dmg.amount === atk));
+  assert.equal(g.stats.taken, t0, 'Evade asks for no attack type: the blast is dodged');
 });
 
 test(`${nm('enemy_10122_uacann_2')}: its 燃烧区域 (不可对空) spares a flying ally standing in it`, () => {

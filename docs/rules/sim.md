@@ -2511,9 +2511,20 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
     피하고 탄약을 채운다. 스킬·지속 피해도 든다. 출처 없는 피해와 원소 손상은 아니다. 전에는 일반 공격만 보았고, 취소된 타격에도 탄약을 채웠다.
   - 플레임테일(`char_420_flamtl`) S1 `flamtl_s_1[evade]`(`prob` 1): 다음 물리 피해 한 번. 공격이 아니어도, 출처가 없어도 피한다. 재능 2의 물리 회피
     (`flamtl_t_2`)는 배치 때 붙어 같은 우선순위에서 앞이므로 먼저 굴리고, 그것이 피하면 S1은 남는다. S3의 60 %(템플릿 `evade`)도 공격이 아닌 피해에 굴린다.
-  - 두 키트는 `canDodge`를 보지 않는다: 회피를 무시하는(`_ignoreCancelReasonMask` MISS·`SetIgnoreMissFlag`) 템플릿 가운데 이 모드의 적이 쓰는 것은 없다. 적의 스킬
-    피해에 `canDodge: false`를 붙인 우리 콘텐츠가 공식보다 좁은 것이다(다른 회피는 아직 그 값을 따름).
+  - 두 키트는 `canDodge`를 보지 않는다: 회피를 무시하는(`_ignoreCancelReasonMask` MISS·`SetIgnoreMissFlag`) 템플릿 가운데 이 모드의 적이 쓰는 것은 없다.
   재발 방지: `test/match/kit-evade-filter.test.js`.
+- **적의 피해는 모두 회피할 수 있다**(2026-12-27, 공식 클라에서 확인 — `Nodes.Evade`, 버프 템플릿 전수, 적 프리팹 전수): `Evade`는 피해 종류와 경로만 보고
+  공격 종류(일반·스플래시·버프·추가)도, 출처가 있는지도, 능력이 공격인지도 묻지 않는다. 그래서 적의 물리·마법 피해는 스킬·스플래시·자폭·장판·지속 피해까지
+  회피 능력치(`dodgePhys`·`dodgeArts`), 첸 더 던스트릭 재능 2, 리 S3의 회피를 굴린다. 전에는 적 능력의 피해 대부분을 「회피 불가」로 적었다(PRTS의 「溅射伤害」를 그렇게 읽음).
+  - 회피가 안 듣는 것은 피해 사건을 건너뛰는 노드(`_skipModifierEvent`)뿐이다. 물리·마법 피해에 그것을 켠 적의 템플릿은 셋(`enemy_bmbmot_t`·`enemy_ltniak[stunned_mark]`·
+    `enemy_mpprme_ray_damage`)이고 이 모드에 그 적은 없다.
+  - 피한 뒤: 버프의 동작 목록은 피해 노드가 취소되면 멈춘다(`AlwaysNext`가 이으면 계속). 와일드 트리케라비스트의 돌진(`enemy_mhboar_t_atk`)은 그 추가 피해가 회피·빗나감·보호막·무적으로
+    취소되면 끝나지 않고 이어지고, 수둔 닌자의 회전 피해와 가상적: 총의 사슬 피해는 맞은 유닛에게만 이펙트·소리가 난다.
+  - 심해의 소용자(`enemy_1234_dsubrl`)의 신경 손상은 피한 파동에도 들어간다: `trap_creep_ep_damage`가 ON_OUTPUT_DAMAGE라 대상의 회피보다 앞이다(`hitOut`). 전에는 맞은 파동에만 붙였다.
+  - 같이 고침: '갑주를 베는 검'·'갑주를 부수는 해머'의 돌진 폭발(`acstma_s_1[reach_target]`·`acstmb_s_1[reach_target]` `_noSourceDamage`)과 '갑주를 꿰뚫는 탄환'의 장판(`enemy_acstmr_dot` `NoSourceDamage`)은 무출처다. 전에는 출처가 있어
+    이그제큐터 디 엑스 포에데레 S2 같은 「적에게서 받는 피해」 효과가 들었다.
+  재발 방지: `helpers.js hurt`에는 회피 여부를 적는 칸이 없고, 적 콘텐츠의 `canDodge`는 lint 오류다(`eslint.config.js`). 동작은 `test/match/kit-evade-filter.test.js`·
+  `test/content/enemy_cancelled_attack.test.js`.
 - **콘텐츠 스킬 투사체**: 重弩突袭者 直击 12 → 5(`projectile_enemy_msnip`, FIXED_DIRECTION — 아래 「FIXED_DIRECTION 투사체」),
   迷路的巨像 StunAttack 8 → 10, 假想敌：蚀裂 사망 독구름 8 → 5(PARACURVE), 萨卡兹枯朽战车 秽蚀轰击 구역은 공격 순간 → 포탄 착지(공격 때 대상 위치,
   `projectile_enemy_nhtank_polluted` 4 타일/초; 착지 뒤 머무는 시간 `_delayTime` 20은 블랙보드 `projectile_delay_time`이 덮음 — 공식 클라 `ParacurveMovement.OnInit`이
@@ -4622,7 +4633,7 @@ hidden-boss_10-pair·unite-2·unite-3-wide, matches coop2-NORMAL-3·coop8-HARD-3
 - 근거: 공식 `actrpa_passive`는 조정값이 적용될 때(ON_APPLIED_MODIFIER) 그 값을 블랙보드에 적어 넘기고, `actrpb_passive`·`actrpc_passive`는 피해를 받을 때(ON_TAKE_DAMAGE)다.
   PRTS 「조정값은 피해·치료·원소 손상을 포함」.
 - 반격 (2026-10-29 후속): 법술 방어의 반격 물리 피해는 회피·막힘이 될 수 있고, 반격이 들어가지 않으면(회피·막힘·전부 흡수) 침식도 없다(`bosses.js kitSpring`,
-  `hurt`의 `canDodge`와 결과 > 0). 근거: 공식 `actrpa_t_1`은 반격을 한 동작 목록(물리 피해 → 이펙트 → 소리 → 침식)으로 돌리고, 피해 노드는 `_ignoreMissFlag`·
+  `hurt`의 결과 > 0). 근거: 공식 `actrpa_t_1`은 반격을 한 동작 목록(물리 피해 → 이펙트 → 소리 → 침식)으로 돌리고, 피해 노드는 `_ignoreMissFlag`·
   `_ignoreCancelReasonMask` NONE이다. 노드는 앞 노드가 성공했을 때만 돌고(기본 실행 조건 PREVIOUS_SUCCEED), 피해 노드는 조정값이 취소되면 실패한다(공식 클라에서 확인).
   upstream의 「반격이 성공했을 때만」과 같은 결론이다. 테스트 「“碎铳之簧” 法术护盾 (9018): the counter can be dodged…」. golden 이동 없음.
 - 반격의 출처 (2026-11-06): 물리 피해는 무출처, 침식은 출처가 있다. 공식 `actrpa_t_1`의 피해 노드는 `AdvancedApplyDamage` `_noSource` 참·`_attackType` ADDITION이고, 침식 노드는 `ApplyElementDamage` `_noSource` 거짓이다(공식 클라에서 확인). 그래서 공격자를 보는 훅과 '총을 부수는 리드'의 피해 증가는 물리 반격에 닿지 않고, 전과 처치 기록은 그대로 리드에게 간다(`bosses.js kitSpring`, `hurt`의 `sourceless`). 테스트 「“碎铳之簧” 法术护盾 (9018): the counter's physical hit is 无来源…」.

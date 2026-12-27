@@ -1031,11 +1031,9 @@ function kitRagingBoar(ab) {
       a.inside = now;
     },
     struck(c, b, e, a) {
-      // (enemy_mhboar_t_atk has no AlwaysNext after its damage: cancelled with a missed attack or on a 无敌 target, the rush goes on)
-      if (!a.rush || c.dmg.missed || c.target.s.flags.invulnerable || !c.target.alive) return;
-      const v = e.s.moveSpeed * first;
-      stop(b, e, a);
-      hurt(b, e, c.target, v, 'phys', { tags: ['mhboarFirst'] });
+      // (enemy_mhboar_t_atk has no AlwaysNext after its damage: cancelled — dodged, missed with its attack, stopped by a shield or a
+      // 无敌 — it leaves the rush going on; PRTS 「成功造成该额外伤害后停止冲撞」)
+      if (a.rush && hurt(b, e, c.target, e.s.moveSpeed * first, 'phys', { missed: c.dmg.missed, tags: ['mhboarFirst'] }) > 0) stop(b, e, a);
     },
   }];
 }

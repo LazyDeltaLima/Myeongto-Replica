@@ -257,7 +257,7 @@ function kitParasite(ab) {
     b.addBuff(host, {
       // "受到的元素损伤提高至130%": a 元素损伤 multiplier on the element hit (ensureParasiteHook), not 元素伤害
       key: 'ab:parasite', visible: true, interval: 1, data: { src: e, spread: PARASITE_SPREAD, epMul: elMul },
-      onTick: (/** @type {BuffTick} */ { battle, unit }) => { if (e.alive) battle.dealDamage(e, unit, { amount: e.s.atk * scale, type: 'arts', canDodge: false, ignoreSelect: true, tags: ['enemyAbility', 'parasite'] }); },
+      onTick: (/** @type {BuffTick} */ { battle, unit }) => { if (e.alive) battle.dealDamage(e, unit, { amount: e.s.atk * scale, type: 'arts', ignoreSelect: true, tags: ['enemyAbility', 'parasite'] }); },
       // to_parasitic's end (ON_BUFF_FINISH): this enemy back to mode Default — at the host's buff check after the mark
       onRemove: (/** @type {{ battle: Battle }} */ { battle }) => { if (a.host === host) detach(battle, e, a); },
     });

@@ -42,8 +42,9 @@ const NEST_PULSE_TAG = 'nestPulse';
  * 0.1.3 the pulse was its normal attack, which made it stand for its whole 1 s clip whenever an ally was in range:
  * community report 「…错误的设置了攻击时不移动导致卡在原地」, GitHub #93), needs no target and pauses while it is hidden on a
  * DISAPPEAR leg (消失). The pulse is an area selection (areaAllies: a 迷彩 ally and a flying one — the 炎佑 dragon — are
- * hit, a 隐匿 one is not) of radius `rangeRadius` around its centre, like 鼎沸's. [ASSUMED] the pulse can be dodged (闪避:
- * PRTS names no attack type, which the site reads as 普通伤害 — the 烹泉 splash rule) and a dodged one adds no 神经.
+ * hit, a 隐匿 one is not) of radius `rangeRadius` around its centre, like 鼎沸's. The 神经 comes with every pulse, a
+ * dodged one or one on a 无敌 unit too: `trap_creep_ep_damage` puts it on in ON_OUTPUT_DAMAGE, before the target cancels anything
+ * (docs/rules/sim.md 「무적·수면 대상에게 간 피해의 계산」).
  * @type {EnemyKit}
  */
 function kitDsubrl(ab, e) {
@@ -51,9 +52,8 @@ function kitDsubrl(ab, e) {
   return [resist(['sluggish']), {
     spawn(b, e2) {
       /** @type {AttackProfile} */ (e2.profile).noAttack = true;
-      // 每次输出伤害时: every pulse that reaches the unit (not dodged, not cancelled — the old attack's `dealt` rule)
-      if (ratio > 0) b.on('damaged', (c) => { if (c.source === e2 && c.dmg && c.dmg.tags.includes(NEST_PULSE_TAG)) elem(b, e2, c.target, 'neural', e2.s.atk * ratio); }, { owner: e2 });
     },
+    hitOut(c, b, e2) { if (ratio > 0 && c.dmg.tags.includes(NEST_PULSE_TAG)) elem(b, e2, c.target, 'neural', e2.s.atk * ratio); },
     iv: NEST_PULSE_INTERVAL,
     tick(b, e2) {
       if (e2.hidden) return;
@@ -61,7 +61,7 @@ function kitDsubrl(ab, e) {
       const l = areaAllies(b, e2, e2.x, e2.y, r);
       if (!l.length) return;
       b.fx('pulse', { x: e2.x, y: e2.y, r, id: e2.id, element: 'neural', n: l.length });   // `n`: enemy_dsubrl_aoe[hit] on each (audio)
-      for (const u of l) hurt(b, e2, u, e2.s.atk, 'arts', { canDodge: true, tags: [NEST_PULSE_TAG] });
+      for (const u of l) hurt(b, e2, u, e2.s.atk, 'arts', { tags: [NEST_PULSE_TAG] });
     },
   }];
 }

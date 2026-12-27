@@ -81,6 +81,32 @@ test('控潮术师: its attack on a 无敌 operator still strikes the neighbours
   assert.ok(v.hp < v.s.maxHp);
 });
 
+test('狂暴凶豕兽: its charge goes on when the damage that ends it is dodged, and ends as one lands', () => {
+  const { h, b, e, u, hit } = field('enemy_1309_mhboar_2', false);
+  const rushing = () => !!e.findBuff('ab:mhboarRush');
+  h.runUntil(rushing, 10);
+  assert.ok(rushing());
+  b.addBuff(u, { key: 'test:dodge', persist: true, mods: { dodgePhys: 1 } });
+  u.hp = u.s.maxHp;
+  hit();
+  assert.ok(u.hp < u.s.maxHp && rushing(), 'the attack itself lands (`canDodge` false here), the added damage is dodged');
+  b.removeBuff(u, 'test:dodge');
+  hit();
+  assert.ok(!rushing());
+});
+
+test('深溟巢涌者: its pulse can be dodged, and its 神经 lands all the same (trap_creep_ep_damage, ON_OUTPUT_DAMAGE)', () => {
+  const { h, u, v } = field('enemy_1234_dsubrl', false);
+  h.b.addBuff(u, { key: 'test:dodge', persist: true, mods: { dodgeArts: 1 } });
+  const e = h.b.enemies.find((x) => x.alive);
+  e.x = u.x; e.y = u.y;
+  const v0 = v.hp, u0 = u.hp;
+  h.runUntil(() => v.hp < v0, 5);
+  assert.ok(v.hp < v0, 'the other operator is hurt');
+  assert.equal(u.hp, u0, 'dodged');
+  assert.ok(u.elem.neural > 0 && v.elem.neural > 0);
+});
+
 test('the damage an enemy ability adds from `hitOut` / `struck` says whether its attack missed', () => {
   const dir = new URL('../../server/sim/content/', import.meta.url);
   const files = ['bosses.js', ...fs.readdirSync(new URL('enemies/', dir)).filter((f) => f.endsWith('.js')).map((f) => `enemies/${f}`)];
@@ -94,7 +120,7 @@ test('the damage an enemy ability adds from `hitOut` / `struck` says whether its
       for (const line of s.slice(m.index, j).split('\n')) {
         if (!/\b(hurt|dealDamage|bounce|chain)\(/.test(line) || line.trim().startsWith('//')) continue;
         seen++;
-        if (!/missed/.test(line) && !/mhboarFirst|dealDamage\(e, u, \{ amount: e\.s\.atk \* \(e\.profile/.test(line)) bad.push(`${f}: ${line.trim()}`);
+        if (!/missed/.test(line) && !/dealDamage\(e, u, \{ amount: e\.s\.atk \* \(e\.profile/.test(line)) bad.push(`${f}: ${line.trim()}`);
       }
     }
   }

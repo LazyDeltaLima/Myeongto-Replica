@@ -53,6 +53,25 @@ const nodeFiles = [
   'types/**/*.js',
 ];
 
+// what no file of the sim writes (a block of its own for some of them repeats the list: the last matching block's rule wins)
+const SIM_SYNTAX = [
+  { selector: "BinaryExpression[operator='**']", message: 'implementation-approximated: use powi from server/sim/detmath.js' },
+  { selector: "AssignmentExpression[operator='**=']", message: 'implementation-approximated: use powi from server/sim/detmath.js' },
+  // Battle.loseHp sends 'dmg' unless `silent`, and the view draws a hit of 真实 damage for it, once a tick for a
+  // periodic loss; the official node of such a loss often creates no effect. A default that is right only half the
+  // time is chosen at every call instead.
+  {
+    selector: "CallExpression[callee.property.name='loseHp']:not(:has(Property[key.name='silent']))",
+    message: "Battle.loseHp: pass `silent` in the options literal — `silent: true` when the official node creates no effect (no 'dmg', no 真实 hit drawn), `silent: false` with a comment saying why the hit is drawn (docs/rules/fx.md 「효과 없는 주기적 유실」)",
+  },
+  // The browser's sim data has no config file (public/js/battle/runner.js SIM_DATA_FILES): a season switch read
+  // from it is on on the server and off in client combat. The season is the battle's.
+  ...["MemberExpression[property.name='config']", "CallExpression > Literal[value='config']"].map((selector) => ({
+    selector,
+    message: "the sim's data has no config in the browser: read a season's rule switch as seasonFeature(battle.season, …) (Battle `season`, from the match / spec; docs/rules/sim.md 「리더 적의 침식」)",
+  })),
+];
+
 export default [
   {
     ignores: [
@@ -104,23 +123,16 @@ export default [
       'no-restricted-properties': ['error', ...APPROXIMATED_MATH.map((property) => ({
         object: 'Math', property, message: 'implementation-approximated (engines differ in the last bits): use server/sim/detmath.js',
       }))],
-      'no-restricted-syntax': ['error',
-        { selector: "BinaryExpression[operator='**']", message: 'implementation-approximated: use powi from server/sim/detmath.js' },
-        { selector: "AssignmentExpression[operator='**=']", message: 'implementation-approximated: use powi from server/sim/detmath.js' },
-        // Battle.loseHp sends 'dmg' unless `silent`, and the view draws a hit of 真实 damage for it, once a tick for a
-        // periodic loss; the official node of such a loss often creates no effect. A default that is right only half the
-        // time is chosen at every call instead.
-        {
-          selector: "CallExpression[callee.property.name='loseHp']:not(:has(Property[key.name='silent']))",
-          message: "Battle.loseHp: pass `silent` in the options literal — `silent: true` when the official node creates no effect (no 'dmg', no 真实 hit drawn), `silent: false` with a comment saying why the hit is drawn (docs/rules/fx.md 「효과 없는 주기적 유실」)",
-        },
-        // The browser's sim data has no config file (public/js/battle/runner.js SIM_DATA_FILES): a season switch read
-        // from it is on on the server and off in client combat. The season is the battle's.
-        ...["MemberExpression[property.name='config']", "CallExpression > Literal[value='config']"].map((selector) => ({
-          selector,
-          message: "the sim's data has no config in the browser: read a season's rule switch as seasonFeature(battle.season, …) (Battle `season`, from the match / spec; docs/rules/sim.md 「리더 적의 침식」)",
-        })),
-      ],
+      'no-restricted-syntax': ['error', ...SIM_SYNTAX],
+    },
+  },
+  {
+    // Every physical and arts damage of an enemy can be dodged: the client's `Evade` asks for the damage's type and way alone.
+    files: ['server/sim/content/bosses.js', 'server/sim/content/enemies/**/*.js'],
+    rules: {
+      'no-restricted-syntax': ['error', ...SIM_SYNTAX, ...["Property[key.name='canDodge']", "AssignmentExpression > MemberExpression[property.name='canDodge']"].map((selector) => ({
+        selector, message: 'an enemy\'s damage never says whether it can be dodged: its type does (docs/rules/sim.md 「적의 피해는 모두 회피할 수 있다」)',
+      }))],
     },
   },
   {

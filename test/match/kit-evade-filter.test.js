@@ -1,9 +1,11 @@
 // test/match/kit-evade-filter.test.js — which damage a kit's own evade takes, in a battle a match builds: 焰尾 S1 / S3 and
 // 圣约送葬人 S2 filter by the damage's type and way as their buff templates do, not by 「an attack」 (docs/rules/sim.md
-// 「적 투사체·공식 바인딩용 이벤트 필드」 「피해의 공격 경로」).
+// 「적 투사체·공식 바인딩용 이벤트 필드」 「피해의 공격 경로」); and the dodge stat, which takes an enemy ability's damage as an
+// attack's (「적의 피해는 모두 회피할 수 있다」).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { give, legalTileFor } from './harness.js';
+import { hurt } from '../../server/sim/content/enemies/helpers.js';
 import { atPrep, battleOf, normalSpec, opsOf } from './ascension-relics-board.js';
 
 const FLAMETAIL = 'chess_char_4_19_a', EXECUTOR = 'chess_char_5_01_a';
@@ -28,7 +30,7 @@ function fight(id, skill) {
   const evades = (dmg, source = e) => { const n = dodges; u.hp = u.s.maxHp; b.dealDamage(source, u, { amount: 100, ...dmg }); return dodges > n; };
   return { m, b, u, e, roll, evades };
 }
-const ABILITY = { canDodge: false, isSkill: true, tags: ['enemyAbility'] };   // content/enemies/helpers.js hurt
+const ABILITY = { isSkill: true, tags: ['enemyAbility'] };   // content/enemies/helpers.js hurt
 
 test('焰尾 S1: the next physical damage, an attack\'s or not; a hit her talent\'s dodge took leaves it on her', () => {
   const { m, u, roll, evades } = fight(FLAMETAIL, 0);
@@ -78,5 +80,25 @@ test('圣约送葬人 S2: every damage of an enemy but 远程途径, an attack\'
   b.off(off);
   roll(false);
   assert.equal(evades({ type: 'phys', isAttack: true }), false);
+  m.dispose();
+});
+
+test('the dodge stat takes the damage of an enemy\'s ability — a skill, a splash, 无来源, a shot — by its type alone', () => {
+  const { m, b, u, e, roll } = fight(FLAMETAIL, 0);
+  b.removeBuff(u, 'flamtl:evade');   // her talent's physical dodge is left
+  assert.ok(u.alive && e.alive && u.s.dodgePhys > 0 && !(u.s.dodgeArts > 0));
+  let dodges = 0;
+  b.on('dodge', (c) => { if (c.target === u) dodges++; });
+  const dodged = (type, opts) => { const n = dodges; u.hp = u.s.maxHp; const got = hurt(b, e, u, 100, type, opts); assert.equal(got > 0, dodges === n); return dodges > n; };
+  roll(true);
+  for (const opts of [{}, { isSkill: false }, { tags: ['splash'] }, { sourceless: true }, { isProjectile: true }]) {
+    assert.equal(dodged('phys', opts), true, JSON.stringify(opts));
+    assert.equal(dodged('arts', opts), false, 'no arts dodge');
+  }
+  b.addBuff(u, { key: 'test:arts', persist: true, mods: { dodgeArts: 0.5 } });
+  assert.equal(dodged('arts'), true);
+  assert.equal(dodged('true'), false);
+  roll(false);
+  assert.equal(dodged('phys'), false);
   m.dispose();
 });

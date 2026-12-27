@@ -146,7 +146,7 @@ function kitLeaderMisc(key, ab, e) {
         ...beforeHit((b, e2, u) => {
           if (!(dot.dur > 0)) return;
           b.addBuff(u, { key: 'ab:burnDot', duration: dot.dur, refresh: 'replace', interval: dot.iv, visible: true,
-            onTick: (/** @type {BuffTick} */ { battle, unit }) => battle.dealDamage(e2, unit, { amount: dot.dmg, type: 'arts', canDodge: false, ignoreSelect: true, sourceless: true, noSp: true, tags: ['enemyAbility'] }) });
+            onTick: (/** @type {BuffTick} */ { battle, unit }) => battle.dealDamage(e2, unit, { amount: dot.dmg, type: 'arts', ignoreSelect: true, sourceless: true, noSp: true, tags: ['enemyAbility'] }) });
         }),
       }, {
         // 被阻挡时会进行自爆 — PRTS “庞贝” 天赋: "被阻挡时，每10秒（受晕眩/无法行动/沉睡/冻结/浮空影响时暂停计时，解除阻挡时重置计时）对
@@ -339,7 +339,7 @@ function kitLeaderMisc(key, ab, e) {
           // are skipped (no 无视无法选择 — areaAllies)
           const hit = () => {
             for (const u of alliesInBoxes(b, e2, x, y, SANDSTORM_BOXES)) {
-              b.dealDamage(e2, u, { amount: ss.bb.damage ?? 0, type: 'arts', canDodge: false, ignoreSelect: true, expect: 'own', tags: ['enemyAbility', 'sandStorm'] });
+              b.dealDamage(e2, u, { amount: ss.bb.damage ?? 0, type: 'arts', ignoreSelect: true, expect: 'own', tags: ['enemyAbility', 'sandStorm'] });
               if (u.alive && !u.findBuff('ab:sandStorm')) b.addBuff(u, { key: 'ab:sandStorm', duration: dur, visible: true, mods: { atkPct: ss.bb.atk ?? 0 } });
             }
           };
@@ -381,7 +381,7 @@ function kitLeaderMisc(key, ab, e) {
       // the 周围四格 of every attack (PRTS "对溅射目标造成物理溅射伤害") and 【蓄力锤】's cross: area selections. The attack
       // has one target (the client's max target count 1, its hit effects dekght_attack_01_hit / _range once there); as
       // it strikes, the attack's dekght[aoe] (talent aoe: atk_scale, range x-5) splashes the others of the target's cross —
-      // 溅射伤害, never dodged. Until 2026-11-03 each of them was an attack target of its own (the range effect on each).
+      // 溅射伤害.
       const aoe = T(ab, 'aoe.attack@dekght[aoe].atk_scale') ?? 1;
       return [kitDekght(ab), {
         hitOut(c, b, e2) {
@@ -751,7 +751,7 @@ function kitUglyThing(ab) {
         b.addBuff(e, {
           key: 'ab:pilot', persist: true, visible: true, interval: 1,
           mods: { moveMul: 1 + run.spd, defFlat: run.def != null ? run.def - e.base.def : 0, resFlat: run.res != null ? run.res - e.base.res : 0 },
-          onTick: (/** @type {BuffTick} */ { battle, unit }) => { if (run.dmg > 0) battle.dealDamage(null, unit, { amount: run.dmg, type: 'true', canDodge: false, tags: ['enemyAbility', 'pilotBurn'] }); },
+          onTick: (/** @type {BuffTick} */ { battle, unit }) => { if (run.dmg > 0) battle.dealDamage(null, unit, { amount: run.dmg, type: 'true', tags: ['enemyAbility', 'pilotBurn'] }); },
         });
       },
     }),

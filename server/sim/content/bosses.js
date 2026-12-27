@@ -603,7 +603,7 @@ function stunBlast(b, src, by, r, c, stun, dot, dur, kind) {
   for (const u of areaAlliesInTiles(b, by, r, c, 'box', 1)) {
     if (stun > 0) b.applyStatus(u, 'stun', { duration: stun, source: src, ignoreSelect: true });
     if (dot > 0 && dur > 0) b.addBuff(u, { key: `boss:${kind}Dot`, duration: dur, refresh: 'replace', interval: 1, visible: true,
-      onTick: (/** @type {BuffTick} */ { battle, unit }) => battle.dealDamage(src, unit, { amount: dot, type: 'phys', canDodge: false, ignoreSelect: true, expect: 'own', tags: ['enemyAbility', kind] }) });
+      onTick: (/** @type {BuffTick} */ { battle, unit }) => battle.dealDamage(src, unit, { amount: dot, type: 'phys', sourceless: true /* `_noSourceDamage` */, ignoreSelect: true, expect: 'own', tags: ['enemyAbility', kind] }) });
   }
 }
 
@@ -745,7 +745,7 @@ function shellZone(b, src, by, r, c, dmg, stun, skill) {
       if (t != null && b.time - t < SHELL_ZONE_REHIT - 1e-9) continue;
       last.set(u, b.time);
       if (stun > 0) b.applyStatus(u, 'stun', { duration: stun, source: src, ignoreSelect: true });
-      if (dmg > 0 && u.alive) b.dealDamage(src, u, { amount: dmg, type: 'phys', canDodge: false, ignoreSelect: true, expect: 'own', tags: ['enemyAbility', 'splash', kind] });
+      if (dmg > 0 && u.alive) b.dealDamage(src, u, { amount: dmg, type: 'phys', sourceless: true /* NoSourceDamage */, ignoreSelect: true, expect: 'own', tags: ['enemyAbility', 'splash', kind] });
     }
   };
   sweep();
@@ -1103,9 +1103,10 @@ function kitGun(ab, e, b) {
         for (const sp of b2.enemies) {
           if (!sp.alive || !isSpring(sp)) continue;
           const on = b2.allies().filter((u) => segDist(u.x, u.y, e2.x, e2.y, sp.x, sp.y) <= LINK_WIDTH);
-          // `n`: the units on it — achunt_line_damage's chain_hit on each (audio)
-          b2.fx('link', { x: e2.x, y: e2.y, from: e2.id, to: sp.id, kind: 'faithLink', dur: s3.bb.interval ?? 1, n: on.length });
-          for (const u of on) hurt(b2, e2, u, s3.bb.value ?? 0, 'phys', { ignoreSelect: true, tags: ['faithLink'] });
+          let n = 0;
+          for (const u of on) if (hurt(b2, e2, u, s3.bb.value ?? 0, 'phys', { ignoreSelect: true, tags: ['faithLink'] }) > 0) n++;
+          // `n`: the units it hurt — achunt_line_damage's chain_hit on each (audio), a PlayAudio after its damage node
+          b2.fx('link', { x: e2.x, y: e2.y, from: e2.id, to: sp.id, kind: 'faithLink', dur: s3.bb.interval ?? 1, n });
         }
       },
     });
@@ -1258,7 +1259,7 @@ function kitSpring(ab, e) {
             // The physical hit is 无来源 (`AdvancedApplyDamage` `_noSource`, `_attackType` ADDITION), the erosion is not
             // (`ApplyElementDamage` `_noSource` false)
             const s = c.source, o = { ignoreSelect: true, tags: ['springCounter'] };
-            if (s && s.side === 'ally' && s.alive && hurt(b, e2, s, e2.s.atk * (T(ab, '1.atk_scale') ?? 0), 'phys', { ...o, canDodge: true, sourceless: true }) > 0) {
+            if (s && s.side === 'ally' && s.alive && hurt(b, e2, s, e2.s.atk * (T(ab, '1.atk_scale') ?? 0), 'phys', { ...o, sourceless: true }) > 0) {
               b.fx('kitHit', { x: s.x, y: s.y, id: e2.id, k: 'actrpa:shieldhit' });   // its PlayAudio on the attacker (audio)
               elem(b, e2, s, 'erosion', e2.s.atk * (T(ab, '1.ep_damage_ratio') ?? 0), o);
             }
@@ -2201,7 +2202,7 @@ function equipHooks(b) {
     const w = u && wands.get(u);
     if (!w || c.type === 'element' || !t || t.side !== 'enemy' || !u.findBuff(HELD_BUFF[WAND_KEY])) return;
     if (w.armed) { w.armed = false; w.until = b.time + w.window; } else if (b.time > w.until + 1e-9) return;
-    if (t.alive && w.value > 0) b.dealDamage(u, t, { amount: w.value, type: 'arts', canDodge: false, sourceless: true, tags: ['equipWand'] });
+    if (t.alive && w.value > 0) b.dealDamage(u, t, { amount: w.value, type: 'arts', sourceless: true, tags: ['equipWand'] });
     if (t.alive && w.tremble > 0) b.applyStatus(t, 'tremble', { duration: w.tremble, source: u });
   });
   return wands;
@@ -2302,7 +2303,7 @@ function kitDeer(ab, e) {
   // brings the hits sooner. A unit that takes no stun still takes the hits.
   const hold = (/** @type {Battle} */ b, /** @type {Unit} */ e2, /** @type {Unit} */ t) => {
     const buff = { key: SURGE, source: e2, visible: true, interval: Math.max(0.001, 1 - b.resistOf(t) + b.statusTimeAdd(t)),
-      onTick: (/** @type {BuffTick} */ { battle, unit }) => battle.dealDamage(e2, unit, { amount: e2.s.atk * (lasso?.bb.atk_scale ?? 0), type: 'arts', canDodge: false, ignoreSelect: true, isProjectile: true, tags: ['enemyAbility'] }) };   // (`_applyWay` RANGED)
+      onTick: (/** @type {BuffTick} */ { battle, unit }) => battle.dealDamage(e2, unit, { amount: e2.s.atk * (lasso?.bb.atk_scale ?? 0), type: 'arts', ignoreSelect: true, isProjectile: true, tags: ['enemyAbility'] }) };   // (`_applyWay` RANGED)
     if (!b.applyStatus(t, 'stun', { source: e2, resistApplied: true, ignoreSelect: true, buff })) b.addBuff(t, buff);
   };
   const strike = (/** @type {Battle} */ b, /** @type {Unit} */ e2) => {
@@ -2893,7 +2894,7 @@ function kitSpider(ab, e) {
       if (!e2.alive || left < -1e-6) { h.cancel(); return; }   // the ability's buffs go with it (`_clearBuffWhenAbilityDetached`)
       for (const u of inField()) {
         b2.addBuff(u, { key: 'boss:acspiderRain', duration: RAIN_TICK + TICK, refresh: 'replace', visible: true, mods: { aspd } });
-        if (dmg > 0) b2.dealDamage(e2, u, { amount: dmg, type: 'true', canDodge: false, ignoreSelect: true, expect: 'own', tags: ['enemyAbility', 'acspiderRain'] });
+        if (dmg > 0) b2.dealDamage(e2, u, { amount: dmg, type: 'true', ignoreSelect: true, expect: 'own', tags: ['enemyAbility', 'acspiderRain'] });
       }
       if (left <= 1e-6) h.cancel();
     });
@@ -2914,7 +2915,7 @@ function kitSpider(ab, e) {
       ...beforeHit((b2, e2, t) => { // boss_15: acspider[poison], its attack's `_activeBuffs`
         if (!hidden || !(poisonDmg > 0) || !(poisonDur > 0)) return;
         b2.addBuff(t, { key: 'boss:acspiderPoison', duration: poisonDur, refresh: 'replace', interval: 1, visible: true,
-          onTick: (/** @type {BuffTick} */ { battle, unit }) => { if (e2.alive) battle.dealDamage(e2, unit, { amount: poisonDmg, type: 'true', canDodge: false, ignoreSelect: true, expect: 'own', tags: ['enemyAbility', 'acspiderPoison'] }); } });
+          onTick: (/** @type {BuffTick} */ { battle, unit }) => { if (e2.alive) battle.dealDamage(e2, unit, { amount: poisonDmg, type: 'true', ignoreSelect: true, expect: 'own', tags: ['enemyAbility', 'acspiderPoison'] }); } });
       }),
       taken(c, b2, e2) { evadeCheck(b2, e2); },
     },
@@ -3188,7 +3189,7 @@ function kitEel(ab, e) {
         b2.fx('explode', { x: e2.x, y: e2.y, r, kind: 'aceelDischarge', id: e2.id });
         for (const u of picks) {
           if (!u.alive || !u.deployed) continue;
-          hurt(b2, e2, u, e2.s.atk * (dis.bb.atk_scale ?? 1), 'arts', { canDodge: true, tags: ['aceelDischarge'] });
+          hurt(b2, e2, u, e2.s.atk * (dis.bb.atk_scale ?? 1), 'arts', { tags: ['aceelDischarge'] });
           if (u.alive) elem(b2, e2, u, 'neural', e2.s.atk * (dis.bb.ep_damage_ratio ?? 0));
         }
       },
@@ -3209,7 +3210,7 @@ function kitEel(ab, e) {
         // its projectile (an AttachToTarget) strikes EEL_THUNDER_FALL s after it reached (until 2026-12-11 at once)
         attachShot(b2, e2, t, null, (x, y) => {
           b2.fx('explode', { x, y, r: 0.5, kind: 'aceelThunder', id: e2.id });
-          hurt(b2, e2, t, e2.s.atk * wAtk, 'arts', { canDodge: true, tags: ['aceelThunder'] });
+          hurt(b2, e2, t, e2.s.atk * wAtk, 'arts', { tags: ['aceelThunder'] });
           if (t.alive) elem(b2, e2, t, 'neural', e2.s.atk * wEp);
         }, { turns: pulseTurns(1, EEL_THUNDER_EVERY, EEL_THUNDER_FALL).first });
       },
@@ -3294,7 +3295,7 @@ function kitJu(ab) {
     P.cast = null;
     if (!tgt || !tgt.alive || !tgt.deployed) return;
     // the skill's MeleeAttack (`_selectTargetSource` FROM_OWNER: its own target, the blocker; physical, `_atkScale` 1)
-    hurt(b2, e2, tgt, e2.s.atk * strikeAtk, 'phys', { canDodge: true, tags: ['dyjsfgStrike'] });
+    hurt(b2, e2, tgt, e2.s.atk * strikeAtk, 'phys', { tags: ['dyjsfgStrike'] });
     b2.after(JU_CRUSH_DELAY, () => {
       if (!e2.alive || e2.hidden) return;
       b2.fx('explode', { x: e2.x, y: e2.y, r: crushR, kind: 'dyjsfgCrush', id: e2.id });

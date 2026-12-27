@@ -973,7 +973,7 @@ registration order. `battle.off(handle)` / `battle.off(name, fn)` / `battle.offO
 | `elementBurst` | `{ source, target, element }` | before the burst's lock/effects; same-element fills of `target` are already refused |
 | `elementBurstEnd` | `{ target, element }` | the unit's 爆发冷却 ended (a burst lock expired or was removed while it was on; `element` = the last to burst), its gauges just reset (ON_EP_BREAK_FINISH); `burstElementOf(unit)` (damage.js) names the element of a burst running or resolving, null otherwise |
 | `palsyTrigger` | `{ enemy, buff, keep }` | a 麻痹 stack interrupts the enemy's normal attack ("触发麻痹"), before the stack is used: set `keep` to leave it (真言 噤声限域); a handler may kill the enemy (its turn ends) |
-| `dodge` | `{ source, target, dmg }` | an attack was dodged, by the target's dodge stat or a kit's own evade (`damage.js evadeHit`); not a miss of the attacker's 命中率 |
+| `dodge` | `{ source, target, dmg }` | a damage was dodged (an attack's or not), by the target's dodge stat or a kit's own evade (`damage.js evadeHit`); not a miss of the attacker's 命中率 |
 | `boomerangCaught` | `{ unit, attackId, isSkill, x, y }` | a 回环射手 boomerang came back to its thrower (`ai.js throwBoomerang`; `isSkill` = thrown by a skill attack): 娜仁图亚 LPS-Y "每回收5次回旋投射物", S3 "投射物全部回收时" |
 | `layerGain` | `{ playerId, bondId, n, reason, source, tile }` | mutable `n` before recording (魔王 +1 …), then clamped to the room left under `BOND_LAYER_CAP` (999, none with `flags.noLayerCap`); not emitted for a bond already at the cap; `tile` = `[r, c]` where `source` stands — or was knocked out this very instant ("被击倒时" gains) — else null (`addLayers` opts.tile overrides) |
 | `merchantPay` | `{ unit, cost, cancel }` | a merchant (行商) is about to pay its periodic DP; change `cost` or set `cancel` |
@@ -1546,7 +1546,7 @@ Unknown subprofessions fall back to the profession default (test `professions.te
   chase `actrp:dash` (`n` units), the 法术护盾 counter `actrpa:shieldhit`, 水遁忍者's spin `ymgtop:hit` (`n`), 伊利昂的木驮兽 boarding `mntrjn:add`
   (`n`), 鸭爵's run `duckmi:run`, a 愧悔魂灵圣杯 share `lrrook:share` (at the hurt enemy), “邪魔的利刃”'s hits `smgrd:up` / `smgrd:hit` (at the
   target) and its tile change `smgrd:fog`; 深溟巢涌者's 'pulse', 鼎沸's 'explode' `boil` and 假想敌：铳's 'link' `faithLink` carry `n`, the units they
-  reach; `aoe` of 菲莱 S2
+  reach (`ymgtop:hit` and `faithLink`: the units they hurt, none for a dodged hit); `aoe` of 菲莱 S2
   and of a 凛御银灰 S2 slash carries `n`, the enemies it hit, for their per-enemy sound; a “余音”'s 'phase' `echo_gold` /
   `echo_dark` carries `hit` 1 when its own hits switched it — its switch sound, docs/rules/audio.md 「적 버프·커스텀 트리거 소리」); `crit` `{ id, by? }`: a crit mark on target `id` — 寒芒克洛丝's 中的 adds `by` (her id; the
   sound of her T.1 shot rides on its 'swing' / 'atk' `signal`, not on this mark); `tokenMode` `{ id, src, mode, born? }`: the prefab mode a summon's kit

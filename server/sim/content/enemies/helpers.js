@@ -213,18 +213,20 @@ export function elem(b, src, tgt, el, amount, { ignoreSelect = false, tags = [] 
 }
 
 /**
- * Skill / ability damage (no dodge unless asked). `ignoreSelect` = no selection the target's 无法选择 effects stop
+ * Skill / ability damage. Physical and arts damage can be dodged, an attack's or not, a splash or a tick too: the client's `Evade`
+ * asks for the damage's type and way alone, and nothing an enemy of this mode deals ignores a MISS or skips the damage events
+ * (docs/rules/sim.md 「적의 피해는 모두 회피할 수 있다」). `ignoreSelect` = no selection the target's 无法选择 effects stop
  * (abilities that "无视无法选择", direct picks, a flying unit's blast credited to a ground leader): it also reaches an
  * airborne 起飞 ally, which a ground enemy's damage otherwise skips (damage.js, targeting.js evadesGround).
  * `sourceless` = 无来源 damage (damage.js): `src` keeps the credit, hooks and the source's damage-dealt stats do not see it.
  * `isProjectile` = 远程途径 where no landing projectile says so (a buff's damage node with `_applyWay` RANGED, a jump drawn as a link).
  * @param {Battle} b @param {Unit | null} src @param {Unit | null | undefined} tgt @param {number} amount
- * @param {string} [type] @param {{ canDodge?: boolean, tags?: string[], isSkill?: boolean, ignoreSelect?: boolean,
+ * @param {string} [type] @param {{ tags?: string[], isSkill?: boolean, ignoreSelect?: boolean,
  *   sourceless?: boolean, isProjectile?: boolean, missed?: boolean }} [opts] `missed`: with the attack it belongs to (damage.js makeDamageInfo)
  */
-export function hurt(b, src, tgt, amount, type = 'phys', { canDodge = false, tags = [], isSkill = true, ignoreSelect = false, sourceless = false, isProjectile = false, missed = false } = {}) {
+export function hurt(b, src, tgt, amount, type = 'phys', { tags = [], isSkill = true, ignoreSelect = false, sourceless = false, isProjectile = false, missed = false } = {}) {
   if (!tgt || !tgt.alive || !(amount > 0)) return 0;
-  return b.dealDamage(src, tgt, { amount, type, canDodge, isSkill, ignoreSelect, sourceless, isProjectile, missed, tags: ['enemyAbility', ...tags] });
+  return b.dealDamage(src, tgt, { amount, type, isSkill, ignoreSelect, sourceless, isProjectile, missed, tags: ['enemyAbility', ...tags] });
 }
 
 /** Allies whose tile is within `n` of (r, c): 'plus' = Manhattan (周围四格), 'box' = Chebyshev (周围8格).

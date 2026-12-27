@@ -265,7 +265,7 @@ function kitRush(ab, { prefix = 'rush.dlancer_t[trigger]', scaleKey = 'firstatta
       const t = c.target;
       const amount = e.s.moveSpeed * scale;
       stop(b, e, a);
-      if (t && t.alive && amount > 0) b.dealDamage(e, t, { amount, type, canDodge: false, isSkill: true, noSp: true, expect: 'own' /* DamageViaAttr */, missed: c.dmg.missed, tags: ['enemyAbility', 'rush'] });
+      if (t && t.alive && amount > 0) b.dealDamage(e, t, { amount, type, isSkill: true, noSp: true, expect: 'own' /* DamageViaAttr */, missed: c.dmg.missed, tags: ['enemyAbility', 'rush'] });
     },
   }];
 }
@@ -1017,8 +1017,8 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
         let n = 0;
         // (2026-11-26, 공식 클라에서 확인) each unit hit takes ymgtop_m1_t[rotate_attack], whose CreateEffect puts
         // enemy_ymgtop_attack_hit_01 on it — the moment of that damage (render: the binding's buffFx of that key)
-        for (const u of areaAllies(b, e, e.x, e.y, T(ab, 'RotateDamage.attack@range_radius') ?? 1)) if (!u.isFlying) { hurt(b, e, u, e.s.atk * (T(ab, 'RotateDamage.attack@atk_scale') ?? 1), 'phys'); hitFx(b, u, 'buff:ymgtop_m1_t[rotate_attack]', e); n++; }
-        // ymgtop_m1_t[rotate_attack]'s PlayAudio on each unit it hits (audio)
+        for (const u of areaAllies(b, e, e.x, e.y, T(ab, 'RotateDamage.attack@range_radius') ?? 1)) if (!u.isFlying && hurt(b, e, u, e.s.atk * (T(ab, 'RotateDamage.attack@atk_scale') ?? 1), 'phys') > 0) { hitFx(b, u, 'buff:ymgtop_m1_t[rotate_attack]', e); n++; }
+        // ymgtop_m1_t[rotate_attack]'s PlayAudio on each unit it hits (audio): after its damage node, so none for a dodged one
         if (n) b.fx('kitHit', { x: e.x, y: e.y, id: e.id, k: 'ymgtop:hit', n });
       },
     };
