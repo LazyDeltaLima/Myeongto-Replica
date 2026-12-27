@@ -673,14 +673,18 @@ UI를 만들거나 고치는 사람이 모두 같은 기준으로 만들게 하�
 - 추출: `tools/local-extract/extract.py` JOBS 2줄 → `assets/local/ui/battlecommon/`(`sprite_direction_arrow`·`sprite_direction_thumb`·
   `sprite_rectangle_frame_triangle`·`btn_cancel`·`btn_drag_back`), `assets/local/battle/common/sprite_attack_range.png`, `data/local-assets.json` 그룹
   `ui/battlecommon`·`battle/common`. 다시 뽑기: `.venv-extract/bin/python tools/local-extract/extract.py --game <…/StreamingAssets/AB/Windows> --only ui/battlecommon --only battle/common`.
-- 배치 가능 칸(3D 보드, `board3d/tileOverlay.js` tint): 칸 기둥(윗면 + 높은 칸의 옆면)을 초록으로 **곱한다**(2× modulate, src 0.29·0.55·0.29) —
-  바닥 무늬가 그대로 비친다. 캡처에서 회색 높은 칸 윗면 128,125,113 → 66,130,66, 모래 칸 → ≈144,230,89를 맞춘 값(우리 렌더 모래 칸 148,240,98).
-  [추정·미조사: 클라 값을 아직 안 읽음] 방식: 클라이언트의 칸 강조는 셰이더 `Torappu/Scene/Special/HighlightTile`에 머티리얼을 실행 중에 만든다. 테두리 없음, 놓을 칸의
+- 배치 가능 칸(3D 보드, `board3d/tileOverlay.js` tint, 공식 클라에서 확인 2026-12-27): 칸이 켜지면 공식은 그 칸의 원래 씬 머티리얼을 복사해 색만 바꾼다(`MeshTileGraphic`).
+  `_Color`는 초록 (0.5, 1, 0.5)(`SharedConsts.BUILDABLE_COLOR`) — 바닥 무늬가 비친 채 **곱해진다** — 이고, `_EmissionColor` (0.0068, 0.13, 0)(`EMISSION_COLOR`, 발광 그림은 비움)이 **더해져**
+  1.5초 동안 0까지 줄었다가 1.5초 동안 돌아오기를 되풀이한다(InQuad, 배속·일시 정지와 상관없음). 칸 메시 전체라 높은 칸은 옆면까지 물든다. 테마 표(`stage_table` `mapThemes`)에 배치 색·발광색이
+  따로 있는 테마는 여덟 개뿐이고 「규정」 전장의 테마(DESERT_DAY·SYRACUSE_METRO·ICEWILD·LTNYTOWER)는 그 안에 없다. 맹약 시즌 씬은 지금 클라에 없어 테마 이름을 못 읽었다 — 같은 맵 그림이라 기본값으로 둔다(추론).
+  우리 보드는 칸들이 한 메시로 합쳐져 있어, 그린 칸 위에 곱하는 메시와 더하는 메시를 같은 기둥 모양으로 겹친다(칸 머티리얼의 반사광·자체 발광까지 같이 곱해지는 것만 공식과 다르다).
+  KR 캡처의 회색 높은 칸 윗면 128,125,113 → 66,130,66이 이 값의 맥동 안에 든다. 셰이더 `Torappu/Scene/Special/HighlightTile`은 이 강조가 아니다(씬 장식 칸 `HighlightTile`의 것). 테두리 없음, 놓을 칸의
   흰 표시·출발 칸 표시도 없음(빨간 불가 표시는 유지). 방향을 고르는 동안에도 초록이 남는다(캡처 그대로, `holdPiece`가 다시 켜고 닫힐 때 끔).
   확정하면 놓은 결과가 상태(`m.private`)에 보일 때 끈다. 서버는 바뀐 것이 없는 이동(자기 칸에 같은 방향)에는 상태를 보내지 않으므로, 확정이 받아들여진 때에도
   지금 상태가 이미 그 결과인지 본다(`ui/facing.js placementLanded`). 전에는 이 경우 1.5초 유예가 끝날 때까지 초록이 남았다. 재발 방지: `test/ui/facing.e2e.test.js`·`test/ui/facing.test.js`.
 - 공격 범위(3D 보드, stripes: 방향 선택 `facing`, 선택한 기물 `selRange` 등): `range_material`(셰이더 `Torappu/Battle/AttackRange`: 알파 블렌드,
-  깊이 쓰기 없음, `_Color.a` 0.749, `_AnimationSpeed` 0.5)대로 `sprite_attack_range`(대각선 흰 줄 3개/칸) × 색, 흐르는 방향 [추정·엔진: 셰이더의 흐름 방향은 안 읽음]. 그림이 없으면 같은 모양의 절차 텍스처. 이전의 Pixi 주황 칠·SVG 줄무늬는 3D에서 안 그린다.
+  깊이 쓰기 없음, `_Color.a` 0.749, `_AnimationSpeed` 0.5, `_ZOffset` 0.2)대로 `sprite_attack_range`(대각선 흰 줄 3개/칸) × 색. 무늬는 보드 위쪽(행이 커지는 쪽)으로 초당 반 칸 흐르고(셰이더가 세로 좌표에서 속도 × 시간을 뺀다),
+  칸마다 윗면 네모 하나뿐이라 높은 칸의 옆면에는 없고, 깊이는 0.2칸 위의 점으로 잰다(공식 클라에서 확인 2026-12-27 — 전에는 오른쪽으로 흐르고 옆면에도 그렸다). 그림이 없으면 같은 모양의 절차 텍스처. 이전의 Pixi 주황 칠·SVG 줄무늬는 3D에서 안 그린다.
   색(2026-11-11, 공식 클라에서 확인): 전투 씬의 `GridRangeDrawer`가 실행 중에 머티리얼 색을 정한다 — 보여 줄 범위(`Unit.rangeToShow` = 지금 모드의 `_rangeToShow`, 없으면 공격 트리거)의 능력이 치료 능력(`BattleUtil.IsAbilityHeal`: `Abilities.Heal` 계열)이면 `_healRangeColor` (0, 200, 255), 아니면 `_attackRangeColor` (255, 128, 0). 두 시즌 모든 전장 씬이 같은 값(전에 쓰던 주황 255,140,0은 캡처로 맞춘 근사였다). 오퍼레이터의 공격 능력은 그 범위의 부모 오브젝트 `Attack`(또는 `Heal`)의 첫 능력 컴포넌트다: 두 시즌 풀의 오퍼레이터·대체 오퍼레이터 전원을 프리팹으로 대조하니 `Heal`/`RangedHeal`인 것은 정확히 직업 메딕 중 주술 의료(incantationmedic: 공격 능력이 피해 공격)를 뺀 것이고, 바드(스카디 더 커럽팅 하트·이디아)는 `AuraAbility`라 주황이다 → `ui/facing.js healRange`. 방향 선택(`FACING_HEAL_STYLE`)과 상세 카드의 범위(`SEL_RANGE_HEAL`, 정비·전투 모두)가 쓰고, 3D 판은 파란 층(`tileOverlay` `healStripes`)을 하나 더 둔다. CN 「규정」 캡처에서 해럴드(메딕, 공격 오브젝트에 능력 셋 — 첫째가 `RangedHeal`)의 방향 선택 범위가 파랗다(≈ 40,170,230, 초록 칸과 섞임). 필드 메뉴의 스킬 범위 토글(`GridRangeDrawer.TurnOnSkill`)은 직업과 상관없이 늘 `_skillRangeColor` (255, 0, 0) 빨강이다(공식 클라에서 확인) → `SEL_RANGE_SKILL`, 빨간 층 `skillStripes`.
 - 끄는 기물과 원래 자리(관리자 확인 2026-11-16, 공식 영상 캡처: 「끌 때 투명해지지 않고 원래 모습 그대로, 필드에 있던 기물이면 원래 자리에 외곽선과 음영」):
   끄는 기물은 불투명 그대로 — 끌 때도 방향을 고를 때도. 전에는 반투명 `GHOST_ALPHA` 0.6(옛 관리자 제보 「배치 중에는 더 투명하다」를 따른 추정)이었는데

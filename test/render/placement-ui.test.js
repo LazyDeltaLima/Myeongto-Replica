@@ -2,7 +2,7 @@
 // geometry (render/board3d/tileOverlay.js) and the direction selector's ground-plane basis (ui/placeArt.js).
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { columnData, TINT, STRIPES } from '../../public/js/render/board3d/tileOverlay.js';
+import { columnData, pulse, TINT, BENCH_TINT, STRIPES } from '../../public/js/render/board3d/tileOverlay.js';
 
 describe('local patch: placement UI', () => {
   test('tile columns: a top quad per tile, 4 sides more on a raised tile; uv continuous across tiles', () => {
@@ -21,14 +21,26 @@ describe('local patch: placement UI', () => {
     assert.ok(Math.abs(z(1, 0) - 0.4) < 1e-6);
     assert.equal(z(2, 0), 0);
     assert.ok(Math.abs(z(2, 3) - 0.4) < 1e-6);
+    // the range stripes: the top square alone, raised tile or not (GridRangeDrawer's mesh)
+    assert.equal(columnData([[9, 4], [10, 5]], h, true).position.length, 2 * 4 * 3);
     assert.equal(columnData([], h), null);
     assert.equal(columnData(null, h), null);
   });
 
-  test('constants: 2× modulate tint fitted to the capture; stripes = range_material', () => {
-    // a grey top 128,125,113 → ≈ 66,130,66 (KR capture): 2 · src · dst
-    const out = [128, 125, 113].map((v, i) => Math.round(Math.min(255, 2 * TINT[i] * v)));
-    for (const [i, want] of [66, 130, 66].entries()) assert.ok(Math.abs(out[i] - want) <= 10, `${out} ≈ 66,130,66`);
+  test('constants: the client\'s highlight colours reproduce the captures; stripes = range_material', () => {
+    // colour × floor + emission × pulse, somewhere in the pulse (KR captures: a grey top, the bench plank)
+    const near = (from, want, { color, emission }, tol) => {
+      const off = (k) => Math.max(...from.map((v, i) => Math.abs(v * color[i] + 255 * emission[i] * k - want[i])));
+      const best = Math.min(...Array.from({ length: 101 }, (_, n) => off(n / 100)));
+      assert.ok(best <= tol, `${from} → ${want}: off by ${best.toFixed(1)}`);
+    };
+    near([128, 125, 113], [66, 130, 66], TINT, 10);
+    near([245, 198, 138], [140, 215, 177], BENCH_TINT, 20);
+    assert.deepEqual(TINT.color, [0.5, 1, 0.5], 'SharedConsts.BUILDABLE_COLOR');
+    assert.deepEqual(BENCH_TINT.color.map((v) => Math.round(v * 255)), [0x40, 0x84, 0x7c]);
+    // the emission starts full, is black after 1.5 s (InQuad: a quarter gone half way) and comes back the same way
+    assert.deepEqual([0, 0.75, 1.5, 2.25, 3, 4.5].map(pulse), [1, 0.75, 0, 0.75, 1, 0]);
+    assert.equal(STRIPES.lift, 0.2, '_ZOffset');
     assert.equal(STRIPES.alpha, 0.749);
     assert.equal(STRIPES.speed, 0.5);
     // the battle scene's GridRangeDrawer: _attackRangeColor (1, 0.502, 0), _healRangeColor (0, 0.784, 1)

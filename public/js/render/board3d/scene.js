@@ -1035,7 +1035,7 @@ export class BoardScene {
     if (this.renderer.shadowMap.needsUpdate || this.devices.size || flash > 0 || d.flash > 0 || d.ov !== ov || d.inf !== inf) return true;
     const M = this.meshes || {};
     return !!(M.water?.visible || M.mire?.visible || M.infection?.visible || M.smog?.visible
-      || this.officialBuilt?.animated || this.overlay?.striped || this.infectionFx?.mesh?.visible);
+      || this.officialBuilt?.animated || this.overlay?.animated || this.infectionFx?.mesh?.visible);
   }
 
   stats() {

@@ -25,9 +25,9 @@
   `GATE_START_TINT` (1, .22, .25) [추정]. 이전: 시작 = 분홍빛 흰색 255,180,200, 끝 = 진한 파랑 53,162,254 / 공식 229,63,60 · 136,226,249.
 - **밝기**: 같은 스테이지 영역 비교에서 중간 톤은 같고(모래 0.964) 밝은 모래 윗면이 하얗게 날아감(R ≥ 250 픽셀 13.6 % vs 공식 5 %) →
   `official.js OFFICIAL_LIGHTING` directGain 0.9·lmGain 0.97 [추정·미조사: 씬의 `AE_Survivaloasis` 프로필을 아직 안 읽음]. 내 캡처 기준 날아간 픽셀 7.9 → 3.9 %.
-- **드래그 중 벤치 틴트**: `screens/game.js`가 드래그 시작 때 필드 칸만으로 하이라이트를 덮어써서 벤치가 빠져 있었다 → 놓을 수 있는 벤치 칸(자기 칸 포함)도 넣는다.
-  벤치는 청록 2× 곱하기 `tileOverlay.js BENCH_TINT` (0.29, 0.55, 0.65) — 클라이언트 상수 `AUTOCHESS_VALID_HANDTILE_CUSTOM_HIGHLIGHT`의 값을
-  아직 안 읽어 [추정·미조사], 관리자 캡처(아이템 드래그 중 벤치 전체가 청록: 판자 245,198,138 → 140,215,177)에 맞춤. `app.js syncOverlay3d`가 7·8행(일반 정비)을 벤치 틴트로 보낸다.
+- **드래그 중 벤치 틴트** (공식 클라에서 확인 2026-12-27): 무엇을 끌든 벤치 아홉 칸이 모두 켜진다 — `AutoChessGameMode.TrySetTileHighlightType`이 놓을 수 있는지 보지 않고 손 칸을 `CUSTOM`으로 둔다
+  (`screens/game.js` 드래그 시작, `app.js legalTiles`). 색은 `AUTOCHESS_VALID_HANDTILE_CUSTOM_HIGHLIGHT`·`_EMISSION` 둘 다 `#40847C`: 곱하고, 같은 색을 더해 맥동시킨다(`tileOverlay.js BENCH_TINT`,
+  방식은 ui.md 「배치 UI」의 배치 가능 칸과 같음). KR 캡처(판자 245,198,138 → 140,215,177)는 맥동이 거의 가득한 순간이다. `app.js syncOverlay3d`가 7·8행(일반 정비)을 벤치 틴트로 보낸다.
 - **장비 장착 팝업** (`ui/equipHover.js`, `css/equip-hover.css`): 아이템을 장착 가능한 오퍼레이터 위로 끌면 뜨는 2칸 알약 — 프리팹
   `act1autochess_equip_slot_panel`(UIAutoChessDragEquipPanel; 두 시즌의 `act2`·`act3autochess_equip_slot_panel`도 CN 클라에서 같은 값) 그대로: 루트 배율 .8, 알약 334×152가 기준점 120단위 위, 칸마다 #1e1e1e 상자·아이템 아이콘·
   흰 테두리(`img_EquipSlot_frame2` 9-slice), 아이템이 들어갈 칸(= 장착 수 번째)은 `frame3` + `SlotGlow` × #55ffeb 가산 맥동(1 ↔ .4, .7초), 두 칸 다

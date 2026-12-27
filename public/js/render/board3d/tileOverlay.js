@@ -1,21 +1,21 @@
 // render/board3d/tileOverlay.js — local patch (src/docs/LOCAL-PATCH.md 「배치 UI」): the official placement overlays drawn
 // in the 3D board itself, so they lie on the tiles (tops and the sides of raised tiles) under the Pixi units.
 //
-//   tint     the deployable tiles while a piece is dragged (render/app.js highlight group 'legal'): the tile column is
-//            MULTIPLIED green, so the floor pattern shows through. Measured on the official KR client (gameplay capture,
-//            2000×1125): a grey high-ground top 128,125,113 → 66,130,66 and a sand tile → ≈ 144,230,89, i.e. × ≈ (0.58, 1.1,
-//            0.58) — a 2× modulate (src·dst + dst·src) with src = (0.29, 0.55, 0.29). [추정] the mechanism: the client's
-//            tile highlight is native code (shader Torappu/Scene/Special/HighlightTile exists, its material is made at run
-//            time); the colour is fitted to the capture.
-//   bench    the bench slots (hand pads) while a piece is dragged: the same 2× modulate in a teal tone. The client gives
-//            valid bench tiles their own highlight + emission colour (AutoChessGameMode
-//            AUTOCHESS_VALID_HANDTILE_CUSTOM_HIGHLIGHT / _EMISSION — static readonly, set in native code: no value in the
-//            data); fitted to the maintainer's KR capture (2026-10-07, an item dragged): the bench plank 245,198,138 (ours,
-//            untinted) → 140,215,177, × (0.57, 1.09, 1.28).
+//   tint     the deployable tiles while a piece is dragged (render/app.js highlight group 'legal'). The official client
+//            gives a lit tile a copy of its own scene material (MeshTileGraphic): `_Color` becomes the highlight's colour
+//            (SharedConsts.BUILDABLE_COLOR), so the lit floor pattern is MULTIPLIED by it, and `_EmissionColor`
+//            (SharedConsts.EMISSION_COLOR, no emission map) is added and pulses to black and back (PULSE_S). None of the
+//            map themes this mode's stages use has colours of its own (MapThemeData buildableColor / emissionColor).
+//            Our board merges the tiles into a few meshes, so the same sum is blended over the drawn tile column: a
+//            multiply mesh and an additive one on the same geometry. The material's specular and own emission are
+//            multiplied too here, which the client does not do (small on these floors).
+//   bench    the bench slots (hand pads) while a piece is dragged: the same with the mode's colour for hand tiles
+//            (AutoChessGameMode AUTOCHESS_VALID_HANDTILE_CUSTOM_HIGHLIGHT, _EMISSION the same).
 //   stripes  range previews (the direction wheel's 'facing', a selected piece's 'selRange' …): the client's attack-range
 //            material (battle/[pack]common.ab `range_material`, shader Torappu/Battle/AttackRange): texture
 //            `sprite_attack_range` (white diagonal stripes, 3 per tile) × colour, alpha _Color.a 0.749, alpha blend, no
-//            depth write, scrolling (_AnimationSpeed 0.5). Colour: the battle scene's GridRangeDrawer `_attackRangeColor`
+//            depth write, the pattern scrolling up the board (the shader samples v − _AnimationSpeed · time), depth taken
+//            _ZOffset above the tile. One square per tile on its top, no sides (GridRangeDrawer's mesh). Colour: the battle scene's GridRangeDrawer `_attackRangeColor`
 //            255,128,0, or `_healRangeColor` 0,200,255 when the unit's range is a heal ability's (a medic's — the official
 //            client tints the material at run time; every stage scene of both seasons has these values), and
 //            `_skillRangeColor` 255,0,0 for a skill's range (the field menu's skill toggle, GridRangeDrawer.TurnOnSkill).
@@ -29,14 +29,26 @@
 //   ov.update(timeSec) · ov.dispose()
 // Geometry is rebuilt only when a set changes (a few hundred vertices); nothing is allocated per frame.
 
-/** 2× modulate source colour of the deploy tint (× 0.58, 1.1, 0.58). */
-export const TINT = Object.freeze([0.29, 0.55, 0.29]);
-/** 2× modulate source colour of the bench tint (× 0.58, 1.1, 1.3 — teal; fitted to the KR capture). */
-export const BENCH_TINT = Object.freeze([0.29, 0.55, 0.65]);
+/** The deploy highlight: the tile's albedo × `color` + `emission` × the pulse (SharedConsts BUILDABLE_COLOR, EMISSION_COLOR). */
+export const TINT = Object.freeze({ color: [0.5, 1, 0.5], emission: [0.006845834, 0.13, 0] });
+/** The bench slots' highlight: #40847C, multiplied and added (AUTOCHESS_VALID_HANDTILE_CUSTOM_HIGHLIGHT / _EMISSION). */
+const HAND = Object.freeze([0x40 / 255, 0x84 / 255, 0x7c / 255]);
+export const BENCH_TINT = Object.freeze({ color: HAND, emission: HAND });
+/** Seconds of the emission's way from full to black (MeshTileGraphic TWEEN_LOOP_TIME; ease InQuad, looping there and back). */
+export const PULSE_S = 1.5;
+/** Seconds the highlight may be off without its pulse starting over (a drop hands the lit tiles to the direction step,
+ * one state in the official client). */
+const PULSE_KEEP_S = 0.25;
+/** Emission strength `t` seconds after the highlight came on. @param {number} t @returns {number} 1 … 0 */
+export function pulse(t) {
+  const p = Math.max(0, t / PULSE_S) % 2;
+  const x = p > 1 ? 2 - p : p;
+  return 1 - x * x;
+}
 /** Attack-range stripes: colour (sRGB 0..1; GridRangeDrawer `_attackRangeColor`, `heal` its `_healRangeColor`), alpha
- * (range_material _Color.a), scroll speed (uv / s, _AnimationSpeed); `skill` its `_skillRangeColor`
+ * (range_material _Color.a), scroll speed (uv / s, _AnimationSpeed), depth lift (tiles, _ZOffset); `skill` its `_skillRangeColor`
  * (= `_locateRangeColor`, a giant boss' tiles), `overlap` its `_overlapRangeColor`. */
-export const STRIPES = Object.freeze({ color: [1, 128 / 255, 0], heal: [0, 200 / 255, 1], skill: [1, 0, 0], overlap: [1, 0.282, 0], alpha: 0.749, speed: 0.5 });
+export const STRIPES = Object.freeze({ color: [1, 128 / 255, 0], heal: [0, 200 / 255, 1], skill: [1, 0, 0], overlap: [1, 0.282, 0], alpha: 0.749, speed: 0.5, lift: 0.2 });
 /**
  * The tiles of each stripe colour: every shown range in its tone, a giant boss' tiles (`boss`) in the skill range's red
  * (`_locateRangeColor` is the same colour), and the boss tiles a range covers in the overlap colour only.
@@ -54,23 +66,24 @@ export function stripeLayers(ranges, boss) {
   for (const t of boss || []) (hit.has(String(t)) ? out.overlap : out.skill).push(t);
   return out;
 }
-/** Lift of the overlays above coplanar board surfaces (depth units, polygon offset). */
 /**
  * @import { Three, ThreeObj } from './materials.js'
  * @typedef {(r: number, c: number) => unknown} HeightAt a tile's top height (scene.js heightAt)
  */
 
-const OFFSET = { tint: [-1, -4], stripes: [-2, -8] };
+/** Lift of the tint above the coplanar board surfaces (polygon offset: factor, units). */
+const OFFSET = [-1, -4];
 const RAISED = 0.01;
 
 /**
- * Positions / uvs of the tile columns: a top quad at the tile's height and, for a raised tile, its 4 sides down to the
- * ground. uv = world (x + 0.5, y + 0.5 + z): continuous across tiles and up the sides (the stripes run on).
+ * Positions / uvs of the tile columns: a top quad at the tile's height and, for a raised tile unless `topOnly`, its 4
+ * sides down to the ground. uv = world (x + 0.5, y + 0.5 + z): continuous across tiles and up the sides (the stripes run on).
  * @returns {{ position: Float32Array, uv: Float32Array, index: Uint16Array|Uint32Array } | null}
  * @param {unknown} tiles [[r, c]…] or [{ row, col }…]
  * @param {HeightAt | null | undefined} heightAt
+ * @param {boolean} [topOnly]
  */
-export function columnData(tiles, heightAt) {
+export function columnData(tiles, heightAt, topOnly = false) {
   const list = [];
   const seen = new Set();
   for (const t of Array.isArray(tiles) ? tiles : []) {
@@ -82,7 +95,7 @@ export function columnData(tiles, heightAt) {
     list.push([r, c, h]);
   }
   if (!list.length) return null;
-  const quads = list.reduce((n, [, , h]) => n + (h > RAISED ? 5 : 1), 0);
+  const quads = list.reduce((n, [, , h]) => n + (!topOnly && h > RAISED ? 5 : 1), 0);
   const position = new Float32Array(quads * 12), uv = new Float32Array(quads * 8);
   const index = quads * 4 > 65535 ? new Uint32Array(quads * 6) : new Uint16Array(quads * 6);
   let q = 0;
@@ -101,7 +114,7 @@ export function columnData(tiles, heightAt) {
   for (const [r, c, h] of list) {
     const x0 = c - 0.5, x1 = c + 0.5, y0 = r - 0.5, y1 = r + 0.5;
     quad([[x0, y0, h], [x1, y0, h], [x1, y1, h], [x0, y1, h]]);
-    if (h > RAISED) {
+    if (!topOnly && h > RAISED) {
       quad([[x0, y0, 0], [x1, y0, 0], [x1, y0, h], [x0, y0, h]]);   // −y (front)
       quad([[x1, y0, 0], [x1, y1, 0], [x1, y1, h], [x1, y0, h]]);   // +x
       quad([[x1, y1, 0], [x0, y1, 0], [x0, y1, h], [x1, y1, h]]);   // +y
@@ -139,6 +152,17 @@ void main() {
   vUv = uv;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
+/** The stripes' vertex stage: the depth of a point uLift above the tile (Torappu/Battle/AttackRange _ZOffset). */
+const STRIPE_VERT = /* glsl */`
+uniform float uLift;
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  mat4 m = projectionMatrix * modelViewMatrix;
+  vec4 up = m * vec4(position.xy, position.z + uLift, 1.0);
+  gl_Position = m * vec4(position, 1.0);
+  gl_Position.z = up.z / up.w * gl_Position.w;
+}`;
 const TINT_FRAG = /* glsl */`
 uniform vec3 uTint;
 void main() { gl_FragColor = vec4(uTint, 1.0); }`;
@@ -149,7 +173,7 @@ uniform float uAlpha;
 uniform float uShift;
 varying vec2 vUv;
 void main() {
-  float a = texture2D(uMap, vec2(vUv.x + uShift, vUv.y)).a * uAlpha;
+  float a = texture2D(uMap, vec2(vUv.x, vUv.y + uShift)).a * uAlpha;
   if (a < 0.004) discard;
   gl_FragColor = vec4(uColor, a);
 }`;
@@ -161,33 +185,37 @@ export class TileOverlay {
     this.T = T;
     this.parent = parent;
     this.time = 0;
-    this.tint = this._mesh(new T.ShaderMaterial({
-      uniforms: { uTint: { value: new T.Vector3(...TINT) } }, vertexShader: VERT, fragmentShader: TINT_FRAG,
+    // a highlight = two meshes on one geometry: src × dst, then + emission (its colour holds the pulse)
+    /** @param {readonly number[]} color @param {boolean} add */
+    const layer = (color, add) => this._mesh(new T.ShaderMaterial({
+      uniforms: { uTint: { value: new T.Vector3(...color) } }, vertexShader: VERT, fragmentShader: TINT_FRAG,
       transparent: true, depthWrite: false, depthTest: true, fog: false, toneMapped: false,
-      blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.DstColorFactor, blendDst: T.SrcColorFactor,
+      blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: add ? T.OneFactor : T.DstColorFactor, blendDst: add ? T.OneFactor : T.ZeroFactor,
       blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor,
-      polygonOffset: true, polygonOffsetFactor: OFFSET.tint[0], polygonOffsetUnits: OFFSET.tint[1],
-    }), 900);
-    this.bench = this._mesh(this.tint.material.clone(), 900);
-    this.bench.material.uniforms = { uTint: { value: new T.Vector3(...BENCH_TINT) } };
+      polygonOffset: true, polygonOffsetFactor: OFFSET[0], polygonOffsetUnits: OFFSET[1],
+    }), add ? 900.5 : 900);
+    this.tint = layer(TINT.color, false);
+    this.tintGlow = layer(TINT.emission, true);
+    this.bench = layer(BENCH_TINT.color, false);
+    this.benchGlow = layer(BENCH_TINT.emission, true);
+    this.litAt = 0; this.unlitAt = -Infinity; // when the highlight last came on / went off (update's clock)
     const cv = stripeCanvas();
     this.stripeTex = cv ? this._texture(new T.CanvasTexture(cv)) : null;
     this.stripes = this._mesh(new T.ShaderMaterial({
-      uniforms: { uMap: { value: this.stripeTex }, uColor: { value: new T.Vector3(...STRIPES.color) }, uAlpha: { value: STRIPES.alpha }, uShift: { value: 0 } },
-      vertexShader: VERT, fragmentShader: STRIPE_FRAG,
+      uniforms: { uMap: { value: this.stripeTex }, uColor: { value: new T.Vector3(...STRIPES.color) }, uAlpha: { value: STRIPES.alpha }, uShift: { value: 0 }, uLift: { value: STRIPES.lift } },
+      vertexShader: STRIPE_VERT, fragmentShader: STRIPE_FRAG,
       transparent: true, depthWrite: false, depthTest: true, fog: false, toneMapped: false, blending: T.NormalBlending,
-      polygonOffset: true, polygonOffsetFactor: OFFSET.stripes[0], polygonOffsetUnits: OFFSET.stripes[1],
     }), 901);
     // the heal / skill ranges: the same material in their colour, sharing the texture and the scroll
     /** @param {readonly number[]} color */
-    const layer = (color) => {
+    const stripeLayer = (color) => {
       const m = this._mesh(this.stripes.material.clone(), 901);
       m.material.uniforms = { ...this.stripes.material.uniforms, uColor: { value: new T.Vector3(...color) } };
       return m;
     };
-    this.healStripes = layer(STRIPES.heal);
-    this.skillStripes = layer(STRIPES.skill);
-    this.overlapStripes = layer(STRIPES.overlap);
+    this.healStripes = stripeLayer(STRIPES.heal);
+    this.skillStripes = stripeLayer(STRIPES.skill);
+    this.overlapStripes = stripeLayer(STRIPES.overlap);
     this.keys = { tint: '', bench: '', stripes: '', healStripes: '', skillStripes: '', overlapStripes: '' };
     this.rev = 0; // bumped by every change of what is drawn (the board redraws: scene.js BOARD_REDRAW_MAX_S)
   }
@@ -221,7 +249,8 @@ export class TileOverlay {
    */
   _set(which, tiles, heightAt) {
     const mesh = this[which];
-    const data = columnData(tiles, heightAt);
+    const glow = which === 'tint' ? this.tintGlow : which === 'bench' ? this.benchGlow : null;
+    const data = columnData(tiles, heightAt, !glow);
     const key = data ? Array.from(data.position).join(',') : '';
     if (key === this.keys[which]) return;
     this.keys[which] = key;
@@ -234,8 +263,15 @@ export class TileOverlay {
       g.setAttribute('uv', new T.BufferAttribute(data.uv, 2));
       g.setIndex(new T.BufferAttribute(data.index, 1));
     }
+    const lit = this.lit;
     mesh.geometry = g;
-    mesh.visible = !!data && (!/^(stripes|healStripes|skillStripes|overlapStripes)$/.test(which) || !!this.stripes.material.uniforms.uMap.value);
+    mesh.visible = !!data && (!!glow || !!this.stripes.material.uniforms.uMap.value);
+    if (!glow) return;
+    glow.geometry = g; // shared: disposed through `mesh`
+    glow.visible = mesh.visible;
+    if (lit && !this.lit) this.unlitAt = this.time;
+    else if (!lit && this.lit && this.time - this.unlitAt > PULSE_KEEP_S) this.litAt = this.time;
+    this._glow();
   }
 
   /** Deployable tiles of the dragged piece (null / [] clears). @param {unknown} tiles @param {HeightAt | null | undefined} heightAt */
@@ -270,18 +306,31 @@ export class TileOverlay {
     if (old && old !== tex) old.dispose();
   }
 
-  /** Some range stripes show (they scroll: the board draws every frame, scene.js). @returns {boolean} */
+  /** Deployable tiles or bench slots are lit. @returns {boolean} */
+  get lit() { return this.tint.visible || this.bench.visible; }
+
+  /** Something moves (the highlight pulses, the stripes scroll): the board draws every frame (scene.js). @returns {boolean} */
+  get animated() { return this.lit || this.striped; }
+
+  /** The emission of this moment. */
+  _glow() {
+    const k = pulse(this.time - this.litAt);
+    for (const [mesh, { emission: e }] of /** @type {const} */ ([[this.tintGlow, TINT], [this.benchGlow, BENCH_TINT]])) mesh.material.uniforms.uTint.value.set(e[0] * k, e[1] * k, e[2] * k);
+  }
+
+  /** Some range stripes show. @returns {boolean} */
   get striped() { return this.stripes.visible || this.healStripes.visible || this.skillStripes.visible || this.overlapStripes.visible; }
 
   /** @param {number} t */
   update(t) {
     this.time = t;
-    // one uniform object shared by both layers
+    if (this.lit) this._glow();
+    // one uniform object shared by the stripe layers
     if (this.striped) this.stripes.material.uniforms.uShift.value = -((t * STRIPES.speed) % 1);
   }
 
   dispose() {
-    for (const m of [this.tint, this.bench, this.stripes, this.healStripes, this.skillStripes, this.overlapStripes]) {
+    for (const m of [this.tint, this.tintGlow, this.bench, this.benchGlow, this.stripes, this.healStripes, this.skillStripes, this.overlapStripes]) {
       this.parent?.remove?.(m);
       m.geometry.dispose();
       m.material.dispose();

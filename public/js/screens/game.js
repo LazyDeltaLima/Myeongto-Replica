@@ -1360,13 +1360,9 @@ function MatchScreen() {
         eq.uid = entry.piece.kind === 'item' ? entry.piece.uid : null;
         setEq(null);
         const { legal } = boardTargets(L.placeCtx, entry.piece.uid);
-        // local patch (LOCAL-PATCH.md 「배치 UI」): the bench slots that take the piece are tinted too (teal, board3d
-        // tileOverlay BENCH_TINT), its own slot included — like the official prep (KR capture: the whole bench while an
-        // item is dragged)
-        for (let i = 0; i < GEO.HAND_SIZE; i++) {
-          const own = entry.area === 'hand' && entry.idx === i;
-          if (own || canPlace(L.placeCtx, entry.piece.uid, { area: 'hand', idx: i }).ok) legal.push([GEO.HAND_ROW, i]);
-        }
+        // the bench is lit whole on every drag, whatever a slot may take (the official AutoChessGameMode
+        // TrySetTileHighlightType; board3d tileOverlay BENCH_TINT)
+        for (let i = 0; i < GEO.HAND_SIZE; i++) legal.push([GEO.HAND_ROW, i]);
         view.highlightTiles(null, null);
         view.highlightTiles(legal, 'legal');
         ptr.released = false; ptr.tile = null;

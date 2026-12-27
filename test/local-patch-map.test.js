@@ -8,7 +8,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { placementContext } from '../public/js/ui/gameLogic.js';
 import { equipHoverState } from '../public/js/ui/equipHover.js';
-import { TINT, BENCH_TINT } from '../public/js/render/board3d/tileOverlay.js';
 import { GEO } from '../shared/constants.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -77,13 +76,7 @@ describe('local patch: official equip-slot popup', () => {
   });
 });
 
-describe('local patch: bench tint and the official scene', () => {
-  test('the bench tint is teal (KR capture: plank 245,198,138 → ≈ 140,215,177), the board tint green', () => {
-    const out = [245, 198, 138].map((v, i) => Math.round(Math.min(255, 2 * BENCH_TINT[i] * v)));
-    for (const [i, want] of [140, 215, 177].entries()) assert.ok(Math.abs(out[i] - want) <= 8, `${out} ≈ 140,215,177`);
-    assert.ok(TINT[1] > TINT[0] && TINT[1] > TINT[2]);
-  });
-
+describe('local patch: the official scene', () => {
   test('the official scene draws neither the procedural 活性源石 crust nor the cyan field edges', () => {
     const src = readFileSync(path.join(ROOT, 'public/js/render/board3d/scene.js'), 'utf8');
     const branch = src.slice(src.indexOf('if (official) {'), src.indexOf('M.board = this._mesh('));

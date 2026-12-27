@@ -1855,9 +1855,8 @@ export async function createFieldView(host, options = {}) {
     for (let r = F.r0; r <= F.r1; r++) for (let c = F.c0; c <= F.c1; c++) {
       try { if (fn(piece, r, c, { area: 'board', row: r, col: c })) out.push([r, c]); } catch { /* illegal */ }
     }
-    for (let i = 0; i < GEO.HAND_SIZE; i++) {
-      try { if (fn(piece, GEO.HAND_ROW, i, { area: 'hand', idx: i })) out.push([GEO.HAND_ROW, i]); } catch { /* illegal */ }
-    }
+    // the official drag lights every hand tile, whatever it may take (AutoChessGameMode.TrySetTileHighlightType)
+    for (let i = 0; i < GEO.HAND_SIZE; i++) out.push([GEO.HAND_ROW, i]);
     return out;
   }
 

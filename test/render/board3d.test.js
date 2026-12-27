@@ -317,10 +317,24 @@ describe('BoardScene (three.js scene graph, stub renderer)', () => {
     cam.update();
     assert.equal(step(), true, 'camera moved');
     assert.equal(step(), false);
-    // overlays: a tint is drawn once, the scrolling range stripes every frame
+    // overlays: the pulsing deploy tint and the scrolling range stripes are drawn every frame
     board.overlay.setTint([[10, 3]], () => 0);
     assert.equal(step(), true, 'deploy tint shown');
-    assert.equal(step(), false);
+    const glow = () => board.overlay.tintGlow.material.uniforms.uTint.value.y;
+    const g0 = glow();
+    assert.equal(step(0.5), true, 'the deploy tint pulses');
+    assert.ok(glow() < g0, 'its emission fades from full');
+    // the drop hands the lit tiles to the direction step: cleared and set again, the pulse runs on
+    const g1 = glow();
+    board.overlay.setTint(null);
+    board.overlay.setTint([[10, 3]], () => 0);
+    assert.equal(glow(), g1, 'the pulse is not started over');
+    board.overlay.setTint(null);
+    assert.equal(step(1), true);
+    assert.equal(step(), false, 'no highlight, nothing to draw');
+    board.overlay.setTint([[10, 3]], () => 0);
+    assert.equal(glow(), 0.13, 'a new drag starts at the full emission');
+    assert.equal(step(), true);
     board.overlay.stripes.material.uniforms.uMap.value ||= new THREE.Texture(); // Node has no canvas for the procedural copy
     board.overlay.setStripes([[10, 4]], () => 0);
     assert.ok(board.overlay.stripes.visible);
