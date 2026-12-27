@@ -458,12 +458,11 @@ K.buy_bond_char_gain_coin = K.round_start_gain_coin_by_bond_char_chess_buy;
 
 // 贾维 团伙行动: 盟约 「主动刷新6次调度中心后」 counts over the match, 规程 「每回合内主动刷新4次调度中心后」 within the round
 // (progress.js chiavePerRound); at most max_count grants a round
-const CHIAVE_GRANTS = 'band:chiave';
 K.refresh_shop_count_gain_coin_bond_char_chess = (ps, _bandId, stage) => {
   const p = ps[0];
   const every = int(p.refresh_count, 0);
   const completes = (/** @type {MetaCtx} */ ctx, /** @type {number} */ ahead) => every > 0
-    && (chiaveRefreshes(ctx, stage) + ahead) % every === 0 && roundCount(ctx, CHIAVE_GRANTS) < int(p.max_count, Infinity);
+    && (chiaveRefreshes(ctx, stage) + ahead) % every === 0 && roundCount(ctx, BAND_COUNTER.chiaveGrants) < int(p.max_count, Infinity);
   return {
     onNextRefresh(ctx, ev) { if (completes(ctx, 1)) ev.acts = true; },
     onRefresh(ctx) {
@@ -471,7 +470,7 @@ K.refresh_shop_count_gain_coin_bond_char_chess = (ps, _bandId, stage) => {
       else ctx.incCounter(BAND_COUNTER.chiaveRefreshes, 1);
       if (!completes(ctx, 0)) return;
       const id = rollBond(ctx, p.bond);
-      if (id && ctx.grantChess(id, { source: 'band' })) bumpRound(ctx, CHIAVE_GRANTS);
+      if (id && ctx.grantChess(id, { source: 'band' })) bumpRound(ctx, BAND_COUNTER.chiaveGrants);
     },
   };
 };

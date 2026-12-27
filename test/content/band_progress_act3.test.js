@@ -80,7 +80,7 @@ test('玛恩纳 业务指标: this round\'s funds, x/3, capped; a new round star
   assert.deepEqual(view().tag, { value: 0, target: 3 });
 });
 
-test('裁度 / 贾维: manual refreshes — this round\'s first (x/1), every fourth (x/4)', () => {
+test('裁度 / 贾维: manual refreshes — this round\'s first (x/1), the round\'s four (x/4), full until the round ends', () => {
   const a = setup({ band: 'band_siracusa' });
   assert.deepEqual(a.view().tag, { value: 0, target: 1 });
   assert.deepEqual(a.m.handle('p_0', { t: 'g.refresh' }), OK);
@@ -88,7 +88,12 @@ test('裁度 / 贾维: manual refreshes — this round\'s first (x/1), every fou
   const b = setup({ band: 'band_bond' });
   for (let k = 0; k < 3; k++) assert.deepEqual(b.m.handle('p_0', { t: 'g.refresh' }), OK);
   assert.deepEqual(b.view().tag, { value: 3, target: 4 });
-  assert.deepEqual(b.m.handle('p_0', { t: 'g.refresh' }), OK);
+  // the round's one operator is given with the fourth: 4/4 stays, also after more refreshes; the next round counts from 0
+  for (let k = 0; k < 2; k++) {
+    assert.deepEqual(b.m.handle('p_0', { t: 'g.refresh' }), OK);
+    assert.deepEqual(b.view().tag, { value: 4, target: 4 });
+  }
+  b.m.round += 1;
   assert.deepEqual(b.view().tag, { value: 0, target: 4 });
 });
 

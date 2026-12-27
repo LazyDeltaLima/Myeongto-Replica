@@ -6,7 +6,7 @@
 //           counters its handler keeps (content/bands/meta.js, under the names of BAND_COUNTER — this file only reads them). 娜仁图亚 「获得3名【萨尔贡】
 //           干员后」 → the <bond> chess counted toward the next discount / 3; 洛洛 → the <bond> chess bought since the last
 //           item / 3; 玛恩纳 → the funds earned this round / 3; 裁度 → this round's manual refreshes / 1; 贾维 → the
-//           refreshes toward the next grant / 4; the 「每回合首次…」 passives without a 「{@tag}」 in their text (巫恋,
+//           refreshes toward the next grant / 4, full for the rest of the round once 规程's one grant of it is made; the 「每回合首次…」 passives without a 「{@tag}」 in their text (巫恋,
 //           复奏, 休露丝) → this round's uses / 1 (maintainer decision 2026-11-12).
 //   unlock  a stage with a `next` counts toward it: { value, target } of its unlockType (the round, the 调度中心 level, the
 //           funds spent in the match, the bond's counted members) — 琳琅诗怀雅 「消耗资金达到60时解锁{@unlock}」.
@@ -38,6 +38,7 @@ export const BAND_COUNTER = Object.freeze({
   loloBought: 'band:lolo:bought',
   chiaveRefreshes: 'band:chiave:refreshes',
   // per round
+  chiaveGrants: 'band:chiave',
   mlynar: 'band:mlynar',
   vodfox: 'band:vodfox',
   bonus: 'band:bonus',
@@ -66,7 +67,12 @@ const TAG = {
   buy_bond_char_cnt_gain_equip: (ctx, p) => { const t = Math.max(1, int(p.count, 3)); return vt(ctx.counter(BAND_COUNTER.loloBought) % t, t); },
   buy_bond_char_gain_coin: (ctx, p) => vt(roundCount(ctx, BAND_COUNTER.mlynar), Math.max(1, int(p.max_count, 3))),
   n_round_refresh_cnt_gain_coin: (ctx, p) => vt(roundRefreshes(ctx), Math.max(1, int(p.refresh_count, 1))),
-  refresh_shop_count_gain_coin_bond_char_chess: (ctx, p, stage) => { const t = Math.max(1, int(p.refresh_count, 0)); return vt(chiaveRefreshes(ctx, stage) % t, t); },
+  refresh_shop_count_gain_coin_bond_char_chess: (ctx, p, stage) => {
+    const t = Math.max(1, int(p.refresh_count, 0));
+    // a round's grants are used up: full, not a new count that leads to nothing (maintainer decision 2026-12-27)
+    const spent = chiavePerRound(stage) && roundCount(ctx, BAND_COUNTER.chiaveGrants) >= int(p.max_count, Infinity);
+    return vt(spent ? t : chiaveRefreshes(ctx, stage) % t, t);
+  },
   sell_char_swap_shop_char: (ctx, p) => vt(roundCount(ctx, BAND_COUNTER.vodfox), Math.max(1, int(p.count, 1))),
   promote_char_extra_award: (ctx, p) => vt(roundCount(ctx, BAND_COUNTER.bonus), Math.max(1, int(p.count, 1))),
   round_buy_bond_char_price: (ctx, p) => vt(roundCount(ctx, BAND_COUNTER.sciurus), Math.max(1, int(p.n, 1))),
