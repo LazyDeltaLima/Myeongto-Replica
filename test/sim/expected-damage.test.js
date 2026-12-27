@@ -44,15 +44,19 @@ test('a hit of a value handed to the node: only what comes after the calculation
 });
 
 test('every operator whose shots carry the ATK they were fired with (`cached`, _useCachedAtkOnly) deals them so', () => {
-  const units = JSON.parse(readFileSync(new URL('../../data/backups.json', import.meta.url), 'utf8')).units;
+  const read = (/** @type {string} */ f) => JSON.parse(readFileSync(new URL(`../../data/${f}`, import.meta.url), 'utf8'));
   const bad = [], ran = [];
-  for (const [charId, rec] of Object.entries(units)) {
+  const all = [
+    ...Object.entries(read('backups.json').units).map(([charId, rec]) => ({ charId, rec, unit: { diy: { slot: 'chess_char_6_diy1_a', charId }, elite: true } })),
+    ...Object.entries(read('chess.json')).filter(([, c]) => c.charId).map(([chessId, rec]) => ({ charId: rec.charId, rec, unit: { chessId } })),
+  ];
+  for (const { charId, rec, unit } of all) {
     for (const skillIndex of [0, 1, 2]) {
       const shot = rec.shot?.skills?.[skillIndex] ?? rec.shot?.base;
       if (!shot?.cached) continue;
       /** @type {ReturnType<typeof makeBattle>} */
       let h;
-      try { h = field({ diy: { slot: 'chess_char_6_diy1_a', charId, skillIndex }, elite: true }); } catch { continue; }
+      try { h = field(unit.diy ? { ...unit, diy: { ...unit.diy, skillIndex } } : { ...unit, skillIndex }); } catch { continue; }
       h.step();
       const u = h.unit('op');
       if (!u?.alive) continue;
