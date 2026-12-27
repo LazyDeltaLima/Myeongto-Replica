@@ -142,7 +142,7 @@ export const BUFFS = {
         if (due !== undefined && battle.time < due - 1e-9) continue;
         next.set(e, (due ?? battle.time) + iv);
         const sc = partner && carries(battle, u, partner) ? num(p.atk_scale_ex) : num(p.atk_scale);
-        battle.dealDamage(u, e, { amount: u.s.atk * sc, type: 'arts', canDodge: false, sourceless: true, tags: procTags('tears') });
+        battle.dealDamage(u, e, { amount: u.s.atk * sc, type: 'arts', sourceless: true, tags: procTags('tears') });
       }
       for (const e of next.keys()) if (!seen.has(e)) next.delete(e);
     });

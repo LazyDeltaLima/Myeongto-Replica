@@ -92,7 +92,7 @@ test('6_01 蕾缪安 S1 重逢问候: 5 bullets, each attack hits 2 enemies at a
   }
 });
 
-test('6_01 蕾缪安 S2 归乡邀约: ASPD/ATK +; a wanted enemy is aimed at for aim_duration s, then sniped at fin_atk_scale × ATK (no dodge)', () => {
+test('6_01 蕾缪安 S2 归乡邀约: ASPD/ATK +; a wanted enemy is aimed at for aim_duration s, then sniped at fin_atk_scale × ATK', () => {
   for (const id of both('chess_char_6_01')) {
     const sid = 'skchr_lemuen_2', bb = bbOf(id, sid);
     const h = run({
@@ -114,7 +114,7 @@ test('6_01 蕾缪安 S2 归乡邀约: ASPD/ATK +; a wanted enemy is aimed at for
     assert.equal(h.hooksOf('attack').filter((c) => c.attacker === u && c.t < snipe[0].t).length, atks0, 'no normal attack while aiming');
     assert.ok(u.skill.ammoLeft <= ammo, 'the aim spent its bullet when it began');
     assert.equal(snipe.length, 1);
-    assert.equal(snipe[0].dmg.canDodge, false);
+    assert.equal(snipe[0].dmg.canDodge, true, 'projectile_chr_lemuen_s2: a plain FixedValueDamage');
     const wanted = u.def.raw.powers.includes('laterano') ? tal(id).damage_scale : 1;
     approx(snipe[0].amount, aimingAtk * bb['attack@fin_atk_scale'] * wanted, `${id} fin × wanted`);
     done(h);

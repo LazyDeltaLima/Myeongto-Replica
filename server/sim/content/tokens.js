@@ -327,7 +327,7 @@ function burst(battle, unit, { grid, amount = 0, type = 'phys', hits = 1, source
   const keys = absoluteRangeKeys(grid || GRID_3X3, unit.tileR, unit.tileC, unit.dir, 0);
   const victims = enemiesOnKeys(battle, keys).filter((e) => !e.isFlying);
   for (const e of victims) {
-    for (let i = 0; i < hits && e.alive && amount > 0; i++) battle.dealDamage(source, e, { amount, type, isSkill: true, canDodge: false, tags: ['summon', 'burst'] });
+    for (let i = 0; i < hits && e.alive && amount > 0; i++) battle.dealDamage(source, e, { amount, type, isSkill: true, tags: ['summon', 'burst'] });
   }
   battle.fx(fx, { x: unit.x, y: unit.y, id: unit.id, token: unit.defId, n: victims.length });
   return victims;
@@ -359,7 +359,7 @@ export function appearStrike(battle, unit, { grid, amount = null, type = 'phys',
       if (!e.alive) continue;
       n++;
       if (stun > 0) battle.applyStatus(e, 'stun', { duration: stun, source: unit });
-      if (dmg > 0 && e.alive) battle.dealDamage(unit, e, { amount: dmg, type, isSkill: true, canDodge: false, expect, tags: ['summon', 'burst'] });
+      if (dmg > 0 && e.alive) battle.dealDamage(unit, e, { amount: dmg, type, isSkill: true, expect, tags: ['summon', 'burst'] });
     }
     if (fx) battle.fx(fx, { x: unit.x, y: unit.y, id: unit.id, token: unit.defId, n });
   }, { owner: unit, ...opts });
@@ -1108,7 +1108,7 @@ function wolfPack(bb, raw, def) {
           const e = ctx.target, o = ownerOf(unit);
           if (!o || !ctx.dmg?.isAttack || !packOrOwner(ctx.source) || !e || e.side !== 'enemy' || !e.alive || e.blockedBy !== unit) return;
           if (!unit.alive || !o.alive || !o.skill?.active || !o.skill.isTimed || managed(unit)) return;
-          battle.dealDamage(ctx.source, e, { amount: o.s.atk * s3Scale, type: 'arts', isSkill: true, canDodge: false, tags: ['vigil'] });
+          battle.dealDamage(ctx.source, e, { amount: o.s.atk * s3Scale, type: 'arts', isSkill: true, tags: ['vigil'] });
         };
         battle.on('damaged', bonus, { owner: unit });
         battle.on('voidHit', (ctx) => { if (ctx.why !== 'invulnerable') bonus(ctx); }, { owner: unit });

@@ -6,6 +6,7 @@ import {
   isLeader,
 } from '../shared/tier3.js';
 import { onHitBy } from '../shared/tier1.js';
+import { isAddition } from '../../items/shared.js';
 /** @import { KitFns, KitSpec, KitSkill } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { DamagedEv, HitEv } from '../../support/index.js' */
@@ -110,20 +111,23 @@ export default {
           // = 1 HP) would otherwise feed the bonus back into itself until the hook-depth limit
           let busy = false;
           // vulpis_t_1 is her ON_OUTPUT_MODIFIER: it runs before the target can cancel the hit (Entity.ApplyModifier), so a
-          // dodged hit (or one a handler cancels, or 限伤) still deals its addition ('voidHit'); on a 无敌 / 沉睡 target the
-          // addition is cancelled as well, and the timer and the effect after its damage node never come
+          // dodged hit (or one a handler cancels, or 限伤) still deals its addition ('voidHit'). The timer and its effect
+          // (vulpis_t_1[vfx], `interval` s) follow the addition's damage node with no AlwaysNext and once per enemy: the first
+          // addition that lands starts both, one dodged, wholly blocked or on a 无敌 / 沉睡 target neither
           /** @param {DamagedEv | (HitEv & { why?: string })} ctx */
           const hunt = (ctx) => {
             const e = ctx.target;
-            if (busy || ('why' in ctx && ctx.why === 'invulnerable') || ctx.source !== unit || e.side !== 'enemy' || ('type' in ctx ? ctx.type : ctx.dmg?.type) === 'element' || ctx.dmg?.tags?.includes('vulpisHunt')) return;
-            let t = marks.get(e.id);
+            if (busy || ('why' in ctx && ctx.why === 'invulnerable') || ctx.source !== unit || e.side !== 'enemy' || ('type' in ctx ? ctx.type : ctx.dmg?.type) === 'element' || isAddition(ctx.dmg)) return;   // (IfNot FilterDamageModifer ADDITION)
+            const t = marks.get(e.id);
             // PRTS talent remarks: the first damage instance also receives the arts addition.
-            if (t == null) { t = battle.time; marks.set(e.id, t); }
-            if (battle.time - t <= num(t0.interval, 10) + 1e-9 && e.alive) {
+            if ((t == null || battle.time - t <= num(t0.interval, 10) + 1e-9) && e.alive) {
               busy = true;
               // PRTS 备注 "伤害类型为法术附加伤害": tag addition (no 叙拉古 6 roll)
-              try { battle.dealDamage(unit, e, { amount: unit.s.atk * num(t0.atk_scale), type: 'arts', canDodge: false, tags: ['talent', 'vulpisHunt', 'addition'] }); } finally { busy = false; }
-              // vulpis_t_1[vfx] (LIMITED `interval` s) on it with each addition (render: the 'dmg' 9th field)
+              /** @type {boolean} */
+              let landed;
+              try { landed = battle.dealDamage(unit, e, { amount: unit.s.atk * num(t0.atk_scale), type: 'arts', tags: ['talent', 'vulpisHunt', 'addition'] }) > 0; } finally { busy = false; }
+              if (t != null || !landed) return;
+              marks.set(e.id, battle.time);
               battle.hitFx(e, 'vulpis_t_1[vfx]', unit, num(t0.interval, 10));
             }
           };

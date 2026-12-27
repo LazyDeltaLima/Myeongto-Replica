@@ -105,7 +105,7 @@ test('trait + T1 汹涌怒火 + HAM-X: the target takes ATK, the others within 1
   }
 });
 
-test('T1 汹涌怒火 高台: every 高台 the 1.0 circle around her target touches hits the ground enemies of its x-5 0.1 s later — 27 % ATK physical 溅射 (no dodge, 无来源, 远程途径) + 停顿 0.5 s; HAM-X: ×1.15 with 3 there', () => {
+test('T1 汹涌怒火 高台: every 高台 the 1.0 circle around her target touches hits the ground enemies of its x-5 0.1 s later — 27 % ATK physical 溅射 (无来源, 远程途径) + 停顿 0.5 s; HAM-X: ×1.15 with 3 there', () => {
   for (const f of FORMS_ALL) {
     const [tier, elite, mod] = f;
     const { h, u } = field({ tier, elite, mod, skill: 0, noSp: true, rows: ONE_HIGH });
@@ -127,7 +127,7 @@ test('T1 汹涌怒火 高台: every 高台 the 1.0 circle around her target touc
     const d = hb[0];
     approx(d.t - atkT, 0.1, `${label(f)}: 0.1 s after the attack`, 0.4);
     approx(d.amount, atk * 0.27, `${label(f)}: 27 % ATK`);
-    assert.deepEqual([d.type, d.source, d.credit === u, d.dmg.isSplash, d.dmg.canDodge, d.dmg.sourceless, d.dmg.isProjectile], ['phys', null, true, true, false, true, true], `${label(f)}: physical 溅射, 无来源 credited to her, 远程途径`);
+    assert.deepEqual([d.type, d.source, d.credit === u, d.dmg.isSplash, d.dmg.canDodge, d.dmg.sourceless, d.dmg.isProjectile], ['phys', null, true, true, true, true, true], `${label(f)}: physical 溅射, 无来源 credited to her, 远程途径`);
     const st = h.hooksOf('statusApplied').filter((s) => s.target === b && s.status === 'sluggish');
     assert.ok(st.length === 1 && Math.abs(st[0].duration - 0.5) < 1e-9, `${label(f)}: 停顿 0.5 s`);
     assert.ok(dmgOn(h, far).length === 0 && dmgOn(h, fly).length === 0, `${label(f)}: off the x-5 / air: nothing`);

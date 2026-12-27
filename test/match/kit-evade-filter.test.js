@@ -137,3 +137,26 @@ test('泡泡 S2: the attacker dodges the counter, which then shows no effect on 
   assert.equal(fx.length, 1);
   m.dispose();
 });
+
+test('忍冬 追凶: an enemy dodges the addition; the first one that lands starts the timer and its effect, once (vulpis_t_1: no AlwaysNext)', () => {
+  const { m, b, u, e } = fight('chess_char_3_18_a', 0);
+  const buff = b.addBuff(e, { key: 'test:dodge', mods: { dodgeArts: 1 } });
+  const seen = [], vfx = [];
+  b.on('dodge', (c) => { if (c.source === u && c.target === e) seen.push(['dodge', c.dmg.type]); });
+  b.on('damaged', (c) => { if (c.source === u && c.target === e) seen.push(['damaged', c.type]); });
+  const put = b.hitFx.bind(b);
+  b.hitFx = (t, key, ...rest) => { if (t === e && key === 'vulpis_t_1[vfx]') vfx.push(b.time); return put(t, key, ...rest); };
+  const hit = (more) => { seen.length = 0; e.hp = e.s.maxHp; b.dealDamage(u, e, { amount: 1000, type: 'phys', ...more }); return seen.map((x) => x.join(' ')).sort(); };
+  const wait = (s) => { const end = b.time + s; while (b.time < end) { u.hp = u.s.maxHp; e.hp = e.s.maxHp; b.addBuff(u, { key: 'test:hold', flags: { disarm: true, silence: true }, duration: 1 }); b.step(); } };
+  assert.deepEqual(hit(), ['damaged phys', 'dodge arts']);
+  assert.equal(vfx.length, 0, 'dodged: no effect');
+  wait(11);   // past `interval`: no timer ran
+  b.removeBuff(e, buff);
+  assert.deepEqual(hit(), ['damaged arts', 'damaged phys']);
+  assert.deepEqual(hit(), ['damaged arts', 'damaged phys']);
+  assert.equal(vfx.length, 1, 'with the timer, not with each addition');
+  assert.deepEqual(hit({ type: 'true', tags: ['addition'] }), ['damaged true'], 'none on an ADDITION');
+  wait(11);
+  assert.deepEqual(hit(), ['damaged phys'], 'the timer ended');
+  m.dispose();
+});

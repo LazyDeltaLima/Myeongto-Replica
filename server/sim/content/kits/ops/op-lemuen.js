@@ -157,7 +157,7 @@ function lemuen(bb, chess, def) {
     }
   };
   // S2 归乡邀约: aimed snipe at a wanted enemy — ATK scale ramps main → fin by ex every interval (at most trig_cnt
-  // steps, aim_duration s), fired early once ATK × scale > the target's HP + DEF; ignores dodge; one bullet per aim
+  // steps, aim_duration s), fired early once ATK × scale > the target's HP + DEF; one bullet per aim
   const aimS = {
     main: num(bb['attack@main_atk_scale'], 1), ex: num(bb['attack@ex_atk_scale']), fin: num(bb['attack@fin_atk_scale'], 1),
     iv: Math.max(0.05, num(bb['attack@interval'], 0.25)), steps: Math.floor(num(bb['attack@trig_cnt'], 10)), dur: num(bb['attack@aim_duration'], 2.5),
@@ -206,7 +206,7 @@ function lemuen(bb, chess, def) {
         if (A.t + 1e-9 < aimS.dur && !(unit.s.atk * scale > e.hp + e.s.def)) return;
         endAim(battle, unit);
         battle.fx('crit', { x: e.x, y: e.y, id: e.id, src: unit.id, k: ['lemuen:s2hit', 'lemuen:snipe'] }); // its Aim's projectile_chr_lemuen_s2 HIT, the Aim's ON
-        battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', canDodge: false, isSkill: true, tags: ['skill', 'snipe'], k: [] });
+        battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', isSkill: true, tags: ['skill', 'snipe'], k: [] });
         if (skill.active && skill.ammoLeft <= 0) skill.end('ammo');
       },
       onEnd({ battle, unit }) { endAim(battle, unit); },

@@ -127,6 +127,20 @@ export default [
     },
   },
   {
+    // Whether a damage can be dodged is its type's: the client's `Evade` takes physical and arts damage alike, whatever deals
+    // it. What ignores a dodge says so in its buff graph, and the line that writes it here names that node.
+    files: ['server/sim/**/*.js'],
+    ignores: ['server/sim/damage.js'],
+    rules: {
+      'no-restricted-syntax': ['error', ...SIM_SYNTAX, ...[
+        "ObjectExpression:not(:has(> Property[key.name='type'][value.value=/^(true|element|elemental)$/])) > Property[key.name='canDodge']",
+        "AssignmentExpression > MemberExpression[property.name='canDodge']",
+      ].map((selector) => ({
+        selector, message: 'physical and arts damage can be dodged unless its official node says otherwise (`_skipModifierEvent`, SetIgnoreMissFlag, `_ignoreCancelReasonMask` MISS): then disable this line and name the node (docs/rules/sim.md 「오퍼레이터 쪽 물리·마법 피해는 모두 회피할 수 있다」)',
+      }))],
+    },
+  },
+  {
     // Every physical and arts damage of an enemy can be dodged: the client's `Evade` asks for the damage's type and way alone.
     files: ['server/sim/content/bosses.js', 'server/sim/content/enemies/**/*.js'],
     rules: {

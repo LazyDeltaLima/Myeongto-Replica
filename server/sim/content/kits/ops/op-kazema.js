@@ -50,7 +50,7 @@ export default {
       const atk = src.s.atk;
       for (const e of battle.enemies) {
         if (!e.alive || e.hidden || e.isFlying || e.s.flags.untargetable || cheb(src, e) > 1) continue;
-        battle.dealDamage(src, e, { amount: atk * ds, type: 'arts', isSkill: true, canDodge: false, tags: ['talent'] });
+        battle.dealDamage(src, e, { amount: atk * ds, type: 'arts', isSkill: true, tags: ['talent'] });
       }
     };
     const bonus = num(tb.atk);

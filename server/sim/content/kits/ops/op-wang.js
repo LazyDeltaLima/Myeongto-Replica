@@ -710,7 +710,7 @@ function wangStone(bb, raw, def) {
     if (sk === 'skchr_wang_3') {
       for (const v of foes) {
         if (!v.alive) continue;
-        battle.dealDamage(src, v, { amount: atk * num(bb.atk_scale, 3.2) * mul, type: 'arts', resIgnoreFlat: resFlat, isSkill: true, canDodge: false, expect: 'own' /* `_baseOnHostAtk` */, tags: ['summon', 'trap'], k: [] });
+        battle.dealDamage(src, v, { amount: atk * num(bb.atk_scale, 3.2) * mul, type: 'arts', resIgnoreFlat: resFlat, isSkill: true, expect: 'own' /* `_baseOnHostAtk` */, tags: ['summon', 'trap', 'buff'], k: [] });
         // its effect moment, owned by 望 whoever deals it: the `_extraActions` buff wang_stone3_t[damage]'s own effect
         // (`overrideEffectKey` doroth_bomb_hit) on each enemy it hits — the buff's, so on a cancelled hit too (render/fx/kitofficial.js hit)
         battle.hitFx(v, 'wang_stone3_t[damage]', owner, undefined, true);
@@ -722,7 +722,7 @@ function wangStone(bb, raw, def) {
         if (!v.alive) continue;
         // (the slow is the buff wang_stone2_t[damage] itself, whose ON_BUFF_START deals the damage)
         addWangSlow(battle, owner, v, -Math.abs(num(bb.move_speed, -0.4)), num(bb.duration, 6));
-        battle.dealDamage(src, v, { amount: atk * num(bb.atk_scale, 4.8) * mul, type: 'arts', resIgnoreFlat: resFlat, isSkill: true, canDodge: false, expect: 'own' /* `_baseOnHostAtk` */, tags: ['summon', 'trap'], k: [] });
+        battle.dealDamage(src, v, { amount: atk * num(bb.atk_scale, 4.8) * mul, type: 'arts', resIgnoreFlat: resFlat, isSkill: true, expect: 'own' /* `_baseOnHostAtk` */, tags: ['summon', 'trap', 'buff'], k: [] });
       }
       return;
     }
@@ -736,7 +736,7 @@ function wangStone(bb, raw, def) {
     // (triggerInterval 1, first at once) plays p_imp_stwctp_d on each trigger; `kitHit` is the sound-only fx (audio.js)
     const tick = (/** @type {Unit} */ t) => {
       battle.fx('kitHit', { x: t.x, y: t.y, id: owner.id, k: 'wang:1' });
-      battle.dealDamage(owner, t, { amount: atk * scale * mul, type: 'arts', resIgnoreFlat: resFlat, canDodge: false, ignoreSelect: true, sourceless: !isFollower(unit), expect: { atk }, tags: ['dot', 'trap'] });
+      battle.dealDamage(owner, t, { amount: atk * scale * mul, type: 'arts', resIgnoreFlat: resFlat, ignoreSelect: true, sourceless: !isFollower(unit), expect: { atk }, tags: ['dot', 'trap'] });
     };
     // client buff: triggerInterval 1.0, waitFirstTriggerInterval false, lifetime 6.5 s → ticks at 0, 1, … 6 (7 in all)
     tick(e);

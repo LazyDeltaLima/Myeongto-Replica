@@ -11,7 +11,7 @@
 
 import * as S from '../../support/index.js';
 import { isHpLoss } from '../../../damage.js';
-import { num, reached, isFoe, isAddition, isElement } from '../shared.js';
+import { num, reached, isFoe, isAddition } from '../shared.js';
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BondInstaller, BondTemplate, BondBb, BuffRec } from '../shared.js' */
@@ -36,7 +36,8 @@ function installIberia(battle, pid, bb, members) {
   battle.on('damaged', (/** @type {DamagedEv} */ c) => {
     const u = c.source, t = c.target, dmg = c.dmg;
     const o = u ? st.owners.get(u) : null;
-    if (!o || !isFoe(t) || !dmg || isElement(c) || isAddition(dmg) || isHpLoss(dmg) || dmg.tags?.includes('bond:iberia:dot')) return;
+    // (ON_TAKE_DAMAGE asks for no damage type: 元素伤害 counts, an element's 损伤 is no damage)
+    if (!o || !isFoe(t) || !dmg || c.type === 'element' || isAddition(dmg) || isHpLoss(dmg) || dmg.tags?.includes('bond:iberia:dot')) return;
     // [enemy_cd]: 0.2 s per enemy and member
     // (a member's damage: o is found only for a source)
     const cdKey = `${t.id}|${/** @type {Unit} */ (u).id}`;
@@ -70,7 +71,7 @@ function addDot(battle, st, t, u, o) {
     else cur.until = battle.time + dur;
     return;
   }
-  const d = { stacks: 1, until: battle.time + dur, done: false, atk: num(u.s.atk) };
+  const d = { stacks: 1, until: battle.time + dur, done: false, atk: 0 };
   st.dots.set(key, d);
   const s = battle.every(1, () => {
     if (!t.alive || battle.time > d.until + 1e-9) { d.done = true; s.cancel(); return; }
@@ -78,9 +79,13 @@ function addDot(battle, st, t, u, o) {
     let k = (num(o.bb.dot_atk_scale_base) + num(o.bb.dot_atk_scale_per_stack) * L) * d.stacks;
     if (reached(battle, o.pid, 'iberiaShip', o.bb.power_bond_char_cnt)) k *= 2;
     if (!(k > 0)) return;
-    // a living source deals it (its ATK now, cached); a gone one: 无来源 damage of the cached ATK
-    if (u.alive) { d.atk = num(u.s.atk); battle.dealDamage(u, t, { amount: k * d.atk, type: 'arts', canDodge: false, noSp: true, tags: ['bond:iberia:dot', 'dot'] }); }
-    else battle.dealDamage(null, t, { amount: k * d.atk, type: 'arts', canDodge: false, sourceless: true, tags: ['bond:iberia:dot', 'dot'] });
+    // a living source deals it, and one that lands caches the ATK it had; a gone one: 无来源 damage of the cached ATK, none
+    // without one
+    if (u.alive) {
+      const atk = num(u.s.atk);
+      // eslint-disable-next-line no-restricted-syntax -- [enemy][dot] AdvancedApplyDamage `_skipModifierEvent`: no event for an Evade
+      if (battle.dealDamage(u, t, { amount: k * atk, type: 'arts', canDodge: false, noSp: true, tags: ['bond:iberia:dot', 'dot'] }) > 0) d.atk = atk;
+    } else if (d.atk > 0) battle.dealDamage(null, t, { amount: k * d.atk, type: 'arts', noSp: true, sourceless: true, tags: ['bond:iberia:dot', 'dot'] });
     if (battle.time >= d.until - 1e-9) { d.done = true; s.cancel(); }
   });
 }

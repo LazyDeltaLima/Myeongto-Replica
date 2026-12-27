@@ -24,7 +24,7 @@
 //   ground, physical, `_attackType` ranged, sluggish from the blackboard, `_intervalTime` 0.1, SP via headb2_s_2[sp]): after each
 //   attack, every 高台 (a HIGH tile of the field rect: walls and forbidden blocks) whose square the circle of radius 1.0 around the
 //   target touches triggers; 0.1 s later the ground enemies she could select on its x-5 take attack@splash_atk_scale × her ATK at the
-//   trigger (physical 溅射伤害: no dodge; 无来源 credited to her, 远程途径 — DamageInfo isProjectile) and 停顿 attack@sluggish s.
+//   trigger (physical 溅射伤害; 无来源 credited to her, 远程途径 — DamageInfo isProjectile) and 停顿 attack@sluggish s.
 // - T2 万众巨潮 "技能期间所有场上干员攻击力和防御力+14%，【乌萨斯学生自治团】干员获得加成效果翻倍" (full potential: +18%; atk / def,
 //   scale_bonus; the aura's validator: ally operators of every profession, herself included; headb2_skill_judge switches it with her
 //   skill's start / finish; headb2_t_2[filter_tag]: CheckCharacterGroupTag `student` ⇒ ×scale_bonus, MULTIPLIER attributes): while a
@@ -152,7 +152,7 @@ export default {
         // (Headb2AttackHighlandAOEBase._DoAoeBuffAndDamage: its `_buffs` on the enemy, then the damage)
         if (s3) battle.applyStatus(e, 'bind', { duration: num(b3.unmovable, 1), source: unit });
         else if (num(t0['attack@sluggish']) > 0) battle.applyStatus(e, 'sluggish', { duration: num(t0['attack@sluggish']), source: unit });
-        battle.dealDamage(unit, e, { amount, type: 'phys', isSplash: true, canDodge: false, sourceless: true, isProjectile: true, tags: [HIGHLAND_TAG] });
+        battle.dealDamage(unit, e, { amount, type: 'phys', isSplash: true, sourceless: true, isProjectile: true, tags: [HIGHLAND_TAG] });
       }
     };
     /**

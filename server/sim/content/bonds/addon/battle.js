@@ -819,7 +819,7 @@ export function install(battle) {
         // → FixedValueDamage), so the thorn itself already takes the 脆弱; `fxTag` names that client buff (its own
         // effect buff_weak[limit] over the head, render/fxstatus.js HINT_FX)
         battle.applyStatus(src, 'fragile', { duration: num(bb['weak[limit]'], 5), value: num(bb.damage_scale, 1) - 1, source: t, fxTag: 'weak[limit]' });
-        const d = battle.makeDamage({ amount: num(bb.base_damage_value) + num(bb.damage_value_per_stack) * L(battle, st, ID.stead), type: 'arts', canDodge: false, sourceless: true });
+        const d = battle.makeDamage({ amount: num(bb.base_damage_value) + num(bb.damage_value_per_stack) * L(battle, st, ID.stead), type: 'arts', sourceless: true });
         /** @type {{ amount: number, steadThorn?: boolean }} */ (d).steadThorn = true;
         battle.dealDamage(t, src, d);
         return;

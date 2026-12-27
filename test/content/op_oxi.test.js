@@ -297,10 +297,18 @@ test('S3 日冕重烈: ATK +108 % / +120 %, no attack; a 簇火 per lane (5 lane
     const sameWave = fire.filter((c) => c.target === e).slice(1, 2);
     if (sameWave.length) approx(sameWave[0].dmg.amount, u.s.atk * bb.heatwave_atk_scale * bb.same_wave_repeat_damage_scale, 'repeat');
     void top;
+    // a fire it dodges leaves no mark of the wave (AssignValueToBB after the damage node, no AlwaysNext)
+    const dodge = h.b.addBuff(e, { key: 'test:dodge', mods: { dodgeArts: 1 } });
+    const waves = [];
+    h.b.on('dodge', (c) => { if (c.target === e && c.dmg.tags?.includes('oxi:fire')) waves.push(c.dmg.amount); });
+    h.run(6);
+    assert.ok(waves.length >= 2, 'fires dodged');
+    for (const a of waves) approx(a, u.s.atk * bb.heatwave_atk_scale, 'no repeat after a dodged fire');
+    h.b.removeBuff(e, dodge);
     // a bursting enemy: 元素伤害
     h.b.dealDamage(null, e, { amount: 1e6, type: 'element', element: 'burn' });
     assert.ok(e.findBuff('burnBurst'));
-    const n0 = fire.length;
+    const n0 = hits(h, 'oxi:fire').length;
     h.run(3);
     const later = hits(h, 'oxi:fire').slice(n0).filter((c) => c.target === e);
     assert.ok(later.length && later.every((c) => c.dmg.type === 'elemental'), 'element damage during its burst');

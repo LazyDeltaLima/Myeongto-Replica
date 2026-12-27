@@ -2744,7 +2744,7 @@
   - 칸(공식 클라에서 확인, 버프 템플릿 노드): 克莱门莎 T1 `clemnt_t1[dice_damage]`(Dice 성공한 물리 피해 뒤 대상에 `clemnt_talent_hit_01`). 归溟幽灵鲨 S3
     `ghost2_s_3[attack]`(대상 생명 비율 ≥ 그녀 — 추가 피해와 `_hit_02`). 锏 S2 `[check_block]`의 `[blocked]`/`[not_blocked]`(CheckBlocked — 둘 다
     `blkkgt_skill_02_hit_2`, 첫 베기에; 그 버프는 `[dot]`가 trig_cnt 베기 뒤 끝냄 — 한 번 재생 [추정]). 圣聆初雪 T1 `[enemy_enter]`(지상 적이 눈 타일에
-    들어설 때 피해와 `_hit_01`)·S2 `[s2_dot]`(눈 위 적 초당 피해와 `_hit_02`). 忍冬 T1 追凶 `vulpis_t_1`(법술 추가 피해마다 `[vfx]` `vulpis_buff_01`,
+    들어설 때 피해와 `_hit_01`)·S2 `[s2_dot]`(눈 위 적 초당 피해와 `_hit_02`). 忍冬 T1 追凶 `vulpis_t_1`(적마다 처음 들어간 법술 추가 피해에 `[vfx]` `vulpis_buff_01`,
     LIMITED `interval` s — 적마다 한 칸). 阿斯卡纶 S2 `ascln_s_2[enemy]` ON_OWNER_KILLED(그녀 범위의 지상 적 처치 — 쓰러뜨린 타격의 칸에
     `ascln_skill_02_death_01`). 妮芙 S3 공격 능력의 FilterEPBreakRecoveryType 행(凋亡 폭발 중인 대상 — `nymph_skill_03_hit_02`). 雪猎 T1 裂云兽
     `snhunt_t[effect]`(EN 클라는 Talents/1 능력): 나는 대상이면 `_hit_02`, 아니면 `_hit` — 렌더 `hitMoments`가 맞은 유닛의 `fly`를 실음. 刺玫 咒愈师 특성

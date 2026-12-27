@@ -313,7 +313,7 @@ test('a cancelled hit still runs what comes before the cancel: 泡泡 T1 / S2, �
   assert.ok(t.buffs.some((b) => String(b.key).startsWith('thorns:poison')), `棘刺 T1: the poison on a 无敌 enemy — ${TAKE_RULE}`);
   assert.ok(evs(h, 'voidHit', t.id).at(-1)?.[8]?.some?.((m) => m[0] === 'thorns_t_1'), 'and its look on that cancelled hit');
   const v = h.spawn('enemy_dummy', { pos: [11, 8] });
-  h.b.addBuff(v, { key: 'test:evade', persist: true, mods: { dodgePhys: 1, dodgeArts: 1 } });
+  h.b.addBuff(v, { key: 'test:evade', persist: true, mods: { dodgePhys: 1 } });
   h.b.dealDamage(vulpis, v, { amount: 300, type: 'phys', isAttack: true });
   assert.ok(evs(h, 'dmg', v.id).some((x) => x[5] === vulpis.id && x[3] === 'arts'), `酒神 T1: the arts addition of a dodged hit lands — ${TAKE_RULE}`);
   const w = h.spawn('enemy_dummy', { pos: [11, 9] });

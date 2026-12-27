@@ -165,7 +165,7 @@ export default {
             const atk = unit.s.atk * num(b1.aoe_damage_scale);
             battle.fx('aoe', { x: car.x, y: car.y, radius: 1, id: unit.id, skill: 'mitm:s1', k: 'mitm:s1' }); // `k`: mitm_s_1 PlayAudio explode (2026-11-07)
             for (const e of battle.enemiesInKeys(keys, unit, { canHitFly: false, groundOnly: true })) {
-              battle.dealDamage(unit, e, { amount: atk, type: 'phys', isSkill: true, canDodge: false, tags: ['skill', 'mitm:s1'] });
+              battle.dealDamage(unit, e, { amount: atk, type: 'phys', isSkill: true, tags: ['skill', 'mitm:s1'] });
             }
             if (up(car)) battle.retreat(car, { reason: 'retreat', dying: true });
           },

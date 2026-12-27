@@ -66,6 +66,7 @@ export default withDefaults({
           whileDeployed(battle, unit, 0.1, () => toggleBuff(battle, unit, 'fartth:focus', battle.time - (unit.mem.lastHurt ?? -Infinity) >= num(t0.delay, 10) - 1e-9, { atkPct: num(t0.atk, 0.15) }));
         } },
         { install(battle, unit) { // 屏息 (2nd half): skill attacks ignore physical dodge
+          // eslint-disable-next-line no-restricted-syntax -- fartth_t_2: SetIgnoreMissFlag PHYSICAL
           battle.on('hit', (c) => { if (c.source === unit && skillActive(unit) && c.dmg.type === 'phys') c.dmg.canDodge = false; }, { owner: unit });
         } },
       ],

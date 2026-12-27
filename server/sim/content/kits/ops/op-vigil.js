@@ -313,7 +313,7 @@ export default {
             if (e.side !== 'enemy' || !e.alive || e.blockedBy !== w) return;
             // "狼群与伺夜攻击…时，额外造成…": the extra hit belongs to that attack's dealer (a bite's bonus is the pack's
             // damage — never re-typed by 伺夜's 弱点伤害 特质), its size to 伺夜's ATK (same as tokens.js unmanaged mode)
-            battle.dealDamage(ctx.source, e, { amount: unit.s.atk * bonus, type: 'arts', canDodge: false, isSkill: true, ...(ctx.source === unit ? null : { expect: 'own' }) /* vigil_wolf_s_3[damage] `_baseOnHostAtk` */, tags: ['skill', 'vigilBonus'] });
+            battle.dealDamage(ctx.source, e, { amount: unit.s.atk * bonus, type: 'arts', isSkill: true, ...(ctx.source === unit ? null : { expect: 'own' }) /* vigil_wolf_s_3[damage] `_baseOnHostAtk` */, tags: ['skill', 'vigilBonus'] });
           }, { invulnerable: false });
         } },
       ],

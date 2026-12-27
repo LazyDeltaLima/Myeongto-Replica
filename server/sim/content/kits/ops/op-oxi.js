@@ -111,7 +111,7 @@ export default {
         if (now < due - 1e-9) continue;
         f.burn.set(e, due + fieldStep);
         if (e.s.flags.invulnerable) continue;
-        battle.dealDamage(unit, e, { amount: unit.s.atk * fieldScale, type: 'arts', canDodge: false,
+        battle.dealDamage(unit, e, { amount: unit.s.atk * fieldScale, type: 'arts',
           tags: ['dot', 'talent', 'oxi:field'] });
       }
     };
@@ -202,15 +202,15 @@ export default {
     const explode = (battle, unit, p, x, y) => {
       const radius = num(b3.range_radius, 1.5), scale = num(b3.heatwave_atk_scale), repeat = num(b3.same_wave_repeat_damage_scale, 1);
       battle.fx('blast', { x, y, r: radius, id: unit.id, element: 'burn', w: p.wave.id, lane: p.lane, k: 'oxi:s3hit' }); // a 簇火 exploding: its projectile's HIT
-      // flyers too [ASSUMED·no source: the text names no 地面 (S1's does) and the maintainer remembers so (2026-11-01); the
-      // projectile prefab is not read]
+      // flyers too (projectile_chr_oxi_s_3_heatwave: `targetMotion` ALL, for the collision and for the explosion)
       for (const e of battle.foesInRadius(x, y, radius)) {
         const m = p.wave.hit.has(e) ? repeat : 1;
-        p.wave.hit.add(e);
         // 「若目标处于灼燃损伤爆发期间则改为造成元素伤害」: its 爆发冷却 (burnBurst) runs
         const elem = !!e.findBuff('burnBurst');
-        battle.dealDamage(unit, e, { amount: p.atk * scale * m, type: elem ? 'elemental' : 'arts', ...(elem ? { element: 'burn' } : {}),
-          isSkill: true, isSplash: true, canDodge: false, expect: 'own' /* `_forceUseProjectileCachedAtk` */, tags: ['skill', 'oxi:fire'] });
+        const landed = battle.dealDamage(unit, e, { amount: p.atk * scale * m, type: elem ? 'elemental' : 'arts', ...(elem ? { element: 'burn' } : {}),
+          isSkill: true, expect: 'own' /* `_forceUseProjectileCachedAtk` */, tags: ['skill', 'oxi:fire'] }) > 0;
+        // (the wave's mark follows the damage node with no AlwaysNext: a dodged or wholly blocked hit leaves none)
+        if (landed) p.wave.hit.add(e);
       }
     };
     /** @param {Battle} battle @param {Unit} unit @param {number} dt */

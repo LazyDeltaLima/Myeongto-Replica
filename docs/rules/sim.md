@@ -2543,7 +2543,23 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   - 피한 뒤: 필라에 S2의 괴사 손상과 버블 S2의 반격 이펙트는 피해 노드 뒤에 `AlwaysNext` 없이 이어져, 피하거나 전부 막은 적에게는 없다. 파죰카의 뒤 두 타는 `AlwaysNext`로 이어져
     앞 타를 피한 적에게도 가고, 저마다 따로 회피를 굴린다. 트라고디아 S2의 신경 손상은 피해보다 앞이라 그대로 들어간다.
   - 회피를 무시하는 채로 둔 것: 파죰카 모듈 ARC-Y의 정면 표식 적(`bgsnow_e_trait`: `SetIgnoreMissFlag` PHYSICAL).
-  재발 방지: `test/match/kit-evade-filter.test.js`(필라에·버블), `test/content/op_{bgsnow,ifrit,thorns}.test.js`.
+  재발 방지: `test/match/kit-evade-filter.test.js`(필라에·버블), `test/content/op_{bgsnow,ifrit,thorns}.test.js`, 아래 lint.
+- **오퍼레이터 쪽 물리·마법 피해는 모두 회피할 수 있다**(2026-12-28, 공식 클라에서 확인 — `Nodes.Evade`·`AOEDamage`·`NoSourceDamage`, `Headb2AttackHighlandAOEBase`, 아래 유닛의
+  버프 템플릿과 스킬·투사체 프리팹의 피해 노드): 스킬·재능이 한 번에 내는 피해와 소환물·맹약·장비의 피해도 적의 회피 능력치를 굴린다. 전에는 「회피 불가」로 적었다.
+  - 오퍼레이터: 지마 더 레이징 타이드의 고지대 스플래시, 카제마루의 종이 인형 등장 피해(`kazema_standin[damage]`), 비질 S3의 추가 피해(`vigil_s_3[buff]`·`vigil_wolf_s_3[damage]`), 클레멘티아 S2
+    소용돌이·S3 포탄, 미틈 S1(`mitm_s_1`), 불피스폴리아 재능 1의 추가 피해, 르무엔 S2의 저격(`projectile_chr_lemuen_s2`), 왕의 바둑돌 S1·S2·S3(`wang_stone1_t`~`wang_stone3_t`),
+    탈룰라의 불길(`oxi_shared_fire_field_damage`)과 S3, 레싱 S3의 자신에게 가는 마법 피해(`lessng_s3[anti]` — 자신의 회피를 굴림).
+  - 같이 쓰는 것: 소환물의 등장 피해(`content/tokens.js`: 비즈왁스의 사막의 오벨리스크 `sktok_beewax`, 종이 인형), 쉐라간드의 눈물(`act2autochess_equip_acarm102_ability[buff]`), 사르곤의 모래
+    (`act3autochess_bond_eff_sargon_power[tile_buff][mag_damage]`·`[mag_damage_2]`), 고수의 가시(`act1autochess_bond_eff_stead[ex]`).
+  - 피한 뒤: 불피스폴리아의 추가 피해는 타이머와 `vulpis_t_1[vfx]`가 피해 노드 뒤에 `AlwaysNext` 없이 이어진다. 그래서 적마다 처음 들어간 추가 피해가 10초와 이펙트를 한 번 시작하고, 피하거나 전부 막은
+    것은 시작하지 않는다. 「부가 피해」(ADDITION)에는 추가 피해가 없다(시라쿠사 맹약의 피해 등). 탈룰라 S3도 피한 불꽃은 그 물결에 맞은 적으로 치지 않아 다음 불꽃이 15 %로 줄지 않는다.
+    클레멘티아 S3의 원소 대미지는 `AlwaysNext`로 이어져 피한 적에게도 가고, 미틈 S1의 퇴각은 피해와 상관없이 온다.
+  - 이베리아의 지속 피해(`act3autochess_bond_eff_iberia[enemy][dot]`, 두 시즌 표가 같음): 구성원이 서 있으면 `_skipModifierEvent`라 회피가 안 듣고, 사라진 뒤의 무출처 피해(`NoSourceDamage`)는
+    회피한다. 그 공격력은 마지막으로 들어간 틱의 것이라, 첫 틱 전에 사라진 구성원의 중첩은 피해가 없다. 중첩은 원소 대미지에도 붙는다(`[enemy]` ON_TAKE_DAMAGE가 피해 종류를 안 거름; 원소 손상은 피해가 아님).
+  - 회피를 무시하는 것: 파투스 재능 2(`fartth_t_2`)와 파죰카 모듈 ARC-Y(`bgsnow_e_trait`)의 물리 피해(`SetIgnoreMissFlag`), 테리토리야 S2(`dminon_s_2[unevadeable]`: `SetIgnoreCancelReasonMask` MISS).
+  - 같이 고침(공격 종류): 탈룰라 S3의 불꽃은 스플래시가 아니라 일반 피해(NORMAL)이고 공중 적도 맞는다. 왕의 바둑돌 S2·S3 폭발은 BUFF라 「일반 피해」로 세지 않는다(태그 `buff`).
+  재발 방지: `eslint.config.js`가 시뮬레이션 전체에서 물리·마법 피해의 `canDodge`를 막는다(까닭이 되는 공식 노드를 적은 줄만 예외). 피한 뒤의 동작은 `test/match/kit-evade-filter.test.js`(불피스폴리아)·
+  `test/content/op_oxi.test.js`·`test/content/bonds_act3.test.js`.
 - **콘텐츠 스킬 투사체**: 重弩突袭者 直击 12 → 5(`projectile_enemy_msnip`, FIXED_DIRECTION — 아래 「FIXED_DIRECTION 투사체」),
   迷路的巨像 StunAttack 8 → 10, 假想敌：蚀裂 사망 독구름 8 → 5(PARACURVE), 萨卡兹枯朽战车 秽蚀轰击 구역은 공격 순간 → 포탄 착지(공격 때 대상 위치,
   `projectile_enemy_nhtank_polluted` 4 타일/초; 착지 뒤 머무는 시간 `_delayTime` 20은 블랙보드 `projectile_delay_time`이 덮음 — 공식 클라 `ParacurveMovement.OnInit`이
@@ -6290,7 +6306,7 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
 - 취소된 피해에서도 도는 그 밖의 것(2026-12-14 공식 클라에서 확인): `Entity.ApplyModifier`는 대상 `OnBeforeApplyingModifier`(여기서 취소 이유 5면 끝) →
   출처 `OnOutputModifier`·`OnOutputDamage` → 대상 `_OnApplyingModifier`(→ `OnTakeDamage`의 무적·회피 취소와 받는 쪽 ON_TAKE_DAMAGE) 차례다. 그래서
   ① 출처의 ON_OUTPUT_MODIFIER: 불피스폴리아 재능 1 `vulpis_t_1` 추가 법술 피해는 회피·처리기 취소·限伤된 타격에도 나간다(무적·수면 대상이면 추가 피해도 같이
-  취소되고 그 뒤 타이머·이펙트는 없음 — `op-vulpis.js`, `'voidHit'`의 `why`). ② 공격 능력이 피해 전에 붙이는 버프: 쏜즈 재능 1 중독(`_additiveActiveBuffs`
+  취소됨; 피하거나 취소된 추가 피해에는 그 뒤 타이머·이펙트가 없음 — `op-vulpis.js`, `'voidHit'`의 `why`). ② 공격 능력이 피해 전에 붙이는 버프: 쏜즈 재능 1 중독(`_additiveActiveBuffs`
   `thorns_t_1`)은 회피·무적 타격에도 붙는다(`op-thorns.js`). ③ 받는 쪽 ON_TAKE_DAMAGE(`FilterDamageModifer` 없음): 버블 재능 1 공격력 감소(`bubble_t_1`)와
   S2 반격(`bubble_s_2`)은 그녀가 회피·무적·수면으로 취소한 타격에도 난다(`op-bubble.js`). 반대로 스카디 더 커럽팅 하트 S1(`skadi2_s_1[protect]`)의
   `DamageSplit`은 취소된 수정자면 거짓이라, 그녀 몫이 그녀에게서 취소되면(무적·수면) 그 뒤 `DamageScale`이 안 돌아 아군이 다 받는다(`op-skadi2.js`).

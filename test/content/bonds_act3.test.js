@@ -234,6 +234,31 @@ test('规程 伊比利亚: each hit stacks a per-member 持续法术伤害 (≤ 
     h.b.dealDamage(i0, e, { amount: 1, type: 'phys', tags: ['addition'] });
     assert.deepEqual(h.b.errors, []);
   }
+  {
+    // [enemy][dot]: a living member's tick skips the modifier events (no dodge), a gone one's is a NoSourceDamage of the ATK
+    // its last tick had, which the enemy can dodge; none without a tick before
+    const h = fight(list.slice(0, 3), { iberiaShip: bondOn(3, L) }, { enemies: [{ key: 'e_dummy', count: 2, interval: 0 }] });
+    const i0 = h.unit('i0_a'), i1 = h.unit('i1_a'), [e, e2] = h.enemies();
+    const dodge = h.b.addBuff(e, { key: 'test:dodge', mods: { dodgeArts: 1 } });
+    let dodged = 0;
+    h.b.on('dodge', (c) => { if (c.dmg.tags?.includes('bond:iberia:dot')) dodged++; });
+    const ticks = (t) => tagged(h, 'bond:iberia:dot').filter((c) => c.target === t).length;
+    h.b.dealDamage(i0, e2, { amount: 1, type: 'element', element: 'burn' });
+    h.run(1.1);
+    assert.equal(ticks(e2), 0, 'an element\'s 损伤 is no damage');
+    h.b.dealDamage(i0, e, { amount: 1, type: 'elemental', element: 'burn' });   // 元素伤害 stacks it too
+    h.run(1.1);
+    assert.deepEqual([ticks(e), dodged], [1, 0], 'its source stands: no dodge');
+    h.b.dealDamage(i1, e2, { amount: 1, type: 'phys' });
+    for (const u of [i0, i1]) h.b.retreat(u, { reason: 'retreat' });
+    h.run(1);
+    assert.deepEqual([ticks(e), dodged], [1, 1], 'its source left: dodged');
+    h.b.removeBuff(e, dodge);
+    h.run(2);
+    assert.ok(ticks(e) >= 2, 'its cached ATK');
+    assert.equal(ticks(e2), 0, 'a source gone before the first tick left no ATK');
+    assert.deepEqual(h.b.errors, []);
+  }
   const h = fight(list, { iberiaShip: bondOn(6, L) }, { enemies: [{ key: 'e_dummy', count: 6, interval: 0 }] });
   const i0 = h.unit('i0_a'), e = h.enemies()[0];
   for (let i = 0; i < 30; i++) { h.b.dealDamage(i0, e, { amount: 1, type: 'phys' }); h.run(0.21); }

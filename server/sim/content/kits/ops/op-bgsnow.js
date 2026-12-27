@@ -264,7 +264,8 @@ export default {
             if (ctx.source !== unit || !t || t.side !== 'enemy' || d.type === 'element') return;
             if (d.noCalc || !onFrontLine(unit, t, MARK_AHEAD)) return;
             d.amount *= frontScale;
-            d.canDodge = false;
+            // eslint-disable-next-line no-restricted-syntax -- bgsnow_e_trait: SetIgnoreMissFlag PHYSICAL
+            if (d.type === 'phys') d.canDodge = false;
           }, { owner: unit, calc: true });
         }
       },

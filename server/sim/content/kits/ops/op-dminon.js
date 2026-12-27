@@ -411,6 +411,7 @@ export default {
           battle.on('hit', (ctx) => {
             const d = ctx.dmg, e = ctx.target;
             if (!d || !e || e.side !== 'enemy' || (d.type !== 'phys' && d.type !== 'arts') || !d.canDodge) return;
+            // eslint-disable-next-line no-restricted-syntax -- dminon_s_2[unevadeable]: SetIgnoreCancelReasonMask MISS
             if (e.findBuff(openKey(unit))) d.canDodge = false;
           }, { owner: unit, priority: NO_DODGE_PRIORITY });
         }

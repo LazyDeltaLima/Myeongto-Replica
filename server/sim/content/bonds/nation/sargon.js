@@ -267,12 +267,12 @@ function installSand(battle, pid, bb, members) {
         const bind = part(bb, 'mag_damage', 'unmovable_duration', 1);
         if (bind > 0) battle.applyStatus(e, 'bind', { duration: bind, fxTag: SAND_BIND_FX });
         const amount = Math.min(part(bb, 'mag_damage', 'magic_damage_max', Infinity), part(bb, 'mag_damage', 'magic_damage_base') + part(bb, 'mag_damage', 'magic_damage_per_stack') * L());
-        if (amount > 0 && e.alive) battle.dealDamage(null, e, { amount, type: 'arts', canDodge: false, sourceless: true, tags: ['bond:sargon:sand', 'dot', 'periodic', 'terrain'] });
+        if (amount > 0 && e.alive) battle.dealDamage(null, e, { amount, type: 'arts', sourceless: true, tags: ['bond:sargon:sand', 'dot', 'periodic', 'terrain'] });
       }
       if (t >= s.next2 - 1e-9) {
         s.next2 += 1;
         const amount = Math.min(part(bb, 'mag_damage_2', 'magic_damage_max', Infinity), part(bb, 'mag_damage_2', 'magic_damage_base') + part(bb, 'mag_damage_2', 'magic_damage_per_stack') * L());
-        if (aura && amount > 0 && e.alive) battle.dealDamage(null, e, { amount, type: 'arts', canDodge: false, sourceless: true, tags: ['bond:sargon:sand', 'dot', 'periodic', 'terrain'] });
+        if (aura && amount > 0 && e.alive) battle.dealDamage(null, e, { amount, type: 'arts', sourceless: true, tags: ['bond:sargon:sand', 'dot', 'periodic', 'terrain'] });
       }
     }
   });

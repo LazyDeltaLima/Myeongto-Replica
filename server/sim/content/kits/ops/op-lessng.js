@@ -109,7 +109,7 @@ export default {
           startK: ({ unit }) => (hasAbnormal(unit) ? 'lessng:s3special' : 'lessng:s3normal'),
           onStart({ battle, unit }) {
             if (hasAbnormal(unit)) {
-              battle.dealDamage(unit, unit, { amount: num(b3.magical_value), type: 'arts', canDodge: false, isSkill: true, tags: ['skill', 'lessngOath'] });
+              battle.dealDamage(unit, unit, { amount: num(b3.magical_value), type: 'arts', noSp: true, isSkill: true, tags: ['skill', 'lessngOath'] });
               if (!unit.alive) return;
               cleanseAbnormal(battle, unit);
             }

@@ -351,13 +351,14 @@ export function isNormalDamage(dmg) {
 }
 
 /**
- * Is this DamageInfo what a buff's graph deals beside its source's attacks and skills — 持续伤害, 附加伤害, an item's,
+ * Is this DamageInfo what a buff's graph deals beside its source's attacks and skills — 持续伤害, another damage of the
+ * attack type BUFF (tag `buff`), 附加伤害, an item's,
  * a 流失: not the attack type NORMAL (isNormalDamage)? It says nothing of the source's ON_CALCULATE_DAMAGE, which
  * goes by the node that deals the damage (makeDamageInfo `noCalc`).
  * @param {DamageIn} dmg
  */
 function isBuffDamage({ tags }) {
-  return Array.isArray(tags) && tags.some((t) => t === 'dot' || t === 'periodic' || t === 'addition' || t === 'item' || t === 'hpLoss');
+  return Array.isArray(tags) && tags.some((t) => t === 'dot' || t === 'periodic' || t === 'buff' || t === 'addition' || t === 'item' || t === 'hpLoss');
 }
 
 /**

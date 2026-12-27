@@ -195,7 +195,7 @@ export default {
             resIgnorePct: c.dmg.resIgnorePct + ss.resIgnorePct, resIgnoreFlat: c.dmg.resIgnoreFlat + ss.resIgnoreFlat,
           });
           const floor = ss.atk * CANDLE_MIN_ATK;
-          if (mit < floor) { c.dmg.type = 'true'; c.dmg.amount = floor; c.dmg.canDodge = false; }
+          if (mit < floor) { c.dmg.type = 'true'; c.dmg.amount = floor; }
         }, { owner: unit, priority: -70 });   // (after what reads the attack value: items/shared.js ORIGIN_ATK_PRIORITY)
         battle.on('damaged', (c) => {
           if (!mine(c.target) || !(c.amount > 0) || c.type === 'element') return;
