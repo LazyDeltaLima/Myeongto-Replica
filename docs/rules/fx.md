@@ -4225,7 +4225,7 @@
     - 엑시아 T2 「천사의 축복」: charpack `Talents/2`의 능력(`_selfOption` 1·`_maxNum` 1)이 버프 `angel_t_2`(INFINITY, `overrideEffectKey` `angle_buff_00_start` — 반복 깃털)를 본인과 아군 하나에게 준다. 본인은 `fxmap.js TALENT_ALWAYS`로 배치부터, 아군은 시뮬의 `talent:angel_bless_ally` 상태(`fxstatus.js KEY_FX`)로. 번들 이름은 클라 철자 그대로 `angle.ab`.
     - 티티 T2 「勇气的报偿: 精力充沛」: `titi_t_2[peak_performance]`(템플릿 `peak_performance`, `FilterByTargetHpRatio`)가 주는 `peak_performance[effect]`의 `common_full_of_energy_buff_02`(`common.ab`)를 시뮬 `titi:vigor` 버프를 쥔 유닛에(키트가 그 버프를 보이는 상태로 냄 — 전투 골든은 `status` 사건 수만 움직임). 같은 키를 휴머스도 자기 프리팹으로 쓰므로 키와 프리팹을 같이 인용한다.
     - 왕(선발) S3 跟子 폭발: `skchr_wang_3/SpawnTokenS3/BuildStone`의 `wang_stone3_t[damage]` `_extraActions`가 맞은 적마다 도로시의 `doroth_bomb_hit`(`doroth.ab`)을 한 번. 키트가 폭발 피해 뒤 `battle.hitFx`로 순간 키를 왕 몫으로 달고(돌이 쏴도 렌더는 오퍼레이터로 계획을 찾음) `kitofficial.js hit`가 튼다.
-    - 안 나오는 넷: 바이슨 S2(공격하지 않음), 치우바이 S1(두 시즌 모두 상점 기물이 S3이고 보충 오퍼레이터가 아님), 락락 S2 `S2Funnel`의 `_extraProjectileKeys`(골든글로우의 `projectile_chr_gdglow_funnel_s12_3`~`_6` — `RangedAttack.GatherProjectiles`가 미리 불러오기 목록에 넣을 뿐이고, private 필드를 읽는 곳이 그것 하나라 쏘지 않음, 공식 클라에서 확인), 스노우헌터 특성 `Talents/-1`의 `_effects` `common_hunter_bullet_01`(미리 불러오기 목록 — 트는 쪽은 HUD 탄 막대 플러그인 `hunter_bullet_bar_plugin`의 `_effectKey`로, 마지막 탄이 들어 가득 찰 때 막대에. 막대는 2026-12-27부터 그리고(`ui.md` 「사냥꾼의 탄 막대」) 이 이펙트만 `todo`).
+    - 안 나오는 셋: 바이슨 S2(공격하지 않음), 치우바이 S1(두 시즌 모두 상점 기물이 S3이고 보충 오퍼레이터가 아님), 락락 S2 `S2Funnel`의 `_extraProjectileKeys`(골든글로우의 `projectile_chr_gdglow_funnel_s12_3`~`_6` — `RangedAttack.GatherProjectiles`가 미리 불러오기 목록에 넣을 뿐이고, private 필드를 읽는 곳이 그것 하나라 쏘지 않음, 공식 클라에서 확인). 스노우헌터 특성 `Talents/-1`의 `_effects` `common_hunter_bullet_01`은 미리 불러오기 목록이고, 트는 쪽은 HUD 탄 막대다(`ui.md` 「사냥꾼의 탄 막대」).
     - 판정은 `test/render/fx-unplayed-local-list.js FOREIGN_LOCAL`에, 보고 도구는 `foreign` 줄에 그 판정(없으면 `NEW`)을 붙인다. [화면 미확인]
     재발 방지: `test/render/fx-overlap.test.js`(보고의 `foreign` = `FOREIGN_LOCAL`, 양방향), `test/render/client-row-fx.test.js`, `test/local-patch-diy-wang.test.js` 「望 S3 跟子 burst effect moment」
   - nameless 판정(2026-11-16): 11-07에 「클라가 이름을 부르는데 안 그려진다」고 적은 9개를 다시 대조했다.
@@ -5539,6 +5539,15 @@ CN 11-08 갱신으로 바뀐 이펙트 번들 중 우리 추출물(EN)이 있는
 - **길**: `server/sim/content/relics.js`가 그 순간 `tplfx` 사건(`content/support tplFx`, 위 「위수 협의 템플릿 이펙트」)을 낸다. 버프의 제 이펙트(`overrideEffectKey`)는 피해보다 먼저, 피해 노드 다음의 `CreateEffect`는 피해 뒤에 낸다. 피해·난수·차례는 그대로다. 피해의 `moment`는 오퍼레이터의 키트 계획으로 찾는 길이라 쓰지 않는다.
 - 이 때문에 `fxgame.js tplFx`를 고침(맹약·장비의 템플릿 이펙트도 같음): ① 같은 순간 떠난 유닛에게는 프리팹의 `_spawnLocation` 점(몸·발·나는 높이)에 놓는다(전에는 늘 바닥). ② 유닛이 쥔 이펙트(`_holdByOwner`나 버프의 것)만 유닛이 쓰러질 때 끝나고 나머지는 그 자리에서 끝까지 돈다. ③ `_spawnLocation` 5 GROUND_CENTER는 떠 있는 유닛에게도 그 밑 바닥에 놓는다(`followed`; 모든 이펙트). 버프 수명은 `TPL_BUFF_S`(목 조르는 손 0, '헌신' 0.5).
 - 재발 방지: `test/render/relic-fx.test.js`(실제 매치 경로로 유물마다의 사건, 렌더 층, 추출물). [화면 미확인]
+
+## HUD 위의 이펙트 (2026-12-27, 공식 클라에서 확인)
+
+공식이 전투 HUD의 Transform에 붙이는 이펙트(`BattleController.CreateEffectOn(key, transform)`)는 전장이 아니라 UI 카메라가 그린다. 우리는 `fxgame.js playHud(bundle, name, at, owner)`: 위 캔버스에 마지막으로
+그리는 장면 `layers.hud`를 직교 카메라 `hudCam`으로 본다. 장면의 1 = UI 카메라 월드의 1(`units.js hudWorld`: 화면 높이 / 10.8 × HUD 확대)이라 크기가 전장 카메라와 상관없이 HUD와 같이 정해진다. 전장
+장면에 두고 `object.scale`로 맞추는 길은 안 된다: 화면을 보는 입자(View·늘임)의 크기는 물체의 배율을 안 받는다.
+
+- `at` = { x, y (CSS px), on }은 부른 쪽(HUD 부품)이 매 프레임 고쳐 두고 이펙트가 따라간다. `on`이 꺼지면 안 그린다. 주인이 필드를 떠나면 끝난다.
+- 쓰는 곳: 사냥꾼의 탄 막대가 가득 찰 때(`ui.md` 「사냥꾼의 탄 막대」) 하나. 테스트 `test/render/hunter-bar.test.js` 「fxgame playHud」.
 
 ## 함정 (2026-11-14, 관리자 결정 「회귀 방지」)
 

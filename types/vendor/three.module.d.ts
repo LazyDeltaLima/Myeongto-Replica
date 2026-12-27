@@ -19,6 +19,7 @@ export declare class ShaderMaterial extends Loose {}
 export declare class Group extends Loose {}
 export declare class Quaternion extends Loose {}
 export declare class PerspectiveCamera extends Loose {}
+export declare class OrthographicCamera extends Loose {}
 export declare class InstancedBufferGeometry extends Loose {}
 export declare class BufferGeometry extends Loose {}
 export declare class BufferAttribute extends Loose {}

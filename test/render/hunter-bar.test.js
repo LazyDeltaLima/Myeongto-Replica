@@ -8,6 +8,7 @@ import { presetCamera } from '../../public/js/render/projection.js';
 import { hudLists } from '../../server/sim/local-hud.js';
 import { normalizeSnapshot } from '../../public/js/render/interp.js';
 import { makeBattle } from '../helpers/battleHarness.js';
+import { NO_DATA, withPlayingLayer } from '../helpers/fxDryLayer.js';
 
 let fake, UnitView, HB;
 before(async () => {
@@ -88,5 +89,44 @@ describe('view: HunterBar', () => {
     assert.ok(bar.root.visible && bar.root.alpha < 1, 'fading out');
     v.update(0.11, cam, 0);
     assert.equal(bar.root.visible, false);
+    assert.equal(bar.at.on, false);
+  });
+  test('the last round going in plays common_hunter_bullet_01 on the plugin\'s root — not each round, nor a bar that comes up full', () => {
+    const VP = { width: 1920, height: 1080 }, played = [];
+    const ctx = fakeViewCtx(fake.P, { assets: null, cam: () => presetCamera('normal', VP), viewport: () => VP });
+    ctx.hudFx = (...a) => played.push(a);
+    const v = new UnitView(ctx, { id: 1, defId: PIECE, kind: 'op', side: 'ally', x: 4, y: 9, maxHp: 100 }, {});
+    const cam = presetCamera('normal', VP);
+    const see = (hunt) => { v.sync({ x: 4, y: 9, vx: 0, vy: 0, hp: 100, maxHp: 100, sp: 0, spMax: 10, flags: 0, anim: 0, hunt }, 0); v.update(0.1, cam, 0); return played.length; };
+    assert.equal(see([6, 6]), 0, 'deployed full');
+    assert.equal(see([4, 6]), 0);
+    assert.equal(see([5, 6]), 0, 'a round that is not the last');
+    assert.equal(see([6, 6]), 1, 'the last one');
+    assert.equal(see([6, 6]), 1, 'once');
+    see([5, 6]); see(null); see(null);
+    assert.equal(see([6, 6]), 1, 'filled while the bar was away (an ammo skill)');
+    const [bundle, name, at, owner] = played[0];
+    assert.deepEqual([bundle, name, owner], ['snhunt', 'common_hunter_bullet_01', 1]);
+    near(at.x, v.hudPt.x + 56.5, 'x', 1e-3); near(at.y, v.hudPt.y - v.hudAnchor, 'y', 1e-3);
+  });
+});
+
+describe('fxgame playHud', () => {
+  test('the prefab stands at its place on the HUD in UI camera units, follows it, and ends with its owner', { skip: NO_DATA }, async () => {
+    await withPlayingLayer(async ({ layer, unit, frame, loads, shown }) => {
+      const views = new Map([[1, unit(1, 'ally', 'char_4211_snhunt')]]), at = { x: 640, y: 300, on: true };
+      const mine = () => shown().filter((o) => o.name === 'common_hunter_bullet_01');
+      const play = async () => { layer.playHud('snhunt', 'common_hunter_bullet_01', at, 1); await loads(); frame(); };
+      await play();
+      assert.equal(mine().length, 1);
+      near(mine()[0].x, 6.4, 'x: 100 px a unit'); near(mine()[0].y, -3, 'y down the screen');
+      at.x = 700; frame();
+      near(mine()[0].x, 7, 'follows');
+      frame(4);
+      assert.equal(mine().length, 0, 'ends by itself');
+      await play();
+      layer.onEvent(['die', 1], views); frame(0.1);
+      assert.equal(mine().length, 0, 'gone with its owner');
+    });
   });
 });

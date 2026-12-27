@@ -907,7 +907,10 @@ UI를 만들거나 고치는 사람이 모두 같은 기준으로 만들게 하�
   - 언제: 등장 상태(BORN)가 끝난 뒤부터, 탄약 스킬이 도는 동안은 빼고(`get_needDisplay`). 나타남·사라짐 모두 0.2초 — 프리팹의 사라짐 1초(`_fadeOutTime`)는 클라가 고르지 않는다(막대가 보일지가
     아니라 재능이 있는지를 봄). 탄 늘기 0.7초(`_targetAddTime`)도 다음 프레임에 끝내져 보이지 않는다: 탄 수는 바로 바뀐다.
   - 길: `local-hud.js hunterRounds` → `b.snap.hunt = [[id, 남은, 최대]]` → `interp.js` → `units.js` → `hud-bars.js HunterBar`. 그림은 `extract.py --only ui/battlecommon`, 없으면 어두운 받침.
-  - 마지막 탄이 들어 가득 찰 때 막대에 트는 `common_hunter_bullet_01`(`_effectKey` — 탄마다가 아니다)은 아직 안 그림(`fx-unplayed-local-list.js FOREIGN_LOCAL`).
+  - 가득 찰 때: 막대가 보이던 중에 마지막 탄이 들어 최대가 되면(`UpdateCharacter` — 탄마다가 아니고, 가득 찬 채 나타날 때도 아님) `_effectKey` `common_hunter_bullet_01`(별빛·불티·섬광, 길어야 1초)을 한 번 튼다.
+    자리는 플러그인의 `root`, `hud_unit` 중심에서 오른쪽 56.5단위: `BattleController.CreateEffectOn`이 이펙트를 그 밑에 붙이고 `Misc.Reset`으로 자리·크기를 되돌리므로 프리팹 루트의 (−3.1, −6.8)은 쓰이지
+    않는다(공식 클라에서 확인). 크기는 UI 카메라의 월드 단위(1080 화면에서 1 = 100 px): 입자계 셋이 모두 Local 크기 방식이라 캔버스의 배율을 안 받는다. 막대가 사라지면 같이 안 보인다(`root`가 꺼짐).
+    그리는 길: `HunterBar.update`가 참을 돌려줌 → `ctx.hudFx` → `fxgame.js playHud`(`fx.md` 「HUD 위의 이펙트」). 프리팹은 스노우헌터 번들에 추출(`fx_extract.py --bundle snhunt --pack battle/prefabs/effects/common.ab`), 없거나 품질 낮음이면 안 나온다.
   - 테스트 `test/render/hunter-bar.test.js`.
 - **과부하 스킬**(관리자 요청 2026-11-01 「과부하 모드에 들어가면 SP 바가 붉은색 — 공식 클라대로」): 스킬 프리팹의 `_isOverloadSkill`
   (`CastSkillWithLimitTimes`·`CastSkillWithSuspendable`의 `get_isOverloadSkill`)이 켜진 스킬은 진행이 과부하 비율(`BasicSkill.get_overloadRatio`

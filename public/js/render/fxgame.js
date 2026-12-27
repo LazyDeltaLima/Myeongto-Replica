@@ -199,7 +199,8 @@ import { animPause, backSide, viewHoldsBuff, clipOf, facesBack, idlePause, immun
  * @typedef {{ key: string }} Mode0Rec the Default mode's own effects shown (defaultModeFx)
  * @typedef {{ canvas: HTMLCanvasElement, renderer: THREE.WebGLRenderer, scene: THREE.Scene, n: number, sub?: FxSubmit,
  *   kept?: number }} FxCanvas a layer canvas (its live count `n`)
- * @typedef {{ scene: THREE.Scene, n: number }} FxSplit the scene drawn on both canvases
+ * @typedef {{ scene: THREE.Scene, n: number }} FxSplit the scene drawn on both canvases, or the battle HUD's
+ * @typedef {{ x: number, y: number, on: boolean }} HudSpot a place on the battle HUD (CSS px), kept in step by its owner; `on` while it is drawn
  * @typedef {{ THREE: typeof THREE, fxp: typeof import('./fxplayer.js') }} FxMods the modules the layer loads (ensure)
  * @typedef {{ name: string, bundle: string, unit: Spot, on: boolean, entry: LiveEntry | null, beh?: boolean, force?: boolean,
  *   sync?: boolean, oneShot?: boolean, once?: boolean, test: (u: Spot) => unknown, fixed?: boolean, loading?: boolean,
@@ -217,7 +218,7 @@ import { animPause, backSide, viewHoldsBuff, clipOf, facesBack, idlePause, immun
  *   again?: (() => void) | null, posCell?: number[] | null, backSw?: FaceSwitch | null, rightSw?: FaceSwitch | null,
  *   backOf?: LiveEntry, sinkFrom?: View | Anchor | null, shotEnd?: number | null, offHeld?: boolean, paused?: boolean, frozen?: boolean,
  *   pzSelf?: boolean, pzBy?: Set<LiveEntry>, pzBeh?: Set<unknown>, tileZ?: number, fly?: Fly | null, flight?: ShotRec,
- *   bbSw?: BbSwitch, on?: unknown, tiled?: boolean, ownerHold?: boolean, ownBuff?: string, ownIn?: Set<string>,
+ *   bbSw?: BbSwitch, on?: unknown, hud?: HudSpot, tiled?: boolean, ownerHold?: boolean, ownBuff?: string, ownIn?: Set<string>,
  *   [key: string]: unknown }} LiveEntry a live effect (addLive): its instance, what it follows, whose it is, when it ends;
  *   `ownBuff` / `ownIn`: an enemy cast's own buff effect (its `bundle/prefab`) and the cast's set of those not taken over
  *   by a status (ESkillRec `own`)
@@ -982,16 +983,17 @@ export function lineTweenEnd(s, e, k, off) {
  *   rate?: () => number, fieldRect?: () => TileRect | null, grid?: () => GridTile[][] | null,
  *   enemyDef?: (id: string | undefined) => unknown, unitDef?: (info: unknown) => UnitDef | null | undefined,
  *   audio?: () => FxAudio | null, standIn?: (kind: string, x: number, y: number, extra?: Rec) => void,
- *   trace?: ((p: TraceRec) => void) | null, dry?: boolean, stage?: FxStage }} o
+ *   hudPx?: () => number, trace?: ((p: TraceRec) => void) | null, dry?: boolean, stage?: FxStage }} o
  *   load: the view's adaptive load level 0–3 (render/app.js); under: whatever lies below the units canvas shows through
  *   it (the 3D board is on — the 2D board paints an opaque backdrop on the units canvas itself); fieldRect: the battle
  *   field's tile rect (local patch: 余 S3's wall runs across it, fx.js wallTiles); enemyDef: an enemy's data/enemies.json
  *   record (2026-10-10: its shot's speed, `proj`); unitDef: a unit's data record by its UnitInfo (render/app.js lookupDef;
  *   2026-10-16: an operator shot's speed, data/chess.json `shot`); audio: the sound object (2026-10-10: `enemyMode?.(unitId, defId, mode,
  *   previous mode)` when an enemy's official mode changes — stepEnemies); standIn: render/fx.js simFx(kind, x, y, extra) for a
- *   procedural stand-in this layer times itself (2026-10-10: the 冰凌's pillars tile by tile — ecolumnFx)
+ *   procedural stand-in this layer times itself (2026-10-10: the 冰凌's pillars tile by tile — ecolumnFx); hudPx: CSS px per
+ *   world unit of the client's UI camera (units.js hudWorld — playHud)
  */
-export function createFxLayer({ host, above, quality, load = () => 0, under = () => false, rate = () => 1, fieldRect = () => null, grid = () => null, enemyDef = () => null, unitDef = () => null, audio = () => null, standIn = () => {}, trace = null, dry = false, stage = WEBGL_STAGE }) {
+export function createFxLayer({ host, above, quality, load = () => 0, under = () => false, rate = () => 1, fieldRect = () => null, grid = () => null, enemyDef = () => null, unitDef = () => null, audio = () => null, standIn = () => {}, hudPx = () => 100, trace = null, dry = false, stage = WEBGL_STAGE }) {
   /** @type {FxIndex | null} */
   let index = null, /** @type {Record<string, ModeRow | undefined> | null} */ modes = null, /** @type {Record<string, ERow | undefined> | null} */ emodes = null, /** @type {Plays | null} */ plays = null;
   // 2026-11-15: whether the index fetch has ended (`index` stays null without extracted effects): until then the stand-ins
@@ -1034,8 +1036,12 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   // units canvas, so the operator stays on top of them; the hits on targets, the trails and the moving 剑气 over it.
   // Without a see-through units canvas (2D board) the lower one moves above too.
   // (the canvases are there while `mod` is: a null one is never read)
-  /** @type {{ under: FxCanvas, over: FxCanvas, split: FxSplit }} */
-  const layers = { under: /** @type {never} */ (null), over: /** @type {never} */ (null), split: /** @type {never} */ (null) };   // { canvas, renderer, scene, n: live count }
+  // `hud`: the effects on the battle HUD (playHud), drawn last on the upper canvas by `hudCam`, the client's UI camera —
+  // orthographic, one scene unit = one unit of its world — so their size on screen hangs on the view alone, as the bars' does
+  /** @type {THREE.OrthographicCamera} */
+  let hudCam = /** @type {never} */ (null);
+  /** @type {{ under: FxCanvas, over: FxCanvas, split: FxSplit, hud: FxSplit }} */
+  const layers = { under: /** @type {never} */ (null), over: /** @type {never} */ (null), split: /** @type {never} */ (null), hud: /** @type {never} */ (null) };   // { canvas, renderer, scene, n: live count }
   // local patch (maintainer report 2026-10-07): `split` is a scene drawn on both canvases — each renderer of its effects
   // on the side its Unity sorting puts it (fxplayer.js FxInstance split: sortingOrder > 0 / fudge < 0 in front of the units,
   // the rest behind; 마터호른 S2's dome has a back and a front copy). The effects on units go there at quality 'high'; at
@@ -1174,6 +1180,10 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
         layers.under = stage.canvas(THREE, { host, above, side: 'under' }, lost);
         layers.over = stage.canvas(THREE, { host, above, side: 'over' }, lost);
         layers.split = { scene: new THREE.Scene(), n: 0 };
+        layers.hud = { scene: new THREE.Scene(), n: 0 };
+        // far off and with a far plane much farther: its effects' depth is next to 0, in front of whatever the board's passes left
+        hudCam = new THREE.OrthographicCamera(0, 1, 0, -1, 1, 1e6);
+        hudCam.position.z = 500;
         occ = makeOccluders(THREE, [layers.under.scene, layers.over.scene, layers.split.scene]);
         camera = new THREE.PerspectiveCamera();
         size = new THREE.Vector2();
@@ -1307,7 +1317,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       try { L?.renderer.forceContextLoss(); } catch { /* ignore */ }
       L?.canvas.remove();
     }
-    layers.under = layers.over = layers.split = /** @type {never} */ (null);
+    layers.under = layers.over = layers.split = layers.hud = /** @type {never} */ (null);
     occ = null; occKey = ''; occGrid = null; occTiles = []; // local patch
     mod = null;
   }
@@ -1395,7 +1405,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     const z = below ? '1' : '2';
     if (layers.under.canvas.style.zIndex !== z) layers.under.canvas.style.zIndex = z;
     for (const L of [layers.under, layers.over]) {
-      const d = L.n || layers.split.n ? 'block' : 'none'; // local patch: split effects draw on both
+      const d = L.n || layers.split.n || (L === layers.over && layers.hud.n) ? 'block' : 'none'; // split effects draw on both
       if (L.canvas.style.display !== d) L.canvas.style.display = d;
     }
   }
@@ -10258,6 +10268,21 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       spawn(bundle, name, { x: at.x, y: at.y, z: at.z }, { owner: null, buff: false, tag: 'prepTile' }, { over: false });
     },
     /**
+     * `bundle`/`name` once on unit `owner`'s battle HUD at the place `at` (followed; not drawn while it is off), for the
+     * client's BattleController.CreateEffectOn with a HUD transform: at speed 1 on the battle clock. Ends with its owner.
+     * @param {string} bundle @param {string} name @param {HudSpot} at @param {unknown} owner
+     */
+    async playHud(bundle, name, at, owner) {
+      if (failed || q() === 'low' || !index?.bundles?.[bundle]?.includes(name)) return;
+      if (trace) trace({ kind: 'hud', names: [name], by: owner, at: owner });
+      const scene = stormGen;
+      if (dry || !(await ensure())) return;
+      const def = await lib.load(bundle, name);
+      if (!mod || !def || scene !== stormGen) return;
+      addLive(new mod.fxp.FxInstance(def, { quality: q(), floor: null }), { view: null, owner, onCaster: true, hud: at, until: clockS + (def.duration || 3) + 0.5 }, layers.hud);
+      trimLive();
+    },
+    /**
      * 2026-11-16: the 流沙 tiles a battle already laid when the view entered it (m.field `sand`: [[x, y]] — Battle.fieldMeta),
      * after enterBattle's clear(); the ones laid later come as 'zone' fx. See sandFloors.
      * @param {unknown} list m.field `sand`
@@ -10892,7 +10917,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       const w = Math.max(1, vp.width | 0), h = Math.max(1, vp.height | 0);
       const pr = Math.min(globalThis.devicePixelRatio || 1, q() === 'medium' ? 1 : 1.5);
       for (const L of [layers.under, layers.over]) {
-        if (!L.n && !layers.split.n) continue;
+        if (!L.n && !layers.split.n && !(L === layers.over && layers.hud.n)) continue;
         if (L.renderer.getPixelRatio() !== pr) L.renderer.setPixelRatio(pr);
         const s = L.renderer.getSize(size);
         if (s.x !== w || s.y !== h) L.renderer.setSize(w, h, false);
@@ -10907,7 +10932,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
         // a mover the player ended (its cap) is replaced by the next 'fx' event instead of holding the slot 0.4 s
         if (m.inst.done || clockS - m.t > 0.4) { m.inst.stop(); movers.delete(id); } else if (m.inst.time > 1.5) m.inst.time = 0.4; // keep the trail running
       }
-      const rate2 = gameRate();
+      const rate2 = gameRate(), hudK = hudPx() || 1;
       stepBackSwitches();
       for (let i = live.length - 1; i >= 0; i--) {
         const l = live[i];
@@ -10920,6 +10945,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
           const k = Math.tan((camera.fov * Math.PI) / 360) / TAN_CLIENT_HALF_FOV;
           l.inst.object.scale.set(k, k, 1);
         }
+        else if (l.hud) { l.inst.object.position.set(l.hud.x / hudK, -l.hud.y / hudK, 0); l.inst.object.visible = l.hud.on; }
         else if (l.view && l.view.alive !== false && !l.view.remove) {
           const vz = l.view.z || 0;
           l.inst.object.position.set(l.view.x, l.view.y, vz);
@@ -10988,11 +11014,12 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
        * @param {THREE.Scene} scene
        * @param {number} mask
        * @param {boolean} clear
+       * @param {THREE.PerspectiveCamera | THREE.OrthographicCamera} [by]
        */
-      const draw = (L, scene, mask, clear) => {
-        camera.layers.set(mask);
-        if (L.sub && sw !== false) calls += sw === 'check' ? L.sub.check(scene, camera) : L.sub.render(scene, camera, clear);
-        else { L.sub?.yieldToThree(); L.renderer.autoClear = clear; L.renderer.render(scene, camera); calls += L.renderer.info.render.calls; }
+      const draw = (L, scene, mask, clear, by = camera) => {
+        by.layers.set(mask);
+        if (L.sub && sw !== false) calls += sw === 'check' ? L.sub.check(scene, by) : L.sub.render(scene, by, clear);
+        else { L.sub?.yieldToThree(); L.renderer.autoClear = clear; L.renderer.render(scene, by); calls += L.renderer.info.render.calls; }
         keepPrograms(L);
       };
       if (layers.under.n || S.n) { draw(layers.under, layers.under.scene, 0, true); if (S.n) draw(layers.under, S.scene, FX_BACK, false); }
@@ -11001,6 +11028,10 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
         // computed: nothing moves between the two, and three.js recomputed every node's matrix again
         if (S.n) { S.scene.matrixWorldAutoUpdate = false; try { draw(layers.over, S.scene, FX_FRONT, true); } finally { S.scene.matrixWorldAutoUpdate = true; } }
         draw(layers.over, layers.over.scene, 0, !S.n);
+      }
+      if (layers.hud.n) {
+        hudCam.right = w / hudK; hudCam.bottom = -h / hudK; hudCam.updateProjectionMatrix();
+        draw(layers.over, layers.hud.scene, 0, !(layers.over.n || S.n), hudCam);
       }
       tileBatch?.restore();
       camera.layers.set(0);

@@ -89,7 +89,7 @@ import { loadPlaces, modelPlace, placesVersion, GRAPHIC_TILT } from './fxpoints.
 import { clamp, nowMs } from './util.js';
 import { TILE_STEALTH_FX } from './fxstatus.js'; // a tile's 隐匿 effect leaves the model's colour
 import { HomeMark, HOME_MARK } from './home-mark.js'; // a dragged piece's greyed, outlined picture left on its tile
-import { ElementRing, epRingState, AllyBars, EnemyBars, giantBossOf, hudUnit, uiWorldPx, hudAnchorY, HUD_ANCHOR, prepChip, PREP_CHIP, PREP_TOKEN, tokenCountPlate, EquipBar, equipTextures, RespawnHud, respawnTextures, shieldedBar, SkillMark, HunterBar } from './hud-bars.js'; // local patch: official battle HUD
+import { ElementRing, epRingState, AllyBars, EnemyBars, giantBossOf, hudUnit, uiWorldPx, hudAnchorY, HUD_ANCHOR, prepChip, PREP_CHIP, PREP_TOKEN, tokenCountPlate, EquipBar, equipTextures, RespawnHud, respawnTextures, shieldedBar, SkillMark, HunterBar, HUNTER_BAR } from './hud-bars.js'; // local patch: official battle HUD
 
 loadPlaces(); // the per-unit model places (fxpoints.js); views built before it arrives re-read it
 const DIRS = ['UP', 'RIGHT', 'DOWN', 'LEFT'];
@@ -175,7 +175,7 @@ export const DIR_STEP = Object.freeze({ UP: [0, 1], RIGHT: [1, 0], DOWN: [0, -1]
 /** @param {ViewCtx} ctx */
 const hudU = (ctx) => hudUnit(ctx.viewport?.()) * (ctx.hudZoom?.() ?? 1);
 /** CSS px per world unit of the client's UI camera (a giant boss's panel offset), with the same zoom. @param {ViewCtx} ctx */
-const hudWorld = (ctx) => uiWorldPx(ctx.viewport?.()) * (ctx.hudZoom?.() ?? 1);
+export const hudWorld = (ctx) => uiWorldPx(ctx.viewport?.()) * (ctx.hudZoom?.() ?? 1);
 /** A hand token stack's count (UnitView.setCount): the official token_cnt's face, size and colour; the outline is only
  *  for a server without the plate's art. */
 const COUNT_STYLE = Object.freeze({ fontFamily: '"Noto Sans SC", "Noto Sans KR", sans-serif', fontSize: 22, fontWeight: '500', fill: '#ffffff' });
@@ -1190,6 +1190,7 @@ function bar(P, parent, color, alpha = 1) {
  *   loadLevel: () => number, surfaceLayer: (row: number) => PIXI.Container | null | undefined,
  *   terrainAt: (r: number, c: number) => string | null | undefined,
  *   spineEvent: (id: UnitId, name: string | null, value?: unknown) => void,
+ *   hudFx?: (bundle: string, name: string, at: { x: number, y: number, on: boolean }, owner: UnitId) => void,
  *   skinModel: (info: UnitInfo, base: (back: boolean) => ViewEntry | null | undefined) => unknown,
  *   createBox?: () => DeviceBox, impostors?: ImpostorAtlas, itemModels?: ItemModels, [key: string]: unknown }} ViewCtx
  *   the shared context handed to every view by app.js (the views still test the members they call: the tests hand
@@ -3333,7 +3334,10 @@ export class UnitView {
     if (this.lpMark) { if (showBars && /** @type {number} */ (this.charge) > 0) this.lpMark.update(hs.x + sx, hs.y, hudU(this.ctx), /** @type {number} */ (this.charge), this.ctx.assets, this); else this.lpMark.hide(); }
     // a 猎手's rounds beside it (hud-bars.js HunterBar), made with the first ones it shows
     if (this.hunt && !this.lpHunter) { this.lpHunter = new HunterBar(this.P, this.hud); this.lpHunter.anchor = /** @type {number} */ (this.hudAnchor); }
-    if (this.lpHunter) { if (showBars) this.lpHunter.update(hs.x + sx, hs.y, hudU(this.ctx), dt * (this.ctx.animRate?.() || 1), this.hunt, this.ctx.assets); else this.lpHunter.hide(); }
+    if (this.lpHunter) {
+      if (!showBars) this.lpHunter.hide();
+      else if (this.lpHunter.update(hs.x + sx, hs.y, hudU(this.ctx), dt * (this.ctx.animRate?.() || 1), this.hunt, this.ctx.assets)) this.ctx.hudFx?.(HUNTER_BAR.fx[0], HUNTER_BAR.fx[1], this.lpHunter.at, this.id);
+    }
     // SP
     const showSp = showBars && this.spMax > 0 && !this.noSp; // (an enemy sends SP only for its bullets: sim/content/enemies/helpers.js spAmmo)
     this.spBg.visible = this.spFill.visible = showSp && !lp; // local patch: allies' SP is in their official bars

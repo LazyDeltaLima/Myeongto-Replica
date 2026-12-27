@@ -137,7 +137,7 @@ import { dieIsDeath, fxDir, fxForm, leakIsHarmful } from '../../../shared/protoc
 import { Camera, presetCamera, lerpCamera, flyRig, easeInOutCubic, easeOutQuart, pickTile, normRect, SIDE_BY, stageCameraConfig } from './projection.js';
 import { SnapshotBuffer, frameTime } from './interp.js';
 import { TileField } from './tiles.js';
-import { UnitView, ItemView, DeviceView, hasForm, syncView, refreshCountTexts } from './units.js';
+import { UnitView, ItemView, DeviceView, hasForm, syncView, refreshCountTexts, hudWorld } from './units.js';
 import { HOME_MARK } from './home-mark.js';
 import { createInfectionMarks, createInfectionTouches } from './infectionMark.js'; // local patch: the red 「!!!」 over units on 活性源石
 import { FxSystem, ensureDamageFonts } from './fx.js';
@@ -389,7 +389,7 @@ export async function createFieldView(host, options = {}) {
     try { app.destroy(true, { children: true, texture: false, baseTexture: false }); }
     finally { canvas.remove(); }
   });
-  const fxGame = createFxLayer({ host, above: canvas, quality: () => settings.quality, load: () => loadLevel, under: () => !!board3d, rate: () => (mode === 'battle' ? interp.rate : 1), fieldRect: () => (mode === 'battle' && battleMeta ? battleMeta.rect : null), grid: () => tiles.grid, enemyDef: (id) => data.enemy(id), unitDef: (info) => ctx.lookupDef(info), audio: () => opts.audio || null, standIn: (k, x, y, ex) => fx.simFx(k, x, y, ex) }); // local patch; 2026-10-10: audio.enemyMode, staggered stand-ins
+  const fxGame = createFxLayer({ host, above: canvas, quality: () => settings.quality, load: () => loadLevel, under: () => !!board3d, rate: () => (mode === 'battle' ? interp.rate : 1), fieldRect: () => (mode === 'battle' && battleMeta ? battleMeta.rect : null), grid: () => tiles.grid, enemyDef: (id) => data.enemy(id), unitDef: (info) => ctx.lookupDef(info), audio: () => opts.audio || null, standIn: (k, x, y, ex) => fx.simFx(k, x, y, ex), hudPx: () => hudWorld(ctx) }); // local patch; 2026-10-10: audio.enemyMode, staggered stand-ins
   setupCleanup.push(() => fxGame.destroy());
   timing?.part?.('fx layer');
   canvas.style.display = 'block';
@@ -582,6 +582,8 @@ export async function createFieldView(host, options = {}) {
     // (audio.js spineEvent, docs/rules/audio.md 「공격 소리 신호」); not on a scouted prep board or the pen
     /** @param {UnitId} id @param {string | null} name (null: its model is up) @param {unknown} value */
     spineEvent: (id, name, value) => { if (mode === 'battle' && !battleMeta?.prep) { opts.audio?.spineEvent?.(id, name, value); fxGame.spineEvent(id, name); } },
+    // an effect on a unit's battle HUD (hud-bars.js HunterBar)
+    hudFx: (/** @type {string} */ bundle, /** @type {string} */ name, /** @type {{ x: number, y: number, on: boolean }} */ at, /** @type {UnitId} */ owner) => fxGame.playHud(bundle, name, at, owner),
     // an ally's skin model or null (render/units.js UnitView._skinModel)
     skinModel: (/** @type {SkinInfo | null | undefined} */ info, /** @type {((back: boolean) => unknown) | undefined} */ base) => skinGate.model(info, base),
   };

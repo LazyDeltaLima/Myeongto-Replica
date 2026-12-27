@@ -770,7 +770,10 @@ export class RespawnHud {
 // for 2 of 6. It fades in as the born state ends and out when the plugin needs no display, both over `_fadeInTime`: the
 // prefab's `_fadeOutTime` 1 is never picked (the client asks whether its talent is there, not whether the bar shows), nor
 // does `_targetAddTime` .7 hold the last round back (its tween is finished by the next frame's update).
-export const HUNTER_BAR = Object.freeze({ x: 56.5 - 3.6, y: 6.7, w: 22.1, h: 52.38, barW: 14.73, barH: 45.02, color: 0xffffff, alpha: 0.6, gapFactor: 0.09, fade: 0.2, bareAlpha: 0.55 });
+// As the last round goes in while the bar shows (UpdateCharacter: m_lastCnt < count == max, m_hasDisplayed) it plays `fx`
+// (`_effectKey`) on `_effectRoot`, the plugin's `root` 56.5 right of hud_unit's centre: BattleController.CreateEffectOn makes
+// it the root's child and Misc.Reset zeroes its place, so the prefab's own root position (−3.1, −6.8) is not used.
+export const HUNTER_BAR = Object.freeze({ root: 56.5, fx: Object.freeze(['snhunt', 'common_hunter_bullet_01']), x: 56.5 - 3.6, y: 6.7, w: 22.1, h: 52.38, barW: 14.73, barH: 45.02, color: 0xffffff, alpha: 0.6, gapFactor: 0.09, fade: 0.2, bareAlpha: 0.55 });
 
 /** The rounds of one 猎手 (see above), drawn into `parent`; its sprites are made with the first rounds. */
 export class HunterBar {
@@ -784,32 +787,40 @@ export class HunterBar {
     /** @type {PIXI.Sprite[]} */
     this.blocks = [];
     this.k = 0;   // the fade, 0..1
+    /** @type {number} */ this.left = 0; /** @type {number} */ this.max = 1;   // the rounds drawn last
+    this.shown = false;   // whether it had rounds to show at the last update (the client's m_hasDisplayed)
+    /** The plugin's `root` on screen (CSS px), kept in step for the effect played on it; `on` while the bar is drawn. */
+    this.at = { x: 0, y: 0, on: false };
     this.root.visible = false;
     parent.addChild(this.root);
   }
 
   /** Off the field: the next deployment fades in anew. */
-  hide() { this.k = 0; this.root.visible = false; }
+  hide() { this.k = 0; this.shown = this.at.on = this.root.visible = false; }
 
   /**
    * Draw for feet at (x, y), `u` px per unit: `rounds` [left, max], or null (no display: what was drawn last fades out);
    * `dt` = battle seconds since the last call.
    * @param {number} x @param {number} y @param {number} u @param {number} dt @param {readonly number[] | null | undefined} rounds
    * @param {HudAssets} [assets]
+   * @returns {boolean} whether the last round has just gone in (HUNTER_BAR `fx` plays at `at`)
    */
   update(x, y, u, dt, rounds, assets = null) {
-    const H = HUNTER_BAR;
+    const H = HUNTER_BAR, was = this.shown;
+    this.shown = !!rounds;
     this.k = clamp(this.k + (rounds ? dt : -dt) / H.fade, 0, 1);
-    this.root.visible = this.k > 0;
-    if (!this.root.visible) return;
+    this.at.on = this.root.visible = this.k > 0;
+    if (!this.root.visible) return false;
+    this.at.x = x + H.root * u; this.at.y = hudAnchorY(y, u, this.anchor);
     this.root.alpha = this.k * (2 - this.k);   // (DOTween's default ease, OutQuad)
     const cx = x + H.x * u, cy = hudAnchorY(y, u, this.anchor) + H.y * u;
     const t = texOf(this.P, localUrl(assets, 'ui/battlecommon', 'sprite_hunter_bullet'));
     const tex = t || this.P.Texture.WHITE;     // without the client's sprite a plain dark plate
     if (this.bg.texture !== tex) { this.bg.texture = tex; this.bg.tint = t ? 0xffffff : 0x000000; this.bg.alpha = t ? 1 : H.bareAlpha; }
     this.bg.position.set(cx, cy); this.bg.width = H.w * u; this.bg.height = H.h * u;
+    const had = this.left;
     if (rounds) { this.max = Math.max(1, Math.round(rounds[1])); this.left = clamp(Math.round(rounds[0]), 0, this.max); }
-    const max = this.max ?? 1, left = this.left ?? 0;
+    const { max, left } = this;
     const c = bulletCells(max, H.gapFactor), len = H.barH * u, bottom = cy + len / 2;
     for (let i = 0; i < Math.max(left, this.blocks.length); i++) {
       const b = this.blocks[i] || (this.blocks[i] = rect(this.P, this.root, H.color, H.alpha));
@@ -818,6 +829,7 @@ export class HunterBar {
       b.position.set(cx - (H.barW * u) / 2, bottom - (i * c.pitch + c.from + c.size / 2) * len);
       b.width = H.barW * u; b.height = c.size * len;
     }
+    return was && !!rounds && left === max && left > had;
   }
 }
 
