@@ -268,6 +268,7 @@ import { isLocalDiyPick } from '../shared/local-diy.js'; // local patch: the 自
 import { KITTED_CHARS } from './sim/content/kits/index.js';
 import { cardPool, defaultCard } from '../shared/cardOperators.js';
 import { Matchmaker } from './matchmaking.js';
+import { NetworkLimits } from './lobbyLimits.js';
 import { ASCENSION_PRESET, resolveRuleset, sameRuleset, rulesetWire, seasonPreset } from '../shared/ruleset.js';
 import { borrowSeasons, fitCustomToSeason } from '../shared/seasonBorrow.js';
 import { DEFAULT_SEASON, offeredFeatures, offeredSeasons, seasonFeature, seasonOf } from '../shared/seasons.js';
@@ -626,6 +627,38 @@ export class Room {
         ...(s.reservedSeq ? { reserved: reserved.indexOf(s) + 1 } : {}) })),
     };
   }
+
+  /**
+   * Replay record for the humans still seated when a match ends (null when the match produced no m.result,
+   * e.g. it was abandoned: those clients then see "simulation closed").
+   * @param {MatchCtx} ctx @returns {Room['replay']}
+   */
+  buildReplay(ctx) {
+    /** @type {Map<string, string>} */
+    const frames = new Map();
+    for (const s of [...this.seats, ...this.spectators]) {
+      if (!s || s.isBot || s.left) continue;
+      const frame = ctx.results.get(s.playerId) || ctx.sharedResult;
+      if (frame) frames.set(s.playerId, frame);
+    }
+    if (frames.size === 0) return null;
+    return { publicFrame: ctx.lastPublic, frames, pending: new Set(frames.keys()) };
+  }
+
+  /** The replay frames still owed to a player (null when they moved on). @param {string} playerId @returns {string[] | null} */
+  replayFor(playerId) {
+    const r = this.replay;
+    if (!r || !r.pending.has(playerId)) return null;
+    return /** @type {string[]} */ ([r.publicFrame, r.frames.get(playerId)].filter(Boolean));
+  }
+
+  /** The player moved on from the result screen (acted in the room, left): stop replaying it. @param {string} playerId */
+  dropReplay(playerId) {
+    const r = this.replay;
+    if (!r || !r.pending.delete(playerId)) return;
+    r.frames.delete(playerId);
+    if (r.pending.size === 0) this.replay = null;
+  }
 }
 
 /** Room registry + lobby message handlers. Pass an instance as the `handler` of net.js Network. */
@@ -659,12 +692,10 @@ export class Lobby {
     this.graceTimers = new Map();
     /** @type {Map<string, NodeJS.Timeout>} deferred (coalesced) resyncs by playerId */
     this.resyncTimers = new Map();
-    /** per-network limit warnings: at most one log line per 10 s (the rest are counted) */
-    this.limitLog = { at: -Infinity, suppressed: 0 };
+    /** the per-network limits and their refusal log (lobbyLimits.js) */
+    this.limits = new NetworkLimits(this);
     /** 랜덤 매칭 (header) */
     this.queue = new Matchmaker(this, { Room, options: this.opts });
-    /** @type {Map<string, number[]>} room.join times per client network (header: per-network limits) */
-    this.joinLog = new Map();
     /** @type {string | null} lobby.rooms pacing (header 「공개방」): the last list sent (JSON), when, and the pending send */
     this.roomsSent = null;
     this.roomsAt = -Infinity;
@@ -1608,24 +1639,8 @@ export class Lobby {
     this.startMatch(room, key);
   }
 
-  /** The per-network room.join limit (header): true when this join is one too many. @param {Session} session */
-  joinRefused(session) {
-    const key = session.limitKey || null;
-    const max = this.opts.joinRateMax;
-    if (!key || !(max > 0)) return false;
-    const now = this.now();
-    const since = now - this.opts.joinRateWindowMs;
-    const times = (this.joinLog.get(key) ?? []).filter((t) => t > since);
-    if (times.length >= max) {
-      this.joinLog.set(key, times);
-      this.limitWarn(`join limit (${max} / ${this.opts.joinRateWindowMs / 1000} s) reached for ${session.addr}`);
-      return true;
-    }
-    times.push(now);
-    this.joinLog.set(key, times);
-    if (this.joinLog.size > 4096) for (const [k, v] of this.joinLog) if (!v.length || v[v.length - 1] <= since) this.joinLog.delete(k);
-    return false;
-  }
+  /** NetworkLimits.joinRefused. @param {Session} session */
+  joinRefused(session) { return this.limits.joinRefused(session); }
 
   /**
    * room.loadout (DESIGN §16): check the operator loadout — and its per-operator 潜能 / 练度 `ops` (0.2.2) — against the
@@ -1982,37 +1997,14 @@ export class Lobby {
     else if (msg.t === 'm.result') ctx.sharedResult = data;
   }
 
-  /**
-   * Replay record for the humans still seated when a match ends (null when the match produced no m.result,
-   * e.g. it was abandoned: those clients then see "simulation closed").
-   * @param {Room} room @param {MatchCtx} ctx @returns {Room['replay']}
-   */
-  buildReplay(room, ctx) {
-    /** @type {Map<string, string>} */
-    const frames = new Map();
-    for (const s of [...room.seats, ...room.spectators]) {
-      if (!s || s.isBot || s.left) continue;
-      const frame = ctx.results.get(s.playerId) || ctx.sharedResult;
-      if (frame) frames.set(s.playerId, frame);
-    }
-    if (frames.size === 0) return null;
-    return { publicFrame: ctx.lastPublic, frames, pending: new Set(frames.keys()) };
-  }
+  /** Room.buildReplay. @param {Room} room @param {MatchCtx} ctx @returns {Room['replay']} */
+  buildReplay(room, ctx) { return room.buildReplay(ctx); }
 
-  /** The replay frames still owed to a player (null when they moved on). @param {Room} room @param {string} playerId @returns {string[] | null} */
-  replayFor(room, playerId) {
-    const r = room.replay;
-    if (!r || !r.pending.has(playerId)) return null;
-    return /** @type {string[]} */ ([r.publicFrame, r.frames.get(playerId)].filter(Boolean));
-  }
+  /** Room.replayFor. @param {Room} room @param {string} playerId @returns {string[] | null} */
+  replayFor(room, playerId) { return room.replayFor(playerId); }
 
-  /** The player moved on from the result screen (acted in the room, left): stop replaying it. @param {Room} room @param {string} playerId */
-  dropReplay(room, playerId) {
-    const r = room.replay;
-    if (!r || !r.pending.delete(playerId)) return;
-    r.frames.delete(playerId);
-    if (r.pending.size === 0) room.replay = null;
-  }
+  /** Room.dropReplay. @param {Room} room @param {string} playerId */
+  dropReplay(room, playerId) { room.dropReplay(playerId); }
 
   /**
    * The heavy part of a resync — full match state (match.onReconnect) or, back in LOBBY, the result replay.
@@ -2058,15 +2050,8 @@ export class Lobby {
     if (t) { clearTimeout(t); this.resyncTimers.delete(playerId); }
   }
 
-  /** Log a per-network limit refusal without letting a refusal loop flood the log. @param {string} text */
-  limitWarn(text) {
-    const now = this.now();
-    if (now - this.limitLog.at < 10_000) { this.limitLog.suppressed++; return; }
-    const more = this.limitLog.suppressed ? ` (+${this.limitLog.suppressed} similar refusals)` : '';
-    this.limitLog.at = now;
-    this.limitLog.suppressed = 0;
-    this.log.warn(`[lobby] ${text}${more}`);
-  }
+  /** NetworkLimits.limitWarn. @param {string} text */
+  limitWarn(text) { this.limits.limitWarn(text); }
 
   /** One seat-log line (header 「Seat log」). @param {Room} room @param {import('./net.js').Session} session @param {string} event */
   seatLog(room, session, event) {
