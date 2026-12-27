@@ -1589,7 +1589,8 @@ Unknown subprofessions fall back to the profession default (test `professions.te
   signal's `.<sub>`) — a sound only, nothing is drawn; `enemyShot` `{ id, from?, tgt, key, move, speed, t, pt? }`: an enemy content ability's official projectile leaves
   (`content/enemies/helpers.js shoot` — `id` the shooter, `from` the unit it leaves when that is not the shooter (a chain / bounce hop), `key` the
   projectile prefab, `t` its flight in game seconds, `pt` the index of the mount group point it leaves in its record's `fromGroup.pts` (假想敌：茧's Net); its effect lands then; `zone` 1 when it lands as an area whose fx `zone` { id, ability }
-  carries its reach effects — 假想敌：蚀裂's 毒雾, 2026-10-31) — nothing procedural is drawn; a fx `zone` or `explode` that names `id` and
+  carries its reach effects — 假想敌：蚀裂's 毒雾, 2026-10-31; `burst` 1 when they come with the fx `explode` of its landing, which has `reach` 1 and `tgt`
+  — 自制投石机's stones, whose shot at the tile of a target gone has `tgt` null, `tx` / `ty` that tile and `spell` its number in the volley) — nothing procedural is drawn; a fx `zone` or `explode` that names `id` and
   `ability` with no `caster` is an area or death blast an enemy's official ability leaves (【污染秽蚀】, 刺胄之弹's landing, the 源石虫 /
   卷心籽 death blasts: render/fxgame.js eprojAreaFx draws that ability's projectile effects there); `shell` `{ id, aim, tx, ty, kind:
   'helmShell' }` (假想敌：胄's 刺胄之弹, `content/bosses.js fireShell`, cast inside skill 1 so it carries `ability` / `caster`): shell `id`

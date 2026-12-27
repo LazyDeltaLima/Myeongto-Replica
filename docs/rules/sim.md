@@ -3941,9 +3941,13 @@ upstream v0.2.4 뒤 버그 수정 커밋 중 우리에게도 같은 버그가 �
   휘두름 중에 대상이 사라져도 셋 다 그 칸으로 던지고 쿨다운 환불은 없다. 돌은 전투의 투사체(데이터 `proj`, PARACURVE 8칸/s, 총구에서 맞는 점까지)라 로고스 S3이 늦추고 지운다. 잠근 아군이 아직 선택
   가능하면 그를 치고 착탄점 1.5 안의 아군을 튐(`areaAllies`), 돌마다 따로 `isAttack` 물리 피해. 이전: 배율 없이 0.3 s 간격, 기절하거나 쓰러져도 남은 돌이 나가고, 타격 전에 대상이 사라지면 돌이 없었다.
   돌 셋 모두 첫 돌처럼 비행(관리자 결정 2026-10-17 — 공식 자료는 「3회·0.3 s」만 말함; upstream은 비행 없이 0.3 s 간격, 우리는 「적 투사체」 규칙의 비행 시간을
-  유지). 'atk' 이벤트가 첫 돌을, fx `enemyShot`이 둘째·셋째 돌을 그린다(`_onlyTrigAudioSignalForFirstOne` — 쏘는 소리는 첫 돌만). 빈 칸으로 던진 돌은 아직 안 그려진다.
+  유지). 'atk' 이벤트가 첫 돌을, fx `enemyShot`이 둘째·셋째 돌과 빈 칸으로 던진 돌(`tgt` null, `tx`·`ty`)을 그린다(`_onlyTrigAudioSignalForFirstOne` — 쏘는 소리는 첫 돌만).
+- 돌의 착탄(2026-12-27, 공식 클라에서 확인: `Projectile.OnProjectileReached`·`EffectBehaviour.OnProjectileReached`, `projectile_enemy_mnctpt`의 `_effectsWhenReached` `enemy_mnctpt_attack_hit`, 맞은 유닛의 `_effectsWhenHit` 없음):
+  돌마다 닿은 자리에서 이펙트와 REACH 소리가 한 번씩 난다. 누가 맞든, 아무도 안 맞든 같다. 시뮬이 착탄마다 fx `explode` {`kind: 'mnctpt'`, `reach: 1`, `tgt`}를 보내고 피해는 소리 없음(`k: []`)으로 싣는다.
+  이전: 이펙트와 소리가 대상의 피해를 따라가서, 나는 중에 대상이 쓰러지면 이펙트가 없었고 둘째·셋째 돌은 착탄 소리가 없었으며, 빈 칸으로 던진 돌은 그림도 소리도 없었다. [화면 미확인]
   입희(入戏) 무작위 조준(upstream 구현)은 이 모드 표에 없어 넣지 않음.
 - 재발 방지: `test/sim/catapult-volley.test.js`(간격과 배율·DEF·보호막·1.5 튐, 대상 상실 뒤에도 계속, 기절·죽음이 남은 돌을 끊음, 坚守 반사 돌마다; 입희 사례 뺌),
+  `test/render/catapult-stone-fx.test.js`(실제 경로: 돌마다 이펙트·소리 한 번, 대상이 서 있을 때·타격 전에 사라졌을 때·나는 중에 쓰러졌을 때)·`catapult-stone-trail.test.js`(빈 칸으로 나는 돌),
   `test/content/enemies_bosses.test.js`(비행 시간만큼 관찰 늘림). golden: roster-013·roster-040·standin-06.
 
 ### “越长尘”(`enemy_1302_ymtro_2`) 승객 (upstream `18cb28fe` 중 “越长尘” 부분)

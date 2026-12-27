@@ -6,6 +6,8 @@ const ON_STRIKE = 'its strike sounds at the attack (an ON bank); the impact cue 
 const AT_BURST = 'its shot is the kit\'s (bosses.js pipeCore): the projectile\'s REACH sounds at the burst (fx explode), the damage after it plays nothing';
 
 export const ENEMY_SILENT = Object.freeze({
+  // each stone's REACH sounds as it lands (fx explode `reach`), whomever it hits: test/render/catapult-stone-fx.test.js
+  enemy_10162_mnctpt: 'its stones sound their projectile\'s REACH at the landing (fx explode), the damage after it plays nothing',
   enemy_1172_dugago: ON_STRIKE,
   enemy_1172_dugago_2: ON_STRIKE,
   // its damage here is the aura's (enemy_dsubrl_aoe[hit], fx pulse sounds it): it makes no attack, so no combat HIT

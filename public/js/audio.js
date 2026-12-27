@@ -1665,6 +1665,22 @@ export class AudioManager {
   }
 
   /**
+   * docs/rules/audio.md 「적 소리」 「빈 칸으로 쏘는 공격」: an enemy's normal-attack shots whose kit tells their landing (自制投石机's
+   * stones) — the ON of the attack with its first shot at a tile (fx 'enemyShot' `tx`, `spell` 0: no 'atk' comes without a target),
+   * and each shot's projectile REACH as it lands (fx 'explode' `reach`), whoever it hits (Projectile.OnProjectileReached).
+   * @param {unknown} fx @param {FxExtra} ex @param {number} now
+   */
+  _tileShot(fx, ex, now) {
+    const leaves = fx === 'enemyShot' && ex?.tx != null && ex.spell === 0;
+    if (!leaves && !(fx === 'explode' && ex?.reach)) return;
+    const su = this.units.get(ex?.id);
+    const sw = su && (su.sw ?? this._swingOf(su, 'enemy', now));
+    if (!sw) return;
+    if (leaves) { this._swingCues(su, sw, 'a', sw.n++, (c) => !c.h); su.lastAtkAt = now; }
+    else this._swingCues(su, sw, 'd', null, (c) => !!c.r);
+  }
+
+  /**
    * 2026-11-04, docs/rules/audio.md 「스킬 타격음 전수」: a strike whose mode has no impact of its own, cast during skill `sw.mode`,
    * sounds the skill's (`kd`: its projectile's HIT / REACH or its ability's HIT — 斥罪 S1, 鸿雪 S2, 艾雅法拉 S2, 塑心 S1, 妮芙 S2,
    * whose skill can end before the shot lands, so the swing says which skill). Once per target: a strike's second damage
@@ -2700,6 +2716,7 @@ export class AudioManager {
             if (eu && Array.isArray(cues)) for (const c of cues) if (c.at === 'd' && (Number(c.k) || 0) === sub) this._playCue(eu.def, c, true);
           }
           this._enemySkillShot(e[1], e[4], now);   // 2026-12-25
+          this._tileShot(e[1], e[4], now);
           if (e[1] === 'telegraph' && e[4]?.caster != null) { const eu = this.units.get(e[4].caster); if (eu?.eskill) eu.eskill.held = true; }
           // local patch (maintainer report): a dollkeeper's form switch (归溟幽灵鲨: to the 替身 and back, audioOfficial.js)
           const ds = e[4]?.id != null ? dollSwitchSfx(this.units.get(e[4].id)?.def, e[1]) : null;

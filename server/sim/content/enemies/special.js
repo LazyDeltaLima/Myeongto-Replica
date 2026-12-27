@@ -430,29 +430,38 @@ function kitBus(ab, { camel = true } = {}) {
 const CATAPULT_CIRCLE = 3;
 const CATAPULT_STONE = 'catapult:stone';
 
-/** A stone lands at (x, y). @param {Battle} b @param {Unit} e @param {Unit | null} t the ally it was thrown at @param {number} x @param {number} y @param {number} r */
+/**
+ * A stone lands at (x, y): the fx 'explode' `reach` (its projectile's reach effect and REACH sound come once per stone, whomever
+ * it hits — Projectile.OnProjectileReached), then its damage, which sounds nothing of its own (its HIT has no bank).
+ * @param {Battle} b @param {Unit} e @param {Unit | null} t the ally it was thrown at @param {number} x @param {number} y @param {number} r */
 function catapultStone(b, e, t, x, y, r) {
   const hit = t && t.alive && canTargetAlly(e, t, true) ? t : null;
-  if (hit) b.dealDamage(e, hit, { amount: e.s.atk, type: 'phys', isAttack: true, tags: [CATAPULT_STONE] });
+  b.fx('explode', { x, y, r, kind: 'mnctpt', id: e.id, tgt: t && t.alive ? t.id : null, reach: 1 });
+  if (hit) b.dealDamage(e, hit, { amount: e.s.atk, type: 'phys', isAttack: true, tags: [CATAPULT_STONE], k: [] });
   for (const u of areaAllies(b, e, x, y, r)) {
-    if (u !== hit) b.dealDamage(e, u, { amount: e.s.atk, type: 'phys', isAttack: true, isSplash: true, tags: [CATAPULT_STONE] });
+    if (u !== hit) b.dealDamage(e, u, { amount: e.s.atk, type: 'phys', isAttack: true, isSplash: true, tags: [CATAPULT_STONE], k: [] });
   }
 }
 
 /**
  * Stone `i` of an attack is thrown at `t` — none: at the tile of `at` — and flies its official shot (data `proj`, PARACURVE;
  * every stone flies: maintainer decision 2026-10-17). The attack's 'atk' event draws the first, an fx 'enemyShot' the others
- * (`_onlyTrigAudioSignalForFirstOne`: only the first sounds); one thrown at a tile is not drawn.
+ * (`_onlyTrigAudioSignalForFirstOne`: only the first sounds as it leaves) and every one thrown at a tile (`tx`, `ty`; no 'atk' then).
  * @param {Battle} b @param {Unit} e @param {Unit | null} t @param {{ x: number, y: number }} at @param {number} i @param {number} r
  */
 function catapultThrow(b, e, t, at, i, r) {
   const shot = enemyShot(e), from = enemyAttackFrom(e);
   if (t) {
-    shoot(b, e, t, shot, (_, c) => catapultStone(b, e, t, c?.x ?? t.x, c?.y ?? t.y, r), { hitDead: true, from, drawn: i === 0 });
+    shoot(b, e, t, shot, (_, c) => catapultStone(b, e, t, c?.x ?? t.x, c?.y ?? t.y, r), { hitDead: true, from, drawn: i === 0, burst: true });
     return;
   }
-  b.addProjectile({ from: e, to: { x: roundHalfEven(at.x), y: roundHalfEven(at.y) }, speed: shotSpeed(shot), visual: 'enemy', source: e,
-    fixed: shot?.adjust === 0, noWipe: shot?.elim === 0, ends: enemyEnds(from, e, e), onHit: (c) => catapultStone(b, e, null, c.x, c.y, r) });
+  const to = { x: roundHalfEven(at.x), y: roundHalfEven(at.y) }, ends = enemyEnds(from, e, e), speed = shotSpeed(shot);
+  if (shot && speed > 0) {
+    const flight = hypot(to.x - e.x - (ends?.from[0] ?? 0), to.y - e.y - (ends?.from[1] ?? 0)) / speed;
+    b.fx('enemyShot', { x: e.x, y: e.y, id: e.id, tgt: null, key: shot.key, move: shot.move, speed, t: Math.round(flight * 1000) / 1000, tx: to.x, ty: to.y, burst: 1, spell: i });
+  }
+  b.addProjectile({ from: e, to, speed, visual: 'enemy', source: e,
+    fixed: shot?.adjust === 0, noWipe: shot?.elim === 0, ends, onHit: (c) => catapultStone(b, e, null, c.x, c.y, r) });
 }
 
 /** The death blasts' projectiles (EN client battle/prefabs/[uc]projectiles): CircleCollider2D radius (their `_lifeTime` and

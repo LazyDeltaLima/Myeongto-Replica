@@ -510,7 +510,7 @@ const HUSK_FORMS = new Set(['fallen', 'husk', 'revived']);
 const STATUE_MODES = Object.freeze({ stone: 'Stone', fly: 'Fly' });
 const HEADSHOT_MODES = Object.freeze({ HeadShot: 'HeadShot' });
 /** 2026-11-11: the sim's 'explode' kinds that are an enemy's official shot bursting where it touched (fxgame eshotBlast). */
-const SHOT_BLASTS = new Set(['bomb', 'cansld', 'wingnt']);
+const SHOT_BLASTS = new Set(['bomb', 'cansld', 'wingnt', 'mnctpt']);
 /**
  * 2026-11-14 (docs/rules/fx.md 「W의 폭탄 C4」): 'telegraph' / 'explode' kinds of an enemy skill's projectile that sits on its
  * target for its life and stops there (fxgame estuckFx) → the ability. W's C4: projectile_enemy_cqbw_s1 (AttachToTarget,
@@ -7677,12 +7677,15 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * one's (the 破阵者's enemy_cansld_skill_01_hit) already played as it landed (eshotFx). The units the burst damages get the
    * projectile's `_effectsWhenHit` only (none of these has one) — not its reach effects again on each. The projectile is the
    * running ability's (the bombs: 'enemySkill' CrossBomb / Bomb), else the shot of the enemy's mode now (the 破阵者's HeadShot).
+   * `reach`: every such shot's reach effects come with this event, once each (自制投石机's stones, special.js catapultStone) — on
+   * its target `tgt` when it reached one that stands, else on the spot (EffectBehaviour.OnProjectileReached plays them where the
+   * projectile is, whoever is there).
    * true = drawn (no stand-in blast or box).
    * @param {Ev} e
    * @param {Views} views
    */
   function eshotBlast(e, views) {
-    const o = /** @type {FxRec} */ (e[4]), src = views.get(o.id);
+    const o = /** @type {FxRec} */ (e[4]), src = views.get(o.id) || (o.reach ? edead.get(o.id) : undefined);
     if (!src || !eOn(src)) return false;
     let pr = src._fxESkill?.part?.proj;
     if (!pr?.key) {
@@ -7693,9 +7696,12 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     if (!pr || ![...(pr.reached || []), ...(pr.hit || []), ...(pr.trail || [])].some(efx)) return false;
     // a straight shot's reach effects here; a lobbed one's played as it landed on its target (eshotFx) — unless that target
     // fell meanwhile and the shell still came down (“投石机”'s `_alwaysHitTraceTargetInTheEnd`): then here, on the spot
-    const last = pr.move === 'FIXED_DIRECTION' ? null : eshotLast.get(o.id);
+    const last = pr.move === 'FIXED_DIRECTION' || o.reach ? null : eshotLast.get(o.id);
     const tv = last && Math.abs(clockS - last.t) < 0.6 ? views.get(last.tgt) : null;
-    if (pr.move === 'FIXED_DIRECTION' || (last && Math.abs(clockS - last.t) < 0.6 && (!tv || tv.alive === false || tv.remove))) {
+    if (o.reach) {
+      const x = Number(e[2]), y = Number(e[3]), on = o.tgt != null ? views.get(o.tgt) : null;
+      eplay(src, (pr.reached || []).filter(efx).slice(0, MAX_HIT_FX), { at: on && on.alive !== false && !on.remove ? on : { x, y, z: tileTop(x, y) } });
+    } else if (pr.move === 'FIXED_DIRECTION' || (last && Math.abs(clockS - last.t) < 0.6 && (!tv || tv.alive === false || tv.remove))) {
       const at = { x: Number(e[2]), y: Number(e[3]), z: 0 };
       for (const n of (pr.reached || []).slice(0, MAX_HIT_FX)) { const r = efx(n); if (r) spawn(r[0], r[1], at, { owner: null, buff: false }, { over: false }); }
     }
@@ -7929,7 +7935,9 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     const pr = eshotDrawable(owner, o.key);
     // a straight shot (FIXED_DIRECTION: `dir` + `range`, content/enemies/helpers.js lineShot) flies with or without a target
     const dir = Array.isArray(o.dir) && o.dir.length >= 2 ? [Number(o.dir[0]) || 0, Number(o.dir[1]) || 0] : null;
-    if (!pr || !from || (!tgt && !dir)) return false;
+    // a shot at a tile (`tx`, `ty`: 自制投石机's stone with its target gone, special.js catapultThrow)
+    const spot = !tgt && !dir && Number.isFinite(o.tx) && Number.isFinite(o.ty) ? { tx: Number(o.tx), ty: Number(o.ty), tz: tileTop(Number(o.tx), Number(o.ty)) } : null;
+    if (!pr || !from || (!tgt && !dir && !spot)) return false;
     // the cast's own effects when no 'enemySkill' came before it (one play per ability and moment: eskillFx)
     if (shooter && typeof o.ability === 'string' && o.ability) eskillFx(shooter, o.ability, { start: false });
     const t = Number(o.t) > 0 ? Number(o.t) : 0;
@@ -7949,14 +7957,15 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
         rec = { inst: null, esrc: o.id ?? o.from, etgt: null, tgt: null, x0: p0.x, y0: p0.y, z0: p0.z, tx: p0.x + dir[0] * range, ty: p0.y + dir[1] * range, tz: p0.z, k: 0, dur: Math.max(0.04, t), arc: 0 };
       } else {
         const arc = (o.move ?? pr.move) === 'PARACURVE' || (o.move == null && Number(pr.raise) > 0) ? Math.max(0, Number(pr.raise) || 0) : 0;
-        rec = { inst: null, esrc: o.id ?? o.from, etgt: o.tgt, tgt, x0: p0.x, y0: p0.y, z0: p0.z, ...aimOf(/** @type {View} */ (tgt)), k: 0, dur: Math.max(0.04, t), arc, noRaise: Number(pr.noRaise) };
+        rec = { inst: null, esrc: o.id ?? o.from, etgt: o.tgt, tgt, x0: p0.x, y0: p0.y, z0: p0.z, ...(spot ?? aimOf(/** @type {View} */ (tgt))), k: 0, dur: Math.max(0.04, t), arc, noRaise: Number(pr.noRaise) };
       }
       ensure().then((ok) => { if (ok && lib) launchTrail(rec, r[0], r[1]); }, () => {});
     }
     if (dir) return true;   // its hit: the 'dmg' the sim's sweep makes (eskillHit draws the projectile's hit then)
+    if (spot) return true;  // its landing: the 'explode' `reach` (eshotBlast)
     // a shot that lands as an area (`zone`: 假想敌：蚀裂's 毒雾): its reach effects stand there with the fx 'zone' (eprojAreaFx)
     if (o.zone && o.id != null) { ezoneShots.set(o.id, pr); if (ezoneShots.size > 64) ezoneShots.delete(ezoneShots.keys().next().value); }
-    const land = [...new Set([...(pr.hit || []), ...(o.zone ? [] : pr.reached || [])])].filter((n) => efx(n)).slice(0, MAX_HIT_FX);
+    const land = [...new Set([...(pr.hit || []), ...(o.zone || o.burst ? [] : pr.reached || [])])].filter((n) => efx(n)).slice(0, MAX_HIT_FX);   // (`burst`: with its 'explode', eshotBlast)
     eshotLand.set(`${o.id ?? o.from}:${o.tgt}`, clockS + t);
     eshotLast.set(o.id ?? o.from, { tgt: o.tgt, t: clockS + t });
     if (eshotLast.size > 64) eshotLast.delete(eshotLast.keys().next().value);

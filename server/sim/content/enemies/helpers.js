@@ -518,7 +518,8 @@ export const isHitCount = (e) => !!e.findBuff(HIT_COUNT_KEY);
  * the soonest (attachShot: one that works where it was put); NONE / no shot land now. An fx 'enemyShot' { id (shooter), from (the unit it leaves, when not the
  * shooter), tgt, key, move, speed, t (flight s) } lets the client draw the official projectile (docs/SIM.md events);
  * `opts.zone` marks it `zone: 1` — it lands as an area whose fx 'zone' draws the projectile's reach effects (假想敌：蚀裂's
- * 毒雾). `onHit` also gets the projectile's arrival point ({ x, y }; none when it lands at once). Returns the flight time
+ * 毒雾), `opts.burst` marks it `burst: 1` — its reach effects come with the fx 'explode' `reach` of its landing (自制投石机's
+ * stones). `onHit` also gets the projectile's arrival point ({ x, y }; none when it lands at once). Returns the flight time
  * in seconds. A shot with its model point (`shot.from`: a skill's, tools/build-data.mjs enemySkillShotFroms) fired from the
  * shooter itself flies from that point to `t`'s hit point (ai.js enemyEnds — the projectile's `ends`), and its flight and the
  * fx `t` are that distance over the speed (docs/rules/sim.md 「투사체의 출발·도착 점」 적이 쏘는 탄); one leaving another unit or
@@ -527,7 +528,7 @@ export const isHitCount = (e) => !!e.findBuff(HIT_COUNT_KEY);
  * attack it swings (ai.js enemyAttackFrom).
  * @param {Battle} b @param {{ x: number, y: number, id?: number }} from @param {Unit} t
  * @param {EnemyShot | null | undefined} shot @param {(target: Unit, at?: { x: number, y: number }) => unknown} onHit
- * @param {{ source?: Unit | null, zone?: boolean, visual?: string, hitDead?: boolean, from?: unknown, drawn?: boolean }} [opts] `drawn`: its
+ * @param {{ source?: Unit | null, zone?: boolean, visual?: string, hitDead?: boolean, from?: unknown, drawn?: boolean, burst?: boolean }} [opts] `drawn`: its
  *   attack's 'atk' event draws it (no fx) @returns {number}
  */
 export function shoot(b, from, t, shot, onHit, opts = {}) {
@@ -543,7 +544,7 @@ export function shoot(b, from, t, shot, onHit, opts = {}) {
   const flight = v > 0 ? d / v : 0;
   if (shot && !opts.drawn) {
     b.fx('enemyShot', { x: from.x, y: from.y, id: src ? src.id : null, ...(from.id != null && from !== src ? { from: from.id } : {}),
-      tgt: t.id, key: shot.key, move: shot.move, speed: v, t: Math.round(flight * 1000) / 1000, ...(opts.zone ? { zone: 1 } : {}), ...(pt >= 0 ? { pt } : {}) });
+      tgt: t.id, key: shot.key, move: shot.move, speed: v, t: Math.round(flight * 1000) / 1000, ...(opts.zone ? { zone: 1 } : {}), ...(opts.burst ? { burst: 1 } : {}), ...(pt >= 0 ? { pt } : {}) });
   }
   if (shot?.move === 'ATTACH') {
     const turns = attachTurns(shot);
