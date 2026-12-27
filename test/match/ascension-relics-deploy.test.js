@@ -1,4 +1,4 @@
-// test/match/ascension-relics-deploy.test.js — the 12 临界 relics of 屏障, 护盾 and deployment (feat; server/sim/content/
+// test/match/ascension-relics-deploy.test.js — the 13 临界 relics of 屏障, 护盾 and deployment (feat; server/sim/content/
 // relics.js, docs/rules/sim.md 「임계의 유물」), in the battles a match builds. The numbers are read from
 // shared/ascensionRelics.js.
 import { test } from 'node:test';
@@ -9,7 +9,7 @@ import { atPrep, battleOf, everyone, hold, melee, near, normalSpec, opsOf, range
 const BROOCH = 'rogue_1_relic_n09', SWORD = 'rogue_1_relic_m05', GAG = 'rogue_2_relic_fight_129', SCALES = 'rogue_3_relic_fight_13',
   TRIAL = 'rogue_2_relic_fight_138', SPECIAL = 'rogue_2_relic_fight_139', FORTRESS = 'rogue_2_relic_fight_133',
   WOOD = 'rogue_3_relic_fight_12', SHELTER = 'rogue_6_relic_fight_7', FLOWER = 'rogue_5_relic_custog_8',
-  LEXICON = 'rogue_6_relic_fight_12', POLICY = 'rogue_6_relic_fight_8';
+  LEXICON = 'rogue_6_relic_fight_12', POLICY = 'rogue_6_relic_fight_8', FERTILIZER = 'rogue_6_relic_fight_13';
 const V = (id) => ascensionRelic(id).values;
 const buffOf = (u, id) => u.buffs.find((x) => x.key === `relic:${id}`) ?? null;
 const forOf = (u, id) => u.buffs.find((x) => x.key === `relic:${id}:for`) ?? null;
@@ -250,5 +250,69 @@ test('the leaders\' field of two: the holder\'s own operators', () => {
   assert.ok(opsOf(bt, a).length && opsOf(bt, a).every((u) => buffOf(u, GAG) && buffOf(u, 'own') && forOf(u, SPECIAL) && buffOf(u, melee(u) ? WOOD : SHELTER)));
   assert.ok(opsOf(bt, b).length && !opsOf(bt, b).some(carries));
   noErrors(bt);
+  m.dispose();
+});
+
+test('液体化肥: HP lost past the 屏障 and never the last point, a 屏障 that adds up to its cap; once an attack or a skill', () => {
+  const { m, ps } = atPrep();
+  const { b, ops } = begun(m, ps, [FERTILIZER]);
+  const v = V(FERTILIZER), [u, other] = ops, shield = (x = u) => buffOf(x, FERTILIZER)?.shield ?? 0, others = shield(other);
+  const attack = (o = {}) => b.emit('attack', { attacker: u, targets: [], isSkill: false, spell: 0, ...o });
+  b.removeBuff(u, `relic:${FERTILIZER}`);
+  u.hp = u.s.maxHp;
+  let hurt = 0;
+  b.on('hit', ({ target }) => { if (target === u) hurt++; });
+  attack();
+  assert.deepEqual([u.s.maxHp - u.hp, shield()], [v.lose, v.shield]);
+  attack({ spell: 1 });
+  assert.equal(shield(), v.shield, 'a later spell of the same attack');
+  b.emit('skillCast', { unit: u, skill: u.skill, reason: 'x' });
+  assert.deepEqual([u.s.maxHp - u.hp, shield()], [2 * v.lose, 2 * v.shield], 'a skill; the loss passes the 屏障');
+  u.atkCastSkill = true;
+  attack();
+  u.atkCastSkill = false;
+  assert.equal(shield(), 2 * v.shield, 'the attack the skill goes out as: counted as the skill');
+  assert.equal(hurt, 0, 'no hit');
+  for (const type of ['true', 'phys', 'arts']) {
+    const hp = u.hp, had = shield();
+    b.dealDamage(u, u, { amount: 20, type, noCalc: true, canDodge: false });
+    assert.equal(u.hp, hp, type);
+    assert.ok(shield() < had || type !== 'true', type);
+  }
+  for (let i = 0; i < Math.ceil(u.s.maxHp / v.shield) + 2; i++) attack();
+  near(shield(), u.s.maxHp * v.cap, 'its most');
+  u.hp = v.lose / 2;
+  attack();
+  attack();
+  assert.ok(u.alive && u.hp === 1, 'the last point stays');
+  b.dealDamage(null, u, { ...HIT, amount: shield() });
+  assert.ok(u.alive && u.hp === 1);
+  attack();
+  assert.equal(shield(), v.shield, 'spent: from none again');
+  assert.equal(shield(other), others, 'the others did not attack');
+  again(b, u);
+  assert.equal(shield(), 0, 'deployed again');
+  attack();
+  b.rejoinGlobalBuffs(u);
+  assert.equal(shield(), 0, 'its global buffs anew');
+  noErrors(b);
+  m.dispose();
+});
+
+test('液体化肥 in a whole battle: each attack of an operator that is not its skill\'s cast, and each cast, sets it off', () => {
+  const { m, ps } = atPrep();
+  hold(ps, FERTILIZER);
+  const b = battleOf(normalSpec(m, ps)), v = V(FERTILIZER), key = `relic:${FERTILIZER}`;
+  let grown = 0;
+  const add = b.addBuff;
+  b.addBuff = function (u, x) { if (x.key === key) { grown++; assert.ok(u.kind === 'op' && x.shield >= Math.min(v.shield, u.s.maxHp) && x.shield <= u.s.maxHp * v.cap + 1e-6); } return add.call(this, u, x); };
+  let abilities = 0;
+  const mine = (u) => u.kind === 'op' && u.ownerId === ps.playerId && u.alive && u.deployed;
+  b.on('attack', ({ attacker: u, spell }) => { if (mine(u) && !(spell > 0) && !u.atkCastSkill) abilities++; }, { priority: 1 });
+  b.on('skillCast', ({ unit }) => { if (mine(unit)) abilities++; }, { priority: 1 });
+  while (!b.finished && b.time < 60) b.step();
+  assert.ok(grown > 20, `${grown}`);
+  assert.equal(grown, abilities);
+  noErrors(b);
   m.dispose();
 });

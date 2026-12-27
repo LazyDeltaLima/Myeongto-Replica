@@ -200,6 +200,7 @@ const TABLE = {
     rogue_6_relic_artifact_6: [N_('垂降劫掠装置'), N_('所有干员再部署时间-{redeploy}%，再部署时对随机一名敌人及其周围造成相当于自身攻击力{atk}%的物理伤害'), { redeploy: 0.3, atk: 4 }],
     rogue_1_relic_n14: [N_('Scout的狙击镜'), N_('我方单位对敌人造成的伤害，距离越远越高（最多+{dmg}%）'), { dmg: 1, from: 1, to: 6 }],
     rogue_3_relic_fight_19: [N_('岩角号'), N_('周围4格内每有1名干员，攻击力+{atk}%'), { atk: 0.2 }],
+    rogue_6_relic_fight_13: [N_('液体化肥'), N_('干员每次攻击或释放技能时，流失{lose}点生命值（至少保留1点），并获得{shield}点屏障（最多累积至最大生命值的{cap}%）'), { lose: 50, shield: 100, cap: 1 }],
   },
 };
 

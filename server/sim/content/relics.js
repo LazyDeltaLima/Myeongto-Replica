@@ -20,7 +20,7 @@ import { ascensionRelic } from '../../../shared/ascensionRelics.js';
 import { atRootTile } from '../body.js';
 import { ATK_DOWN } from '../buffs.js';
 import { BUFF_PRIO, COLS, FATAL_PRIO, TICK } from '../constants.js';
-import { MISS_PRIORITY, hasHp, isHpLoss, rollAttackMiss } from '../damage.js';
+import { MISS_PRIORITY, hasHp, isHpLoss, onAttackOrSkill, rollAttackMiss } from '../damage.js';
 import { hypot } from '../detmath.js';
 import { ENEMY_RECORD, PROF_BITS, absoluteRangeKeys, canTargetEnemy, missesGlobalBuffs } from '../targeting.js';
 import { N8, activeBondIds, bondLayers, bondMembers, directMods, isCoreBond, isGroundOp, isOp, onField, passiveBuff, playerOps, tierOf, tplFx } from './support/index.js';
@@ -968,6 +968,18 @@ export const BATTLE_RELICS = Object.freeze({
   // “见花”: its 屏障 takes physical and Arts damage alone (buff template shield_on_skill_start[buff], BlockDamage
   // `_filterDamageType`); the other relics' take every type
   rogue_5_relic_custog_8: (battle, h) => onSkill(battle, h, (u) => forAWhile(battle, h, u, null, { shield: barrierOf(h, u), shieldType: ['phys', 'arts'] })),
+  // 液体化肥: the loss of HP first, past the 屏障 and never the last point; then the 屏障 grows, every damage type's (buff
+  // template rogue_6_shield_when_attack: FixedValueDamage PURE with `_undeadable`, AddBuffBlackboard up to `max_hp`). It is
+  // the global buff's: gone as the operator leaves the field or takes its global buffs anew
+  rogue_6_relic_fight_13(battle, h) {
+    const { lose, shield, cap } = h.relic.values, key = `relic:${h.relic.id}`;
+    onAttackOrSkill(battle, (u) => {
+      if (!isOp(u) || u.ownerId !== h.playerId || !onField(u)) return;
+      battle.loseHp(u, Math.min(lose, u.hp - 1), { silent: true, sourceless: true, tags: ['relic:fertilizer'] });
+      guard(battle, h, u, { shield: Math.min(u.s.maxHp * cap, (/** @type {Buff | null | undefined} */ (u.findBuff(key))?.shield ?? 0) + shield) });
+    });
+    battle.on('rejoin', ({ unit }) => { battle.removeBuff(unit, key); });
+  },
   // 羽蛇翁: the Max HP is the operator's own number; the cap is the last of its ON_TAKE_DAMAGE graphs (buff template
   // rogue_6_relic_cargo_17, event priority LOWEST: a damage modifier not cancelled whose value is over final Max HP ×
   // hp_ratio is scaled down to it) — on what DEF / RES, the multipliers and the barriers left of a hit of any damage type,

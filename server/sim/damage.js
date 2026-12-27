@@ -1258,6 +1258,17 @@ function resolveBurst(battle, source, target, el) {
 }
 
 /**
+ * `fn(unit)` once for each ability of a unit's that `FilterAbilityFamily` ATTACK_OR_SKILL lets through (ON_ABILITY_SPELL_ON with a
+ * mark of the ability's start): an attack, a heal included, whatever it hits and however often it strikes, or the cast of a skill —
+ * one that goes out as the unit's attack is that one ability.
+ * @param {Battle} battle @param {(u: Unit) => void} fn @param {{ owner?: object }} [opts]
+ */
+export function onAttackOrSkill(battle, fn, opts) {
+  battle.on('attack', (/** @type {{ attacker: Unit, spell?: number }} */ { attacker: u, spell }) => { if (!(Number(spell) > 0) && !u.atkCastSkill) fn(u); }, opts);
+  battle.on('skillCast', (/** @type {{ unit: Unit }} */ { unit }) => fn(unit), opts);
+}
+
+/**
  * 狂躁 on an operator / summon / device (CN ep_break_anger_char, constants.js ELEMENT.rampage.ally): ASPD + for the
  * burst; every second (the first one a second in) 无来源 true damage of `value`; each attack or skill ability the unit
  * casts during the burst adds `dpsAdd` while `value` < `dpsMax` — once per ability (ON_ABILITY_SPELL_ON behind the
@@ -1278,8 +1289,7 @@ function rampageAlly(battle, target, c, lock, hit, end) {
     if (!target.alive || !target.buffs.includes(buff)) { battle.offOwner(own); return; }
     if (st.value < c.dpsMax) st.value += c.dpsAdd;
   };
-  battle.on('attack', (/** @type {{ attacker: Unit, spell?: number }} */ x) => { if (x.attacker === target && !(Number(x.spell) > 0) && !target.atkCastSkill) count(); }, { owner: own });
-  battle.on('skillCast', (/** @type {{ unit: Unit }} */ x) => { if (x.unit === target) count(); }, { owner: own });
+  onAttackOrSkill(battle, (u) => { if (u === target) count(); }, { owner: own });
 }
 
 /**
