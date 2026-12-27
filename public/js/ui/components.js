@@ -4,7 +4,7 @@
 // BondDisc, SevenSeg, Countdown, Modal, confirmDialog/alertDialog + DialogHost, Tooltip +
 // TooltipLayer, Dropdown, ProgressBar, Tabs, Spinner, AvatarFrame, PhaseBanner, ResultDialog, PingPill, OnlinePill, DifficultyTag,
 // DifficultyIcon, TextField, UiHosts (mount once: dialogs + tooltips), useTicker, secondsLeft/hasDeadline,
-// roman(), doctorNo().
+// roman(), doctorNo(), remPx().
 //
 // Look: research 06 §11–§12 — near-black green-grey panels, 1px lines, mint accents, bracket
 // corners, hexagon badges, roman tier chips, bond discs with segmented rings, 7-segment countdown
@@ -60,6 +60,13 @@ export function useOutsideClose(open, setOpen) {
     return () => { document.removeEventListener('pointerdown', close, true); document.removeEventListener('keydown', esc, true); };
   }, [open]);
   return ref;
+}
+
+// ---- sizes ---------------------------------------------------------------------------------------
+
+/** The pixel size of 1rem (css/theme.css sizes the root font for the screen); 100 where it cannot be read. */
+export function remPx() {
+  try { return parseFloat(getComputedStyle(document.documentElement).fontSize) || 100; } catch { return 100; }
 }
 
 // ---- icons ---------------------------------------------------------------------------------------
@@ -858,7 +865,7 @@ export function Dropdown({ items, value, onChange, label, ariaLabel, size = 'md'
     const btn = btnRef.current, list = listRef.current;
     if (!btn || !list) return;
     const r = btn.getBoundingClientRect(), gap = 4, edge = 8;
-    const cap = (parseFloat(getComputedStyle(document.documentElement).fontSize) || 100) * 6.4;
+    const cap = remPx() * 6.4;
     const below = Math.min(cap, window.innerHeight - r.bottom - gap - edge), above = Math.min(cap, r.top - gap - edge);
     const want = list.scrollHeight;
     const up = !(want <= below || below >= above);

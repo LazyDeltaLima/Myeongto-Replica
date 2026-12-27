@@ -34,7 +34,7 @@ import { MatchIntel } from '../ui/matchIntel.js';
 import { LoadoutButton } from './loadout.js';
 import { useFitLine } from '../ui/fitLine.js';
 import { actions } from '../ui/gameActions.js';
-import { factionTypes, sortedPlayers, phaseTotalSeconds, startStepCount, isSoloMatch } from '../ui/gameLogic.js';
+import { factionTypes, sortedPlayers, phaseTotalSeconds, startStepCount, isSoloMatch, bossRoundOf } from '../ui/gameLogic.js';
 import { enemyIconUrl, factionIconUrl } from '../assetUrls.js';
 import { useStore } from '../store.js';
 import { data, localAsset } from '../data.js';
@@ -205,7 +205,7 @@ function GroupsMain({ pub, info, me, closing, mode, gd }) {
         <span class="brief2-leader__name">${boss?.name || bossEnemy?.name || t('未知领袖')}</span>
       </button>
       ${side === 'boss' ? html`<div class="brief2-desc" data-testid="brief-leader-desc">
-        <span class="brief2-desc__round">${tParts('第 {r} 回合，最终攻势', { r: html`<b class="num">${pub.bossRound ?? mode?.bossRound ?? pub.lastRound ?? 14}</b>` })}</span>
+        <span class="brief2-desc__round">${tParts('第 {r} 回合，最终攻势', { r: html`<b class="num">${bossRoundOf(pub, mode)}</b>` })}</span>
         ${Array.isArray(boss?.abilities) && boss.abilities.length ? html`<ul>${boss.abilities.slice(0, 3).map((/** @type {string} */ a, /** @type {number} */ i) => html`<li key=${i}><${RichText} text=${a} /></li>`)}</ul>` : null}
       </div>` : null}
       <div class="brief2-types">${types.map((ty) => html`<div key=${ty}>

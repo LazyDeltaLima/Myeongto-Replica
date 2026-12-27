@@ -21,6 +21,7 @@
 // relative, like every other client module (the import map only resolves to this same URL; no bare specifier here)
 import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
 import { createFallbackView } from './fallbackField.js';
+import { remPx } from './components.js';
 import { data } from '../data.js';
 import { audio } from '../audio.js';
 import { store } from '../store.js';
@@ -63,8 +64,7 @@ const OPTIONAL = /** @type {const} */ (['pieceScreenRect', 'setSettings', 'off',
  * @param {{ width: number, height: number }} size
  */
 export function hudPadding(kind, size) {
-  let rem = 100;
-  try { rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 100; } catch { /* ignore */ }
+  const rem = remPx();
   const h = size?.height || 1080;
   const clampH = (/** @type {number} */ v) => Math.min(v, h * 0.4);
   if (kind === 'prep' || kind === 'bossPrep') return { top: clampH(rem * 1.95), bottom: clampH(rem * 3.2), left: rem * 2.25, right: rem * 0.9 };
@@ -121,7 +121,7 @@ export function hudBands(kind, size, opts) {
   let corner = 0;
   let shop = 0;
   try {
-    rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 100;
+    rem = remPx();
     // the HUD layer starts below the top safe-area inset and ends above the bottom one (css/devices.css .gm__hud)
     const hud = document.querySelector('.gm__hud')?.getBoundingClientRect();
     safeTop = Math.max(0, hud?.top || 0);

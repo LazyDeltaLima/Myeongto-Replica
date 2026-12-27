@@ -27,7 +27,7 @@
 export { clamp, tileKey } from './gameLogic/shared.js';
 export { phaseMode, isCombatPhase, showDeadPill, isBossPhase, bondLayersPaused } from './gameLogic/phases.js';
 export { prepCamera, prepCameraFor, foldCamera, sideCamera, sideCameraOn, selectedTile, deployFoldsShop, deployFieldOf, fieldTile, boardTileOf, ownerBandId, teamFrameIds } from './gameLogic/camera.js';
-export { phaseBanner, prepCapsuleLabel, countdownState, countdownWarnAt, phaseTotalSeconds } from './gameLogic/phases.js';
+export { bossRoundOf, phaseBanner, prepCapsuleLabel, countdownState, countdownWarnAt, phaseTotalSeconds } from './gameLogic/phases.js';
 export { battleLossOf, battleOverOf, RESULT_BOX_MS, ownRoundLoss, holdsBattleEnd, settleBattleEnd, roundResultBox } from './gameLogic/phases.js';
 export { STATUS_META } from './gameLogic/format.js';
 export { sortedPlayers, isSoloMatch } from './gameLogic/shared.js';

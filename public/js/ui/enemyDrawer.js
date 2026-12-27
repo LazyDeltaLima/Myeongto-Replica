@@ -15,7 +15,7 @@
 
 import { html, Icon, Tabs, MicroLabel } from './components.js';
 import { Img, UnitThumb, BandIcon, RichText, GIcon, withoutNameHead } from './gameComponents.js';
-import { groupEnemies, enemyTypeName, factionTypes } from './gameLogic.js';
+import { groupEnemies, enemyTypeName, factionTypes, bossRoundOf } from './gameLogic.js';
 import { matchInfoModel, MatchInfo } from './matchInfo.js';
 import { grantText } from './ascensionPicks.js';
 import { factionIconUrl } from '../assetUrls.js';
@@ -75,7 +75,7 @@ function EnemiesTab({ pub, priv, onEnemy }) {
     ${boss ? html`<div class="eboss">
       <${UnitThumb} kind="enemy" id=${boss.enemyKey} size="md" />
       <div><${MicroLabel}>${t('ENEMY LEADER // 敌方领袖')}</${MicroLabel}><b>${boss.name}</b>
-        <span class="t-lo">${t('第 {r} 回合，最终攻势', { r: (/** @type {Pub} */ (pub)).bossRound ?? data.get('config')?.modes?.[(/** @type {Pub} */ (pub)).modeId]?.bossRound ?? (/** @type {Pub} */ (pub)).lastRound ?? 14 })}</span></div>
+        <span class="t-lo">${t('第 {r} 回合，最终攻势', { r: bossRoundOf(/** @type {Pub} */ (pub), data.get('config')?.modes?.[(/** @type {Pub} */ (pub)).modeId]) ?? '' })}</span></div>
     </div>` : null}
   </div>`;
 }

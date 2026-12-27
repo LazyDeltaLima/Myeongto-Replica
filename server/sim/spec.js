@@ -41,6 +41,9 @@ import { wideHalves } from './wideStage.js';
 import { DEFAULT_SEASON, isSeasonId } from '../../shared/seasons.js';
 import { finite as fnum, isId } from '../../shared/values.js';
 
+// the tick length for a runner that only holds this module (public/js/battle/runner.js loadBrowserSim)
+export { TICK } from './constants.js';
+
 /** @import { BattleOpts } from './Battle.js' */
 /** @import { BossPool } from './units.js' */
 /** @import { Hook } from './battle/hooks.js' */

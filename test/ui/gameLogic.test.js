@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   diySlotTier, startStepCount, diyChooseRows, toggleDiyChoice, settleDiyChoice,
-  phaseMode, phaseBanner, isCombatPhase, isBossPhase, bondLayersPaused, countdownState, phaseTotalSeconds, sortBonds, bondTier, nextThreshold, bondRequireCount,
+  phaseMode, phaseBanner, bossRoundOf, isCombatPhase, isBossPhase, bondLayersPaused, countdownState, phaseTotalSeconds, sortBonds, bondTier, nextThreshold, bondRequireCount,
   holdsBattleEnd, settleBattleEnd, ownRoundLoss, roundResultBox, RESULT_BOX_MS,
   bondMembers, memberHeadCount, memberLit, bannedPerBond, priceTone, mergeProgress, shopBlockReason, deploySets, indexPieces, placementContext, canPlace,
   boardTargets, dropIntent, normalizeDraft, normalizeSp, normalizePersonalChoice, groupEnemies, factionTypes, snapHud, bossFrac, attackInterval, fmtNum, setNumberUnitMode, numberUnitMode,
@@ -1045,4 +1045,12 @@ describe('规程\'s 确定自选编队 (screens/diyChoose.js)', () => {
     assert.deepEqual(diyChooseRows({ lineup: {}, chosen: [], perTier }).map((r) => [r.tier, r.slots.length]), [[5, 0], [6, 0]]);
     assert.deepEqual(diyChooseRows(null), []);
   });
+});
+
+test('bossRoundOf: the match, then the mode, then the last round; no data leaves it blank', () => {
+  assert.equal(bossRoundOf({ bossRound: 9, lastRound: 14 }, { bossRound: 11 }), 9);
+  assert.equal(bossRoundOf({ lastRound: 14 }, { bossRound: 11 }), 11);
+  assert.equal(bossRoundOf({ lastRound: 12 }, undefined), 12);
+  assert.equal(bossRoundOf({}, {}), null);
+  assert.equal(bossRoundOf(null), null);
 });

@@ -39,6 +39,6 @@ test('the picker CSS places each kept prefab node and reads the sprites the page
   }
   for (const m of css.matchAll(/var\(--tpa-([a-z-]+), none\)/g)) assert.ok(js.includes(`'${m[1].replace(/-/g, '_')}'`), `sprite ${m[1]} handed by SPRITES`);
   assert.match(css, /\.tps \.tmn--text_label \{ line-height: 1; margin: calc\(var\(--tu\) \* -6\) 0; \}/, 'a button label\'s line box is its font size');
-  assert.match(css, /width: max\(100%, 44px\); height: max\(100%, 44px\)/, 'the small buttons reach 44 px');
+  assert.match(css, /width: max\(100%, var\(--tap-min\)\); height: max\(100%, var\(--tap-min\)\)/, 'the small buttons reach --tap-min (44 px)');
   assert.match(read('public/index.html'), /href="\/css\/theme-picker\.css"/);
 });

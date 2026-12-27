@@ -84,6 +84,6 @@ button.tmn { margin: 0; padding: 0; border: 0; background: none; color: inherit;
 /* the back: our exit tile where the waiting room has it (room.css .rs-top padding), no ping (maintainer decision 2026-11-29) */
 .tps .tm-back { position: absolute; left: .22rem; top: .16rem; }
 /* a press reaches 44 px around the small official buttons (docs/rules/ui.md 「디자인 원칙」; the css/devices.css way) */
-.tm-full .tm-hit::before, .tm-full .exit-tile__btn::before { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
+.tm-full .tm-hit::before, .tm-full .exit-tile__btn::before { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, var(--tap-min)); height: max(100%, var(--tap-min)); transform: translate(-50%, -50%); }
 .tm-full .exit-tile__btn { position: relative; }
 @media (max-height: 520px) { .tps .tm-back { top: 6px; } }

@@ -28,7 +28,7 @@
 // Placed through view.tileScreen (useTileScreen, so it follows the camera — the Final Assault prep too); it never takes
 // the pointer, so the pieces under it stay draggable.
 
-import { html, HexBadge, Icon } from './components.js';
+import { html, HexBadge, Icon, remPx } from './components.js';
 import { GIcon } from './gameComponents.js';
 import { useTileScreen } from './facingWheel.js';
 import { hotkeyLabelOf } from './settings.js';
@@ -195,8 +195,7 @@ export function tempRowRule(ready) {
 export function TempRowNotice({ view, count, items = 0, label = true, ready = false }) {
   const a = useTileScreen(view, GEO.TEMP_ROW, GEO.TEMP_C0);
   const b = useTileScreen(view, GEO.TEMP_ROW, GEO.TEMP_C0 + GEO.TEMP_SIZE - 1);
-  let rem = 100;
-  try { rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 100; } catch { /* default */ }
+  const rem = remPx();
   const vw = globalThis.innerWidth || 1920;
   const f = count > 0 ? tempRowFrame(a, b, { labelW: rem * 2.9, gap: rem * 0.1, vw }) : null;
   if (!f) return null;

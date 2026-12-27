@@ -59,6 +59,14 @@ export const bondLayersPaused = (phase, season) =>
   phase === PHASE.UNITE || (isBossPhase(phase) && !seasonFeature(season, 'bossLayerGains'));
 
 /**
+ * The round the 最终攻势 comes in: the match's, else the mode's (data/config.json modes[]), else the last round.
+ * @param {{ bossRound?: number, lastRound?: number } | null | undefined} pub m.public
+ * @param {{ bossRound?: number } | null | undefined} [mode]
+ * @returns {number|null} null when none of them has it: the screens leave the number blank
+ */
+export const bossRoundOf = (pub, mode) => pub?.bossRound ?? mode?.bossRound ?? pub?.lastRound ?? null;
+
+/**
  * Banner shown when a phase starts: { title, sub?, tone } or null.
  * @param {string|null|undefined} phase
  * @param {any} pub m.public

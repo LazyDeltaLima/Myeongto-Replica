@@ -25,7 +25,6 @@ import { ARENA, SIM_DATA_FILES, HURT, arenaStage, createSandbagBattle, arenaOp, 
 /** @typedef {import('./sandbag.js').SandbagBattle} SandbagBattle */
 /** @typedef {import('../ui/gameLogic/shared.js').Bag} Bag */
 /** What start() takes: the sandbag battle's config plus the arena's own keys. @typedef {import('./sandbag.js').SandbagCfg & { terrain?: 'flat' | 'high', crates?: [number, number][], keepOp?: () => boolean, hurt?: () => boolean }} ArenaCfg */
-const TICK = 1 / 30;
 /** Data files the view reads (unit models / names, the board art manifest). */
 const VIEW_FILES = ['chess', 'tokens', 'enemies', 'items', 'stages', 'bonds', 'assets', 'local'];
 /** Camera padding (px) around the island. */
@@ -33,8 +32,8 @@ const PAD = Object.freeze({ top: 56, bottom: 24, left: 24, right: 24 });
 
 /** The /sim/ modules + their data (a copy of battle/runner.js loadBrowserSim, which this page cannot import). */
 async function loadSim() {
-  const [battleM, simdata, support, dirM] = await Promise.all([
-    import('/sim/Battle.js'), import('/sim/simdata.js'), import('/sim/content/support/index.js'), import('/sim/dir.js')]);
+  const [battleM, simdata, support, dirM, constM] = await Promise.all([
+    import('/sim/Battle.js'), import('/sim/simdata.js'), import('/sim/content/support/index.js'), import('/sim/dir.js'), import('/sim/constants.js')]);
   // the season the page reads (debug.js ?season=): /data/s/<season>/<file> is its own file, else the default's
   const dir = data.season() === DEFAULT_SEASON ? '/data/' : `/data/s/${data.season()}/`;
   /** @param {string} n */
@@ -45,7 +44,7 @@ async function loadSim() {
   const raw = Object.fromEntries(SIM_DATA_FILES.map((n, i) => [n, files[i]]));
   simdata.setSimData(raw);
   if (typeof support.setGameData === 'function') support.setGameData(null);
-  return { mods: { Battle: battleM.Battle, DataSource: simdata.DataSource, withUnitLoadouts: simdata.withUnitLoadouts }, ds: new simdata.DataSource(raw, null), rotateOffset: dirM.rotateOffset };
+  return { mods: { Battle: battleM.Battle, DataSource: simdata.DataSource, withUnitLoadouts: simdata.withUnitLoadouts }, ds: new simdata.DataSource(raw, null), rotateOffset: dirM.rotateOffset, tick: constM.TICK };
 }
 
 /** Sim content errors: kept for the status line, never thrown. */
@@ -125,8 +124,8 @@ export async function createArena(host, hooks = {}) {
     last = now;
     if (battle && !paused) {
       acc += dt * speed;
-      const n = Math.min(16, Math.floor(acc / TICK + 1e-9));
-      if (n > 0) { acc -= n * TICK; steps(n); emit(); }
+      const n = Math.min(16, Math.floor(acc / sim.tick + 1e-9));
+      if (n > 0) { acc -= n * sim.tick; steps(n); emit(); }
     }
     raf = requestAnimationFrame(frame);
   }
@@ -185,7 +184,7 @@ export async function createArena(host, hooks = {}) {
     /** @param {unknown} x */
     setSpeed(x) { speed = Number(x) > 0 ? Number(x) : 1; view.setLocalFeed({ on: true, speed }); },
     /** Run `seconds` of game time now (paused stepping). */
-    stepOnce(seconds = 0.1) { if (!battle) return; steps(Math.max(1, Math.round(seconds / TICK))); emit(); },
+    stepOnce(seconds = 0.1) { if (!battle) return; steps(Math.max(1, Math.round(seconds / sim.tick))); emit(); },
     fillSp() { const ok = fillSp(arenaOp(battle)); if (ok) emit(); return ok; },
     castNow() { const ok = castNow(arenaOp(battle)); if (ok) emit(); return ok; },
     /** @param {string} key @param {number} unitId */

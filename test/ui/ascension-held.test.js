@@ -180,5 +180,5 @@ test('the 队员信息 dialog: a 临界 match\'s rows get the cells once anyone 
   assert.equal(picksOf(PlayerDetail({ players: players.map(({ enemyCards, relics, relicNow, ...p }) => p), myId: 'p_0', geo, pub: { round: 11 } })).length, 0);
   assert.equal(picksOf(PlayerDetail({ players: players.map((p) => ({ ...p, enemyCards: [], relics: [] })), myId: 'p_0', geo, pub: { round: 3 } })).length, 0, 'before the first pick');
   const css = readFileSync(path.join(ROOT, 'public/css/player-detail.css'), 'utf8');
-  assert.match(css, /\.pdetail__pick::before \{[^}]*height: max\(100%, 44px\)/, 'the press area of a cell reaches 44 px');
+  assert.match(css, /\.pdetail__pick::before \{[^}]*height: max\(100%, var\(--tap-min\)\)/, 'the press area of a cell reaches --tap-min (44 px)');
 });

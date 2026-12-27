@@ -584,12 +584,12 @@
 }
 
 /* touch: the sizes stay; 复制 presses over the whole box (the event's hotspot), 44 px tall */
-.sp-coarse .rs.has-room-art .rs-key__copy::before { content: ''; position: absolute; left: calc(var(--k) * -160); right: calc(var(--k) * 9); top: calc(var(--k) * 17.5 - 22px); height: 44px; }
-.sp-coarse .rs.has-room-art .rs-key__link::before { content: ''; position: absolute; left: calc(var(--k) * 4); width: 44px; top: calc(var(--k) * 17.5 - 22px); height: 44px; }
-.sp-coarse .rs.has-room-art .rs-go::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: max(100%, 44px); transform: translateY(-50%); }
+.sp-coarse .rs.has-room-art .rs-key__copy::before { content: ''; position: absolute; left: calc(var(--k) * -160); right: calc(var(--k) * 9); top: calc(var(--k) * 17.5 - var(--tap-min) / 2); height: var(--tap-min); }
+.sp-coarse .rs.has-room-art .rs-key__link::before { content: ''; position: absolute; left: calc(var(--k) * 4); width: var(--tap-min); top: calc(var(--k) * 17.5 - var(--tap-min) / 2); height: var(--tap-min); }
+.sp-coarse .rs.has-room-art .rs-go::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: max(100%, var(--tap-min)); transform: translateY(-50%); }
 /* the CSS look on touch: 复制 grows leftwards over the key, the link rightwards, so neither takes the other's press */
 .sp-coarse .rs:not(.has-room-art) :is(.rs-key__copy, .rs-key__link) { position: relative; }
-.sp-coarse .rs:not(.has-room-art) :is(.rs-key__copy, .rs-key__link)::before { content: ''; position: absolute; top: 50%; width: max(100%, 44px); height: 44px; transform: translateY(-50%); }
+.sp-coarse .rs:not(.has-room-art) :is(.rs-key__copy, .rs-key__link)::before { content: ''; position: absolute; top: 50%; width: max(100%, var(--tap-min)); height: var(--tap-min); transform: translateY(-50%); }
 .sp-coarse .rs:not(.has-room-art) .rs-key__copy::before { right: 0; }
 .sp-coarse .rs:not(.has-room-art) .rs-key__link::before { left: 0; }
 @media (max-height: 520px) {

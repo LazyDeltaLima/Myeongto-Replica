@@ -21,7 +21,7 @@
 // explains itself on this board too (GitHub issue #184).
 
 import { render } from '../../vendor/preact.module.js';
-import { html, TierChip } from './components.js';
+import { html, TierChip, remPx } from './components.js';
 import { GEO } from '../../../shared/constants.js';
 import { wideHalves, widenStageData } from '../../../shared/wideField.js';
 import { avatarUrl, itemIconUrl, tokenAvatarUrl, enemyIconUrl } from '../assetUrls.js';
@@ -157,7 +157,7 @@ export function createFallbackView(host, opts = {}) {
   function layout() {
     const w = st.size.w || host.clientWidth || 1;
     const h = st.size.h || host.clientHeight || 1;
-    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 100;
+    const rem = remPx();
     const r = st.rect;
     const cols = r.c1 - r.c0 + 1;
     const prep = st.mode === 'prep';
@@ -357,7 +357,7 @@ export function createFallbackView(host, opts = {}) {
   function penView() {
     const w = st.size.w || host.clientWidth || 1;
     const h = st.size.h || host.clientHeight || 1;
-    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 100;
+    const rem = remPx();
     const cols = PEN.c1 - PEN.c0 + 1;
     const rows = PEN.r1 - PEN.r0 + 1;
     const top0 = rem * 1.3;

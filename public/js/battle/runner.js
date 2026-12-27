@@ -82,6 +82,7 @@ import { net as appNet } from '../net.js';
 import { store as appStore } from '../store.js';
 import { unitStatsEntry, stateFx, RESULT_LIMITS } from '../../../shared/protocol.js';
 import { liveUnitDamage } from '../../../shared/roundDamage.js';
+import { PHASE } from '../../../shared/constants.js';
 import { spectateEffects, halfSide } from './observe.js';
 import { recordError, setBattleSource, rememberBattle } from '../diag.js';
 import { data as appData } from '../data.js';
@@ -101,8 +102,8 @@ import { data as appData } from '../data.js';
  *   unitById?: (id: number) => Bag | null, cannonCharge?: (unitId: number) => { sp: number, every: number } | null }} SimBattle
  */
 /**
- * The sim's /spec.js module, the functions the runner calls.
- * @typedef {{ createBattleFromSpec: (spec: Bag, ds: unknown, o: { logger: object }) => SimBattle,
+ * The sim's /spec.js module, what the runner reads of it.
+ * @typedef {{ TICK: number, createBattleFromSpec: (spec: Bag, ds: unknown, o: { logger: object }) => SimBattle,
  *   battleProgress: (b: SimBattle) => Bag, uniteLeft: (b: SimBattle) => Record<string, number> | null,
  *   compactResult: (r: Bag) => Bag, fitResult?: (r: Bag, o: { bossLike: boolean, battleId: string }) => Bag,
  *   routePreviewPlan?: (b: SimBattle, spec: Bag) => unknown[] | null, attachLpMeter: (b: SimBattle) => { lp: number } }} SimSpecModule
@@ -125,7 +126,12 @@ import { data as appData } from '../data.js';
  *   layerSum: number, held: EvTuple[], stale: boolean, slices: EvSlice[] }} Entry
  */
 
-const TICK = 1 / 30;
+/**
+ * The match phases that drop the runner's battles (as leaving the match does): between a settled battle and the next one.
+ * The battle phases and SETTLE keep them; DIY_CHOOSE (before the first battle) is not on the list.
+ * @type {Set<string>}
+ */
+const CLEAR_PHASES = new Set([PHASE.PREP, PHASE.ROUND_START, PHASE.SP_DRAFT, PHASE.RESULT, PHASE.LOBBY, PHASE.INFO_CHECK, PHASE.BAND_DRAFT, PHASE.BATTLE_CHECK]);
 /** Fast-forward budget per frame (ticks) when far behind. */
 export const CATCHUP_TICKS = 240;
 /** Silent catch-up slice (ticks) while a new battle is prepared before it is shown. */
@@ -463,10 +469,10 @@ export function createBattleRunner(deps) {
    * arrived, at most REPLICA_LEAD_MAX_S.
    */
   const targetTick = (/** @type {Entry} */ e, /** @type {number} */ t) => {
-    const k = Math.max(0, Math.floor((((t - e.t0) / 1000) * e.speed) / TICK + 1e-9));
+    const k = Math.max(0, Math.floor((((t - e.t0) / 1000) * e.speed) / e.sim.spec.TICK + 1e-9));
     if (e.authoritative || e.authGt == null) return k;
     const lead = Math.min(REPLICA_LEAD_MAX_S, REPLICA_LEAD_S + Math.max(0, ((t - e.authGtAt) / 1000) * e.speed));
-    return Math.min(k, Math.max(0, Math.floor((e.authGt + lead) / TICK + 1e-9)));
+    return Math.min(k, Math.max(0, Math.floor((e.authGt + lead) / e.sim.spec.TICK + 1e-9)));
   };
 
   /** A b.pool's `gt` for the entry's field: a newer authority time moves the cap; a field without one (server-run) lifts it. */
@@ -976,11 +982,11 @@ export function createBattleRunner(deps) {
       const phase = pub ? pub.phase : null;
       if (phase === lastPhase) return;
       lastPhase = phase;
-      if (!phase || ['PREP', 'ROUND_START', 'SP_DRAFT', 'RESULT', 'LOBBY', 'INFO_CHECK', 'BAND_DRAFT', 'BATTLE_CHECK'].includes(phase)) {
+      if (!phase || CLEAR_PHASES.has(phase)) {
         if (entries.size || pending.size) clear();
       }
       // warm the simulation up as soon as a match runs (the first b.start then starts at once)
-      if (phase && phase !== 'LOBBY' && !simP) ensureSim().catch(() => {});
+      if (phase && phase !== PHASE.LOBBY && !simP) ensureSim().catch(() => {});
     }));
   }
   if (doc && typeof doc.addEventListener === 'function') {
