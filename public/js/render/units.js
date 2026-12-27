@@ -70,7 +70,8 @@
 // screen rect for tooltips and overlays (view.pieceScreenRect). A dragged (lifted) item plate is drawn centred on its
 // ground point, i.e. on the pointer (render/app.js).
 
-import { UF, ANIM } from '../../../shared/constants.js';
+import { ANIM, DOWN_STATE, UF } from '../../../shared/constants.js';
+import { DIR_STEP, isDir } from '../../../shared/dir.js';
 import { SpineActor } from './spine.js';
 import { isStepCast } from './fxmap.js';
 import { diamondTexture, shadowTexture, fxAtlas, tierChip, statusTexture, itemTexture, hudRings, ringArc, downLabel, HUD_DISC, ELEMENT_RING } from './textures.js';
@@ -92,11 +93,10 @@ import { HomeMark, HOME_MARK } from './home-mark.js'; // a dragged piece's greye
 import { ElementRing, epRingState, AllyBars, EnemyBars, giantBossOf, hudUnit, uiWorldPx, hudAnchorY, HUD_ANCHOR, prepChip, PREP_CHIP, PREP_TOKEN, tokenCountPlate, EquipBar, equipTextures, RespawnHud, respawnTextures, shieldedBar, SkillMark, HunterBar, HUNTER_BAR } from './hud-bars.js'; // local patch: official battle HUD
 
 loadPlaces(); // the per-unit model places (fxpoints.js); views built before it arrives re-read it
-const DIRS = ['UP', 'RIGHT', 'DOWN', 'LEFT'];
 /** Deploy direction of an ally from a UnitInfo / piece: `dir` (any case), else the legacy `facing` sign. @param {{ dir?: unknown, facing?: unknown } | null | undefined} info @returns {string} */
 export function unitDir(info) {
   const d = typeof info?.dir === 'string' ? info.dir.toUpperCase() : null;
-  if (d && DIRS.includes(d)) return d;
+  if (isDir(d)) return d;
   return info?.facing === -1 ? 'LEFT' : 'RIGHT';
 }
 /**
@@ -169,8 +169,6 @@ export function syncView(v, s, t) {
   else if (/** @type {number} */ (v.dying) > 0) { if (typeof v.followSample === 'function') v.followSample(s, t); else { v.x = s.x; v.y = s.y; } }
   else if (s.anim !== ANIM.DIE && s.hp > 0) { v.revive?.(); v.sync(s, t); }
 }
-/** World step (x = col, y = row) of a direction. @type {Readonly<Record<string, readonly [number, number]>>} */
-export const DIR_STEP = Object.freeze({ UP: [0, 1], RIGHT: [1, 0], DOWN: [0, -1], LEFT: [-1, 0] });
 /** CSS px per battle-HUD unit: the view's (hud-bars.js hudUnit) × the wide 联防 field's zoom (render/app.js updateHudZoom). */
 /** @param {ViewCtx} ctx */
 const hudU = (ctx) => hudUnit(ctx.viewport?.()) * (ctx.hudZoom?.() ?? 1);
@@ -430,8 +428,7 @@ const DIE_FADE_TAIL = 0.55;
  */
 export const DIE_CLIP_MAX = 8;
 
-/** b.snap `down` entry states (server/sim/constants.js DOWN_STATE). */
-export const DOWN_STATE = Object.freeze({ COUNTING: 0, WAIT_DP: 1, WAIT_TILE: 2 });
+export { DOWN_STATE };
 /** Knocked-down look: the model tint it ends on (downTint); redeploy ring colours per state; ring size (tiles) and height. */
 /** @type {Readonly<{ tint: number, ring: Readonly<Record<number, number>>, size: number, height: number }>} */
 export const DOWN_LOOK = Object.freeze({
@@ -1364,7 +1361,7 @@ export class UnitView {
     this.dir = this.enemyModel ? null : unitDir(info);
     // whether the direction is known (UnitInfo / piece `dir`), not just the legacy ±1: battle and scouting views show
     // the ground wedge only then (a derived RIGHT would mislabel an UP / DOWN operator)
-    this.hasDir = !this.enemyModel && typeof info.dir === 'string' && DIRS.includes(info.dir.toUpperCase());
+    this.hasDir = !this.enemyModel && typeof info.dir === 'string' && isDir(info.dir.toUpperCase());
     this.facing = this.dir === 'LEFT' ? -1 : 1;
     this.visFacing = this.enemyModel ? -1 : this.facing;
     // an enemy its walk does not turn (UnitInfo.faceLr, then its 'face' events: enemyFaceTo): the side ±1 the sim says it

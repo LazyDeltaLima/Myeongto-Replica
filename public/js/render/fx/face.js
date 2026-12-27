@@ -2,17 +2,21 @@
 // plays (maintainer decisions 2026-10-11, docs/rules/fx.md 「좌우 거울·재생 속도·루트 지연」). Pure: the prefab JSON's root
 // `face` record (tools/local-extract/fx_extract.py root_face) in, numbers out — render/fxplayer.js FxInstance applies them.
 
-/** SharedConsts.Direction order (the prefab's `_mainDir`, an emitter's direction slots): 0 UP, 1 RIGHT, 2 DOWN, 3 LEFT. */
-export const DIR4 = ['UP', 'RIGHT', 'DOWN', 'LEFT'];
+import { DIR_STEP, DIRS } from '../../../../shared/dir.js';
 
 /**
  * @import { Three, ThreeObj } from '../board3d/materials.js'
  * @import { FxInstance } from '../fxplayer.js'
  */
-/** The board-frame angle of each direction (+x = column, +y = row = UP; counter-clockwise degrees). @type {Record<string, number>} */
-const DEG = { RIGHT: 0, UP: 90, LEFT: 180, DOWN: 270 };
-/** SharedConsts.FOUR_WAYS — each direction as a vector. @type {Record<string, { x: number, y: number }>} */
-const WAY = { UP: { x: 0, y: 1 }, RIGHT: { x: 1, y: 0 }, DOWN: { x: 0, y: -1 }, LEFT: { x: -1, y: 0 } };
+/**
+ * A prefab's root records, the ones read here (fx_extract.py root_face, body_face, projectile_turn).
+ * @typedef {{ face?: { rot?: number, left?: number, body?: number, dir?: number, [key: string]: unknown } | null, bodyFace?: number, mainRot?: unknown[], roll?: number,
+ *   still?: unknown, stillBy?: string[], [key: string]: unknown }} FxRoot
+ */
+/** The board-frame angle of each direction (+x = column, +y = row = UP; counter-clockwise degrees). @type {Readonly<Record<string, number>>} */
+export const DIR_DEG = { RIGHT: 0, UP: 90, LEFT: 180, DOWN: 270 };
+/** SharedConsts.FOUR_WAYS — each direction as a vector. @type {Readonly<Record<string, Readonly<{ x: number, y: number }>>>} */
+export const FOUR_WAYS = Object.freeze(Object.fromEntries(DIRS.map((d) => [d, Object.freeze({ x: DIR_STEP[d][0], y: DIR_STEP[d][1] })])));
 
 /** The four-way direction of a vector (its larger axis; `null` / zero = RIGHT). @param {{ x?: unknown, y?: unknown } | null | undefined} d */
 export function parseDir(d) {
@@ -43,12 +47,12 @@ export function parseDir(d) {
  */
 export function faceTurn(face, dir, body = null) {
   if (!face || typeof face !== 'object') return null;
-  const d = face.body && body && WAY[body] ? WAY[body] : dir || WAY.RIGHT;
-  const main = DIR4[face.dir ?? 0] || 'UP';
+  const d = face.body && body && FOUR_WAYS[body] ? FOUR_WAYS[body] : dir || FOUR_WAYS.RIGHT;
+  const main = DIRS[face.dir ?? 0] || 'UP';   // (`_mainDir`, a number in the client's order)
   switch (face.rot) {
     case 1: return { flip: face.left ? (Number(d.x) || 0) > 0 : (Number(d.x) || 0) < 0 };
-    case 2: return { z: (DEG[parseDir(d)] - DEG[main] + 360) % 360 };
-    case 3: return { z: DEG[main] };
+    case 2: return { z: (DIR_DEG[parseDir(d)] - DIR_DEG[main] + 360) % 360 };
+    case 3: return { z: DIR_DEG[main] };
     case 4: return { any: (Math.atan2(Number(d.y) || 0, Number(d.x) || 0) * 180) / Math.PI - 90 };
     default: return {};
   }
@@ -71,7 +75,7 @@ export const EFFECT_DIRECTION = Object.freeze({ x: 0, y: 1 });
  * `ProjectileEffect.OnBeforePlay` sets its root to `mainRot` (`main`, a Unity quaternion; `roll`, degrees about x) — every
  * extracted ProjectileEffect root is bound as a shot's trail. Without this a still shell (帝国炮火先兆者's, spawned on its
  * landing spot) was turned to the caller's ±x: −90°, its fall slanted across the screen (maintainer report).
- * @param {Record<string, any>} def the prefab's root records (face, bodyFace, mainRot, roll)
+ * @param {FxRoot} def the prefab's root records (face, bodyFace, mainRot, roll)
  * @param {{ x: number, y: number }|null|undefined} dir
  * @param {string|null} [body]
  * @returns {{ flip?: boolean, z?: number, any?: number, node?: number, main?: number[], roll?: number }|null}
@@ -108,9 +112,9 @@ export function followDir(follow, o) {
   const to = o.to || { x: left ? -1 : 1, y: 0 };
   switch (follow.src) {
     case 'four': return { x: Number(to.x) || 0, y: Number(to.y) || 0 };
-    case 'owner': return WAY[/** @type {string} */ (o.deploy)] || null;
-    case 'faceTo': { const x = s * (Number(to.x) || 0); return (follow.vflip ? x <= 0 : x < 0) ? WAY.LEFT : WAY.RIGHT; }
-    case 'lorr': return (follow.left ? left : !left) ? WAY.LEFT : WAY.RIGHT;
+    case 'owner': return FOUR_WAYS[/** @type {string} */ (o.deploy)] || null;
+    case 'faceTo': { const x = s * (Number(to.x) || 0); return (follow.vflip ? x <= 0 : x < 0) ? FOUR_WAYS.LEFT : FOUR_WAYS.RIGHT; }
+    case 'lorr': return (follow.left ? left : !left) ? FOUR_WAYS.LEFT : FOUR_WAYS.RIGHT;
     case 'move': return null;
     default: return { x: left ? -s : s, y: 0 };
   }
@@ -212,7 +216,7 @@ export function upwardMajor(obj, THREE, dx, dy, dz) {
 
 /**
  * Whether the projectile body a trail prefab `def` sits on stays unturned (bodyTurn), flying on projectile `key`.
- * @param {Record<string, any> | null | undefined} def @param {string | null} [key]
+ * @param {FxRoot | null | undefined} def @param {string | null} [key]
  */
 export function bodyStill(def, key = null) {
   if (def?.still) return true;

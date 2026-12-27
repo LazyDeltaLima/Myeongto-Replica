@@ -16,6 +16,8 @@
 //   fillSp(unit) / castNow(unit)         the operator's skill charged / cast at once (the debug buttons)
 //   rangeTiles(unit)                     the operator's live attack range as absolute tiles (the range overlay)
 
+import { DIR_VEC, rotateOffset } from '../../../shared/dir.js';
+
 /** The 7×7 island (inclusive tile rect; row 0 is the bottom row). Its centre (10, 5) is the old debug patch's origin. */
 export const ARENA = Object.freeze({ r0: 7, r1: 13, c0: 2, c1: 8 });
 /** @param {number} r @param {number} c */
@@ -87,7 +89,6 @@ export const ISLAND_REACH = 9;
  *   spAuto?: () => boolean, seed?: number, logger?: object }} SandbagCfg
  */
 /** The sim's DataSource, the member the arena calls. @typedef {{ rawEnemy: (key: string) => Bag | null }} SandbagBaseDs */
-const FRONT = Object.freeze({ RIGHT: [0, 1], LEFT: [0, -1], UP: [1, 0], DOWN: [-1, 0] });
 /** Data files the sim reads — a copy of battle/runner.js SIM_DATA_FILES (the test keeps them equal; importing
  *  runner.js would create the app's battle runner wired to the socket). */
 export const SIM_DATA_FILES = Object.freeze(['chess', 'enemies', 'tokens', 'stages', 'waves', 'bonds', 'items', 'garrisons', 'bands', 'effects', 'backups']);
@@ -224,10 +225,10 @@ export function createSandbagBattle(sim, baseDs, cfg) {
  * @param {{ row: number, col: number }} op @param {string} [dir] @param {RangeGrid | null} [grid]
  */
 export function defaultBags(op, dir = 'RIGHT', grid = null) {
-  const [fr, fc] = FRONT[/** @type {keyof typeof FRONT} */ (dir)] || FRONT.RIGHT;
+  const [fr, fc] = DIR_VEC[dir] || DIR_VEC.RIGHT;
   /** @type {RangeGrid} */
   const g = (Array.isArray(grid) ? grid : []).filter((x) => Array.isArray(x) && (x[0] || x[1]));
-  const turn = (/** @type {number[]} */ [dr, dc]) => (dir === 'UP' ? [dc, -dr] : dir === 'LEFT' ? [-dr, -dc] : dir === 'DOWN' ? [-dc, dr] : [dr, dc]);
+  const turn = (/** @type {number[]} */ [dr, dc]) => rotateOffset(dr, dc, dir);
   const reach = !Array.isArray(grid) || g.some((x) => x[0] === 0 && x[1] === 1);
   if (reach && inArena(op.row + fr, op.col + fc)) return [{ row: op.row + fr, col: op.col + fc }];
   const near = g.map(turn).map(([dr, dc]) => ({ row: op.row + dr, col: op.col + dc })).filter((t) => inArena(t.row, t.col))
@@ -325,7 +326,7 @@ export function ownTokens(chessId, tokens) {
 
 /** The island tiles of an operator's attack range (its grid, authored facing RIGHT, turned to `dir`). @param {{ row: number, col: number }} op @param {string} dir @param {RangeGrid | null | undefined} grid */
 export function rangeOf(op, dir, grid) {
-  const turn = (/** @type {number[]} */ [dr, dc]) => (dir === 'UP' ? [dc, -dr] : dir === 'LEFT' ? [-dr, -dc] : dir === 'DOWN' ? [-dc, dr] : [dr, dc]);
+  const turn = (/** @type {number[]} */ [dr, dc]) => rotateOffset(dr, dc, dir);
   return (Array.isArray(grid) ? grid : []).filter(Array.isArray).map(turn).map(([dr, dc]) => ({ row: op.row + dr, col: op.col + dc }))
     .filter((t) => inArena(t.row, t.col));
 }
@@ -345,7 +346,7 @@ export const besideOp = (op, t) => Math.abs(t.row - op.row) + Math.abs(t.col - o
  * @param {{ row: number, col: number }[]} [taken] tiles already used (the sandbags)
  */
 export function autoTokens(op, dir, grid, own, taken = []) {
-  const [fr, fc] = FRONT[/** @type {keyof typeof FRONT} */ (dir)] || FRONT.RIGHT;
+  const [fr, fc] = DIR_VEC[dir] || DIR_VEC.RIGHT;
   const used = new Set([`${op.row},${op.col}`, ...taken.map((t) => `${Math.round(t.row)},${Math.round(t.col)}`)]);
   /** @type {{ row: number, col: number }[]} */
   const all = [];

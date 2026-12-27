@@ -39,7 +39,6 @@ await data.loadAll('bonds', 'chess', 'items', 'assets', 'garrisons', 'config');
 const { ItemDetail, ChessDetail, MorphPairings, MorphGrantLine, BondChips } = await import('../../public/js/ui/detailPanel.js');
 const { BondPopup, BondStrip } = await import('../../public/js/ui/bondStrip.js');
 const { popupView } = await import('../../public/js/ui/watchBonds.js');
-const { HARMONY_BOND: SERVER_HARMONY_BOND } = await import('../../server/match/bondsMeta.js');
 const { makeMatch, give, giveItem, legalTileFor } = await import('../match/harness.js');
 const { tileKey } = await import('../../server/match/board.js');
 
@@ -224,8 +223,7 @@ describe('§21.26 1 — 变形同构体 on the cards', () => {
 });
 
 describe('§21.26 2 — 调和\'s +1 in the bond popup', () => {
-  test('the client names 调和 by the server\'s id; harmonyMembers lists the 调和 operators on a board once each', () => {
-    assert.equal(HARMONY_BOND, SERVER_HARMONY_BOND);
+  test('harmonyMembers lists the 调和 operators on a board once each', () => {
     const getChess = (id) => chess[id] || null;
     const priv = { board: [{ kind: 'chess', id: MLYSS }, { kind: 'chess', id: chess[MLYSS].goldenId }, { kind: 'chess', id: YAN[0] }, { kind: 'token', id: 'x' }], hand: [{ kind: 'chess', id: 'chess_char_1_15_a' }] };
     assert.deepEqual(harmonyMembers(priv, getChess), [{ id: MLYSS, name: '缪尔赛思' }], 'board only, one per operator');

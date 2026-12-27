@@ -4,15 +4,13 @@ import { actions } from './gameActions.js';
 import { store } from '../store.js';
 import { t } from '../../../shared/i18n.js';
 import { playerName } from '../../../shared/botNames.js';
-import { PHASE } from '../../../shared/constants.js';
+import { BATTLE_PHASES } from '../../../shared/constants.js';
 import { MatchVoteBanner } from './restartVote.js';
 
 /** @import { Pub, PubField } from './gameLogic/shared.js' */
 
-/** @type {Set<string | undefined>} */
-const PHASES = new Set([PHASE.COMBAT, PHASE.UNITE, PHASE.FINAL_ASSAULT, PHASE.HIDDEN_CORE]);
 /** @param {Pub | null | undefined} pub @param {string} myId @returns {PubField | null} */
-export const surrenderField = (pub, myId) => PHASES.has(pub?.phase) && !(/** @type {Pub} */ (pub)).restarted
+export const surrenderField = (pub, myId) => BATTLE_PHASES.has(pub?.phase) && !(/** @type {Pub} */ (pub)).restarted
   ? (/** @type {Pub} */ (pub)).fields?.find(f => f.live && !f.surrendering && f.battleId && /** @type {string[]} */ (f.players).includes(myId)) || null : null;
 /** @param {Pub} pub @param {PubField} field */
 const votersOf = (pub, field) => (pub.players || []).filter(p => /** @type {string[]} */ (field.players).includes(p.playerId) && !p.isBot && p.status !== 'left' && !p.autoplay);
@@ -53,7 +51,7 @@ export function SurrenderButton({ pub, myId }) {
 /** @param {{ pub: Pub | null | undefined, myId: string }} props */
 export function SurrenderVoteBanner({ pub, myId }) {
   const field = (pub?.fields || []).find(f => f.surrenderVote && /** @type {string[]} */ (f.players).includes(myId));
-  if (!field || !PHASES.has(pub?.phase) || (/** @type {Pub} */ (pub)).restarted) return null;
+  if (!field || !BATTLE_PHASES.has(pub?.phase) || (/** @type {Pub} */ (pub)).restarted) return null;
   const v = field.surrenderVote;
   const voters = ((/** @type {Pub} */ (pub)).players || []).filter(p => v.voters.includes(p.playerId));
   const by = voters.find(p => p.playerId === v.by);

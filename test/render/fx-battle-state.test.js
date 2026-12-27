@@ -151,7 +151,7 @@ const LASTING = {
   perfBy: 'the perf HUD\'s, emptied as it is read', recent: 'the debug page\'s log, 24 long',
   occTiles: 'the occluders\' tiles, remade in teardown()',
   SHARED_BUNDLES: 'constant', STAND_IN: 'constant', TPL_BUNDLES: 'constant', XI_HIT: 'constant', ROCK_HIT: 'constant', SHATTERS: 'constant', BLOCK_SRC: 'constant', KIT_OWNED: 'constant',
-  CHAIN_KINDS: 'constant', NO_VIEWS: 'constant', AC_NO_BORN: 'constant', SWITCH_ONLY: 'constant', SOUL_KINDS: 'constant',
+  NO_VIEWS: 'constant', AC_NO_BORN: 'constant', SWITCH_ONLY: 'constant', SOUL_KINDS: 'constant',
 };
 /**
  * The collections a source keeps: those of a create…() function's own scope (the layer, or a piece of it in render/fx/game/),

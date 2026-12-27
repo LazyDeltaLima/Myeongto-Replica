@@ -2,6 +2,7 @@
 // Every client→server message is `{ t, rid?, ...fields }`. Unknown `t` or invalid fields ⇒ ERR.BAD_MSG.
 
 import { DIFFICULTIES, isAscensionStep, isGrade, NAME_MAX_LEN, ROOM_CODE_LEN, LARGE_SEATS, ROOM_SIZES, SPECTATOR_SEATS, EMOTES, GEO } from './constants.js';
+import { isDir } from './dir.js';
 import { isDroppableChess } from './standIn.js';
 import { diySlotIds, validateDiyPicks } from './diy.js';
 import { extendProtocol } from './local.js'; // local patch: room chat, chat factions, emote sets
@@ -531,9 +532,6 @@ export function unitStatsEntry(u, s = null) {
   };
 }
 
-/** Deploy directions (DESIGN §3, research 09 §1.2; the same list as server/sim/dir.js DIRS). */
-export const DIRS = Object.freeze(['UP', 'RIGHT', 'DOWN', 'LEFT']);
-const isDir = (/** @type {unknown} */ v) => /** @type {readonly unknown[]} */ (DIRS).includes(v);
 
 /** A move's `from` / `to`: a board tile, a hand slot or a 装备区 slot. @param {{ area?: unknown, row?: unknown, col?: unknown, idx?: unknown }|null|undefined} v */
 const target = (v) => {

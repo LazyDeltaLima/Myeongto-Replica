@@ -71,7 +71,7 @@ const QI_LOOK = 0.25, QI_EPS = 0.02, S2_INTERVAL = 12 * TICK, S2_PASS_RADIUS = 1
  * runs `_CheckHit` → `_ChangeDirection` once per tick, so a dead end (the tile ahead and the one to its
  * right both blocked) takes one 90° turn per tick. Returns the number of turns (0 or 1). `grid` needs inRect(r, c) and
  * tile(r, c).
- * @param {{ inRect: (r: number, c: number) => boolean, tile: (r: number, c: number) => { height?: string | null, special?: string | null } }} grid @param {{ x: number, y: number, d: string }} st @param {number} dist
+ * @param {{ inRect: (r: number, c: number) => boolean, tile: (r: number, c: number) => { height?: string | null, special?: string | null } }} grid @param {{ x: number, y: number, d: import('../../../dir.js').Dir }} st @param {number} dist
  */
 export function chen3QiAdvance(grid, st, dist) {
   /** @param {number} r @param {number} c */

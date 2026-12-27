@@ -54,7 +54,8 @@
 // `bgmKeyFor(route, pub)` picks the track for the current screen/phase (main.js calls `audio.install()`,
 // which follows the store).
 
-import { PHASE, PREBUILT_INTERVAL, UF } from '../../shared/constants.js';
+import { BATTLE_PHASES, PHASE, PREBUILT_INTERVAL, UF } from '../../shared/constants.js';
+import { CHAIN_KINDS } from '../../shared/faceTurn.js';
 import { dieIsDeath, leakIsHarmful } from '../../shared/protocol.js';
 import { enemyRecordMode } from '../../shared/skill-modes.js'; // 2026-10-23: an ally from an enemy record (炎佑)
 import { mediaUrl } from './media.js';
@@ -129,8 +130,6 @@ const FADE_S = 0.8;
 /** Voice: shortest gap between two lines, and the crossfade of a higher-priority line taking the channel (official 0.1 s). */
 const VOICE_GAP_MS = 1200;
 const VOICE_XFADE_S = 0.1;
-/** 'atk' projectile kinds whose first id is the previous bounce target (sim ai.js), not the attacker. */
-const CHAIN_KINDS = new Set(['chain', 'chainHeal']);
 /** 'dmg' types that are an attack's impact (element gauge fills / 元素伤害 carry the element's name instead). */
 const IMPACT_TYPES = new Set(['phys', 'arts', 'true']);
 /** The Spine clip events the client sounds (AnimationConsts ON_PLAY_AUDIO_EVENT[_1–3]; AudioManager.spineEvent). */
@@ -2829,9 +2828,6 @@ export class AudioManager {
   }
 }
 
-/** The phases a battle runs in (its skills' loops may play); 结算 stops the client's combat (match/settle.js). */
-const BATTLE_PHASES = new Set([PHASE.COMBAT, PHASE.UNITE, PHASE.FINAL_ASSAULT, PHASE.HIDDEN_CORE]);
-
 let manifestGetter = () => null;
 /** App-wide audio manager. */
 export const audio = new AudioManager({ getManifest: () => manifestGetter() });
@@ -2864,6 +2860,7 @@ export function installAudio(deps) {
           // a skill's held sounds never outlive its battle: a battle that ends sends no skill off / 'die' for the units
           // still on the field, so 薄绿's field loop played on through the 休整期 (maintainer report 2026-10-10)
           // Nor does the battle start's line still waiting for its opening deployment to end.
+          // a skill's loop plays while a battle runs; 结算 stops the client's combat (match/settle.js)
           if (!pub?.phase || !BATTLE_PHASES.has(pub.phase)) { stopSkillLoops(audio); audio.stopOpeningLine(); }
           // upstream #482: the layer-up cue stays in the game screen; a battle's cue ends with its battle (a prep gain's
           // m.layer can come before the m.public of the phase it belongs to — only the battle's cue is cut)

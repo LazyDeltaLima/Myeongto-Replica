@@ -1,7 +1,7 @@
 // server/sim/constants.js — simulation timing, conversions and tuning knobs (DESIGN §3, §4, §5).
 // Pure data; every value here is safe to tweak for balancing. Nothing in the sim reads wall-clock time.
 
-import { GEO } from '../../shared/constants.js';
+import { FORCED_EXIT, GEO } from '../../shared/constants.js';
 
 /** Fixed simulation step in game seconds (DESIGN §4). */
 export const TICK = 1 / 30;
@@ -264,24 +264,10 @@ export const BLOCK_SKILL_TICK = 10;
  */
 export const BORN_TIME = 1;
 
-// The battle-start deployment interval lives in shared/constants.js: the browser's audio.js times the 部署 line by it and
-// can only import from /shared/ and /sim/ (this module is served as /sim/constants.js, not under its repository path).
-export { PREBUILT_INTERVAL } from '../../shared/constants.js';
-/**
- * State of a knocked-out operator waiting to redeploy on the tile it lies on (b.snap `down` entries, Battle.snapshot):
- * its respawn timer runs (COUNTING), then it waits for the player's DP to reach its cost (WAIT_DP) or for its tile to be
- * free (WAIT_TILE — a safeguard: no ally deploys on a body's tile, Battle.downOn). render/units.js mirrors these codes.
- */
-export const DOWN_STATE = Object.freeze({ COUNTING: 0, WAIT_DP: 1, WAIT_TILE: 2 });
-/**
- * Removal reason of an operator that enters a battle already knocked out: a 联防 helper's operator down at the end of
- * its own combat (PlayerBattleInput `carryState.down`; PRTS 卫戍协议/帮助 §联防阶段 "上一阶段为退场状态的干员强制退场").
- * Battle.start deploys it with everyone, then withdraws it at once with HP 0 — down on its own tile like a knocked-out
- * operator (Battle.isDown, b.snap `down`), its redeploy timer running from then — without the knock-out hooks (`kill`,
- * `death` with reason 'killed'), which fired in its own combat. render/app.js mirrors the string (no fall, no death
- * burst).
- */
-export const FORCED_EXIT = 'forcedExit';
+// What the page reads too lives in shared/constants.js, the one module both sides import: the battle-start deployment
+// interval (audio.js times the 部署 line by it), a knocked-out operator's state and the forced exit's reason (render/).
+export { DOWN_STATE, PREBUILT_INTERVAL } from '../../shared/constants.js';
+export { FORCED_EXIT };
 /** Removal reasons that put a summon with a 战术点形态 in that form: the fatal hit, a 撤退 (manual or forced). 'expired' (its owner leaving, the deploy limit) and 'raid' (an instant redeploy) never do. */
 export const TAC_EXITS = new Set(['killed', 'retreat', FORCED_EXIT]);
 

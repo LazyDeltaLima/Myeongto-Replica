@@ -13,6 +13,7 @@
 // 销毁 on items and Arts (research 09 §5 / §6.5).
 
 import { GEO } from '../../../../shared/constants.js';
+import { DEFAULT_DIR, DIRS, dirOf, mirrorDir, rotateOffset } from '../../../../shared/dir.js';
 import { attackRangeGrid } from '../../../../shared/loadoutRecord.js';
 import { N_ } from '../../../../shared/i18n.js';
 import { isObj } from '../../../../shared/values.js';
@@ -33,50 +34,20 @@ import { isObj } from '../../../../shared/values.js';
  *   getItem: (id: string) => UnitRecord | null | undefined, chessRecord?: (rec: ChessRecord) => ChessRecord | null | undefined }} FaceLookups
  */
 
-export const DIRS = Object.freeze(['UP', 'RIGHT', 'DOWN', 'LEFT']);
-export const DEFAULT_DIR = 'RIGHT';
+export { DIRS, rotateOffset };
 /** Dead-zone radius of the wheel, in tiles (research 09 §1.2: ~0.5 tile). */
 export const DEAD_ZONE_TILES = 0.5;
-
-/** Row / column unit step of a direction (row 0 = bottom). */
-export const DIR_VEC = Object.freeze({
-  UP: Object.freeze({ dr: 1, dc: 0 }),
-  RIGHT: Object.freeze({ dr: 0, dc: 1 }),
-  DOWN: Object.freeze({ dr: -1, dc: 0 }),
-  LEFT: Object.freeze({ dr: 0, dc: -1 }),
-});
 
 /** Chinese label (for aria / tooltips). */
 /** @type {Readonly<Record<string, string>>} */
 export const DIR_LABEL = Object.freeze({ UP: N_('上'), RIGHT: N_('右'), DOWN: N_('下'), LEFT: N_('左') });
 
 /**
- * Normalise any direction spelling ('up', 'Right', 1/−1 facing) to UP|RIGHT|DOWN|LEFT; unknown → `fallback`.
+ * Any direction spelling ('up', 'Right', 1/−1 facing) as UP|RIGHT|DOWN|LEFT; unknown → `fallback` as given, null too (the
+ * rules' own shared/dir.js normDir always answers a direction).
  * @param {unknown} d @param {string | null} [fallback]
  */
-export function normDir(d, fallback = DEFAULT_DIR) {
-  if (typeof d === 'string') {
-    const u = d.trim().toUpperCase();
-    if (DIRS.includes(u)) return u;
-  }
-  if (d === -1) return 'LEFT';
-  if (d === 1) return 'RIGHT';
-  return fallback;
-}
-
-/**
- * Rotate a range offset given relative to facing RIGHT (DESIGN §3).
- * @param {number} dr @param {number} dc @param {unknown} dir @returns {[number, number]}
- */
-export function rotateOffset(dr, dc, dir) {
-  const z = (/** @type {number} */ v) => (v === 0 ? 0 : v); // no −0
-  switch (normDir(dir)) {
-    case 'UP': return [z(dc), z(-dr)];
-    case 'LEFT': return [z(-dr), z(-dc)];
-    case 'DOWN': return [z(-dc), z(dr)];
-    default: return [z(dr), z(dc)];
-  }
-}
+export const normDir = (d, fallback = DEFAULT_DIR) => dirOf(d) ?? fallback;
 
 /**
  * Absolute board tiles of a range grid for a piece standing on (row, col) facing `dir` (clipped to the stage grid,
@@ -128,9 +99,6 @@ export function dirFromDelta(dx, dy, dead = 0) {
   return dy < 0 ? 'UP' : 'DOWN';
 }
 
-/** @type {Readonly<Record<string, string>>} */
-const MIRROR = Object.freeze({ UP: 'UP', RIGHT: 'LEFT', DOWN: 'DOWN', LEFT: 'RIGHT' });
-
 /**
  * Board direction of a direction picked on screen (the wheel's chevrons / arrow keys are screen-oriented). On the
  * right half of the Final Assault prep the board is drawn mirrored (research 09 §1.2: col c → 20 − c, RIGHT ↔ LEFT;
@@ -143,7 +111,7 @@ export function boardDir(dir, mirror = false) {
   if (dir == null) return null;
   const d = normDir(dir, null);
   if (!d) return null;
-  return mirror ? MIRROR[d] : d;
+  return mirror ? mirrorDir(d) : d;
 }
 
 /**

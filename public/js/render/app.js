@@ -131,7 +131,8 @@
 // The helpers live in public/js/render/app/*.js and are re-exported below, so existing imports keep
 // working. createFieldView stays here: it is one closure over the view's own state.
 
-import { GEO, ANIM } from '../../../shared/constants.js';
+import { GEO, ANIM, FORCED_EXIT } from '../../../shared/constants.js';
+import { CHAIN_KINDS } from '../../../shared/faceTurn.js';
 import { wideHalves, widenStageData } from '../../../shared/wideField.js';
 import { dieIsDeath, fxDir, fxForm, leakIsHarmful } from '../../../shared/protocol.js';
 import { Camera, presetCamera, lerpCamera, flyRig, easeInOutCubic, easeOutQuart, pickTile, normRect, SIDE_BY, stageCameraConfig } from './projection.js';
@@ -166,9 +167,9 @@ import { ensurePixi } from './app/pixi.js';
 import { uploadCheck } from './app/gl-check.js';
 import { pieceDirOf, pickUnitOf } from './app/pick.js';
 import { faceEvent } from './face-turn.js'; // a unit turns as its attack starts (render.md 「공격 방향」)
-import { CAMERA_MS, BOARD3D_STABLE_MS, BOARD3D_RETRY_MS, PEN_CAMERA_MS, RANGE_GROUPS, LEADER_HIT_STYLE, LEADER_OVERLAP_STYLE, DRAG_HOLD_TILES, CHAIN_KINDS, DROP_PENDING_MS } from './app/tune.js';
+import { CAMERA_MS, BOARD3D_STABLE_MS, BOARD3D_RETRY_MS, PEN_CAMERA_MS, RANGE_GROUPS, LEADER_HIT_STYLE, LEADER_OVERLAP_STYLE, DRAG_HOLD_TILES, DROP_PENDING_MS } from './app/tune.js';
 import { boardPreference, switchableBox, bandFor, fieldRows, boardArea, viewKind, penShown, leaderShown, soloSideStage, sidePenOf } from './app/view.js';
-import { renderInfo, FORCED_EXIT, showsDeathFx, deviceAsEnemy } from './app/info.js';
+import { renderInfo, showsDeathFx, deviceAsEnemy } from './app/info.js';
 import { resolveAssets, makeData, unitRecordOf, withTimeout, capWait, QUALITY_RES, BOARD_RES, releaseGl } from './app/host.js';
 import { stripeLayers } from './board3d/tileOverlay.js';
 import { createPenLabels } from './penLabels.js';
@@ -274,7 +275,7 @@ import { createRouteCursors, createBattleCursors } from './fxroute.js'; // the b
 export { ensurePixi } from './app/pixi.js';
 export { PEN_CAMERA_MS, LEADER_HIT_STYLE, DRAG_HOLD_TILES } from './app/tune.js';
 export { viewKind, boardArea, bandFor, fieldRows, penShown, leaderShown, boardPreference, switchableBox, soloSideStage, sidePenOf } from './app/view.js';
-export { FORCED_EXIT, showsDeathFx, renderInfo } from './app/info.js';
+export { showsDeathFx, renderInfo } from './app/info.js';
 export { releaseGl } from './app/host.js';
 
 /**
@@ -1707,7 +1708,7 @@ export async function createFieldView(host, options = {}) {
     const units = [];
     for (const e of prepPieces) {
       const u = pickUnitOf(views.get(e.key));
-      if (u) { u.entry = e; units.push(u); }
+      if (u) units.push(Object.assign(u, { entry: e }));
     }
     const best = pickOnTile(units, groundTile(x, y))?.entry;
     if (!best) return null;

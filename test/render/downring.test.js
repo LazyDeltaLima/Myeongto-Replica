@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { installFakePixi, fakeViewCtx } from './fakepixi.js';
 import { presetCamera } from '../../public/js/render/projection.js';
 import { SnapshotBuffer, normalizeSnapshot, TUPLE } from '../../public/js/render/interp.js';
-import { FORCED_EXIT as SIM_FORCED_EXIT } from '../../server/sim/constants.js';
+import { FORCED_EXIT } from '../../server/sim/constants.js';
 
 let fake, UnitView, DOWN_STATE, DOWN_LOOK, T;
 before(async () => {
@@ -144,8 +144,7 @@ describe('knocked-down operator (UnitView.setDown)', () => {
   });
 
   test('an operator entering the battle knocked out (联防, reason FORCED_EXIT): the held pose at once, no death burst, then its ring', async () => {
-    const { FORCED_EXIT, showsDeathFx } = await import('../../public/js/render/app.js');
-    assert.equal(FORCED_EXIT, SIM_FORCED_EXIT, 'the renderer mirrors the sim reason');
+    const { showsDeathFx } = await import('../../public/js/render/app.js');
     const info = { side: 'ally', kind: 'chess' };
     assert.equal(showsDeathFx(info, false, dieIsDeath(['die', 1, FORCED_EXIT])), false, 'no death particles');
     assert.equal(showsDeathFx(info, false, dieIsDeath(['die', 1, 'killed'])), true, 'a knock-out keeps them');

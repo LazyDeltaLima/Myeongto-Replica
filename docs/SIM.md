@@ -23,7 +23,7 @@ server/sim/
   damage.js        damage / heal pipeline, shields, dodge, element gauges
   targeting.js     range grids (rotated by the unit direction), target filters, priorities
   body.js          where a unit can be hit: huge units' hit rectangles — the helper of every range test on enemies
-  dir.js           the 4 deploy directions: vectors, rotation, mirror (shared with server/match and browsers)
+  dir.js           the 4 deploy directions: shared/dir.js (names, vectors, rotation, mirror) + what only the sim and server/match need
   projectiles.js   projectile flight & impact
   skills.js        SkillRuntime (SP, charges, triggers, kinds, SkillSpec)
   ai.js            operator attack loop, enemy route following / blocking / attacks

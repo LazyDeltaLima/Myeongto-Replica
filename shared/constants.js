@@ -121,6 +121,21 @@ export const PHASE = Object.freeze({
   RESULT: 'RESULT',
 });
 
+/** The phases before a round's battle: 回合开始, 机变, 休整期. @type {ReadonlySet<unknown>} */
+export const PREP_PHASES = new Set([PHASE.ROUND_START, PHASE.SP_DRAFT, PHASE.PREP]);
+/** The phases a battle runs in: a field can surrender, the page shows its combat screen, a skill's loop sounds. @type {ReadonlySet<unknown>} */
+export const BATTLE_PHASES = new Set([PHASE.COMBAT, PHASE.UNITE, PHASE.FINAL_ASSAULT, PHASE.HIDDEN_CORE]);
+/** The battle phases a solo match may pause (it has no 联防). @type {ReadonlySet<unknown>} */
+export const PAUSE_PHASES = new Set([PHASE.COMBAT, PHASE.FINAL_ASSAULT, PHASE.HIDDEN_CORE]);
+/** The phases a restart can be proposed in: from the first round on — never the briefing (重新抽取) or the draft. @type {ReadonlySet<unknown>} */
+export const RESTART_PHASES = new Set([PHASE.BATTLE_CHECK, ...PREP_PHASES, ...BATTLE_PHASES, PHASE.SETTLE]);
+/**
+ * The start steps, where only the waiting-room vote opens (maintainer decision 2026-11-26): the way back to the room
+ * before the first round; a new match there stays the briefing's 重新抽取.
+ * @type {ReadonlySet<unknown>}
+ */
+export const ROOM_VOTE_START_PHASES = new Set([PHASE.INFO_CHECK, PHASE.BAND_DRAFT, PHASE.DIY_CHOOSE]);
+
 export const PHASE_NAMES = {
   LOBBY: N_('等待中'), INFO_CHECK: N_('确认本局信息'), BAND_DRAFT: N_('选择策略'), DIY_CHOOSE: N_('确定自选编队'), BATTLE_CHECK: N_('协议启动'),
   ROUND_START: N_('回合开始'), SP_DRAFT: N_('机变阶段'), PREP: N_('休整期'), COMBAT: N_('作战中'), UNITE: N_('联防阶段'),
@@ -168,6 +183,25 @@ export const SKILL_SUMMON_START_DEPLOY = true;
  * audio.js times the battle start's 部署 line by it.
  */
 export const PREBUILT_INTERVAL = 0.2;
+
+/**
+ * State of a knocked-out operator waiting to redeploy on the tile it lies on (b.snap `down` entries, Battle.snapshot):
+ * its respawn timer runs (COUNTING), then it waits for the player's DP to reach its cost (WAIT_DP) or for its tile to be
+ * free (WAIT_TILE — a safeguard: no ally deploys on a body's tile, Battle.downOn). render/units.js draws the ring by it.
+ */
+export const DOWN_STATE = Object.freeze({ COUNTING: 0, WAIT_DP: 1, WAIT_TILE: 2 });
+/**
+ * Removal reason of an operator that enters a battle already knocked out: a 联防 helper's operator down at the end of
+ * its own combat (PlayerBattleInput `carryState.down`; PRTS 卫戍协议/帮助 §联防阶段 "上一阶段为退场状态的干员强制退场").
+ * Battle.start deploys it with everyone, then withdraws it at once with HP 0 — down on its own tile like a knocked-out
+ * operator (Battle.isDown, b.snap `down`), its redeploy timer running from then — without the knock-out hooks (`kill`,
+ * `death` with reason 'killed'), which fired in its own combat. Its view goes straight to the held knocked-down pose
+ * (render/app.js, UnitView.die(true)): no fall, no death burst.
+ */
+export const FORCED_EXIT = 'forcedExit';
+
+/** Bond id of 调和 (bonds.json maniShip, "激活时使场上核心盟约的激活人数+1"). */
+export const HARMONY_BOND = 'maniShip';
 
 /**
  * Official per-bond layer cap (docs/research/11-limits-official.md §1): the client's

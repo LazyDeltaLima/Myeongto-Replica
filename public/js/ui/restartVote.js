@@ -13,7 +13,7 @@ import { actions } from './gameActions.js';
 import { localAsset } from '../data.js';
 import { t } from '../../../shared/i18n.js';
 import { playerName } from '../../../shared/botNames.js';
-import { PHASE } from '../../../shared/constants.js';
+import { RESTART_PHASES, ROOM_VOTE_START_PHASES } from '../../../shared/constants.js';
 import { cx } from '../util.js';
 
 /** @import { Pub, PubPlayer } from './gameLogic/shared.js' */
@@ -21,13 +21,6 @@ import { cx } from '../util.js';
  * @typedef {{ by?: string, yes?: string[], deadline?: number, ms?: number, target?: string, [key: string]: unknown }} VoteState
  *   an open vote (m.public restartVote, a field's surrenderVote)
  */
-
-/** The phases a restart can be proposed in (server restart.js RESTART_PHASES). @type {Set<string | undefined>} */
-const RESTART_PHASES = new Set([PHASE.BATTLE_CHECK, PHASE.ROUND_START, PHASE.SP_DRAFT, PHASE.PREP, PHASE.COMBAT, PHASE.UNITE,
-  PHASE.SETTLE, PHASE.FINAL_ASSAULT, PHASE.HIDDEN_CORE]);
-
-/** The start steps, where only the 返回等待室 vote opens (server restart.js ROOM_VOTE_START_PHASES). @type {Set<string | undefined>} */
-const ROOM_VOTE_START_PHASES = new Set([PHASE.INFO_CHECK, PHASE.BAND_DRAFT, PHASE.DIY_CHOOSE]);
 
 /**
  * The seats a restart needs (server restartVoters): humans still in and not under AI 托管, the eliminated included.

@@ -16,9 +16,10 @@
 // the same side (docs/rules/sim.md 「투사체의 출발·도착 점」 모델의 앞·뒤와 좌우, docs/rules/render.md 「공격 방향」).
 // Map axes as the sim's: x = column, y = row, UP = +y (row 0 is the bottom). Pure: no Node API (the sim imports it).
 
-/** The four directions in the client's `SharedConsts.Direction` order (UP 0, RIGHT 1, DOWN 2, LEFT 3) and vectors. */
-const DIRS = ['UP', 'RIGHT', 'DOWN', 'LEFT'];
-const VEC = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+import { DIR_STEP, DIRS, isDir } from './dir.js';
+
+/** Each direction's vector, in the order of DIRS. */
+const VEC = DIRS.map((d) => DIR_STEP[d]);
 /** CharacterAnimator constants. */
 export const LR_TOLERANCE = 0.2;
 export const LR_ADDON = 0.25;
@@ -68,7 +69,7 @@ export function parseDir(dx, dy, addon = 0) {
  * @returns {FaceState}
  */
 export function faceOf(dir) {
-  const d = typeof dir === 'string' && DIRS.includes(dir) ? dir : 'RIGHT';
+  const d = isDir(dir) ? dir : 'RIGHT';
   const [x, y] = dirVector(d);
   return { lr: dir === 'LEFT' ? -1 : 1, ud: dir === 'UP' ? 'UP' : 'DOWN', dir4: d, to: { x, y }, third: dir === 'DOWN', home: d };
 }
@@ -80,7 +81,7 @@ export function faceOf(dir) {
  * @returns {FaceState}
  */
 export function faceNow(f, dir) {
-  return f.home == null || f.home === (typeof dir === 'string' && DIRS.includes(dir) ? dir : 'RIGHT') ? f : faceOf(dir);
+  return f.home == null || f.home === (isDir(dir) ? dir : 'RIGHT') ? f : faceOf(dir);
 }
 
 /**
@@ -110,7 +111,7 @@ export function turnFace(f, dx, dy, idle = false) {
 
 /** The vector of a direction name (UP = +y). @param {string | null | undefined} dir */
 export function dirVector(dir) {
-  return VEC[Math.max(0, DIRS.indexOf(/** @type {string} */ (dir)))];
+  return isDir(dir) ? DIR_STEP[dir] : DIR_STEP.UP;
 }
 
 /**

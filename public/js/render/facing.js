@@ -64,7 +64,7 @@ export class FacingMarker {
   }
 
   /**
-   * Lay it at world (x, y, z) facing `step` ([dx, dy], render/units.js DIR_STEP) with camera `cam`; `alpha` the unit's.
+   * Lay it at world (x, y, z) facing `step` ([dx, dy], shared/dir.js DIR_STEP) with camera `cam`; `alpha` the unit's.
    * @param {Camera} cam @param {number} x @param {number} y @param {number} z @param {readonly number[]} step
    * @param {number} alpha
    */

@@ -1,9 +1,5 @@
 // public/js/render/app/tune.js — camera, drag and highlight tunables of the field view.
 
-// 'atk' kinds the facing reads too, kept with it (shared/faceTurn.js): a bounce's ('chain', 'chainHeal': its first id is the
-// previous bounce target) and an enemy's running-ability shots (no plain-attack effects, no turn at the shot)
-import { CHAIN_KINDS, ABILITY_SHOT_ATKS } from '../../../../shared/faceTurn.js';
-
 const CAMERA_MS = 750;
 
 /** Camera pan to / from the enemy preview pen (configBlackBoard move_time 0.25, OutQuart: render/projection.js flyRig). */
@@ -28,8 +24,6 @@ const RANGE_GROUPS = new Set(['facing', 'range', 'rangeStand', 'select', 'sel', 
 export const LEADER_HIT_STYLE = Object.freeze({ group: 'leaderHit', color: 0xff0000, fill: 0.3, line: 0.95 });
 export const LEADER_OVERLAP_STYLE = Object.freeze({ group: 'leaderHitOver', color: 0xff4800, fill: 0.3, line: 0.95 });
 
-export { ABILITY_SHOT_ATKS };
-
 const DROP_PENDING_MS = 1300;
 
 /**
@@ -39,4 +33,4 @@ const DROP_PENDING_MS = 1300;
  */
 export const DRAG_HOLD_TILES = 0.45;
 
-export { CAMERA_MS, BOARD3D_RETRY_MS, BOARD3D_STABLE_MS, RANGE_GROUPS, CHAIN_KINDS, DROP_PENDING_MS };
+export { CAMERA_MS, BOARD3D_RETRY_MS, BOARD3D_STABLE_MS, RANGE_GROUPS, DROP_PENDING_MS };

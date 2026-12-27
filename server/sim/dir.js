@@ -10,21 +10,14 @@
 // Assault player is mirrored: col c → 20 − c with RIGHT ↔ LEFT (UP / DOWN unchanged) — `mirrorDir`.
 // The legacy scalar facing (+1 / −1) survives only as the derived horizontal sign `hSign(dir)` (sprite flip).
 
-import { DEFAULT_DIR, isDir, normDir, rotateOffset } from '../../shared/dir.js';
+import { DEFAULT_DIR, DIR_VEC, DIRS, isDir, mirrorDir, normDir, rotateOffset } from '../../shared/dir.js';
 
 /** @typedef {import('../../shared/dir.js').Dir} Dir */
 
-export { DEFAULT_DIR, isDir, normDir, rotateOffset };
+export { DEFAULT_DIR, DIR_VEC, DIRS, isDir, mirrorDir, normDir, rotateOffset };
 
-export const DIRS = Object.freeze(['UP', 'RIGHT', 'DOWN', 'LEFT']);
-/** Forward vector [dRow, dCol] per direction. */
-export const DIR_VEC = Object.freeze({
-  UP: Object.freeze([1, 0]), RIGHT: Object.freeze([0, 1]), DOWN: Object.freeze([-1, 0]), LEFT: Object.freeze([0, -1]),
-});
 /** @type {Readonly<Record<Dir, Dir>>} */
 const OPPOSITE = Object.freeze({ UP: 'DOWN', DOWN: 'UP', RIGHT: 'LEFT', LEFT: 'RIGHT' });
-/** @type {Readonly<Record<Dir, Dir>>} */
-const MIRROR = Object.freeze({ UP: 'UP', DOWN: 'DOWN', RIGHT: 'LEFT', LEFT: 'RIGHT' });
 
 /** Forward vector [dRow, dCol] of a direction (junk ⇒ RIGHT). @param {unknown} d */
 export const dirVec = (d) => DIR_VEC[normDir(d)];
@@ -42,8 +35,6 @@ export function toLocal(ar, ac, d) {
 
 /** Horizontal sign for sprite flipping (LEFT ⇒ −1, everything else +1). @param {unknown} d */
 export const hSign = (d) => (normDir(d) === 'LEFT' ? -1 : 1);
-/** RIGHT ↔ LEFT (the Final Assault right-side mirror); UP / DOWN unchanged. @param {unknown} d */
-export const mirrorDir = (d) => MIRROR[normDir(d)];
 /** @param {unknown} d */
 export const oppositeDir = (d) => OPPOSITE[normDir(d)];
 /** Are two directions perpendicular? @param {unknown} a @param {unknown} b */

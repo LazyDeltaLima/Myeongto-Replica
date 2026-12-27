@@ -1,7 +1,7 @@
 // ui/gameLogic/phases.js — phase families, banners, the round's result box and 战斗结束 sound, countdowns. Re-exported
 // from ../gameLogic.js.
 
-import { PHASE } from '../../../../shared/constants.js';
+import { BATTLE_PHASES, PHASE, PREP_PHASES } from '../../../../shared/constants.js';
 import { bossLevelSeconds } from './matchStatus.js';
 import { clamp, int, isSoloMatch, sortedPlayers } from './shared.js';
 import { normalizeSp } from './draft.js';
@@ -10,13 +10,9 @@ import { playerName } from '../../../../shared/botNames.js';
 import { seasonFeature } from '../../../../shared/seasons.js';
 import { isObj } from '../../../../shared/values.js';
 
+/** @import { Bag, Pub } from './shared.js' */
 
 // ---- phases ----------------------------------------------------------------------------------------
-
-/** @type {Set<string | null | undefined>} */
-const COMBAT_PHASES = new Set([PHASE.COMBAT, PHASE.UNITE, PHASE.FINAL_ASSAULT, PHASE.HIDDEN_CORE]);
-/** @type {Set<string>} */
-const PREP_PHASES = new Set([PHASE.PREP, PHASE.SP_DRAFT, PHASE.ROUND_START]);
 
 /**
  * Which screen family a phase belongs to.
@@ -32,13 +28,13 @@ export function phaseMode(phase) {
   if (phase === PHASE.BATTLE_CHECK) return 'boot';
   if (phase === PHASE.RESULT) return 'result';
   if (phase === PHASE.SETTLE) return 'settle';
-  if (COMBAT_PHASES.has(phase)) return 'combat';
+  if (BATTLE_PHASES.has(phase)) return 'combat';
   if (PREP_PHASES.has(phase)) return 'prep';
   return 'prep';
 }
 
 /** @param {string | null | undefined} phase */
-export const isCombatPhase = (phase) => COMBAT_PHASES.has(phase);
+export const isCombatPhase = (phase) => BATTLE_PHASES.has(phase);
 /**
  * The HUD's "你已被淘汰，可继续观战队友" pill of an eliminated player: outside combat only — in combat and in the SETTLE
  * after it the combat HUD (screens/game.js CombatHud, rendered for mode 'settle' too) already says it, and two
@@ -46,7 +42,7 @@ export const isCombatPhase = (phase) => COMBAT_PHASES.has(phase);
  * @param {boolean} alive
  * @param {string|null|undefined} phase
  */
-export const showDeadPill = (alive, phase) => !alive && !COMBAT_PHASES.has(phase) && phase !== PHASE.SETTLE;
+export const showDeadPill = (alive, phase) => !alive && !BATTLE_PHASES.has(phase) && phase !== PHASE.SETTLE;
 /** @param {string | null | undefined} phase */
 export const isBossPhase = (phase) => phase === PHASE.FINAL_ASSAULT || phase === PHASE.HIDDEN_CORE;
 /**
@@ -69,7 +65,7 @@ export const bossRoundOf = (pub, mode) => pub?.bossRound ?? mode?.bossRound ?? p
 /**
  * Banner shown when a phase starts: { title, sub?, tone } or null.
  * @param {string|null|undefined} phase
- * @param {any} pub m.public
+ * @param {Pub | null | undefined} pub m.public
  * @param {{ alive?: boolean, spectator?: boolean }} [viewer] the local viewer (screens/game.js): `alive` false for an
  *   eliminated player, `spectator` for a spectator seat — it has no row in m.public, so `pub` cannot tell
  */
@@ -178,7 +174,7 @@ export function ownRoundLoss(cost) {
  * with another player still in — the round may go on into a 联防 (server/match/unite.js planUnite: co-op only, ≥ 1 leaker
  * and ≥ 1 perfect player alive), after which the leaker's and the helpers' banners both come. A solo match shows at once.
  * @param {{ kind?: string } | null | undefined} over battleOverOf
- * @param {any} pub m.public @param {string|null|undefined} selfId the viewer's playerId
+ * @param {Pub | null | undefined} pub m.public @param {string|null|undefined} selfId the viewer's playerId
  */
 export function holdsBattleEnd(over, pub, selfId) {
   if (!over || !isObj(pub)) return false;
@@ -258,12 +254,12 @@ export function countdownState(deadline, now, total, warnAt = 10) {
  * state; maintainer decision 2026-10-14). The match steps take theirs from autoChessData.enterStepList `hintTime`
  * (config.timers: INFO_CHECK 5, BAND_CHECK 15, BATTLE_CHECK 0); every other phase from constData
  * hintTime{Normal,Special,Fight,Dot}Phase, all 10.
- * @param {any} pub m.public
- * @param {any} [config] data/config.json
+ * @param {Pub | null | undefined} pub m.public
+ * @param {unknown} [config] data/config.json
  * @returns {number}
  */
 export function countdownWarnAt(pub, config) {
-  const timers = isObj(config?.timers) ? config.timers : {};
+  const timers = isObj(config) && isObj(config.timers) ? config.timers : {};
   const num = (/** @type {number} */ v) => (Number.isFinite(v) && v >= 0 ? v : null);
   switch (pub?.phase) {
     case PHASE.INFO_CHECK: return num(timers.infoCheckHint) ?? 5;
@@ -275,8 +271,8 @@ export function countdownWarnAt(pub, config) {
 
 /**
  * Nominal length (s) of the current timed phase from data/config.json, or null when unknown/untimed.
- * @param {any} pub m.public
- * @param {any} config data/config.json
+ * @param {Pub | null | undefined} pub m.public
+ * @param {Bag | null | undefined} config data/config.json
  * @param {string|null} [myId]
  */
 export function phaseTotalSeconds(pub, config, myId = null) {

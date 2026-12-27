@@ -2,14 +2,12 @@
 /** @import { PlayerState } from '../PlayerState.js' */
 /** @import { Battle } from '../../sim/Battle.js' */
 /** @import { MatchField } from './common.js' */
-import { PHASE, ERR } from '../../../shared/constants.js';
+import { BATTLE_PHASES, ERR } from '../../../shared/constants.js';
 import { OK, fail } from './common.js';
 import { syntheticResult } from '../fields.js';
 
 export const SURRENDER_VOTE_MS = 30000;
 const SURRENDER_RETRY_MS = 60000;
-/** @type {Set<string>} */
-const PHASES = new Set([PHASE.COMBAT, PHASE.UNITE, PHASE.FINAL_ASSAULT, PHASE.HIDDEN_CORE]);
 const leakLp = (/** @type {{ perPlayer: Record<string, { leaked: Array<{ lpr?: number }> }> }} */ result) => Object.values(result.perPlayer).reduce((n, p) => n + p.leaked.reduce((s, l) => s + (l.lpr ?? 1), 0), 0);
 
 export class MatchSurrender {
@@ -28,7 +26,7 @@ export class MatchSurrender {
       const v = f.surrenderVote;
       if (!v) continue;
       const voters = this.surrenderVoters(f);
-      if (!PHASES.has(this.phase) || !f.live || f.done || f.surrendering || voters.length !== v.voters.length
+      if (!BATTLE_PHASES.has(this.phase) || !f.live || f.done || f.surrendering || voters.length !== v.voters.length
         || voters.some(p => !p.connected || !v.voters.includes(p.playerId))) this._closeSurrenderVote(f);
     }
   }
@@ -47,7 +45,7 @@ export class MatchSurrender {
    * @this {Match}
    */
   voteSurrender(ps, { fieldId, battleId, op }) {
-    if (!PHASES.has(this.phase) || this.ended || this.disposed || this.restartOutcome || this._finalEnding) return fail(ERR.WRONG_PHASE);
+    if (!BATTLE_PHASES.has(this.phase) || this.ended || this.disposed || this.restartOutcome || this._finalEnding) return fail(ERR.WRONG_PHASE);
     const f = this.fields.find(x => x.fieldId === fieldId && this.surrenderToken(x) === battleId);
     // (a field the server runs, not a client's: its battle is up)
     if (!f || !f.live || f.done || f.surrendering || f.verifyJob || f.heldResult || (!f.cc && /** @type {Battle} */ (f.battle).finished)) return fail(ERR.WRONG_PHASE);

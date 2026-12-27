@@ -26,16 +26,22 @@
 // `tier` = number of thresholds reached (downward: 1 when active); `active = tier ≥ 1`.
 // Layers (`ps.layers[bondId]`) persist the whole match; they are reported for every bond but only matter while active.
 
-import { layerGainRoom } from '../../shared/constants.js';
+import { HARMONY_BOND, layerGainRoom } from '../../shared/constants.js';
 /** @import { GameData } from './gamedata.js' */
-/** @typedef {{ board: Map<string, any>, hand: Array<any>, layers: Record<string, number>, bondCountBonus?: Record<string, number>, relicMembers?: Record<string, number> }} BondsPlayer */
+/** A piece on the board or in the hand, as the counts read it. @typedef {{ id: string, kind?: string, items?: Array<{ id: string }>, [key: string]: unknown }} BondPiece */
+/**
+ * A bonds.json record, the fields the counts read.
+ * @typedef {{ thresholds?: number[], activeCount?: number, maxCount?: number | null, countMode?: string, thresholdTemplate?: string, isCore?: boolean,
+ *   [key: string]: unknown }} BondRec
+ */
+/** @typedef {{ board: Map<string, BondPiece>, hand: Array<BondPiece | null>, layers: Record<string, number>, bondCountBonus?: Record<string, number>, relicMembers?: Record<string, number> }} BondsPlayer */
 /**
  * One entry of bondList.
  * @typedef {{ bondId: string, count: number, active: boolean, tier: number, layers: number, harmony?: number, relic?: number, off?: true,
  *   thresholds?: number[], countsHand?: boolean }} BondEntry
  */
 
-export const HARMONY_BOND = 'maniShip';
+export { HARMONY_BOND };
 const DEPUTY_BOND = 'deputShip';
 
 /**
@@ -49,7 +55,7 @@ export function pieceBonds(gd, piece) {
   const out = c && Array.isArray(c.bonds) ? c.bonds.slice() : [];
   const items = Array.isArray(piece.items) ? piece.items : [];
   if (items.length >= 2) {
-    const recs = /** @type {Record<string, any>[]} */ (items.map((it) => gd.item(it.id)).filter(Boolean));
+    const recs = /** @type {{ canGiveBond?: unknown, giveBondId?: unknown }[]} */ (items.map((it) => gd.item(it.id)).filter(Boolean));
     if (recs.some((r) => r.canGiveBond)) {
       for (const r of recs) {
         if (r.canGiveBond) continue;
@@ -69,7 +75,7 @@ export function pieceBonds(gd, piece) {
 function membership(gd, ps) {
   const boardChess = [];
   for (const p of ps.board.values()) if (p && p.kind === 'chess') boardChess.push(p);
-  const handChess = ps.hand.filter((p) => p && p.kind === 'chess');
+  const handChess = /** @type {BondPiece[]} */ (ps.hand.filter((p) => p && p.kind === 'chess'));
   const onBoard = new Map();
   const onBoardVariant = new Map();
   const inHand = new Map();
@@ -99,7 +105,7 @@ function membership(gd, ps) {
  * @param {BondsPlayer} ps
  */
 function rawCount(gd, id, mem, ps) {
-  const bond = /** @type {Record<string, any>} */ (gd.bond(id));
+  const bond = /** @type {BondRec} */ (gd.bond(id));
   let count;
   if (bond.countMode === 'BOARD_ALL_CHESS' || bond.thresholdTemplate === 'count_threshold_upward_golden') {
     count = mem.goldenOnBoard;
@@ -152,7 +158,7 @@ export function computeBonds(gd, ps) {
   const harmony = gd.bond(HARMONY_BOND);
   const harmonyActive = harmony && raw[HARMONY_BOND] != null && tierFor(harmony, raw[HARMONY_BOND]) >= 1;
   for (const id of Object.keys(raw)) {
-    const bond = /** @type {Record<string, any>} */ (gd.bond(id));
+    const bond = /** @type {BondRec} */ (gd.bond(id));
     const harmonyBonus = harmonyActive && bond.isCore && (onBoard.get(id)?.size ?? 0) >= 1 ? 1 : 0;
     const real = onBoard.get(id)?.size ?? 0;
     const relic = real >= 1 && Number.isInteger(ps.relicMembers?.[id]) ? Math.max(0, /** @type {number} */ (ps.relicMembers?.[id])) : 0;
@@ -179,7 +185,7 @@ export function computeBonds(gd, ps) {
  * { count, layers } }, null when the mode switches nothing off. Only the views use it (bondList `off`) — the strip shows
  * such a bond as a grey 本局禁用 disc instead of leaving the player to wonder why it does nothing (0.1.3).
  * @param {import('./gamedata.js').GameData} gd
- * @param {{ board: Map<string, any>, hand: Array<any>, layers: Record<string, number>, bondCountBonus?: Record<string, number> }} ps
+ * @param {BondsPlayer} ps
  * @returns {Record<string, { count: number, layers: number }>|null}
  */
 export function offBondCounts(gd, ps) {
@@ -197,24 +203,24 @@ export function offBondCounts(gd, ps) {
 
 /**
  * Ascending member-count thresholds of a bond (fallback: activeCount).
- * @param {Record<string, any>} bond
+ * @param {BondRec} bond
  * @returns {number[]}
  */
 export function thresholdsOf(bond) {
   if (Array.isArray(bond.thresholds) && bond.thresholds.length) return bond.thresholds.filter((/** @type {unknown} */ n) => Number.isFinite(n)).sort((/** @type {number} */ a, /** @type {number} */ b) => a - b);
-  if (Number.isFinite(bond.activeCount)) return [bond.activeCount];
+  if (Number.isFinite(bond.activeCount)) return [/** @type {number} */ (bond.activeCount)];
   return [2];
 }
 
 /**
  * Tier for a member count (downward bonds: 1 while 1 ≤ count ≤ maxCount).
- * @param {Record<string, any>} bond
+ * @param {BondRec} bond
  * @param {number} count
  */
 export function tierFor(bond, count) {
   const th = thresholdsOf(bond);
   if (bond.thresholdTemplate === 'count_threshold_downward') {
-    const max = Number.isFinite(bond.maxCount) ? bond.maxCount : th[0];
+    const max = Number.isFinite(bond.maxCount) ? /** @type {number} */ (bond.maxCount) : th[0];
     return count >= th[0] && count <= max ? 1 : 0;
   }
   let t = 0;
@@ -264,7 +270,7 @@ export function bondList(gd, bonds, { full = false, off = null } = {}) {
     if (/** @type {number} */ (b.relic) > 0) e.relic = b.relic;
     list.push(extras(e));
   }
-  list.sort((a, b) => (/** @type {any} */ (b.active) - /** @type {any} */ (a.active)) || (b.layers - a.layers) || ((order.get(a.bondId) ?? 99) - (order.get(b.bondId) ?? 99)));
+  list.sort((a, b) => (Number(b.active) - Number(a.active)) || (b.layers - a.layers) || ((order.get(a.bondId) ?? 99) - (order.get(b.bondId) ?? 99)));
   if (off) {
     for (const bondId of gd.bondIds) {
       const o = off[bondId];

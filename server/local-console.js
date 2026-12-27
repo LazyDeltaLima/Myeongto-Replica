@@ -63,7 +63,7 @@ import { PlayerState } from './match/PlayerState.js';
 import { Match } from './match/Match.js';
 import { diyRecord, diySlot, diySlotIds, isDiyModule } from '../shared/diy.js';
 import { localDiyPool } from '../shared/local-diy.js';
-import { checkDiyPicks } from '../shared/protocol.js';
+import { checkDiyPicks, MODULE_NONE } from '../shared/protocol.js';
 import { strengthenedItemId } from '../shared/local.js';
 import { diyGameData } from './match/player/diy.js';
 import { KITTED_CHARS } from './sim/content/kits/index.js';
@@ -151,7 +151,6 @@ if (FIXED_FUNDS != null) {
 
 // ---- 自选 picks (con.addDiy) ----------------------------------------------------------------------------------------
 
-const MODULE_NONE = 'none';
 const formKey = (/** @type {number} */ tier, /** @type {boolean} */ elite) => (elite ? `2/60/7/${tier === 6 ? 3 : 1}` : '2/1/4/0');
 
 /**

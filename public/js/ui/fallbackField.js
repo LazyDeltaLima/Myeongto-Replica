@@ -23,6 +23,7 @@
 import { render } from '../../vendor/preact.module.js';
 import { html, TierChip, remPx } from './components.js';
 import { GEO } from '../../../shared/constants.js';
+import { isDir } from '../../../shared/dir.js';
 import { wideHalves, widenStageData } from '../../../shared/wideField.js';
 import { avatarUrl, itemIconUrl, tokenAvatarUrl, enemyIconUrl } from '../assetUrls.js';
 import { skinAvatarUrl } from './skins.js';
@@ -661,7 +662,7 @@ export function createFallbackView(host, opts = {}) {
     /** @param {number} uid @param {unknown} dir */
     setPieceDir(uid, dir) {
       const d = typeof dir === 'string' ? dir.toUpperCase() : null;
-      if (d && ['UP', 'RIGHT', 'DOWN', 'LEFT'].includes(d)) st.dirs.set(uid, d); else st.dirs.delete(uid);
+      if (isDir(d)) st.dirs.set(uid, d); else st.dirs.delete(uid);
       schedule();
     },
     resize() {

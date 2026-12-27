@@ -1,6 +1,6 @@
 // ui/gameLogic/camera.js — prep camera, boss-field tile mapping, owner band. Re-exported from ../gameLogic.js.
 
-import { GEO, PHASE } from '../../../../shared/constants.js';
+import { GEO, PHASE, PREP_PHASES } from '../../../../shared/constants.js';
 /** @import { Pub } from './shared.js' */
 import { int } from './shared.js';
 import { isObj } from '../../../../shared/values.js';
@@ -41,9 +41,6 @@ function bossPairOf(pub, myId) {
   return idx < 0 ? null : alive.slice(idx - (idx % 2), idx - (idx % 2) + 2);
 }
 
-/** @type {Set<string | undefined>} */
-const BOSS_PREP_PHASES = new Set([PHASE.ROUND_START, PHASE.SP_DRAFT, PHASE.PREP]);
-
 /**
  * The players framed in green on the team panel (community report of 2026-10-06, item 51: 「同组两个玩家屏幕左边的头像也像原版
  * 那样用绿框框起来」 — the official co-op frame, ui/battle `bg_team_border`): in a boss round (最终攻势 / 隐秘核心) the viewer
@@ -66,7 +63,7 @@ export function teamFrameIds(pub, myId) {
     const f = (Array.isArray(pub.fields) ? pub.fields : []).find((x) => isObj(x) && (x.kind === 'boss' || x.kind === 'hidden') && Array.isArray(x.players) && x.players.includes(myId));
     return f && /** @type {string[]} */ (f.players).length > 1 ? new Set(/** @type {string[]} */ (f.players)) : none;
   }
-  if (!bossRound || !BOSS_PREP_PHASES.has(pub.phase)) return none;
+  if (!bossRound || !PREP_PHASES.has(pub.phase)) return none;
   const pair = bossPairOf(pub, myId);
   return pair && pair.length > 1 ? new Set(pair) : none;
 }

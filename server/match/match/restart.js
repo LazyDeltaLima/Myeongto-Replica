@@ -8,7 +8,7 @@
 
 /** @import { Match } from '../Match.js' */
 /** @import { PlayerState } from '../PlayerState.js' */
-import { PHASE, ERR } from '../../../shared/constants.js';
+import { ERR, RESTART_PHASES, ROOM_VOTE_START_PHASES } from '../../../shared/constants.js';
 import { msg } from '../../../shared/i18n.js';
 import { nameParam } from '../../../shared/botNames.js';
 import { OK, fail } from './common.js';
@@ -17,17 +17,6 @@ import { OK, fail } from './common.js';
 export const RESTART_VOTE_MS = 30000;
 /** After a vote of theirs fails, a seat waits this long before it proposes again (ms; one held button, no spam). */
 export const RESTART_RETRY_MS = 60000;
-
-/** The phases a restart can be proposed in: from the first round on — never the briefing (重新抽取) or the draft. */
-/** @type {Set<string>} */
-export const RESTART_PHASES = new Set([PHASE.BATTLE_CHECK, PHASE.ROUND_START, PHASE.SP_DRAFT, PHASE.PREP, PHASE.COMBAT, PHASE.UNITE,
-  PHASE.SETTLE, PHASE.FINAL_ASSAULT, PHASE.HIDDEN_CORE]);
-/**
- * The start steps, where only the waiting-room vote opens (maintainer decision 2026-11-26): the way back to the room
- * before the first round; a new match there stays the briefing's 重新抽取.
- * @type {Set<string>}
- */
-export const ROOM_VOTE_START_PHASES = new Set([PHASE.INFO_CHECK, PHASE.BAND_DRAFT, PHASE.DIY_CHOOSE]);
 
 export class MatchRestart {
   /**

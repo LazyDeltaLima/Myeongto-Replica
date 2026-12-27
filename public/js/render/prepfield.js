@@ -16,6 +16,7 @@
 // there instead of in the pen, and lights its hit tiles in red beside an operator's orange range preview (render/app.js).
 
 import { BOSS_ROW_OFFSET, GEO } from '../../../shared/constants.js';
+import { isDir, mirrorDir as mirrored } from '../../../shared/dir.js';
 
 /** Board row → display (boss-field) row: row − 7 (shared/deploy.js BOARD_ROWS_ABOVE_BOSS is +7, the inverse). */
 export const BOSS_ROW_SHIFT = BOSS_ROW_OFFSET;
@@ -23,12 +24,10 @@ export const MAX_COL = GEO.COLS - 1;
 
 /** @import { HitArea } from './pick.js' */
 
-/** @type {Readonly<Record<string, string>>} */
-const MIRROR = Object.freeze({ RIGHT: 'LEFT', LEFT: 'RIGHT', UP: 'UP', DOWN: 'DOWN' });
-
 /** RIGHT ↔ LEFT (UP / DOWN unchanged); unknown values pass through. @template T @param {T} d @returns {T | string} */
 export function mirrorDir(d) {
-  return typeof d === 'string' && MIRROR[d.toUpperCase()] ? MIRROR[d.toUpperCase()] : d;
+  const name = typeof d === 'string' ? d.toUpperCase() : null;
+  return isDir(name) ? mirrored(name) : d;
 }
 
 /**

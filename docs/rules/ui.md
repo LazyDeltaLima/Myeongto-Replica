@@ -1644,7 +1644,7 @@ upstream UI 12건 + `66297106`의 테스트 조각(관리자 결정 2026-10-09).
   **대기실 복귀만은 시작 단계에서도**(관리자 결정 2026-11-26): 시뮬레이션 정보 확인(1/3)·전략 선택(2/3)·선발 편성 확정(3/3)의 나가기 창에도 「대기실로 돌아가기」/「대기실 복귀 투표」가
   있고(「재시작」은 없음 — 새 판은 브리핑 「다시 뽑기」 몫), 투표 배너는 세 화면 공통 머리(`StepHeader`) 바로 아래 가운데에 화면 위로 뜬다. 투표는 단계가 바뀌어도
   이어진다(브리핑에서 제안 → 전략 선택에서 통과 가능). 브리핑 「다시 뽑기」가 통과한 뒤에는 열 수 없고, 대기실 복귀가 통과한 뒤에는 「다시 뽑기」·전략 선택 시작이 막힌다.
-  서버 `restart.js ROOM_VOTE_START_PHASES`, 클라 `ui/restartVote.js canProposeRoomReturn`.
+  단계 목록은 `shared/constants.js ROOM_VOTE_START_PHASES` 하나(서버 `restart.js`와 클라 `ui/restartVote.js canProposeRoomReturn`이 읽음).
   재발 방지: `test/match/restart-vote.test.js`(시작 단계 세 곳·다시 뽑기와 서로 막기), `test/ui/restart-vote.e2e.test.js`(브리핑·전략 선택 화면의 단추와 배너 자리).
 - 여는 곳: 왼쪽 위 나가기 버튼의 「시뮬레이션 나가기」 창(`ui/matchChrome.js ExitModal`). 사람이 혼자면(싱글, AI 팀원만) 「재시작」(`重新开始`) — 누르면 바로 끝나고 새 판,
   협동이면 「재시작 투표」(`发起重新开始投票`). 설명 문단은 금색으로 「재시작」/「재시작 투표」. 투표가 열려 있으면 버튼이 꺼진다. 관전석에는 없다.

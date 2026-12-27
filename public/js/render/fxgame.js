@@ -90,13 +90,14 @@ import { chanRec } from './units.js';   // an ability's channel record (echanFin
 import { boomerangThrown, boomerangCaught } from './heldWheel.js'; // local patch: a 回环射手's boomerang leaves / is back in her hand
 import { sideOffset } from './fx/sidecurve.js'; // 2026-12-09: 娜仁图亚 S3's boomerangs swing to the side
 import { PROJ } from './style.js';
-import { ABILITY_SHOT_ATKS } from './app/tune.js';
+import { ABILITY_SHOT_ATKS, CHAIN_KINDS } from '../../../shared/faceTurn.js';
 import { aglGlideBack } from '../../../shared/aglnaGlide.js'; // 予愿安洁莉娜 S2: when her model is back home
-import { bodyTurn, effectTurn, faceSwitchCopy, followDir, playSpeed, upwardMajor } from './fx/face.js'; // 2026-10-11 (maintainer decision 15): `_usePlaybackSpeed` / `_limitedPlaybackSpeed`; 2026-10-22 FollowDirection, SwitchableEffectByFaceDirection; 2026-10-27 a projectile body's turn
+import { bodyTurn, DIR_DEG, effectTurn, FOUR_WAYS, faceSwitchCopy, followDir, playSpeed, upwardMajor } from './fx/face.js'; // 2026-10-11 (maintainer decision 15): `_usePlaybackSpeed` / `_limitedPlaybackSpeed`; 2026-10-22 FollowDirection, SwitchableEffectByFaceDirection; 2026-10-27 a projectile body's turn
 import { kitOfficialPlan, kitOperator, KIT_NO_STAND_IN, MANIFOLD_SWITCH, MANIFOLD_BORN_TRIGGER } from './fx/kitofficial.js'; // 2026-10-16: kit events the buff templates draw
 import { rangeEdges } from './fx/edges.js'; // 2026-11-10: a range's edge lines (RangeLineEffectHandler)
 import { CANNON_KEY, cannonLane, cannonStats } from '../../../shared/stage-cannon.js'; // 盐坨子炮: the sim's lane and period
-import { UF } from '../../../shared/constants.js'; // local patch: the views' skill flag (skillByFlag)
+import { DIR_STEP, DIR_VEC, DIRS, isDir } from '../../../shared/dir.js';
+import { GEO, UF } from '../../../shared/constants.js'; // local patch: the views' skill flag (skillByFlag)
 import { enemyCard } from '../../../shared/ascensionCards.js'; // the 赋予 cards' range effects (eauraFx)
 import { dieIsDeath } from '../../../shared/protocol.js';
 import { netFollow } from '../../../shared/shotFlight.js'; // 2026-12-14: a 捕网's follow target, picked as the sim picks it
@@ -112,6 +113,7 @@ import { animPause, backSide, viewHoldsBuff, clipOf, facesBack, idlePause, immun
  * @import { ModeBind } from './fxmap.js'
  * @import { Plays, EnemyBuffs, PlaySpec, ReadyFx } from './fxstatus.js'
  * @import { StageRec } from './tiles.js'
+ * @import { Dir, Step } from '../../../shared/dir.js'
  * @typedef {UnitView | ItemView | DeviceView} View a view of render/app.js's `views` map
  * @typedef {Map<unknown, View>} Views the `views` map (unit id → view)
  * @typedef {{ id?: unknown, src?: unknown, tgt?: unknown, caster?: unknown, by?: unknown, owner?: unknown, target?: unknown,
@@ -538,7 +540,7 @@ export const TILE_WARN_SKILLS = Object.freeze(/** @type {Readonly<Record<string,
 /**
  * 2026-11-12 (docs/rules/fx.md 「규정 수배 카드 적」): 'atk' kinds that are the shot of the enemy's running ability, not its plain
  * attack — 破城者's SkyProjectile missiles (bounty.js kitUareap, MultiRangedAttack of projectile_enemy_uareap_skill): no
- * plain-attack effects; the projectile shows only at its burst ('explode', AREA_SHOT_BLASTS). The kinds: app/tune.js ABILITY_SHOT_ATKS.
+ * plain-attack effects; the projectile shows only at its burst ('explode', AREA_SHOT_BLASTS). The kinds: shared/faceTurn.js ABILITY_SHOT_ATKS.
  */
 /**
  * 2026-11-12: 'explode' kinds of an ability's projectile bursting where it reached (eprojAreaFx) whose units hit get the
@@ -734,10 +736,6 @@ export function buffProgressOn(list, o, now) {
   }
 }
 
-/** Forward vector [dRow, dCol] of a deploy direction (server/sim/dir.js DIR_VEC; RIGHT for anything else). */
-/** @type {Readonly<Record<string, readonly [number, number]>>} */
-const DIR_FWD = Object.freeze({ UP: [1, 0], RIGHT: [0, 1], DOWN: [-1, 0], LEFT: [0, -1] });
-
 /**
  * The turn of the 土石结构's SpecialPoint0 (prefab trap_032_mound/Graphic/Mesh/SpecialPoint0, local rotation; Graphic and Mesh
  * do not turn, `_enableRotate` 0) — its sand marks are created at that point WITH its turn, not its 0.01 scale (maintainer
@@ -746,8 +744,8 @@ const DIR_FWD = Object.freeze({ UP: [1, 0], RIGHT: [0, 1], DOWN: [-1, 0], LEFT: 
  * this one).
  */
 export const MOUND_SP0_TURN = Object.freeze([-0.5, -0.5, 0.5, 0.5]);
-/** Columns of the battle grid (GEO.WIDE_COLS): a stage's 21, the 8-player mode's wide 联防 field up to 37. */
-const BATTLE_COLS = 37;
+/** Columns of the battle grid: a stage's 21, the 8-player mode's wide 联防 field up to 37. */
+const BATTLE_COLS = GEO.WIDE_COLS;
 /** tan of half the client battle camera's vertical field of view (projection.js OFFICIAL.fovY 40°) — a camera effect's frame. */
 const TAN_CLIENT_HALF_FOV = Math.tan((OFFICIAL.fovY * Math.PI) / 360);
 /** 战场#06's 沙尘暴: its direction → the camera effect (EN template sand_storm[camera_effect]: DOWN → up_to_down …). */
@@ -766,11 +764,11 @@ export function stormMarks(storm, mounds) {
   if (!Array.isArray(storm) || !Array.isArray(mounds)) return out;
   const at = new Set(mounds.map((m) => `${m.r},${m.c}`));
   for (const m of mounds) {
-    const s = storm.find((x) => x && m.c >= x.c0 && m.c <= x.c1 && DIR_FWD[x.dir]);
+    const s = storm.find((x) => x && m.c >= x.c0 && m.c <= x.c1 && isDir(x.dir));
     if (!s) continue;
-    const [dr, dc] = DIR_FWD[s.dir];
+    const [dr, dc] = /** @type {Step} */ (DIR_VEC[s.dir]);
     let sheltered = false;
-    for (let r = m.r - dr, c = m.c - dc; r >= 0 && r < 19 && c >= 0 && c < BATTLE_COLS; r -= dr, c -= dc) if (at.has(`${r},${c}`)) { sheltered = true; break; }
+    for (let r = m.r - dr, c = m.c - dc; r >= 0 && r < GEO.ROWS && c >= 0 && c < BATTLE_COLS; r -= dr, c -= dc) if (at.has(`${r},${c}`)) { sheltered = true; break; }
     if (!sheltered) out.push({ r: m.r, c: m.c, z: Number(m.z) || 0, name: `map_desert_02_${s.dir.toLowerCase()}` });
   }
   return out;
@@ -793,7 +791,7 @@ export const YU_WALL_OFFSET = 0.4;
  * @returns {Array<{ name: string, x: number, y: number }>} client names (the extracted files differ in case: _R)
  */
 export function yuWallPieces(dir, tiles, midX) {
-  const [dr, dc] = DIR_FWD[dir] || DIR_FWD.RIGHT;
+  const [dr, dc] = DIR_VEC[dir] || DIR_VEC.RIGHT;
   const col = dc !== 0;   // facing LEFT / RIGHT: the wall runs along his column
   /** @type {{ name: string, x: number, y: number }[]} */
   const out = [];
@@ -928,10 +926,6 @@ export function stageTileFx(stage) {
  */
 export { CANNON_KEY };
 export const CANNON_MUZZLE = Object.freeze({ fwd: 0.138, up: 0.456 });
-/** Board steps (x = column, y = row) of a device direction (server/sim/dir.js DIR_VEC: DOWN = −row). */
-/** @type {Readonly<Record<string, readonly [number, number]>>} */
-/** @type {Readonly<Record<string, readonly number[]>>} */
-const CANNON_STEP = Object.freeze({ UP: [0, 1], DOWN: [0, -1], LEFT: [-1, 0], RIGHT: [1, 0] });
 
 /**
  * The 盐坨子炮 of a stage on the battle `rect` ({ r0, r1, c0, c1 }; none = the whole stage, the rest phase): [{ r, c, dir,
@@ -946,7 +940,7 @@ export function stageCannons(stage, rect) {
   const out = [];
   for (const d of Array.isArray(stage?.devices) ? stage.devices : []) {
     if (d?.key !== CANNON_KEY || !Array.isArray(d.pos) || !(typeof d.active === 'boolean' ? d.active : !d.hidden)) continue;
-    const [r, c] = d.pos, dir = CANNON_STEP[d.dir] ? d.dir : 'DOWN', [sx, sy] = CANNON_STEP[dir];
+    const [r, c] = d.pos, dir = /** @type {Dir} */ (isDir(d.dir) ? d.dir : 'DOWN'), [sx, sy] = DIR_STEP[dir];
     if (!Number.isInteger(r) || !Number.isInteger(c)) continue;
     const far = cannonLane(r, c, sy, sx, rect ? (rr, cc) => rr >= rect.r0 && rr <= rect.r1 && cc >= rect.c0 && cc <= rect.c1 : null).at(-1);
     if (far) out.push({ r, c, dir, far: { x: far[1], y: far[0] }, every: cannonStats(d.stats, stage?.runes).every });
@@ -1485,7 +1479,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       // which draws layer 0 only (split, every blast on a target was invisible at 'high' on the 3D board: 烛煌 S3)
       const split = (buff || !at) && splitOn();
       const side = (view.visFacing ?? view.facing ?? 1) < 0 ? -1 : 1;
-      const dir = aimed ? { x: Number(at.x) - Number(aim.x), y: Number(at.y) - Number(aim.y) } : fourWay ? WAY4[facingDir(view)] : { x: side, y: 0 };
+      const dir = aimed ? { x: Number(at.x) - Number(aim.x), y: Number(at.y) - Number(aim.y) } : fourWay ? FOUR_WAYS[facingDir(view)] : { x: side, y: 0 };
       // no face record (an old extract / no effect component on the root): the old rule — mirrored when facing left, except
       // the turned entries, the `right` twins and the left / right copies of a directional entry. 2026-11-17 (official
       // client): another root effect class (`bodyFace`: EmptyEffect, SimpleEffect …) turns its body to `dir` instead
@@ -2189,13 +2183,9 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
 
   // the trail's 'rotation_z' node is the client's heading pivot: the dragon's head points along +x at 0° (the prefab's
   // own 90° = UP); board x = column, y = row (UP = +row). Re-aimed on every 'fx' step, so it turns with the 剑气 at walls
-  /** @type {Readonly<Record<string, number | undefined>>} */
-  const MOVER_DEG = { RIGHT: 0, UP: 90, LEFT: 180, DOWN: 270 };
-  /** @type {Readonly<Record<string, { x: number, y: number }>>} */
-  const WAY4 = { UP: { x: 0, y: 1 }, RIGHT: { x: 1, y: 0 }, DOWN: { x: 0, y: -1 }, LEFT: { x: -1, y: 0 } }; // SharedConsts.FOUR_WAYS
   /** @param {FxInstance} inst @param {string} dir */
   function aimMover(inst, dir) {
-    const deg = MOVER_DEG[dir];
+    const deg = DIR_DEG[dir];
     const pivot = deg != null && inst.nodes?.find((o) => o && o.name === 'rotation_z');
     if (pivot) pivot.rotation.set(0, 0, (deg * Math.PI) / 180);
   }
@@ -4699,7 +4689,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     const dur = fly ? (Number(o.flight) > 0 ? Number(o.flight) : Math.hypot(x - op.x, y - op.y) / fly) : 0, reach = t0 + dur;
     // (none heard: its longest — the flight, the first part, the second, and the second again when its enemy falls while another lives)
     const maxS = dur + first + 2 * Math.max(0, Number(h.second) || 0) + 0.5;
-    const dir4 = WAY4[facingDir(op)] || { x: 0, y: 0 };
+    const dir4 = FOUR_WAYS[facingDir(op)] || { x: 0, y: 0 };
     const pos = { x, y, z: 0 };   // the moving effect's place
     let near = Infinity, seen = -1;
     // (once a frame: the three getters below read it, and nothing is made on a frame that has it)
@@ -5865,7 +5855,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * @param {View | null | undefined} v
    * @param {string[]} names
    */
-  const dirPick = (v, names) => dirCopies(bindOf(v)?.dirs, names, ['UP', 'RIGHT', 'DOWN', 'LEFT'].indexOf(facingDir(/** @type {View} */ (v))), (/** @type {View} */ (v).visFacing ?? /** @type {View} */ (v).facing ?? 1) < 0,
+  const dirPick = (v, names) => dirCopies(bindOf(v)?.dirs, names, DIRS.indexOf(/** @type {Dir} */ (facingDir(/** @type {View} */ (v)))), (/** @type {View} */ (v).visFacing ?? /** @type {View} */ (v).facing ?? 1) < 0,
     typeof v?._wantsBack === 'function' ? v._wantsBack() : facesBack(v));
   // prefabs a kit event here draws instead (余 S3's wall piece: one per tile along the wall, not one on him)
   const KIT_OWNED = new Set(['yu_skill3_range_01',
@@ -6804,7 +6794,6 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   // effects (lastAtk). Before, a bounce went down the attack path of its previous unit — an enemy's own attack cast effects
   // (estrikeFx), a healed ally's (strikeFx) —, render/fx.js drew a purple beam for it (now only without the line:
   // arrowKind), and then (0a7c6f4d) one line per bounce from hit point to hit point, following the units.
-  const CHAIN_KINDS = new Set(['chain', 'chainHeal']);
   const CHAIN_LINE_S = 0.5;     // the line prefabs' `_delayToFinish` after the projectile stops (official client, rules/fx.md)
   const aimed = perBattle(new Map());      // `${shooter}:${target}` → { t, mode }: its last attack at that unit (the chain it starts)
   const chainLines = perBattle(new Map()); // `${shooter}:${first unit}` (or the storm strike's) → { t, pts, l }: the line of a chain now
@@ -7085,7 +7074,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * @param {EPart | null | undefined} part
    * @param {string[] | null | undefined} names
    */
-  const edirs = (v, part, names) => dirCopies(part?.dirs, names || [], ['UP', 'RIGHT', 'DOWN', 'LEFT'].indexOf(facingDir(v)), efacing(v) < 0).names;
+  const edirs = (v, part, names) => dirCopies(part?.dirs, names || [], DIRS.indexOf(/** @type {Dir} */ (facingDir(v))), efacing(v) < 0).names;
   /**
    * Effects `names` of enemy `v`: on it (its cast / born effects: under the units, split at 'high'), or `at` a unit / point
    * (its hits: over them). `until` / `buff` / `tag` / `owner` / `on` / `speed` as spawn()'s entry; `aim`: turned along it → `at`.
@@ -7763,11 +7752,11 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * @param {number} [fwd]
    */
   const cannonAt = (k, up = 0, fwd = 0) => {
-    const [sx, sy] = CANNON_STEP[k.dir] || CANNON_STEP.DOWN;
+    const [sx, sy] = DIR_STEP[k.dir] || DIR_STEP.DOWN;
     return { x: k.c + sx * fwd, y: k.r + sy * fwd, z: (k.z || 0) + up };
   };
   /** @param {Cannon} k */
-  const cannonDir = (k) => { const [x, y] = CANNON_STEP[k.dir] || CANNON_STEP.DOWN; return { x, y }; };
+  const cannonDir = (k) => { const [x, y] = DIR_STEP[k.dir] || DIR_STEP.DOWN; return { x, y }; };
   /**
    * One effect of a cannon (no owner, for battle `gen`): `turn` its root's turn (SpecialPoint0's), `dir` the direction it
    * is played with (the cannon's: `ParticleEffect.FaceTo`). Resolves its live entry, or null. On the ground as an enemy
@@ -10355,7 +10344,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       for (const d of Array.isArray(list) ? list : []) {
         const r = Number(d?.r), c = Number(d?.c);
         if (!Number.isInteger(r) || !Number.isInteger(c)) continue;
-        cannons.set(`${c},${r}`, { r, c, z: Number(d.z) || 0, dir: CANNON_STEP[d.dir] ? d.dir : 'DOWN', pax: null, paxOn: false, laid: false, t0: clockS, idle: [], dead: false,
+        cannons.set(`${c},${r}`, { r, c, z: Number(d.z) || 0, dir: isDir(d.dir) ? d.dir : 'DOWN', pax: null, paxOn: false, laid: false, t0: clockS, idle: [], dead: false,
           far: d.far && Number.isFinite(d.far.x) && Number.isFinite(d.far.y) ? { x: d.far.x, y: d.far.y } : null, every: Math.max(1, Number(d.every) || 1), rest: !!rest, next: clockS + Math.max(1, Number(d.every) || 1), lands: [] });
       }
     },

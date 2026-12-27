@@ -12,7 +12,7 @@
 //   * eliminated: anything — each phase reset starts on the player it follows (the server's prep scout / b.start,
 //     followedScout).
 
-import { PHASE } from '../../../shared/constants.js';
+import { BATTLE_PHASES, PHASE } from '../../../shared/constants.js';
 import { data } from '../data.js';
 import { t } from '../../../shared/i18n.js';
 import { playerName } from '../../../shared/botNames.js';
@@ -23,12 +23,9 @@ import { isObj } from '../../../shared/values.js';
 /** @typedef {import('../ui/gameLogic/shared.js').PubPlayer} PubPlayer */
 /** @typedef {import('../ui/gameLogic/shared.js').PubField} PubField */
 /** @typedef {import('../ui/gameLogic/shared.js').Bag} Bag */
-/** A battle spec of b.start (the keys read here). @typedef {{ players?: Bag[], kind?: string, wide?: number, [key: string]: any }} BattleSpec */
+/** A battle spec of b.start (the keys read here). @typedef {{ players?: Bag[], kind?: string, wide?: number, [key: string]: unknown }} BattleSpec */
 /** A teammate's progress row. @typedef {{ playerId: string, name: string, isBot: boolean, killed: number|null, resolved: number|null, total: number|null, done: boolean }} ProgressRow */
 /** One effect of the watched player's effects column. @typedef {{ id: string, name: string, desc: string, iconKind: string, iconId: string, effectId?: string, counter?: number }} SpectateEffect */
-
-/** @type {Set<unknown>} */
-const COMBAT = new Set([PHASE.COMBAT, PHASE.UNITE, PHASE.FINAL_ASSAULT, PHASE.HIDDEN_CORE]);
 
 /** The server runs client-side combat (m.public.combatMode). @param {Pub | null | undefined} pub */
 export const isClientCombat = (pub) => !!pub && pub.combatMode === 'client';
@@ -62,7 +59,7 @@ export function observeTarget(p, pub, myId, { observing = false } = {}) {
   const phase = pub?.phase;
   const me = playersOf(pub).find((x) => x.playerId === myId) || null;
   const meAlive = me ? me.alive !== false : true;
-  if (!COMBAT.has(phase)) return { fieldId: `n:${p.playerId}` };
+  if (!BATTLE_PHASES.has(phase)) return { fieldId: `n:${p.playerId}` };
   const target = fieldOf(pub, p.playerId);
   if (!target) return { reason: t('该队友当前没有战场') };
   const own = fieldOf(pub, myId);

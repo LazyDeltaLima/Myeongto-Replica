@@ -12,7 +12,6 @@ import { COLS } from '../../server/sim/constants.js';
 import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { findSummonTile } from '../../server/sim/content/tokens.js';
 import { frontTile, sideTiles, alliesAround, N4 } from '../../server/sim/content/support/index.js';
-import { DIRS as PROTOCOL_DIRS } from '../../shared/protocol.js';
 
 const K = (r, c) => r * COLS + c;
 const tilesOf = (keys) => keys.map((k) => [Math.floor(k / COLS), k % COLS]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
@@ -21,7 +20,6 @@ const dummy = (key = 'e_d', o = {}) => enemyRec({ key, hp: 1e7, speed: 0, def: 0
 
 test('dir.js: the DATA.md rotation RIGHT (dr,dc) · UP (dc,−dr) · LEFT (−dr,−dc) · DOWN (−dc,dr), inverse and helpers', () => {
   assert.deepEqual([...DIRS], ['UP', 'RIGHT', 'DOWN', 'LEFT']);
-  assert.deepEqual([...PROTOCOL_DIRS], [...DIRS], 'shared/protocol.js lists the same directions');
   assert.deepEqual(rotateOffset(2, 3, 'RIGHT'), [2, 3]);
   assert.deepEqual(rotateOffset(2, 3, 'UP'), [3, -2]);
   assert.deepEqual(rotateOffset(2, 3, 'LEFT'), [-2, -3]);

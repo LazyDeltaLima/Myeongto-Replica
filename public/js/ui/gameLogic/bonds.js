@@ -1,8 +1,10 @@
 // ui/gameLogic/bonds.js — bond counts, members, harmony, 本局禁用. Re-exported from ../gameLogic.js.
 
 /** @import { Bag, Pub } from './shared.js' */
+/** A data record or a view these rules read, null when unknown. @typedef {Bag | null | undefined} Rec */
 import { int } from './shared.js';
 import { diyPicks } from './diy.js';
+import { HARMONY_BOND } from '../../../../shared/constants.js';
 import { t } from '../../../../shared/i18n.js';
 import { isObj } from '../../../../shared/values.js';
 
@@ -15,7 +17,7 @@ import { isObj } from '../../../../shared/values.js';
  * server/match/bondsMeta.js offBondCounts) after all the others.
  * @template {{bondId:string, active?:boolean, layers?:number, count?:number, tier?:number, off?:boolean}} B
  * @param {B[]} bonds
- * @param {(id:string)=>any} [getBond]
+ * @param {(id: string) => Rec} [getBond]
  * @returns {B[]}
  */
 export function sortBonds(bonds, getBond = () => null) {
@@ -61,7 +63,7 @@ export function nextThreshold(count, thresholds) {
  * AutoChessBondItemModel.LoadData: requireCount = ActAutoChessBondInfo.activeCount; the detail dialog's
  * AutoChessBattleUIBondDetailView._RenderTitleInfo prints String.Format(fmt, charCnt, requireCount) active or
  * not — 炎 with 4 operators reads 4/3, not 4/6). bonds.json `activeCount`, else the first threshold (the same number).
- * @param {any} rec the bonds.json record
+ * @param {Rec} rec the bonds.json record
  * @param {number[]} [thresholds]
  * @returns {number|null}
  */
@@ -77,7 +79,7 @@ export function bondRequireCount(rec, thresholds) {
  * talent, character_table trap_1073_acarm073, lists the 14 pairings). The same rule as the server's count
  * (server/match/bondsMeta.js pieceBonds) and the battle's (server/sim/content/support unitBonds).
  * @param {Array<string|{id:string}>|null|undefined} items the carried items (ids or { id } pieces)
- * @param {(id:string)=>any} [getItem] items.json lookup
+ * @param {(id: string) => Rec} [getItem] items.json lookup
  * @returns {string[]}
  */
 export function grantedBonds(items, getItem = () => null) {
@@ -93,7 +95,7 @@ export function grantedBonds(items, getItem = () => null) {
 
 /**
  * A chess piece's bonds: its record's + those its 变形同构体 pairing grants (grantedBonds) — the detail card's chips.
- * @param {any} chess chess.json record @param {Array<string|{id:string}>|null|undefined} items @param {(id:string)=>any} [getItem]
+ * @param {Rec} chess chess.json record @param {Array<string|{id:string}>|null|undefined} items @param {(id: string) => Rec} [getItem]
  * @returns {string[]}
  */
 export function pieceBondIds(chess, items, getItem = () => null) {
@@ -110,8 +112,8 @@ export function pieceBondIds(chess, items, getItem = () => null) {
  * copies share a name —, by tier, then data order). `off`: the mode never activates the bond (modeOffBonds: 本局禁用 — 标准
  * leaves 5 of the 14 off). `worn`: the wearer's items (`carried`, the card shows the 变形同构体 on an operator) pair it with
  * one of the bond's items — the pairing in effect on that operator (that item `worn` too).
- * @param {Iterable<any>} itemRecs items.json records (data.list('items'))
- * @param {Iterable<any>} bondRecs bonds.json records in data order (data.list('bonds'))
+ * @param {Iterable<Rec>} itemRecs items.json records (data.list('items'))
+ * @param {Iterable<Rec>} bondRecs bonds.json records in data order (data.list('bonds'))
  * @param {{ off?: Set<string>|null, carried?: Array<string|{id:string}>|null }} [opts]
  * @returns {Array<{ bondId: string, name: string, off: boolean, worn: boolean, items: Array<{ id: string, name: string, worn: boolean }> }>}
  */
@@ -136,7 +138,7 @@ export function morphPairings(itemRecs, bondRecs, { off = null, carried = null }
   const out = [];
   for (const b of bondRecs || []) {
     const g = isObj(b) ? groups.get(b.bondId) : null;
-    if (!g) continue;
+    if (!b || !g) continue;
     const bondWorn = worn.has(b.bondId);
     const items = [...g.values()].sort((x, y) => (x.tier - y.tier) || (x.order - y.order))
       .map((e) => ({ id: e.id, name: e.name, worn: bondWorn && e.ids.some((/** @type {string} */ id) => carriedIds.has(id)) }));
@@ -145,18 +147,15 @@ export function morphPairings(itemRecs, bondRecs, { off = null, carried = null }
   return out;
 }
 
-/**
- * Bond id of 调和 (bonds.json maniShip, "激活时使场上核心盟约的激活人数+1") — server/match/bondsMeta.js HARMONY_BOND; a test
- * pins the two. Only to name the 调和 operators: whether a bond's count holds the +1 is the server's word (the view
- * entry's `harmony`, DESIGN §21.26).
- */
-export const HARMONY_BOND = 'maniShip';
+// 调和's id, only to name its operators: whether a bond's count holds the +1 is the server's word (the view entry's
+// `harmony`, DESIGN §21.26)
+export { HARMONY_BOND };
 
 /**
  * The 调和 operators on a board, distinct (normal and elite copies of one operator once): who activates the +1 a bond
  * entry's `harmony` reports (the bond popup's 调和 row names them — 缪尔赛思, the Pith strategy's 盟约·辅助干员).
- * @param {any} priv m.private — or a teammate's field operators (ui/watchBonds.js ownerBoard)
- * @param {(id:string)=>any} [getChess]
+ * @param {Rec} priv m.private — or a teammate's field operators (ui/watchBonds.js ownerBoard)
+ * @param {(id: string) => Rec} [getChess]
  * @returns {Array<{ id: string, name: string }>} base chess ids
  */
 export function harmonyMembers(priv, getChess = () => null) {
@@ -192,19 +191,19 @@ export function harmonyMembers(priv, getChess = () => null) {
  * off this match (m.private.diyBanned: no stock, it never shows in the shop) left out like a banned member. A
  * teammate's board carries no picks (m.public sends none): their 自选 pieces on the field only.
  * `inHand`: in the 整备区 (hand), not the 5 temporary slots — what BOARD_AND_DECK bonds (投资人 远见 奇迹) count.
- * @param {any} bond bonds.json record
- * @param {any} priv m.private (hand/board/temp, the 自选 picks `diy` / `diyBanned`) — or a teammate's field operators
+ * @param {Rec} bond bonds.json record
+ * @param {Rec} priv m.private (hand/board/temp, the 自选 picks `diy` / `diyBanned`) — or a teammate's field operators
  *   (ui/watchBonds.js ownerBoard)
  * @param {Set<string>|string[]} [banned] banned base chess ids
- * @param {(id:string)=>any} [getChess]
- * @param {(id:string)=>any} [getItem] items.json lookup (the 变形同构体 pairings)
- * @param {((p: any) => any)|null} [pieceRecord] the record of one of the pieces (default: getChess(p.id))
+ * @param {(id: string) => Rec} [getChess]
+ * @param {(id: string) => Rec} [getItem] items.json lookup (the 变形同构体 pairings)
+ * @param {((p: Bag & { id: string }) => Rec)|null} [pieceRecord] the record of one of the pieces (default: getChess(p.id))
  */
 export function bondMembers(bond, priv, banned = [], getChess = () => null, getItem = () => null, pieceRecord = null) {
   const bannedSet = banned instanceof Set ? banned : new Set(Array.isArray(banned) ? banned : []);
   /** @type {string[]} */
   const members = Array.isArray(bond?.visibleMembers) && bond.visibleMembers.length ? bond.visibleMembers : (Array.isArray(bond?.members) ? bond.members : []);
-  const baseOf = (/** @type {any} */ id) => getChess(id)?.baseId || (typeof id === 'string' ? id.replace(/_b$/, '_a') : id);
+  const baseOf = (/** @type {string} */ id) => getChess(id)?.baseId || (typeof id === 'string' ? id.replace(/_b$/, '_a') : id);
   const onBoard = new Set();
   const owned = new Set();
   const inHand = new Set();
@@ -212,9 +211,10 @@ export function bondMembers(bond, priv, banned = [], getChess = () => null, getI
   /** base id → { on: on the board?, hand: in the hand?, items: the wearer's item ids } — operators of the player that join this bond through 变形同构体 */
   const granted = new Map();
   const grants = (/** @type {Bag} */ p) => typeof bond?.bondId === 'string' && grantedBonds(p.items, getItem).includes(bond.bondId);
-  const recOf = (/** @type {Bag} */ p) => (pieceRecord ? pieceRecord(p) : getChess(p.id));
+  const recOf = (/** @type {Bag} */ p) => (pieceRecord ? pieceRecord(/** @type {Bag & { id: string }} */ (p)) : getChess(p.id));
   /** a composed 自选 record whose operator carries this bond */
-  const diyOfBond = (/** @type {unknown} */ rec) => isObj(rec) && typeof rec.diyFor === 'string' && Array.isArray(rec.bonds) && rec.bonds.includes(bond?.bondId);
+  /** @type {(rec: unknown) => rec is Bag} */
+  const diyOfBond = (rec) => isObj(rec) && typeof rec.diyFor === 'string' && Array.isArray(rec.bonds) && rec.bonds.includes(bond?.bondId);
   /** slot base id → { on, hand, owned, rec, pick } — the player's 自选 pieces and picks whose operator carries this bond */
   const diy = new Map();
   /** a composed 自选 piece's row record — the normal form, as a member row draws its base chess (an elite copy is the
@@ -263,7 +263,7 @@ export function bondMembers(bond, priv, banned = [], getChess = () => null, getI
   }
   const diyBanned = new Set(Array.isArray(priv?.diyBanned) ? priv.diyBanned : []);
   // a banned member (no stock this match) is not a row, as in the client's dialog (an owned copy — none should be — stays)
-  /** @type {Array<{ id: string, tier: number, name: string, onBoard: boolean, owned: boolean, inHand: boolean, granted?: boolean, items?: string[], diy?: boolean, rec?: any, pick?: any }>} */
+  /** @type {Array<{ id: string, tier: number, name: string, onBoard: boolean, owned: boolean, inHand: boolean, granted?: boolean, items?: string[], diy?: boolean, rec?: Bag | null, pick?: Bag | null }>} */
   const rows = members.filter((id) => owned.has(id) || !bannedSet.has(id)).map((id) => {
     const c = getChess(id);
     return { id, tier: c?.tier ?? 0, name: c?.name ?? id, onBoard: onBoard.has(id), owned: owned.has(id), inHand: inHand.has(id) };
@@ -278,7 +278,7 @@ export function bondMembers(bond, priv, banned = [], getChess = () => null, getI
     if (!g.owned && (bannedSet.has(id) || diyBanned.has(id))) continue;
     rows.push({ id, tier: g.rec.tier ?? 0, name: g.rec.name ?? id, onBoard: g.on, owned: g.owned, inHand: g.hand, diy: true, rec: g.rec, ...(g.pick ? { pick: g.pick } : {}) });
   }
-  return rows.sort((a, b) => (/** @type {any} */ (b.onBoard) - /** @type {any} */ (a.onBoard)) || (/** @type {any} */ (b.owned) - /** @type {any} */ (a.owned)) || (a.tier - b.tier) || (a.id < b.id ? -1 : 1));
+  return rows.sort((a, b) => (Number(b.onBoard) - Number(a.onBoard)) || (Number(b.owned) - Number(a.owned)) || (a.tier - b.tier) || (a.id < b.id ? -1 : 1));
 }
 
 /**
@@ -301,7 +301,7 @@ export function memberHeadCount(rows, countsHand = false) {
  * which `AutoChessBattleUIBondCharItemView.Render` turns into `_activeBorderObj` / `_inactiveMaskObj`) — a copy the player
  * owns with that normal id: anywhere for a bond of `activeType` ALL (投资人 远见 奇迹), in battle (on the board) for BATTLE
  * and MANI. The 5 temporary slots count as owned [ASSUMED]: the client walks every ChessInst of the player.
- * @param {any} bond bonds.json record @param {{ onBoard?: boolean, owned?: boolean }} row a bondMembers row
+ * @param {Rec} bond bonds.json record @param {{ onBoard?: boolean, owned?: boolean }} row a bondMembers row
  */
 export function memberLit(bond, row) {
   return !!(row && (row.onBoard || (bond?.activeType === 'ALL' && row.owned)));
@@ -325,7 +325,7 @@ export function bondRoster(bond, getChess, { picks = null, banned = [] } = {}) {
 
 /**
  * Banned-member count per bond (briefing / info drawer red badge).
- * @param {any[]} bonds bonds.json records
+ * @param {Rec[]} bonds bonds.json records
  * @param {string[]} bannedChess
  * @returns {Map<string, number>}
  */
@@ -346,7 +346,7 @@ export function bannedPerBond(bonds, bannedChess) {
  *            the pool, so these bonds stay activatable (multi-bond members, 变形同构体, 调和) — "部分盟约所含干员阵容不完整";
  *   off    — the mode's static inactive list (FUNNY): never activates this match — "本局禁用".
  * Older payloads without drawnDisabledBonds: disabledBonds minus the static list.
- * @param {any} pub m.public
+ * @param {Pub | null | undefined} pub m.public
  * @param {string[]} [staticInactive] config.modes[modeId].inactiveBondIds
  * @returns {{ drawn: Set<string>, off: Set<string> }}
  */
@@ -375,7 +375,7 @@ export function bondLineupNote(bannedN) {
  * operators deployed (player report after 0.1.0: "奥术盟约不生效"). The shop / reward cards, the detail card's bond chips
  * and the bond popup mark these 本局禁用 (bondOffTip); since 0.1.3 the server also lists such a bond the player
  * has members of (`off: true`, server/match/bondsMeta.js offBondCounts) and the strip shows it as a grey 本局禁用 disc.
- * @param {any} mode config.json modes[modeId] (data.js getMode), or null
+ * @param {Rec} mode config.json modes[modeId] (data.js getMode), or null
  * @returns {Set<string>}
  */
 export function modeOffBonds(mode) {
@@ -387,7 +387,7 @@ export function modeOffBonds(mode) {
  * The bonds a strategy is built around that this mode switches off: bands.json `bondIds` (shared/bandBonds.js at build
  * time — the field the server's bot reads too, GameData.bandBondIds) ∩ `off` (modeOffBonds). 标准: 潘格尼尼 → 拉特兰,
  * 克莱门莎 → 阿戈尔, 玛恩纳 → 卡西米尔; the strategy draft marks such a band 本局禁用 (still selectable, DESIGN §21.26).
- * @param {any} band bands.json record @param {Set<string>|null} off
+ * @param {Rec} band bands.json record @param {Set<string>|null} off
  * @returns {string[]}
  */
 export function bandOffBonds(band, off) {

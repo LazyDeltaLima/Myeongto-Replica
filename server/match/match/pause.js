@@ -3,7 +3,7 @@
 // Installed on Match.prototype by server/match/Match.js (a method container: never instantiated; `this` is the match).
 
 /** @import { Match } from '../Match.js' */
-import { PHASE, ERR } from '../../../shared/constants.js';
+import { PHASE, ERR, PAUSE_PHASES } from '../../../shared/constants.js';
 import { BOSS_CLOCK_MS, OK, fail } from './common.js';
 
 export class MatchPause {
@@ -22,8 +22,7 @@ export class MatchPause {
     if (!this.isSolo) return fail(ERR.WRONG_PHASE, 'co-op battles never pause');
     if (!on) { this._resume(); return OK; }
     if (this.paused) return OK;
-    const battlePhase = this.phase === PHASE.COMBAT || this.phase === PHASE.FINAL_ASSAULT || this.phase === PHASE.HIDDEN_CORE;
-    if (!battlePhase || this._finalEnding || !this.fields.some((f) => f.live && !f.done)) return fail(ERR.WRONG_PHASE, 'no battle running');
+    if (!PAUSE_PHASES.has(this.phase) || this._finalEnding || !this.fields.some((f) => f.live && !f.done)) return fail(ERR.WRONG_PHASE, 'no battle running');
     this.paused = true;
     this._pausedAt = this.sched.now();
     for (const f of this.fields) {

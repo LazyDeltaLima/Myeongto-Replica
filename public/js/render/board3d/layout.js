@@ -31,6 +31,7 @@
 import { SURFACES, surfaceUV, sideRect } from './atlas.js';
 import { GLYPH, TILEKEY_GLYPH, TILE_H, tileTop } from '../style.js';
 import { parsePenRect, PEN_RECT } from '../pen.js';
+import { isDir } from '../../../../shared/dir.js';
 
 /**
  * @import { Surface, UvTable } from './atlas.js'
@@ -38,7 +39,10 @@ import { parsePenRect, PEN_RECT } from '../pen.js';
  * @typedef {{ r0: number, r1: number, c0: number, c1: number }} Rect an inclusive tile rect
  * @typedef {readonly number[]} Vec a point, normal or colour [x, y, z]
  * @typedef {{ kind: string, r: number, c: number, dir: string, z0: number, key: string | null, alias: string | null,
- *   rangeTiles: any[] | null }} BoardDevice a stage device the board draws (stageDevices)
+ *   rangeTiles: unknown[] | null }} BoardDevice a stage device the board draws (stageDevices)
+ * @typedef {{ role: string, key: string, pos?: unknown, dir?: unknown, alias?: string, hidden?: unknown, active?: unknown, rangeTiles?: unknown }} StageDevice one of its devices
+ * @typedef {{ rows?: unknown[], tiles?: unknown, config?: unknown, devices?: unknown[], platformHeight?: unknown, highlandHeight?: unknown,
+ *   [key: string]: unknown }} BoardStage a data/stages.json entry, the fields the board reads
  */
 
 export const ROWS = 19;
@@ -174,25 +178,26 @@ export function uvAt(uv, fx, fy) {
  * tint, side (side panel surface) }`. Tolerant of malformed stages (missing rows → forbidden). `area` = the built
  * areas (inclusive tile rects, see AREAS): content outside them is not built, like the client which only builds the
  * areas of the current phase (configBlackBoard leftNormal / rightNormal / leftBoss / rightBoss + the preview pen).
- * @param {any} stage
+ * @param {BoardStage | null | undefined} stage
  * @param {readonly { r0: number, r1: number, c0: number, c1: number }[] | null} [area]
  * @returns {BoardTile[][]}
  */
 export function classifyStage(stage, area = null) {
   const rows = Array.isArray(stage?.rows) ? stage.rows : [];
-  const pen = parsePenRect(stage?.config?.enemy_place_rect) || PEN_RECT;
-  const legend = stage && typeof stage.tiles === 'object' && stage.tiles ? stage.tiles : {};
+  const pen = parsePenRect(/** @type {{ enemy_place_rect?: string } | null | undefined} */ (stage?.config)?.enemy_place_rect) || PEN_RECT;
+  /** @type {Record<string, { tileKey: string, height?: string } | undefined>} */
+  const legend = stage && typeof stage.tiles === 'object' && stage.tiles ? /** @type {Record<string, { tileKey: string }>} */ (stage.tiles) : {};
   // 21 columns; a widened stage's rows are longer (the wide 联防 field)
   const cols = Math.max(COLS, ...rows.map((/** @type {unknown} */ l) => (typeof l === 'string' ? l.length : 0)));
   /** @type {BoardTile[][]} */
   const grid = [];
   for (let r = 0; r < ROWS; r++) {
-    const line = typeof rows[r] === 'string' ? rows[r] : '';
+    const line = typeof rows[r] === 'string' ? /** @type {string} */ (rows[r]) : '';
     /** @type {BoardTile[]} */
     const row = [];
     for (let c = 0; c < cols; c++) {
       let g = line[c] || '#';
-      if (!/** @type {Readonly<Record<string, { mat: string, h: string | null }>>} */ (GLYPH)[g]) g = /** @type {Readonly<Record<string, string>>} */ (TILEKEY_GLYPH)[legend[g]?.tileKey] || (legend[g]?.height === 'HIGH' ? '#' : 'R');
+      if (!/** @type {Readonly<Record<string, { mat: string, h: string | null }>>} */ (GLYPH)[g]) g = /** @type {Readonly<Record<string, string>>} */ (TILEKEY_GLYPH)[/** @type {string} */ (legend[g]?.tileKey)] || (legend[g]?.height === 'HIGH' ? '#' : 'R');
       const def = /** @type {Readonly<Record<string, { mat: string, h: string | null }>>} */ (GLYPH)[g];
       const inArea = !area || area.some((a) => r >= a.r0 && r <= a.r1 && c >= a.c0 && c <= a.c1);
       row.push({ r, c, glyph: g, content: inArea && CONTENT_OF(g), inArea, drawn: false, h: tileTop(def.h, stage), raised: !!def.h });
@@ -363,7 +368,7 @@ function sideFace(g, uvTable, surfName, dir, x0, x1, y0, y1, zb, zt, colBottom, 
 
 /**
  * Build the whole board of a stage.
- * @param {any} stage data/stages.json entry
+ * @param {BoardStage | null | undefined} stage data/stages.json entry
  * @param {{ uv?: UvTable | null, devices?: boolean, area?: readonly Rect[] | null }} [opts] uv =
  *   resolveUvTable(tiles.json) (defaults to the built-in table), area = classifyStage's
  */
@@ -564,7 +569,7 @@ const DEVICE_KEY_KINDS = /** @type {Readonly<Record<string, string>>} */ (Object
  * The official client hides none of them by the way they face: the row-13 machines show in the official normal rounds
  * although row 13 lies outside every configBlackBoard area rect (user playtest #5 item 6), and so do the boss field's
  * row-6 machines under the bench (user playtest #5 follow-up: "吹风机原版道中也该有").
- * @param {any} stage data/stages.json entry
+ * @param {BoardStage | null | undefined} stage data/stages.json entry
  * @param {readonly (readonly BoardTile[])[] | null | undefined} grid
  * @returns {BoardDevice[]}
  */
@@ -572,7 +577,7 @@ export function stageDevices(stage, grid) {
   const list = Array.isArray(stage?.devices) ? stage.devices : [];
   /** @type {BoardDevice[]} */
   const out = [];
-  for (const d of list) {
+  for (const d of /** @type {(StageDevice | null)[]} */ (list)) {
     if (!d || !Array.isArray(d.pos) || !Number.isInteger(d.pos[0]) || !Number.isInteger(d.pos[1])) continue;
     const kind = DEVICE_KINDS.has(d.role) ? d.role : DEVICE_KEY_KINDS[d.key];
     if (!kind) continue;
@@ -581,7 +586,7 @@ export function stageDevices(stage, grid) {
     const [r, c] = d.pos;
     const t = grid?.[r]?.[c];
     if (!t || !t.drawn) continue;
-    out.push({ kind, r, c, dir: ['UP', 'DOWN', 'LEFT', 'RIGHT'].includes(d.dir) ? d.dir : 'UP', z0: t.h, key: d.key || null, alias: d.alias || null, rangeTiles: Array.isArray(d.rangeTiles) ? d.rangeTiles : null });
+    out.push({ kind, r, c, dir: isDir(d.dir) ? d.dir : 'UP', z0: t.h, key: d.key || null, alias: d.alias || null, rangeTiles: Array.isArray(d.rangeTiles) ? d.rangeTiles : null });
   }
   return out;
 }

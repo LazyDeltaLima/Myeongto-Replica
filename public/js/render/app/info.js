@@ -1,13 +1,6 @@
 // public/js/render/app/info.js — battle-unit info handed to a view, and which deaths draw particles.
 
 /**
- * 'die' reason of an operator that enters the battle already knocked out — a 联防 helper's operator down at the end of
- * its own combat, deployed and forced out at once (server/sim/constants.js FORCED_EXIT, user playtest #5 item 2): its
- * view goes straight to the held knocked-down pose (UnitView.die(true)) without the death burst; b.snap `down` keeps it.
- */
-export const FORCED_EXIT = 'forcedExit';
-
-/**
  * Generic death particles for a battle unit's 'die' event: never for stage devices, nor for a summon used up by its
  * own effect (user playtest #2 item 4: 香槟炸弹's blast — sim fx `{ consumed: true, id }` before its 'die' — is its end,
  * not a knock-out), nor for an end that is no death (`dead` false: shared/protocol.js dieIsDeath —

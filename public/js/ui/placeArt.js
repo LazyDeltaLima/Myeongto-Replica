@@ -15,6 +15,7 @@
 
 import { html } from './components.js';
 import { localAsset } from '../data.js';
+import { DIRS } from '../../../shared/dir.js';
 import { t } from '../../../shared/i18n.js';
 
 const G = 'ui/battlecommon';
@@ -81,7 +82,6 @@ const VERT = { UP: [0, -R0], RIGHT: [R0, 0], DOWN: [0, R0], LEFT: [-R0, 0] };
 // the quarter frames are sprite_rectangle_frame_triangle sliced with a 6-unit border whose solid white is its outer 4
 // units: a 4-unit stroke centred 2 units inside the diamond's edge (the diamond scaled about its centre)
 const EDGE_IN = 1 - (2 * Math.SQRT2) / R0;
-const OUT = { UP: [0, -1], RIGHT: [1, 0], DOWN: [0, 1], LEFT: [-1, 0] };
 /** @type {Readonly<Record<string, number>>} */
 const ROT = { UP: 90, RIGHT: 180, DOWN: -90, LEFT: 0 }; // the sprite's chevron points left (âˆ’x)
 
@@ -105,7 +105,7 @@ export function PlaceWheelArt({ g, basis, art, dir, onCancel, cancelLabel = t('å
   const W = globalThis.innerWidth || 4000, H = globalThis.innerHeight || 3000;
   /** @type {DirProject} */
   const pt = (x, y) => [a * x + c * y + e, b * x + d * y + f];
-  const dia = ['UP', 'RIGHT', 'DOWN', 'LEFT'].map((k) => pt(...VERT[k]).map((n) => n.toFixed(1)).join(' '));
+  const dia = DIRS.map((k) => pt(...VERT[k]).map((n) => n.toFixed(1)).join(' '));
   const sel = dir && VERT[dir] ? dir : null;
   // the cancel tag's screen box (tap target): sprite px 174..303 Ã— 172..298 around CANCEL.at
   const tag = [pt(CANCEL.at[0] - 213 + 174, CANCEL.at[1] - 213 + 172), pt(CANCEL.at[0] - 213 + 303, CANCEL.at[1] - 213 + 298)];
@@ -123,7 +123,7 @@ export function PlaceWheelArt({ g, basis, art, dir, onCancel, cancelLabel = t('å
       <path class="pwheel__dim" d=${`M-10 -10 H${W + 10} V${H + 10} H-10 Z M${dia.join(' L')} Z`} fill-rule="evenodd" fill=${DIM} />
       <g transform=${M}>
         <g transform=${`scale(${EDGE_IN})`}>
-          ${['UP', 'RIGHT', 'DOWN', 'LEFT'].map((k) => html`<path key=${k} class=${`pwheel__edge${sel === k ? ' is-on' : ''}`} d=${quarter(k)} stroke=${sel === k ? HL : '#fff'} />`)}
+          ${DIRS.map((k) => html`<path key=${k} class=${`pwheel__edge${sel === k ? ' is-on' : ''}`} d=${quarter(k)} stroke=${sel === k ? HL : '#fff'} />`)}
         </g>
         ${sel ? html`<image class="pwheel__chev" href=${art.chev} width=${CHEV.w} height=${CHEV.h}
           transform=${`translate(${chx} ${chy}) rotate(${ROT[sel]}) translate(${-CHEV.tipX} ${-CHEV.tipY})`} />` : null}

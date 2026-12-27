@@ -9,7 +9,7 @@
 /** @import { PlayerState } from '../PlayerState.js' */
 /** @import { Piece } from './pieces.js' */
 import { boardOrder, pieceDir } from '../board.js';
-import { computeBonds, bondSnapshot, activatedLayers, bondsWithGains, pieceBonds } from '../bondsMeta.js';
+import { HARMONY_BOND, computeBonds, bondSnapshot, activatedLayers, bondsWithGains, pieceBonds } from '../bondsMeta.js';
 import { handRules, swapBondRecord } from '../../sim/content/bonds/dispatch.js';
 import { handRules as switchHandRules } from '../../sim/content/garrisons/effects/switch.js';
 import { BAND_MARK, BAND_CHEST, STAGE_COUNTER, COMMAND_STAGE_COUNTER } from '../../sim/content/bands/meta.js';
@@ -290,7 +290,7 @@ export class PlayerRound {
         if (!piece || piece.kind !== 'chess') return;
         const pos = this.gd.chess(piece.id)?.position, bonds = pieceBonds(this.gd, piece);
         // 消解空间 calls the rightmost hand operator of any class (content/bands/battle.js reserve)
-        if (wantsHand || rules.some((x) => (x.position == null || pos === x.position) && (bonds.includes('maniShip') || x.bonds.some((b) => bonds.includes(b))))) reserve.push(this.chessBattleEntry(piece, { slot }));
+        if (wantsHand || rules.some((x) => (x.position == null || pos === x.position) && (bonds.includes(HARMONY_BOND) || x.bonds.some((b) => bonds.includes(b))))) reserve.push(this.chessBattleEntry(piece, { slot }));
       });
     }
     return {

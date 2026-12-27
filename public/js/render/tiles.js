@@ -35,6 +35,7 @@ import { GLYPH, TILEKEY_GLYPH, TILE_H, COLORS, ORIGINIUM, tileTop } from './styl
 import { parsePenRect, PEN_RECT } from './pen.js';
 import { ROWS, COLS, colsOf, hash2 } from './board3d/layout.js';
 import { rng } from './util.js';
+import { DIR_STEP } from '../../../shared/dir.js';
 
 /**
  * @import { Camera, Projected } from './projection.js'
@@ -851,7 +852,7 @@ export class TileField {
     for (const d of this.blowers) {
       if (standIn && !standIn(d.row, d.col)) continue;
       const tiles = Array.isArray(d.dev.rangeTiles) ? d.dev.rangeTiles : [];
-      const dx = d.dir === 'LEFT' ? -1 : d.dir === 'RIGHT' ? 1 : 0, dy = d.dir === 'UP' ? 1 : d.dir === 'DOWN' ? -1 : 0;
+      const step = DIR_STEP[d.dir], dx = step ? step[0] : 0, dy = step ? step[1] : 0;
       for (const [r, c] of tiles) {
         if (r === d.row && c === d.col) continue;
         if (!this.tile(r, c).drawn) continue;

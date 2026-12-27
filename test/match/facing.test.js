@@ -5,7 +5,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ERR, PHASE } from '../../shared/constants.js';
-import { validateC2S, DIRS } from '../../shared/protocol.js';
+import { validateC2S } from '../../shared/protocol.js';
+import { DIRS } from '../../shared/dir.js';
 import { pieceDir, parseDir, tileKey } from '../../server/match/board.js';
 import { bossFieldPlacement } from '../../server/match/finalAssault.js';
 import { planLayout, rangeTiles, LAYOUT_PARAMS, fieldModel, airflowAtkMul } from '../../server/match/bot.js';
