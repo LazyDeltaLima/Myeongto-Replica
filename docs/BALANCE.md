@@ -342,15 +342,15 @@ by the LP in picks 1 and 2, by the clear rate in pick 3 (maintainer decision 202
 
 | pick (rounds) | grade | 编成 | 来袭 | 赋予 |
 |---|---|---|---|---|
-| 1 (4–6) | 3 | `count` −7.0 / −4.8, LP +3.5 / +3.6 | `breadwinner_add` −8.7 / −4.7, LP +4.4 / +4.6 · `breadwinner_swap` −6.7 / −4.0, LP +3.2 / +3.4 · `sentinel_swap` −7.0 / −4.7, LP +3.0 / +3.0 | `delay` −7.0 / −5.7, LP +3.7 / +3.9 · `dodge_all` −5.3 / −5.3, LP +3.3 / +3.6 |
+| 1 (4–6) | 3 | `count` −7.0 / −4.8, LP +3.5 / +3.6 | `breadwinner_add` −8.7 / −4.7, LP +4.4 / +4.6 · `breadwinner_swap` −6.0 / −10.0, LP +2.6 / +2.6 · `sentinel_swap` −7.3 / −10.7, LP +3.2 / +3.4 | `delay` −7.0 / −5.7, LP +3.7 / +3.9 · `dodge_all` −5.3 / −5.3, LP +3.3 / +3.6 |
 | | 2 | `elite_half` −3.0 / −2.3, LP +2.0 / +2.1 · `upgrade` −4.3 / −3.7, LP +2.1 / +2.3 · `upgrade_half` −4.3 / −3.3, LP +1.7 / +1.9 | `herald_add` −5.0 / −4.0, LP +2.8 / +3.0 | `delay` −5.7 / −3.9, LP +2.9 / +3.1 |
 | | 1 | `elite_all` −2.0 | `herald_add` −1.3 · `sentinel_add` −1.3 | `delay` −1.7 · `resUp` −2.7 · `defUp` −2.7 · `stealth` −2.2 · `revenge` −2.0 · `dodge` −1.3 · `bleed` −1.3 · `refraction` −1.3 |
 | 2 (7–9) | 3 | `upgrade` −5.7 / −2.7, LP +3.2 / +3.4 | `breadwinner_add` (below) | `delay` at −45 %: −6.5 / −4.7, LP +3.8 / +4.0 |
-| | 2 | `elite_half` −5.3 / −4.7, LP +2.4 / +2.6 | `breadwinner_add` −5.3 / −4.3, LP +2.3 / +2.7 · `sentinel_swap` −1.7 / −3.3, LP +1.7 / +1.7 | `delay` −3.3 / −1.9, LP +1.9 / +2.1 · `dodge_all` −4.4 / −4.4, LP +2.4 / +2.8 |
-| | 1 | `elite_all` −2.0 | `breadwinner_swap` −2.0 · `sentinel_add` −1.3 · `herald_swap` −1.3 | `stealth` −2.5 · `dodge` −2.7 · `resUp` −2.7 · `revenge` −2.0 · `regen` −1.7 · `defUp` −1.3 · `bleed` −0.7 · `refraction` 0.0 |
+| | 2 | `elite_half` −5.3 / −4.7, LP +2.4 / +2.6 | `breadwinner_add` −5.3 / −4.3, LP +2.3 / +2.7 · `sentinel_swap` −7.3 / −9.0, LP +3.9 / +4.1 | `delay` −3.3 / −1.9, LP +1.9 / +2.1 · `dodge_all` −4.4 / −4.4, LP +2.4 / +2.8 |
+| | 1 | `elite_all` −2.0 | `breadwinner_swap` −2.0 · `sentinel_add` −1.3 · `herald_swap` −1.7 | `stealth` −2.5 · `dodge` −2.7 · `resUp` −2.7 · `revenge` −2.0 · `regen` −1.7 · `defUp` −1.3 · `bleed` −0.7 · `refraction` 0.0 |
 | 3 (10–13) | 3 | `count` at half of the actions: −6.3 / −4.9, LP +2.1 / +2.5 | `breadwinner_add` with 3: −8.3 / −6.3, LP +3.0 / +3.6 | `delay` −8.5 / −4.8, LP +2.9 / +3.0 |
-| | 2 | `upgrade` −4.7 / −2.3, LP +1.8 / +1.9 | `sentinel_swap` −4.0 / −3.0, LP +1.5 / +1.8 | `delay` −5.3 / −4.2, LP +2.0 / +2.1 · `dodge_all` −4.9 / −2.9, LP +1.5 / +1.9 · `revenge_every` −2.3 / −5.7, LP +1.8 / +1.9 |
-| | 1 | `elite_half` −1.3 · `elite_all` −1.3 | `sentinel_add` −2.0 · `herald_swap` −2.0 | `stealth` 0.0 · `delay` 0.0 · `dodge` −0.7 · `bleed` −0.7 · `defUp` 0.0 · `refraction` 0.0 · `regen` 0.0 |
+| | 2 | `upgrade` −4.7 / −2.3, LP +1.8 / +1.9 | `sentinel_swap` −6.3 / −14.7, LP +2.2 / +3.0 | `delay` −5.3 / −4.2, LP +2.0 / +2.1 · `dodge_all` −4.9 / −2.9, LP +1.5 / +1.9 · `revenge_every` −2.3 / −5.7, LP +1.8 / +1.9 |
+| | 1 | `elite_half` −1.3 · `elite_all` −1.3 | `sentinel_add` −2.0 · `herald_swap` +0.3 | `stealth` 0.0 · `delay` 0.0 · `dodge` −0.7 · `bleed` −0.7 · `defUp` 0.0 · `refraction` 0.0 · `regen` 0.0 |
 
 **The strong cards raised on 2026-12-26** (maintainer decision 2026-12-26: a player who took the strong cards and their relics lost
 less than one with the weak ones) were measured another way: solo A10 with a strong card and a relic of grade 3 at every pick, one
@@ -377,8 +377,12 @@ grade 1: 150 runs, average luck, ±3–5). The other cards of grade 1 are from b
 `delay`, `dodge_all` and `stealth` are counted over the matches that may offer them (`notIn`: no 频次 round in the card's rounds; for
 `delay` no 寒霜 elite either) — 189 to 228 of the 300 runs, `stealth` of pick 3 only 38 of 150. `count` of
 pick 3 is offered over a 频次 round too, where it gave a quarter then (half since the raise): over the 286 matches of 900 with one in rounds 10–13 it costs
-−4.2 / −4.9, LP +2.0 / +2.4 (the row above is over the others). The `_swap` cards were measured while they changed nothing
-in a round of flyers (a tenth of the rounds; they play there since 2026-12-26). `elite_half` and `elite_all` likewise changed
+−4.2 / −4.9, LP +2.0 / +2.4 (the row above is over the others). The `_swap` cards were measured again on
+2026-12-28, over a base of 66.7 % / 52.3 % (300 runs a luck, ±1.96 SE 2–5 and LP ±0.3–0.6), when they began to take the middle
+normal action in time instead of the middle one of the template's list. On the same runs that moves the LP of the card's rounds by
++0.3 ± 0.4 (`sentinel_swap`) and −0.7 ± 0.4 (`breadwinner_swap`) in pick 1, by +2.0 ± 0.5 (`sentinel_swap`), +0.1 ± 0.3
+(`breadwinner_swap`) and +0.6 ± 0.3 (`herald_swap`) in pick 2, and by +0.8 ± 0.4 (`sentinel_swap`) and −0.1 ± 0.3 (`herald_swap`) in
+pick 3; of the clear rate only pick 2's `sentinel_swap` moves (−4.7 ± 2.4 %p). The grades are the ones of before. `elite_half` and `elite_all` likewise changed
 nothing in a round whose normal and elite enemies are one (2.4 / 6.5 / 8.9 % of the rounds of picks 1 / 2 / 3); since
 2026-12-26 half of the normal actions get a unit there (`ONE_KIND_COUNT`), which costs +0.74 / +0.45 / +0.01 LP such a round,
 where `elite_half` costs +0.64 / +0.73 / +0.25 and `elite_all` +0.13 / +0.27 / +0.1 in its other rounds (150 runs a pick with
