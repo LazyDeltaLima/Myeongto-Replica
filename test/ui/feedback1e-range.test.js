@@ -159,7 +159,7 @@ test('the official-form card\'s tile scales a grid into its slot, cells and gaps
   const css = read('public/css/hud-art.css');
   const rule = css.match(/\n\.dart__range \.rgrid \{\n {2}--rg: min\(\.14rem, calc\(([\d.]+)rem \/ \(var\(--rg-cols\)[^\n]*?calc\(([\d.]+)rem \/ \(var\(--rg-rows\)[^\n]*\n {2}gap: calc\(var\(--rg\) \/ 7\);/);
   assert.ok(rule, 'one factor for cells and gaps');
-  const tile = css.match(/\n\.dart__tile, \.dart__tiles \.dbond \{\n {2}width: [\d.]+rem; height: ([\d.]+)rem; padding: ([\d.]+)rem [\d.]+rem ([\d.]+)rem;[\s\S]*?font-size: ([\d.]+)rem/);
+  const tile = css.match(/\n\.dart__tile, \.dart__tiles \.dbonds \.dbond \{\n {2}width: [\d.]+rem; height: ([\d.]+)rem; padding: ([\d.]+)rem [\d.]+rem ([\d.]+)rem;[\s\S]*?font-size: ([\d.]+)rem/);
   const [, h, top, bottom, font] = tile.map(Number);
   assert.ok(Number(rule[2]) + top + bottom + font * 1.5 <= h + 1e-9, 'the slot leaves the label its line inside the tile');
   assert.equal(css.match(/\n\.dart__range \{ width: ([\d.]+)rem; \}/)[1], rule[1], 'the slot is the tile\'s width');

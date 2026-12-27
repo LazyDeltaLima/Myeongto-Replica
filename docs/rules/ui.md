@@ -2161,6 +2161,12 @@ upstream UI 12건 + `66297106`의 테스트 조각(관리자 결정 2026-10-09).
     `panel_camp_tag` → `camp_tag_group_basic`·`_extra_1..3` = `camp_tag`(63×63 그림)·`text_camp`(20px) 둘뿐, 둘 다 색 `#d0d0d0` — 우리 아이콘·이름도
     그 색으로. `UICharacterInfoStatusSubPanelInAutochess.SetData`는 `AutoChessBattleUtil.GetCharBondIds`의 맹약마다 `_SetCampIcon(bondId, image, text)`만
     부르고, 맹약이 없으면 칸 배경을 `_campGroupBkgImgColorWhenEmpty`(알파 0)로 지운다. 클라 칸을 눌러 팝업이 열리는지는 안 봄 — 우리 동작 유지.
+  - **아이콘 자리·크기**(2026-12-28, 관리자 제보 「아이콘이 살짝 위에 있다」): 프리팹의 칸 112×105에서 `camp_tag` 63×63의 중심은 칸 가운데보다 18 위, `text_camp`의
+    중심은 32 아래다. 우리 칸 높이 .93rem에 맞춰 아이콘 상자 .56rem, 중심은 칸 위에서 .305rem. 맹약 문양은 128×128 스프라이트의 투명 여백이 빠진 그림이라
+    `--nw`·`--nh`로 여백을 되살린다. 관리자 공식 캡처와도 맞는다(칸 위 끝에서 그림까지 칸 높이의 약 11 %).
+    원인은 둘: 나중에 읽는 `css/screens/game-panels.css`의 `.dbonds--top .dbond`가 칸의 위 안쪽 여백 .07rem을 .03rem으로 덮었고, 그림이 상자를 꽉 채웠다.
+    그래서 칸 규칙의 선택자에 `.dbonds`가 들어 있다. 「구조체」·「금지」 꼬리표가 붙은 칸도 세 줄이 칸 안에서 끝난다.
+    재발 방지: `test/ui/card-details.test.js`
 - 결정 2(**공격 범위 칸 색은 공식대로**): 공식 모양 카드(오퍼레이터·장치·아이템·소환물 — 적 카드에는 범위 칸이 없음)의 「攻击范围」 칸을 민트에서 클라
   색으로(`css/hud-art.css .dart__range .rgrid`): 자기 칸 흰색, 범위 칸 주황 테 `#fe7800` + 안 `rgba(253,122,63,.4)`, 빈 칸은 안 보임. 테 두께는 칸의 1/8.
   예전 상자 카드(공식 모양 HUD가 아닐 때)·干员调配 화면의 범위 칸은 그대로.

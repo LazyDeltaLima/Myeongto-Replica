@@ -783,11 +783,14 @@
 .dart__stat small { font-size: .14rem; font-family: 'Novecento Wide', var(--font-num); letter-spacing: 0; }
 .dart__tiles { display: flex; flex-wrap: wrap; gap: .06rem; max-width: 4.6rem; margin-bottom: .04rem; }
 .dart__tiles .dbonds { display: contents; }
-/* tile widths as an official play video (16:10, measured in 1920-wide units): 攻击范围 ≈ 110, a bond tile ≈ 91, both 93 high */
-.dart__tile, .dart__tiles .dbond {
+/* tile widths as an official play video (16:10, measured in 1920-wide units): 攻击范围 ≈ 110, a bond tile ≈ 91, both 93 high.
+   `.dbonds` is in the selector so that the box chips' `.dbonds--top .dbond` (screens/game-panels.css, loaded later) does not
+   take the tile's padding and gap */
+.dart__tile, .dart__tiles .dbonds .dbond {
   width: .91rem; height: .93rem; padding: .07rem .04rem .05rem; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
   background: rgba(20, 20, 20, .8); border: 0; border-radius: 0; color: #fff; font-size: .17rem; text-align: center;
 }
+.dart__tiles .dbonds .dbond { gap: 0; }
 .dart__range { width: 1.1rem; }
 .dart__range .rgrid, .dart__range > :first-child { margin: auto 0; }
 /* a grid larger than the tile's slot is scaled into it, cells and gaps by one factor, and the tile keeps its size: the
@@ -815,9 +818,14 @@
    act2autochess_character_info_subpanel_status) is a camp_tag image and a text_camp label, both #d0d0d0, no count, tier
    or active mark (UICharacterInfoStatusSubPanelInAutochess._SetCampIcon sets the two). The count, the tier and whether
    the bond is active stay in the box's title, and a press still opens the bond's popup */
-.dart__tiles .dbond .dbond__icon { width: .42rem; height: .42rem; }
+/* the prefab's tile is 112×105 with camp_tag 63×63 centred 18 above its middle; at our .93rem height that is a .56rem icon
+   box centred .305rem under the tile's top. The glyph sprites are 128×128 rects whose web PNGs lack the margin (.bslot
+   .bond__icon above), so the image is its natural px × .56rem / 128, centred in a .42rem slot at that height */
+.dart__tiles .dbond .dbond__icon { width: .42rem; height: .42rem; margin-top: .025rem; }
+.dart__tiles .dbond .dbond__icon img { width: calc(.56rem / 128 * var(--nw, 100)); height: calc(.56rem / 128 * var(--nh, 100)); max-width: none; max-height: none; }
 .dart__tiles .dbond .dbond__icon img { filter: brightness(0) invert(.816); }
 .dart__tiles .dbond .dbond__name { font-size: .17rem; color: #d0d0d0; }
+.dart__tiles .dbond :is(.dbond__iso, .dbond__off) { line-height: 1.2; } /* a third line still ends inside the tile */
 .dart__tiles .dbond .dbond__count, .dart__tiles .dbond .dbond__tiers { display: none; }
 .dart__tiles .dbond:hover { background: rgba(48, 48, 48, .9); }
 /* the bond cells read on any art: the same translucent black as the range cell (maintainer 2026-10-06) */

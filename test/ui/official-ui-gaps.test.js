@@ -108,7 +108,7 @@ describe('operator card tabs scroll on their own', () => {
     assert.match(css, /\.gm\.has-hud-art \.dpanel--chess :is\(\.dart__head, \.dart__mid\) :is\(button, a, \[title\], \[role="button"\], \.uthumb\) \{ pointer-events: auto; \}/);
     assert.doesNotMatch(css, /\.dart__head, \.dart__mid, \.dart__tabs/, 'the header / stats row no longer take every press');
     // tile widths of the official card (a 16:10 play video, 1920-wide units): 攻击范围 ≈ 110, a bond tile ≈ 91
-    assert.match(css, /\.dart__tile, \.dart__tiles \.dbond \{\n  width: \.91rem; height: \.93rem;/);
+    assert.match(css, /\.dart__tile, \.dart__tiles \.dbonds \.dbond \{\n  width: \.91rem; height: \.93rem;/);
     assert.match(css, /\.dart__range \{ width: 1\.1rem; \}/);
     const js = read('public/js/ui/detailArt.js');
     assert.match(js, /const edges = useScrollEdges\(paneRef, \[cur\?\.id\]\);/);

@@ -18,6 +18,19 @@ describe('bond boxes on the operator card', () => {
     assert.match(css, /\.dart__tiles \.dbond \.dbond__icon img \{ filter: brightness\(0\) invert\(\.816\); \}/);
   });
 
+  test('the icon sits where the prefab puts camp_tag (63 of 105, centred 18 above the middle), the sprite margin included', () => {
+    const css = read('public/css/hud-art.css');
+    // `.dbonds` in the selector: game-panels.css loads later and its `.dbonds--top .dbond` took the padding (icon 3px under the edge)
+    const tile = css.match(/\n\.dart__tile, \.dart__tiles \.dbonds \.dbond \{\n {2}width: [\d.]+rem; height: ([\d.]+)rem; padding: ([\d.]+)rem/);
+    assert.ok(tile, 'the tile rule outranks .dbonds--top .dbond (docs/rules/ui.md 「상세 카드 세부」)');
+    const slot = css.match(/\n\.dart__tiles \.dbond \.dbond__icon \{ width: [\d.]+rem; height: ([\d.]+)rem; margin-top: ([\d.]+)rem; \}/);
+    const img = css.match(/\n\.dart__tiles \.dbond \.dbond__icon img \{ width: calc\(([\d.]+)rem \/ 128 \* var\(--nw, 100\)\)/);
+    assert.ok(slot && img, 'the icon slot and the glyph at its natural size');
+    const h = Number(tile[1]);
+    assert.ok(Math.abs(Number(tile[2]) + Number(slot[2]) + Number(slot[1]) / 2 - h * 34.5 / 105) < .005, 'the icon\'s centre');
+    assert.ok(Math.abs(Number(img[1]) - h * 63 / 105) < .005, 'the icon\'s size');
+  });
+
   test('the boxes are still ChessDetail\'s bond chips: a press opens the bond popup, the title keeps the count', () => {
     const art = read('public/js/ui/detailArt.js');
     assert.match(art, /const chips = findByClass\(by\.get\('head'\), 'dbonds'\);/);
