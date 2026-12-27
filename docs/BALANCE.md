@@ -362,8 +362,14 @@ action (half in a 频次 round) LP +0.9 ± 0.6, −2.7 ± 4.5.
 **The leader rounds** (`LEADER_HP`, `escortRule`; docs/rules/sim.md 「임계 세 회차의 카드」), measured the same way on the Final Assault:
 three strong cards (HP × 1.30) −7.0 ± 2.9 %p of the clear rate at A10 and −2.7 ± 1.8 at A1, three medium ones (× 1.075)
 −4.3 ± 2.3 at A10. The third pick's card on the escorts: medium `upgrade` −1.7 ± 2.4, strong `breadwinner_add` with 3 0.0 ± 1.6, strong
-`delay` −4.0 ± 3.9 (99 runs). Not measured: the co-op shares, what stands in for a card on the escorts, a `delay` that does not play there,
-the raised cards and the leader rounds together.
+`delay` −4.0 ± 3.9 (99 runs). Not measured: what stands in for a card on the escorts.
+
+The raised cards and the leader rounds together (2026-12-27, three cards and relics of one grade, average luck; weak / medium / strong):
+solo A10 clears 65.7 / 59.7 / 50.7 %, co-op with 4 seats 61.0 / 52.0 / 47.7 % (300 runs each). The co-op shares weigh more than the solo
+ones: in the leader rounds alone, against the weak cards, medium −9.3 ± 5.6 and strong −12.4 ± 6.7 %p at A10, solo −2.7 ± 4.7 and
+−3.0 ± 5.1. They stay (maintainer decision 2026-12-27), to be adjusted later from the co-op clear rate; with the solo shares in co-op the
+clear rate rises by 3.0 ± 2.1 (medium) and 5.0 ± 2.6 (strong). The share of a `delay` that does not play there, at A10: strong
+−2.3 ± 2.6 solo and −3.4 ± 3.8 co-op, medium −1.5 ± 2.1 and −1.1 ± 2.2.
 
 Every value of the grades 2 and 3 in the table, and `elite_all`, `elite_half` and `stealth` of grade 1, were measured on 2026-12-26 with the
 weaker rules of a 折射 / 元素 round in the match (`ruleInType`): 300 runs a luck, ±1.96 SE 2–4, base 70.0 % / 49.0 % (those of

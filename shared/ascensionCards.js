@@ -133,9 +133,9 @@ export function escortRule(card, pick) {
 }
 
 /**
- * What a card adds to the leaders' HP pool, by its grade (maintainer decision 2026-12-26): `solo` measured, `coop` set
- * before it was measured, `delay` the more a third-pick 迟滞 adds, alone or in co-op, in a leader round where it gives nothing
- * (delayBarred; not measured). [ASSUMED·자료 없음: the cards are not the official game's]
+ * What a card adds to the leaders' HP pool, by its grade (maintainer decision 2026-12-26), all measured (docs/BALANCE.md
+ * section 4): `coop` weighs more than `solo` and stays so (maintainer decision 2026-12-27), `delay` is the more a third-pick
+ * 迟滞 adds, alone or in co-op, in a leader round where it gives nothing (delayBarred). [ASSUMED·자료 없음: the cards are not the official game's]
  * @type {Readonly<Record<'solo' | 'coop' | 'delay', Readonly<Record<AscensionGrade, number>>>>}
  */
 export const LEADER_HP = Object.freeze({
