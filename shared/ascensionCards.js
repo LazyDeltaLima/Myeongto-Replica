@@ -115,6 +115,12 @@ export const FROST_ELITE = 'enemy_1042_frostd';
 /** Is `card` a 迟滞 that gives nothing in a leader round of `pick`: the round is of the 频次 type or its elite is 寒霜. @param {EnemyCard} card @param {LeaderPick} pick */
 export const delayBarred = (card, pick) => card.rule.kind === 'grant' && card.rule.grant === 'delay' && (HIT_COUNT.includes(pick?.type ?? '') || pick?.elite === FROST_ELITE);
 
+/**
+ * How many escorts more a third-pick 增援 is in a leader round, whose few elite actions are nearly all at the count formula's
+ * cap, for the card's text (test/match/ascension-leader-cards.test.js holds it to the waves).
+ */
+export const LEADER_COUNT = Object.freeze({ from: 1, to: 2 });
+
 /** One elite escort more: what a card plays in a leader round that leaves it nothing to replace. @param {LeaderPick} pick @returns {RaidRule | null} */
 export const oneEliteMore = (pick) => (pick?.elite ? { kind: 'raid', mode: 'add', enemy: pick.elite, count: 1 } : null);
 

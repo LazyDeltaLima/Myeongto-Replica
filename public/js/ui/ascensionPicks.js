@@ -13,7 +13,7 @@ import { enemyIconUrl, uiUrl } from './assetUrls.js';
 import { enemyTypeName } from './gameLogic.js';
 import { data, artUrls } from '../data.js';
 import { N_, t } from '../../../shared/i18n.js';
-import { ASCENSION_GRADES, ASCENSION_PICKS, FROST_ELITE, LEADER_HP, ONE_KIND_COUNT, eliteRuleTypes, enemyCard, pickPlaysIn } from '../../../shared/ascensionCards.js';
+import { ASCENSION_GRADES, ASCENSION_PICKS, FROST_ELITE, LEADER_COUNT, LEADER_HP, ONE_KIND_COUNT, eliteRuleTypes, enemyCard, pickPlaysIn } from '../../../shared/ascensionCards.js';
 import { ENEMY_RELIC_COOP_NOTE, ascensionRelic, relicDescParams } from '../../../shared/ascensionRelics.js';
 
 /** @import { EliteRule, EnemyCard, GrantRule } from '../../../shared/ascensionCards.js' */
@@ -78,6 +78,7 @@ function withLeaderRounds({ pick, grade, rule, notIn }, text, solo) {
   if (pickPlaysIn(pick, 0, true)) {
     if (rule.kind === 'elite' && !rule.chain) out = andSo(out, t('最终攻势与隐秘核心中改为增加1名精英护卫'));
     else if (rule.kind === 'raid' && rule.mode === 'swap') out = andSo(out, t('最终攻势与隐秘核心中改为额外出现1名{name}', { name: data.lookup('enemies', rule.enemy)?.name || rule.enemy }));
+    else if (rule.kind === 'count') out = andSo(out, t('最终攻势与隐秘核心中护卫仅增加{from}~{to}名', LEADER_COUNT));
     else out = andSo(out, t('最终攻势与隐秘核心的护卫同样适用'));
   }
   if (hp) out = andSo(out, solo ? t('最终攻势与隐秘核心的领袖生命值+{value}%', { value: pct(hp) }) : t('最终攻势与隐秘核心的领袖生命值+{value}%（按存活全队平均）', { value: pct(hp) }));

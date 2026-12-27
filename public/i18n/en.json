@@ -2534,6 +2534,7 @@
   "{text}。{more}": "{text}. {more}",
   "最终攻势与隐秘核心中改为增加1名精英护卫": "In the Final Assault and the Hidden Core: 1 more elite escort instead",
   "最终攻势与隐秘核心中改为额外出现1名{name}": "In the Final Assault and the Hidden Core: 1 more {name} instead",
+  "最终攻势与隐秘核心中护卫仅增加{from}~{to}名": "In the Final Assault and the Hidden Core: only {from}–{to} more escorts",
   "最终攻势与隐秘核心的护卫同样适用": "Also applies to the escorts of the Final Assault and the Hidden Core",
   "最终攻势与隐秘核心的领袖生命值+{value}%": "Leader HP +{value}% in the Final Assault and the Hidden Core",
   "最终攻势与隐秘核心的领袖生命值+{value}%（按存活全队平均）": "Leader HP +{value}% in the Final Assault and the Hidden Core (averaged over the players still in)",

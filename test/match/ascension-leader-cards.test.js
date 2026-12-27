@@ -4,7 +4,7 @@
 // leader or its parts, and the leaders' HP by the grade of every card (leaderHpOf, server/match/finalAssault.js leaderHpMul).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ENEMY_CARDS, LEADER_HP, enemyCard } from '../../shared/ascensionCards.js';
+import { ENEMY_CARDS, LEADER_COUNT, LEADER_HP, enemyCard } from '../../shared/ascensionCards.js';
 import { buildBossWave, escortGrants, escortWave, isFlyKey, setupMatchWaves } from '../../server/match/waves.js';
 import { bossPoolHp } from '../../server/match/finalAssault.js';
 import { GameData } from '../../server/match/gamedata.js';
@@ -36,6 +36,8 @@ function* leaderWaves(seeds) {
 test('every card of the third pick changes the escorts of its holder\'s half, or plays what stands in for it, and never the leader', () => {
   /** @type {Record<string, number>} */
   const ran = {};
+  /** How many escorts more a 增援 gave. @type {Set<number>} */
+  const grown = new Set();
   const did = (what) => { ran[what] = (ran[what] || 0) + 1; };
   for (const { gd, solo, round, wave, at } of leaderWaves(25)) {
     const before = structuredClone(wave), { pick } = wave;
@@ -57,6 +59,7 @@ test('every card of the third pick changes the escorts of its holder\'s half, or
         }
         did(what);
       };
+      if (rule.kind === 'count') grown.add(total(out.spawns) - total(wave.spawns));
       if (rule.kind === 'grant') {
         assert.ok(out === wave, why);
         const list = escortGrants(held, wave, wave.spawns);
@@ -72,6 +75,7 @@ test('every card of the third pick changes the escorts of its holder\'s half, or
     assert.deepEqual(wave, before, `${at}: the wave given is not edited`);
   }
   for (const what of ['elite', 'swap', 'add', 'count', 'count: an elite', 'upgrade', 'delay barred', ...['delay', 'dodge', 'stealth', 'revenge', 'bleed', 'defUp', 'refraction', 'regen'].map((g) => `grant ${g}`)]) assert.ok(ran[what] > 10, `${what} ran: ${JSON.stringify(ran)}`);
+  assert.deepEqual([Math.min(...grown), Math.max(...grown)], [LEADER_COUNT.from, LEADER_COUNT.to], 'the 增援 card\'s text (ui/ascensionPicks.js withLeaderRounds) says how many: set LEADER_COUNT (docs/rules/sim.md 「리더 라운드의 카드」)');
   assert.ok((ran['upgrade: nothing'] || 0) < ran.upgrade / 10, JSON.stringify(ran));
 });
 
