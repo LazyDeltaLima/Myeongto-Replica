@@ -100,7 +100,7 @@ import { genericKit } from './generic.js';
 import { bardRegen } from '../professions.js';
 import { normDir, localOrder } from '../dir.js';
 import { SKILL_SUMMON_START_DEPLOY } from '../../../shared/constants.js';
-import { wideSpan, wideShift } from '../wideStage.js';
+import { wideShift } from '../wideStage.js';
 import { hypot } from '../detmath.js';
 import { stopSteps } from '../projectiles.js';
 import { atPotential } from '../../../shared/potential.js';
@@ -1810,11 +1810,7 @@ function mapCharKeys(battle) {
 function airTile(battle, playerId, taken) {
   const R = battle.rect;
   const ps = battle.getPlayer(playerId);
-  let c0 = R.c0, c1 = R.c1;
-  if (battle.players.length > 1 && ps) {
-    if (battle.wide) [c0, c1] = wideSpan(battle.players, ps, R);
-    else if (ps.half === 'R') c0 = Math.max(c0, 11); else c1 = Math.min(c1, 10);
-  }
+  const [c0, c1] = ps ? battle._ownerSpan(ps) : [R.c0, R.c1];
   const cr = (R.r0 + R.r1) / 2, cc = (c0 + c1) / 2;
   const held = mapCharKeys(battle);
   let /** @type {[number, number] | null} */ best = null, /** @type {number[] | null} */ bs = null;
@@ -2092,12 +2088,12 @@ export function spawnMapChar(battle, playerId, tokenId, { alias = null, preBattl
     && (multi || !/multi_only/.test(String(m.alias))) && battle.grid.inRect(m.pos[0], m.pos[1]));
   // the player's own board columns on this field (board cols 2–10 mapped: unite R = 10–18, boss R mirrored 18–10)
   let span = null;
-  if (ps && typeof battle.mapTile === 'function') {
+  if (ps) {
     const a = battle.mapTile(ps, 9, 2)[1], b = battle.mapTile(ps, 9, 10)[1];
     span = [Math.min(a, b), Math.max(a, b)];
   }
   /** @param {Rec} m */
-  const halfOk = (m) => !ps || battle.players.length < 2 || (span ? m.pos[1] >= span[0] && m.pos[1] <= span[1] : (ps.half === 'R' ? m.pos[1] >= 11 : m.pos[1] <= 10));
+  const halfOk = (m) => !span || battle.players.length < 2 || (m.pos[1] >= span[0] && m.pos[1] <= span[1]);
   cands.sort((/** @type {Rec} */ a, /** @type {Rec} */ b) => (halfOk(b) ? 1 : 0) - (halfOk(a) ? 1 : 0) || (/multi_only/.test(String(a.alias)) ? 1 : 0) - (/multi_only/.test(String(b.alias)) ? 1 : 0));
   for (const m of cands) {
     if (!tileFree(battle, m.pos[0], m.pos[1])) continue;

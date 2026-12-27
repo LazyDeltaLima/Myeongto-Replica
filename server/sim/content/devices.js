@@ -43,8 +43,7 @@
 // canoe (特制水上平台) makes its 深水区 deployable in the prep's deploy map only (server/match/board.js); the sim's Grid
 // keeps those tiles NONE (grid.js DEPLOY_REFUSED_TILES), so automatic placements never use them [ASSUMED].
 
-import { COLS, ROWS, STAGE_COLS } from '../constants.js';
-import { widePlayerAt, wideSpan } from '../wideStage.js';
+import { COLS, ROWS, STAGE_COLS, RIGHT_HALF_C0 } from '../constants.js';
 import { performAttack, attackCountdown } from '../ai.js';
 import { sortEnemyTargets, areaSelectable, trigFirst } from '../targeting.js';
 import { DIR_VEC, normDir, oppositeDir } from '../dir.js';
@@ -155,7 +154,7 @@ function dataActive(d) {
 function overrideOf(battle, st, d) {
   const a = aliasOf(d);
   if (a == null) return undefined;
-  const owner = playerForCol(battle, d.col);
+  const owner = battle._ownerForTile([d.row, d.col]);
   const mine = owner != null ? st.byPlayer.get(owner) : null;
   if (mine && mine.has(a)) return mine.get(a);
   if (st.global.has(a)) return st.global.get(a);
@@ -242,15 +241,6 @@ function topLayers(battle, playerId) {
   return L;
 }
 
-/** @param {Battle} battle @param {number} c @returns {string | null} */
-function playerForCol(battle, c) {
-  if (!battle.players.length) return null;
-  if (battle.players.length === 1) return battle.players[0].playerId;
-  if (battle.wide) return (widePlayerAt(battle.players, c, battle.rect) ?? battle.players[0]).playerId;
-  const half = c >= 11 ? 'R' : 'L';
-  return (battle.players.find((p) => p.half === half) ?? battle.players[0]).playerId;
-}
-
 /**
  * Tile for a turret: its own position when it is inside the field and free, else the nearest free in-rect tile
  * nobody can deploy on — off the enemy paths first (void before a lane / gate: act2 m01's turrets stand on row 8,
@@ -293,7 +283,7 @@ function spawnTurret(battle, st, d) {
   const skill = d.raw?.skill ?? {};
   const bb = skill.bb ?? {};
   const durM = String(skill.desc ?? skill.description ?? '').match(/持续(\d+(?:\.\d+)?)秒/);
-  u.ownerId = playerForCol(battle, d.col);
+  u.ownerId = battle._ownerForTile([d.row, d.col]);
   u.dir = u.ownerId != null ? (battle.getPlayer(u.ownerId)?.dir ?? 'RIGHT') : 'RIGHT';
   u.mem.turret = {
     alias,
@@ -695,8 +685,8 @@ export function stormView(battle) {
   const players = battle.players || [];
   const last = STAGE_COLS - 1; // the stage's last column (the grid is wider: constants.js COLS)
   const spans = players.length <= 1 ? [[0, last, players[0]?.playerId ?? null]]
-    : battle.wide ? players.map((p) => [...wideSpan(players, p, battle.rect), p.playerId])
-      : [[0, 10, playerForCol(battle, 0)], [11, last, playerForCol(battle, last)]];
+    : battle.wide ? players.map((p) => [...battle._ownerSpan(p), p.playerId])
+      : [[0, RIGHT_HALF_C0 - 1, battle._ownerForTile([0, 0])], [RIGHT_HALF_C0, last, battle._ownerForTile([0, last])]];
   const out = [];
   for (const [c0, c1, pid] of spans) {
     const s = stormFor(battle, st, pid);
@@ -747,7 +737,7 @@ function tickStorm(battle, st, u) {
   if (u.s.flags.trapCategory) return;
   const ally = u.side === 'ally';
   const r = ally ? u.tileR : Math.round(u.y), c = ally ? u.tileC : Math.round(u.x);
-  const s = stormFor(battle, st, playerForCol(battle, c));
+  const s = stormFor(battle, st, battle._ownerForTile([r, c]));
   const key = ally ? STORM_ALLY : STORM_ENEMY;
   const m = u.mem;
   if (!s) { if (m.stormNext != null) { m.stormNext = null; battle.removeBuff(u, key); } return; }

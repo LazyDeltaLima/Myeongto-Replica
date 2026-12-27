@@ -12,6 +12,12 @@ export const ROWS = GEO.ROWS;
 /** The stage width (21): the mirrored right side of a pair field maps col → STAGE_COLS − 1 − col (DESIGN §3). */
 export const STAGE_COLS = GEO.COLS;
 /**
+ * The first column of the right player's half of a field two players share (联防, a leader's pair field): the left one's
+ * runs to its board's last column. Whose tile is whose: Battle._ownerForTile / _ownerSpan (battle/spawns.js). A route's
+ * half is another question, with a column on neither side (shared/bossHalf.js).
+ */
+export const RIGHT_HALF_C0 = GEO.FIELD.c1 + 1;
+/**
  * The battle grid's width: room for the widest 联防 field of the 8-player mode (GEO.WIDE_COLS, server/sim/wideStage.js);
  * every other field uses the stage's 21 columns of it, the rest is off the stage. A tile key is row × COLS + col.
  */

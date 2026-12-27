@@ -6,6 +6,7 @@
 
 /** @import { Battle } from '../Battle.js' */
 /** @import { RouteSpec } from './tiles.js' */
+/** @import { BattlePlayer } from './players.js' */
 /**
  * A stage's scheduled spawn (the spec's `spawns`; `time`, `count`, `interval` are coerced).
  * @typedef {{ time?: unknown, count?: unknown, interval?: unknown, enemyKey: string, routeIndex?: number,
@@ -28,13 +29,13 @@
  *   countInTotal?: boolean, inTotal?: boolean, def?: { [field: string]: unknown } | null, _precounted?: boolean,
  *   _scheduled?: boolean }} SpawnOpts
  */
-import { MAX_ALIVE_ENEMIES, FIELD_EDGE_INSET, ENEMY_COLLIDER_RADIUS } from '../constants.js';
+import { MAX_ALIVE_ENEMIES, FIELD_EDGE_INSET, ENEMY_COLLIDER_RADIUS, RIGHT_HALF_C0 } from '../constants.js';
 import { Unit } from '../units.js';
 import { compileRoute } from '../ai.js';
 import { unitInfo } from '../snapshot.js';
 import { normalizeRoute, normalizeEnemy } from '../simdata.js';
 import { fin } from './util.js';
-import { widePlayerAt } from '../wideStage.js';
+import { widePlayerAt, wideSpan } from '../wideStage.js';
 
 const FALLBACK_ENEMY = Object.freeze({
   type: 'enemy', id: 'enemy_unknown', key: 'enemy_unknown', name: '未知敌人', rank: 'NORMAL', maxHp: 2000, atk: 200, def: 100, res: 0,
@@ -110,6 +111,8 @@ export class BattleSpawns {
   }
 
   /**
+   * The player a field tile belongs to (its column decides): the only one, the wide 联防 field's span, else the half; the
+   * first player when that half is empty or no tile is given.
    * @param {number[] | { c: number } | null | undefined} tile @returns {string | null}
    * @this {Battle}
    */
@@ -119,8 +122,20 @@ export class BattleSpawns {
     const c = Array.isArray(tile) ? tile[1] : tile.c;
     // the wide 联防 field: the player whose column span holds the tile (wideStage.js)
     if (this.wide) return (widePlayerAt(this.players, c, this.rect) ?? this.players[0]).playerId;
-    const half = c >= 11 ? 'R' : 'L';
+    const half = c >= RIGHT_HALF_C0 ? 'R' : 'L';
     return (this.players.find((p) => p.half === half) ?? this.players[0]).playerId;
+  }
+
+  /**
+   * The columns [first, last] of the field that belong to player `ps` (the tiles _ownerForTile gives it).
+   * @param {BattlePlayer} ps @returns {[number, number]}
+   * @this {Battle}
+   */
+  _ownerSpan(ps) {
+    const R = this.rect;
+    if (this.players.length < 2) return [R.c0, R.c1];
+    if (this.wide) return wideSpan(this.players, ps, R);
+    return ps.half === 'R' ? [Math.max(R.c0, RIGHT_HALF_C0), R.c1] : [R.c0, Math.min(R.c1, RIGHT_HALF_C0 - 1)];
   }
 
   /**
