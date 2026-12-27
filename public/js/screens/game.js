@@ -125,7 +125,7 @@ import {
   terrainInfo, deviceInfo, deviceTipAt, noteDeviceUnits, deviceUnitsForEntry,
   shopBlockReason, stageOverrides, effectiveStage, watchTarget, dropFailureReason,
   previewEnemyKey, prepCamera, prepCameraFor, foldCamera, sideCamera, sideCameraOn, selectedTile, deployFoldsShop, deployFieldOf, fieldTile, panelSide, panelSlots, bondPopupPlace, unitLoadout, deployedRecord,
-  mergeTarget, modeOffBonds, readyFundsPrompt, readyOverflowPrompt, readyShopFold, ownerBandId, ownDiyRecord, ownStandIn, handFull, bagFull,
+  mergeTarget, modeOffBonds, readyFundsPrompt, readyOverflowPrompt, readyShopFold, ownerBandId, ownDiyRecord, ownStandIn, handFull, bagFull, isSoloMatch,
 } from '../ui/gameLogic.js';
 import { toast } from '../ui/toasts.js';
 import { matchToast } from '../ui/matchToast.js';
@@ -318,7 +318,7 @@ function MatchScreen() {
   const myId = useStore((s) => s.me.playerId);
   const online = useStore((s) => s.connection.status === 'online'); // the ping itself: ui/hud.js TopBar
   const emotes = useStore((s) => s.emotes);
-  const roomSolo = useStore((s) => s.room?.mode === 'solo');
+  const roomMode = useStore((s) => s.room?.mode);
   const spectatorSeat = useStore((s) => isSpectating(s.room, s.me.playerId));
   const reserved = useStore((s) => reservedRank(s.room, s.me.playerId));
   const gd = useGameData();
@@ -397,7 +397,7 @@ function MatchScreen() {
   const roundGold = roundGoldNow ?? (roundGoldRef.current?.round === pub?.round ? /** @type {{ gold: number | null }} */ (roundGoldRef.current).gold : null);
   const mode = phaseMode(phase);
   const combat = isCombatPhase(phase);
-  const solo = roomSolo || String(pub?.modeId || '').includes('single');
+  const solo = isSoloMatch(pub, { roomMode });
   const players = sortedPlayers(pub);
   const meP = players.find((p) => p.playerId === myId) || null;
   // 协议启动！ (BOOT_MIN_MS): { key, at } while it shows, from the first frame of this BATTLE_CHECK; a page opened inside it

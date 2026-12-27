@@ -10,7 +10,7 @@
 import { html } from './components.js';
 import { Img, GIcon } from './gameComponents.js';
 import { enemyIconUrl, uiUrl } from '../assetUrls.js';
-import { enemyTypeName } from './gameLogic.js';
+import { enemyTypeName, isSoloMatch } from './gameLogic.js';
 import { data, artUrls } from '../data.js';
 import { N_, t } from '../../../shared/i18n.js';
 import { ASCENSION_GRADES, ASCENSION_PICKS, FROST_ELITE, LEADER_COUNT, LEADER_HP, ONE_KIND_COUNT, eliteRuleTypes, enemyCard, pickPlaysIn } from '../../../shared/ascensionCards.js';
@@ -243,7 +243,7 @@ export function heldPicks(holder, pub, { mine = true } = {}) {
   const nows = /** @type {Record<string, RelicNow>} */ (holder.relicNow && typeof holder.relicNow === 'object' ? holder.relicNow : {});
   const relics = holder.relics.map(ascensionRelic).filter((r) => !!r).map((relic) => ({ relic, now: nows[relic.id] ?? null }));
   const size = (card ? 1 : 0) + relics.length;
-  const solo = String(pub?.modeId || '').includes('single');
+  const solo = isSoloMatch(pub);
   return size ? { card, relics, size, solo, leaderHp: leaderHpText({ team: pub?.leaderHp, own: holder.leaderHp, cards: holder.enemyCards.length, solo, mine }) } : null;
 }
 

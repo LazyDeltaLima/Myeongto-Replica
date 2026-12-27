@@ -38,7 +38,7 @@ import { Sprite, LpTower, GIcon, LocalSprite } from './gameComponents.js';
 import { data, localAsset } from '../data.js';
 import { uiUrl } from '../assetUrls.js';
 import { serverNow, createStore, useStore } from '../store.js';
-import { isCombatPhase, isBossPhase, prepCapsuleLabel, bossFrac, bossPctText, fmtNum, shopBlockReason, countdownWarnAt, overflowOf } from './gameLogic.js';
+import { isCombatPhase, isBossPhase, prepCapsuleLabel, bossFrac, bossPctText, fmtNum, shopBlockReason, countdownWarnAt, overflowOf, isSoloMatch } from './gameLogic.js';
 import { overtimeState, overtimeDrainPerSec, remainAt } from './gameLogic/matchStatus.js';
 import { hotkeyLabelOf } from './settings.js';
 import { BuffButton } from './effectsList.js';
@@ -159,8 +159,7 @@ export function pendingLoss(leaks, cap = 10) {
  * @param {Pub | null | undefined} pub m.public @param {Bag | null | undefined} config data/config.json
  */
 export function matchLpCap(pub, config) {
-  const solo = typeof pub?.modeId === 'string' && pub.modeId.startsWith('mode_single');
-  if (pub?.ruleset?.preset === 'custom' && pub.ruleset.custom?.flow?.lpCapOff === true && !solo) return Infinity;
+  if (pub?.ruleset?.preset === 'custom' && pub.ruleset.custom?.flow?.lpCapOff === true && !isSoloMatch(pub)) return Infinity;
   return Number(config?.lpCapPerRound) > 0 ? Number(config?.lpCapPerRound) : 10;
 }
 

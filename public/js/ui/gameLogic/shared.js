@@ -31,6 +31,15 @@ export const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
 export const tileKey = (row, col) => `${row},${col}`;
 
 /**
+ * Whether a match is a 独立模拟 (not the 同盟 kind, however many doctors are left in it). `mode` is the mode's record
+ * (data/config.json `modes`, its `type`) and `roomMode` the room's shape, for the pages that have them; the mode id
+ * (shared/constants.js modeIdFor) answers without either.
+ * @param {Bag | null | undefined} pub m.public
+ * @param {{ roomMode?: string | null, mode?: { type?: string } | null }} [ctx]
+ */
+export const isSoloMatch = (pub, { roomMode, mode } = {}) => roomMode === 'solo' || mode?.type === 'SINGLE' || String(pub?.modeId || '').includes('single');
+
+/**
  * Players sorted by seat (nulls dropped).
  * @param {Pub | null | undefined} pub
  * @returns {PubPlayer[]}

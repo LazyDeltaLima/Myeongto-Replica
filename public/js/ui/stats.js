@@ -51,6 +51,7 @@ import { isRulePreset, rulesetKey, ASCENSION_PRESET, RULE_PRESETS, DEFAULT_PRESE
 import { DEFAULT_SEASON } from '../../../shared/seasons.js';
 import { ASCENSION_PICKS } from '../../../shared/ascensionCards.js';
 import { isObj } from '../../../shared/values.js';
+import { isSoloMatch } from './gameLogic/shared.js';
 
 /** Current record-envelope version (bump + add a MIGRATIONS step when the record shape changes). */
 export const STATS_VERSION = 2;
@@ -611,7 +612,7 @@ export function saveStats(stats) {
 export function roomModeOf(modeId, roomMode) {
   if (roomMode === 'solo' || roomMode === 'coop') return roomMode;
   if (typeof modeId !== 'string') return null;
-  if (modeId.includes('_single_')) return 'solo';
+  if (isSoloMatch({ modeId })) return 'solo';
   if (modeId.includes('_multi_')) return 'coop';
   return null;
 }

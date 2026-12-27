@@ -11,8 +11,7 @@
 //   * 规程: the table's own list, `relateBondIds` (relateBondList of a BONDRELEVANT strategy) — its texts name the bond
 //     in 【…】, which the first rule does not read (歌蕾蒂娅 猎人战法, 耶拉, 裁度, 引星棘刺 name it only there).
 
-/** @param {unknown} v @returns {v is Record<string, any>} */
-const isObj = (v) => !!v && typeof v === 'object';
+import { isObj } from './values.js';
 
 /**
  * Bond ids a band is tied to, in the order of `bonds`.

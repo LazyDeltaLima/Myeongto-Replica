@@ -8,7 +8,7 @@ import { extendProtocol } from './local.js'; // local patch: room chat, chat fac
 import { isRulePreset, isQueuePreset, CUSTOM_MAX_JSON } from './ruleset.js';
 import { isSeasonId, seasonOf } from './seasons.js';
 import { cultivatedStats, isPotential, isCultivate, POTENTIAL_DEFAULT, CULTIVATE_DEFAULT } from './potential.js';
-import { finite, isId, isObj, isStr, optional } from './values.js';
+import { finite, isId, isObj, isStr, optional, round1, round2 } from './values.js';
 
 /** @import { ChessRecord, SkillRecord } from './loadoutRecord.js' */
 /** @import { DiyData } from './diy.js' */
@@ -470,8 +470,6 @@ export function checkDiyPicks(picks, { data, kitted = null } = { data: null }) {
 
 // ---- unit stats (user playtest #4 item 7): m.unitStats units and the browser battle's live stats ---------------------
 
-const round1 = (/** @type {number} */ v) => Math.round(v * 10) / 10;
-const round2 = (/** @type {number} */ v) => Math.round(v * 100) / 100;
 /**
  * Attack interval (s) of a stats object: its own `interval`, else bat × 100 / aspd (null without an attack time).
  * @param {StatsIn} x

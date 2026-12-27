@@ -38,7 +38,7 @@ import { StepHeader, ExitModal } from '../ui/matchChrome.js';
 import { MatchInfoDialog, matchInfoModel } from '../ui/matchInfo.js';
 import { MatchIntelDialog } from '../ui/matchIntel.js';
 import { actions } from '../ui/gameActions.js';
-import { sortedPlayers, diyPickOff, diyOffRule, diyChooseRows, toggleDiyChoice, settleDiyChoice, startStepCount } from '../ui/gameLogic.js';
+import { sortedPlayers, diyPickOff, diyOffRule, diyChooseRows, toggleDiyChoice, settleDiyChoice, startStepCount, isSoloMatch } from '../ui/gameLogic.js';
 import { useStore } from '../store.js';
 import { data, localAsset } from '../data.js';
 import { audio } from '../audio.js';
@@ -155,7 +155,7 @@ export function DiyChooseScreen() {
   const pub = useStore((s) => s.match.public);
   const priv = useStore((s) => s.match.private);
   const myId = useStore((s) => s.me.playerId);
-  const roomSolo = useStore((s) => s.room?.mode === 'solo');
+  const roomMode = useStore((s) => s.room?.mode);
   const roomSeason = useStore((s) => s.room?.season);
   const gd = useGameData();
   const ops = useStore((s) => s.ops, Object.is, loadoutStore); // the 潜能 of the cards' level column (the 干员调配 settings)
@@ -215,7 +215,7 @@ export function DiyChooseScreen() {
   }, [ready]);
 
   const mode = gd.config?.modes?.[pub?.modeId];
-  const solo = roomSolo || mode?.type === 'SINGLE' || String(pub?.modeId || '').includes('single');
+  const solo = isSoloMatch(pub, { roomMode, mode });
   const players = sortedPlayers(pub);
   const draftOrder = Array.isArray(pub?.draft?.order) ? pub.draft.order : [];
   const listed = solo ? players.filter((p) => p.playerId === myId)

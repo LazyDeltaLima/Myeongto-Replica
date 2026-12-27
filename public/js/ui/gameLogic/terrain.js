@@ -8,7 +8,7 @@
 // data overlay: "Barricade", "'Double Lids'" …), not a msgid.
 
 /** @import { Bag } from './shared.js' */
-import { isObj } from '../../../../shared/values.js';
+import { isObj, round1, round2 } from '../../../../shared/values.js';
 import { t, N_ } from '../../../../shared/i18n.js';
 import { CANNON_KEY, cannonStats } from '../../../../shared/stage-cannon.js';
 
@@ -157,9 +157,6 @@ const TIP_TAG = N_('场地装置');
 /** @type {Readonly<Record<string, string>>} */
 const DIR_NAME = Object.freeze({ UP: N_('上'), DOWN: N_('下'), LEFT: N_('左'), RIGHT: N_('右') });
 
-/** @param {number} v */
-const round1 = (v) => Math.round(v * 10) / 10;
-
 /**
  * What tapping a stage device says — the same contract as TERRAIN_TIPS, but `lines` read the device's own stage entry
  * (data/stages.json `stage.devices[]`: stats / skill blackboard / dir / rangeTiles), the very numbers the sim runs
@@ -256,8 +253,6 @@ const DEVICE_TIPS = Object.freeze({
     facts: () => [],
   },
 });
-/** @param {number} v */
-const round2 = (v) => Math.round(v * 100) / 100;
 
 /** A stage device entry is drawn: `active` when it carries it, else not `hidden` (render/tiles.js _stageDevices, board3d/layout.js stageDevices). */
 const deviceDrawn = (/** @type {Bag} */ d) => (typeof d.active === 'boolean' ? d.active : !d.hidden);

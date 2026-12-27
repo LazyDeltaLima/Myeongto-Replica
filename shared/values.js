@@ -20,6 +20,11 @@ export const finite = (v, d = 0) => numOr(v, d);
 /** A finite number or the number a string holds, else `d` (0). @param {unknown} v @param {number} [d] @returns {number} */
 export const parseNum = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : (typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v) ? +v : d));
 
+/** `v` to one / to two decimals. @param {number} v */
+export const round1 = (v) => Math.round(v * 10) / 10;
+/** @param {number} v */
+export const round2 = (v) => Math.round(v * 100) / 100;
+
 /** A positive integer, else `d`. @template T @param {unknown} v @param {T} d @returns {number | T} */
 export const posIntOr = (v, d) => (Number.isInteger(v) && /** @type {number} */ (v) > 0 ? /** @type {number} */ (v) : d);
 

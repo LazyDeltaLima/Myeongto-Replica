@@ -38,7 +38,7 @@
 import { useLayoutEffect, useRef } from '../../vendor/hooks.module.js';
 import { html, Button, Icon, MicroLabel, Tooltip, Modal, TierChip, natSizeVars } from './components.js';
 import { GIcon, Img } from './gameComponents.js';
-import { bannedPerBond, disabledBondSets, bondLineupNote, bondRoster, diyGetter, diyBannedPieces } from './gameLogic.js';
+import { bannedPerBond, disabledBondSets, bondLineupNote, bondRoster, diyGetter, diyBannedPieces, isSoloMatch } from './gameLogic.js';
 import { bondIconUrl } from '../assetUrls.js';
 import { skinAvatarUrl } from './skins.js';
 import { data, localAsset } from '../data.js';
@@ -133,7 +133,7 @@ function ascensionInfo(pub) {
   const step = pub?.ascension;
   if (!isAscensionStep(step)) return null;
   const n = /** @type {number} */ (step);
-  return { step: n, common: ascensionCommonLines(), rows: ascensionStackRows(n, !String(pub?.modeId || '').includes('single')) };
+  return { step: n, common: ascensionCommonLines(), rows: ascensionStackRows(n, !isSoloMatch(pub)) };
 }
 
 /**
@@ -195,7 +195,7 @@ function customLines(pub, bonds, mode, bans) {
   const name = (/** @type {string} */ kind, /** @type {string} */ id) => (kind === 'bond' ? bondNames.get(id) : kind === 'op' ? opNames.get(id) : kind === 'type' ? data.lendable('types', id)?.name
     : kind === 'stage' ? data.lendable('stages', id)?.name : kind === 'effect' ? data.lookup('effects', id)?.name : data.lookup('bosses', id)?.name) || id;
   return customSummary(rs.custom, {
-    solo: String(/** @type {Pub} */ (pub).modeId || '').includes('single'),
+    solo: isSoloMatch(pub),
     bans: bans !== undefined ? bans : officialBans(data.get('config'), /** @type {Pub} */ (pub).difficulty, /** @type {Pub} */ (pub).size),
     rounds: Number.isInteger(mode?.lastRound) ? mode.lastRound : null,
     difficulty: typeof mode?.difficulty === 'string' ? mode.difficulty : null,

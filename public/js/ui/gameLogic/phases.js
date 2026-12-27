@@ -3,7 +3,7 @@
 
 import { PHASE } from '../../../../shared/constants.js';
 import { bossLevelSeconds } from './matchStatus.js';
-import { clamp, int, sortedPlayers } from './shared.js';
+import { clamp, int, isSoloMatch, sortedPlayers } from './shared.js';
 import { normalizeSp } from './draft.js';
 import { t } from '../../../../shared/i18n.js';
 import { playerName } from '../../../../shared/botNames.js';
@@ -174,7 +174,7 @@ export function ownRoundLoss(cost) {
  */
 export function holdsBattleEnd(over, pub, selfId) {
   if (!over || !isObj(pub)) return false;
-  if (String(pub.modeId || '').includes('single')) return false;
+  if (isSoloMatch(pub)) return false;
   return (Array.isArray(pub.players) ? pub.players : []).some((p) => isObj(p) && p.playerId !== selfId && p.alive !== false);
 }
 

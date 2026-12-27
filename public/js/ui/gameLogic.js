@@ -30,7 +30,7 @@ export { prepCamera, prepCameraFor, foldCamera, sideCamera, sideCameraOn, select
 export { phaseBanner, prepCapsuleLabel, countdownState, countdownWarnAt, phaseTotalSeconds } from './gameLogic/phases.js';
 export { battleLossOf, battleOverOf, RESULT_BOX_MS, ownRoundLoss, holdsBattleEnd, settleBattleEnd, roundResultBox } from './gameLogic/phases.js';
 export { STATUS_META } from './gameLogic/format.js';
-export { sortedPlayers } from './gameLogic/shared.js';
+export { sortedPlayers, isSoloMatch } from './gameLogic/shared.js';
 export { ownFieldId, homeFieldId, cycleField, watchTarget, switcherLabel, fieldLabel, activeBubbles } from './gameLogic/watch.js';
 export { sortBonds, bondTier, nextThreshold, bondRequireCount, grantedBonds, pieceBondIds, morphPairings, HARMONY_BOND, harmonyMembers, bondMembers, memberHeadCount, memberLit, bannedPerBond, disabledBondSets, bondOffTip, bondLineupNote, bondRoster, modeOffBonds, bandOffBonds, bandOffLine } from './gameLogic/bonds.js';
 export { priceTone, mergeProgress, mergeTarget, handFull, bagFull, zoneFull, overflowOf, completesMerge, offerHeader, shopBlockReason, readyFundsPrompt, readyOverflowPrompt, readyShopFold } from './gameLogic/shop.js';

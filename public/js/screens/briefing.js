@@ -34,7 +34,7 @@ import { MatchIntel } from '../ui/matchIntel.js';
 import { LoadoutButton } from './loadout.js';
 import { useFitLine } from '../ui/fitLine.js';
 import { actions } from '../ui/gameActions.js';
-import { factionTypes, sortedPlayers, phaseTotalSeconds, startStepCount } from '../ui/gameLogic.js';
+import { factionTypes, sortedPlayers, phaseTotalSeconds, startStepCount, isSoloMatch } from '../ui/gameLogic.js';
 import { enemyIconUrl, factionIconUrl } from '../assetUrls.js';
 import { useStore } from '../store.js';
 import { data, localAsset } from '../data.js';
@@ -48,7 +48,7 @@ export function BriefingScreen() {
   const pub = useStore((s) => s.match.public);
   const priv = useStore((s) => s.match.private);
   const myId = useStore((s) => s.me.playerId);
-  const solo = useStore((s) => s.room?.mode === 'solo') || String(pub?.modeId || '').includes('single');
+  const solo = isSoloMatch(pub, { roomMode: useStore((s) => s.room?.mode) });
   const gd = useGameData();
   const matchNo = useStore((s) => s.room?.matchNo ?? 0);
   const season = useStore((s) => s.room?.season ?? null);

@@ -45,7 +45,7 @@ import { StepHeader, ExitModal } from '../ui/matchChrome.js';
 import { MatchIntelDialog } from '../ui/matchIntel.js';
 import { MatchInfoDialog, matchInfoModel } from '../ui/matchInfo.js';
 import { actions, act } from '../ui/gameActions.js';
-import { normalizeDraft, sortedPlayers, startStepCount } from '../ui/gameLogic.js';
+import { normalizeDraft, sortedPlayers, startStepCount, isSoloMatch } from '../ui/gameLogic.js';
 import { useStore } from '../store.js';
 import { lpSharedBandOff } from '../../../shared/ruleset.js';
 import { FactionIcon } from '../ui/faction.js';
@@ -484,7 +484,7 @@ export function BandDraftScreen() {
   const pub = useStore((s) => s.match.public);
   const priv = useStore((s) => s.match.private);
   const myId = useStore((s) => s.me.playerId);
-  const roomSolo = useStore((s) => s.room?.mode === 'solo');
+  const roomMode = useStore((s) => s.room?.mode);
   const gd = useGameData();
   const [sel, setSel] = useState(/** @type {string | null} */ (null));
   const [busy, setBusy] = useState(/** @type {'pick' | 'skip' | null} */ (null));
@@ -499,7 +499,7 @@ export function BandDraftScreen() {
 
   const mode = gd.config?.modes?.[pub?.modeId];
   const offBonds = modeOffBonds(mode); // the bonds this mode never activates (标准: 10 of 23)
-  const solo = roomSolo || mode?.type === 'SINGLE' || String(pub?.modeId || '').includes('single');
+  const solo = isSoloMatch(pub, { roomMode, mode });
   const lpShared = !solo && pub?.ruleset?.custom?.flow?.lpShared === true; // as the server's GameData.lpShared
   const bands = useMemo(() => allowedBands(gd.list('bands'), mode?.type || (solo ? 'SINGLE' : 'MULTI'), pub?.modeId || null, lpShared), [gd.ready, mode?.type, solo, pub?.modeId, lpShared, data.locale()]);
   const artOf = useOrderArt(gd, myId);
