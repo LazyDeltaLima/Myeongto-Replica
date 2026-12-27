@@ -18,8 +18,9 @@
 /** @import { Rng } from '../pool.js' */
 /** @import { EnemyCard, EnemyCardAxis, AscensionGrade } from '../../../shared/ascensionCards.js' */
 /** @import { AscensionRelic } from '../../../shared/ascensionRelics.js' */
-import { ASCENSION_GRADES, ASCENSION_PICKS, ENEMY_CARDS, ENEMY_CARD_AXES, FROST_ELITE, ascensionPickOf, enemyCard, pickPlaysIn } from '../../../shared/ascensionCards.js';
+import { ASCENSION_GRADES, ASCENSION_PICKS, ENEMY_CARDS, ENEMY_CARD_AXES, FROST_ELITE, ascensionPickOf, enemyCard, leaderHpOf, pickPlaysIn } from '../../../shared/ascensionCards.js';
 import { ASCENSION_RELICS, ascensionRelic } from '../../../shared/ascensionRelics.js';
+import { PHASE } from '../../../shared/constants.js';
 import { createRng, deriveSeed } from '../../sim/rng.js';
 import { RANDOM_RELICS, RELIC_USELESS, battleHeld, relicNow } from '../../sim/content/relics.js';
 
@@ -173,14 +174,27 @@ export class MatchAscension {
   /**
    * What a player holds of the picks, as m.private and the player's row of m.public show it: {} outside a 临界 match.
    * `relicNow`: what the relics that add up are worth now, by relic id (server/sim/content/relics.js relicNow); absent
-   * when the player holds none of them.
+   * when the player holds none of them. `leaderHp`: the leaders' HP × of the player's own cards, in the prep of a leader
+   * round (leaderPrepRound), for a player still in.
    * @param {PlayerState} ps
-   * @returns {{ enemyCards?: string[], relics?: string[], relicNow?: Record<string, import('../../sim/content/relics.js').RelicNow> }} ids, in pick order
+   * @returns {{ enemyCards?: string[], relics?: string[], relicNow?: Record<string, import('../../sim/content/relics.js').RelicNow>, leaderHp?: number }} ids, in pick order
    * @this {Match}
    */
   ascensionView(ps) {
     if (this.ascension === null) return {};
     const now = ps.relics.flatMap((r) => { const v = relicNow(ps, r, this.round); return v ? [[r.id, v]] : []; });
-    return { enemyCards: ps.enemyCards.map((c) => c.id), relics: ps.relics.map((r) => r.id), ...(now.length ? { relicNow: Object.fromEntries(now) } : {}) };
+    const lead = ps.alive ? this.leaderPrepRound() : null;
+    return { enemyCards: ps.enemyCards.map((c) => c.id), relics: ps.relics.map((r) => r.id), ...(now.length ? { relicNow: Object.fromEntries(now) } : {}),
+      ...(lead ? { leaderHp: leaderHpOf(ps.enemyCards, lead) } : {}) };
+  }
+
+  /**
+   * The leader round whose prep runs in a 临界 match, as the leaders' HP reads it (finalAssault.js leaderCardsMul); null at
+   * any other time.
+   * @returns {import('../finalAssault.js').LeaderRound | null}
+   * @this {Match}
+   */
+  leaderPrepRound() {
+    return this.ascension !== null && this.phase === PHASE.PREP && this.bossWaves?.length ? { solo: this.isSolo, pick: this.bossWaves[0].wave.pick } : null;
   }
 }

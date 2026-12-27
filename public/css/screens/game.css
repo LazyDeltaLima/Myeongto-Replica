@@ -442,7 +442,7 @@
 .buffs__pickart { width: 100%; height: 100%; }
 .buffs__icon .pickart .icon { color: var(--grade); }
 .buffs__grade { align-self: center; font-size: max(calc(var(--bu) * 11), 9px); }
-.buffs__row--pick .buffs__desc { word-break: keep-all; }
+.buffs__row--pick .buffs__desc, .buffs__row--pick .buffs__now { word-break: keep-all; }
 /* 临界, the enemy preview (docs/rules/ui.md 「임계 적 미리보기」): the band of the card in play at the bottom centre — the
    active-effects list's plate, never pressed — and, without WebGL, the word under a figure the card touched (the
    renderer draws its own: render/penLabels.js) */
@@ -456,6 +456,7 @@
 .penband__grade { font-size: max(.11rem, 9px); }
 .penband__kind { color: #cecece; font-size: max(.14rem, 11px); }
 .penband__desc { margin: 0; color: rgba(206, 206, 206, .85); font-size: max(.15rem, 11px); line-height: 1.45; word-break: keep-all; }
+.penband__now { margin: 0; color: #fff; font-size: max(.15rem, 11px); font-weight: 700; line-height: 1.45; word-break: keep-all; }
 .penmark { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); z-index: 1; padding: 0 .5em; background: var(--ascension); color: #fff; font-size: 11px; font-weight: 700; line-height: 1.5; white-space: nowrap; pointer-events: none; }
 .buffs__now { margin: calc(var(--bu) * 4) 0 0; color: #fff; font-size: calc(var(--bu) * 16); font-weight: 700; line-height: 1.4; }
 /* a phone: the HUD's unit is small there — the window keeps a readable size and stays on the screen */

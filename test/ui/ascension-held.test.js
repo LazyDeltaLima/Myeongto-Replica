@@ -19,7 +19,7 @@ globalThis.fetch = async (url) => {
     return { ok: false, status: 404, json: async () => ({}) };
   }
 };
-const { heldPicks, relicNowText, PickRow } = await import('../../public/js/ui/ascensionPicks.js');
+const { heldPicks, relicNowText, PenCardBand, PickRow } = await import('../../public/js/ui/ascensionPicks.js');
 const { PlayerDetail } = await import('../../public/js/ui/playerDetail.js');
 const { ascensionRelic } = await import('../../shared/ascensionRelics.js');
 const { enemyCard } = await import('../../shared/ascensionCards.js');
@@ -95,6 +95,39 @@ test('heldPicks: the card of the round\'s pick, the last pick\'s in a leaders\' 
   assert.equal(heldPicks({ bandId: 'x' }, pub), null, 'no fields: not a 临界 match');
   assert.equal(heldPicks({ enemyCards: [], relics: [] }, pub), null);
   assert.equal(heldPicks(null, pub), null);
+});
+
+test('a leader round\'s prep: the card\'s row and band say what the cards make of the leaders\' HP, from the match\'s own messages', () => {
+  const lineOf = (v, cls) => { const n = [...walk(v)].filter((x) => hasClass(x, cls)); assert.ok(n.length < 2); return n.length ? textOf(n[0]) : null; };
+  const lines = (held) => {
+    const row = lineOf(PickRow({ kind: 'enemyCard', id: held.card.id, solo: held.solo, worth: held.leaderHp }), 'buffs__now');
+    assert.equal(lineOf(PenCardBand({ id: held.card.id, solo: held.solo, worth: held.leaderHp }), 'penband__now'), row, 'the band says the same');
+    return row;
+  };
+  const prep = (opts, cards) => {
+    const h = makeMatch({ seed: 7, ...ASC, ...opts });
+    h.start();
+    // (LP kept up: the empty boards of these seats would lose the match on the way)
+    h.drive(() => { for (const ps of h.m.alivePlayers()) ps.lp = 30; return h.m.phase === 'PREP' && h.m.round === h.m.gd.bossRound; }, { ready: true });
+    h.m.alivePlayers().forEach((ps, i) => { ps.enemyCards = cards[i].map((id, k) => ({ id, round: [4, 7, 10][k] })); ps.dirty(); });
+    h.m.markPublic();
+    h.flushAll();
+    return { h, priv: h.lastTo('p_0', 'm.private'), pub: h.bc.findLast((x) => x.t === 'm.public') };
+  };
+  const weak = ['asc1_1_bleed', 'asc2_1_bleed', 'asc3_1_bleed'], some = ['asc1_2_upgrade', 'asc2_3_upgrade', 'asc3_2_upgrade'];
+  const solo = prep({}, [some]);
+  assert.equal(lines(heldPicks(solo.priv, solo.pub)), '当前领袖生命值+15%（3张卡合计）');
+  const none = prep({}, [weak]);
+  assert.equal(lines(heldPicks(none.priv, none.pub)), null, 'no gain: no line');
+  const { priv, pub } = prep({ mode: 'coop', humans: 2 }, [some, weak]);
+  assert.equal(lines(heldPicks(priv, pub)), '当前领袖生命值+11.8%（存活全队平均，自己的卡+25%）');
+  assert.equal(lines(heldPicks(pub.players[1], pub, { mine: false })), '当前领袖生命值+11.8%（存活全队平均，该博士的卡+0%）', 'a teammate\'s board');
+  assert.equal(heldPicks({ ...priv, leaderHp: undefined }, pub).leaderHp, null, 'a player who is out: the cards count no more');
+  const ko = readFileSync(path.join(ROOT, 'public/i18n/ko.json'), 'utf8'), en = JSON.parse(readFileSync(path.join(ROOT, 'public/i18n/en.json'), 'utf8'));
+  for (const key of ['当前领袖生命值+{value}%（{n}张卡合计）', '当前领袖生命值+{value}%（存活全队平均，自己的卡+{own}%）', '当前领袖生命值+{value}%（存活全队平均，该博士的卡+{own}%）']) {
+    assert.ok(en[key], `en: ${key}`);
+    assert.ok(ko.includes(JSON.stringify(key)), `ko: ${key}`);
+  }
 });
 
 test('a value now in words and as the corner figure', () => {

@@ -2010,7 +2010,7 @@ function MatchScreen() {
   // 规程's active 指令 (ui/bandSkill.js): the own strategy's, on the own field (not while watching a teammate's)
   const showBandSkill = !!priv?.bandSkill && !spectator && alive && !watchingOther;
   // what the player on screen holds in a 临界 match (the watched teammate's while their board is shown)
-  const held = heldPicks(watchingOther ? players.find((p) => p.playerId === watchedPid) : priv, pub);
+  const held = heldPicks(watchingOther ? players.find((p) => p.playerId === watchedPid) : priv, pub, { mine: !watchingOther });
   return html`<div class=${cx('screen', 'gm', `gm--${mode}`, drag && 'is-dragging', barCollapsed && 'is-collapsed', (sp || hasPersonalChoice) && 'has-sp', pen && 'is-pen', readyWhy && 'has-readywhy', showBandSkill && 'has-bskill', hudLook.cls)}
       style=${hudLook.style} data-camera=${pen ? 'pen' : camKind}>
     <div class="gm__field" ref=${hostRef} onContextMenu=${(/** @type {MouseEvent} */ e) => e.preventDefault()}></div>
@@ -2038,7 +2038,7 @@ function MatchScreen() {
         live=${liveLpNow} spectator=${spectator} watchingOther=${watchingOther} effects=${watchingOther && field ? (field.effects ?? null) : priv?.effects}
         picks=${held} />
       ${/* the enemy preview names the card that changes it (docs/rules/ui.md 「임계 적 미리보기」) */ ''}
-      ${pen && held?.card ? html`<${PenCardBand} id=${held.card.id} solo=${held.solo} />` : null}
+      ${pen && held?.card ? html`<${PenCardBand} id=${held.card.id} solo=${held.solo} worth=${held.leaderHp} />` : null}
       ${/* the in-match 重新开始 vote, under the bond strip (ui/restartVote.js) */ ''}
       <${RestartVoteBanner} pub=${pub} myId=${myId} />
       <${SurrenderVoteBanner} pub=${pub} myId=${myId} />

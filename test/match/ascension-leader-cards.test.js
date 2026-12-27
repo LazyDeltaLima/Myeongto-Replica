@@ -5,6 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ENEMY_CARDS, LEADER_COUNT, LEADER_HP, enemyCard } from '../../shared/ascensionCards.js';
+import { ascensionRelic } from '../../shared/ascensionRelics.js';
 import { buildBossWave, escortGrants, escortWave, isFlyKey, setupMatchWaves } from '../../server/match/waves.js';
 import { bossPoolHp } from '../../server/match/finalAssault.js';
 import { GameData } from '../../server/match/gamedata.js';
@@ -110,6 +111,31 @@ test('the leaders\' HP in a real match: each card by its grade, added up; in co-
     m.startFinalAssault(hidden);
     near(pool(m), bossPoolHp(m.gd, hidden ? m.hiddenBossId : m.bossId, 2, Math.sqrt(1.45)));
   }
+});
+
+test('the prep of a leader round says what the cards make of the leaders\' HP, the very share the pool then has: relics are not in it, and it follows a player who leaves', () => {
+  const strong = ['asc1_3_count', 'asc2_3_upgrade', 'asc3_3_delay'], some = ['asc1_2_upgrade', 'asc2_1_bleed', 'asc3_3_count'], weak = ['asc1_1_bleed', 'asc2_1_bleed', 'asc3_1_bleed'];
+  const say = (m) => { const v = m.publicView(); return [v.leaderHp, ...v.players.map((p) => p.leaderHp)].map((x) => x && Math.round(x * 1e6) / 1e6); };
+  const mean = (...muls) => Math.round(muls.reduce((a, b) => a * b) ** (1 / muls.length) * 1e6) / 1e6;
+  for (const hidden of [false, true]) {
+    const bossOf = (m) => (hidden ? m.hiddenBossId : m.bossId);
+    const fight = (m, n, more = 1) => { const { leaderHp } = m.publicView(); m.startFinalAssault(hidden); near(pool(m), bossPoolHp(m.gd, bossOf(m), n, leaderHp * more)); assert.deepEqual(say(m).filter((x) => x !== undefined), [], 'in the prep alone'); };
+    for (const [cards, pick, mul] of [[weak, PLAIN, 1], [some, PLAIN, 1.125], [strong, PLAIN, 1.3], [strong, { ...PLAIN, type: 'TIMES' }, 1.45], [strong, { ...PLAIN, elite: FROST }, 1.45]]) {
+      const { m, players } = leaderPrep([cards], { hidden, pick });
+      assert.deepEqual(say(m), [mul, mul], `${cards} ${JSON.stringify(pick)}`);
+      assert.equal(players[0].privateView().leaderHp, m.publicView().players[0].leaderHp);
+      fight(m, 1);
+    }
+    const relic = 'rogue_1_relic_a08', { m, players } = leaderPrep([strong, some, weak], { hidden, pick: { ...PLAIN, type: 'TIMES' } });
+    players[0].relics = [{ id: relic, round: 4 }];
+    assert.deepEqual(say(m).slice(0, 4), [mean(1.6, 1.2, 1), 1.6, 1.2, 1], 'co-op: the geometric mean, the relic not in it');
+    m._quit(players[1]);
+    assert.deepEqual(say(m).slice(0, 4), [mean(1.6, 1), 1.6, undefined, 1], 'without the one who left');
+    fight(m, 2, (1 - ascensionRelic(relic).values.hp) ** (1 / 2));
+  }
+  const { m } = leaderPrep([strong]);
+  m.bossWaves = null;
+  assert.deepEqual(say(m), [undefined, undefined], 'no leader round');
 });
 
 test('a 迟滞 of the third pick gives nothing where the leader round is of the 频次 type or its elite is 寒霜: the leaders have more HP instead, but for a weak one', () => {

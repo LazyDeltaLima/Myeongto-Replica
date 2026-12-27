@@ -114,16 +114,25 @@ export function bossPoolHp(gd, bossId, aliveCount, relicMul = 1) {
   return Math.max(1, Math.round(base * gd.bossPoolShare(aliveCount) * gd.bossHpMul(bossId) * relicMul));
 }
 
+/** @typedef {{ solo: boolean, pick: import('../../shared/ascensionCards.js').LeaderPick }} LeaderRound `pick`: the leader round's */
+
 /**
- * What the players' 临界 relics leave of the leader pool and their enemy cards add to it (leaderHpOf): the geometric mean
- * over the players still in, whose pool it is (maintainer decisions 2026-12-23, 2026-12-26).
- * @param {readonly { relics: readonly { id: string }[], enemyCards: readonly { id: string }[] }[]} alive
- * @param {{ solo: boolean, pick: import('../../shared/ascensionCards.js').LeaderPick }} round `pick`: the leader round's
+ * What the enemy cards of the players still in make of the leader pool: the geometric mean of their leaderHpOf, for the
+ * pool is all of theirs (maintainer decision 2026-12-26). The pool (leaderHpMul) and the prep's screens (m.public
+ * `leaderHp`) both read it.
+ * @param {readonly { enemyCards: readonly { id: string }[] }[]} alive @param {LeaderRound} round
+ */
+export const leaderCardsMul = (alive, round) => alive.reduce((m, ps) => m * leaderHpOf(ps.enemyCards, round), 1) ** (1 / Math.max(1, alive.length));
+
+/**
+ * What the players' enemy cards (leaderCardsMul) and their 临界 relics make of the leader pool, the relics as a geometric
+ * mean too (maintainer decision 2026-12-23).
+ * @param {readonly { relics: readonly { id: string }[], enemyCards: readonly { id: string }[] }[]} alive @param {LeaderRound} round
  */
 export function leaderHpMul(alive, round) {
-  let mul = alive.reduce((m, ps) => m * leaderHpOf(ps.enemyCards, round), 1);
-  for (const { id } of alive.flatMap((ps) => ps.relics)) if (ENEMY_HP_RELICS.includes(id)) mul *= 1 - /** @type {AscensionRelic} */ (ascensionRelic(id)).values.hp;
-  return mul ** (1 / Math.max(1, alive.length));
+  const relics = alive.flatMap((ps) => ps.relics).filter(({ id }) => ENEMY_HP_RELICS.includes(id))
+    .reduce((m, { id }) => m * (1 - /** @type {AscensionRelic} */ (ascensionRelic(id)).values.hp), 1);
+  return leaderCardsMul(alive, round) * relics ** (1 / Math.max(1, alive.length));
 }
 
 /**

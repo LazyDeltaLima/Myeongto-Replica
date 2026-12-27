@@ -16,7 +16,7 @@ import { bondList, offBondCounts } from '../bondsMeta.js';
 import { cardView } from '../choices.js';
 import { bountySpawns, escortGrants, grantSpawns, previewOf } from '../waves.js';
 import { timelineAt } from '../fields.js';
-import { bossFieldPlacement } from '../finalAssault.js';
+import { bossFieldPlacement, leaderCardsMul } from '../finalAssault.js';
 import { bossFieldPaths } from '../bossPath.js';
 import { battleProgress, bossTopUnits, BOSS_TOP_ROWS } from '../../sim/spec.js';
 import { seasonFeature } from '../../../shared/seasons.js';
@@ -276,6 +276,9 @@ export class MatchViews {
     if (this.teamLp != null) v.teamLp = Math.max(0, Math.round(this.teamLp));
     // a boss round's pairs, drawn for this wave (pairPlayers): the client's boss-prep half and green team frame read them
     if (this.bossWaves) v.bossPairs = this.bossWaves.map((/** @type {{ players: string[] }} */ w) => w.players.slice());
+    // 临界, the prep of a leader round: what the cards of the players still in make of the leaders' HP (each row has its own)
+    const lead = this.leaderPrepRound();
+    if (lead) v.leaderHp = leaderCardsMul(this.alivePlayers(), lead);
     // a custom round plan (gamedata.js srcRound): the official round this one plays — the client reads the round's
     // config entry (timer gauges) at it; and a custom co-op prep's length (its gauge total, the config holds the official)
     if (this.gd.plan) v.srcRound = this.gd.srcRound(this.round);

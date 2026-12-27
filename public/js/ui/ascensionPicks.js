@@ -136,10 +136,10 @@ export function grantText(id) {
 /**
  * The card that plays in the round, as a band at the bottom of the enemy preview (the pen camera): its picture, name,
  * grade, rounds and what it does — the words of the active-effects row (PickRow), on the list's plate. Hookless; nothing
- * for an unknown id. `solo`: a solo match (enemyCardText).
- * @param {{ id: string | null | undefined, solo?: boolean }} props
+ * for an unknown id. `solo`: a solo match (enemyCardText); `worth`: the line under it (HeldPicks `leaderHp`).
+ * @param {{ id: string | null | undefined, solo?: boolean, worth?: string | null }} props
  */
-export function PenCardBand({ id, solo = false }) {
+export function PenCardBand({ id, solo = false, worth = null }) {
   const card = enemyCard(id);
   if (!card) return null;
   return html`<div class="penband" data-pick=${card.id} role="note">
@@ -148,6 +148,7 @@ export function PenCardBand({ id, solo = false }) {
       <p class="penband__head"><b class="penband__name">${t(card.name)}</b><${GradeMark} grade=${card.grade} class="penband__grade" />
         <span class="penband__kind">${enemyCardRounds(card)}</span></p>
       <p class="penband__desc">${enemyCardText(card, { solo }).text}</p>
+      ${worth ? html`<p class="penband__now">${worth}</p>` : null}
     </div>
   </div>`;
 }
@@ -209,15 +210,32 @@ export function relicNowText(now) {
 const NOW_TEXT = Object.freeze({ aspd: N_('当前攻击速度+{value}'), atk: N_('当前攻击力+{value}%'), atkFinal: N_('当前最终攻击力+{value}%'), atkDef: N_('当前最终攻击力与防御力+{value}%') });
 
 /**
+ * What the cards make of the leaders' HP in the prep of a leader round, in words: alone the sum of the cards, in co-op the
+ * mean of the players still in and the holder's own part. null when the leaders gain nothing and at any other time. The
+ * numbers are the server's (`leaderHp` of m.public and of the holder, server/match/finalAssault.js leaderCardsMul).
+ * @param {{ team: unknown, own: unknown, cards: number, solo: boolean, mine: boolean }} o `mine`: the viewer's own cards
+ * @returns {string | null}
+ */
+function leaderHpText({ team, own, cards, solo, mine }) {
+  if (typeof team !== 'number' || typeof own !== 'number' || !(team > 1)) return null;
+  const value = pct(team - 1);
+  if (solo) return t('当前领袖生命值+{value}%（{n}张卡合计）', { value, n: cards });
+  const all = { value, own: pct(own - 1) };
+  return mine ? t('当前领袖生命值+{value}%（存活全队平均，自己的卡+{own}%）', all) : t('当前领袖生命值+{value}%（存活全队平均，该博士的卡+{own}%）', all);
+}
+
+/**
  * What a player holds in a 临界 match now: the enemy card that plays in the round (the card of the last pick, through its
  * rounds; in a leaders' round — the Final Assault and the Hidden Core — the last pick's, on the escorts) and the relics,
- * each with its value now; `solo`: a solo match. null outside a 临界 match (the fields are absent) and for a player who holds nothing yet.
- * @typedef {{ card: EnemyCard | null, relics: Array<{ relic: AscensionRelic, now: RelicNow | null }>, size: number, solo: boolean }} HeldPicks
- * @param {Record<string, unknown> | null | undefined} holder m.private or a row of m.public players (`enemyCards`, `relics`, `relicNow`)
- * @param {{ round?: number, bossRound?: number, hiddenRound?: number, modeId?: string } | null | undefined} pub
+ * each with its value now; `solo`: a solo match; `leaderHp`: the line of what the cards make of the leaders' HP
+ * (leaderHpText), which stands under the card. null outside a 临界 match (the fields are absent) and for a player who holds nothing yet.
+ * @typedef {{ card: EnemyCard | null, relics: Array<{ relic: AscensionRelic, now: RelicNow | null }>, size: number, solo: boolean, leaderHp: string | null }} HeldPicks
+ * @param {Record<string, unknown> | null | undefined} holder m.private or a row of m.public players (`enemyCards`, `relics`, `relicNow`, `leaderHp`)
+ * @param {{ round?: number, bossRound?: number, hiddenRound?: number, modeId?: string, leaderHp?: number } | null | undefined} pub
+ * @param {{ mine?: boolean }} [o] `mine`: the holder is the viewer (false: a teammate whose board is on screen)
  * @returns {HeldPicks | null}
  */
-export function heldPicks(holder, pub) {
+export function heldPicks(holder, pub, { mine = true } = {}) {
   if (!holder || !Array.isArray(holder.enemyCards) || !Array.isArray(holder.relics)) return null;
   const round = Number(pub?.round);
   const leaders = round === pub?.bossRound || round === pub?.hiddenRound;
@@ -225,7 +243,8 @@ export function heldPicks(holder, pub) {
   const nows = /** @type {Record<string, RelicNow>} */ (holder.relicNow && typeof holder.relicNow === 'object' ? holder.relicNow : {});
   const relics = holder.relics.map(ascensionRelic).filter((r) => !!r).map((relic) => ({ relic, now: nows[relic.id] ?? null }));
   const size = (card ? 1 : 0) + relics.length;
-  return size ? { card, relics, size, solo: String(pub?.modeId || '').includes('single') } : null;
+  const solo = String(pub?.modeId || '').includes('single');
+  return size ? { card, relics, size, solo, leaderHp: leaderHpText({ team: pub?.leaderHp, own: holder.leaderHp, cards: holder.enemyCards.length, solo, mine }) } : null;
 }
 
 /**
@@ -253,23 +272,23 @@ export function takenPicks(row) {
 /**
  * A held card or relic as a row of the active-effects list (the official autochess_hud_buff_item, ui/effectsList.js): the
  * picture cell in its grade's colour, the name, the grade's bars, what it is (a card: with its rounds), what it does, and
- * under it a relic's value now. `round`: the round a relic was taken in, said after what it is (the settlement, where
+ * under it a relic's value now or, for a card, `worth` (HeldPicks `leaderHp`). `round`: the round a relic was taken in, said after what it is (the settlement, where
  * the match is over). `solo`: a solo match, for a card (enemyCardText). Nothing for an unknown id.
- * @param {{ kind: string, id: string | null | undefined, now?: RelicNow | null, round?: number | null, solo?: boolean }} props kind: 'enemyCard' | 'relic'
+ * @param {{ kind: string, id: string | null | undefined, now?: RelicNow | null, round?: number | null, solo?: boolean, worth?: string | null }} props kind: 'enemyCard' | 'relic'
  */
-export function PickRow({ kind, id, now = null, round = null, solo = false }) {
+export function PickRow({ kind, id, now = null, round = null, solo = false, worth = null }) {
   const card = kind === 'enemyCard' ? enemyCard(id) : null;
   const relic = kind === 'relic' ? ascensionRelic(id) : null;
   const rec = card || relic;
   if (!rec) return null;
-  const worth = relic ? relicNowText(now) : null;
+  const line = relic ? relicNowText(now)?.text : worth;
   return html`<li class="buffs__row buffs__row--pick" data-pick=${rec.id}>
     <span class="buffs__icon buffs__icon--pick"><${PickArt} kind=${kind} id=${rec.id} class="buffs__pickart" /></span>
     <div class="buffs__text">
       <p class="buffs__head"><b class="buffs__name">${t(rec.name)}</b><${GradeMark} grade=${rec.grade} class="buffs__grade" />
         <span class="buffs__kind">${card ? `${t('敌人强化卡')} / ${enemyCardRounds(card)}` : round ? `${t('藏品')} / ${t('第{round}回合获得', { round })}` : t('藏品')}</span></p>
       <p class="buffs__desc">${card ? enemyCardText(card, { solo }).text : relicText(/** @type {AscensionRelic} */ (relic), { solo: true }).text}</p>
-      ${worth ? html`<p class="buffs__now">${worth.text}</p>` : null}
+      ${line ? html`<p class="buffs__now">${line}</p>` : null}
     </div>
   </li>`;
 }
