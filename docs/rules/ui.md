@@ -3387,7 +3387,11 @@ CN 11-01부터 들어온 전투 HUD 요소 넷(EN 10-14 클라에는 없음). �
   (best fit). 맹약 하반기도 같은 배치(관리자 결정 2026-11-18): EN 클라에는 이 패널이 없어 맹약 자기 난이도 아이콘(`modeIcon/mode_<난이도>_icon`, 최대
   35×35 — 난이도 글자가 쓰던 것)을 규정 그림의 문양 자리(높이 24, 상자 왼쪽에서 3.6 단위가 가운데)에 그리고, 그림의 빛 대신 모드 색 빛을 두른다. 이름은 그
   난이도 이름, 색은 맹약 표 `modeColor`. 아이콘이 없으면 예전 난이도 글자.
-- [추정·미조사] 그림을 `modeDifficulty`로, 이름 색을 `modeColor`로 고르는 것: 패널을 채우는 클래스는 읽지 않았다(이름이 맞고, 공식 화면 한 장의 험지 색이 맞음).
+- 그림을 `modeDifficulty`로, 이름 색을 `modeColor`로 고르는 것은 공식과 같다(공식 클라에서 확인). 패널 `AutoChessBattleUIModeInfoPanel`이 받는
+  `AutoChessBattleUIModeInfoModel`에는 `modeName`·`modeThemeColor`(색)·`difficultyType`(표 `modeDifficulty`와 같은 enum) 셋뿐이고, 그림은
+  `AutoChessUtil.LoadModeTitleInfo(diffType)`가 `img_title_mode_{0}` 이름으로 고른다. 색은 `ui_color_graphic`에 들어가는데 이 노드가 물들이는 것은
+  `text_mode_name` 하나라 그림은 물들지 않는다. 채우는 함수의 본문은 CN 전용이라 읽지 못했다. 표의 모드 줄에 색은 `modeColor` 하나뿐이고, 같은 세 값을 채우는
+  판 시작 화면의 두 모델(EN `AutoChessStageInfoViewModel`·`AutoChessBandChooseViewModel`)은 표의 `name`·`modeColor`·`modeDifficulty`를 그대로 옮긴다.
 - 재발 방지: `test/ui/official-ui-gaps.test.js` 「规程 mode badge over the ping」(모든 규정 모드의 `modeDifficulty`에 그림이, 모든 맹약 모드에 `modeIcon`이 있는지 — 추출물이 없으면 건너뜀,
   HUD 배치·핑 글자·높이 규칙). 시안·공식 화면·구현 캡처는 관리자 기록. 화면 [화면 미확인: 실제 판].
 

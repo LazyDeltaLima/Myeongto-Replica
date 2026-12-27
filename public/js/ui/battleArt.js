@@ -994,8 +994,9 @@ export function modePanelArt(modeId) {
  * place 盟约's ping had): img_mode_title 175 × 68 at scale 0.8 centred on the box (its emblem reaches 8.8 left of it), and
  * text_mode_name 16 (best fit 1–16), its box 86 wide 25 right of centre, in the mode's modeColor — the official CN screen
  * of 2026-11-18 draws the name in the emblem's colour. The name is the one the rest of our UI gives the mode (规程等级 n /
- * 极速模拟 / the co-op difficulty). [ASSUMED·미조사] picture by modeDifficulty and the name colour by modeColor: the class
- * that fills the panel was not read, the names match. The text never runs under the top bar's centre (a narrow phone):
+ * 极速模拟 / the co-op difficulty). The official panel (AutoChessBattleUIModeInfoPanel) takes the picture by the mode's
+ * modeDifficulty (AutoChessUtil.LoadModeTitleInfo) and gives the table's modeColor to the name alone, never to the picture
+ * (docs/rules/ui.md 「규정 전투 HUD 모드 표시」). The text never runs under the top bar's centre (a narrow phone):
  * its box ends 4 px before it and the font shrinks to fit, measured on render and resize.
  * 盟约 draws its modeIcon (at most 35 × 35) where 规程's emblem is — 24 high, centred 3.6 right of the box's left edge —
  * with a glow of the mode's colour in place of the picture's own. A 临界 match (`ascension`, m.public's step) is named
