@@ -61,6 +61,7 @@ import { absoluteRangeKeys, aggroCmp, canTargetEnemy } from '../../../targeting.
 import { bodyInRange } from '../../../body.js';
 import { COLS } from '../../../constants.js';
 import { hypot } from '../../../detmath.js';
+import { redNumber } from '../../../damage.js';
 import { RANGE_GRIDS } from '../../garrisons/shared.js';
 /** @import { KitFns, KitSpec } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -287,6 +288,7 @@ export default {
           if (ctx.target !== me) return;
           // the stack takes the first knock-out: cancelled, the stack goes, healed to full
           if (stacked(me) && ctx.amount >= me.hp) {
+            redNumber(battle, me, ctx.dmg);   // morphs_ghost_t_1[guard]: CancelModifier NONE
             ctx.amount = 0;
             me.mem.morphsStacked = false;
             battle.removeBuff(me, STACK_KEY);

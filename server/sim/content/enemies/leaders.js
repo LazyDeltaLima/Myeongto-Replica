@@ -16,6 +16,7 @@ import {
   spSkill, spPool, spSkillHit, blockerOnly, reachTargets,
 } from './archetypes.js';
 import { ownStun } from '../../buffs.js';
+import { cancelHit } from '../../damage.js';
 import { hypot, powi } from '../../detmath.js';
 import { segDist } from '../../body.js';
 import { ALMOST_VERTICAL, enemyCastStand, enemyEnds, interruptEnemyCast, routeSide } from '../../ai.js';
@@ -1206,7 +1207,7 @@ function kitTranslator(ab, e) {
         if (ty === 'phys' && ++P.phys >= (t('Passive.phy_max_count') || 4)) change(b, e2, 'fuchou');
         else if (ty === 'arts' && ++P.arts >= (t('Passive.magic_max_count') || 4)) change(b, e2, 'shushi');
       }
-      c.dmg.cancel = true;
+      cancelHit(c.dmg);   // enemy_mpplai_passive_p0: CancelModifier UNHURTABLE
     },
     // an HP loss (流失 — no 伤害 instance, so not cancelled: 隐德来希's 心烛 hand-over …) cannot knock it out before its
     // change ends: its original form has no death clip of its own (A_Die_B / _C / _D are the changes) [ASSUMED floor 1 HP]

@@ -7,7 +7,8 @@
 //   heal_text (UIHealText): the same font, #00ff95, "+n", `_randomRange` (10, 5), `_lifeTime` 0.5, `_floatOffset` (0, 40).
 // When: a damage number only for a critical hit (PRTS 「伤害红字（暴击）」: ≥ 1.5 × the hit's expected damage — Modifier.
 // isCritical, BattleConsts.MODIFIER_CRIT_THRESHOLD 1.5) or one forced (强制红字: 蕾缪安 S3) — the sim marks them
-// (server/sim/local-hud.js damageNumberFlag, 'dmg' 5th field); heals always (no flag in the data; PRTS / 나무위키 silent).
+// (server/sim/local-hud.js damageNumberFlag, 'dmg' 5th field; 'num' where the HP lost is not the number, a 0 for a hit its target
+// cancelled); heals always (no flag in the data; PRTS / 나무위키 silent).
 // The motion is the official client's (DOTween, 2026-10-10; docs/rules/ui.md 「전투 화면 UI」 ④), from a random start within
 // ±`_randomRange` (UIPopup.Init), over `_lifeTime`:
 //   damage (UIDamageText.SetTweens): half = life × 0.5; position p → p + `_upOffset` (OutExpo, half) then
@@ -118,7 +119,7 @@ export class OfficialNumbers {
   /** @param {NumView | null | undefined} view @param {number} amount @param {NumKind} kind @param {boolean} crit */
   _spawn(view, amount, kind, crit) {
     const n = Math.round(amount);
-    if (!(kind === 'pay' ? n < 0 : n > 0 || ALONE[kind]) || !view || !view.screen) return;
+    if (!(kind === 'pay' ? n < 0 : kind === 'dmg' ? n >= 0 : n > 0 || ALONE[kind]) || !view || !view.screen) return;
     ensureFonts(this.P);
     const o = OFFICIAL_NUM[kind];
     let t = this.pool.get(o.font)?.pop();

@@ -230,8 +230,8 @@ line is lost rather than clamped.
   再生's hit blocks act earlier, in the `hit` step, §2.2), HP / pool loss, stats, the damage number, the
   `damaged` / `fatal` hooks and the kill; what ran before it (the attack, its SP, the `hit` hook, separate element 损伤
   hits) stays. Element bursts (元素伤害) and DoT ticks are checked like any hit; element 损伤 (gauge fill) removes no HP
-  and is not. The sim emits `['fx', 'hitCap', x, y, { id, n }]`; the client draws nothing for it (no number, like the
-  official [ASSUMED]).
+  and is not. The sim emits `['fx', 'hitCap', x, y, { id, n }]`; the client draws nothing for it; a critical
+  or forced one's value is a 'num' event (docs/rules/ui.md 「전투 화면 UI」 ④: the official cancels after its number event).
 - Fixed-ratio losses on a leader scale with the pool, so the pool size decides whether they meet the line. The one that
   can: 【死亡集群】 (boss_1 / boss_8 skill 2, bb `hp_ratio 0.02`): a drone killed by an operator costs the leader
   0.02 × its max HP, and a leader's max HP is the shared pool's max (`Battle` syncs it). Today's largest such pool,

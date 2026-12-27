@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { makeBattle, enemyRec } from '../helpers/battleHarness.js';
 import { makeMatch, clearPieces, specOf, battleOf } from '../match/harness.js';
-import { MISS_PRIORITY, rollAttackMiss } from '../../server/sim/damage.js';
+import { MISS_PRIORITY, rollAttackMiss, cancelHit } from '../../server/sim/damage.js';
 
 const TEXAS = 'chess_char_1_08_a', SWIRE = 'chess_char_3_04_a', ARCHETTO = 'chess_char_3_21_a', EXUSIAI = 'chess_char_3_01_a';
 const INES = 'chess_char_4_04_a', BAGPIPE = 'chess_char_4_07_a';
@@ -80,7 +80,7 @@ test('miss: only an evaded hit that would have been red says it, and the calcula
   assert.deepEqual(forced.out, [[forced.id, 'miss']], 'a forced number too');
 });
 
-test('miss: an attack its 命中率 fails says it in the other colour, an invulnerable target nothing', () => {
+test('miss: an attack its 命中率 fails says it in the other colour, an invulnerable target no word', () => {
   const run = (/** @type {object} */ buff) => {
     const h = field([{ uid: 1, chessId: EXUSIAI, row: 10, col: 4 }], [{ key: 'e_wall', time: 0, pos: [3, 10], count: 1 }]);
     h.step();
@@ -175,13 +175,13 @@ test('频次: a critical hit on a hit-count unit shows its calculated value, tho
   h.b.on('enemySpawn', (/** @type {any} */ { enemy }) => { h.b.addBuff(enemy, { key: 'test:fragile', persist: true, mods: { dmgTakenMul: 1.6 } }); });
   h.run(8);
   assert.ok(h.eventsOf('num').length > 0 && h.eventsOf('num').every((x) => x[2] > 1 && x[3] === 1), 'her hits on it are red');
-  // 刺胄之弹 is no PropLikeEnemy: its buff cancels the hit before the UI event
+  // 刺胄之弹 is no PropLikeEnemy: its buff cancels the hit before the UI event, so the number is a 0
   const s = field([{ uid: 1, chessId: EXUSIAI, row: 10, col: 4 }], [{ key: 'enemy_9016_acstmr', time: 0, pos: [3, 10], count: 1 }]);
   s.step();
   const shell = s.b.enemies[0];
   assert.ok(shell.s.flags.hitCount, 'hit-counted');
   s.b.dealDamage(s.unit(1), shell, { amount: 1000, type: 'true', tags: FORCED });
-  assert.deepEqual(s.eventsOf('num'), []);
+  assert.deepEqual(s.eventsOf('num'), [['num', shell.id, 0, 2]]);
   assert.deepEqual(run({}, 1.6, { hitCount: true }, { shieldHits: 1 }), { lost: 0, num: [], dmg: [] }, 'blocked whole: no number');
 });
 
@@ -216,26 +216,25 @@ test('block: 机械师 T2 cancels what is left of the hit that breaks her barrie
   assert.deepEqual(red.out, [[red.id, Math.round(red.left * 5), 0]]);
 });
 
-// Content that cancels a damage by hand: its file and why no 「block」 or 「miss」 belongs there.
+// Content that cancels a damage by hand: its file and why no 「block」, 「miss」 or red 0 belongs there (where the client cancels no damage of its own).
 const HAND_CANCEL = {
   'enemies/fly.js': 'the attack takes a bullet instead of its damage: no hit',
   'enemies/reborn.js': 'the shell lies there and blows up later: no hit',
-  'enemies/leaders.js': 'enemy_trtrsl_passive CancelModifier INTERRUPT',
   'enemies/element.js': 'the immunity to the deep-water tick, a damage without a source',
   'enemies/helpers.js': 'absorbArts: its caller artsBarrier sends the \'blk\' event itself',
   'tokens.js': 'elementHit: 元素损伤, no damage number',
   'kits/ops/op-philae.js': 'elementHit (BlockElementDamage)',
   'kits/ops/op-agoat2.js': 'elementHit',
-  'kits/ops/op-etlchi.js': 'entlec_a[damage_etlchi_only] CancelModifier UNHURTABLE',
-  'kits/ops/op-ironmn.js': 'ironmn_pile3_trait CancelModifier UNHURTABLE',
+  'kits/ops/op-etlchi.js': 'elementHit',
+  'kits/ops/op-ironmn.js': 'elementHit',
   'kits/ops/op-phatm2.js': 'the cage is no target of the others',
   'kits/ops/op-yu.js': 'the wall stops the shot: none of her buff templates holds a BlockDamage or an Evade',
 };
-test('a damage cancelled by hand in the content is on the list above, else it goes through damage.js blockHit / evadeHit', () => {
+test('a damage cancelled by hand in the content is on the list above, else it goes through damage.js blockHit / evadeHit / cancelHit', () => {
   const dir = new URL('../../server/sim/content/', import.meta.url);
   const own = fs.readdirSync(dir, { recursive: true }).map((f) => String(f).replaceAll('\\', '/'))
     .filter((f) => f.endsWith('.js') && /\b(?:dmg|d)\.cancel = true/.test(fs.readFileSync(new URL(f, dir), 'utf8')));
-  assert.deepEqual(own.sort(), Object.keys(HAND_CANCEL).sort(), 'a buff whose template is a BlockDamage calls blockHit, an Evade evadeHit (docs/rules/ui.md 「머리 위 SP·코스트 글자」)');
+  assert.deepEqual(own.sort(), Object.keys(HAND_CANCEL).sort(), 'a buff whose template is a BlockDamage calls blockHit, an Evade evadeHit, a CancelModifier cancelHit (docs/rules/ui.md 「전투 화면 UI」 ④, 「머리 위 SP·코스트 글자」)');
 });
 
 test('real match: the client events carry 空弦\'s SP to the attack-recovery snipers (herself) and 伊内丝 S2\'s cost', () => {
@@ -256,4 +255,73 @@ test('real match: the client events carry 空弦\'s SP to the attack-recovery sn
   assert.ok(!seen.some((e) => e[1] === id(EXUSIAI)), '能天使 recovers over time: no gift, no word');
   assert.ok(seen.some((e) => e[2] === 'cost' && e[1] === id(INES) && e[3] > 0), 'Cost over 伊内丝');
   assert.ok(seen.some((e) => e[2] === 'miss' && b.units.find((u) => u.id === e[1])?.side !== 'ally'), 'miss over an enemy');
+});
+
+const RED = 'docs/rules/ui.md 「전투 화면 UI」 ④';
+
+test('a cancelled hit: 无敌, 沉睡 and a CancelModifier leave a red 0 of a critical or forced hit, nothing of an ordinary one', () => {
+  const run = (/** @type {object} */ buff, mul = 1.6, /** @type {object} */ hit = {}, /** @type {((h: any, u: any) => void) | null} */ ready = null) => {
+    const h = field([{ uid: 1, chessId: EXUSIAI, row: 10, col: 4 }], [{ key: 'e_wall', time: 0, pos: [3, 10], count: 1 }]);
+    h.step();
+    const u = h.unit(1), e = h.b.enemies[0];
+    h.b.addBuff(e, { key: 'test:state', persist: true, mods: { dmgTakenMul: mul }, ...buff });
+    ready?.(h, u);
+    assert.equal(h.b.dealDamage(u, e, { amount: 1000, type: 'true', ...hit }), 0, 'nothing lost');
+    return h.eventsOf('num').map((x) => x.slice(2));
+  };
+  const inv = { flags: { invulnerable: true } };
+  assert.deepEqual(run(inv), [[0, 1]], RED);
+  assert.deepEqual(run(inv, 1.4), [], 'not on every hit, as PRTS has it');
+  assert.deepEqual(run(inv, 1, { tags: FORCED }), [[0, 2]], 'forced');
+  assert.deepEqual(run({ flags: { sleep: true } }), [[0, 1]]);
+  // the multiplier of the source's own calculation runs before the cancel, and is no part of the expected damage
+  assert.deepEqual(run(inv, 1, {}, (h, u) => h.b.on('hit', (/** @type {any} */ c) => { if (c.source === u) c.dmg.amount *= 1.6; }, { calc: true })), [[0, 1]]);
+  const cancels = (/** @type {(d: any) => void} */ fn) => (/** @type {any} */ h) => h.b.on('hit', (/** @type {any} */ c) => fn(c.dmg));
+  assert.deepEqual(run({}, 1.6, {}, cancels(cancelHit)), [[0, 1]]);
+  assert.deepEqual(run({}, 1.4, {}, cancels(cancelHit)), []);
+  assert.deepEqual(run({}, 1.6, {}, cancels((d) => { d.cancel = true; })), [], 'an attack that makes no damage in the client');
+});
+
+test('a cancelled hit: 转译基底·α and the 狼群 that loses a wolf show the 0, the wolves not the damage they were spared', () => {
+  const h = field([{ uid: 1, chessId: EXUSIAI, row: 10, col: 4 }], [{ key: 'enemy_10081_mpplai', time: 0, pos: [3, 10], count: 1 }]);
+  h.step();
+  const e = h.b.enemies[0];
+  h.b.addBuff(e, { key: 'test:fragile', persist: true, mods: { dmgTakenMul: 1.6 } });
+  assert.equal(h.b.dealDamage(h.unit(1), e, { amount: 1000, type: 'phys' }), 0);
+  assert.deepEqual(h.eventsOf('num'), [['num', e.id, 0, 1]], RED);
+  // 伺夜's own pack (her kit) and one placed as a piece (tokens.js)
+  const vigil = { uid: 1, chessId: 'chess_char_3_19_a', row: 10, col: 3 };
+  for (const units of [[vigil], [vigil, { kind: 'token', tokenId: 'token_10028_vigil_wolf', ownerUid: 1, row: 11, col: 5, uid: 2 }]]) {
+    for (const mul of [1, 1.6]) {
+      const g = field(units, [{ key: 'e_wall', time: 0, pos: [3, 10], count: 1 }]);
+      g.run(1.5);
+      const w = g.unit(1).trait.reinforcement, foe = g.b.enemies[0], left = () => w.mem.wolves ?? w.mem.shadows;
+      const n = left();
+      assert.ok(n > 1, 'more than one wolf');
+      g.b.addBuff(w, { key: 'test:fragile', persist: true, mods: { dmgTakenMul: mul } });
+      g.b.dealDamage(foe, w, { amount: 1e6, type: 'true' });
+      assert.deepEqual([w.alive, left()], [true, n - 1]);
+      const own = (/** @type {any[]} */ x) => x[1] === w.id;
+      assert.deepEqual(g.eventsOf('num').filter(own).map((x) => x.slice(2)), mul > 1 ? [[0, 1]] : [], RED);
+      assert.deepEqual(g.eventsOf('dmg').filter(own).map((x) => x[4]), [0]);
+    }
+  }
+});
+
+test('限伤: a critical hit it cancels shows what it would have dealt (the game mode cancels after the number), an ordinary one nothing', () => {
+  const run = (/** @type {number} */ mul, flags = {}) => {
+    const h = makeBattle({
+      kind: 'boss', flags, defs: { enemies: { e_lead: enemyRec({ key: 'e_lead', hp: 5e6, speed: 0, mass: 0, atk: 0, boss: true, tags: ['boss'] }) } },
+      units: [{ uid: 1, chessId: EXUSIAI, row: 10, col: 4 }], timeLimit: 60, autoFinish: false, content: 'none',
+    });
+    h.step();
+    const u = h.unit(1), e = h.spawn('e_lead', { pos: [3, 10] });
+    e.isBoss = true;
+    h.b.addBuff(e, { key: 'test:fragile', persist: true, mods: { dmgTakenMul: mul } });
+    const lost = h.b.dealDamage(u, e, { amount: 250000, type: 'true' });
+    return [lost, h.eventsOf('num').map((x) => x.slice(2)), h.eventsOf('dmg').map((x) => [x[2], x[4]])];
+  };
+  assert.deepEqual(run(1.6), [0, [[400000, 1]], []], RED);
+  assert.deepEqual(run(1.4), [0, [], []]);
+  assert.deepEqual(run(1.6, { bossHitClamp: true }), [300000, [], [[300000, 1]]], 'one that lands says it itself');
 });

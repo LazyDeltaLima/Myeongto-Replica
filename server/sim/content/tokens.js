@@ -95,7 +95,7 @@ import { COLS, ROWS, STAGE_COLS, MOVE_SCALE, TICK, TAC_EXITS } from '../constant
 import { absoluteRangeKeys, sortEnemyTargets, canTargetEnemy } from '../targeting.js';
 import { allyMode } from '../ai.js';
 import { atRootTile, bodyInRange } from '../body.js';
-import { hasHp, isHpLoss } from '../damage.js';
+import { hasHp, isHpLoss, redNumber } from '../damage.js';
 import { genericKit } from './generic.js';
 import { bardRegen } from '../professions.js';
 import { normDir, localOrder } from '../dir.js';
@@ -1074,6 +1074,7 @@ function wolfPack(bb, raw, def) {
       // fatal with more than one 狼影: one is lost, full HP; on the last one the knock-out goes through — 战术点形态
       battle.on('fatal', (ctx) => {
         if (ctx.unit !== unit || ctx.prevented || !((unit.mem.shadows ?? 0) > 1)) return;
+        redNumber(battle, unit, ctx.dmg);   // vigil_wolf_t_1[listener]: ON_TAKE_DAMAGE CancelModifier NONE
         ctx.prevented = true;
         setShadows(battle, unit, unit.mem.shadows - 1);
         unit.hp = unit.s.maxHp;

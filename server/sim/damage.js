@@ -478,6 +478,17 @@ export function blockHit(battle, target, dmg, key) {
 }
 
 /**
+ * A hit cancelled whole by its target's own buff, from a `hit` handler (the client's `CancelModifier` node in ON_TAKE_DAMAGE, reason
+ * UNHURTABLE / INTERRUPT / NONE): the damage was calculated, so a critical or forced one shows a red 0 (`voided`). A handler that
+ * sets `cancel` alone shows nothing: for an attack that makes no damage in the client (a stolen bullet, a shell on its way).
+ * @param {DamageIn} dmg
+ */
+export function cancelHit(dmg) {
+  if (!dmg.cancel) dmg.cancelBy = 'number';   // (Modifier.Cancel: the first reason stays)
+  dmg.cancel = true;
+}
+
+/**
  * Pure mitigation formula (exported for tests). `target` = the target's stats; `ign.elementalRes` = its 元素抗性
  * (epDamageResistance) for 'elemental' damage. 穿透 order: the flat ignore first (0 floor), then the percentage —
  * client `BattleFormula.CalculateDamageInternal`: phys `max(atk×floor, atk − max(0, def − flat) × (1 − pct))`, arts
@@ -510,8 +521,8 @@ export function mitigate(amount, type, target, ign = {}) {
  * (`isBoss`: the tag-'boss' units — data/bosses.json enemyKey, the official IsBossEnemy list — and their mirrored copies;
  * never a part, escort, drone or other minion), the battle is a boss / hidden one (the client's step mode: every boss
  * battle outside training) and ceil(amount) ≥ BOSS_HIT_LIMIT. Such a hit is cancelled whole (0: no HP / pool loss, no
- * credit, no damage number); a 'hitCap' fx event `{ id, n: ceil(amount) }` marks it for the client, which draws nothing —
- * the official shows no number [ASSUMED]. With the battle's `flags.bossHitClamp` (the 休闲 ruleset, shared/ruleset.js;
+ * credit); a 'hitCap' fx event `{ id, n: ceil(amount) }` marks it for the client, which draws nothing. A critical or forced
+ * one still shows its value (resolveDamage: the cancel comes after the client's number event). With the battle's `flags.bossHitClamp` (the 休闲 ruleset, shared/ruleset.js;
  * maintainer decision 2026-10-15) it lands as the limit instead — not in the official game — and no event is sent. A
  * custom 规则 match sets the limit (`flags.bossHitLimit`: its value, 0 = none; shared/constants.js bossHitLimitOf;
  * maintainer decision 2026-10-18).
@@ -614,12 +625,14 @@ export function absorbShields(battle, target, amount, type = null, info = null) 
  */
 function voided(battle, hs, target, dmg, source, why) {
   voidHitEvent(battle, target, dmg, source);
-  // 「miss」 over its head, where the hit would have shown a red number (UIUnitHUD._ShowDamageText; docs/rules/ui.md 「머리 위 SP·코스트 글자」)
-  const by = why === 'dodge' ? 'miss' : why === 'cancel' ? dmg.cancelBy : null;
-  if (by && !dmg.silent) {
+  // 「miss」 over its head — or the 0 the cancel left of it — where the hit would have shown a red number (UIUnitHUD._ShowDamageText;
+  // docs/rules/ui.md 「전투 화면 UI」 ④, 「머리 위 SP·코스트 글자」); a 'limit' one has shown its value already
+  const by = why === 'dodge' ? 'miss' : why === 'cancel' ? dmg.cancelBy : why === 'invulnerable' ? 'number' : null;
+  if (by && !dmg.silent && dmg.type !== 'element') {
     const value = calculated(source, target, dmg);
     if (by === 'block') numberLeft(source, dmg, 0);
     if (by === 'block' || by === 'blockedOnly') blockedEvent(battle, target, value, dmg.lpNum, null);
+    else if (by === 'number') redNumber(battle, target, dmg);
     else if (dmg.lpNum > 0) battle.headText(target, by);
   }
   if (battle._hooks.voidHit) battle.emit('voidHit', { source: hs, target, dmg, credit: source, why });
@@ -727,16 +740,26 @@ function numberLeft(source, dmg, left) {
 }
 
 /**
+ * The red number of a critical or forced hit (`lpNum`) whose HP loss does not say it: an event of its own ('num' [id, value, flag],
+ * display only); the 'dmg' one, if any, then carries no flag. `value` 0 (the default): the target cancelled the hit in
+ * `Entity.OnTakeDamage`, before the UI event — `Modifier.finalDelta` is 0, while `isCritical` still reads the calculated value.
+ * @param {Battle} battle @param {Unit} target @param {DamageIn | null | undefined} dmg @param {number} [value]
+ */
+export function redNumber(battle, target, dmg, value = 0) {
+  if (!dmg || dmg.silent || !(dmg.lpNum > 0)) return;
+  battle._ev(['num', target.id, Math.round(value), dmg.lpNum]);
+  dmg.lpNum = 0;
+}
+
+/**
  * The red number of a hit on a 频次 unit: the client's `PropLikeEnemy` turns the damage into 1 HP (or refuses its type) in
  * `DoApplyModifier`, after `Entity.OnTakeDamage` has sent the UI event, so a critical or forced hit shows its calculated value.
- * An event of its own ('num' [id, value, flag], display only): the 'dmg' one keeps the 1 HP and no flag.
+ * With `hitReplaced` its buff cancels the hit instead, before the event, and deals the 1 HP itself (刺胄之弹): a 0.
  * @param {Battle} battle @param {Unit | null} source @param {Unit} target @param {DamageInfo} dmg
  */
 function countedNumber(battle, source, target, dmg) {
-  if (dmg.silent || target.mem.hitReplaced) return;   // hitReplaced: its buff cancels the hit instead, before the event (刺胄之弹)
-  const value = Math.round(calculated(source, target, dmg));
-  if (dmg.lpNum > 0 && value > 0) battle._ev(['num', target.id, value, dmg.lpNum]);
-  dmg.lpNum = 0;
+  const value = calculated(source, target, dmg);
+  redNumber(battle, target, dmg, target.mem.hitReplaced ? 0 : value);
 }
 
 /**
@@ -766,9 +789,9 @@ function resolveDamage(battle, source, target, dmg) {
   // entity category TRAP_OR_ITEM: nothing of the other side (or of no side) reaches it, `ignoreSelect` included (credit:
   // a 无来源 hit still comes from its credited unit's selection — targeting.js outOfCategory)
   if (outOfCategory(source, target)) return 0;
-  if (ts.flags.invulnerable || sleepBlocks(target, hs, dmg)) return unhurtable(battle, hs, target, dmg, source);
   // the attack value before the calculation's own multipliers: what the hit is expected to come from (red numbers, below)
   dmg.baseAmount = dmg.amount;
+  if (ts.flags.invulnerable || sleepBlocks(target, hs, dmg)) return unhurtable(battle, hs, target, dmg, source);
   // the damage calculation (OnCalculateDamage of the source, OnBeingCalculateDamage of the target) ends with their buff checks
   if (battle._hooks.hit || hs?._finishedBuffs || target._finishedBuffs) {
     if (battle._hooks.hit) battle.emit('hit', { source: hs, target, dmg, credit: source });
@@ -828,8 +851,12 @@ function resolveDamage(battle, source, target, dmg) {
   // reaches the HP — what ran before it (the attack, its SP, `hit` hook effects, shields, a 愧悔魂灵圣杯's share,
   // separate element 损伤) stays; nothing after it happens. 休闲 (flags.bossHitClamp): it goes on as BOSS_HIT_LIMIT
   if (final > 0) {
-    final = leaderHitLimit(battle, target, final);
-    if (!(final > 0)) return voided(battle, hs, target, dmg, source, 'limit');
+    const landed = leaderHitLimit(battle, target, final);
+    if (!(landed > 0)) {
+      redNumber(battle, target, dmg, final);   // cancelled after the client's number event: a critical shows what it would have dealt
+      return voided(battle, hs, target, dmg, source, 'limit');
+    }
+    final = landed;
   }
   return landHit(battle, source, target, final, dmg);
 }

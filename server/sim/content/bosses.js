@@ -759,7 +759,7 @@ function kitShell(ab, e) {
   return [{
     spawn(b, e2) {
       setHits(e2, e2.base.maxHp); hitCount(b, e2, true);                      // 需要数次攻击击倒 (× the round's HP: summonMods)
-      e2.mem.hitReplaced = true;   // no PropLikeEnemy: `enemy_acstmr[check]` cancels the hit and deals 1 fixed damage (damage.js countedNumber)
+      e2.mem.hitReplaced = true;   // no PropLikeEnemy: `enemy_acstmr[check]` cancels the hit and deals 1 fixed damage: a red 0 (damage.js countedNumber)
       b.addBuff(e2, { key: 'boss:shellGuard', persist: true, flags: { noDisplace: true } }); // 失衡免疫 (PRTS 天赋; also 静态刚体)
     },
     tick(b, e2, a, dt) {

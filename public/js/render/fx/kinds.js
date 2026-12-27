@@ -126,8 +126,8 @@ export const FX_KINDS = Object.freeze({
   thorns: { a: 'counter', c: 0xff9aa6 }, downed: { a: 'down', c: 0xbfeee2 }, stone: { a: 'down', c: 0xc0b8a8, smoke: 0x5a5448 },
   coin: { a: 'coin', c: 0xffc600 }, steal: { a: 'coin', c: 0xffc600 }, crateBreak: { a: 'crate', c: 0xc89a5a },
   lpLoss: { a: 'lp', c: 0xff3b30 },
-  // 限伤 (sim/damage.js leaderHitLimit): a leader's hit of ≥ the limit (300000; a custom 规则 match's own) dealt nothing — the official shows no number and
-  // no effect [ASSUMED], so nothing is drawn (`a: 'none'`)
+  // 限伤 (sim/damage.js leaderHitLimit): a leader's hit of ≥ the limit (300000; a custom 规则 match's own) dealt nothing — the official plays
+  // no effect [ASSUMED], so nothing is drawn (`a: 'none'`); a critical one's number is its 'num' event
   hitCap: { a: 'none', c: 0xffffff },
   // an enemy skill's cast marker (sim content/enemies.js: { id, ability, n } — the official ability name for the
   // official effect / sound bindings); nothing procedural is drawn for it

@@ -104,7 +104,8 @@ export class FxNumbers {
   }
 
   /**
-   * The value of a critical hit on a 频次 unit (sim 'num'), official style only: the other style draws the 1 HP of the 'dmg'.
+   * The red number of a hit whose HP loss does not say it (sim 'num': on a 频次 unit, a cancelled one's 0, a 限伤 one's value),
+   * official style only: the other style draws the HP of the 'dmg'.
    * @param {Parameters<OfficialNumbers['damage']>[0]} view @param {number} amount @param {number} flag
    * @this {FxSystem}
    */

@@ -1,7 +1,7 @@
 // server/sim/content/kits/ops/op-etlchi.js — 隐德来希 (char_4010_etlchi) kit, tier 5.
 // Conventions of the tier-5 kits: ../shared/tier5.js; kit contract and rules: ../README.md.
 
-import { mitigate } from '../../../damage.js';
+import { mitigate, cancelHit } from '../../../damage.js';
 import { professionTakes, trigAllyFirst, PROF_OPERATORS_TOKENS } from '../../../targeting.js';
 import {
   RING1, num, on, talent, talentRec, traitBb, skillGrid, mods, lazySkills, instantKind, crowdAspd,
@@ -187,7 +187,7 @@ export default {
         battle.on('beforeStatus', (c) => { if (mine(c.target) && c.source !== unit) c.cancel = true; }, { owner: unit });
         battle.on('hit', (c) => {
           if (!mine(c.target)) return;
-          if (c.source !== unit) { c.dmg.cancel = true; return; }
+          if (c.source !== unit) { cancelHit(c.dmg); return; }   // entlec_a[damage_etlchi_only]
           if (c.dmg.type !== 'phys' && c.dmg.type !== 'arts') return;
           const ss = unit.s;
           const mit = mitigate(c.dmg.amount, c.dmg.type, c.target.s, {

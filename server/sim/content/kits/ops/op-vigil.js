@@ -4,6 +4,7 @@
 import { num, defOf, talentBb, selectedId, altSkills, alive, fx, textNum, tacticalPoint } from '../shared/tier3.js';
 import { installWolfTacticalPoint, wolfGrowth, wolfShadowInterval, wolfSwitchBack, wolfTacticalPoint, WOLF_BORN, WOLF_FALL, WOLF_MORE } from '../../tokens.js';
 import { onDamagedOrVoid } from '../shared/tier1.js';
+import { redNumber } from '../../../damage.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -78,6 +79,7 @@ export default {
           if (ctx.unit !== w || ctx.prevented || w.mem.wolves <= 1) return;
           w.mem.wolves--;
           apply();
+          redNumber(battle, w, ctx.dmg);   // vigil_wolf_t_1[listener]: ON_TAKE_DAMAGE CancelModifier NONE
           ctx.prevented = true;
           w.hp = w.s.maxHp;
           fx(battle, 'revive', w, { wolves: w.mem.wolves });

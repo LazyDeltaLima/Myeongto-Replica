@@ -122,7 +122,9 @@ test('卡尔顿一箩筐: a knock-out on her range makes a 卡尔顿 on its tile
     assert.ok(combo.length >= 1, `T${tier}: the extra strike`);
     approx(combo[0].amount, c.s.atk, `T${tier}: ATK × 1 arts`);
     // the stack takes a knock-out
+    h.b.addBuff(c, { key: 'test:fragile', persist: true, mods: { dmgTakenMul: 1.6 } });
     h.b.dealDamage(e, c, { amount: 1e7, type: 'true' });
+    assert.deepEqual(h.eventsOf('num').filter((x) => x[1] === c.id).map((x) => x.slice(2)), [[0, 1]], `T${tier}: a critical one shows a 0 (damage.js redNumber)`);
     assert.ok(c.alive, `T${tier}: survived`);
     assert.deepEqual([c.hp, c.s.blockCnt, !!c.mem.morphsStacked], [c.s.maxHp, 1, false], `T${tier}: stack lost, healed`);
     h.b.retreat(u, { reason: 'retreat' });

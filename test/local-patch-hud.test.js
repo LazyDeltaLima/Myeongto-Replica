@@ -524,6 +524,9 @@ describe('④ official damage / heal numbers (num-official.js, local-hud.js dama
     const nums = new N.OfficialNumbers(fakeViewCtx(fake.P, { viewport: () => phone }));
     nums.heal({ screen: { x: 0, y: 300 } }, 180);
     assert.ok(Math.abs(nums.live[0].text.scale.x - 30 * HB.hudUnit(phone) / 60) < 1e-9, '30 units at 412 / 1080 px per unit');
+    nums.damage({ screen: { x: 0, y: 300 } }, 0, 1);
+    nums.damage({ screen: { x: 0, y: 300 } }, 0, 0);
+    assert.deepEqual(nums.live.slice(1).map((n) => n.text.text), ['0'], 'a cancelled critical hit is drawn as a 0');
     // the numbers live in the FX system (fx/numbers.js new OfficialNumbers(this.ctx)): its context must carry the viewport,
     // or hudUnit() falls back to 1 and every screen gets the 1920×1080 size
     const src = familySource('public/js/render/app.js');
@@ -532,9 +535,9 @@ describe('④ official damage / heal numbers (num-official.js, local-hud.js dama
   });
   test('the 2D fallback field shows the numbers of the chosen style: official = critical / forced / 频次 criticals and heals only', async () => {
     const { floatOf } = await import('../public/js/ui/fallbackField.js');
-    const all = (style) => [['dmg', 1, 800, 'phys', 0], ['dmg', 1, 1600, 'arts', 1], ['num', 1, 900, 1], ['heal', 1, 30], ['dmg', 1, 0, 'true', 1], ['atk', 1, 5]].map((e) => floatOf(e, style)).map((f) => f && [f.text, f.type]);
-    assert.deepEqual(all('official'), [null, ['1600', 'crit'], ['900', 'crit'], ['+30', 'heal'], null, null]);
-    assert.deepEqual(all('classic'), [['800', 'phys'], ['1600', 'arts'], null, ['+30', 'heal'], null, null]);
+    const all = (style) => [['dmg', 1, 800, 'phys', 0], ['dmg', 1, 1600, 'arts', 1], ['num', 1, 900, 1], ['num', 1, 0, 1], ['heal', 1, 30], ['dmg', 1, 0, 'true', 1], ['atk', 1, 5]].map((e) => floatOf(e, style)).map((f) => f && [f.text, f.type]);
+    assert.deepEqual(all('official'), [null, ['1600', 'crit'], ['900', 'crit'], ['0', 'crit'], ['+30', 'heal'], null, null]);
+    assert.deepEqual(all('classic'), [['800', 'phys'], ['1600', 'arts'], null, null, ['+30', 'heal'], null, null]);
   });
   test('blocked: a forced / crit hit stopped by a shield → \'blk\' (1 blue for the client\'s showing shields, 0 BLOCK); ordinary hits nothing', () => {
     const run = (key) => {

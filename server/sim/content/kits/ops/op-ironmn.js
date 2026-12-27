@@ -82,6 +82,7 @@ import { num, talentBb, talentGrid, traitBb, up, giveSp, shotPath, skillBbOf, to
 import { absoluteRangeKeys, sortEnemyTargets } from '../../../targeting.js';
 import { COLS } from '../../../constants.js';
 import { frontOf } from '../../../dir.js';
+import { cancelHit } from '../../../damage.js';
 /** @import { KitFns, KitSpec, Bb } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -329,7 +330,7 @@ export default {
           // trait: every damage cancelled; 受击回复 +1 SP; a 工匠 operator's damage heals it hp_ratio of its max HP
           battle.on('hit', (ctx) => {
             if (ctx.target !== dev || !up(dev)) return;
-            ctx.dmg.cancel = true;
+            cancelHit(ctx.dmg);   // ironmn_pile3_trait: CancelModifier UNHURTABLE
             if (dev.skill && !dev.skill.active) dev.skill.gainSp(1, 'hurt');
             const src = ctx.source ?? ctx.credit;
             if (src && src.kind === 'op' && src.def?.profession === 'SUPPORT' && src.profile?.sub === 'craftsman' && healRatio > 0) {

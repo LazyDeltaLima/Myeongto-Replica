@@ -109,12 +109,12 @@ export function fallbackTileClass(stage, row, col) {
 
 /**
  * The number a battle event shows here in the chosen number style (render/number-style.js), as the field view draws it
- * (render/fx/numbers.js): the official one a critical or forced hit only, in red ('num' = one on a 频次 unit), else every hit.
+ * (render/fx/numbers.js): the official one a critical or forced hit only, in red ('num' = one whose HP loss does not say it, 0 for a cancelled one), else every hit.
  * @param {unknown[]} e @param {string} style @returns {{ text: string, type: string } | null}
  */
 export function floatOf(e, style) {
   const kind = e[0], amount = Math.round(Number(e[2]) || 0), official = style === 'official';
-  if (amount <= 0) return null;
+  if (amount <= 0 && !(official && kind === 'num')) return null;
   if (kind === 'heal') return { text: `+${amount}`, type: 'heal' };
   if (official) return kind === 'num' || (kind === 'dmg' && Number(e[4]) > 0) ? { text: String(amount), type: 'crit' } : null;
   return kind === 'dmg' ? { text: String(amount), type: e[3] === 'arts' || e[3] === 'true' ? e[3] : 'phys' } : null;
