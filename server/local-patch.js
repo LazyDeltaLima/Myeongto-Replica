@@ -18,7 +18,7 @@
 //                                    its [room] log line with the browser id and the network key (local-moderation.js);
 //                                    a solo room has no chat and nobody else, so it logs none (maintainer decision 2026-11-18)
 //   fb.send                         (via onMessage) the settlement screen's feedback, kept in SP_FEEDBACK_DIR (local-feedback.js)
-//   debugPageHidden(path)            server/index.js static route: the effect / sound debug page only with SP_DEBUG_PAGE=1
+//   debugPageHidden, proxiedRequest  re-exported from http/guards.js (the HTTP layer imports them there)
 //   room.setConsole                  (via onMessage) 콘솔 모드 of a solo room, before its match: room.state `console`
 //   onMatchCreate(room, match)       Lobby.startMatch, before match.start(): a console room's match is a console match
 //   con.*                            (via onMessage) the in-game console — server/local-console.js (console matches, and
@@ -430,27 +430,6 @@ PlayerState.prototype.privateView = function privateView() {
   return v;
 };
 
-// ---- debug page (/debug.html) ----------------------------------------------------------------------------------
+// ---- request guards of the HTTP layer (server/http/guards.js) ----------------------------------------------------
 
-/** The effect / sound debug page and its scripts (public/debug.html, js/debug.js, js/debug/*: the sandbag arena;
- *  /fxlab.html redirects to it). */
-const DEBUG_PATHS = new Set(['/debug.html', '/fxlab.html', '/js/debug.js']);
-const DEBUG_DIR = '/js/debug/';
-/**
- * Whether a static request is the debug page on a server that does not serve it: only `SP_DEBUG_PAGE=1`
- * serves it; deployed servers answer 404.
- * @param {string} decodedPath
- */
-export function debugPageHidden(decodedPath, env = process.env) {
-  const p = String(decodedPath).toLowerCase();
-  return (DEBUG_PATHS.has(p) || p.startsWith(DEBUG_DIR)) && env.SP_DEBUG_PAGE !== '1';
-}
-
-// ---- /healthz through the reverse proxy ------------------------------------------------------------------------
-
-/**
- * Whether a request came through a reverse proxy (it adds X-Forwarded-For). Such a /healthz answer keeps only what the
- * page needs (`build` for public/js/ui/buildGuard.js) and leaves the player / room counters to checks made from inside
- * the container (Dockerfile HEALTHCHECK, the deploy script).
- */
-export const proxiedRequest = (/** @type {import('node:http').IncomingMessage | null | undefined} */ req) => !!(req && req.headers && req.headers['x-forwarded-for']);
+export { debugPageHidden, proxiedRequest } from './http/guards.js';

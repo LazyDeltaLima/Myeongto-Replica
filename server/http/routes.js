@@ -16,7 +16,7 @@ import { PROTOCOL_VERSION, APP_VERSION } from '../../shared/constants.js';
 import { buildTag } from './buildTag.js';
 import { setSecurityHeaders, sendError, sendJson, splitUrl } from './common.js';
 import { localVersion } from '../../shared/local.js'; // local patch: version label
-import { proxiedRequest } from '../local-patch.js'; // local patch: /healthz through the proxy
+import { proxiedRequest } from './guards.js'; // local patch: /healthz through the proxy
 import { roomList } from '../local-rooms.js';
 import { CHANGELOG_URL, createChangelogReader } from './changelog.js';
 import { PRELOAD_URL, preloadList } from './preload.js';

@@ -29,7 +29,7 @@ import { MEDIA_PREFIX } from '../../shared/media.js';
 import { ROOT } from './config.js';
 import { asError, noopLog } from '../log.js';
 import { sendError, sendJson } from './common.js';
-import { debugPageHidden } from '../local-patch.js'; // local patch: SP_DEBUG_PAGE
+import { debugPageHidden } from './guards.js'; // local patch: SP_DEBUG_PAGE
 import { MIME, GzipCache, IMMUTABLE_CACHE, isNotModified, serveFile } from './files.js';
 import { isSeasonId, seasonDataDir } from '../../shared/seasons.js';
 

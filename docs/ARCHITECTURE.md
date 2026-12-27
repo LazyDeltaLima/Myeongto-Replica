@@ -79,7 +79,7 @@ so old imports keep working: `public/js/ui/gameLogic.js` (`public/js/ui/gameLogi
 | path | what |
 |---|---|
 | `server/index.js` | the process entry (`npm start`); `startServer()` wires `server/http/` |
-| `server/http/` | `config.js` (environment), `websocket.js` (sessions, `/ws`, which `startServer()` options reach them), `static.js` (the mounts), `media.js`, `files.js` (MIME, gzip, ETag, ranges), `buildTag.js`, `routes.js` (`/healthz`, `/changelog.json`, `/preload.json`), `changelog.js` (the lobby patch notes from CHANGELOG.md), `preload.js` (the match screen's modules as one flat list, for the lobby to download ahead), `common.js`, `boot.js` (banner, shutdown), `simPrivate.js` (the Node-only files of `server/sim/`, never served) |
+| `server/http/` | `config.js` (environment), `websocket.js` (sessions, `/ws`, which `startServer()` options reach them), `static.js` (the mounts), `media.js`, `files.js` (MIME, gzip, ETag, ranges), `buildTag.js`, `routes.js` (`/healthz`, `/changelog.json`, `/preload.json`), `changelog.js` (the lobby patch notes from CHANGELOG.md), `preload.js` (the match screen's modules as one flat list, for the lobby to download ahead), `common.js`, `guards.js` (the request checks: debug page, proxied `/healthz`), `boot.js` (banner, shutdown), `simPrivate.js` (the Node-only files of `server/sim/`, never served) |
 | `server/net.js` | sessions and reconnect tokens, rate limits, message validation |
 | `server/lobby.js` | rooms, seats, AI seats, spectators; starts a `Match`; the per-network limits are `lobbyLimits.js` |
 | `server/data.js` | loads `data/*.json` once (frozen) |
