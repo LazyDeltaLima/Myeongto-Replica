@@ -46,6 +46,7 @@ import { BORN_TIME, ENEMY_COLLIDER_RADIUS } from '../server/sim/constants.js';
 import { bandBondIds } from '../shared/bandBonds.js';
 import { statusKey, composeUnitRecord, standInRecord, unitForm, chessBody } from '../shared/standIn.js';
 import { LOCAL_DIY_PICKS } from '../shared/local-diy.js';
+import { subprofAttack } from '../shared/subprofessions.js';
 import { FULL_RANK, atRank, stripPotential } from '../shared/potential.js';
 import { isOwnSubMode, skillModeIndex, SKILL_SUB_MODES } from '../shared/skill-modes.js';
 import { DEFAULT_SEASON, SEASONS, isSeasonId, seasonDataDir, seasonFeature } from '../shared/seasons.js';
@@ -486,6 +487,7 @@ async function loadContext() {
     tokenExits: await loadLocalJson('token-exits', 'token_exits', ['tokens']),
     charPoints: await loadLocalJson('char-points', 'char_points'),
     enemyBindings: await loadLocalJson('enemy-bindings', 'enemy_bindings'),
+    buffTemplates: await loadGamedata('battle/buff_template_data.json'),
     enemyStealth: await loadLocalJson('enemy-stealth', 'enemy_stealth', ['enemies']),
     // the other seasons' shop states, for a summon this season's table does not list (summonDisplayType)
     otherShopStates: await loadOtherShopStates(),
@@ -955,19 +957,16 @@ function mergeTalentChanges(base, changes) {
 
 // ===== chess ====================================================================================
 
-/** Melee sub-professions whose normal attack is a ranged attack (can hit FLY). */
-const MELEE_RANGED_SUBPROFS = new Set(['lord', 'fortress', 'shotprotector', 'agent', 'hookmaster']);
-/** Sub-professions whose normal state is "no attack" (buff aura / skill-only attackers). */
-const NO_ATTACK_SUBPROFS = new Set(['bard', 'phalanx', 'librator']);
-
 /**
  * Derive combat classification of an operator from profession / sub-profession / trait text.
- * Heuristic (documented in DATA.md); the sim may override per kit.
+ * Heuristic (documented in DATA.md); the sim may override per kit. What a branch does against its position (a ranged
+ * attack from a melee tile, no normal attack) is shared/subprofessions.js.
  */
 function classifyAttack(char, traitText) {
   const prof = char.profession;
   const sub = char.subProfessionId;
   const trait = traitText || '';
+  const own = subprofAttack(sub);
   // 驭法铁卫 (斩业星熊) "技能开启时普通攻击会造成法术伤害": arts is the skill-on type; the normal attack — the record's
   // dmgType, what a card and the bot read — is physical (display only: her kit attacks physically off-skill and in arts
   // while a skill runs — upstream's 自选 kit)
@@ -978,17 +977,17 @@ function classifyAttack(char, traitText) {
   else dmgType = 'phys';
 
   let attackKind;
-  if (NO_ATTACK_SUBPROFS.has(sub)) attackKind = 'none';
+  if (own?.noAttack || own?.noAttackUnlessSkill) attackKind = 'none';
   else if (dmgType === 'heal') attackKind = 'heal';
-  else if (char.position === 'RANGED' || MELEE_RANGED_SUBPROFS.has(sub)) attackKind = 'ranged';
+  else if (char.position === 'RANGED' || own?.attack === 'ranged') attackKind = 'ranged';
   else attackKind = 'melee';
 
   let projectile = 'none';
   if (attackKind === 'heal') projectile = 'orb';
   else if (attackKind === 'ranged') projectile = dmgType === 'arts' ? 'bolt' : 'arrow';
 
-  // Ranged attackers hit FLY unless the trait restricts them to ground targets (投掷手 "地面敌人", 要塞).
-  const canHitFly = (attackKind === 'ranged' && !/地面敌人/.test(trait) && sub !== 'fortress') || sub === 'skywalker';
+  // Ranged attackers hit FLY unless the trait restricts them to ground targets (投掷手 "地面敌人").
+  const canHitFly = own?.canHitFly ?? (attackKind === 'ranged' && !/地面敌人/.test(trait));
   let targetPriority = null;
   if (/优先攻击空中单位/.test(trait)) targetPriority = 'fly';
   else if (/防御力最低/.test(trait)) targetPriority = 'lowestDef';
@@ -2664,8 +2663,9 @@ function buildGarrisons(ctx, chess) {
 /**
  * Items the official shop (调度中心) never sells although trapShopChessDatas lists them with `hideInShop` false: they
  * only come from effects (user playtest #4, first-hand: "几个特殊的维式重锤是干员洛洛或者维多利亚阵营获得的，商店是不卖的。
- * 变异针…也是有一个策略自带的，商店不卖"). The official shop pool is server-side (no client table tells), so the list is
- * explicit, by normal item id → where the item comes from. items.json marks both qualities `shopExcluded` (+
+ * 变异针…也是有一个策略自带的，商店不卖"). The official shop pool is server-side (no client table tells), so the rule is
+ * explicit: the special hammers the season's effects list (specialHammerIds) and the items of this list, by normal item
+ * id → where the item comes from. items.json marks both qualities `shopExcluded` (+
  * `shopExcludedBy`), and every draw of "shop items" skips them (sim/simdata.js isShopItem: the shop item slot, the
  * 道具补给 / 机密商店 cards, pool_equip_normal / _shop_1 / _narant). The one equip pool that still carries one is
  * 凯瑟琳 定向投放 (pool_equip_kathe `plus`: 突变细胞, upstream #631 — the shop level does not gate it):
@@ -2677,20 +2677,16 @@ function buildGarrisons(ctx, chess) {
  * appear in the official 机密商店 supply (Bahamut bsn=33651 snA=12294 screenshot i.meee.com.tw/Mb2mtd9.png).
  */
 const SHOP_EXCLUDED_ITEMS = Object.freeze({
-  chess_item_2_03_e_a: '维多利亚盟约每25层 / 洛洛的定制品', // 战栗维式重锤
-  chess_item_3_09_e_a: '维多利亚盟约每25层 / 洛洛的定制品', // 坚固维式重锤
-  chess_item_3_10_e_a: '维多利亚盟约每25层 / 洛洛的定制品', // 加速维式重锤
-  chess_item_4_09_e_a: '维多利亚盟约每25层 / 洛洛的定制品', // 灼燃维式重锤
   chess_item_5_08_e_a: '策略【不稳定要素】（昆图斯）', // 突变细胞
 });
 
 /**
  * 「带有特殊效果的维式重锤」: the normal ids of the hammer kinds the first effect with `hammer_N` keys names, in that order
- * (盟约 蒸汽之心: the four of SHOP_EXCLUDED_ITEMS; 规程 终极维式重锤 「每有一种带有特殊效果的维式重锤」: those four and
+ * (盟约 蒸汽之心: 灼燃 / 坚固 / 加速 / 战栗维式重锤; 规程 终极维式重锤 「每有一种带有特殊效果的维式重锤」: those four and
  * 电流维式重锤; sim items/battle.js hammerListOf reads the same list). 维多利亚's <每叠加25层> 「获得一件带有随机特殊效果的维式重锤」
- * (pool_equip_vict) draws from it, and in another season it is what the shop leaves out — the default season's
- * playtest rule carried to the fifth kind (maintainer decision 2026-11-11 [ASSUMED·서버: the shop pool is server-side];
- * 终极维式重锤 stays sold).
+ * (pool_equip_vict) draws from it, and it is what the shop leaves out (buildItems) — the default season's playtest rule
+ * (SHOP_EXCLUDED_ITEMS), carried to 规程's fifth kind (maintainer decision 2026-11-11 [ASSUMED·서버: the shop pool is
+ * server-side]; 终极维式重锤 stays sold).
  */
 function specialHammerIds(effects) {
   for (const e of Object.values(effects)) {
@@ -2778,7 +2774,7 @@ function buildItems(ctx, effects) {
     const ri = defId ? researchItems.get(defId) : undefined;
     const isGolden = !!t.isGolden;
     const upgradeNum = t.upgradeNum;
-    const excluded = SEASON !== DEFAULT_SEASON && seasonHammers.has(baseId) ? '维多利亚盟约每25层 / 凯瑟琳特质'
+    const excluded = seasonHammers.has(baseId) ? `维多利亚盟约每25层 / ${SEASON === DEFAULT_SEASON ? '洛洛的定制品' : '凯瑟琳特质'}`
       : defId && Object.hasOwn(SHOP_EXCLUDED_ITEMS, defId) ? SHOP_EXCLUDED_ITEMS[defId] : null;
     const rule = defId && Object.hasOwn(ITEM_RULES, defId) ? ITEM_RULES[defId] : null;
     // the icon the official card draws for the item (the equipped-item row and the item card's skill tab): the skill icon
@@ -3185,22 +3181,50 @@ function enemyStaticBody(ctx, prefab, key) {
 
 /**
  * Devices an enemy's skill puts on a tile → enemies.json `devices[]` (the templateDevice record, at the token inst the
- * client spawns, plus `rangeGrid` and `dmgType`). The link lives in the client's buff templates, not in the game tables:
- * 阿利斯泰尔's 【莫非王土】 on a 冲击式施术单元 runs `enemy_vtlionk_s2` → SpawnTokenOnTargetTile trap_185_vtlntw (黄金回响,
- * `inst` level 1 PHASE_0) on the unit's tile. `dmgType` from the token prefab's Attack `_damageType` (2 MAGICAL).
+ * client spawns, plus `rangeGrid` and `dmgType`), [] when none. The buffs a skill puts on its target (the enemy's
+ * prefab, tools/assets/local-enemy-bindings.json `abilities[].activeBuffs`) name a buff template each, and the official
+ * buff template table (battle/buff_template_data.json) holds what it spawns: 阿利斯泰尔's 【莫非王土】 on a 冲击式施术单元
+ * runs `enemy_vtlionk_s2` → SpawnTokenOnTargetTile trap_185_vtlntw (黄金回响, `inst` level 1 PHASE_0) on the unit's tile.
+ * Stops on a template the table lacks, on another kind of spawn node and on a device SKILL_DEVICE_DMG does not know. A
+ * device a talent's buff puts down is not read (赘生甲壳: content/enemies/reborn.js).
  */
-const ENEMY_SKILL_DEVICES = Object.freeze({
-  enemy_9032_aclionk: [{ key: 'trap_185_vtlntw', level: 1, phase: 'PHASE_0', dmgType: 'arts' }],
-});
+function enemySkillDevices(ctx, prefab, key) {
+  const rec = ctx.enemyBindings[key] ?? ctx.enemyBindings[prefab];
+  const buffs = (rec?.abilities || []).flatMap((a) => a.activeBuffs || []);
+  const tokens = new Map(); // the skill's record in each prefab mode names the same template
+  for (const id of new Set(buffs.map((b) => b.tmpl ?? b.key))) {
+    const template = ctx.buffTemplates[id];
+    if (!template) throw new Error(`${key}: buff template ${id} of its skill is not in battle/buff_template_data.json`);
+    for (const node of spawnNodes(template)) {
+      const token = node._tokenToSpawn;
+      if (!/\+SpawnTokenOnTargetTile,/.test(node.$type) || !token?.inst?.characterKey) {
+        throw new Error(`${key}: buff template ${id} spawns through ${node.$type}, which enemySkillDevices does not read`);
+      }
+      tokens.set(token.inst.characterKey, token);
+    }
+  }
+  return [...tokens.values()].map((token) => skillDevice(ctx, token, `enemy ${key}`));
+}
 
-/** One ENEMY_SKILL_DEVICES entry → its record (templateDevice at the inst, the token's range grid, its damage type). */
-function skillDevice(ctx, d, label) {
-  const rec = templateDevice(ctx, { inst: { characterKey: d.key, level: d.level, phase: d.phase }, skillIndex: -1 }, label);
+/** The nodes of a buff template that spawn a unit. */
+function spawnNodes(node) {
+  if (!node || typeof node !== 'object') return [];
+  const below = Object.values(node).flatMap(spawnNodes);
+  return /\+Spawn(Token|Character|Enemy)/.test(node.$type || '') ? [node, ...below] : below;
+}
+
+/** The damage type of a device a skill puts down: its token prefab's Attack `_damageType` (2 MAGICAL), in no table. */
+const SKILL_DEVICE_DMG = Object.freeze({ trap_185_vtlntw: 'arts' });
+
+/** A template's `_tokenToSpawn` → its record (templateDevice at the inst, the token's range grid, its damage type). */
+function skillDevice(ctx, token, label) {
+  const { characterKey, phase } = token.inst;
+  const rec = templateDevice(ctx, token, label);
   delete rec.alias; delete rec.pos; delete rec.dir; delete rec.hidden;
-  const ch = ctx.charTable[d.key];
-  const ph = ch ? Math.max(0, Math.min(phaseIdx(d.phase), (ch.phases?.length || 1) - 1)) : 0;
+  const ch = ctx.charTable[characterKey];
+  const ph = ch ? Math.max(0, Math.min(phaseIdx(phase), (ch.phases?.length || 1) - 1)) : 0;
   rec.rangeGrid = ch ? rangeGrid(ctx, ch.phases?.[ph]?.rangeId) : null;
-  rec.dmgType = d.dmgType;
+  rec.dmgType = required(SKILL_DEVICE_DMG, characterKey, `SKILL_DEVICE_DMG (${label}: its token prefab's Attack _damageType)`);
   return rec;
 }
 
@@ -4999,6 +5023,7 @@ function buildEnemies(ctx) {
     const blockVolume = enemyBlockVolume(ctx, mv(data.prefabKey) || key, key);
     const staticBody = enemyStaticBody(ctx, mv(data.prefabKey) || key, key);
     const modelSize = enemyModelSize(ctx, mv(data.prefabKey) || key, key);
+    const devices = enemySkillDevices(ctx, mv(data.prefabKey) || key, key);
     // (the clip its attack ability names, renamed by its first mode's `_replaceAnimPairs`, when the model has it)
     const timingRow = enemyTiming(ctx, mv(data.prefabKey) || key, key);
     checkEnemyKeySpeeds(timingRow, key);
@@ -5069,7 +5094,7 @@ function buildEnemies(ctx) {
       ...(giant?.hitRadius != null ? { hitRadius: giant.hitRadius } : {}),
       ...(blockVolume != null && blockVolume !== 1 ? { blockVolume } : {}),
       ...(staticBody ? { staticBody: true } : {}),
-      ...(ENEMY_SKILL_DEVICES[key] ? { devices: ENEMY_SKILL_DEVICES[key].map((d) => skillDevice(ctx, d, `enemy ${key}`)) } : {}),
+      ...(devices.length ? { devices } : {}),
       ...modelSize,
       ...(attackAnim ? { attackAnim } : {}),
       // how long after its death it leaves the battle's unit list (enemyRecycle; battle/deploy.js recycleDelay)
@@ -6306,7 +6331,7 @@ function buildChoices(ctx, effects, items, chess) {
       // Same shape as 凯瑟琳 — every shop-eligible item, uniform [ASSUMED] (until then it was capped at the shop level, so an
       // even round at level 1–2 never showed tier III+); unlike 凯瑟琳 no `plus` (no source gives 突变细胞 here)
       pool_equip_narant: { kind: 'equip', rule: 'shopEligible', assumed: true },
-      // "获得一件带有随机特殊效果的维式重锤": the 4 hammers with a special effect (never sold, SHOP_EXCLUDED_ITEMS); the
+      // "获得一件带有随机特殊效果的维式重锤": the 4 hammers with a special effect (never sold, buildItems); the
       // weights are server-side (PRTS 11-25 note: "装备【灼燃维式重锤】的出现概率调整") — uniform [ASSUMED]
       // (规程: the same text, five kinds with 电流维式重锤 — specialHammerIds; 盟约's four in the same order as before)
       pool_equip_vict: { kind: 'equip', items: specialHammerIds(effects).filter((id) => items[id]), assumed: true },
@@ -7314,7 +7339,11 @@ function validateAll(f) {
   }
   const paid = new Set(JSON.stringify([effects, garrisons, items]).match(/"pool_\w+"/g)?.map((x) => x.slice(1, -1)));
   for (const id of paid) if (!choices.pools[id]) err(`pool ${id}: paid from by an effect, trait or item, but not built (buildChoices pools)`);
-  if (SEASON === DEFAULT_SEASON) for (const id of Object.keys(SHOP_EXCLUDED_ITEMS)) if (!items[id] || items[id].itemType !== 'EQUIP' || items[id].isGolden) err(`SHOP_EXCLUDED_ITEMS: ${id} is not a normal EQUIP item`);
+  if (SEASON === DEFAULT_SEASON) {
+    const hammers = specialHammerIds(effects);
+    if (!hammers.length) err('specialHammerIds: no effect lists hammer_N (the shop would sell the special hammers)');
+    for (const id of [...hammers, ...Object.keys(SHOP_EXCLUDED_ITEMS)]) if (!items[id] || items[id].itemType !== 'EQUIP' || items[id].isGolden) err(`never sold in the shop: ${id} is not a normal EQUIP item`);
+  }
   for (const [id, pos] of Object.entries(TOKEN_POSITION_CORRECTIONS)) {
     const t = tokens[id] ?? backups?.tokens?.[id];
     if (!t || t.kind !== 'summon') err(`TOKEN_POSITION_CORRECTIONS: ${id} is not a summon`);

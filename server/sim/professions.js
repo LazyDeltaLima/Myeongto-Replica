@@ -77,6 +77,7 @@ import { bodyKeys, bodyInRange, bodyInRangeTile } from './body.js';
 import { COLS, CHAIN_RADIUS, FATAL_PRIO } from './constants.js';
 import { shotRadius } from './projectiles.js';
 import { numOr as num } from '../../shared/values.js';
+import { SUBPROF_ATTACK } from '../../shared/subprofessions.js';
 /** @import { Battle } from './Battle.js' */
 /** @import { Unit, ProfessionState } from './units.js' */
 /** @import { HitEv, DamagedEv } from './content/support/index.js' */
@@ -693,7 +694,7 @@ const onFrontLine = (unit, target) => {
 };
 
 // --------------------------------------------------------------------------------------------------------------
-// subprofession table
+// subprofession table (how a branch attacks against its position: shared/subprofessions.js, which the generator reads too)
 
 /** @type {Readonly<Record<string, Readonly<Profile>>>} */
 export const SUB = Object.freeze({
@@ -770,7 +771,7 @@ export const SUB = Object.freeze({
     },
     releaseEnergy: (battle, unit) => { const n = unit.trait.stored ?? 0; unit.trait.stored = 0; return n; },
     hitsFn: (battle, unit, info) => 1 + (info?.energy ?? 0) }),
-  phalanx: P({ noAttackUnlessSkill: true, rangeAoe: true, install: installPhalanx }),
+  phalanx: P({ ...SUBPROF_ATTACK.phalanx, rangeAoe: true, install: installPhalanx }),
   primcaster: P({}),
   corecaster: P({}),
   // --- MEDIC
@@ -783,18 +784,18 @@ export const SUB = Object.freeze({
   // --- SUPPORT
   slower: P({ onHitStatus: { key: 'sluggish', duration: 0.8 } }),
   underminer: P({ install: installUnderminer }),
-  bard: P({ noAttack: true, dmgType: 'heal', heal: null, install: installBard }),
+  bard: P({ ...SUBPROF_ATTACK.bard, dmgType: 'heal', heal: null, install: installBard }),
   ritualist: P({}),
   craftsman: P({ attack: 'melee', dmgType: 'phys', projectile: 'none', canHitFly: false }),
   summoner: P({}),
   // --- TANK
   protector: P({}),
   guardian: P({}),
-  shotprotector: P({ attack: 'ranged', canHitFly: true, projectile: 'arrow' }),
+  shotprotector: P({ ...SUBPROF_ATTACK.shotprotector, projectile: 'arrow' }),
   primprotector: P({}),
   unyield: P({ noHeal: true }),
   duelist: P({}),
-  fortress: P({ fortress: true, splashRadius: 1.0, projectile: 'bomb', canHitFly: false, groundOnly: true }),
+  fortress: P({ ...SUBPROF_ATTACK.fortress, fortress: true, splashRadius: 1.0, projectile: 'bomb', groundOnly: true }),
   // --- WARRIOR
   centurion: P({ hitAllBlocked: true }),
   crusher: P({ hitAllBlocked: true }),
@@ -803,8 +804,8 @@ export const SUB = Object.freeze({
   hammer: P({ splashRadius: 1.0, splashScale: 0.5, splashOthersOnly: true }),
   // (support_warrior_trait, alga_tr: a target she does not block)
   instructor: P({ calcMul: (battle, unit, target) => (target.blockedBy === unit ? 1 : (unit.profile.unblockedScale ?? 1.2)) }),
-  librator: P({ noAttackUnlessSkill: true, install: installLibrator }),
-  lord: P({ canHitFly: true,
+  librator: P({ ...SUBPROF_ATTACK.librator, install: installLibrator }),
+  lord: P({ ...SUBPROF_ATTACK.lord,
     dmgMul: (battle, unit, target) => {
       if (target.blockedBy === unit) return 1;
       const [fr, fc] = frontOf(unit.tileR, unit.tileC, unit.dir);
@@ -823,7 +824,7 @@ export const SUB = Object.freeze({
       const by = target.blockedBy;
       return by && (by === unit.trait.reinforcement || (by.kind === 'token' && by.ownerUnit === unit)) ? (unit.profile.reinforceScale ?? 1.5) : 1;
     } }),
-  agent: P({ canHitFly: true }),
+  agent: P({ ...SUBPROF_ATTACK.agent }),
   counsellor: P({}),
   bearer: P({ install: installBearer }),
   // --- SPECIAL
@@ -831,10 +832,10 @@ export const SUB = Object.freeze({
   dollkeeper: P({ install: installDollkeeper }),
   executor: P({}),
   geek: P({ install: installHpDrain }),
-  hookmaster: P({ canHitFly: true }),
+  hookmaster: P({ ...SUBPROF_ATTACK.hookmaster }),
   merchant: P({ install: installMerchant }),
   pusher: P({ hitAllBlocked: true }),
-  skywalker: P({ canHitFly: true, blockFly: true, install: installSkywalker }),
+  skywalker: P({ ...SUBPROF_ATTACK.skywalker, blockFly: true, install: installSkywalker }),
   stalker: P({ allInRange: true, install: installStalker }),
   traper: P({ attack: 'ranged', canHitFly: false, projectile: 'none' }),
 });
