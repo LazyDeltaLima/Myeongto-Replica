@@ -1298,7 +1298,7 @@
     - 응집된·분산된 영혼의 잔해 `Laser`의 반복 ON은 레이저가 나갈 때(fx `laser`)부터 꺼질 때(`laserEnd`)까지.
     - 옛 `Skill/` 자리의 적 20종 가운데 소리가 붙은 것: 칭밍·탕황 `InvisibleShield`, 영혼의 잔해 둘, 크라운슬레이어 `Blink`, W, 부패한 기사·쇠퇴한 기사, 제셀톤 윌리엄스, 살비엔토 주교 퀸투스
       (`Tidewater*`·`Rockfall*`·`Doom`), 데겐블레허(`Blink*`·`CircleAttack*`), 자로 `FearCage`, '어벤져' `Rush`, 제트맨, 루시안, '블러드 다이아몬드' `Aoe`·`Blink`. 뱅크가 없는 것: 더블린 불꽃 전사 셋
-      `BornAnim`·부유의 표류체 `RecoverAnim`·자로 `WildCalling`. '거대하고 못생긴 것'의 `CutTree`는 뱅크가 있으나 키트가 시전하지 않는다.
+      `BornAnim`·부유의 표류체 `RecoverAnim`·자로 `WildCalling`. '거대하고 못생긴 것'의 `CutTree`는 뱅크가 있으나 이 모드에서는 시전되지 않는다(벨 나무가 없음 — sim.md 「'거대하고 못생긴 것'의 `CutTree`」).
     - 재발 방지: `test/audio-enemy-skill-timing.test.js`(실제 매치 길, 스킬마다 어느 소리가 몇 번·언제). `PowerAtk`의 차례·쿨: `test/seasons-act3-enemies.test.js`, 이펙트: `test/render/ac-boss-fx.test.js`.
 - 모드 전환 (2026-10-10 저녁): 공식 `Unit.SwitchMode`는 이전 모드 `InactiveMode`·새 모드 `ActivateMode`(능력 Detach/Attach)뿐 자기 소리가
   없다(적 뱅크에 모드 전환 이벤트도 없음). 바뀌는 것은 그 모드 능력의 신호(`<능력>.<모드 번호>`, `UnitMode.GenerateSignalId`)와 전환 클립의 스파인 이벤트다.

@@ -27,7 +27,7 @@ import { getDefaultSource } from '../../server/sim/simdata.js';
 import { GEO } from '../../shared/constants.js';
 import { makeBattle, chessRec, checkInvariants } from '../helpers/battleHarness.js';
 import { canTargetEnemy } from '../../server/sim/targeting.js';
-import { HUSK_REBIRTH, TRANSLATOR_CHANGE, abOf } from '../../server/sim/content/enemies.js';
+import { HUSK_REBIRTH, abOf } from '../../server/sim/content/enemies.js';
 
 const QUIET = { warn() {}, error() {}, info() {} };
 const DATA = getData({ log: QUIET });
@@ -37,6 +37,8 @@ const STAGE = 'act2autochess_m01';
 const gd = new GameData(DATA, MODE);
 const tb = (key, k) => E[key].talents.bb[k];
 const TR = 'enemy_10081_mpplai';
+/** 转译基底·α's change: the spell of its ChangeTo* skills. */
+const TRANSLATOR_CHANGE = E[TR].skillCast.changetob.pre;
 /** A 逐火's 1 s 重生 and its ember's own 1 s born clip (Skills/BornAnim), both guarded. */
 const EMBER_UP = HUSK_REBIRTH + E.enemy_1288_duskls.skillCast.bornanim.dur;
 const EMBERS = ['enemy_1288_duskls', 'enemy_1288_duskls_2', 'enemy_1292_duskld'];
@@ -401,6 +403,30 @@ describe('#5 转译基底·α: damage is cancelled until its form change; only t
     h2.step();
     approx(f.s.atk, atk, 1e-6, 'and back above half');
     checkInvariants(h2.b);
+  });
+
+  // docs/rules/sim.md 「변형의 베이스 α의 형태 바꾸기」 (enemy_mpplai_passive_p0, its [inv] buff, HpRatioToggleChecker)
+  test('the change: 无敌 (neither selected nor hurt) from the trigger to the new form, its 麻痹 cleared; a sourceless hit counts; the anger takes 50 % in', () => {
+    const h = arena({ units: [{ chessId: 't_gun', row: 10, col: 4 }], kits: QUIET_GUNS });
+    h.step();
+    const e = put(h, TR, { mods: { speedMul: 0 } });
+    const g = h.unit('t_gun');
+    assert.ok(canTargetEnemy(g, e), 'selectable in its original form');
+    h.b.addBuff(e, { key: 'palsy', persist: true, stacks: 2, maxStacks: 5 });
+    for (let i = 0; i < 3; i++) h.b.dealDamage(null, e, { amount: 1, type: 'phys' });
+    assert.ok(!e.findBuff('ab:change') && e.findBuff('palsy'));
+    h.b.dealDamage(null, e, { amount: 1, type: 'phys' });
+    assert.ok(e.findBuff('ab:change'), 'the 4th physical hit, whoever dealt it');
+    assert.ok(!e.findBuff('palsy'), '麻痹 cleared by the trigger');
+    h.run(TRANSLATOR_CHANGE - 0.1);
+    assert.ok(e.s.flags.invulnerable && !canTargetEnemy(g, e), '无敌 through the change');
+    assert.equal(h.b.applyStatus(e, 'silence', { duration: 1, source: g }), false, 'no status of the other side');
+    h.run(0.15);
+    assert.ok(e.findBuff('ab:form') && !e.s.flags.invulnerable && canTargetEnemy(g, e), 'over with the switch');
+    const atk = e.s.atk;
+    e.hp = e.s.maxHp * 0.5;
+    h.step();
+    approx(e.s.atk, atk * (1 + tb(TR, 'Mode_Fuchou_Anger.atk')), 1e-6, 'ATK +100 % at exactly half HP');
   });
 
   test('an HP loss (流失 — no damage instance to cancel, e.g. 隐德来希\'s 心烛 hand-over) cannot knock out its original form; once changed it can', () => {

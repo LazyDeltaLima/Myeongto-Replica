@@ -2393,6 +2393,15 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   클립 없는 능력이면 그 MonoScript로 `emptyAttack`(`active`·`passive`, 모르는 클래스는 `?`)을 쓰고, `build-data.mjs enemyHasAttackSlot`이 `active`면
   `attackAbility`를 켠다 — 일반 공격 없는 적에게 `?`가 오면 빌드가 멈춘다. 재발 방지: 원인 제거 — `attack_timing.py empty_attack`이 읽음,
   시험 `test/content/enemy-skill-attack-slot.test.js` 「clip-less active ability」.
+  - **변형의 베이스 α의 형태 바꾸기**(2026-12-27, 공식 클라에서 확인 — 프리팹 `Modes/Default/Body/Skills/ChangeTo*`, 버프 템플릿 `enemy_mpplai_passive_p0`·`enemy_mpplai[switch_mode][end]`,
+    `HpRatioToggleChecker._CheckCondition`): 재능 버프가 받은 물리·마법 피해를 따로 세어 4번째에(막히면 바로) 스킬을 강제로 켠다. 세는 조건은 피해 유형뿐이라 출처 없는 피해도 센다.
+    켤 때 마비를 지우고(`_clearPalsyingBuffBeforeTrigger`) 그때부터 무적(`enemy_mpplai_passive_p0[inv]`, 상대 진영이 선택도 피해도 못 줌)이다. 2초(`_preDelay`, 데이터 `skillCast` `pre`) 서 있다가 주문이
+    모드를 바꾸고, 그때 첫 모드의 재능 버프가 떨어지면서 딸린 무적도 끝난다(무적 버프 자체의 수명은 5초). EN 12-18 갱신이 더한 `[end]`는 시전이 끝났는데 아직 첫 모드일 때만
+    (주문 전에 끊긴 시전) 무적을 끝내고 다음 피해나 저지가 다시 바꾸게 한다. 이 모드에서는 끊길 길이 없어(끊는 상태에 모두 면역이고 무적) 키트에는 넣지 않았다. 리벤져 형태의 공격력 +100%는
+    HP 50%를 포함한다(`MathUtil.Between`). 이전: 바꾸는 2초 동안 선택되었고, 마비가 남았고, 출처 없는 피해를 안 셌고, 50% 미만이었다. 시험: `test/sim/feedback1-transform.test.js` 「the change: 无敌」.
+  - **'거대하고 못생긴 것'의 `CutTree`는 이 모드에서 시전되지 않는다**(2026-12-27, 공식 클라에서 확인 — 프리팹 `Modes/Default/Skills/CutTree`, `TileSelector._DoFilter`): 트리거의 칸 선택자
+    `_filterType` 8은 ONLY_CERTAIN_TILE_KEY라 목록에 없는 칸을 모두 버린다. 목록(`_tileOrTokenIdListPreferred`)은 나무 `trap_015_tree`와 나무 벽 칸 `tile_wooden_wall`이고, 시전하면 그것을
+    쓰러뜨리고 부서진 나무 `trap_017_wooden_broke`를 놓는다. 위수 협의 레벨(act1·act2·act3autochess)에는 그 칸도 그 장치도 없어 트리거가 한 번도 서지 않는다.
   형태(프리팹 모드)가 바뀌면 일반 공격 쿨은 비워진다(2026-11-07, 공식 클라에서 확인, 「일반 공격 타이밍」 「적의 모드 전환」; 이전에는 가정으로 이어지게 했다). 클립이 매니페스트에 없다고 시전 길이 0이던 스킬 셋(`enemy_9014_acstma` `2`·`enemy_10065_ftzlc` `onfire`·
   `enemy_10141_xdpeng_2` `switch`)은 키가 프리팹 애니메이터의 키 표로 클립 이름이 되는 것이었다(2026-11-14, 「일반 공격 타이밍」 「적 클립의 키 표」).
 - **막힘이 가족을 고른다** (2026-10-22, 제보 「강화 석궁 기습자가 저지됐을 때도 아군을 기절시킨다」, EN 공식 클라에서 직접 확인):

@@ -26,7 +26,7 @@ const W = JSON.parse(fs.readFileSync(new URL('../../data/waves.json', import.met
 const E_ACT3 = JSON.parse(fs.readFileSync(new URL('../../data/seasons/act3autochess/enemies.json', import.meta.url), 'utf8'));
 const { KITS, STATS_ONLY, EROSION, EROSION_BURST } = enemiesMod;
 const { BOSS_KITS, PART_TRANSFER, BLADE_TRANSFER, DRONE_LINK_BASE, droneLinkBase } = bossesMod;
-const { HUSK_REBIRTH, TRANSLATOR_CHANGE } = enemiesMod;
+const { HUSK_REBIRTH } = enemiesMod;
 
 const BIG = [];
 for (let dr = -4; dr <= 4; dr++) for (let dc = -12; dc <= 12; dc++) BIG.push([dr, dc]);
@@ -3689,6 +3689,7 @@ test(`${nm('enemy_1535_wlfmster')}: −${tb('enemy_1535_wlfmster', 'Passive.dama
   assert.equal(h.b.applyStatus(e, 'stun', { duration: 1 }), true, 'stunnable in the second form');
 });
 
+const TRANSLATOR_CHANGE = E.enemy_10081_mpplai.skillCast.changetob.pre;
 test(`${nm('enemy_10081_mpplai')}: original form cancels every damage instance; 4th physical hit ⇒ 寻仇者 (melee), 4th arts hit ⇒ 特战术师 (ranged arts), blocked ⇒ 幽灵 (unblockable) — each after a ${TRANSLATOR_CHANGE} s change`, () => {
   const mk = () => { const h = arena({ units: [{ chessId: 't_gun', row: 12, col: 3 }, { chessId: 't_mage', row: 12, col: 4 }], kits: { t_gun: NOATK, t_mage: NOATK } }); h.step(); return h; };
   let h = mk();
@@ -3703,9 +3704,9 @@ test(`${nm('enemy_10081_mpplai')}: original form cancels every damage instance; 
   h2.step();
   const f = put(h2, 'enemy_10081_mpplai', [10, 7]);
   for (let i = 0; i < 4; i++) h2.b.dealDamage(null, f, { amount: 1, type: 'arts' });
-  // arts hits from nobody (terrain) do not count
+  // arts hits from nobody (terrain) count too: its counter asks the damage type alone (docs/rules/sim.md 「변형의 베이스 α의 형태 바꾸기」)
   h2.run(TRANSLATOR_CHANGE + 0.05);
-  assert.equal(f.findBuff('ab:form'), null);
+  assert.ok(f.findBuff('ab:form'));
   h = mk();
   e = put(h, 'enemy_10081_mpplai', [11, 5]);
   for (let i = 0; i < 4; i++) h.b.dealDamage(h.unit('t_mage'), e, { amount: 10, type: 'arts' });

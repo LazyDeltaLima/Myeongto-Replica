@@ -144,7 +144,6 @@ export {
   // a skill's cast length and the frame of its effect (kept beside atCastEvent, which the kits time their parts with)
   castLength, castStrikeAt, castView, multiHitTimes, multiHitsAt, atMultiHits, strikeOver, NO_TARGET,
 } from './enemies/helpers.js';
-export { TRANSLATOR_CHANGE } from './enemies/leaders.js';
 export { BOMBD_RELEASE, BOMBD_POST_DELAY } from './enemies/fly.js';
 export { HOVER_KEYS, blinkForward } from './enemies/archetypes.js';
 

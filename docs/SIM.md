@@ -461,7 +461,7 @@ radius area damage too (`Battle.foesInRadius`, PRTS 作战机制 §AOE伤害判�
 one); 假想敌：再生's 傀儡 is unblockable and, as it begins, shields the other enemies within 1.8; a husk
 still standing after `Revive[Trigger].interval` s goes through a second 1 s 重生 and stands up again with full HP),
 转译基底·α (its original form cancels every damage instance, and an HP loss stops at 1 HP; the 4th physical / arts
-instance or a block starts a 2 s change). Each form change goes through `setForm(b, e, form, fxKind, params)`: the
+instance, whoever dealt it, or a block starts a 2 s change, 无敌 meanwhile). Each form change goes through `setForm(b, e, form, fxKind, params)`: the
 unit keeps it (`e.form`, published as UnitInfo `form`, so a view built mid-battle from `fieldMeta()` — a watched
 teammate's field, 联防 observers, a reconnect — starts in it: `render/app/info.js renderInfo` hands it to the view) and the
 fx announces it as its `form`: a 'phase' fx (crawl, translator_*, a prisoner's 'warning' — also its `kind`), 'ember'

@@ -31,10 +31,6 @@ import { ENEMY_RECORD } from '../items/shared.js';
 // ---------------------------------------------------------------------------------------------------------------
 // constants (numbers that exist nowhere in the data)
 
-/** 转译基底·α: "变化过程持续2s" (PRTS 天赋; the model's A_Die_B / _C / _D change clips last 2 s); the original form's
- *  immunities ("免疫晕眩/沉睡/寒冷/冻结/浮空/恐惧", plus 失衡免疫). */
-export const TRANSLATOR_CHANGE = 2;
-
 /** “邪魔的利刃”'s 【国度】: the official tile-binding global buff its talent creates (CreateTileBindingGlobalBuff `_globalBuffPrefabKey`). */
 const BLACKFOG_GLOBAL_BUFF = 'rogue_3_blackfog[random_tile]';
 /** @param {number} k a tile key (r × COLS + c) @returns {[number, number]} [x, y] */
@@ -50,6 +46,8 @@ export function tileBindView(battle) {
   return fog && fog.tiles.size ? [{ key: BLACKFOG_GLOBAL_BUFF, by: 'enemy_2048_smgrd', tiles: [...fog.tiles].map(tileXY) }] : null;
 }
 
+/** 转译基底·α: the original form's immunities (its passive enemy_mpplai_passive_p0: STUNNED, FROZEN, COLD, LEVITATE, FEARED
+ *  and the SLEEPING combo — PRTS "免疫晕眩/沉睡/寒冷/冻结/浮空/恐惧"; 失衡免疫, its UNBALANCE_IMMUNE, is the buff's noDisplace). */
 const TRANSLATOR_IMMUNE = Object.freeze(['stun', 'sleep', 'cold', 'freeze', 'levitate', 'fear']);
 
 /** 碎骨's grenade (PRTS 碎骨 天赋 "未被阻挡时发射榴弹对目标及其周围八格的我方单位造成相当于攻击力26%的物理伤害，并令其在5秒内
@@ -716,8 +714,8 @@ function kitLeaderMisc(key, ab, e) {
 // multi-form leaders (悬赏 bounty targets): the first knock-out switches them to their second form (reborn helper)
 
 /** 巨大的丑东西 · melee ×rage; KO ⇒ self-destruct (big stun) and the 大祭司 pilot ejects: no attack, unblockable, own DEF/RES,
- *  faster, loses bird_run.damage true HP per second. (巨蕈/木桩 tiles and its ranged splash attack have no counterpart here:
- *  its data radius is 0.)
+ *  faster, loses bird_run.damage true HP per second. Its skill CutTree is never cast: its trigger takes only a trap_015_tree
+ *  / tile_wooden_wall tile, and no level of this mode has one (docs/rules/sim.md 「'거대하고 못생긴 것'의 `CutTree`」).
  * @type {AbKit} */
 function kitUglyThing(ab) {
   const rage = T(ab, 'combat.attack@mcmstr_rage_attack.atk_scale') ?? 1;
@@ -1143,11 +1141,17 @@ function kitWolfLord(ab) {
 /**
  * 转译基底·α (PRTS 转译基底·α 天赋; enemy_database talents Passive / Mode_*_Passive / Mode_Fuchou_Anger; skills ChangeToB/C/D):
  * 原始形态 — no attack, every damage instance is cancelled ("受到伤害时取消此伤害"), 失衡免疫, immune to 晕眩/沉睡/寒冷/冻结/浮空/
- * 恐惧. The 4th physical damage instance taken ⇒ 寻仇者, the 4th arts one ⇒ 特战术师, being blocked ⇒ 幽灵 — once ("仅可变化一次");
- * the change takes TRANSLATOR_CHANGE (2) s, standing still and still in the original form [ASSUMED: immobile, damage
- * still cancelled]; then the form's flat stat changes apply (move speed relative to the data's 1.0, attack interval
- * +N s, 重量等级 +N):
- *   寻仇者 (form B): melee only, physical; ATK +100 % while HP < 50 % (Mode_Fuchou_Anger.atk);
+ * 恐惧. The 4th physical damage instance taken ⇒ 寻仇者, the 4th arts one ⇒ 特战术师 (whoever dealt it, a sourceless one
+ * too: the counter's FilterDamageModifer asks the damage type alone), being blocked ⇒ 幽灵 — once ("仅可变化一次").
+ * The change is the skill ChangeToB / C / D the talent forces (공식 클라에서 확인 — the prefab, the buff template
+ * enemy_mpplai_passive_p0): the trigger clears its 麻痹, and it stands through the cast, whose spell comes at the skill's
+ * `_preDelay` (data `skillCast` `pre`, 2 s) and switches the mode. From the trigger to that switch it is 无敌
+ * (enemy_mpplai_passive_p0[inv]: neither selected nor hurt by the other side). A cast cut before its spell would end the
+ * 无敌 and let the next hit or block start the change again (enemy_mpplai[switch_mode][end]); nothing cuts one here — it is
+ * immune to every status that does, and 无敌. docs/rules/sim.md 「변형의 베이스 α의 형태 바꾸기」.
+ * Then the form's flat stat changes apply (move speed relative to the data's 1.0, attack interval +N s, 重量等级 +N):
+ *   寻仇者 (form B): melee only, physical; ATK +100 % at 50 % HP or less (Mode_Fuchou_Anger.atk; its HpRatioToggleChecker
+ *     takes the bound in);
  *   特战术师 (form D): ranged only (the data's 2.4 radius), arts, 2 targets at once, never a flyer (the prefab's ModeD
  *     Attack / Combat selectors `_targetMotion` 1, as the standalone PRTS 特战术师's talent "不会攻击飞行单位" — the translator's
  *     own text "仅进行远程攻击，同时攻击2个目标，造成法术伤害" names no exception);
@@ -1166,6 +1170,7 @@ const MDROCK_TIERS = /** @type {Readonly<Record<number, string>>} */ (Object.fre
 
 /** 转译基底·α: the client prefab's mode of each form (its skills ChangeToB / C / D). */
 const TRANSLATOR_MODES = /** @type {Readonly<Record<string, string>>} */ (Object.freeze({ fuchou: 'ModeB', youling: 'MoveC', shushi: 'ModeD' }));
+const TRANSLATOR_SKILLS = /** @type {Readonly<Record<string, string>>} */ (Object.freeze({ fuchou: 'ChangeToB', youling: 'ChangeToC', shushi: 'ChangeToD' }));
 
 /** @type {EnemyKit} */
 function kitTranslator(ab, e) {
@@ -1197,8 +1202,10 @@ function kitTranslator(ab, e) {
   const change = (/** @type {Battle} */ b, /** @type {Unit} */ e2, /** @type {string} */ form) => {
     if (P.form || !e2.alive) return;
     P.form = form;
-    b.addBuff(e2, { key: 'ab:change', duration: TRANSLATOR_CHANGE, persist: true, flags: { noMove: true }, onExpire: (/** @type {BuffTick} */ { battle }) => finish(battle, e2) });
-    setForm(b, e2, `translator_${form}`, 'phase', { dur: TRANSLATOR_CHANGE });
+    const dur = /** @type {number} */ (/** @type {NonNullable<typeof ab.sk[string]['cast']>} */ (ab.sk[TRANSLATOR_SKILLS[form]].cast).pre);
+    b.removeBuff(e2, 'palsy');   // `_clearPalsyingBuffBeforeTrigger`
+    b.addBuff(e2, { key: 'ab:change', duration: dur, persist: true, flags: { noMove: true, invulnerable: true, untargetable: true }, onExpire: (/** @type {BuffTick} */ { battle }) => finish(battle, e2) });
+    setForm(b, e2, `translator_${form}`, 'phase', { dur });
   };
   return [{
     spawn(b, e2) {
@@ -1207,8 +1214,8 @@ function kitTranslator(ab, e) {
     },
     hitIn(c, b, e2) {
       if (P.done) return;
-      const s = c.source || c.credit, ty = c.dmg.type;
-      if (!P.form && s && s.side === 'ally') {
+      const ty = c.dmg.type;
+      if (!P.form) {
         if (ty === 'phys' && ++P.phys >= (t('Passive.phy_max_count') || 4)) change(b, e2, 'fuchou');
         else if (ty === 'arts' && ++P.arts >= (t('Passive.magic_max_count') || 4)) change(b, e2, 'shushi');
       }
@@ -1223,9 +1230,9 @@ function kitTranslator(ab, e) {
     },
     blocked(c, b, e2) { change(b, e2, 'youling'); },
     tick(b, e2) {
-      // 寻仇者: "生命值低于50%时，攻击力+100%"
+      // 寻仇者: "生命值低于50%时，攻击力+100%" (`_maxHpRatio` 0.5, MathUtil.Between: the bound included)
       if (P.form !== 'fuchou' || !P.done) return;
-      const on = e2.hpRatio < 0.5;
+      const on = e2.hpRatio <= 0.5 + 1e-9;
       if (on === P.anger) return;
       P.anger = on;
       if (on) b.addBuff(e2, { key: 'ab:anger', persist: true, visible: true, mods: { atkPct: t('Mode_Fuchou_Anger.atk') } });
