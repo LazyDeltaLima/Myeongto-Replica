@@ -2293,7 +2293,7 @@ function kitDeer(ab, e) {
           if (d <= DEER_SUB_RADIUS + ALLY_COLLIDER_RADIUS + 1e-9 && (d < bd || (d === bd && best && u.id < best.id))) { best = u; bd = d; }
         }
         // ATK × `atk_scale_2` (ProjectileToTileAbility.CreateAndReplaceDamageNode; no level blackboard names it → 1)
-        if (best) b.dealDamage(e2, best, { amount: e2.s.atk * ATK2, type: 'phys', isAttack: true });
+        if (best) b.dealDamage(e2, best, { amount: e2.s.atk * ATK2, type: 'phys', isAttack: true, isProjectile: true });
       }, { late: false });
     }
   };
@@ -2302,7 +2302,7 @@ function kitDeer(ab, e) {
   // brings the hits sooner. A unit that takes no stun still takes the hits.
   const hold = (/** @type {Battle} */ b, /** @type {Unit} */ e2, /** @type {Unit} */ t) => {
     const buff = { key: SURGE, source: e2, visible: true, interval: Math.max(0.001, 1 - b.resistOf(t) + b.statusTimeAdd(t)),
-      onTick: (/** @type {BuffTick} */ { battle, unit }) => battle.dealDamage(e2, unit, { amount: e2.s.atk * (lasso?.bb.atk_scale ?? 0), type: 'arts', canDodge: false, ignoreSelect: true, tags: ['enemyAbility'] }) };
+      onTick: (/** @type {BuffTick} */ { battle, unit }) => battle.dealDamage(e2, unit, { amount: e2.s.atk * (lasso?.bb.atk_scale ?? 0), type: 'arts', canDodge: false, ignoreSelect: true, isProjectile: true, tags: ['enemyAbility'] }) };   // (`_applyWay` RANGED)
     if (!b.applyStatus(t, 'stun', { source: e2, resistApplied: true, ignoreSelect: true, buff })) b.addBuff(t, buff);
   };
   const strike = (/** @type {Battle} */ b, /** @type {Unit} */ e2) => {
@@ -3093,7 +3093,7 @@ function kitEel(ab, e) {
       hit.add(best);
       // `key`: the shot that jumps (the strong attack's projectile_enemy_aceel_pwratk while aceel[power-atk] is on)
       b2.fx('link', { x: from.x, y: from.y, from: from.id, to: best.id, kind: 'aceelChain', dur: 0.2, id: e2.id, key: P.power ? 'projectile_enemy_aceel_pwratk' : 'projectile_enemy_aceel' });
-      b2.dealDamage(e2, best, { amount: e2.s.atk * scale, type: 'arts', isAttack: true, tags: ['aceelChain'], hitOf });
+      b2.dealDamage(e2, best, { amount: e2.s.atk * scale, type: 'arts', isAttack: true, isProjectile: true, tags: ['aceelChain'], hitOf });
       from = best;
     }
     P.chainMain = null;

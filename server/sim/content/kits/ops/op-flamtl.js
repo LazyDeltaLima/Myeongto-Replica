@@ -95,19 +95,25 @@ export default withDefaults({
       },
       install(battle, unit) {
         if (S1) {
-          battle.on('hit', (c) => { // S1: "闪避下次物理攻击"
+          // S1 (flamtl_s_1: Evade PHYSICAL, _applyWayFilter ALL, prob 1, then FinishBuff): the next physical damage, an attack's or
+          // not, whoever deals it. No damage an enemy deals ignores a MISS in the client, so `canDodge` is not asked
+          battle.on('hit', (c) => {
             const d = c.dmg;
-            if (c.target !== unit || d.cancel || d.type !== 'phys' || !d.isAttack || !c.source || c.source.side !== 'enemy' || !unit.findBuff('flamtl:evade')) return;
-            battle.removeBuff(unit, 'flamtl:evade');
+            if (c.target !== unit || d.cancel || d.type !== 'phys' || !unit.findBuff('flamtl:evade')) return;
+            // her dodge stat (flamtl_t_2, on her since her deployment) is the older buff of the same event priority: rolled first,
+            // and a hit it dodged leaves this one on her
+            const p = d.canDodge ? unit.s.dodgePhys : 0;
+            if (!(p > 0 && battle.rng() < p)) battle.removeBuff(unit, 'flamtl:evade');
             evadeHit(battle, c);
           }, { owner: unit, priority: 20 });
         }
         const ma = num(tb.atk, 0), md = num(tb.def, 0); // module SOL-X: 阻挡敌人时攻击力和防御力各+8%
         if (ma || md) whileDeployed(battle, unit, 0.1, () => toggleBuff(battle, unit, 'flamtl:module', unit.blocking.length > 0, { atkPct: ma, defPct: md }));
         if (!S3) return;
-        battle.on('hit', (c) => { // S3: "获得60%的物理和法术闪避"
+        // S3 (flamtl_s_3[evade], template `evade`: PHYSICAL_AND_MAGICAL, _applyWayFilter ALL): as S1, no question of `canDodge`
+        battle.on('hit', (c) => {
           const d = c.dmg;
-          if (c.target !== unit || !skillActive(unit) || d.cancel || !d.canDodge || (d.type !== 'phys' && d.type !== 'arts')) return;
+          if (c.target !== unit || !skillActive(unit) || d.cancel || (d.type !== 'phys' && d.type !== 'arts')) return;
           if (!battle.rng.chance(p)) return;
           evadeHit(battle, c);
         }, { owner: unit, priority: 20 });

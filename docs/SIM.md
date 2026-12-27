@@ -854,9 +854,10 @@ HP left is refused (damage.js `hasHp`: a lethal hit's `damaged` hook runs before
 `battle.dealDamage(source, target, dmg)` → HP removed. `DamageInfo = { amount, type:'phys'|'arts'|'true'|'elemental'|'element',
 element?, defIgnoreFlat, defIgnorePct, resIgnoreFlat, resIgnorePct, mul=1, canDodge (phys/arts), isSkill, isSplash,
 isAttack, isProjectile, attackId, ignoreSleep, ignoreSelect, sourceless, tags[], cancel }` (`isProjectile`: 远程途径 — an
-enemy normal attack that flew as a projectile (ai.js enemyAttack; PRTS 作战机制 "有弹道的攻击固定为10，无弹道的攻击固定为01")
-and 怒潮凛冬's 高台 splash (PRTS "被视为远程途径伤害"); every other hit is 近战途径 — what only melee-path damage triggers
-reads it: 薇薇安娜's 散华 护盾, upstream's removed 自选 kit; `ignoreSelect`: no selection 无法选择
+enemy normal attack that has a projectile, whether or not it is near enough to land at once (ai.js enemyStrike; PRTS 作战机制
+"有弹道的攻击固定为10，无弹道的攻击固定为01"), whatever a landing projectile deals, a buff's damage whose node says RANGED
+and 怒潮凛冬's 高台 splash (PRTS "被视为远程途径伤害"); every other hit is 近战途径 or of no way — what only those trigger
+reads it: 薇薇安娜's 散华 护盾, 圣约送葬人 S2's dodge; `ignoreSelect`: no selection 无法选择
 effects stop — an ability "无视无法选择", a direct pick such as a counter on the attacker, a flying unit's blast credited to
 a ground leader, the tick of a debuff already on the unit — it reaches an airborne 起飞 ally whatever its source;
 `sourceless`: 无来源 damage — the source's stats add nothing and the hooks get `source: null` plus `credit` = the source,

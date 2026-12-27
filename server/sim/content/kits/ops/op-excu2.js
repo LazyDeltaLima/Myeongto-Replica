@@ -12,13 +12,6 @@ import { evadeHit } from '../../../damage.js';
 /** @param {Unit} u */
 const isLaterano = (u) => hasPower(u, 'laterano');
 
-/** Enemy `e` attacks `t` in melee (not a ranged shot), mirroring ai.js enemyAttack. @param {Unit} e @param {Unit} t */
-function meleeAttacker(e, t) {
-  const melee = e.profile?.melee ?? e.def?.applyWay === 'MELEE';
-  const r = num(e.base?.rangeRadius, 0);
-  return melee || !(r > 0) || (e.blockedBy === t && r < 1);
-}
-
 /**
  * The two shots of the first talent's attack (charpack `Modes/<mode>/Body/Talents/1`, a MultiMeleeAttack of one more hit with
  * `_waitAttackEventForAllAttacks`): its clip's two OnAttack frames — `gap` s apart on a clip of `dur` s, which plays faster in a
@@ -37,7 +30,7 @@ const IN_EXTRA = 'excu2_in_multi_attack';
 /** @type {KitFns} */
 export default {
   // ---------------------------------------------------------------------------------------------------------------
-  // 圣约送葬人 — S2 近身铳斗 (ammo, attack SP): ATK/DEF +, block +1, melee hits dodged with prob (+ammo refill).
+  // 圣约送葬人 — S2 近身铳斗 (ammo, attack SP): ATK/DEF +, block +1, enemies' damage but 远程途径 dodged with prob (+ammo refill).
   // T1 受选之人: extra attack chance (+prob_add per ammo spent in the skill). T2 铳弹共感: +ammo per Laterano op.
   // S1 遗嘱执行 (ammo 8, attack SP): skill range, ATK +, ignores def_penetrate_fixed DEF.
   // S3 圣约决裁 (ammo 16): skill range, BAT +0.5 s, ATK +; +attack@atk ATK per bullet spent (≤ attack@max_stack_cnt),
@@ -142,10 +135,12 @@ export default {
           }, { owner: unit });
         }
         if (sid && sid !== 'skchr_excu2_2') return;
-        // S2: melee attacks dodged with `prob`, each dodge refills ammo
+        // S2 (excu2_s_2: IfTargetSide ENEMY on the damage's source, Evade ANY_ATTACK / MELEE, then the ammo): any damage of an enemy
+        // that is not 远程途径 — true and elemental too, an attack's or not. The node lets a damage of no way (applyWay NONE: a
+        // buff's, most abilities') through as a melee one. `canDodge` is not asked: no damage an enemy deals ignores a MISS
         battle.on('hit', (c) => {
-          if (c.target !== unit || !unit.skill?.active || !c.source || c.source.side !== 'enemy' || !c.dmg.isAttack) return;
-          if (!meleeAttacker(c.source, unit) || !(prob > 0) || !battle.rng.chance(prob)) return;
+          if (c.target !== unit || c.dmg.cancel || !unit.skill?.active || c.source?.side !== 'enemy' || c.dmg.isProjectile) return;
+          if (!(prob > 0) || !battle.rng.chance(prob)) return;
           evadeHit(battle, c);
           unit.skill.recoverAmmo(refill, true);
         }, { owner: unit });

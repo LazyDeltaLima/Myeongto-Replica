@@ -16,15 +16,15 @@ const ID = 'enemy_1019_jshoot';   // 은신 석궁병 (enemy): Attack shoots pro
 
 const WALL = chessRec({ id: 't_wall', profession: 'TANK', stats: { atk: 0, maxHp: 1e9, def: 0, res: 0, blockCnt: 9 }, rangeGrid: [[0, 0]], skill: null });
 
-/** Enemy ID at (9, `col`) against a wall at (9, 6), standing: its projectiles, its 'atk' kinds and its hits on the wall. */
-function fight(col) {
+/** Enemy `id` at (9, `col`) against a wall at (9, 6), standing: its projectiles, its 'atk' kinds and its hits on the wall. */
+function fight(col, id = ID) {
   const h = makeBattle({
     content: 'none', seed: 7, autoFinish: false, timeLimit: 600, captureNoisy: true, hooks: ['damaged'],
     defs: { chess: { t_wall: WALL } }, kits: { t_wall: () => ({ trait: { noAttack: true } }) },
     units: [{ chessId: 't_wall', row: 9, col: 6 }],
   });
   h.step();
-  const e = h.spawn(ID, { pos: [9, col], routeIndex: 0, mods: { speedMul: 0 } });
+  const e = h.spawn(id, { pos: [9, col], routeIndex: 0, mods: { speedMul: 0 } });
   const shots = [];
   const add = h.b.addProjectile.bind(h.b);
   h.b.addProjectile = (p) => { if (p.source === e) shots.push(p); return add(p); };
@@ -52,4 +52,12 @@ test('a ranged enemy blocked swings its Combat, which has no projectile: its hit
   const free = fight(8);
   assert.ok(!free.e.blockedBy && !free.e.atkCombat, 'not blocked');
   assert.ok(free.shots.length >= 2 && free.kinds.every((k) => k === 'enemy'), `its Attack's shot flies: ${free.kinds}`);
+});
+
+test('a ranged enemy whose blocked attack has a projectile deals 远程途径 damage to its blocker too, too near for the shot to fly', () => {
+  const id = 'enemy_1168_dumage';   // 深池暗影术师: one RangedAttack, blocked or not
+  assert.ok(ENEMIES[id].proj && !ENEMIES[id].proj.combat, `${id}: its shot has no \`combat\``);
+  const { e, hits } = fight(6, id);
+  assert.ok(e.blockedBy, 'blocked');
+  assert.ok(hits.length >= 2 && hits.every((c) => c.dmg.isProjectile), 'the way is the ability\'s (docs/rules/sim.md 「적 투사체·공식 바인딩용 이벤트 필드」 「피해의 공격 경로」)');
 });

@@ -2760,16 +2760,18 @@ function enemyStrike(b, e, radius, reach, own) {
     if (!deferred) ev.push(null, null, null, null, null, null, pi >= 0 ? pi : null, attackId);
     b._ev(ev);
     if (deferred) return;
-    // a shot that flies as a projectile is 远程途径 (DamageInfo `isProjectile`; PRTS 作战机制 "有弹道的攻击固定为10，无弹道的攻击
-    // 固定为01"): what only 近战途径 damage triggers skips it (upstream's 自选 薇薇安娜's 散华 护盾)
+    // an attack with a projectile is 远程途径 (DamageInfo `isProjectile`; PRTS 作战机制 "有弹道的攻击固定为10，无弹道的攻击固定为01"),
+    // too close to fly or not: the way is the ability's (RangedAttack.applyWay). What only 近战途径 damage triggers skips it (薇薇安娜's
+    // 散华 护盾, 圣约送葬人 S2)
     const cachedAtk = enemyShot(e)?.cached ? e.s.atk : undefined;
-    const hit = (/** @type {Unit | null} */ tt, isProjectile = false) => {
+    const isProjectile = shotNow || !!enemyShot(e);
+    const hit = (/** @type {Unit | null} */ tt) => {
       if (!tt || !tt.alive || !e.alive && !shotNow) return;
       enemyHit(b, e, tt, { type, attackId, isProjectile, cachedAtk });
     };
     if (shotNow && hypot(t.x - e.x, t.y - e.y) > 0.75) {
       const shot = enemyShot(e);
-      b.addProjectile({ from: e, target: t, speed: shotSpeed(shot), visual: 'enemy', source: e, fixed: shot?.adjust === 0, noWipe: shot?.elim === 0, ends: enemyShotEnds(e, t, second, point), onHit: (/** @type {ShotHit} */ c) => hit(c.target, true) });
+      b.addProjectile({ from: e, target: t, speed: shotSpeed(shot), visual: 'enemy', source: e, fixed: shot?.adjust === 0, noWipe: shot?.elim === 0, ends: enemyShotEnds(e, t, second, point), onHit: (/** @type {ShotHit} */ c) => hit(c.target) });
     } else if (enemyShot(e)?.turns && radius > 0) {
       // an AttachToTarget: on its target as it leaves, its hit in the next step (projectiles.js attachTurns)
       b.addProjectile({ from: t, target: t, turns: enemyShot(e)?.turns, visual: 'none', source: e, fixed: true, noWipe: true, onHit: (/** @type {ShotHit} */ c) => { if (c.target) enemyHit(b, e, c.target, { type, attackId, isProjectile: true, cachedAtk }); } });

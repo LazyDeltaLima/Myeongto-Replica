@@ -438,7 +438,7 @@ function kitLeaderMisc(key, ab, e) {
               // _where) — the knight beside its target's cross
               b.fx('explode', { x: cc, y: r, r: 1, kind: 'blastArrow', tiles: 'plus', caster: e2.id });
               // "对主目标造成法术普通伤害，对溅射目标造成法术溅射伤害": the arrow's target + the 周围四格 (an area)
-              for (const u of targetAndArea(tt, areaAlliesInTiles(b, e2, r, cc, 'plus', 1))) hurt(b, e2, u, e2.s.atk * scale, 'arts');
+              for (const u of targetAndArea(tt, areaAlliesInTiles(b, e2, r, cc, 'plus', 1))) hurt(b, e2, u, e2.s.atk * scale, 'arts', { isProjectile: true });   // (enemy_dekght_2[aoe]: `_applyWay` RANGED)
             }, { owner: e2 });
           });
         }
@@ -686,7 +686,7 @@ function kitLeaderMisc(key, ab, e) {
             if (!nx) break;
             hit.add(nx);
             if (/** @type {number} */ (cold) > 0) b.applyStatus(nx, 'cold', { duration: cold, source: e2 });
-            hurt(b, e2, nx, e2.s.atk * powi(fall, k), 'arts');
+            hurt(b, e2, nx, e2.s.atk * powi(fall, k), 'arts', { isProjectile: true });
             prev = nx;
           }
         }),

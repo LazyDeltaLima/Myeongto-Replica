@@ -1,0 +1,82 @@
+// test/match/kit-evade-filter.test.js — which damage a kit's own evade takes, in a battle a match builds: 焰尾 S1 / S3 and
+// 圣约送葬人 S2 filter by the damage's type and way as their buff templates do, not by 「an attack」 (docs/rules/sim.md
+// 「적 투사체·공식 바인딩용 이벤트 필드」 「피해의 공격 경로」).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { give, legalTileFor } from './harness.js';
+import { atPrep, battleOf, normalSpec, opsOf } from './ascension-relics-board.js';
+
+const FLAMETAIL = 'chess_char_4_19_a', EXECUTOR = 'chess_char_5_01_a';
+
+/** The operator with its skill `skill` cast, one enemy on the field, and every roll of the battle a hit or none (`roll`). */
+function fight(id, skill) {
+  const { m, ps } = atPrep();
+  assert.ok(ps.setLoadout({ [id]: { skill } }));
+  give(m, ps, id, 'board', legalTileFor(m, ps, id));
+  const b = battleOf(normalSpec(m, ps));
+  const at = () => opsOf(b, ps).find((x) => x.defId === id);
+  while (!at()?.deployed || !b.enemies.some((e) => e.alive && e.deployed)) { assert.ok(b.time < 60); b.step(); }
+  const u = at(), e = b.enemies.find((x) => x.alive && x.deployed);
+  u.skill.setSpTotal(u.skill.spCost);
+  u.skill.activate();
+  for (let i = 0; i < 90 && !(u.skill.active || u.findBuff('flamtl:evade')); i++) b.step();
+  let dodges = 0;
+  b.on('dodge', (c) => { if (c.target === u) dodges++; });
+  const rng = b.rng;
+  const roll = (v) => { b.rng = Object.assign(() => (v ? 0 : 1 - 1e-9), rng, { chance: () => v }); };
+  /** Does it evade the damage? */
+  const evades = (dmg, source = e) => { const n = dodges; u.hp = u.s.maxHp; b.dealDamage(source, u, { amount: 100, ...dmg }); return dodges > n; };
+  return { m, b, u, e, roll, evades };
+}
+const ABILITY = { canDodge: false, isSkill: true, tags: ['enemyAbility'] };   // content/enemies/helpers.js hurt
+
+test('焰尾 S1: the next physical damage, an attack\'s or not; a hit her talent\'s dodge took leaves it on her', () => {
+  const { m, u, roll, evades } = fight(FLAMETAIL, 0);
+  assert.equal(u.skill.id, 'skchr_flamtl_1');
+  const has = () => !!u.findBuff('flamtl:evade');
+  assert.ok(has(), 'cast');
+  roll(false);
+  assert.equal(evades({ ...ABILITY, type: 'arts' }), false, 'physical only');
+  assert.equal(evades({ ...ABILITY, type: 'true' }), false);
+  assert.ok(has());
+  assert.equal(evades({ ...ABILITY, type: 'phys' }), true, 'an enemy ability\'s (flamtl_s_1: Evade PHYSICAL, _applyWayFilter ALL)');
+  assert.ok(!has(), 'spent');
+  assert.equal(evades({ type: 'phys', isAttack: true }), false, 'one hit only');
+  const again = () => { u.skill.setSpTotal(u.skill.spCost); u.skill.activate(); assert.ok(has()); };
+  again();
+  assert.equal(evades({ type: 'phys', sourceless: true }), true, '无来源 too');
+  again();
+  assert.ok(u.s.dodgePhys > 0, 'her own talent');
+  roll(true);
+  assert.equal(evades({ type: 'phys', isAttack: true }), true);
+  assert.ok(has(), 'the older buff, her talent\'s, dodged it: S1 stays');
+  m.dispose();
+});
+
+test('焰尾 S3: physical and arts damage, an attack\'s or not', () => {
+  const { m, u, roll, evades } = fight(FLAMETAIL, 2);
+  assert.ok(u.skill.id === 'skchr_flamtl_3' && u.skill.active);
+  roll(true);
+  assert.deepEqual(['phys', 'arts', 'true'].map((type) => evades({ ...ABILITY, type })), [true, true, false]);
+  m.dispose();
+});
+
+test('圣约送葬人 S2: every damage of an enemy but 远程途径, an attack\'s or not, and no bullet for a hit cancelled before', () => {
+  const { m, b, u, roll, evades } = fight(EXECUTOR, 1);
+  assert.ok(u.skill.id === 'skchr_excu2_2' && u.skill.active);
+  let refills = 0;
+  u.skill.recoverAmmo = () => { refills++; };
+  roll(true);
+  for (const type of ['phys', 'arts', 'true', 'elemental']) assert.equal(evades({ ...ABILITY, type }), true, `${type} (excu2_s_2: Evade ANY_ATTACK)`);
+  assert.equal(evades({ type: 'phys', isAttack: true }), true);
+  assert.equal(refills, 5);
+  assert.equal(evades({ type: 'phys', isAttack: true, isProjectile: true }), false, 'RANGED: not of its _applyWayFilter MELEE');
+  assert.equal(evades({ type: 'true', canDodge: false, sourceless: true }), false, '无来源: no enemy its source');
+  const off = b.on('hit', (c) => { if (c.target === u) c.dmg.cancel = true; }, { priority: 250 });
+  assert.equal(evades({ type: 'phys', isAttack: true }), false, 'cancelled before it');
+  assert.equal(refills, 5, 'no bullet');
+  b.off(off);
+  roll(false);
+  assert.equal(evades({ type: 'phys', isAttack: true }), false);
+  m.dispose();
+});

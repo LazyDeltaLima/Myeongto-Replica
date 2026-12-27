@@ -2499,6 +2499,21 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   이전: 원거리 적 모두 10 — 바뀐 적(PARACURVE): 萨卡兹枯朽战车 ×2·高准度伦蒂尼姆城防自行炮·“帝国的甲胄”·集团军重型火炮 4, 烹泉·沏虹·灼热源石虫·炽焰源石虫·碎骨·W·
   “墓碑” 5, “庞贝” 6, 自制投石机 8; (TRACE) 法术大师A1·A2·陷落雪祀 15, “灵幛” 18; (HARPOON) “独轮车玩具” 30; 투사체 없는 원거리 적 40종은 즉시.
   모드별: 守墓石像 Fly 모드(`setForm` 'fly' ↔ `_modes` `Fly`).
+- **피해의 공격 경로와 근접만 피하는 회피**(2026-12-27, 공식 클라에서 확인 — `Ability.applyWay`·`MeleeAttack`·`RangedAttack`·`ProjectileToTileAbility`, `Nodes.Evade`,
+  버프 템플릿): 피해의 경로(`applyWay`)는 그 피해를 낸 능력의 종류가 정한다. `RangedAttack`·`ProjectileToTileAbility`는 원거리(RANGED), `MeleeAttack`은
+  근접(MELEE), 나머지 능력은 없음(NONE). 버프의 피해 노드는 제 `_applyWay`이고, 그 칸이 없는 노드(`FixedValueDamage` 등)는 없음이다. 이 모드의 적은 원거리
+  능력에 모두 투사체가 있고 근접 능력에는 없어서, 우리 `isProjectile`이 「원거리」다. 투사체가 날지 않는 거리에서 맞은 원거리 공격도, 움직이지 않는 투사체도
+  원거리다(`ai.js enemyStrike`). 날아온 투사체가 아닌데 원거리인 것은 그 자리에서 적는다: '쇠퇴한 기사' 스킬의 폭발(`enemy_dekght_2[aoe]`), '사미의 의지'의
+  올가미(`enemy_smdeer_lasso_damage`)와 갈래 탄, 가상적 지느러미(`enemy_9037_aceel`)와 '함락의 제사장'의 튀는 탄.
+  - 노드 `Evade`의 거르기는 `applyWay & 거르기 == applyWay`라, MELEE로 거르면 경로 없는 피해도 지나간다(원거리만 막음). 이미 취소된 피해는 거짓이라
+    뒤의 노드(탄약 회복, 버프 끝)도 안 돈다.
+  - 이그제큐터 디 엑스 포에데레(`char_1032_excu2`) S2 `excu2_s_2`: 출처가 적이고 원거리가 아닌 모든 피해(`ANY_ATTACK` = 물리·마법·트루·원소 대미지)를 `prob`로
+    피하고 탄약을 채운다. 스킬·지속 피해도 든다. 출처 없는 피해와 원소 손상은 아니다. 전에는 일반 공격만 보았고, 취소된 타격에도 탄약을 채웠다.
+  - 플레임테일(`char_420_flamtl`) S1 `flamtl_s_1[evade]`(`prob` 1): 다음 물리 피해 한 번. 공격이 아니어도, 출처가 없어도 피한다. 재능 2의 물리 회피
+    (`flamtl_t_2`)는 배치 때 붙어 같은 우선순위에서 앞이므로 먼저 굴리고, 그것이 피하면 S1은 남는다. S3의 60 %(템플릿 `evade`)도 공격이 아닌 피해에 굴린다.
+  - 두 키트는 `canDodge`를 보지 않는다: 회피를 무시하는(`_ignoreCancelReasonMask` MISS·`SetIgnoreMissFlag`) 템플릿 가운데 이 모드의 적이 쓰는 것은 없다. 적의 스킬
+    피해에 `canDodge: false`를 붙인 우리 콘텐츠가 공식보다 좁은 것이다(다른 회피는 아직 그 값을 따름).
+  재발 방지: `test/match/kit-evade-filter.test.js`.
 - **콘텐츠 스킬 투사체**: 重弩突袭者 直击 12 → 5(`projectile_enemy_msnip`, FIXED_DIRECTION — 아래 「FIXED_DIRECTION 투사체」),
   迷路的巨像 StunAttack 8 → 10, 假想敌：蚀裂 사망 독구름 8 → 5(PARACURVE), 萨卡兹枯朽战车 秽蚀轰击 구역은 공격 순간 → 포탄 착지(공격 때 대상 위치,
   `projectile_enemy_nhtank_polluted` 4 타일/초; 착지 뒤 머무는 시간 `_delayTime` 20은 블랙보드 `projectile_delay_time`이 덮음 — 공식 클라 `ParacurveMovement.OnInit`이
