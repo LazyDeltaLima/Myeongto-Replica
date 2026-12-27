@@ -6,6 +6,10 @@ import assert from 'node:assert/strict';
 import { installFakePixi, fakeViewCtx } from './fakepixi.js';
 import { presetCamera } from '../../public/js/render/projection.js';
 import { UF } from '../../shared/constants.js';
+import { makeBattle } from '../helpers/battleHarness.js';
+import { renderInfo } from '../../public/js/render/app/info.js';
+import { unitInfo } from '../../server/sim/snapshot.js';
+import * as enemiesMod from '../../server/sim/content/enemies.js';
 
 let fake, UnitView, DEEP_SINK, DEEP_SINK_SWIM, waterLineAbove;
 before(async () => {
@@ -48,7 +52,7 @@ test('it eases down instead of jumping', () => {
 });
 
 test('潜水员 (buff_swim) sinks 0.2; a flyer and an operator do not sink', () => {
-  const diver = view({ defId: 'enemy_1158_divman_2' });
+  const diver = view({ defId: 'enemy_1158_divman', swim: true });
   at(diver, 5);
   assert.ok(near(diver.z, -DEEP_SINK_SWIM), `diver: ${diver.z}`);
   assert.equal(diver.shadow.alpha, 0, 'a diver\'s shadow is hidden too');
@@ -60,6 +64,24 @@ test('潜水员 (buff_swim) sinks 0.2; a flyer and an operator do not sink', () 
   const op = view({ side: 'ally', kind: 'chess', defId: 'char_x' });
   at(op, 5);
   assert.ok(near(op.z, 0), `operator: ${op.z}`);
+});
+
+// who swims is the enemy record's talent Swim (UnitInfo `swim`): known from the 'spawn' event on, before the talent's first
+// 0.2 s check gives the sim's diver its buff, so the depth never changes on the way down
+test('the sim tells the view who swims: 潜水员 from its spawn event, 码头水手 (it drowns) not', () => {
+  const h = makeBattle({ content: 'generic', extraContent: [enemiesMod], seed: 7, autoFinish: false, timeLimit: 600,
+    flat: { rows: { 10: '##hrrddrrrfrrrrrrrf##' } }, units: [] });
+  h.step();
+  for (const [key, depth] of [['enemy_1158_divman', DEEP_SINK_SWIM], ['enemy_1160_hvyslr', DEEP_SINK]]) {
+    const e = h.spawn(key, { pos: [10, 5] });
+    const ev = h.eventsOf('spawn').find((x) => x[1].id === e.id);
+    assert.ok(ev, `${key}: its spawn event`);
+    for (const u of [ev[1], unitInfo(e)]) {
+      const v = view(renderInfo(JSON.parse(JSON.stringify(u))));
+      at(v, 5);
+      assert.ok(near(v.z, -depth), `${key}: ${v.z}`);
+    }
+  }
 });
 
 test('without a stage tile lookup nothing sinks', () => {

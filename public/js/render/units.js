@@ -344,17 +344,16 @@ function levShake(t, out) {
  * 深水区: a ground enemy on a deep-water tile is drawn this many tiles down (docs/rules/render.md 「심해 구역 잠김」). The
  * client's buff template `trap_sea_drown[enemy]` (the 涨潮控制 device's sea_drown[enemy] buff — devices.js' deep water)
  * moves the model's graphic holder by AddHeightOffsetToSpine on ON_BUFF_START: −0.7, or −0.2 for an enemy holding
- * `buff_swim`; ON_BUFF_FINISH moves it back only while the owner lives (a body dies sunk). `_instant` false: it eases
- * [ASSUMED: at the feet's usual rate — the client's speed is native and not read]. Drawn by lowering the view's z, so the
- * HP bar and the effects on the body go down with it like they rise with `hover` [ASSUMED]; the shadow is hidden while it is
- * under (DEEP_SHADOW_FADE — maintainer decision 2026-10-14: left on the water it hung above the sunk body).
+ * `buff_swim` (潜水员: UnitInfo `swim`, its record's talent Swim); ON_BUFF_FINISH moves it back only while the owner lives
+ * (a body dies sunk). `_instant` false: it eases [ASSUMED: at the feet's usual rate — the client's speed is native and not
+ * read]. Drawn by lowering the view's z, so the HP bar and the effects on the body go down with it like they rise with
+ * `hover` [ASSUMED]; the shadow is hidden while it is under (DEEP_SHADOW_FADE — maintainer decision 2026-10-14:
+ * left on the water it hung above the sunk body).
  */
 export const DEEP_SINK = 0.7;
 export const DEEP_SINK_SWIM = 0.2;
 /** A sunk enemy's shadow fades out over its first this many tiles of depth (and back in as it comes up). */
 export const DEEP_SHADOW_FADE = 0.1;
-/** `buff_swim` holders: 潜水员 (enemy_database: the only enemies with the Swim talent, Swim.atk). */
-const SWIMMERS = new Set(['enemy_1158_divman', 'enemy_1158_divman_2']);
 /**
  * How far a view at world (x, y) sinks: the sim's deep-water rule (devices.js terrainFor — ground enemies on the tile
  * round(y), round(x), never allies or flyers) on the stage tile the renderer draws (`ctx.terrainAt`).
@@ -363,7 +362,7 @@ const SWIMMERS = new Set(['enemy_1158_divman', 'enemy_1158_divman_2']);
 export function deepSink(ctx, info, airborne, x, y) {
   if (info?.side !== 'enemy' || airborne || !ctx.terrainAt) return 0;
   if (ctx.terrainAt(Math.round(y), Math.round(x)) !== 'deepsea') return 0;
-  return SWIMMERS.has(info.defId) ? DEEP_SINK_SWIM : DEEP_SINK;
+  return info.swim ? DEEP_SINK_SWIM : DEEP_SINK;
 }
 /**
  * The water a sunk body is tinted under (docs/rules/render.md 「심해 구역 잠김」): the deep-water stages' HGSceneWaterEffect

@@ -4,7 +4,7 @@
 //   (sp / spMax of a summon with a life bar — unit.countdown, content/tokens.js startCountdown — are the seconds of its life
 //   left / its whole life)
 // UnitInfo = { id, kind, side, ownerId, defId, name, tier, golden, spine, avatar, x, y, facing, dir, maxHp, motion?, boss?, uid?,
-//   form?, skillIndex?, skillId?, moduleId?, items?, standInFor?, diy?, skin?, lifeBar? }  (skin = the owning player's outfit skinId — a
+//   form?, swim?, skillIndex?, skillId?, moduleId?, items?, standInFor?, diy?, skin?, lifeBar? }  (skin = the owning player's outfit skinId — a
 //   summon its owner operator's, which the client maps to the summon's own outfit through that skin's tokenSkinMap:
 //   display only, docs/rules/upstream.md 「오퍼레이터 스킨」; standInFor = the replaced operator's charId of a 补位
 //   stand-in; diy = a 自选 piece's pick { charId, skillIndex, uniEquipId } — defId is its slot, spine / avatar the operator's;
@@ -63,6 +63,10 @@ export function unitInfo(u) {
     bounty: u.side === 'enemy' && u.mods?.bountyMark && u.mods.bountyId != null ? true : undefined,
     // the 赋予 card (临界, shared/ascensionCards.js) the enemy carries: the view plays its range effect (render/fxgame.js eauraFx)
     grant: u.side === 'enemy' && typeof u.mods?.grant === 'string' ? u.mods.grant : undefined,
+    // an enemy whose record has the talent Swim (潜水员; content/enemies/element.js kitDeepsea asks the same record): how deep the
+    // view sinks it in deep water (render/units.js deepSink). Read from the record, not from its 'ab:swim' buff: that comes
+    // with the talent's 0.2 s check, and the 'spawn' event goes out before the kit is attached
+    swim: u.side === 'enemy' && d.talent?.['Swim.atk'] != null ? true : undefined,
     // the unit's current model form (an enemy's content/enemies/helpers.js setForm, a 傀儡师's 替身 — render/units.js FORMS): a
     // view built mid-battle (fieldMeta — a watched teammate's field, 联防 observers, a reconnect) starts on that clip set
     form: typeof u.form === 'string' ? u.form : undefined,

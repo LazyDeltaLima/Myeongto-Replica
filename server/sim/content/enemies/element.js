@@ -43,8 +43,9 @@ const REBORN_CLIP = 1;
 // ---------------------------------------------------------------------------------------------------------------
 // kits
 
-/** @param {AbState} ab @param {{ swim?: boolean, drown?: boolean }} opts @returns {AbList} */
-function kitDeepsea(ab, { swim = false, drown = false }) {
+/** @param {AbState} ab @param {{ drown?: boolean }} [opts] @returns {AbList} */
+function kitDeepsea(ab, { drown = false } = {}) {
+  const swim = T(ab, 'Swim.atk') != null;   // the record's talent Swim, as snapshot.js unitInfo `swim` tells the view
   return [{
     iv: swim ? DIVER_SWIM_CHECK : 0.25,
     spawn(b, e) { if (swim) e.mem.immuneDrown = true; },
@@ -452,7 +453,7 @@ export const ELEMENT_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
   // --- ELEMENT 元素
   enemy_1148_dssbr: kitEp('neural', 'epdamage.attack@ep_damage_ratio'),       // 底海滑动者 · neural on hit
   enemy_1148_dssbr_2: kitEp('neural', 'epdamage.attack@ep_damage_ratio'),     // 富营养的滑动者 · neural on hit
-  enemy_1158_divman: (ab) => kitDeepsea(ab, { swim: true }),          // 潜水员 · in deep water: ATK up + stealth; immune to 水蚀
+  enemy_1158_divman: (ab) => kitDeepsea(ab),                            // 潜水员 · in deep water: ATK up + stealth; immune to 水蚀
   enemy_1160_hvyslr: (ab, e, b) => [...kitStun3(ab, e, b), ...kitDeepsea(ab, { drown: true })],   // 码头水手 · every (spCost+1)th attack stuns; drowns in deep water
   enemy_1160_hvyslr_2: (ab, e, b) => [...kitStun3(ab, e, b), ...kitDeepsea(ab, { drown: true })], // 码头水手长 · same
   enemy_1161_tidmag: kitTidmag,                                      // 控潮术师 · attack hits target + 4 neighbours, erosion

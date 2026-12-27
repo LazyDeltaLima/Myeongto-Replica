@@ -1177,7 +1177,9 @@ ON_BUFF_FINISH에 대상이 살아 있을 때만(`IfTarget _checkTargetAlive`) +
 버프 `under_sea[tile]`(템플릿 empty)은 모터보트류 적 4종의 헤엄 이펙트 조건으로만 쓰인다.
 - 이전: 적은 어느 칸에서든 도로 높이(z 0)에 그렸다.
 - 지금: 지상 적이 반올림한 칸이 심해 구역이면(시뮬의 수몰 판정 `devices.js terrainFor`와 같은 규칙 — 비행·이륙·아군은 제외) 몸을 0.7칸, 잠수원
-  (`buff_swim` — enemy_database에서 Swim 재능을 가진 적은 잠수원 두 종뿐 [추정: 그 재능이 `buff_swim`을 붙임])은 0.2칸 내려 그린다. 육지로 나오면
+  (`buff_swim` — enemy_database에서 Swim 재능을 가진 적은 잠수원 두 종뿐 [추정: 그 재능이 `buff_swim`을 붙임])은 0.2칸 내려 그린다. 누가 헤엄치는지는 적 자료의 Swim 재능 하나가 정한다: 시뮬 키트
+  (`content/enemies/element.js kitDeepsea`)와 유닛 정보 `swim`(`sim/snapshot.js unitInfo` → `render/app/info.js`)이 그것을 읽고, 화면은 `swim`만 본다
+  (시뮬의 `ab:swim` 버프는 0.2초마다의 검사로 붙어 깊이가 늦게 바뀌므로 읽지 않는다). 육지로 나오면
   다시 올라오고, 심해에서 쓰러진 적은 잠긴 채 사라진다. 그림자는 잠긴 동안 숨긴다(아래). 코드: `render/units.js deepSink`·`DEEP_SINK`,
   타일 재질은 `render/app.js` ctx `terrainAt`.
 - [추정·미조사: 클라 값을 아직 안 읽음] 내려가고 올라오는 속도(발 높이 보간과 같게), HP 바와 몸에 붙는 이펙트도 함께 내려감(비행 `hover`와 같은 처리).

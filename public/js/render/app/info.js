@@ -59,6 +59,8 @@ export function renderInfo(u) {
     bounty: u.bounty === true ? true : undefined,
     // the 赋予 card an enemy of a 临界 match carries (UnitInfo `grant`): its range effect (fxgame.js eauraFx)
     grant: typeof u.grant === 'string' && u.grant ? u.grant : undefined,
+    // an enemy with the talent Swim (UnitInfo `swim`: 潜水员): it sinks less in deep water (render/units.js deepSink)
+    swim: u.swim === true ? true : undefined,
     // the module an ally operator fights with (UnitInfo `equip`): its deploy effects and equipFx variants (fxgame.js
     // moduleFx, equipVariant). 2026-11-29: it was dropped here, so a real match drew no module effect
     equip: typeof u.equip === 'string' && u.equip ? u.equip : undefined,
