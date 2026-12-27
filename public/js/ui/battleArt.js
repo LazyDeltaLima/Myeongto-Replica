@@ -923,7 +923,7 @@ export function ReconnectMask() {
  * AUTO_CHESS_BATTLE_SERVER_LOST_TIP, or …_TIP_NEGATIVE_PLAY when the server ended the game for inactivity; 确认 →
  * AutoChessGameManager.QuitGame). Solo resume (EventOnShowSingleResumeDialog → tab_single_resume_dialog,
  * _GetSingleResumeDialogTabInput: AUTO_CHESS_BATTLE_SINGLE_RESUME_DIALOG; 确认 → ReqResumeSingleMode). The client's texts
- * are not in our tables: ours (research 2026-10-10-autochess-ui-gap 「한국어 문구 확정표」).
+ * are not in our tables: ours.
  * @param {{ text: string, onOk: () => void }} props
  */
 export function OnlyConfirmDialog({ text, onOk }) {
