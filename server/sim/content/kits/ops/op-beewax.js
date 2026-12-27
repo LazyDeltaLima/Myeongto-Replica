@@ -38,7 +38,7 @@ export default withDefaults({
             // appears, struck a frame later — the stun, then her ATK at the strike × atk_scale, dealt by the 沙之碑
             // (content/tokens.js appearStrike; docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 소환물의 스킬)
             const tbbs = tok?.skill?.bb || {};
-            appearStrike(battle, ob, { grid: grid(tok?.skill?.rangeGrid), amount: () => unit.s.atk * num(tbbs.atk_scale, 0), type: 'arts', stun: num(tbbs.stun, 0), fx: null });
+            appearStrike(battle, ob, { grid: grid(tok?.skill?.rangeGrid), amount: () => unit.s.atk * num(tbbs.atk_scale, 0), atk: () => unit.s.atk, type: 'arts', stun: num(tbbs.stun, 0), fx: null });
           },
           onEnd({ battle, unit }) { battle.removeBuff(unit, 'beewax:keep'); },
         },

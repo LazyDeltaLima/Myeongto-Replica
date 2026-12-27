@@ -45,7 +45,7 @@ function field({ tier = 5, elite = false, mod = null, skill = 0, row = 10, col =
 }
 /** A second 国度 (another slot) of the same player. */
 const second = (o) => ({ uid: 2, diy: { slot: SLOT[o.tier], charId: DOM, skillIndex: o.skill ?? 0, uniEquipId: o.mod ?? null }, elite: !!o.elite, row: o.row, col: o.col });
-const tagged = (h, u, tag) => h.hooksOf('damaged').filter((c) => c.source === u && c.dmg?.tags?.includes(tag));
+const tagged = (h, u, tag) => h.hooksOf('damaged').filter((c) => c.credit === u && c.dmg?.tags?.includes(tag));   // (此身为界 has no source: dminon_t_2[dead] calculates from the ATK he cached)
 /** Keep a unit from casting (no SP). */
 function noSkill(h, u) {
   u.skill.charges = 0; u.skill.sp = 0;

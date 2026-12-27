@@ -17,6 +17,8 @@ const field = (units, enemies = [], opts = {}) => makeBattle({
   defs: { enemies: { e_weak: weak, e_wall: wall } }, timeLimit: 120, autoFinish: false, seed: 1,
   flags: { dpInit: 50, dpPerSec: 0, dpMax: 999 }, units, enemies, ...opts,
 });
+/** A hit of `n` whose source has an ATK of `n` in the client's eyes (its expected damage: damage.js expectedOf). */
+const expecting = (n) => ({ amount: n, expect: { atk: n } });
 const texts = (h, kind) => h.eventsOf('text').filter((e) => e[2] === kind);
 
 test('SP: a gift that lands says its amount; recoveries, a full skill, noText and silent gains say nothing', () => {
@@ -68,7 +70,7 @@ test('miss: only an evaded hit that would have been red says it, and the calcula
     let draws = 0;
     const rng = h.b.rng;
     h.b.rng = Object.assign(() => { draws++; return rng(); }, rng);
-    const lost = h.b.dealDamage(u, e, { amount: 1000, type: 'phys', ...dmg });
+    const lost = h.b.dealDamage(u, e, { ...expecting(1000), type: 'phys', ...dmg });
     assert.equal(lost, 0, 'evaded');
     return { out: words(h), id: e.id, draws };
   };
@@ -87,7 +89,7 @@ test('miss: an attack its 命中率 fails says it in the other colour, an invuln
     const u = h.unit(1), e = h.b.enemies[0], rolls = new WeakMap();
     h.b.addBuff(u, { key: 'test:state', persist: true, ...buff });
     h.b.on('hit', (c) => { if (rollAttackMiss(h.b, rolls, c, () => 1)) c.stopPropagation = true; }, { priority: MISS_PRIORITY });
-    h.b.dealDamage(e, u, { amount: 1000, type: 'phys', isAttack: true, attackId: 'a1' });
+    h.b.dealDamage(e, u, { ...expecting(1000), type: 'phys', isAttack: true, attackId: 'a1' });
     return { out: words(h), id: u.id };
   };
   const red = run({ mods: { dmgTakenMul: 1.6 } });
@@ -105,7 +107,7 @@ test('miss: a kit\'s own evade names its reason through damage.js evadeHit, the 
   const u = h.unit(1), e = h.b.enemies[0];
   h.b.addBuff(u, { key: 'flamtl:evade', persist: true });
   h.b.addBuff(u, { key: 'test:fragile', persist: true, mods: { dmgTakenMul: 2 } });
-  assert.equal(h.b.dealDamage(e, u, { amount: 1000, type: 'phys', isAttack: true }), 0, 'S1 evades the next physical attack');
+  assert.equal(h.b.dealDamage(e, u, { ...expecting(1000), type: 'phys', isAttack: true }), 0, 'S1 evades the next physical attack');
   assert.deepEqual(words(h), [[u.id, 'miss']]);
 });
 
@@ -131,7 +133,7 @@ test('block: a BlockDamage of a kit or an enemy plays its effect at every block,
       ready(h, u, e);
       h.b.addBuff(to, { key: 'test:fragile', persist: true, mods: { dmgTakenMul: 1.6 } });
       const n0 = blocks(h).length, p0 = parries(h).length;
-      assert.equal(h.b.dealDamage(from, to, { amount: 5000, type: 'phys', isAttack: true, tags }), 0, `${name}: blocked`);
+      assert.equal(h.b.dealDamage(from, to, { ...expecting(5000), type: 'phys', isAttack: true, tags }), 0, `${name}: blocked`);
       assert.deepEqual(parries(h).slice(p0), [[to.id, key]], `${name}: common_buff_parry_01`);
       const said = blocks(h).slice(n0);
       assert.deepEqual(said.map((x) => [x[0], x[2]]), says ? [[to.id, 0]] : [], `${name}: ${says ? 'forced' : 'a critical hit: BlockDamage leaves its value 0'}`);
@@ -146,7 +148,7 @@ test('block: a critical number is judged on what a shield leaves of the hit', ()
     h.step();
     const u = h.unit(1), e = h.b.enemies[0];
     h.b.addBuff(e, { key: 'test:shield', persist: true, shield, mods: { dmgTakenMul: 2 } });
-    h.b.dealDamage(u, e, { amount: 1000, type: 'true', tags });   // 2000 on an expected 1000
+    h.b.dealDamage(u, e, { ...expecting(1000), type: 'true', tags });   // 2000 on an expected 1000
     return { blk: blocks(h).map((x) => x.slice(1)), dmg: h.eventsOf('dmg').map((x) => [x[2], x[4]]) };
   };
   assert.deepEqual(run(400), { blk: [], dmg: [[1600, 1]] });
@@ -162,7 +164,7 @@ test('频次: a critical hit on a hit-count unit shows its calculated value, tho
     h.step();
     const u = h.unit(1), e = h.b.enemies[0], hp = e.hp;
     h.b.addBuff(e, { key: 'test:counted', persist: true, flags, mods: { dmgTakenMul: mul }, ...extra });
-    h.b.dealDamage(u, e, { amount: 1000, type: 'true', ...hit });
+    h.b.dealDamage(u, e, { ...expecting(1000), type: 'true', ...hit });
     const own = (/** @type {any[]} */ x) => x[1] === e.id;
     return { lost: hp - e.hp, num: h.eventsOf('num').filter(own).map((x) => x.slice(2)), dmg: h.eventsOf('dmg').filter(own).map((x) => [x[2], x[4]]) };
   };
@@ -180,7 +182,7 @@ test('频次: a critical hit on a hit-count unit shows its calculated value, tho
   s.step();
   const shell = s.b.enemies[0];
   assert.ok(shell.s.flags.hitCount, 'hit-counted');
-  s.b.dealDamage(s.unit(1), shell, { amount: 1000, type: 'true', tags: FORCED });
+  s.b.dealDamage(s.unit(1), shell, { ...expecting(1000), type: 'true', tags: FORCED });
   assert.deepEqual(s.eventsOf('num'), [['num', shell.id, 0, 2]]);
   assert.deepEqual(run({}, 1.6, { hitCount: true }, { shieldHits: 1 }), { lost: 0, num: [], dmg: [] }, 'blocked whole: no number');
 });
@@ -194,7 +196,7 @@ test('miss: 拉普兰德 S1 evades (template evade_physical), it does not block'
   assert.ok(h.runUntil(() => u.skill.active, 5), 'S1 on');
   h.b.rng.chance = () => true;
   h.b.addBuff(u, { key: 'test:fragile', persist: true, mods: { dmgTakenMul: 1.6 } });
-  assert.equal(h.b.dealDamage(e, u, { amount: 1000, type: 'phys', isAttack: true }), 0);
+  assert.equal(h.b.dealDamage(e, u, { ...expecting(1000), type: 'phys', isAttack: true }), 0);
   assert.deepEqual(words(h), [[u.id, 'miss']]);
   assert.deepEqual([blocks(h), parries(h)], [[], []]);
 });
@@ -207,7 +209,7 @@ test('block: 机械师 T2 cancels what is left of the hit that breaks her barrie
     assert.ok(left > 0, 'her barrier');
     h.b.addBuff(u, { key: 'test:fragile', persist: true, mods: { dmgTakenMul: taken } });
     const hp = u.hp, p0 = parries(h).length;
-    h.b.dealDamage(e, u, { amount: left * 3, type: 'true', isAttack: true });
+    h.b.dealDamage(e, u, { ...expecting(left * 3), type: 'true', isAttack: true });
     assert.deepEqual([u.hp, parries(h).length], [hp, p0], 'cancelled, without the block effect');
     return { id: u.id, left, out: blocks(h) };
   };
@@ -266,7 +268,7 @@ test('a cancelled hit: 无敌, 沉睡 and a CancelModifier leave a red 0 of a cr
     const u = h.unit(1), e = h.b.enemies[0];
     h.b.addBuff(e, { key: 'test:state', persist: true, mods: { dmgTakenMul: mul }, ...buff });
     ready?.(h, u);
-    assert.equal(h.b.dealDamage(u, e, { amount: 1000, type: 'true', ...hit }), 0, 'nothing lost');
+    assert.equal(h.b.dealDamage(u, e, { ...expecting(1000), type: 'true', ...hit }), 0, 'nothing lost');
     return h.eventsOf('num').map((x) => x.slice(2));
   };
   const inv = { flags: { invulnerable: true } };
@@ -287,7 +289,7 @@ test('a cancelled hit: 转译基底·α and the 狼群 that loses a wolf show th
   h.step();
   const e = h.b.enemies[0];
   h.b.addBuff(e, { key: 'test:fragile', persist: true, mods: { dmgTakenMul: 1.6 } });
-  assert.equal(h.b.dealDamage(h.unit(1), e, { amount: 1000, type: 'phys' }), 0);
+  assert.equal(h.b.dealDamage(h.unit(1), e, { ...expecting(1000), type: 'phys' }), 0);
   assert.deepEqual(h.eventsOf('num'), [['num', e.id, 0, 1]], RED);
   // 伺夜's own pack (her kit) and one placed as a piece (tokens.js)
   const vigil = { uid: 1, chessId: 'chess_char_3_19_a', row: 10, col: 3 };
@@ -299,7 +301,7 @@ test('a cancelled hit: 转译基底·α and the 狼群 that loses a wolf show th
       const n = left();
       assert.ok(n > 1, 'more than one wolf');
       g.b.addBuff(w, { key: 'test:fragile', persist: true, mods: { dmgTakenMul: mul } });
-      g.b.dealDamage(foe, w, { amount: 1e6, type: 'true' });
+      g.b.dealDamage(foe, w, { ...expecting(1e6), type: 'true' });
       assert.deepEqual([w.alive, left()], [true, n - 1]);
       const own = (/** @type {any[]} */ x) => x[1] === w.id;
       assert.deepEqual(g.eventsOf('num').filter(own).map((x) => x.slice(2)), mul > 1 ? [[0, 1]] : [], RED);
@@ -318,7 +320,7 @@ test('限伤: a critical hit it cancels shows what it would have dealt (the game
     const u = h.unit(1), e = h.spawn('e_lead', { pos: [3, 10] });
     e.isBoss = true;
     h.b.addBuff(e, { key: 'test:fragile', persist: true, mods: { dmgTakenMul: mul } });
-    const lost = h.b.dealDamage(u, e, { amount: 250000, type: 'true' });
+    const lost = h.b.dealDamage(u, e, { ...expecting(250000), type: 'true' });
     return [lost, h.eventsOf('num').map((x) => x.slice(2)), h.eventsOf('dmg').map((x) => [x[2], x[4]])];
   };
   assert.deepEqual(run(1.6), [0, [[400000, 1]], []], RED);

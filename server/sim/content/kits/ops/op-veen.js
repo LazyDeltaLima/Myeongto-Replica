@@ -122,7 +122,7 @@ export default {
     }
     /** One hit of the volley: `atk` (cached at release) × `scale` arts, then `stacks` of 战争技艺. @param {Battle} battle @param {Unit} unit @param {Unit} t @param {number} atk @param {number} scale @param {number} stacks @param {number} attackId @param {boolean} isSkill */
     function hitOnce(battle, unit, t, atk, scale, stacks, attackId, isSkill) {
-      battle.dealDamage(unit, t, { amount: atk * scale * unit.s.atkScaleMul, type: 'arts', isAttack: true, isSkill, attackId, tags: ['veen'] });
+      battle.dealDamage(unit, t, { amount: atk * scale * unit.s.atkScaleMul, type: 'arts', isAttack: true, isSkill, attackId, expect: { cached: atk }, tags: ['veen'] });
       warOn(battle, unit, t, stacks);
     }
     /**
@@ -166,7 +166,7 @@ export default {
             from: { x: cx, y: cy }, target: to, speed, ends, visual: 'none', source: unit, hitDead: true,
             onHit: (/** @type {{ target: Unit | null, x: number, y: number }} */ { target: t, x: hx, y: hy }) => {
               if (t && t.alive) {
-                battle.dealDamage(unit, t, { amount: atk * num(b3['attack@bounce_atk_scale'], 1) * unit.s.atkScaleMul, type: 'arts', isAttack: true, attackId, tags: ['veen', 'veenBounce'], k: 'skill' });   // projectile_chr_veen_s3's HIT on each enemy it bounces to, S3 over or not
+                battle.dealDamage(unit, t, { amount: atk * num(b3['attack@bounce_atk_scale'], 1) * unit.s.atkScaleMul, type: 'arts', isAttack: true, attackId, expect: 'own' /* FixedValueDamage `cache_atk` */, tags: ['veen', 'veenBounce'], k: 'skill' });   // projectile_chr_veen_s3's HIT on each enemy it bounces to, S3 over or not
                 warOn(battle, unit, t, 1);
               }
               reach(t, hx, hy, left - 1);

@@ -550,7 +550,7 @@ export function normShot(p) {
   if (!p || typeof p !== 'object' || typeof p.key !== 'string') return null;
   const speed = Number(p.speed), delay = Number(p.delay);
   const n = { key: p.key, move: typeof p.move === 'string' ? p.move : 'NONE', speed: Number.isFinite(speed) && speed > 0 ? speed : 0, delay: Number.isFinite(delay) && delay > 0 ? delay : 0,
-    ...(p.combat === 1 ? { combat: /** @type {1} */ (1) } : {}) };
+    ...(p.combat === 1 ? { combat: /** @type {1} */ (1) } : {}), ...(p.cached === 1 ? { cached: /** @type {1} */ (1) } : {}) };
   return n.move === 'ATTACH' ? { ...n, turns: attachTurns(p) } : n.delay > 0 ? { ...n, wait: waitTurns(n.delay) } : n;
 }
 

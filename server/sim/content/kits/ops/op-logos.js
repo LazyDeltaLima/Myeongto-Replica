@@ -245,7 +245,7 @@ export default {
       battle.fx('kitHit', { x: e.x, y: e.y, id: unit.id, src: unit.id, target: t.id, from: e.id, k: 'logos:s1shot', flight, speed: s1.speed, ...shotLob(unit, S1_EMIT) });
       battle.addProjectile({
         from: { x: e.x, y: e.y }, target: t, speed: s1.speed, ends, visual: 'bolt', source: unit,
-        onHit: (/** @type {ShotHit} */ { target }) => { if (target && target.alive) battle.dealDamage(unit, target, { amount: left, type: 'arts', isSkill: true, tags: ['skill', 'logosPerish'] }); },
+        onHit: (/** @type {ShotHit} */ { target }) => { if (target && target.alive) battle.dealDamage(unit, target, { amount: left, type: 'arts', isSkill: true, expect: 'own' /* logos_s_1 FixedValueDamage */, tags: ['skill', 'logosPerish'] }); },
       });
     }
 
@@ -358,7 +358,7 @@ export default {
             const d = ctx.dmg;
             if (!d || d.type !== 'arts' || !ctx.target || ctx.target.side !== 'enemy') return;
             const m = /** @type {BuffRec | null} */ (ctx.target.findBuff(T2_KEY));
-            if (m && m.data && m.data.value > 0) { d.amount += m.data.value; d.baseAmount += m.data.value; }   // (the target's event: expected too)
+            if (m && m.data && m.data.value > 0) { d.amount += m.data.value; d.expectAdd = (d.expectAdd ?? 0) + m.data.value; }   // (the target's event: expected too)
           }, { priority: -50 }));
         } },
       ],

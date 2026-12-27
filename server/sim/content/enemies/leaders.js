@@ -339,7 +339,7 @@ function kitLeaderMisc(key, ab, e) {
           // are skipped (no 无视无法选择 — areaAllies)
           const hit = () => {
             for (const u of alliesInBoxes(b, e2, x, y, SANDSTORM_BOXES)) {
-              b.dealDamage(e2, u, { amount: ss.bb.damage ?? 0, type: 'arts', canDodge: false, ignoreSelect: true, tags: ['enemyAbility', 'sandStorm'] });
+              b.dealDamage(e2, u, { amount: ss.bb.damage ?? 0, type: 'arts', canDodge: false, ignoreSelect: true, expect: 'own', tags: ['enemyAbility', 'sandStorm'] });
               if (u.alive && !u.findBuff('ab:sandStorm')) b.addBuff(u, { key: 'ab:sandStorm', duration: dur, visible: true, mods: { atkPct: ss.bb.atk ?? 0 } });
             }
           };

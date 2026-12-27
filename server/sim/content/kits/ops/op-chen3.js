@@ -124,7 +124,7 @@ function chen3(bb, chess, def) {
         if (!e.alive || hitSet.has(e.id)) continue;
         hitSet.add(e.id);
         struck = true;
-        battle.dealDamage(unit, e, { amount: Math.max(minDmg, e.hp * ratio), type: 'arts', isSkill: true, tags: ['skill', 'chen3Qi'], k: [] });
+        battle.dealDamage(unit, e, { amount: Math.max(minDmg, e.hp * ratio), type: 'arts', isSkill: true, expect: 'own' /* DamageViaCurHpRatio */, tags: ['skill', 'chen3Qi'], k: [] });
       }
       if (struck) battle.fx('kitHit', { x, y, id: unit.id, k: 'chen3:s3' }); // local patch: its hit sound (projectile_chr_chen3_s3, audio.js)
     }, { owner: unit });

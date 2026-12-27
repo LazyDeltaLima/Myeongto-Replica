@@ -38,7 +38,8 @@ client_projectiles), whose record is read with it. A record's `radius` = the rad
 or a child (`Selector`, `Range`: what its hit behaviour overlaps — 新约能天使 S3's projectile_chr_angel2_s3_start 1.8,
 涤火杰西卡 S3's projectile_chr_jesca2_s3_bomb/Selector 0.5), with `roff` [x, y] for a circle off the root's centre (波登可 S2's
 spores) and `load` 'scale' / 'set' when a hit behaviour resizes that circle from its blackboard as the projectile is made
-(its `_rangeToLoad`: × `projectile_range` for a `_scaleble` CircleRange, else that value — shared/tier1.js shotCollider);
+(its `_rangeToLoad`: × `projectile_range` for a `_scaleble` CircleRange, else that value — shared/tier1.js shotCollider), and
+`cached` 1 when the abilities that fire it use the ATK of the shot (cached_flags);
 a projectile with several different circles stops the run (collider_radii). An operator's modules add their parts'
 buffs and projectiles to her entry (battle/prefabs/[uc]equips.ab, the roots battle_equip_table's parts name as `resKey`;
 module_parts): their `emits` beside hers (hers win on one buff key — 逻各斯 CCR-Δ's logos_t_1 is the same key and
@@ -506,6 +507,22 @@ def skill_shots(C, wanted, templates=None, tokens=()):
 SCATTER_FIELDS = {'_selector', '_intervalBbKey', '_onlyCheckHitWhenReachTarget', '_projectileKey'}
 
 
+def cached_flags(trees, flags):
+    """`flags` {projectile key: whether every ability that fires it has `_useCachedAtkOnly`} with the abilities of `trees` added.
+    That field (RangedAttack / ProjectileToTileAbility NewDamageNode → ApplyCacheAtkDamageFromProjectile, official client) makes
+    the damage the ATK its projectile was fired with, and the expected damage of its red number that ATK as it is
+    (docs/rules/ui.md 「전투 화면 UI」 ④). A key fired both ways stops the run: the projectile's record cannot say it then."""
+    for tree in trees:
+        for gp, d, _ in tree:
+            key = d.get('_projectileKey')
+            if '_useCachedAtkOnly' not in d or not isinstance(key, str) or not key:
+                continue
+            on = bool(d['_useCachedAtkOnly'])
+            if flags.setdefault(key, on) != on:
+                raise SystemExit(f'{key}: fired with and without `_useCachedAtkOnly` ({gp}) — `cached` belongs on the shot, not on its projectile')
+    return flags
+
+
 def client_projectiles(C, keys):
     """{key: record} of the projectile prefabs among `keys` that a client has. A root with a movement behaviour this
     reader does not know (`_rotateToTarget` is the ProjectileMovement base's field — 丰川祥子's notes
@@ -694,6 +711,7 @@ def main():
     ops, read, skills, skills_read, toks = {}, set(), {}, set(), {}
     # her modules' parts (module_parts), each from the first client that has it, with that client's buff templates
     equips, parts = module_parts(cids), {}
+    cached = {}   # cached_flags of the abilities read this run
     for client in order:
         n_ops, n_skills, n_toks = len(ops), len(skills), len(toks)
         templates = buff_templates(client)
@@ -705,12 +723,16 @@ def main():
                 continue
             read.add(cid)
             e = op_entry(f, templates)
+            cached_flags([load_tree(f)[0]], cached)
             if e:
                 ops[cid] = e
         shots, sread = skill_shots(Path(client), wanted - skills_read, templates, tokens)
         skills.update(shots)
         skills_read |= sread
-        toks.update(token_entries(token_files(client, [t for t in token_ids if t not in toks]), templates))
+        cached_flags([[x for x in skills_tree(Path(client)) if x[0].partition('/')[0] in sread]], cached)
+        files = token_files(client, [t for t in token_ids if t not in toks])
+        toks.update(token_entries(files, templates))
+        cached_flags([[x for x in load_tree(f)[0] if x[0].partition('/')[0] in files] for f in sorted(set(files.values()))], cached)
         print(f'{client}: {len(ops) - n_ops} operators, {len(skills) - n_skills} skill shots, {len(toks) - n_toks} summons')
     for cid in sorted(set(cids) - read):
         print('missing', cid, file=sys.stderr)
@@ -747,7 +769,7 @@ def main():
     read_p = {}
     for client in order:
         read_p.update(client_projectiles(Path(client), (fresh if args.id else keys) - set(read_p)))
-    projectiles.update(read_p)
+    projectiles.update({k: {**r, 'cached': 1} if cached.get(k) else r for k, r in read_p.items()})
     keys |= set(read_p)   # (with the scattered ones client_projectiles read)
     # a key no client has: the earlier run's record (a kept row's), else no movement
     projectiles.update({k: old_p.get(k, {'move': 'NONE', 'speed': 0}) for k in keys - set(projectiles)})

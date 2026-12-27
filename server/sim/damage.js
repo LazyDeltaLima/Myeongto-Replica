@@ -96,7 +96,7 @@ import { damageNumberFlag, blockedEvent } from './local-hud.js'; // local patch
  * @typedef {Record<string, any>} DamageIn — any: a kit adds fields of its own, read field by field across the kits
  */
 /**
- * A DamageInfo after makeDamageInfo, with the fields the pipeline or a kit sets on it later (`lpNum`, `baseAmount`,
+ * A DamageInfo after makeDamageInfo, with the fields the pipeline or a kit sets on it later (`lpNum`, `lpExpected`,
  * `silent`, `origin` …).
  * @typedef {ReturnType<typeof makeDamageInfo> & Record<string, any>} DamageInfo — any: a kit's own fields, as DamageIn
  */
@@ -269,6 +269,12 @@ export function makeDamageInfo(d = {}) {
     // source's ATK calculate with the event (`CalculateDamageBySource`), whatever their attack type (rules/sim.md
     // 「주는 쪽의 계산 사건이 돌지 않는 피해」)
     noCalc: !!d.noCalc,
+    // what the client expects of it (Modifier.originValue, against which a red number is judged — expectedOf), where that is not
+    // the rule of its other fields: 'own' = the damage calculated from a value handed to it, with its source's event (the nodes
+    // FixedValueDamage `_triggerOnCalculateDamage`, AdvancedApplyDamage `_forceUseProjectileCachedAtk` or `_baseOnHostAtk`);
+    // { cached } = the ATK its projectile was fired with (`_useCachedAtkOnly`); { atk } = the ATK of the unit that deals it in
+    // the client, where our source's is another (a summon that hits with its owner's ATK)
+    expect: d.expect ?? null,
     showSource: !!d.showSource, // 无来源 damage that still names its credited unit in the 'dmg' event (attackerId)
     attackId: d.attackId ?? 0,
     // display only: the attack whose shot this damage is, where it is no instance of that attack for the rules above (a 轰击术师's
@@ -630,7 +636,7 @@ function voided(battle, hs, target, dmg, source, why) {
   const by = why === 'dodge' ? 'miss' : why === 'cancel' ? dmg.cancelBy : why === 'invulnerable' ? 'number' : null;
   if (by && !dmg.silent && dmg.type !== 'element') {
     const value = calculated(source, target, dmg);
-    if (by === 'block') numberLeft(source, dmg, 0);
+    if (by === 'block') numberLeft(dmg, 0);
     if (by === 'block' || by === 'blockedOnly') blockedEvent(battle, target, value, dmg.lpNum, null);
     else if (by === 'number') redNumber(battle, target, dmg);
     else if (dmg.lpNum > 0) battle.headText(target, by);
@@ -700,6 +706,25 @@ function landHit(battle, source, target, amount, dmg) {
 }
 
 /**
+ * The damage the client expects of a hit (`Modifier.originValue`; a hit ≥ 1.5 × it is critical — local-hud.js damageNumberFlag).
+ * The function that made the damage gives it (docs/rules/ui.md 「전투 화면 UI」 ④):
+ * - `BattleUtil.CalculateDamageBySource` (an ability's own damage, AdvancedApplyDamage, AOEDamage, SplashDamage): the source's ATK
+ *   × 1 through the target's DEF / RES, without the skill's multiplier, the source's 穿透 and its ON_CALCULATE_DAMAGE;
+ * - `CalculateCachedAtkDamageFromProjectile` (`expect.cached`): the ATK its shot was fired with, as it is;
+ * - `CalculateDamageByAtk…` (a value handed to the node: `noCalc`, no source, `expect` 'own'): `calc`, the damage itself.
+ * @param {Unit['s'] | null} ss the source's stats (null: no source) @param {Unit} target @param {DamageInfo} dmg
+ * @param {number} calc the damage after DEF / RES, before the multipliers that come after the calculation
+ */
+function expectedOf(ss, target, dmg, calc) {
+  const x = dmg.expect;
+  if (x && typeof x === 'object' && x.cached !== undefined) return x.cached;
+  if (x === 'own' || (!x && (dmg.noCalc || !ss))) return calc;
+  // (`expectAdd`: an addition of the target's ON_BEING_CALCULATE_DAMAGE, which runs for the expected damage too — 逻各斯 T2)
+  const atk = (x ? x.atk : /** @type {Unit['s']} */ (ss).atk) + (dmg.expectAdd ?? 0);
+  return mitigate(atk, dmg.type, target.s, { elementalRes: dmg.type === 'elemental' ? (target.def?.epDamageResistance ?? 0) : 0 });
+}
+
+/**
  * The calculated damage of a hit on `target` — mitigation, 脆弱, the damage multipliers —, before what the target's
  * ON_TAKE_DAMAGE handlers and shields leave of it; sets its number flag `lpNum`. Draws no random number.
  * @param {Unit | null} source @param {Unit} target @param {DamageInfo} dmg @returns {number}
@@ -715,17 +740,14 @@ function calculated(source, target, dmg) {
     resIgnoreFlat: dmg.resIgnoreFlat + (ss ? ss.resIgnoreFlat : 0),
     elementalRes: type === 'elemental' ? (target.def?.epDamageResistance ?? 0) : 0,
   });
+  dmg.lpExpected = expectedOf(ss, target, dmg, final);
   // 脆弱 / "受到的伤害±" (dmgTakenMul) scale 物理、法术、真实 only; 元素伤害 takes 元素脆弱 alone (header)
   let mul = dmg.mul * (type === 'elemental' ? 1 : ts.dmgTakenMul);
   if (ss) mul *= ss.dmgDealtMul * (type === 'phys' ? ss.physDealtMul : type === 'arts' ? ss.artsDealtMul : 1);
   mul *= type === 'phys' ? ts.physTakenMul : type === 'arts' ? ts.artsTakenMul : type === 'elemental' ? ts.elementalTakenMul : ts.trueTakenMul;
   final *= mul;
   if (!(final > 0) || !Number.isFinite(final)) final = 0;
-  // local patch: official damage numbers (local-hud.js) — a crit is ≥ 1.5 × the expected damage (no 穿透, no multipliers)
-  // (an attack multiplier of the calculation is not expected: BattleUtil.CalculateDamageBySource computes the expected value without
-  // the source's ON_CALCULATE_DAMAGE — 锏's 天生的武者 165 %, maintainer video 2026-10-07: every S3 slash red)
-  dmg.lpExpected = mitigate(dmg.baseAmount, type, ts, { elementalRes: type === 'elemental' ? (target.def?.epDamageResistance ?? 0) : 0 });
-  dmg.lpNum = damageNumberFlag(dmg, ss, dmg.lpExpected, final);
+  dmg.lpNum = damageNumberFlag(dmg, dmg.lpExpected, final);
   return final;
 }
 
@@ -733,10 +755,10 @@ function calculated(source, target, dmg) {
  * The number flag of a hit whose value the target's ON_TAKE_DAMAGE graphs changed to `left`: the client judges a critical by the
  * value they leave (`Modifier.get_isCritical` reads `value`, the UI event comes after them), and BlockDamage writes what it
  * leaves — 0 for a hit it took whole — so only a forced number still says anything there (docs/rules/ui.md 「머리 위 SP·코스트 글자」).
- * @param {Unit | null} source @param {DamageInfo} dmg @param {number} left
+ * @param {DamageInfo} dmg @param {number} left
  */
-function numberLeft(source, dmg, left) {
-  dmg.lpNum = damageNumberFlag(dmg, source && source.s && !dmg.sourceless ? source.s : null, dmg.lpExpected, left);
+function numberLeft(dmg, left) {
+  dmg.lpNum = damageNumberFlag(dmg, dmg.lpExpected, left);
 }
 
 /**
@@ -789,8 +811,6 @@ function resolveDamage(battle, source, target, dmg) {
   // entity category TRAP_OR_ITEM: nothing of the other side (or of no side) reaches it, `ignoreSelect` included (credit:
   // a 无来源 hit still comes from its credited unit's selection — targeting.js outOfCategory)
   if (outOfCategory(source, target)) return 0;
-  // the attack value before the calculation's own multipliers: what the hit is expected to come from (red numbers, below)
-  dmg.baseAmount = dmg.amount;
   if (ts.flags.invulnerable || sleepBlocks(target, hs, dmg)) return unhurtable(battle, hs, target, dmg, source);
   // the damage calculation (OnCalculateDamage of the source, OnBeingCalculateDamage of the target) ends with their buff checks
   if (battle._hooks.hit || hs?._finishedBuffs || target._finishedBuffs) {
@@ -837,7 +857,7 @@ function resolveDamage(battle, source, target, dmg) {
   /** @type {{ key?: string }} */
   const lpShield = {}, lpBefore = final; // local patch: a forced number stopped by a shield → blue / BLOCK (local-hud.js)
   final = absorbShields(battle, target, final, type, lpShield);
-  if (final !== value) numberLeft(source, dmg, final);
+  if (final !== value) numberLeft(dmg, final);
   if (lpBefore > 0 && !(final > 0)) blockedEvent(battle, target, lpBefore, dmg.lpNum, lpShield.key ?? null); // local patch
   // 伤判效果 after the barriers (header): a handler may lower what reaches the HP — never raise it (a 流失 skips this)
   if (final > 0 && battle._hooks.hpDamage) {

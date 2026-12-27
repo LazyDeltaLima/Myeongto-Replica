@@ -598,7 +598,7 @@ test('国度 此身为界 (dminon_t_2[dead]: the stun, then the damage)', () => 
   const h = makeBattle({ autoFinish: false, timeLimit: 900, defs: { enemies: { dummy } }, flags: { dpPerSec: 0, dpMax: 999 }, units: [{ uid: 1, ...unitWith('skchr_dminon_1'), row: 10, col: 5 }] });
   h.step();
   const u = h.unit(1), e = h.spawn('dummy', { pos: [10, 6] }), met = [];
-  h.b.on('hit', (c) => { if (c.source === u && c.dmg.tags?.includes('dminon:boundary')) met.push(!!e.findBuff('stun')); }, { priority: -1000 });
+  h.b.on('hit', (c) => { if (c.credit === u && c.dmg.tags?.includes('dminon:boundary')) met.push(!!e.findBuff('stun')); }, { priority: -1000 });
   h.step();
   h.b.retreat(u);
   assert.ok(until(h, () => met.length > 0), 'it landed');

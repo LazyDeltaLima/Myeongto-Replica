@@ -1376,6 +1376,15 @@ function modeShot(u) {
   return (u.skill && u.skill.active && !u.skill.spec?.baseClip && Number.isInteger(i) ? s.skills[i] : null) || s.base;
 }
 /**
+ * Is `u`'s attack on `t` a projectile that carries the ATK it was fired with (the mode's shot record `cached`, whatever its
+ * movement)? The blocked attack of a mode whose `combat` fires none does not.
+ * @param {Unit} u @param {Unit} t
+ */
+function firesCached(u, t) {
+  const s = modeShot(u);
+  return !!s?.cached && !(s.combat && t.blockedBy === u);
+}
+/**
  * A summon's skill attack (its attack override while the cast waits for it: 鸿雪's 打字机 S2 copy sktok_bgsnow_2, a CastSkill
  * whose own attack fires projectile_chr_bgsnow_subbow_s2) flies the projectile its skill's ability fires — data `skillShots`
  * (tools/build-data.mjs tokenSkillShots: its muzzle at its clip's OnAttack frame); its other attacks are not read (undefined).
@@ -1505,7 +1514,8 @@ function strikeAll(b, u, prof, targets, opts) {
       else doHeal(b, u, prof, t, attackId);
       continue;
     }
-    const info = { isSkill, index: i, attackId, energy: i === 0 ? energy : 0, ...(opts?.signal ? { signal: opts.signal } : {}) };
+    const info = { isSkill, index: i, attackId, energy: i === 0 ? energy : 0, ...(opts?.signal ? { signal: opts.signal } : {}),
+      ...(firesCached(u, t) ? { cachedAtk: { atk: u.s.atk, atkScaleMul: u.s.atkScaleMul } } : {}) };
     const foe = t.side === 'enemy' || b.isAllyTarget(t);
     if (foe && prof.passShot) {
       throwPassShot(b, u, prof, t, info);
@@ -1679,7 +1689,8 @@ function droneHit(b, u, prof, target, info, i, ramp) {
 /**
  * Apply one attack hit (called on impact for projectiles). `target` may be null (splash on a dead target's spot).
  * `info.cachedAtk` { atk, atkScaleMul } — the attacker's ATK and 攻击倍率 multiplier when it fired, used instead of the
- * values at impact (client RangedAttack `_useCachedAtkOnly`); content sets it on the projectile (`projectile.cachedAtk`).
+ * values at impact (client RangedAttack `_useCachedAtkOnly`: the shot record's `cached`); content sets it on the projectile
+ * (`projectile.cachedAtk`) for a shot it fires again later.
  * `info.spot`: the splash stays centred on (x, y) instead of following the target (a shot's collider left where it was fired).
  * @param {Battle} b @param {Unit} u @param {AttackProfile} prof @param {Unit | null} target @param {HitInfo} info
  * @param {number} x @param {number} y
@@ -1693,6 +1704,7 @@ export function resolveHit(b, u, prof, target, info, x, y) {
 function landHit(b, u, prof, target, info, x, y) {
   const cached = info.cachedAtk;
   const atk = cached?.atk ?? u.s.atk;
+  const expect = cached ? { expect: { cached: atk } } : null;   // (its red number: damage.js expectedOf)
   const scale = (prof.atkScale ?? 1) * (cached?.atkScaleMul ?? u.s.atkScaleMul);
   let dealtTotal = 0;
   const baseType = prof.dmgType === 'heal' || prof.dmgType === 'none' ? 'phys' : prof.dmgType;
@@ -1741,6 +1753,7 @@ function landHit(b, u, prof, target, info, x, y) {
       const d = { amount: atk * scale * mulT, type: baseType, isAttack: true, isSkill: info.isSkill,
         tags: prof.tags || [], attackId, strike: h + (prof.strike0 ?? 0), signal: info.signal,
         k: info.k ?? (h === 0 ? ownK : restK),   // (a kit's hit that names its sound)
+        ...expect,
         ...(info.moment ? { moment: info.moment, momentOnVoid: !!info.momentOnVoid } : null) };   // (and its effect moment: the 'dmg' 9th field)
       if (split != null) { d.mul = split; if (h > 0) d.noSp = true; }
       dealtMain += b.dealDamage(u, target, d);
@@ -1760,7 +1773,7 @@ function landHit(b, u, prof, target, info, x, y) {
       if (!prof.canHitFly && e.isFlying && !prof.splashHitsFly) continue;
       if (e.s.flags.untargetable) continue;
       if (before) before(e, 'splash');
-      const d = b.dealDamage(u, e, { amount: atk * scale * sc * skillMul, type: baseType, isAttack: true, isSplash: true, isSkill: info.isSkill, attackId });
+      const d = b.dealDamage(u, e, { amount: atk * scale * sc * skillMul, type: baseType, isAttack: true, isSplash: true, isSkill: info.isSkill, attackId, ...expect });
       dealtTotal += d;
       if (each) each(e, d, 'splash');
     }
@@ -1782,7 +1795,7 @@ function landHit(b, u, prof, target, info, x, y) {
       b._ev(['atk', prev.id, best.id, 'chain', null, u.id, target.id]); // + the shooter and the chain's first unit (docs/SIM.md)
       if (prof.chain.sluggish) b.applyStatus(best, 'sluggish', { duration: prof.chain.sluggish, source: u }); // (as the main target's)
       if (before) before(best, 'chain');
-      const d = b.dealDamage(u, best, { amount: atk * scale * skillMul * powi(1 - (prof.chain.falloff ?? 0.15), k), type: baseType, isAttack: true, isSkill: info.isSkill, tags: ['chain'], attackId });
+      const d = b.dealDamage(u, best, { amount: atk * scale * skillMul * powi(1 - (prof.chain.falloff ?? 0.15), k), type: baseType, isAttack: true, isSkill: info.isSkill, tags: ['chain'], attackId, ...expect });
       dealtTotal += d;
       if (each) each(best, d, 'chain');
       prev = best;
@@ -2660,12 +2673,13 @@ function shotKind(e, radius, targets) {
 /**
  * One normal-attack hit of enemy `e` on `t`: the ability's `_activeBuffs` status (`onHitStatus`, as an operator's in resolveHit)
  * before the damage, the profile's `onEachHit` after it, whatever became of the hit.
- * @param {Battle} b @param {Unit} e @param {Unit} t @param {{ type: string, attackId: number, isProjectile: boolean }} hit
+ * @param {Battle} b @param {Unit} e @param {Unit} t @param {{ type: string, attackId: number, isProjectile: boolean, cachedAtk?: number }} hit `cachedAtk`: the ATK its shot was fired with (the record's `cached`)
  */
-function enemyHit(b, e, t, { type, attackId, isProjectile }) {
+function enemyHit(b, e, t, { type, attackId, isProjectile, cachedAtk }) {
   const p = e.profile, st = p?.onHitStatus;
   if (st) b.applyStatus(t, st.key, { duration: st.duration, source: e, value: st.value });
-  const dealt = b.dealDamage(e, t, { amount: e.s.atk * (p?.atkScale ?? 1), type, isAttack: true, attackId, isProjectile });
+  const dealt = b.dealDamage(e, t, { amount: (cachedAtk ?? e.s.atk) * (p?.atkScale ?? 1), type, isAttack: true, attackId, isProjectile,
+    ...(cachedAtk !== undefined ? { expect: { cached: cachedAtk } } : null) });
   if (!p?.onEachHit) return;
   const outer = enterAttack(e, {});
   b._safe(() => p.onEachHit(b, e, t, { dealt, kind: 'main', isSplash: false, isChain: false, main: t, attackId, isSkill: false, index: 0 }), 'profile.onEachHit', e);
@@ -2748,16 +2762,17 @@ function enemyStrike(b, e, radius, reach, own) {
     if (deferred) return;
     // a shot that flies as a projectile is 远程途径 (DamageInfo `isProjectile`; PRTS 作战机制 "有弹道的攻击固定为10，无弹道的攻击
     // 固定为01"): what only 近战途径 damage triggers skips it (upstream's 自选 薇薇安娜's 散华 护盾)
+    const cachedAtk = enemyShot(e)?.cached ? e.s.atk : undefined;
     const hit = (/** @type {Unit | null} */ tt, isProjectile = false) => {
       if (!tt || !tt.alive || !e.alive && !shotNow) return;
-      enemyHit(b, e, tt, { type, attackId, isProjectile });
+      enemyHit(b, e, tt, { type, attackId, isProjectile, cachedAtk });
     };
     if (shotNow && hypot(t.x - e.x, t.y - e.y) > 0.75) {
       const shot = enemyShot(e);
       b.addProjectile({ from: e, target: t, speed: shotSpeed(shot), visual: 'enemy', source: e, fixed: shot?.adjust === 0, noWipe: shot?.elim === 0, ends: enemyShotEnds(e, t, second, point), onHit: (/** @type {ShotHit} */ c) => hit(c.target, true) });
     } else if (enemyShot(e)?.turns && radius > 0) {
       // an AttachToTarget: on its target as it leaves, its hit in the next step (projectiles.js attachTurns)
-      b.addProjectile({ from: t, target: t, turns: enemyShot(e)?.turns, visual: 'none', source: e, fixed: true, noWipe: true, onHit: (/** @type {ShotHit} */ c) => { if (c.target) enemyHit(b, e, c.target, { type, attackId, isProjectile: true }); } });
+      b.addProjectile({ from: t, target: t, turns: enemyShot(e)?.turns, visual: 'none', source: e, fixed: true, noWipe: true, onHit: (/** @type {ShotHit} */ c) => { if (c.target) enemyHit(b, e, c.target, { type, attackId, isProjectile: true, cachedAtk }); } });
     } else hit(t);
   };
   /** @param {Unit[]} list @param {boolean} shotNow */

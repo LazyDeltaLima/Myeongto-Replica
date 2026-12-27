@@ -677,7 +677,7 @@ function artsBarrier(amount, { key = 'ab:artsBarrier', whileUp = null, fxTag = n
           if (a.layers[i] <= 1e-6 && /** @type {number} */ (a.left) > 1e-6) { a.layers[i] = 0; b.removeBuff(e, layerKey(i)); }
         }
       }
-      if (c.dmg.cancel) blockedEvent(b, e, lpF, damageNumberFlag(c.dmg, c.source && c.source.s, mitigate(c.dmg.baseAmount, c.dmg.type, e.s, {}), 0), key); // local patch (0: what it left of the hit, damage.js numberLeft)
+      if (c.dmg.cancel) blockedEvent(b, e, lpF, damageNumberFlag(c.dmg, 1, 0), key); // (0: what it left of the hit, damage.js numberLeft)
       if (/** @type {number} */ (a.left) > 1e-6) return;
       a.left = 0;
       if (a.layers) a.layers.forEach((/** @type {number} */ x, /** @type {number} */ i) => { /** @type {number[]} */ (a.layers)[i] = 0; b.removeBuff(e, layerKey(i)); });

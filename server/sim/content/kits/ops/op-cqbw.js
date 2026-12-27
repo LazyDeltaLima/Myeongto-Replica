@@ -152,7 +152,7 @@ function mineKit(owner, def) {
             if (e.isFlying) continue; // 不可对空
             const mul = blocked !== 1 && e.blockedBy ? blocked : 1;
             if (stun > 0) battle.applyStatus(e, 'stun', { duration: stun, source: unit });
-            battle.dealDamage(unit, e, { amount: atk * scale * mul, type: 'phys', isSkill: true, tags: ['summon', MINE_TAG] });
+            battle.dealDamage(unit, e, { amount: atk * scale * mul, type: 'phys', isSkill: true, expect: { atk }, tags: ['summon', MINE_TAG] });
           }
           battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, src: owner.id, k: 'cqbw:mineHit' });
           battle.retreat(unit, { reason: 'expired', permanent: true, dying: true });
@@ -180,7 +180,7 @@ function plantBomb(battle, unit, e, cached, b3, blocked) {
     for (const v of foes) {
       const m = mul !== 1 && v.blockedBy ? mul : 1;
       if (stun > 0) battle.applyStatus(v, 'stun', { duration: stun, source: unit });
-      battle.dealDamage(unit, v, { amount: cached * scale * m, type: 'phys', sourceless: true, isSkill: true, tags: ['skill', D12_TAG] });
+      battle.dealDamage(unit, v, { amount: cached * scale * m, type: 'phys', sourceless: true, isSkill: true, expect: { cached }, tags: ['skill', D12_TAG] });
     }
   };
   const spot = { x: e.x, y: e.y };

@@ -51,7 +51,7 @@ export default {
             battle.fx('aoe', { x, y, r: radius, id: unit.id, skill: 'acrbot_t2' });
             for (const e of battle.foesInRadius(x, y, radius, true)) {
               if (stun > 0) battle.applyStatus(e, 'stun', { duration: stun, source: unit });   // the projectile's buff (`_projectileBuffs`): on before its damage
-              battle.dealDamage(unit, e, { amount: atk * scale, type: 'arts', isSkill: false, tags: ['talent'] });
+              battle.dealDamage(unit, e, { amount: atk * scale, type: 'arts', isSkill: false, expect: 'own', tags: ['talent'] });   // (AdvancedApplyDamage `_forceUseProjectileCachedAtk`)
             }
           }, { owner: unit });
         } },

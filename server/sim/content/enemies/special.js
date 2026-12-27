@@ -265,7 +265,7 @@ function kitRush(ab, { prefix = 'rush.dlancer_t[trigger]', scaleKey = 'firstatta
       const t = c.target;
       const amount = e.s.moveSpeed * scale;
       stop(b, e, a);
-      if (t && t.alive && amount > 0) b.dealDamage(e, t, { amount, type, canDodge: false, isSkill: true, noSp: true, tags: ['enemyAbility', 'rush'] });
+      if (t && t.alive && amount > 0) b.dealDamage(e, t, { amount, type, canDodge: false, isSkill: true, noSp: true, expect: 'own' /* DamageViaAttr */, tags: ['enemyAbility', 'rush'] });
     },
   }];
 }

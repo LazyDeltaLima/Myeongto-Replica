@@ -50,14 +50,14 @@ test('an arts barrier cuts the damage, not its attack value', () => {
   assert.deepEqual([left, seen], [0, [1000]], RULE);
 });
 
-test('red numbers: an attack multiplier of the calculation is not in the expected damage, the multiplier of the hit itself is', () => {
-  const flag = (mult, amount = 1000) => {
+test('red numbers: no attack multiplier is in the expected damage, a buff\'s nor the hit\'s own (docs/rules/ui.md 「전투 화면 UI」 ④)', () => {
+  const flag = (/** @type {number} */ mult, own = 1) => {
     const { h, b, u, e } = field();
-    if (mult) b.on('hit', (c) => { c.dmg.amount *= mult; });
-    b.dealDamage(u, e, { amount, type: 'phys' });
+    if (mult !== 1) b.on('hit', (c) => { c.dmg.amount *= mult; });
+    b.dealDamage(u, e, { amount: u.s.atk * own, type: 'true' });
     return h.eventsOf('dmg').at(-1)[4];
   };
-  assert.deepEqual([flag(1.6), flag(1.4), flag(0, 3000)], [1, 0, 0]);
+  assert.deepEqual([flag(1.6), flag(1.4), flag(1, 1.6), flag(1, 1.4)], [1, 0, 1, 0]);
 });
 
 /** A kit of the season's data that never attacks on its own, and a probe enemy with DEF; `hit` deals it one damage. */

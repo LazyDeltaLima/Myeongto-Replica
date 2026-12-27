@@ -343,22 +343,23 @@ function burst(battle, unit, { grid, amount = 0, type = 'phys', hits = 1, source
  * left before its strike took the ability with it. `fx` null: the caller's own event stands for the cast (蜜蜡's kit,
  * which places the 沙之碑 with a kit of its own). docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 소환물의 스킬.
  * @param {Battle} battle @param {Unit} unit
- * @param {{ grid?: ReadonlyArray<ReadonlyArray<number>> | null, amount?: (() => number) | null, type?: string, stun?: number, fx?: string | null }} opts
+ * @param {{ grid?: ReadonlyArray<ReadonlyArray<number>> | null, amount?: (() => number) | null, type?: string, stun?: number, fx?: string | null,
+ *   atk?: (() => number) | null }} opts `atk`: the ATK the token strikes with, its owner's (damage.js `expect`)
  */
-export function appearStrike(battle, unit, { grid, amount = null, type = 'phys', stun = 0, fx = 'summonBurst' }) {
+export function appearStrike(battle, unit, { grid, amount = null, type = 'phys', stun = 0, fx = 'summonBurst', atk = null }) {
   // (selectable ground enemies: the range effects' rule, docs/rules/diy.md 체크리스트)
   const picked = enemiesOnKeys(battle, absoluteRangeKeys(grid || GRID_3X3, unit.tileR, unit.tileC, unit.dir, 0)).filter((e) => canTargetEnemy(unit, e, null));
   const seq = unit.deploySeq;
   const { wait, opts } = unit.skill?.strikeWait() ?? { wait: 0, opts: {} };
   battle.after(Math.max(TICK - 1e-9, wait), () => {
     if (!unit.alive || !unit.deployed || unit.deploySeq !== seq) return;
-    const dmg = amount ? amount() : 0;
+    const dmg = amount ? amount() : 0, expect = atk ? { atk: atk() } : null;
     let n = 0;
     for (const e of picked) {
       if (!e.alive) continue;
       n++;
       if (stun > 0) battle.applyStatus(e, 'stun', { duration: stun, source: unit });
-      if (dmg > 0 && e.alive) battle.dealDamage(unit, e, { amount: dmg, type, isSkill: true, canDodge: false, tags: ['summon', 'burst'] });
+      if (dmg > 0 && e.alive) battle.dealDamage(unit, e, { amount: dmg, type, isSkill: true, canDodge: false, expect, tags: ['summon', 'burst'] });
     }
     if (fx) battle.fx(fx, { x: unit.x, y: unit.y, id: unit.id, token: unit.defId, n });
   }, { owner: unit, ...opts });
@@ -686,7 +687,7 @@ function obelisk(bb, raw, def) {
     install(battle, unit) {
       onDeploy(battle, unit, () => {
         // (the owner's ATK at the strike: the prefab's SetAtkScaleAsHostBasedFixed)
-        appearStrike(battle, unit, { grid, amount: () => ownerAtk(unit) * num(bb.atk_scale, 0), type: 'arts', stun: num(bb.stun, 0) });
+        appearStrike(battle, unit, { grid, amount: () => ownerAtk(unit) * num(bb.atk_scale, 0), atk: () => ownerAtk(unit), type: 'arts', stun: num(bb.stun, 0) });
         scheduleLifetime(battle, unit, life);
       });
     },
@@ -755,7 +756,7 @@ function seaborn(bb, raw, def) {
         const keys = unit.rangeKeySet || new Set(unit.rangeKeys || []);
         const skillOn = !!(o && o.alive && o.skill && o.skill.active && o.skill.kind !== 'passive');
         if (skillOn) {
-          for (const e of enemiesOnKeys(battle, keys)) battle.dealDamage(unit, e, { amount: atk * dmgScale, type: 'true', isSkill: true, canDodge: false, tags: ['seaborn'] });
+          for (const e of enemiesOnKeys(battle, keys)) battle.dealDamage(unit, e, { amount: atk * dmgScale, type: 'true', isSkill: true, canDodge: false, expect: { atk }, tags: ['seaborn'] });
           if (inspire > 0) { // sktok_skadi2_2 / _3: the 鼓舞 validator has ignoreAllyTargetFree (docs/rules/sim.md 「치료 금지와 孤立」)
             for (const a of battle.alliesInGrid(unit, { ignoreAllyTargetFree: true })) {
               if (a === unit || a === o) continue; // 自身不受鼓舞影响
@@ -810,7 +811,8 @@ function radiantSword(bb, raw, def) {
           for (const e of picked) {
             if (!e.alive) continue;
             if (stun > 0) battle.applyStatus(e, 'stun', { duration: stun, source: unit });
-            for (let i = kaz ? 2 : 1; i > 0 && e.alive && amount > 0; i--) battle.dealDamage(unit, e, { amount, type: 'true', isSkill: true, canDodge: false, tags: ['summon', 'burst'] });
+            for (let i = kaz ? 2 : 1; i > 0 && e.alive && amount > 0; i--) battle.dealDamage(unit, e, { amount, type: 'true', isSkill: true, canDodge: false,
+              expect: i === 2 ? 'own' /* nearl2_sword_t_1[combo] `_baseOnHostAtk`, before the strike's own */ : { atk: ownerAtk(unit) }, tags: ['summon', 'burst'] });
           }
         };
         const { wait, opts } = unit.skill?.strikeWait() ?? { wait: 0, opts: {} };
@@ -1433,7 +1435,7 @@ function champagne(bb, _raw, def) {
     if (!hit.alive) return;
     // (`_activeBuffs`: before the damage; M2's MultiMeleeAttack gives them with its first strike only, `_onlyFeedActiveBuffToFirstOne`)
     if (first && slug > 0) battle.applyStatus(hit, 'sluggish', { duration: slug, source: unit });
-    battle.dealDamage(unit, hit, { amount: ownerAtk(unit) * scale, type: 'phys', isAttack: true, isSkill: true, tags: ['summon', 'trap'] });
+    battle.dealDamage(unit, hit, { amount: ownerAtk(unit) * scale, type: 'phys', isAttack: true, isSkill: true, expect: { atk: ownerAtk(unit) }, tags: ['summon', 'trap'] });
     // `consumed`: the bomb is used up by its own blast — clients play its impact sound, not a death sound
     battle.fx('champagneBomb', { x: unit.x, y: unit.y, id: unit.id, target: hit.id, consumed: true });
   };

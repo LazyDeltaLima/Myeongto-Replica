@@ -210,7 +210,7 @@ export default {
         // 「若目标处于灼燃损伤爆发期间则改为造成元素伤害」: its 爆发冷却 (burnBurst) runs
         const elem = !!e.findBuff('burnBurst');
         battle.dealDamage(unit, e, { amount: p.atk * scale * m, type: elem ? 'elemental' : 'arts', ...(elem ? { element: 'burn' } : {}),
-          isSkill: true, isSplash: true, canDodge: false, tags: ['skill', 'oxi:fire'] });
+          isSkill: true, isSplash: true, canDodge: false, expect: 'own' /* `_forceUseProjectileCachedAtk` */, tags: ['skill', 'oxi:fire'] });
       }
     };
     /** @param {Battle} battle @param {Unit} unit @param {number} dt */

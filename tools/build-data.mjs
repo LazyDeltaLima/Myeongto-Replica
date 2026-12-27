@@ -3422,7 +3422,7 @@ function enemyProjectiles(ctx, spineId, key, applyWay) {
     // ability's blackboard `projectile_life_time`, never its `_lifeTime` — keeps no `life`: the sim takes the skill's
     // blackboard, server/sim/content/enemies/helpers.js abOf)
     const shot = p?.lifeBB ? Object.fromEntries(Object.entries(p).filter(([k]) => k !== 'life')) : (p || { move: 'NONE', speed: 0 });
-    return { key: s.key, ...(s.mount ? { mount: s.mount } : {}), ...(s.group ? { group: s.group, loop: s.loop } : {}),
+    return { key: s.key, ...(s.mount ? { mount: s.mount } : {}), ...(s.cached ? { cached: 1 } : {}), ...(s.group ? { group: s.group, loop: s.loop } : {}),
       ...(s.byShot ? { byShot: s.byShot } : {}), ...shot };
   };
   // (2026-12-17) a mode that shoots unblocked and swings a `_combat` ability of its own while blocked (attackAnim `combat`,
@@ -4230,7 +4230,7 @@ function tokenAttackAnim(ctx, tokenId) {
  * a mode and without table duration takes its prefab's own shot — its next attack / bullets fire it; `throws[i]` the one a
  * timed skill i's prefab throws by an ability of its own, absent when no skill has one). A shot = `{ key, mount, move, speed, … }` (the
  * projectile prefab, the model point, its movement as data/enemies.json `proj`; `scatter` { key, move, speed } the projectile it
- * scatters on its reach — 空弦 S1), or `{ move: 'NONE', speed: 0 }` without
+ * scatters on its reach — 空弦 S1; `cached` 1: its damage is the ATK it was fired with, op_projectiles.py cached_flags), or `{ move: 'NONE', speed: 0 }` without
  * a key when the attack has no projectile (its hit lands at the strike); `combat: 1` = the mode attacks the enemies it
  * blocks with a blocked ability that has none (拉普兰德's `Body/Combat`); `drone` = a 驭械术师's attached drones' projectiles; `melee` = the projectile its blocked ability fires
  * instead (号角 S2's `BlockedRangedAttack`); `face` = the firing ability's facing flag when not 1 (abilityFace: the mode attack's

@@ -1047,8 +1047,7 @@ CN 플레이 제보, 관리자 결정 2026-11-14(2026-11-12의 「칸 둘마다 
   (`lemuen_s3_attack` FixedValueDamage `_forceDisplayDamageNum`)과 적 xi·mdrock·mousek 보호막 흡수(`BlockDamage._showDamageNumber`, **아직 안 함**).
   나머지는 코드: `Modifier.isCritical`, `BattleConsts.MODIFIER_CRIT_THRESHOLD = 1.5`, `UIDamageText.CRITICAL_FONT_SIZE_SCALE = 1.1`(메타데이터 기본값).
   치명타 = PRTS 作战机制 「伤害红字（暴击）」 「单位在造成的伤害不低于预期伤害的1.5倍时，会在造成伤害后弹出红色的数字…官方称呼为Critical」 —
-  예상 피해 = ATK × 배율을 대상 방어/법저로 깎은 값(穿透 제외), 실제 피해 = 脆弱·피해 배율·穿透까지 넣은 값 → 빨간 숫자는 사실상 脆弱·增伤·穿透와 함께 나온다
-  (처음 커밋 ab74515a은 「ATK × 1.5 이상」으로 잘못 봤다 → 고침). 강제 표시는 PRTS 「强制红字」의 蕾缪安 归乡邀约(瞄准射击时 — 우리 S3 'snipe'·'bombard' 태그).
+  실제 피해 = 배율·脆弱·피해 배율·穿透까지 넣은 값, 예상 피해는 아래 「예상 피해」. 강제 표시는 PRTS 「强制红字」의 蕾缪安 归乡邀约(瞄准射击时 — 우리 S3 'snipe'·'bombard' 태그).
   보호막: PRTS 「强制红字与蓝字」 — 강제로 빨간 숫자를 띄우는 타격이 屏障/护盾을 못 뚫으면 그 막기 방식이 허용하면 파란 숫자(클라 `block_text` `#3a35d9`, 나머지는
   damage_text와 같음), 거부하면 글자 「BLOCK」 → 막힌 타격에 빨간 숫자는 없다(관리자 기억과 같음). 허용 플래그 = `BlockDamage._showDamageNumber`(115개 중 17개,
   로스터에선 xi·mdrock·mousek 보호막). **구현(관리자 결정 「파란 숫자랑 BLOCK 넣어줘」)**: 시뮬레이션이 강제 표시 타격을 보호막이 전부 막으면(보통 치명타는 2026-12-26부터 아무것도 안 띄움 — 아래 「머리 위 SP·코스트 글자」 막힘)
@@ -1057,8 +1056,14 @@ CN 플레이 제보, 관리자 결정 2026-11-14(2026-11-12의 「칸 둘마다 
   「BLOCK」은 아래 「머리 위 SP·코스트 글자」의 글자(주황 `#ffa500`), 공식 숫자 방식에서만. 보호막을 뚫은 타격은 남은 값이 예상 피해의 1.5배 이상일 때만 치명타 숫자(흡수 뒤 HP 감소량).
   「卫戍协议：盟约」 전 동시 10개 제한은 안 함(그 뒤 버전은 제한 없음). 회복 `+n`은 데이터에 끄는 플래그가 없어 늘 표시 [추정;
   PRTS·나무위키 언급 없음]. 전투 공식 정리는 관리자 노트.
-- 시뮬레이션: `server/sim/local-hud.js damageNumberFlag(dmg, ss, 예상, 실제)` → `damage.js`(피해 배율까지 계산한 뒤)가 'dmg' 이벤트 5번째 칸(0 / 1 치명타 / 2 강제).
-  지속 피해('dot')·무来源은 치명타 아님.
+- **예상 피해** (2026-12-27, 공식 클라에서 확인 — `Modifier.originValue`): 피해를 만든 함수가 정한다.
+  - 공격력으로 셈하는 피해(`BattleUtil.CalculateDamageBySource`: 공격과 스킬의 피해, `AdvancedApplyDamage`, `AOEDamage`): 출처의 공격력 × 1을 대상의 방어력·마법 저항으로 깎은 값. 스킬 배율·관통·계산 사건의 공격 배율은 안 든다 → 배율이 1.5배쯤 넘는 스킬 타격은 취약 없이도 빨간 숫자가 뜬다.
+  - 쏠 때의 공격력으로 맞는 투사체(`CalculateCachedAtkDamageFromProjectile`, `sim.md` 「공격 배율과 피해 배율」): 그 공격력 그대로, 방어력·마법 저항도 안 본다.
+  - 값을 받아 내는 피해(`CalculateDamageByAtk…`: `FixedValueDamage`·`DamageViaAttr`·출처 없는 피해 등): 계산된 피해 자신 → 그 뒤의 배율(취약 등)이 1.5배 이상일 때만.
+  - PRTS는 예상 피해를 「공격력 × 배율」로 적지만 클라와 다르다. PRTS가 든 리 S2의 예는 첫째 경우이고, 어느 쪽으로 셈해도 빨간 숫자라 둘을 가르지 못한다. [화면 미확인]
+  - 지속 피해와 출처 없는 피해도 똑같이 가른다(`Modifier.get_isCritical`은 종류를 안 본다). 유실은 피해가 아니다.
+- 시뮬레이션: `server/sim/damage.js expectedOf`가 예상 피해를, `local-hud.js damageNumberFlag(dmg, 예상, 실제)`가 'dmg' 이벤트 5번째 칸(0 / 1 치명타 / 2 강제)을 정한다. 어느 경우인지는 피해 정보로 가린다: `noCalc`나 출처 없음은 셋째, `expect`가 나머지(`'own'` 셋째, `{ cached }` 둘째, `{ atk }`는 주인의 공격력으로 때리는 소환물의 첫째), 아무것도 없으면 첫째.
+  재발 방지: `test/sim/expected-damage.test.js`(세 경우, 그리고 `cached` 투사체를 쏘는 모든 선발 오퍼레이터).
 - 렌더: `render/num-official.js` — 피해는 플래그 있을 때만, 회복은 늘. 30단위(화면 고정 hudUnit), 치명타 글자 ×1.1, 흩어짐 ±(10, 5), 0.5초.
   움직임은 공식 클라(DOTween, 2026-10-10 확인): 피해(`UIDamageText.SetTweens`) = 앞 절반(0.25초) OutExpo로 위로 `_upOffset` 30·크기
   1 → `_fontSizeScale` 1.5, 뒤 절반 InExpo로 시작점보다 `_downOffset` 30 아래(두 목표 모두 시작 위치 기준)·크기 1.5 → 0, 투명도 트윈 없음(파란 숫자도

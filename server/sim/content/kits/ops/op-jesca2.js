@@ -55,8 +55,8 @@
 //   is cleared, not restarted; confirmed in the official client); it flies at its record's speed (BOMB) from her
 //   position to the centre of the farthest tile straight ahead of her current range, hits the first enemy it touches
 //   (BOMB_HIT_RADIUS, ground or air) or the end point, and explodes: every selectable enemy within
-//   attack@extrabomb.projectile_range is stunned attack@extrabomb.stun s, then takes attack@extrabomb.atk_scale × her ATK at
-//   the launch, physical (普通伤害, dodgeable) — the stun lands even when it dodges the damage: the stun is the ExtraBomb
+//   attack@extrabomb.projectile_range is stunned attack@extrabomb.stun s, then takes attack@extrabomb.atk_scale × her ATK
+//   then (AdvancedApplyDamage without `_forceUseProjectileCachedAtk`), physical (普通伤害, dodgeable) — the stun lands even when it dodges the damage: the stun is the ExtraBomb
 //   ability's _activeBuffs, the shell itself adds none (_dontAddBuffs) and emits projectile_chr_jesca2_s3_explosion, which
 //   attaches them to each enemy it hits before it runs its damage; a dodge only cancels the damage (the missable-buff
 //   filter is her own hit-rate roll at the cast, not the target's dodge). Confirmed in the official client. The skill's
@@ -189,7 +189,6 @@ function fireBomb(battle, unit, b3) {
   const k = farthestAhead(unit.liveRangeGrid);
   const bomb = {
     x: unit.x, y: unit.y, tx: unit.tileC + fc * k, ty: unit.tileR + fr * k,
-    atk: unit.s.atk,   // the launch's ATK (_cachedAtkKey)
     scale: num(b3['attack@extrabomb.atk_scale'], 2.5),
     radius: num(b3['attack@extrabomb.projectile_range'], BOMB_BLAST_FALLBACK),
     stun: num(b3['attack@extrabomb.stun'], 5),
@@ -224,7 +223,7 @@ function flyShells(battle, unit, dt) {
   unit.mem.jescaShells = keep;
 }
 
-/** @typedef {{ x: number, y: number, tx: number, ty: number, atk: number, scale: number, radius: number, stun: number }} Jesca2Shell S3's shell in flight (fireBomb) */
+/** @typedef {{ x: number, y: number, tx: number, ty: number, scale: number, radius: number, stun: number }} Jesca2Shell S3's shell in flight (fireBomb) */
 /** @param {Battle} battle @param {Unit} unit @param {Jesca2Shell} s */
 function explode(battle, unit, s) {
   battle.fx('bombard', { x: s.x, y: s.y, id: unit.id, r: s.radius, k: 'jesca2:s3bomb' }); // the shell's STOP
@@ -234,7 +233,7 @@ function explode(battle, unit, s) {
       if (!e.alive) continue;
       // the projectile's buffs first (the stun), then its damage — a dodged one keeps the stun
       battle.applyStatus(e, 'stun', { duration: s.stun, source: unit });
-      if (e.alive) battle.dealDamage(unit, e, { amount: s.atk * s.scale, type: 'phys', isSkill: true, tags: ['skill', TAG_BOMB] });
+      if (e.alive) battle.dealDamage(unit, e, { amount: unit.s.atk * s.scale, type: 'phys', isSkill: true, tags: ['skill', TAG_BOMB] });
     }
   });
 }

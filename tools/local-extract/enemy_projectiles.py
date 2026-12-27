@@ -292,8 +292,10 @@ def shot(d):
     `_mountPointType` only past them (공식 클라에서 확인 2026-12-16). An unknown loop type or point stops the run.
     A MultiRangedAttack with `_enableMountPointGroup` (马特奥的近卫's CrossBomb) adds `byShot` [mount names]: its spell n leaves
     `_mountPointGroup[n]`, past the list its `_mountPointType` (MultiRangedAttack.CreateProjectile by its spell count, 공식
-    클라에서 확인)."""
+    클라에서 확인). `cached` 1: `_useCachedAtkOnly`, its damage is the ATK it was fired with (op_projectiles.py cached_flags)."""
     out = {'key': d['_projectileKey'], 'mount': enum(MOUNTS, d.get('_mountPointType'))}
+    if d.get('_useCachedAtkOnly'):
+        out['cached'] = 1
     if d.get('_useMountGroup'):
         g = d.get('_mountGroup') or {}
         pts, loop = g.get('mountPoints') or [], g.get('loopType')

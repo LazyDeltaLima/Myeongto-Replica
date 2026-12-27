@@ -603,7 +603,7 @@ function stunBlast(b, src, by, r, c, stun, dot, dur, kind) {
   for (const u of areaAlliesInTiles(b, by, r, c, 'box', 1)) {
     if (stun > 0) b.applyStatus(u, 'stun', { duration: stun, source: src, ignoreSelect: true });
     if (dot > 0 && dur > 0) b.addBuff(u, { key: `boss:${kind}Dot`, duration: dur, refresh: 'replace', interval: 1, visible: true,
-      onTick: (/** @type {BuffTick} */ { battle, unit }) => battle.dealDamage(src, unit, { amount: dot, type: 'phys', canDodge: false, ignoreSelect: true, tags: ['enemyAbility', kind] }) });
+      onTick: (/** @type {BuffTick} */ { battle, unit }) => battle.dealDamage(src, unit, { amount: dot, type: 'phys', canDodge: false, ignoreSelect: true, expect: 'own', tags: ['enemyAbility', kind] }) });
   }
 }
 
@@ -745,7 +745,7 @@ function shellZone(b, src, by, r, c, dmg, stun, skill) {
       if (t != null && b.time - t < SHELL_ZONE_REHIT - 1e-9) continue;
       last.set(u, b.time);
       if (stun > 0) b.applyStatus(u, 'stun', { duration: stun, source: src, ignoreSelect: true });
-      if (dmg > 0 && u.alive) b.dealDamage(src, u, { amount: dmg, type: 'phys', canDodge: false, ignoreSelect: true, tags: ['enemyAbility', 'splash', kind] });
+      if (dmg > 0 && u.alive) b.dealDamage(src, u, { amount: dmg, type: 'phys', canDodge: false, ignoreSelect: true, expect: 'own', tags: ['enemyAbility', 'splash', kind] });
     }
   };
   sweep();
@@ -2892,7 +2892,7 @@ function kitSpider(ab, e) {
       if (!e2.alive || left < -1e-6) { h.cancel(); return; }   // the ability's buffs go with it (`_clearBuffWhenAbilityDetached`)
       for (const u of inField()) {
         b2.addBuff(u, { key: 'boss:acspiderRain', duration: RAIN_TICK + TICK, refresh: 'replace', visible: true, mods: { aspd } });
-        if (dmg > 0) b2.dealDamage(e2, u, { amount: dmg, type: 'true', canDodge: false, ignoreSelect: true, tags: ['enemyAbility', 'acspiderRain'] });
+        if (dmg > 0) b2.dealDamage(e2, u, { amount: dmg, type: 'true', canDodge: false, ignoreSelect: true, expect: 'own', tags: ['enemyAbility', 'acspiderRain'] });
       }
       if (left <= 1e-6) h.cancel();
     });
@@ -2913,7 +2913,7 @@ function kitSpider(ab, e) {
       ...beforeHit((b2, e2, t) => { // boss_15: acspider[poison], its attack's `_activeBuffs`
         if (!hidden || !(poisonDmg > 0) || !(poisonDur > 0)) return;
         b2.addBuff(t, { key: 'boss:acspiderPoison', duration: poisonDur, refresh: 'replace', interval: 1, visible: true,
-          onTick: (/** @type {BuffTick} */ { battle, unit }) => { if (e2.alive) battle.dealDamage(e2, unit, { amount: poisonDmg, type: 'true', canDodge: false, ignoreSelect: true, tags: ['enemyAbility', 'acspiderPoison'] }); } });
+          onTick: (/** @type {BuffTick} */ { battle, unit }) => { if (e2.alive) battle.dealDamage(e2, unit, { amount: poisonDmg, type: 'true', canDodge: false, ignoreSelect: true, expect: 'own', tags: ['enemyAbility', 'acspiderPoison'] }); } });
       }),
       taken(c, b2, e2) { evadeCheck(b2, e2); },
     },

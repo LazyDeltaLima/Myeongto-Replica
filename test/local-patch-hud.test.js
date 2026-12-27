@@ -451,16 +451,14 @@ describe('element ring (char_ep_slider / enemy_ep_slider)', () => {
 });
 
 describe('④ official damage / heal numbers (num-official.js, local-hud.js damageNumberFlag, number-style.js)', () => {
-  test('flag: a hit ≥ 1.5 × its expected damage is critical (PRTS 伤害红字); 蕾缪안 S3 (snipe / bombard) forced; DoT / sourceless never', async () => {
+  test('flag: a hit ≥ 1.5 × its expected damage is critical, a DoT too; 蕾缪安 S2 / S3 (snipe / bombard) forced; a 流失 never', async () => {
     const { damageNumberFlag } = await import('../server/sim/local-hud.js');
-    const ss = { atk: 1000 };
-    assert.equal(damageNumberFlag({ amount: 3000, tags: [] }, ss, 1000, 1499), 0, 'a 300 % skill without 脆弱: no number');
-    assert.equal(damageNumberFlag({ amount: 1000, tags: [] }, ss, 600, 900), 1, '脆弱 / 增伤 ×1.5');
-    assert.equal(damageNumberFlag({ amount: 3000, tags: ['dot'] }, ss, 100, 3000), 0);
-    assert.equal(damageNumberFlag({ amount: 3000, tags: [], sourceless: true }, ss, 100, 3000), 0);
-    assert.equal(damageNumberFlag({ amount: 10, tags: ['skill', 'bombard'] }, ss, 10, 10), 2);
-    assert.equal(damageNumberFlag({ amount: 10, tags: ['skill', 'snipe'] }, ss, 10, 10), 2);
-    assert.equal(damageNumberFlag({ amount: 3000, tags: [] }, null, 100, 3000), 0);
+    assert.equal(damageNumberFlag({ tags: [] }, 1000, 1499), 0);
+    assert.equal(damageNumberFlag({ tags: [] }, 600, 900), 1);
+    assert.equal(damageNumberFlag({ tags: ['dot'] }, 600, 900), 1);
+    assert.equal(damageNumberFlag({ tags: ['skill', 'bombard'] }, 10, 10), 2);
+    assert.equal(damageNumberFlag({ tags: ['skill', 'snipe'] }, 10, 10), 2);
+    assert.equal(damageNumberFlag({ tags: ['hpLoss'] }, 100, 3000), 0);
   });
   test('real battle: 脆弱 makes red numbers — the same hits without it have none', () => {
     const run = (fragile) => {

@@ -195,7 +195,7 @@ function boundary(battle, unit, atk, tiles, tb) {
   battle.fx('aoe', { x: unit.x, y: unit.y, id: unit.id, skill: BOUNDARY_TAG, cells: cellsOf(tiles) });
   for (const e of foesNow(battle, unit, tiles, GROUND)) {
     if (stun > 0) battle.applyStatus(e, 'stun', { duration: stun, source: unit });
-    if (scale > 0) battle.dealDamage(unit, e, { amount: atk * scale, type: 'arts', tags: ['talent', BOUNDARY_TAG], k: [] });
+    if (scale > 0) battle.dealDamage(unit, e, { amount: atk * scale, type: 'arts', sourceless: true, showSource: true, tags: ['talent', BOUNDARY_TAG], k: [] });
   }
 }
 

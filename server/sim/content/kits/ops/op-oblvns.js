@@ -280,9 +280,9 @@ function sakiko(bb, chess, def) {
     const ok = () => unit.deploySeq === seq && live(unit) && unit.canAct && s3On(unit);
     /** @param {Unit | null} target */
     const one = (target) => {
-      const amount = unit.s.atk * num(bb['attack@atk_scale'], 1.8) * num(unit.s.atkScaleMul, 1);
+      const cached = unit.s.atk, amount = cached * num(bb['attack@atk_scale'], 1.8) * num(unit.s.atkScaleMul, 1);
       spawnNote(battle, unit, { mode: 's3m', target: target && noteTargetOk(target) ? target : null,
-        hit: (t) => battle.dealDamage(unit, t, { amount, type: 'arts', isAttack: true, byAttack: false, tags: ['note'], k: [] }) });   // (GeneralAbilities: the GENERAL family)
+        hit: (t) => battle.dealDamage(unit, t, { amount, type: 'arts', isAttack: true, byAttack: false, expect: { cached }, tags: ['note'], k: [] }) });   // (GeneralAbilities: the GENERAL family)
     };
     const cast = () => {
       if (!ok()) return;
@@ -321,13 +321,13 @@ function sakiko(bb, chess, def) {
     // ability bank: an empty `k` (the 9th field), only the note's birth sounds (fx `b`)
     battle._ev(['atk', unit.id, null, prof.projectile || 'arrow', 'RangedAlways', null, null, null, []]);
     // the cached ATK × attack scale of this attack; S2 organ: arts (its profile copy); S3: phys
-    const atk = unit.s.atk * num(prof.atkScale, 1) * num(unit.s.atkScaleMul, 1);
+    const cached = unit.s.atk, atk = cached * num(prof.atkScale, 1) * num(unit.s.atkScaleMul, 1);
     const type = prof.dmgType === 'arts' ? 'arts' : 'phys', hits = Math.max(1, num(prof.hits, 1));
     /** @param {number} amount */
     const blankHit = (amount) => (/** @type {Unit} */ t) => {
       const dm = prof.dmgMul;
       const cut = skillNoRangedCut && unit.skill?.active ? 1 : num(typeof dm === 'function' ? dm(battle, /** @type {ProfiledUnit} */ (unit), t) : dm, 1);
-      for (let h = 0; h < hits && t.alive; h++) battle.dealDamage(unit, t, { amount: amount * cut, type, isAttack: true, tags: ['note', 'blankNote'], k: [] });
+      for (let h = 0; h < hits && t.alive; h++) battle.dealDamage(unit, t, { amount: amount * cut, type, isAttack: true, expect: { cached }, tags: ['note', 'blankNote'], k: [] });
     };
     const blankMode = modeOf(unit, true);
     spawnNote(battle, unit, { mode: blankMode, w: hits, blank: true, hit: blankHit(atk) });
@@ -374,11 +374,11 @@ function sakiko(bb, chess, def) {
           scales.forEach((s, i) => battle.after(gap * i, () => {
             if (unit.deploySeq !== seq || !live(unit) || !unit.canAct || (unit.skillStateUntil ?? 0) < until) return;
             const pool = enemiesIn(battle, unit);
-            const amount = unit.s.atk * s;
+            const cached = unit.s.atk, amount = cached * s;
             spawnNote(battle, unit, { mode: 's1', target: pool.length ? sortEnemyTargets(battle, unit, pool, null)[0] : null, deg: -fanAngle * (2 * ((2 * i + 1) / 16) - 1), fan: i + 1,
               hit: (t) => {
                 battle.fx('burst', { x: t.x, y: t.y, id: unit.id });
-                battle.dealDamage(unit, t, { amount, type: 'arts', isSkill: true, tags: ['skill', 'note'], k: [] });
+                battle.dealDamage(unit, t, { amount, type: 'arts', isSkill: true, expect: { cached }, tags: ['skill', 'note'], k: [] });
               } });
           }, { owner: unit }));
         },
@@ -414,10 +414,8 @@ function sakiko(bb, chess, def) {
         // local patch 2026-10-06: her attack's engine projectile becomes a note — taken off the projectile list the moment
         // it is fired (ai.js performAttack emits 'attack' right after adding it) and flown by noteStep; its own onHit
         // (resolveHit: profile damage type, hits, ranged cut, attackId) lands when the note arrives, on the note's target
-        // then, with her ATK and 攻击倍率 multiplier at the shot (`projectile.cachedAtk`): every attack ability of her
-        // charpack (all 24: Default Combat / RangedMulti / RangedAlways, the S2 and S3 attacks) has RangedAttack
-        // `_useCachedAtkOnly` 1 — damage from the ATK cached when the projectile is fired (2026-10-10 client check; until
-        // then [ASSUMED] her ATK at arrival).
+        // then, with her ATK and 攻击倍率 multiplier at the shot: every attack ability of her charpack has RangedAttack
+        // `_useCachedAtkOnly` (her shots' record `cached`, ai.js performAttack).
         battle.on('attack', (c) => {
           if (c.attacker !== unit) return;
           const P = battle.projectiles;
@@ -425,10 +423,8 @@ function sakiko(bb, chess, def) {
           if (!mine.length) return;
           P.list = P.list.filter((p) => !mine.includes(p));
           const mode = modeOf(unit), w = Math.max(1, num(battle.effectiveProfile(unit)?.hits, 1));
-          const cachedAtk = { atk: unit.s.atk, atkScaleMul: unit.s.atkScaleMul };
           const twice = feverTwice(battle, unit), s3 = s3On(unit);
           for (const p of mine) {
-            /** @type {Projectile & { cachedAtk?: unknown }} */ (p).cachedAtk = cachedAtk;
             spawnNote(battle, unit, { mode, target: p.target, w, hit: (t, n) => p.onHit?.({ battle, projectile: p, target: t, x: n.x, y: n.y }) });
             // S3: the RangedMulti's spell 2 (S3_GAP.piano × the swing's scale) — its own note, at the same target, the ATK cached as it leaves
             if (s3) laterSpell(battle, unit, S3_GAP.piano * attackTiming(unit).scale, () => {

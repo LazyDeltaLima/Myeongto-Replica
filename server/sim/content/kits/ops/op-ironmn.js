@@ -305,14 +305,14 @@ export default {
                 ...(Number.isInteger(shot?.mp) ? { mount: shot.mp } : {}), flight, speed });
               battle.addProjectile({ from: unit, target, speed, ends, visual: 'none', source: unit, hitDead: true,
                 onHit: (/** @type {ShotHit} */ { target: t, x, y }) => {
-                  if (t && t.alive) battle.dealDamage(unit, t, { amount: atk * atkScale, type: 'phys', isSkill: true, tags: ['summon', 'skill'] });
+                  if (t && t.alive) battle.dealDamage(unit, t, { amount: atk * atkScale, type: 'phys', isSkill: true, expect: 'own' /* `_baseOnHostAtk` */, tags: ['summon', 'skill'] });
                   const cx = t ? t.x : x, cy = t ? t.y : y;
                   if (atkScale2 > 0) {
                     for (const e of battle.foesInRadius(cx, cy, CRAB_SPLASH, true)) {
                       // its own selector keeps to the enemies (an enemy-camp unit: foesInRadius's ally targets — itself, the
                       // other 铁钳号 — are not its foes)
                       if (e === target || !e.alive || battle.isAllyTarget(e)) continue;
-                      battle.dealDamage(unit, e, { amount: atk * atkScale2, type: 'phys', isSkill: true, tags: ['summon', 'skill'] });
+                      battle.dealDamage(unit, e, { amount: atk * atkScale2, type: 'phys', isSkill: true, expect: 'own', tags: ['summon', 'skill'] });
                     }
                   }
                   // `k` (2026-11-03): its projectile reaching the target — projectile_chr_ironmn_pile3 REACH

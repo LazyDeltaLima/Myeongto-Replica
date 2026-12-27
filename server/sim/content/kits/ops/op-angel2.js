@@ -78,7 +78,7 @@ function angel2(bb, chess, def) {
           const c = battle.enemiesInKeys(unit.rangeKeys, unit, ANY);
           const e = battle.rng.pick(c);
           if (!e) break;
-          battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb['attack@atk_scale'], 1), type: 'phys', isAttack: true, isSkill: true, tags: ['skill', 'volley'] });
+          battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb['attack@atk_scale'], 1), type: 'phys', isAttack: true, isSkill: true, expect: { cached: unit.s.atk }, tags: ['skill', 'volley'] });
           battle.emit('ammoUsed', { unit, left: left - i - 1, skill });
         }
       },

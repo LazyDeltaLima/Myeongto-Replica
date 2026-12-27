@@ -129,20 +129,18 @@ function spBullets(sk, u) {
 }
 
 /**
- * The 'dmg' event's 5th field (render/fx.js official damage numbers): 1 = a critical hit — PRTS 作战机制 「伤害红字（暴击）」
- * 「单位在造成的伤害不低于预期伤害的1.5倍时，会在造成伤害后弹出红色的数字…官方称呼为Critical」 (client Modifier.isCritical,
- * BattleConsts.MODIFIER_CRIT_THRESHOLD 1.5): the hit `final` (after 脆弱, damage multipliers and 穿透) ≥ 1.5 × its
- * expected damage `expected` (ATK × multiplier through the target's DEF / RES, no 穿透 — research/battle-mechanics-
- * reference.md), so red numbers mostly come with 脆弱 / 增伤 / 穿透; 2 = a hit PRTS 「强制红字」 / the data force to show:
- * 蕾缪安 S3 归乡邀约 (瞄准射击时 — tags 'snipe' and 'bombard'; client lemuen_s3_attack `_forceDisplayDamageNum`);
- * 0 = none. Sourceless and fixed-value DoT damage never counts. A first version (2026-10-07) compared with the ATK alone.
+ * The 'dmg' event's 5th field (render/num-official.js): 1 = a critical hit (client `Modifier.get_isCritical`,
+ * BattleConsts.MODIFIER_CRIT_THRESHOLD 1.5): `final` (after 脆弱, damage multipliers and 穿透) ≥ 1.5 × `expected`, the damage the
+ * client expects of it (damage.js expectedOf) — whatever its attack type, and a 无来源 or 持续 one too; 2 = one the data
+ * force to show: 蕾缪安 S2's aimed shot ('snipe') and S3's shells ('bombard') (FixedValueDamage `_forceDisplayDamageNum` of
+ * projectile_chr_lemuen_s2 and lemuen_s3_attack); 0 = none. A 流失 is no damage instance.
  */
 const CRIT_THRESHOLD = 1.5;
-/** @param {{ tags?: string[], sourceless?: boolean }} dmg @param {unknown} ss @param {number} expected @param {number} final */
-export function damageNumberFlag(dmg, ss, expected, final) {
+/** @param {{ tags?: string[] }} dmg @param {number} expected @param {number} final */
+export function damageNumberFlag(dmg, expected, final) {
   const tags = dmg.tags || [];
   if (tags.includes('bombard') || tags.includes('snipe')) return 2;
-  if (!ss || dmg.sourceless || tags.includes('dot') || tags.includes('hpLoss')) return 0;
+  if (tags.includes('hpLoss')) return 0;
   return expected > 0 && final >= expected * CRIT_THRESHOLD - 1e-6 ? 1 : 0;
 }
 
