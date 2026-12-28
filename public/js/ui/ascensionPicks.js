@@ -171,10 +171,21 @@ export function GradeMark({ grade, class: cls = '' }) {
 }
 
 /**
+ * The first of `srcs` that loads, else the glyph.
+ * @param {Array<string | null>} srcs @param {string} glyph
+ */
+const artOf = (srcs, glyph) => srcs.reduceRight((fallback, src) => html`<${Img} src=${src} fallback=${fallback} />`, html`<${GIcon} name=${glyph} />`);
+
+/**
+ * A relic's own picture without a frame: the local client's, else the copy downloaded from the public mirror (data.js
+ * artUrls), the next one when a picture fails to load; the glyph without any.
+ * @param {{ id: string }} props
+ */
+export const RelicArt = ({ id }) => artOf(artUrls('relic', id), 'bolt');
+
+/**
  * The picture cell of an enemy card or a relic, framed in its grade's colour: the enemy of a 来袭 card, the official
- * enemy-effect emblem of any other card, the relic's own picture (the local client's, else the copy downloaded from the
- * public mirror — data.js artUrls —, the next one when a picture fails to load; the glyph without any). The caller's
- * class gives its size. Nothing for an unknown id.
+ * enemy-effect emblem of any other card, the relic's own picture (RelicArt). The caller's class gives its size. Nothing for an unknown id.
  * @param {{ kind: string, id: string | null | undefined, class?: string }} props kind: 'enemyCard' | 'relic'
  */
 export function PickArt({ kind, id, class: cls = '' }) {
@@ -184,8 +195,7 @@ export function PickArt({ kind, id, class: cls = '' }) {
   if (!rec) return null;
   const m = data.get('assets');
   const emblem = card && card.rule.kind !== 'raid' ? uiUrl(m, EMBLEM) : null;
-  const srcs = relic ? artUrls('relic', relic.id) : [card?.rule.kind === 'raid' ? enemyIconUrl(m, card.rule.enemy) : null];
-  const art = srcs.reduceRight((fallback, src) => html`<${Img} src=${src} fallback=${fallback} />`, html`<${GIcon} name=${relic ? 'bolt' : 'target'} />`);
+  const art = relic ? RelicArt({ id: relic.id }) : artOf([card?.rule.kind === 'raid' ? enemyIconUrl(m, card.rule.enemy) : null], 'target');
   return html`<span class=${`pickart ${cls}`} data-grade=${rec.grade}>${emblem ? html`<i class="pickart__emblem" style=${`--emblem:url("${emblem}")`}></i>` : art}</span>`;
 }
 

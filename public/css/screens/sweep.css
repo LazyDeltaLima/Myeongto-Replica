@@ -56,7 +56,7 @@
 .sw-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 4.3fr) minmax(0, 5.7fr); gap: .5rem; padding: .1rem .34rem .26rem .3rem; }
 .sw-left { min-height: 0; display: flex; flex-direction: column; }
 .sw-right { min-height: 0; overflow-y: auto; padding: .2rem .12rem .1rem 0; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .25) transparent; }
-.sw-loading { margin: 1rem 0; text-align: center; color: var(--text-dim); font-weight: 700; }
+.sw-loading { margin: 1rem 0; text-align: center; font-size: max(calc(.2 * var(--t)), 12px); color: var(--text-dim); font-weight: 700; }
 /* the left column */
 .sw-detail { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: .14rem; }
 .sw-hero { flex: none; display: flex; flex-direction: column; align-items: center; gap: .08rem; }
@@ -257,6 +257,17 @@ button.sw-eth:hover { border-color: #fff; }
 .sw-fx { display: block; margin: .1rem 0 .05rem; padding: .06rem .14rem; font-size: max(calc(.2 * var(--t)), 12px); font-weight: 800; line-height: 1.4; color: var(--text-hi); background: rgba(255, 255, 255, .08); text-shadow: none; }
 .sw-fx:first-child { margin-top: 0; }
 .sw-flavor { margin-top: .14rem !important; font-style: italic; color: rgba(225, 240, 236, .55); }
+/* 藏品报告 (临界, sweep.js RelicsTab / RelicPanel): the line over the sections — when a relic is picked, and the codex's
+   search field —, the grade's marks as a section's name and under the relic's, the co-op rule under the effect */
+.sw-rbar { display: flex; align-items: center; gap: .14rem; min-height: max(.46rem, 28px); font-size: max(calc(.17 * var(--t)), 12px); color: #c7cfcd; }
+.sw-rbar > b { flex: none; font-weight: 800; }
+.sw-rbar__t { min-width: 0; line-height: 1.3; word-break: keep-all; }
+.sw-rbar .sw-search { flex: none; }
+.sw-rbar .sw-search input { width: max(2.2rem, 128px); }
+.sw-sec__name .gmark { font-size: .8em; letter-spacing: 0; }
+.sw-hero__sub .gmark { font-size: max(calc(.18 * var(--t)), 12px); }
+.sw-body[data-tab="relics"] .sw-text p { word-break: keep-all; }
+.sw-text .sw-text__note { margin-top: .14rem; font-size: max(calc(.16 * var(--t)), 11px); color: #aab4b1; }
 @media (max-height: 520px) {
   .sw-top, .sw-codex__top { height: 44px; }
   .sw-body { gap: .3rem; padding-bottom: .16rem; }

@@ -1,7 +1,7 @@
 // S.W.E.E.P.报告: the event's report screen, after upstream 0.3.3 (laid out there after the event video 2:17 – 3:03;
 // the name and the three tab names are the video's, the KR client's are not known), in this fork's dark tone (maintainer
 // decision 2026-11-07), opened from the lobby hub's S.W.E.E.P. plate. Read-only: it shows the data of the season on
-// screen (data.js setSeason) and changes nothing. Three tabs, and a fourth in a season with `equipReport` (规程) —
+// screen (data.js setSeason) and changes nothing. Three tabs, and a fourth in a season with `equipReport` (规程) or with 临界 (盟约) —
 //   盟约报告 — 核心盟约 / 附加盟约 tiles (bonds.json isCore), each glyph on the handbook's white disc (ui/handbook
 //              img_bond_item_bkg, the official handbook's bond item); the left panel: the disc, the name, 激活所需人数 and the
 //              thresholds, the description, 对应干员 (visibleMembers by tier; 替补 on an operator marked 未持有 in 干员持有);
@@ -23,6 +23,10 @@
 //              sells); the left: the icon with its tier chip, the name, 基础效果, 进阶效果 (the goldenId record's text, no
 //              block without one) and the flavor line. The icons fit inside their tiles (contain, maintainer's note on the
 //              mockup).
+//   藏品报告 — a season with 临界 only (feat, maintainer decision 2026-12-28; docs/rules/ui.md 「임계 유물 보고서」): the relics of
+//              shared/ascensionRelics.js by grade, the grade as its marks and never a word, with a search over name and
+//              effect; the left: the picture, the name, the marks, the effect, the bond it counts for and the co-op rule
+//              of a relic that weakens the enemies.
 
 import { useMemo, useState } from '../../vendor/hooks.module.js';
 import { html, Icon, Modal, TierChip } from '../ui/components.js';
@@ -32,15 +36,20 @@ import { rosterIcon } from '../ui/matchInfo.js';
 import { BondEmblem, BondText, BondOps, bondKind } from '../ui/bondInfo.js';
 import { bondRequireCount, bondRoster, enemyTypeName, fmtNum } from '../ui/gameLogic.js';
 import { abilityRows } from '../ui/abilityLines.js';
+import { GradeMark, RelicArt, relicText } from '../ui/ascensionPicks.js';
 import { data, useData, localAsset } from '../data.js';
 import { useStore, loadPref, savePref } from '../store.js';
 import { loadoutStore } from '../ui/loadoutSync.js';
 import { openGuide, guidePages } from '../ui/guide.js';
 import { t, N_ } from '../../../shared/i18n.js';
 import { seasonFeature } from '../../../shared/seasons.js';
+import { hasAscension } from '../../../shared/ruleset.js';
+import { ASCENSION_GRADES, ASCENSION_PICKS } from '../../../shared/ascensionCards.js';
+import { ASCENSION_RELICS } from '../../../shared/ascensionRelics.js';
 import { cx } from '../util.js';
 
 /** @import { DataJson } from '../data.js' */
+/** @import { AscensionRelic } from '../../../shared/ascensionRelics.js' */
 
 const TAB_PREF = 'sweep.tab';
 const TABS = [
@@ -50,6 +59,9 @@ const TABS = [
 ];
 /** 装备报告, the fourth tab of a season with `equipReport` (规程). */
 const EQUIP_TAB = { id: 'equip', name: N_('装备报告'), icon: () => html`<${Icon} name="shield" />` };
+/** 藏品报告, the fourth tab of a season with 临界 (盟约). */
+const RELIC_TAB = { id: 'relics', name: N_('藏品报告'), icon: () => html`<${GIcon} name="bolt" />` };
+const ALL_TABS = [...TABS, EQUIP_TAB, RELIC_TAB];
 const EQUIP_TIERS = [1, 2, 3, 4, 5, 6];
 /**
  * @typedef {{ item: DataJson, golden: DataJson | null }} EquipRow a row of the 装备报告 (equipReportGroups): items.json records
@@ -57,8 +69,24 @@ const EQUIP_TIERS = [1, 2, 3, 4, 5, 6];
  * @typedef {{ title: string | null, keys: string[] | null, key: string | null }} CodexOpen what the enemy codex opens on
  */
 
-/** The tabs the season on screen has (data.js season). @param {string | null | undefined} season */
-export const reportTabs = (season) => (seasonFeature(season, 'equipReport') ? [...TABS, EQUIP_TAB] : TABS);
+/**
+ * The tabs the season on screen has (data.js season).
+ * @param {string | null | undefined} season @param {readonly string[] | null} [open] the hidden switches the server runs (store ui.features)
+ */
+export const reportTabs = (season, open = null) => [...TABS, ...(seasonFeature(season, 'equipReport') ? [EQUIP_TAB] : []), ...(hasAscension(season, open) ? [RELIC_TAB] : [])];
+
+/**
+ * The 藏品报告's sections: the relics by grade in the table's order, those whose name or effect — as the screen words
+ * them — holds the search; a grade with none is left out.
+ * @param {string} [q]
+ * @returns {{ grade: number, relics: AscensionRelic[] }[]}
+ */
+export function relicReportGroups(q = '') {
+  const needle = q.trim().toLowerCase();
+  /** @param {AscensionRelic} r */
+  const hit = (r) => !needle || t(r.name).toLowerCase().includes(needle) || relicText(r, { solo: true }).text.toLowerCase().includes(needle);
+  return ASCENSION_GRADES.map((grade) => ({ grade, relics: ASCENSION_RELICS.filter((r) => r.grade === grade && hit(r)) })).filter((g) => g.relics.length);
+}
 
 /**
  * The 装备报告's rows: the base (non-golden) EQUIP of items.json, tiers 1–6 in order, `shopSortId` within a tier (then
@@ -147,13 +175,13 @@ export function bossEnemyKeys(boss) {
 
 /**
  * The big square at the top of the left panel (bracket corners, a ring behind a glyph or the art).
- * @param {{ src?: string | null, glyph?: boolean, art?: boolean, item?: boolean, name: string, sub?: unknown, fallback?: unknown, mark?: unknown, badge?: unknown }} props
+ * @param {{ src?: string | null, pic?: unknown, glyph?: boolean, art?: boolean, item?: boolean, name: string, sub?: unknown, fallback?: unknown, mark?: unknown, badge?: unknown }} props `pic`: the picture itself, in `src`'s place
  */
-function Hero({ src, glyph = false, art = false, item = false, name, sub = null, fallback, mark = null, badge = null }) {
+function Hero({ src, pic = null, glyph = false, art = false, item = false, name, sub = null, fallback, mark = null, badge = null }) {
   return html`<div class="sw-hero">
     <span class=${cx('sw-hero__box', glyph && 'is-glyph', art && 'is-art', item && 'is-item', mark && 'is-mark')}>
       <i class="sw-hero__c sw-hero__c--tl"></i><i class="sw-hero__c sw-hero__c--br"></i>${badge}
-      ${mark || html`<span class="sw-hero__img"><${Img} src=${src} fallback=${fallback} /></span>`}
+      ${mark || html`<span class="sw-hero__img">${pic || html`<${Img} src=${src} fallback=${fallback} />`}</span>`}
     </span>
     <h3 class="sw-hero__name">${name}</h3>
     ${sub ? html`<span class="sw-hero__sub">${sub}</span>` : null}
@@ -184,7 +212,7 @@ function Tile({ on, onClick, title, kind, children, badge = null }) {
 
 /**
  * A section of the right grid: a glyph above `[ name ]`, then its tiles.
- * @param {{ name: string, glyph: unknown, children?: unknown, count?: number | null }} props
+ * @param {{ name: unknown, glyph: unknown, children?: unknown, count?: number | null }} props
  */
 function Section({ name, glyph, children, count = null }) {
   return html`<section class="sw-sec">
@@ -313,6 +341,37 @@ function EquipTab({ m, groups, sel, onSel }) {
       <span class="sw-item"><${Img} src=${itemIconUrl(m, item)} fallback=${html`<span class="sw-item__txt">${[...(item.name || '?')][0]}</span>`} /></span>
     <//>`)}
   <//>`);
+}
+
+// ---- 藏品报告 (临界) ---------------------------------------------------------------------------------------------------
+
+/** @param {{ relic: AscensionRelic, m: DataJson }} props */
+function RelicPanel({ relic, m }) {
+  const { text, note } = relicText(relic, { solo: false });
+  const bond = relic.bond ? data.lookup('bonds', relic.bond) : null;
+  return html`<div class="sw-detail">
+    <${Hero} pic=${html`<${RelicArt} id=${relic.id} />`} name=${t(relic.name)} item=${true} sub=${html`<${GradeMark} grade=${relic.grade} />`} />
+    <div class="sw-text">
+      <p class="rt">${text}</p>
+      ${bond ? html`<p class="sw-text__bonds">${t('相关盟约')}<span class="sw-chip"><${Img} src=${bondIconUrl(m, bond.bondId)} />${bond.name}</span></p>` : null}
+      ${note ? html`<p class="sw-text__note">${note}</p>` : null}
+    </div>
+  </div>`;
+}
+
+/** @param {{ groups: ReturnType<typeof relicReportGroups>, sel: string | undefined, onSel: (id: string) => void, q: string, onQ: (q: string) => void }} props */
+function RelicsTab({ groups, sel, onSel, q, onQ }) {
+  return html`<div class="sw-rbar">
+      <b class="rtag--ascension">${t('临界')}</b>
+      <span class="sw-rbar__t">${t('第{rounds}回合的休整期各选择一张敌人强化卡和一件藏品', { rounds: ASCENSION_PICKS.map((p) => p.round) })}</span>
+      <label class="sw-search"><${Icon} name="search" /><input type="search" value=${q} placeholder=${t('藏品名称或效果')} onInput=${(/** @type {{ currentTarget: HTMLInputElement }} */ ev) => onQ(ev.currentTarget.value)} /></label>
+    </div>
+    ${groups.length ? groups.map((g) => html`<${Section} key=${g.grade} name=${html`<${GradeMark} grade=${g.grade} />`} count=${g.relics.length} glyph=${html`<${GIcon} name="bolt" />`}>
+      ${g.relics.map((r) => html`<${Tile} key=${r.id} kind="item" on=${sel === r.id} onClick=${() => onSel(r.id)} title=${t(r.name)}>
+        <span class="sw-item"><${RelicArt} id=${r.id} /></span>
+        <span class="sw-tile__cap">${t(r.name)}</span>
+      <//>`)}
+    <//>`) : html`<p class="sw-loading">${t('没有符合条件的藏品')}</p>`}`;
 }
 
 // ---- 敌方资料 ----------------------------------------------------------------------------------------------------------
@@ -530,13 +589,15 @@ export function SweepReport({ onClose }) {
   const m = data.get('assets');
   const notOwned = useStore((s) => s.notOwned, Object.is, loadoutStore);
   const itemsReady = useData('items');
-  // the season's tabs: a remembered 装备报告 falls back to 盟约报告 in a season without it (and comes back with 规程)
-  const tabs = reportTabs(data.season());
-  const [tabPref, setTabState] = useState(() => { const v = loadPref(TAB_PREF, 'bonds'); return [...TABS, EQUIP_TAB].some((x) => x.id === v) ? v : 'bonds'; });
+  // the season's tabs: a remembered 装备报告 or 藏品报告 falls back to 盟约报告 in a season without it (and comes back with its own)
+  const tabs = reportTabs(data.season(), useStore((s) => s.ui.features));
+  const [tabPref, setTabState] = useState(() => { const v = loadPref(TAB_PREF, 'bonds'); return ALL_TABS.some((x) => x.id === v) ? v : 'bonds'; });
   const tab = tabs.some((x) => x.id === tabPref) ? tabPref : 'bonds';
   /** @param {string} v */
   const setTab = (v) => { setTabState(v); savePref(TAB_PREF, v); };
   const [itemSel, setItemSel] = useState(/** @type {string | null} */ (null));
+  const [relicSel, setRelicSel] = useState(/** @type {string | null} */ (null));
+  const [relicQ, setRelicQ] = useState('');
   const [bondSel, setBondSel] = useState(/** @type {string | null} */ (null));
   const [bandSel, setBandSel] = useState(/** @type {string | null} */ (null));
   const [enemySel, setEnemySel] = useState(/** @type {EnemySel | null} */ (null));
@@ -567,6 +628,12 @@ export function SweepReport({ onClose }) {
     const row = rows.find((r) => r.item.id === itemSel) || rows[0] || null;
     left = row ? html`<${EquipPanel} key=${row.item.id} row=${row} m=${m} />` : null;
     right = itemsReady ? html`<${EquipTab} m=${m} groups=${groups} sel=${row?.item.id} onSel=${setItemSel} />` : html`<p class="sw-loading">${t('正在读取报告…')}</p>`;
+  } else if (tab === 'relics') {
+    const groups = relicReportGroups(relicQ);
+    const shown = groups.flatMap((g) => g.relics);
+    const relic = shown.find((r) => r.id === relicSel) || shown[0] || null;
+    left = relic ? html`<${RelicPanel} key=${relic.id} relic=${relic} m=${m} />` : null;
+    right = html`<${RelicsTab} groups=${groups} sel=${relic?.id} onSel=${setRelicSel} q=${relicQ} onQ=${setRelicQ} />`;
   } else {
     left = eSel ? html`<${EnemyPanel} key=${`${eSel.kind}:${eSel.id}`} sel=${eSel} m=${m} onCodex=${setCodex} />` : null;
     right = html`<${EnemiesTab} m=${m} sel=${eSel || {}} onSel=${setEnemySel} onCodex=${setCodex} />`;

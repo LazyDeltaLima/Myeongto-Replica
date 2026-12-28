@@ -89,7 +89,7 @@ export const isQueuePreset = (v) => typeof v === 'string' && ALL_QUEUE_PRESETS.i
  * (shared/seasons.js seasonOpen, offeredFeatures).
  * @param {unknown} season @param {ReadonlySet<string> | readonly string[] | null | undefined} open
  */
-const hasAscension = (season, open) => seasonOpen(season, 'ascension', open);
+export const hasAscension = (season, open) => seasonOpen(season, 'ascension', open);
 
 /** The 规则 switch of a season (header). @param {unknown} season @param {ReadonlySet<string> | readonly string[] | null | undefined} open */
 export const seasonPresets = (season, open) => (hasAscension(season, open) ? ASCENSION_RULE_PRESETS : RULE_PRESETS);

@@ -115,7 +115,7 @@ test('the attack interval is graded by baseAttackTime as it is (the official han
 test('装备报告: 规程 only (shared/seasons.js equipReport); every base equipment of the season once, tiers 1–6, shopSortId within a tier', async () => {
   const { reportTabs, equipReportGroups } = await import('../../public/js/screens/sweep.js');
   assert.deepEqual(reportTabs('act3autochess').map((x) => x.id), ['bonds', 'bands', 'enemies', 'equip']);
-  assert.deepEqual(reportTabs(undefined).map((x) => x.id), ['bonds', 'bands', 'enemies'], '盟约 keeps three tabs');
+  assert.ok(!reportTabs('act2autochess').some((x) => x.id === 'equip'), '盟约 has none');
   let items;
   try { items = JSON.parse(read('data/seasons/act3autochess/items.json')); } catch { return; }
   const list = Object.values(items);
@@ -136,4 +136,32 @@ test('装备报告: 规程 only (shared/seasons.js equipReport); every base equi
   // 100 % height fell back to auto and a tall icon overflowed (measured in Windows Chrome, 2026-11-15)
   assert.match(css, /\.sw-item \{[^}]*position: absolute; inset: [^;]+;[^}]*display: flex/, 'docs/rules/ui.md 「upstream v0.4.0 규정 화면 작은 것들」: the item box is absolute + flex');
   assert.match(css, /\.sw-item img \{[^}]*height: 100%; object-fit: contain/);
+});
+
+// ---- 藏品报告 (临界; docs/rules/ui.md 「임계 유물 보고서」) ---------------------------------------------------------------
+
+test('藏品报告: only a season with 临界, and only while the server runs it', async () => {
+  const { reportTabs } = await import('../../public/js/screens/sweep.js');
+  const { hideFeature } = await import('../../shared/seasons.js');
+  assert.deepEqual(reportTabs('act2autochess', []).map((x) => x.id), ['bonds', 'bands', 'enemies', 'relics']);
+  assert.ok(!reportTabs('act3autochess', []).some((x) => x.id === 'relics'), '规程 has no 临界');
+  const show = hideFeature('ascension');
+  try {
+    assert.ok(!reportTabs('act2autochess', []).some((x) => x.id === 'relics'), 'a hidden 临界 is not told');
+    assert.ok(reportTabs('act2autochess', ['ascension']).some((x) => x.id === 'relics'));
+  } finally { show(); }
+});
+
+test('藏品报告: every relic of the table once, by grade in the table\'s order; the search reads the name and the effect with its numbers', async () => {
+  const { relicReportGroups } = await import('../../public/js/screens/sweep.js');
+  const { ASCENSION_RELICS } = await import('../../shared/ascensionRelics.js');
+  const ids = (/** @type {string} */ q) => relicReportGroups(q).flatMap((g) => g.relics.map((r) => r.id));
+  assert.deepEqual(relicReportGroups().map((g) => g.grade), [1, 2, 3]);
+  for (const g of relicReportGroups()) assert.deepEqual(g.relics.map((r) => r.id), ASCENSION_RELICS.filter((r) => r.grade === g.grade).map((r) => r.id));
+  assert.equal(ids('').length, ASCENSION_RELICS.length);
+  assert.deepEqual(ids('  难闻的止血剂 '), ['rogue_1_relic_a20'], 'by name, spaces around it dropped');
+  const byEffect = ids('最终最大生命值+15%');
+  assert.ok(byEffect.includes('rogue_1_relic_a20'), 'by the effect as it is shown, its number filled in');
+  assert.ok(byEffect.length < ASCENSION_RELICS.length);
+  assert.deepEqual(relicReportGroups('zzz'), [], 'no empty section');
 });
