@@ -30,6 +30,7 @@
 import { PHASE, BOND_LAYER_CAP } from '../../shared/constants.js';
 import { FIELD, canPlace, placeClass, positionClass, parseKey } from '../../server/match/board.js';
 import { computeBonds } from '../../server/match/bondsMeta.js';
+import { itemMerge } from '../../shared/itemRecord.js';
 import { ASCENSION_PICKS, ascensionPickOf, enemyCard } from '../../shared/ascensionCards.js';
 
 /** @type {Set<string>} */
@@ -187,10 +188,8 @@ export function collectViolations(m, { limit = 25 } = {}) {
     }
     for (const [itemId, n] of itemCounts) {
       const rec = gd.item(itemId);
-      if (!rec || rec.isGolden || rec.itemType !== 'EQUIP' || !rec.mergeable) continue;
-      const need = Number.isInteger(rec.upgradeNum) ? rec.upgradeNum : gd.itemMergeCount;
-      const gid = rec.upgradeChessId || rec.goldenId;
-      if (need > 1 && need < 100 && gid && gd.item(gid) && n >= need) fail(`${id}: owns ${n} copies of item ${itemId} (merges at ${need})`);
+      const merge = itemMerge(rec);
+      if (merge && n >= merge.need) fail(`${id}: owns ${n} copies of item ${itemId} (merges at ${merge.need})`);
     }
     // 组合 pairs are immediate too (PlayerState._fuseItem)
     for (const itemId of itemCounts.keys()) {

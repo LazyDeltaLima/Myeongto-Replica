@@ -11,7 +11,7 @@ import {
   diySlotTier, startStepCount, diyChooseRows, toggleDiyChoice, settleDiyChoice,
   phaseMode, phaseBanner, bossRoundOf, isCombatPhase, isBossPhase, bondLayersPaused, countdownState, phaseTotalSeconds, sortBonds, bondTier, nextThreshold, bondRequireCount,
   holdsBattleEnd, settleBattleEnd, ownRoundLoss, roundResultBox, RESULT_BOX_MS,
-  bondMembers, memberHeadCount, memberLit, bannedPerBond, priceTone, mergeProgress, shopBlockReason, indexPieces, placementContext, canPlace,
+  bondMembers, memberHeadCount, memberLit, bannedPerBond, priceTone, ownedCopies, shopBlockReason, indexPieces, placementContext, canPlace,
   boardTargets, dropIntent, normalizeDraft, normalizeSp, normalizePersonalChoice, groupEnemies, factionTypes, snapHud, bossFrac, attackInterval, fmtNum, setNumberUnitMode, numberUnitMode,
   rangeGridBox, shortcutFor, sanitizeSettings, showMatchToast, DEFAULT_SETTINGS, normalizeResult, cycleField, fieldLabel, homeFieldId,
   activeBubbles, sortedPlayers, tileKey, prepCapsuleLabel, prepCamera, teamFrameIds, dropFailureReason, terrainInfo,
@@ -343,10 +343,10 @@ describe('shop', () => {
     assert.equal(priceTone({ price: 3 }), 'gold');
     assert.equal(priceTone(null), 'gold');
   });
-  test('mergeProgress counts normal copies on board, hand and temp', () => {
+  test('ownedCopies counts normal copies on board, hand and temp', () => {
     const priv = privWith({ board: [{ ...piece(MELEE), row: 9, col: 3 }], hand: [piece(MELEE), piece(chess[MELEE].goldenId, { golden: true })], temp: [piece(MELEE)] });
-    assert.deepEqual(mergeProgress(priv, MELEE, getChess), { copies: 3, need: 3 });
-    assert.deepEqual(mergeProgress(privWith(), 'chess_char_2_11_a', getChess).need, chess.chess_char_2_11_a.upgradeNum);
+    assert.equal(ownedCopies(priv, MELEE, getChess), 3);
+    assert.equal(ownedCopies(priv, chess[MELEE].goldenId, getChess), 0, 'an elite card never merges');
   });
   test('shopBlockReason', () => {
     const priv = privWith();

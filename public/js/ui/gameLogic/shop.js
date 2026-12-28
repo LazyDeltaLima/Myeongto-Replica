@@ -5,6 +5,8 @@ import { GEO } from '../../../../shared/constants.js';
 /** @import { Bag } from './shared.js' */
 import { isObj } from '../../../../shared/values.js';
 import { mergeTile, tileKey } from '../../../../shared/deploy.js';
+import { chessCopies, completesChessMerge, isCopyOf } from '../../../../shared/merge.js';
+/** @import { MergePiece } from '../../../../shared/merge.js' */
 import { ascensionStep } from './draft.js';
 import { N_, t, tName } from '../../../../shared/i18n.js';
 
@@ -27,44 +29,39 @@ export function priceTone(slot) {
   return 'gold';
 }
 
+/** Every own piece of m.private, as shared/merge.js counts them. @param {Bag | null | undefined} priv @returns {Bag[]} */
+const ownPieces = (priv) => [priv?.board, priv?.hand, priv?.temp].flatMap((list) => (Array.isArray(list) ? list.filter(isObj) : []));
+
 /**
- * Owned copies of a base chess (normal pieces on board/hand/temp) — shop cards show merge progress. An elite card
- * never merges (server PlayerState.completesChessMerge refuses isGolden), so it reports 0 copies: no pips, no 可晋升
- * tag and no mergeTarget tile.
+ * Owned normal copies (board / hand / temp) of the operator of a shop card; 0 for an elite card, which never merges.
  * @param {Bag | null | undefined} priv
  * @param {string} chessId
- * @param {(id:string)=>Bag|null|undefined} [getChess]
- * @returns {{ copies: number, need: number }}
+ * @param {(id:string)=>Bag|null|undefined} getChess
  */
-export function mergeProgress(priv, chessId, getChess = () => null) {
+export function ownedCopies(priv, chessId, getChess) {
   const c = getChess(chessId);
-  const base = c?.baseId || chessId;
-  const need = c && Number.isInteger(c.upgradeNum) && c.upgradeNum > 0 ? c.upgradeNum : 3;
-  if (c?.isGolden) return { copies: 0, need };
-  let copies = 0;
-  const pieces = [...(Array.isArray(priv?.board) ? priv.board : []), ...(Array.isArray(priv?.hand) ? priv.hand : []), ...(Array.isArray(priv?.temp) ? priv.temp : [])];
-  for (const p of pieces) if (p?.kind === 'chess' && !p.golden && (p.id === base || getChess(p.id)?.baseId === base) && !String(p.id).endsWith('_b')) copies += 1;
-  return { copies, need };
+  return c?.isGolden ? 0 : chessCopies(/** @type {MergePiece[]} */ (ownPieces(priv)), c?.baseId || chessId, getChess);
 }
+
+/** Whether gaining one more `chessId` completes a merge (shared/merge.js, the server's own count). @param {Bag | null | undefined} priv @param {string} chessId @param {(id:string)=>Bag|null|undefined} getChess */
+export const completesMerge = (priv, chessId, getChess) => completesChessMerge(/** @type {MergePiece[]} */ (ownPieces(priv)), chessId, getChess);
 
 /**
  * Where the elite appears when gaining one more normal copy of `chessId` completes a merge now (PRTS 卫戍协议/帮助
  * "若消耗已部署至作战区的干员，则发送至作战区对应位置"; PlayerState._mergeChess): the
  * board tile of the deployed copy that deploys first (shared/deploy.js mergeTile) — `{ row, col, dir }` — or null (no
- * merge — an elite card never merges, see mergeProgress — or no copy is deployed: the elite goes to the hand). The
+ * merge, or no copy is deployed: the elite goes to the hand). The
  * copies stand on legal tiles, and the elite is the same operator, so the tile needs no legality check here.
  * @param {Bag | null | undefined} priv
  * @param {string} chessId
- * @param {(id:string)=>Bag|null|undefined} [getChess]
+ * @param {(id:string)=>Bag|null|undefined} getChess
  * @returns {{ row: number, col: number, dir: string } | null}
  */
-export function mergeTarget(priv, chessId, getChess = () => null) {
-  const { copies, need } = mergeProgress(priv, chessId, getChess);
-  if (!(copies > 0 && copies + 1 >= need)) return null;
-  const c = getChess(chessId);
-  const base = c?.baseId || chessId;
-  const board = (Array.isArray(priv?.board) ? priv.board : []).filter((/** @type {Bag | null | undefined} */ p) => p?.kind === 'chess' && !p.golden && Number.isInteger(p.row) && Number.isInteger(p.col)
-    && !String(p.id).endsWith('_b') && (p.id === base || getChess(p.id)?.baseId === base));
+export function mergeTarget(priv, chessId, getChess) {
+  if (!completesMerge(priv, chessId, getChess)) return null;
+  const base = getChess(chessId)?.baseId || chessId;
+  const board = (Array.isArray(priv?.board) ? priv.board : []).filter((/** @type {Bag | null | undefined} */ p) => Number.isInteger(p?.row) && Number.isInteger(p?.col)
+    && isCopyOf(/** @type {MergePiece} */ (p), base, getChess));
   const at = mergeTile(board.map((/** @type {Bag} */ p) => ({ key: tileKey(p.row, p.col), dir: p.dir })));
   return at && { row: at.r, col: at.c, dir: at.dir || 'RIGHT' };
 }
@@ -92,39 +89,6 @@ export function zoneFull(priv, kind) {
 export function overflowOf(priv) {
   const temp = Array.isArray(priv?.temp) ? priv.temp : [];
   return (Number(priv?.bag) > 0 ? temp.slice(GEO.TEMP_SIZE) : temp).filter((/** @type {unknown} */ p) => isObj(p));
-}
-
-/**
- * Would gaining one more `slot` (shop / reward card: { kind: 'chess'|'item', id }) complete a merge right away? Mirror
- * of server PlayerState completesChessMerge / completesItemMerge. (A full hand refuses such a purchase all the same:
- * PRTS 卫戍协议/帮助 §手牌区, GitHub #82.)
- * @param {Bag | null | undefined} priv
- * @param {{kind?:string, id:string}} slot
- * @param {{ getChess?:(id:string)=>Bag|null|undefined, getItem?:(id:string)=>Bag|null|undefined, itemMergeCount?: number }} [o]
- */
-export function completesMerge(priv, slot, { getChess = () => null, getItem = () => null, itemMergeCount = 2 } = {}) {
-  if (!isObj(slot) || typeof slot.id !== 'string') return false;
-  if (slot.kind === 'item') {
-    const rec = getItem(slot.id);
-    if (!rec || rec.isGolden || rec.itemType !== 'EQUIP' || !rec.mergeable) return false;
-    const n = Number.isInteger(rec.upgradeNum) ? rec.upgradeNum : itemMergeCount;
-    if (!(n > 1 && n < 100) || !getItem(rec.upgradeChessId || rec.goldenId)) return false;
-    let have = 0;
-    const holders = [...(Array.isArray(priv?.board) ? priv.board : []), ...(Array.isArray(priv?.hand) ? priv.hand : []), ...(Array.isArray(priv?.temp) ? priv.temp : [])];
-    for (const p of holders) {
-      if (!isObj(p)) continue;
-      if (p.kind === 'item' && p.id === slot.id) have += 1;
-      if (p.kind === 'chess') for (const it of Array.isArray(p.items) ? p.items : []) if (it?.id === slot.id) have += 1;
-    }
-    return have + 1 >= n;
-  }
-  const rec = getChess(slot.id);
-  if (!rec || rec.isGolden) return false;
-  const base = getChess(rec.baseId) || rec;
-  const golden = (base.goldenId && getChess(base.goldenId)) || getChess(String(base.chessId || slot.id).replace(/_a$/, '_b'));
-  if (!golden) return false;
-  const { copies, need } = mergeProgress(priv, slot.id, getChess);
-  return need > 1 && copies + 1 >= need;
 }
 
 /**

@@ -17,7 +17,7 @@
 import { useEffect, useMemo, useRef } from '../../vendor/hooks.module.js';
 import { audio } from '../audio.js';
 import { themeAssetUrl } from './prefab/theme.js';
-import { mergeProgress } from './gameLogic/shop.js';
+import { ownedCopies } from './gameLogic/shop.js';
 
 /** The client's trigger ids (skinVoiceTriggerDataDict keys), in the table's priority order. */
 export const THEME_VOICE_TRIGGERS = Object.freeze([
@@ -109,7 +109,7 @@ export class ThemeVoiceGate {
 /**
  * What the shop and bond triggers compare (m.private): the shop level, 冻结, the refresh count and slots (a buy = a slot
  * sold under the same refresh — the client's _TryDetectCharShopBuy over m_lastShopSlots / m_lastRefreshSeq), the unsold
- * operator cards of an operator already owned (_HasSameOperatorInShop: the card's 可晋升 pips, gameLogic mergeProgress),
+ * operator cards of an operator already owned (_HasSameOperatorInShop: gameLogic ownedCopies),
  * the merge count and each active bond's tier.
  * @param {VoicePriv|null|undefined} priv @param {GetChess} getChess
  * @returns {VoiceState|null}
@@ -121,7 +121,7 @@ export function voiceState(priv, getChess) {
     ? { id: s.id, kind: String(s.kind || ''), sold: !!s.sold, tier: Number(getChess(s.id)?.tier) || 0 } : null));
   /** @type {Set<string>} */
   const same = new Set();
-  slots.forEach((s, i) => { if (s && s.kind === 'chess' && !s.sold && mergeProgress(priv, s.id, getChess).copies > 0) same.add(`${i}:${s.id}`); });
+  slots.forEach((s, i) => { if (s && s.kind === 'chess' && !s.sold && ownedCopies(priv, s.id, getChess) > 0) same.add(`${i}:${s.id}`); });
   /** @type {Map<string, number>} */
   const tiers = new Map();
   for (const b of Array.isArray(priv.bonds) ? /** @type {Array<BondView|null>} */ (priv.bonds) : []) if (b && b.active && !b.off && Number(b.tier) > 0) tiers.set(String(b.bondId), Number(b.tier));

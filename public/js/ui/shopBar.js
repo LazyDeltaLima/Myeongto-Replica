@@ -29,7 +29,7 @@
 import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
 import { html, Icon, HexBadge, TierChip, Tooltip, MicroLabel, roman } from './components.js';
 import { Img, BondGlyph, CoinGlyph, GIcon, RichText } from './gameComponents.js';
-import { priceTone, mergeProgress, mergeTarget, shopBlockReason, chessLoadout, offerHeader, bondOffTip, ownStandIn, standInLoadout, standInLabel, standInTip, standInForText, ownDiyRecord, diyGetter } from './gameLogic.js';
+import { priceTone, completesMerge, mergeTarget, shopBlockReason, chessLoadout, offerHeader, bondOffTip, ownStandIn, standInLoadout, standInLabel, standInTip, standInForText, ownDiyRecord, diyGetter } from './gameLogic.js';
 import { chessPortraitUrl, itemIconUrl, profIconUrl, uiUrl, skillIconUrl, skillRecordIconUrl, moduleTypeIconUrl } from '../assetUrls.js';
 import { skinArt, skinPic } from './skins.js';
 import { data } from '../data.js';
@@ -141,7 +141,7 @@ export function defaultFxGroup(cls) {
   return /(^|\s)has-shop-theme(\s|$)/.test(cls) ? DEFAULT_FX_GROUP.theme : /(^|\s)has-shop-art(\s|$)/.test(cls) ? DEFAULT_FX_GROUP.art : '';
 }
 
-/** Data lookups (merge progress / target, the loadout; shopBlockReason ignores them — a full hand refuses every purchase). */
+/** Data lookups (a merge and its target, the loadout; shopBlockReason ignores them — a full hand refuses every purchase). */
 const LOOKUPS = { getChess: (/** @type {string} */ id) => data.lookup('chess', id), getItem: (/** @type {string} */ id) => data.lookup('items', id) };
 
 /**
@@ -151,8 +151,7 @@ const LOOKUPS = { getChess: (/** @type {string} */ id) => data.lookup('chess', i
  * @param {ShopPriv | null | undefined} priv @param {string} chessId
  */
 export function mergeHint(priv, chessId) {
-  const prog = mergeProgress(priv, chessId, LOOKUPS.getChess);
-  if (!(prog.copies > 0 && prog.copies + 1 >= prog.need)) return null;
+  if (!completesMerge(priv, chessId, LOOKUPS.getChess)) return null;
   return mergeTarget(priv, chessId, LOOKUPS.getChess) ? t('精锐干员将出现在作战区原位置') : t('精锐干员将进入整备区');
 }
 

@@ -6,7 +6,6 @@
 // the player state).
 
 /** @import { PlayerState } from '../PlayerState.js' */
-/** @import { GameData } from '../gamedata.js' */
 /** @import { Piece, PieceLoc } from './pieces.js' */
 /**
  * The piece a merge is gaining, not stowed yet, beside the owned copies it consumes (`area: 'new'`).
@@ -20,44 +19,29 @@
  * @typedef {{ tier: number | null, source: string, label: string | null,
  *   slots: Array<{ kind: string, id: string, price: number, sold: boolean }>, seq: number }} Offer
  */
-/**
- * The fields of an item's data record this file reads.
- * @typedef {{ upgradeNum?: number, upgradeChessId?: string, goldenId?: string, [key: string]: unknown }} ItemRec
- */
+import { itemMerge } from '../../../shared/itemRecord.js';
+import { chessCopies, chessMerge, completesChessMerge, completesItemMerge, isCopyOf } from '../../../shared/merge.js';
 import { pieceDir, parseDir, mergeTile } from '../board.js';
 import { MAX_OFFER_SLOTS } from './common.js';
 import { onMerge } from '../botEmotes.js';
 
-/** How many copies of an item merge into its golden: the record's own count, else the mode's. @param {GameData} gd @param {ItemRec} rec */
-const mergeNeed = (gd, rec) => (typeof rec.upgradeNum === 'number' && Number.isInteger(rec.upgradeNum) ? rec.upgradeNum : gd.itemMergeCount);
-
 export class PlayerAcquire {
+  /** Every owned piece, as shared/merge.js counts them. @returns {Array<Piece | null>} @this {PlayerState} */
+  _owned() { return [...this.temp, ...this.hand, ...this.board.values()]; }
+
   /**
    * Normal copies of a base chess currently owned (board/hand/temp).
    * @param {string} baseId
    * @this {PlayerState}
    */
-  countCopies(baseId) {
-    let n = 0;
-    for (const loc of this._chessLocations()) {
-      const p = loc.piece;
-      if (!this.gd.isGolden(p.id) && this.gd.baseIdOf(p.id) === baseId) n++;
-    }
-    return n;
-  }
+  countCopies(baseId) { return chessCopies(this._owned(), baseId, (id) => this.gd.chess(id)); }
 
   /**
    * Would acquiring one more normal copy of `chessId` complete a merge?
    * @param {string} chessId
    * @this {PlayerState}
    */
-  completesChessMerge(chessId) {
-    const rec = this.gd.chess(chessId);
-    if (!rec || rec.isGolden) return false;
-    const need = this.gd.mergeCount(chessId);
-    if (!(need > 1) || !this.gd.goldenIdOf(chessId)) return false;
-    return this.countCopies(this.gd.baseIdOf(chessId)) + 1 >= need;
-  }
+  completesChessMerge(chessId) { return completesChessMerge(this._owned(), chessId, (id) => this.gd.chess(id)); }
 
   /**
    * Acquire a chess (buy, reward, effect grant). Takes its pool copies (normal 1, elite goldenCopies), past the stock
@@ -111,10 +95,10 @@ export class PlayerAcquire {
    * @this {PlayerState}
    */
   _mergeChess(baseId, incoming) {
-    const need = this.gd.mergeCount(baseId);
-    const goldenId = this.gd.goldenIdOf(baseId);
-    if (!(need > 1) || !goldenId) return null;
-    const locs = this._chessLocations().filter((l) => !this.gd.isGolden(l.piece.id) && this.gd.baseIdOf(l.piece.id) === baseId);
+    const merge = chessMerge(this.gd.chess(baseId));
+    if (!merge) return null;
+    const { need, into: goldenId } = merge;
+    const locs = this._chessLocations().filter((l) => isCopyOf(l.piece, baseId, (id) => this.gd.chess(id)));
     /** @type {Array<PieceLoc | NewLoc>} the copies; `area: 'new'` = the incoming piece */
     const consumed = [];
     if (incoming) consumed.push({ piece: incoming, area: 'new' });
@@ -311,20 +295,6 @@ export class PlayerAcquire {
     return offer;
   }
 
-  /**
-   * Item merge candidates: normal, mergeable, with a golden version.
-   * @param {string} id
-   * @this {PlayerState}
-   */
-  _itemMergeable(id) {
-    const rec = this.gd.item(id);
-    if (!rec || rec.isGolden || rec.itemType !== 'EQUIP' || !rec.mergeable) return false;
-    const n = mergeNeed(this.gd, rec);
-    if (!(n > 1 && n < 100)) return false;
-    const gid = rec.upgradeChessId || rec.goldenId;
-    return !!(gid && this.gd.item(gid));
-  }
-
   /** @param {string} id @returns {PieceLoc[]} @this {PlayerState} */
   _itemLocations(id) {
     /** @type {PieceLoc[]} */
@@ -335,13 +305,8 @@ export class PlayerAcquire {
     return out;
   }
 
-  /** @param {string} id @this {PlayerState} */
-  completesItemMerge(id) {
-    if (!this._itemMergeable(id)) return false;
-    const rec = /** @type {ItemRec} */ (this.gd.item(id));
-    const n = mergeNeed(this.gd, rec);
-    return this._itemLocations(id).length + 1 >= n;
-  }
+  /** Would one more normal copy of the item `id` complete a merge? @param {string} id @this {PlayerState} */
+  completesItemMerge(id) { return completesItemMerge(this._owned(), id, (x) => this.gd.item(x)); }
 
   /**
    * Acquire an item (buy, supply card, grant). Merges with an identical normal copy (hand/temp/equipped) into the
@@ -401,8 +366,9 @@ export class PlayerAcquire {
 
   /** @param {string} itemId @param {Piece | null} [incoming] @returns {Piece | null} @this {PlayerState} */
   _mergeItem(itemId, incoming = null) {
-    const rec = /** @type {ItemRec} */ (this.gd.item(itemId));
-    const need = mergeNeed(this.gd, rec);
+    const merge = itemMerge(this.gd.item(itemId));
+    if (!merge) return null;
+    const { need, into: gid } = merge;
     const locs = this._itemLocations(itemId);
     /** @type {Array<PieceLoc | NewLoc>} */
     const consumed = incoming ? [{ piece: incoming, area: 'new' }] : [];
@@ -413,7 +379,6 @@ export class PlayerAcquire {
     // the bought copies held — `poolHeld` (pool.js SharedItemPool.held), not the golden's 2: a trait copy merged with a
     // bought one occupies 1, so a cap of 1 is never passed (until 2026-10-22 such a golden held 2)
     const pooled = consumed.filter((l) => !l.piece.noPool).reduce((n, l) => n + this.m.itemPool.copiesOf(l.piece), 0);
-    const gid = /** @type {string} */ (rec.upgradeChessId || rec.goldenId);
     /** @type {{ noPool?: boolean, poolHeld?: number, overStock?: number }} */
     const extra = pooled === 0 ? { noPool: true } : pooled < this.m.itemPool.need(gid) ? { poolHeld: pooled } : {};
     // the copies the consumed pieces held past the stock (acquireItem `displayed`) stay held by the golden
@@ -480,15 +445,14 @@ export class PlayerAcquire {
     const limit = this.hand.length + this.temp.length + this.allChess().reduce((n, p) => n + (p.items || []).length, 0);
     for (let guard = 0; guard < limit; guard++) {
       const counts = new Map();
-      const scan = (/** @type {Piece | null} */ p) => { if (p && p.kind === 'item' && this._itemMergeable(p.id)) counts.set(p.id, (counts.get(p.id) || 0) + 1); };
+      const scan = (/** @type {Piece | null} */ p) => { if (p && p.kind === 'item') counts.set(p.id, (counts.get(p.id) || 0) + 1); };
       for (const p of this.hand) scan(p);
       for (const p of this.temp) scan(p);
       for (const holder of this.allChess()) for (const it of holder.items || []) scan(it);
       let did = false;
       for (const [id, n] of counts) {
-        const rec = /** @type {ItemRec} */ (this.gd.item(id));
-        const need = mergeNeed(this.gd, rec);
-        if (n >= need) { if (this._mergeItem(id, null)) did = true; break; }
+        const merge = itemMerge(this.gd.item(id));
+        if (merge && n >= merge.need) { if (this._mergeItem(id, null)) did = true; break; }
       }
       // then 组合 pairs (_fuseItem)
       if (!did) {

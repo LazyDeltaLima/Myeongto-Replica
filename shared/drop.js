@@ -6,7 +6,7 @@
 //
 // Each side hands its own state over in one shape (DropState): the pieces by tile and by slot, the deploy map
 // (shared/deploy.js) and how it looks a piece's record up. What only one side knows stays with it: the server's Arts of
-// the round, its item effects and the merge counting; the page's own phase check and which message a drop sends.
+// the round and item effects; the page's own phase check and which message a drop sends.
 
 import { ERR, GEO } from './constants.js';
 import { DEFAULT_DIR, isDir } from './dir.js';
@@ -245,7 +245,7 @@ const looseItem = (from) => from?.piece.kind === 'item' && (from.area === 'hand'
 /**
  * g.equip: the item at `item` onto the operator at `target`, in place of `replaceUid`, one it wears (a carrier with every
  * slot used; absent ⇒ the oldest). `consume`: the item resolves at once and takes no slot. Whether it completes a merge
- * instead of being worn is the caller's count.
+ * instead of being worn is shared/merge.js completesItemMerge.
  * @param {DropState} s @param {DropFrom | null | undefined} item @param {DropFrom | null | undefined} target
  * @param {number | null} [replaceUid]
  * @returns {{ ok: true, consume: boolean } | Refusal}

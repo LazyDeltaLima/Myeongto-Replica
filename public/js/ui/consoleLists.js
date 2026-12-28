@@ -19,7 +19,7 @@ const RANK_ORDER = { NORMAL: 0, ELITE: 1, BOSS: 2 };
  * @typedef {{ [key: string]: unknown, key?: string, name?: string, rank?: string, tokenOnly?: boolean,
  *   stats?: { [key: string]: unknown, maxHp?: unknown } }} ConsoleEnemyRow
  * @typedef {{ [key: string]: unknown, id?: string, isGolden?: boolean, name?: string, tier?: number, itemType?: string,
- *   shopSortId?: number, desc?: string }} ConsoleItemRow
+ *   shopSortId?: number, desc?: string, mergeable?: boolean, upgradeNum?: number, upgradeChessId?: string }} ConsoleItemRow
  * @typedef {{ [key: string]: unknown, kind?: string, id?: string, items?: (string | { id: string })[] }} OwnedPiece
  * @typedef {{ name?: string } | null | undefined} NamedRecord a lookup's record, read for its name
  */

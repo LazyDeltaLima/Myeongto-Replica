@@ -33,6 +33,7 @@ import { assertConfig } from './configCheck.js';
 import { isShopItem } from '../sim/simdata.js';
 import { standInRecord } from '../../shared/standIn.js';
 import { equipSlotsOf } from '../../shared/drop.js';
+import { chessMerge } from '../../shared/merge.js';
 import { customRoundPlan, customPlanMode, customEnemyRows, customSpRound, customPrepSeconds, keepUnbanned, customPoolCount, poolMultipliers, customBanLimits, lpSharedBandOff, isShopChess, ascensionScales, enemySupplyBuff } from '../../shared/ruleset.js';
 import { BOND_LAYER_CAP, LARGE_SEATS, MAX_SEATS, largeShareOf, isAscensionStep } from '../../shared/constants.js';
 import { numOr, posIntOr } from '../../shared/values.js';
@@ -449,7 +450,6 @@ export class GameData {
   fusionOf(id) { const r = this.item(id); return r && r.fuseWith && r.fuseResult && this.item(r.fuseWith) && this.item(r.fuseResult) ? { with: r.fuseWith, result: r.fuseResult } : null; }
   get maxArtsPerRound() { return this.economy.maxArtsPerRound; }
   get goldenCopies() { return this.economy.goldenCopies; }
-  get itemMergeCount() { return this.economy.itemMergeCount; }
   get leftoverKeptBands() { return this.economy.leftoverFundsKeptByBands; }
   get defaultBandId() { return this.economy.defaultBandId; }
   get defaultStartLp() { return this.economy.defaultStartLp; }
@@ -516,14 +516,7 @@ export class GameData {
    * Copies needed to merge (0 = never merges: golden chess).
    * @param {string} id
    */
-  mergeCount(id) {
-    const c = this.chess(id);
-    if (!c || c.isGolden) return 0;
-    if (Number.isInteger(c.upgradeNum) && c.upgradeNum > 0) return c.upgradeNum;
-    const ov = this.economy.mergeCountOverrides;
-    if (ov && Number.isInteger(ov[id])) return ov[id];
-    return this.economy.mergeCount;
-  }
+  mergeCount(id) { return chessMerge(this.chess(id))?.need ?? 0; }
 
   // ---- mode -----------------------------------------------------------------------------------------
 

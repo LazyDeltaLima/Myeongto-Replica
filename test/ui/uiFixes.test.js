@@ -14,6 +14,7 @@ import {
   completesMerge, handFull, tileKey,
 } from '../../public/js/ui/gameLogic.js';
 import { PHASE, GEO } from '../../shared/constants.js';
+import { completesItemMerge } from '../../shared/merge.js';
 
 const getChess = (id) => DATA.chess[id] || null;
 const getItem = (id) => DATA.items[id] || null;
@@ -230,12 +231,12 @@ describe('full hand: shop and promotion cards', () => {
   test('every card is blocked with 整备区已满, one completing a merge too (PRTS 卫戍协议/帮助 §手牌区, GitHub #82)', () => {
     assert.equal(handFull(privFull), true);
     assert.equal(shopBlockReason('buy', { ...o, slot: { kind: 'chess', id: other, price: 1 } }), '整备区已满');
-    assert.equal(completesMerge(privFull, { kind: 'chess', id: MELEE }, o), true);
+    assert.equal(completesMerge(privFull, MELEE, getChess), true);
     assert.equal(shopBlockReason('buy', { ...o, slot: { kind: 'chess', id: MELEE, price: 1 } }), '整备区已满', 'the third copy of a held pair');
     assert.equal(shopBlockReason('reward', { ...o, slot: { kind: 'chess', id: other, price: 0 } }), '整备区已满');
     assert.equal(shopBlockReason('reward', { ...o, slot: { kind: 'chess', id: MELEE, price: 0 } }), '整备区已满', 'a merge-completing pick');
     // the hand is filled with a mergeable equipment: another copy would merge, but the purchase is refused all the same
-    assert.equal(completesMerge(privFull, { kind: 'item', id: 'chess_item_1_01_e_a' }, o), true);
+    assert.equal(completesItemMerge(privFull.hand, 'chess_item_1_01_e_a', getItem), true);
     assert.equal(shopBlockReason('buy', { ...o, slot: { kind: 'item', id: 'chess_item_1_01_e_a', price: 1 } }), '整备区已满');
     const notFull = { ...privFull, hand: privFull.hand.map((p, i) => (i === 5 ? null : p)) };
     assert.equal(shopBlockReason('buy', { ...o, priv: notFull, slot: { kind: 'chess', id: other, price: 1 } }), null);

@@ -5,7 +5,7 @@
 //   * the detail card the first tap opens says where the elite goes; ShopBar reports the armed card (armedSlotOf → onArm) so the
 //     game screen lights that tile (screens/game.js MERGE_HL)
 //   * the server and client agree on the target for real merges (the engine's elite lands on mergeTarget's tile)
-//   * an elite card never merges (server completesChessMerge): mergeProgress reports 0 copies, so no hint / tile
+//   * an elite card never merges (server completesChessMerge): ownedCopies reports 0, so no hint / tile
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,7 +29,7 @@ globalThis.fetch = async (url) => {
   }
 };
 
-const { mergeTarget, mergeProgress } = await import('../../public/js/ui/gameLogic.js');
+const { mergeTarget, completesMerge, ownedCopies } = await import('../../public/js/ui/gameLogic.js');
 const { ChessCard, armedSlotOf, armKey, mergeHint } = await import('../../public/js/ui/shopBar.js');
 const { ChessDetail, resolveDetail } = await import('../../public/js/ui/detailPanel.js');
 const { data } = await import('../../public/js/data.js');
@@ -70,7 +70,7 @@ describe('gameLogic.mergeTarget (mirror of server board.js mergeTile)', () => {
   test('elites and other operators are ignored; 风丸 merges with one deployed copy', () => {
     const priv = { board: [{ ...onBoard(golden(A), 12, 2), golden: true }, onBoard('chess_char_1_02_a', 12, 3), onBoard(A, 9, 9)], hand: [inHand(A, 5)] };
     assert.deepEqual(mergeTarget(priv, A, getChess), { row: 9, col: 9, dir: 'RIGHT' });
-    assert.equal(mergeProgress({ board: [onBoard(KAZE, 10, 5)] }, KAZE, getChess).need, 2);
+    assert.equal(completesMerge({ board: [onBoard(KAZE, 10, 5)] }, KAZE, getChess), true, 'one owned copy is enough');
     assert.deepEqual(mergeTarget({ board: [onBoard(KAZE, 10, 5, 'UP')] }, KAZE, getChess), { row: 10, col: 5, dir: 'UP' });
     assert.equal(mergeTarget({ board: [onBoard(A, 10, 5)] }, A, getChess), null, 'two of three: no merge yet');
   });
@@ -166,8 +166,8 @@ describe('shop bar: the card chips and the armed card', () => {
   test('an elite card never merges (server completesChessMerge refuses isGolden): no merge hint, no target tile', () => {
     const E = golden(A);
     const priv = { board: [onBoard(A, 10, 4, 'UP')], hand: [inHand(A, 2)] };
-    assert.equal(mergeProgress(priv, A, getChess).copies, 2);
-    assert.equal(mergeProgress(priv, E, getChess).copies, 0);
+    assert.equal(ownedCopies(priv, A, getChess), 2);
+    assert.equal(ownedCopies(priv, E, getChess), 0);
     assert.equal(mergeTarget(priv, E, getChess), null);
     const card = ChessCard({ slot: { kind: 'chess', id: E, price: 3, basePrice: 3 }, idx: 0, priv, onBuy() {}, onDetail() {} });
     assert.equal(mergeHint(priv, E), null, 'no 可晋升 line');

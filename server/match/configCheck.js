@@ -35,8 +35,6 @@ const CONFIG_RULES = [
   ['economy.equipPerChess', posInt],
   ['economy.maxArtsPerRound', posInt],
   ['economy.goldenCopies', posInt],
-  ['economy.mergeCount', posInt],
-  ['economy.itemMergeCount', posInt],
   ['economy.leftoverFundsKeptByBands', ids],
   ['economy.defaultBandId', id],
   ['economy.defaultStartLp', posInt],

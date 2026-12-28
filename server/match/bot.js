@@ -469,7 +469,7 @@ export function bondPlan(m, ps, owned = ownedBonds(m, ps)) {
 }
 
 /** Copies a merge takes (3; 风丸 2). @param {Match} m @param {string} base */
-const mergeNeed = (m, base) => m.gd.mergeCount(base) || 3;
+const mergeNeed = (m, base) => m.gd.mergeCount(base);
 
 /**
  * Bases worth merging ("keepers"): the deployed operators, the owned members of the focus / second bond, and owned

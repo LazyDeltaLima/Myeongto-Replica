@@ -6835,9 +6835,6 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
       itemPoolCopies: { 1: 4, 2: 6, 3: 7, 4: 8, 5: 7, 6: 3 },
       itemPoolCopiesOverrides: itemStock,
       goldenCopies: 3,
-      mergeCount: 3,
-      mergeCountOverrides: Object.fromEntries(Object.entries(act.charChessDataDict).filter(([, c]) => !c.isGolden && c.upgradeNum && c.upgradeNum !== 3).map(([id, c]) => [id, c.upgradeNum])),
-      itemMergeCount: 2,
       rewardOffer: { count: 3, tierOffset: 1, maxTier: 6, price: 0, refreshable: false, freezable: false, expiresAtRoundEnd: true },
       handFillOrder: 'rightToLeft',
       borrowCount: act.constData.borrowCount,
@@ -7186,6 +7183,8 @@ function validateAll(f) {
   for (const c of Object.values(chess)) {
     if (!chess[c.baseId]) err(`chess ${c.chessId}: baseId missing`);
     if (c.goldenId && !chess[c.goldenId]) err(`chess ${c.chessId}: goldenId missing`);
+    // (shared/merge.js counts by them)
+    if (!c.isGolden && !(c.goldenId && c.upgradeNum > 1)) err(`chess ${c.chessId}: no merge (goldenId ${c.goldenId}, upgradeNum ${c.upgradeNum})`);
     for (const b of c.bonds) if (!bonds[b]) err(`chess ${c.chessId}: bond ${b} missing`);
     for (const g of c.garrisonIds) if (!garrisons[g]) err(`chess ${c.chessId}: garrison ${g} missing`);
     for (const t of c.tokens) if (!tokens[t]) err(`chess ${c.chessId}: token ${t} missing`);
@@ -7271,6 +7270,7 @@ function validateAll(f) {
   for (const it of Object.values(items)) {
     if (!effects[it.effectId]) err(`item ${it.id}: effect missing`);
     if (it.goldenId && !items[it.goldenId]) err(`item ${it.id}: golden missing`);
+    if (it.mergeable && !(it.itemType === 'EQUIP' && items[it.upgradeChessId] && it.upgradeNum > 1)) err(`item ${it.id}: mergeable, but no merge (upgradeChessId ${it.upgradeChessId}, upgradeNum ${it.upgradeNum})`);
     if (it.giveBondId && !bonds[it.giveBondId]) err(`item ${it.id}: giveBond ${it.giveBondId} missing`);
     if (it.fuseWith && !items[it.fuseWith]) err(`item ${it.id}: fuseWith ${it.fuseWith} missing`);
     if (it.fuseResult && !items[it.fuseResult]) err(`item ${it.id}: fuseResult ${it.fuseResult} missing`);

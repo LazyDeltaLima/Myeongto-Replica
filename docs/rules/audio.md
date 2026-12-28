@@ -1751,7 +1751,7 @@
   - `MERGE_TRIPLE`(晋升成功): 내 합성 수(`m.private stats.merges`)가 오름.
   - `ALLIANCE_LEVEL`(盟约叠加): 활성 맹약의 단계(`tier`)가 그 맹약이 이번 판에 이미 알린 가장 높은 단계를 넘음(`m_triggeredLevelIdxByBond` — 내려갔다 다시 오른 단계는 무음) [추정·CN: 「LevelIdx」를 활성 단계로 봄, 중첩이 아님].
   - `BUY_OPERATOR_HIGH`/`_LOW`(调度干员): 같은 새로 고침 수에서 오퍼레이터 칸이 팔림으로 바뀜(`_TryDetectCharShopBuy`·`m_lastShopSlots`·`m_lastRefreshSeq`). 단계 4 이상이 HIGH(`LEVEL_HIGH_THRESHOLD`) [추정·CN: 값은 못 읽음, 6단계의 반으로 봄]. 한 번의 갱신에 한 번.
-  - `SAME_OPERATOR`(晋升机会): 상점에 이미 가진 오퍼레이터(상점 카드의 합성 눈금이 켜지는 것, `gameLogic/shop.js mergeProgress`)의 팔리지 않은 카드가 새로 생김 — 새로 고침·새 라운드 상점, 또는 산 뒤 남은 같은 카드(`_HasSameOperatorInShop`) [추정·CN: 이름과 줄 제목 「晋升机会」로 봄; upstream은 「이미 가진 것을 산 때」]. 같은 확인에서 구매와 함께 일어나면 우선순위(10 < 11·12)로 이쪽이 먼저 굴린다.
+  - `SAME_OPERATOR`(晋升机会): 상점에 이미 가진 오퍼레이터(`gameLogic/shop.js ownedCopies`)의 팔리지 않은 카드가 새로 생김 — 새로 고침·새 라운드 상점, 또는 산 뒤 남은 같은 카드(`_HasSameOperatorInShop`) [추정·CN: 이름과 줄 제목 「晋升机会」로 봄; upstream은 「이미 가진 것을 산 때」]. 같은 확인에서 구매와 함께 일어나면 우선순위(10 < 11·12)로 이쪽이 먼저 굴린다.
 - 재발 방지: `test/local-extract-themes.test.js`(추출기의 멈춤, 추출물 `voice`가 캐시된 규정 표와 같음), `test/ui/theme-voice.test.js`(고르기, 트리거 순간, 실제 판 경로의 구매·상점 레벨·동결, 음성 채널, 표의 트리거가 화면이 내는 13자리와 같음 — `THEME_VOICE_TRIGGERS`).
 
 ## 선발 레이즈 더 썬더브링어·레싱·좌락 소리 (2026-12-14, 공식 클라 — 캐릭터 팩·스킬·이펙트 프리팹·버프 템플릿)

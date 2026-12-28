@@ -1,19 +1,16 @@
 // shared/itemRecord.js — what an items.json record says, read by the server and the page alike.
 
 /**
- * The strengthened (进阶) form a normal item really has, or null. An item that never merges (upgradeNum 100: 寻呼模块,
- * 信标, 拟态物质, 突变细胞, 人事部文档, 变形同构体) has none: 盟约's table still lists a golden record for them with the same
- * text, 规程's dropped it; the merge never reaches it (PlayerState._itemMergeable's `n < 100`). The console offers only these.
- * @param {{ id?: string, isGolden?: boolean, upgradeNum?: number, upgradeChessId?: string, goldenId?: string } | null | undefined} rec the fields of an items.json record this reads
- * @returns {string|null}
+ * The merge of a normal item: the identical copies it takes and the strengthened (进阶) item it gives; null for one that
+ * never merges (data `mergeable`, tools/build-data.mjs: 寻呼模块, 信标, 拟态物质, 突变细胞, 人事部文档, 变形同构体, a 组合 part, a
+ * 秘术, an item already strengthened). 盟约's table still lists a golden record for the first six; no merge reaches it.
+ * @param {{ mergeable?: boolean, upgradeNum?: number, upgradeChessId?: string | null } | null | undefined} rec the fields of an items.json record this reads
+ * @returns {{ need: number, into: string } | null}
  */
-export function strengthenedItemId(rec) {
-  if (!rec || rec.isGolden) return null;
-  const n = rec.upgradeNum;
-  if (typeof n === 'number' && Number.isInteger(n) && n >= 100) return null;
-  const gid = rec.upgradeChessId || rec.goldenId;
-  return gid && gid !== rec.id ? gid : null;
-}
+export const itemMerge = (rec) => (rec?.mergeable && rec.upgradeNum && rec.upgradeChessId ? { need: rec.upgradeNum, into: rec.upgradeChessId } : null);
+
+/** The strengthened form a normal item really has, or null: what it merges into. The console offers only these. @param {Parameters<typeof itemMerge>[0]} rec */
+export const strengthenedItemId = (rec) => itemMerge(rec)?.into ?? null;
 
 /**
  * Whether an item is consumed on equip (data `kind` consume_on_equip*: it resolves at once and takes no slot).

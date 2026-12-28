@@ -7,6 +7,7 @@ import {
   equipSlotsOf, judgeArt, judgeEquip, judgeMove, summonExcluded as excludedOf, summonRange as rangeOf,
 } from '../../../../shared/drop.js';
 import { consumedOnEquip } from '../../../../shared/itemRecord.js';
+import { completesItemMerge } from '../../../../shared/merge.js';
 /** @import { Bag } from './shared.js' */
 import { deployedRecord, fieldsStandIn, standInOf } from './standIn.js';
 import { ownDiyRecord } from './diy.js';
@@ -305,26 +306,14 @@ export function equipReplaces(ctx, uid, targetPiece) {
 
 /**
  * Whether equipping item `uid` completes an item merge (an identical normal copy is owned elsewhere — hand, temp or
- * equipped): the server then merges the pair into the golden item instead of equipping (server PlayerState.equip →
- * completesItemMerge), so a full carrier loses nothing and no replace dialog is needed.
+ * equipped; shared/merge.js, the server's own count): the server then merges the pair into the golden item instead of
+ * equipping (PlayerState.equip), so a full carrier loses nothing and no replace dialog is needed.
  * @param {ReturnType<typeof placementContext>} ctx
  * @param {number} uid
- * @param {number} [itemMergeCount] default copies per merge (config)
  */
-export function equipMerges(ctx, uid, itemMergeCount = 2) {
-  const piece = ctx?.pieces?.get(uid)?.piece;
-  if (!isObj(piece) || piece.kind !== 'item') return false;
-  const rec = ctx.getItem?.(piece.id);
-  if (!rec || rec.isGolden || rec.itemType !== 'EQUIP' || !rec.mergeable) return false;
-  const n = Number.isInteger(rec.upgradeNum) ? rec.upgradeNum : itemMergeCount;
-  if (!(n > 1 && n < 100) || !ctx.getItem(rec.upgradeChessId || rec.goldenId)) return false;
-  let have = 0;
-  for (const e of ctx.pieces.values()) {
-    const p = e.piece;
-    if (p.uid !== uid && p.kind === 'item' && p.id === piece.id) have += 1;
-    if (p.kind === 'chess') for (const it of Array.isArray(p.items) ? p.items : []) if (it?.id === piece.id && it.uid !== uid) have += 1;
-  }
-  return have + 1 >= n;
+export function equipMerges(ctx, uid) {
+  const piece = ctx.pieces.get(uid)?.piece;
+  return piece?.kind === 'item' && completesItemMerge([...ctx.pieces.values()].map((e) => e.piece), piece.id, ctx.getItem, uid);
 }
 
 /**
