@@ -2562,11 +2562,7 @@ export async function createFieldView(host, options = {}) {
         fx.pop(url ? urlTexture(P, url) : null, `+${n}`, 0xffffff, layerPops.size);
         break;
       }
-      case 'bounty': {
-        const n = Number(e[2]) || 0;
-        if (n > 0) fx.pop(fx.tex.coin, `+${n}`, COLORS.gold, 3);
-        break;
-      }
+      // 'bounty' (coins paid in battle) draws nothing, only sounds (audio.js killCoin): docs/rules/fx.md 「수배 적 머리 위 표식」
       default: break;
     }
   }

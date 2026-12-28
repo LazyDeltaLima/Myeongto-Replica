@@ -86,7 +86,7 @@ export class FxSystem {
     /** @type {Ring[]} */
     this.ringFree = [];
     /** @type {Pop[]} */
-    this.pops = [];           // screen-space pops (bond glyphs, coins)
+    this.pops = [];           // screen-space pops (bond glyphs)
     /** @type {Zone[]} */
     this.zones = [];          // persistent ground areas (zone / telegraph fx)
     /** @type {Label[]} */

@@ -6,7 +6,7 @@
  * @typedef {{ c: PIXI.Container, t: number, dur: number, y0: number }} Pop a screen-space pop
  */
 
-import { COLORS, DMG_STYLE } from '../style.js';
+import { DMG_STYLE } from '../style.js';
 import { SKILL_GOLD, easeOut } from './limits.js';
 
 export class FxArrivals {
@@ -76,7 +76,7 @@ export class FxArrivals {
   }
 
   /**
-   * Screen-space pop (bond layer gain / bounty coins). `icon` = texture or null.
+   * Screen-space pop (bond layer gain). `icon` = texture or null.
    * @param {PIXI.Texture | null} icon @param {string | null} label @param {number} tint @param {number} [i]
    * @this {FxSystem}
    */
@@ -109,7 +109,6 @@ export class FxArrivals {
       const t = new P.BitmapText(label, { fontName: DMG_STYLE.heal.font, fontSize: 26 });
       t.anchor.set(0, 0.5);
       t.position.set(26, 0);
-      if (tint === COLORS.gold) t.tint = 0xffe066;
       c.addChild(t);
     }
     this.ctx.layers.screen.addChild(c);
