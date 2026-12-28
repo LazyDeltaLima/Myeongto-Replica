@@ -650,13 +650,13 @@ Any `choice:` handler whose EffectRef reuses its own key must guard like this (o
   信标 refuses one (its text "无法装备给自编干员" → the data flag `noDiy`, every season's key: the equip gate in
   `player/items.js` BAD_TARGET, the client's `equipCheck`, the bot's `itemTarget`). `battleInput` carries `diy` (the pick); `m.private.diy` / `diyBanned`; `prepFieldMeta` and
   `m.result` lineups carry the pick (`diy`) so other players' cards compose the operator.
-* **Hand**: 10 slots filled right→left, plus an expandable temp queue for passive overflow (merge results, grants, returned equipment); only its first 5 slots are displayed, with later pieces queued in arrival order;
+* **Hand**: 10 slots filled right→left as the player sees the row (`shared/drop.js fillSlot`: slot 9 first, on the mirrored right half of the boss field slot 0 first), plus an expandable temp queue for passive overflow (merge results, grants, returned equipment); only its first 5 slots are displayed, with later pieces queued in arrival order;
   a full hand refuses every buy and reward pick — also one whose copy would complete a merge at once (PRTS
   卫戍协议/帮助 §手牌区 "例如招募/购入等通常情况下会增加手牌的操作"; GitHub #82) — and withdrawals unless the withdrawn
   summoner's own summon stack frees a slot (a deployed summon withdrawn with no stack of its own left to join is a new
   card: `HAND_FULL`, never temp). A free hand slot pulls the temp pieces in at once ("常规手牌区出现空位时自动移入"):
-  `PlayerState._fillHandFromTemp` at every recompute, the temp row right → left (the order it fills, [ASSUMED]) into the
-  hand's free slots right → left — after a sale, a deployment, a merge that consumed hand copies, an item equipped /
+  `PlayerState._fillHandFromTemp` at every recompute, the temp row in the order it fills ([ASSUMED]) into the
+  hand's free slots in the same order — after a sale, a deployment, a merge that consumed hand copies, an item equipped /
   destroyed / used, a summon stack removed with its owner; so temp holds pieces only while the hand is full
   (`invariants.js`). Past the five visible slots the temp row is a hidden queue (PRTS 卫戍协议/帮助 §手牌区 "溢出单位无法查看，在临时手牌区出现空位时自动移入", upstream 92b97ecb): a passive gain is never returned, discarded or destroyed for want of room; recompute fills a freed visible slot from the queue in arrival order [ASSUMED] without changing per-piece deadlines; m.private carries the whole queue and the client draws only the five visible slots (as upstream; maintainer decision 2026-10-17), the scouted fields carry the five. Temp no longer blocks Ready (2026-10-10, the official client: `_EventOnPrepReadyBtnClick` asks with PREP_READY_TIP_1 and readies on confirm; the client asks the same, ui/battleArt.js ReadyTipDialog), a queue neither. A temp piece is resolved (chess sold back to the pool, items destroyed, a summon stack
   removed — it comes back at the next round start, see Summons) at the deadline of the first prep in which its player could act on it (`PlayerState.tempDue` vs

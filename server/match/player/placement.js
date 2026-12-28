@@ -67,7 +67,7 @@ export class PlayerPlacement {
     return {
       board: this.board, hand: this.hand, temp: this.temp, bag: this.bagMode,
       // read only when the judgement asks: deployMap() may mark the board's legality stale
-      get deploy() { return ps.deployMap(); }, get count() { return ps.deployCount; }, get cap() { return ps.deployCap; },
+      get deploy() { return ps.deployMap(); }, get field() { return ps.deployField; }, get count() { return ps.deployCount; }, get cap() { return ps.deployCap; },
       classOf: (p) => this._placementOf(p),
       tokenOf: (p) => gd.token(p.id),
       itemOf: (p) => gd.item(p.id),

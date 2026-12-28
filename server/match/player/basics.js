@@ -66,9 +66,7 @@ export class PlayerBasics {
    * @this {PlayerState}
    */
   freeZoneSlot(kind) {
-    if (this.zoneOf(kind) === 'hand') return freeSlot(this.hand);
-    for (let i = TEMP_SIZE - 1; i >= 0; i--) if (this.temp[i] == null) return i;
-    return -1;
+    return freeSlot(this.zoneOf(kind) === 'hand' ? this.hand : this.temp.slice(0, TEMP_SIZE), this.deployField);
   }
   /**
    * The refusal of a buy / pick into a full zone: HAND_FULL, or BAG_FULL for an item in 规程's 装备区.
@@ -324,14 +322,19 @@ export class PlayerBasics {
   }
 
   /**
+   * The field the player deploys on now (Match.deployFieldOf).
+   * @returns {'normal'|'bossL'|'bossR'}
+   * @this {PlayerState}
+   */
+  get deployField() { return typeof this.m.deployFieldOf === 'function' ? this.m.deployFieldOf(this) : 'normal'; }
+  /**
    * Deploy classes of the board tiles (server/match/board.js buildDeployMap) on the field the player deploys on now
    * (Match.deployFieldOf: the own board, or its half of the boss field in a boss round — user playtest #5 item 7).
    * A change of that field (the boss round begins, a re-pairing) re-checks the board's legality like a terrain change.
    * @this {PlayerState}
    */
   deployMap() {
-    /** @type {'normal'|'bossL'|'bossR'} */
-    const field = typeof this.m.deployFieldOf === 'function' ? this.m.deployFieldOf(this) : 'normal';
+    const field = this.deployField;
     if (this._deployMap && this._deployField !== undefined && this._deployField !== field) {
       this._deployMap = null;
       this._legalityStale = true;

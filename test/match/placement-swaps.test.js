@@ -7,6 +7,7 @@ import { ERR, GEO } from '../../shared/constants.js';
 import { canPlace as tileOk, legalTiles, tileKey, FIELD } from '../../server/match/board.js';
 import { botPrep } from '../../server/match/bot.js';
 import { placementContext, canPlace } from '../../public/js/ui/gameLogic.js';
+import { retreatSlot } from '../../public/js/ui/gameLogic/facing.js';
 import { DATA, makeMatch, give, giveItem, chessOfTier, checkInvariants } from './harness.js';
 
 const VIGIL = 'chess_char_3_19_a'; // 伺夜: her 狼群 is a summon placed by hand
@@ -63,6 +64,42 @@ test('a withdrawal onto a taken slot takes the first free one: no swap with the 
   assert.equal(ps.hand[idx].uid, melee2.uid, 'the bench card stays');
   assert.ok(inHand(ps, melee));
   assert.equal(ps.board.size, 0);
+  checkInvariants(m);
+  m.dispose();
+});
+
+test('the first free slot is the rightmost of the map shown: slot 9 down, on the right half of the boss field slot 0 up', () => {
+  const h = makeMatch({ mode: 'coop', difficulty: 'NORMAL', humans: 2, seed: 5, fake: true }).start();
+  h.setStage('act2autochess_m01');
+  h.toPrep(14);
+  const { m } = h;
+  for (const [pid, field, first] of /** @type {const} */ ([['p_0', 'bossL', 9], ['p_1', 'bossR', 0]])) {
+    const ps = h.ps(pid), step = first ? -1 : 1;
+    assert.equal(m.deployFieldOf(ps), field);
+    for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
+    ps.board.clear(); ps.hand.fill(null); ps.temp.fill(null);
+    ps.recompute();
+    const [a, b, c] = chessOfTier(1, (x) => x.position === 'MELEE' && !x.isDiy && !m.gd.placeableTokens(x.chessId, null).length)
+      .filter((id) => m.pool.has(id)).slice(0, 3).map((id) => ps.acquireChess(id));
+    // a gain without a place
+    assert.deepEqual([a, b, c].map((p) => ps.hand.indexOf(p)), [first, first + step, first + 2 * step], `${field}: gains`);
+    const [t1] = legalTiles(ps.deployMap(), 'melee');
+    // a withdrawal onto a taken slot, and the slot the 撤退 button sends
+    assert.deepEqual(m.handle(pid, { t: 'g.move', uid: a.uid, to: at(t1) }), OK);
+    const ctx = placementContext({ priv: ps.privateView(), stage: DATA.stages.act2autochess_m01, editable: true, field,
+      getChess: (id) => m.gd.chess(id), getToken: (id) => m.gd.token(id), getItem: (id) => m.gd.item(id) });
+    assert.deepEqual(retreatSlot(ctx, a.uid), slot(first), `${field}: the button`);
+    assert.deepEqual(m.handle(pid, { t: 'g.move', uid: a.uid, to: slot(first + step) }), OK);
+    assert.equal(ps.hand[first], a, `${field}: onto a taken slot`);
+    // the temp row fills and empties in the same order
+    const items = Object.keys(DATA.items).filter((id) => id.endsWith('_e_a')); // all different: two alike would merge
+    while (ps.hand.includes(null)) giveItem(m, ps, /** @type {string} */ (items.pop()));
+    const [x, y] = items.splice(0, 2).map((id) => { const p = ps.newPiece('item', id); ps.stow(p); return p; });
+    const t0 = first ? GEO.TEMP_SIZE - 1 : 0;
+    assert.deepEqual([ps.temp[t0], ps.temp[t0 + step]].map((p) => p?.uid), [x.uid, y.uid], `${field}: the temp row`);
+    assert.deepEqual(m.handle(pid, { t: 'g.sell', uid: b.uid }), OK);
+    assert.equal(ps.hand[first + step]?.uid, x.uid, `${field}: the first temp piece takes the freed slot`);
+  }
   checkInvariants(m);
   m.dispose();
 });

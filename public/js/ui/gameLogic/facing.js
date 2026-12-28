@@ -14,12 +14,14 @@
 
 import { GEO } from '../../../../shared/constants.js';
 import { DEFAULT_DIR, DIRS, dirOf, mirrorDir, rotateOffset } from '../../../../shared/dir.js';
+import { freeSlot } from '../../../../shared/drop.js';
 import { attackRangeGrid } from '../../../../shared/loadoutRecord.js';
 import { N_ } from '../../../../shared/i18n.js';
 import { isObj } from '../../../../shared/values.js';
 
 /**
  * @import { ChessRecord } from '../../../../shared/loadoutRecord.js'
+ * @import { DropState } from '../../../../shared/drop.js'
  * @import { FieldViewLike } from '../facingWheel.js'
  */
 /**
@@ -275,13 +277,14 @@ export function underframeActions(ctx, uid) {
 }
 
 /**
- * Where 撤退 puts a board piece: the first free bench slot (a summon goes back onto its stack). Null when the bench is
+ * Where 撤退 puts a board piece: the first free bench slot, the one a drop onto a taken slot falls back to (shared/drop.js
+ * freeSlot; a summon goes back onto its stack). Null when the bench is
  * full — for every piece, as the server refuses it (docs/rules/ui.md 「준비 단계의 놓기와 맞바꾸기」).
- * @param {{ pieces: Map<number, FaceEntry>, handAt: Map<number, FaceEntry> }} ctx @param {number} uid
+ * @param {{ pieces: Map<number, FaceEntry>, drop: Pick<DropState, 'hand' | 'field'> }} ctx @param {number} uid
  */
 export function retreatSlot(ctx, uid) {
   const e = ctx?.pieces?.get(uid);
   if (!e || e.area !== 'board') return null;
-  for (let i = 0; i < GEO.HAND_SIZE; i++) if (!ctx.handAt?.has(i)) return { area: 'hand', idx: i };
-  return null;
+  const idx = freeSlot(ctx.drop.hand, ctx.drop.field);
+  return idx < 0 ? null : { area: 'hand', idx };
 }

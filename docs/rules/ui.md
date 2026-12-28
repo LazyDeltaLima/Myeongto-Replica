@@ -745,6 +745,12 @@ UI를 만들거나 고치는 사람이 모두 같은 기준으로 만들게 하�
   - **판 → 정비 구역**(퇴각 단추도 같음): 놓은 자리가 비었으면 그 자리, 차 있으면 맞바꾸지 않고 **첫 빈자리**로 물러난다. 빈자리가 없으면 거절
     (`isHandCntFull`은 정비 구역의 오퍼레이터·소환물 묶음·장비·비술을 모두 센다) — 물러나면 없어질 제 소환물 묶음이 자리를 차지하고 있어도, 제 묶음이
     정비 구역에 있는 소환물이어도 거절. 전에는 정비 구역 오퍼레이터와 맞바꿨고(가득 차도), 제 묶음 자리를 빈자리로 쳤다.
+  - **첫 빈자리는 화면에서 가장 오른쪽 빈칸**(공식 클라에서 확인): `ChessMapInfo.GetFirstEmptyHand`는 정규 칸 다음에 임시 칸을 보고, 칸은
+    `TileIndexer._CollectTilePositions`가 모은 차례 — 지금 보는 맵의 아래 행부터, 한 행에서는 열이 큰 쪽부터 — 로 훑는다. 최종 공세·히든 코어 정비에서
+    오른쪽 절반에 서는 플레이어는 거울로 놓인 정비 구역(열 11–20)을 보므로 우리 칸 번호로는 0번부터다. 자리를 정하지 않고 들어오는 기물
+    (`_AddNoPositionChess`)과 임시 → 정규(`OptimizeHandMap`)도 같은 함수다. 우리: `shared/drop.js fillSlot`·`freeSlot` 하나를 서버(구매·지급·밀려난 기물·임시 구역),
+    AI, 퇴각 단추가 읽는다. 전에는 퇴각 단추만 늘 왼쪽부터 찾았고, 나머지는 보스 맵 오른쪽 절반에서도 9번부터 채웠다. 규정 장비 구역도 같은 차례로 둔다 [추정·CN].
+    재발 방지: 원인 제거 — 차례는 `fillSlot`만 정함; 두 절반은 `test/match/placement-swaps.test.js`.
   - **오퍼레이터 → 판의 오퍼레이터**: 맞바꾼다. 상대가 원래 칸에 설 수 없으면(지상 유닛 ↔ 고지대) 거절이 아니라 상대가 정비 구역 첫 빈자리로 간다
     (`_DealWithBattleCharacter2BattleCharacterSwap`). 정비 구역에서 놓았으면 상대는 그 빈 자리로.
   - **오퍼레이터 → 소환물**: 소환물은 원래 칸으로 가지 않고 제 묶음(없으면 정비 구역)으로 돌아간다.
@@ -753,7 +759,7 @@ UI를 만들거나 고치는 사람이 모두 같은 기준으로 만들게 하�
   - 정비 구역이 꽉 차 밀려난 기물이 갈 자리가 없으면 임시 정비 구역(`GetFirstEmptyHand`가 그다음에 보는 칸)으로, 우리는 그 뒤 대기열까지.
   - **비술**: 배치할 수 있는 칸(지상·고지대, 프리팹 `buildableType` ALL)이면서 **빈 칸**에만 쓴다. 전에는 오퍼레이터가 선 칸도, 배치할 수 없는 칸도 받았다.
     그래서 두루마리(`chess_item_6_02_m`)는 늘 옆 칸에서 대상을 보고 쓴다.
-  - 우리: 판정은 `shared/drop.js`(`judgeMove`·`judgeEquip`·`judgeArt`) 한 벌 — 서버 `server/match/player/placement.js move`·`items.js equip`·`useArt`가 그대로 옮기고, 클라 `ui/gameLogic/placement.js canPlace`가 까닭을 문구로 바꾼다. 퇴각 단추의 자리는 `ui/gameLogic/facing.js retreatSlot`,
+  - 우리: 판정은 `shared/drop.js`(`judgeMove`·`judgeEquip`·`judgeArt`) 한 벌 — 서버 `server/match/player/placement.js move`·`items.js equip`·`useArt`가 그대로 옮기고, 클라 `ui/gameLogic/placement.js canPlace`가 까닭을 문구로 바꾼다. 퇴각 단추의 자리는 `ui/gameLogic/facing.js retreatSlot`(`freeSlot`),
     AI `bot.js copySpot`. 규정은 클라 본문을 읽을 수 없어 같은 규칙으로 둔다 [추정·CN]. 재발 방지: `test/match/placement-swaps.test.js`. [화면 미확인]
 - 2D 보드(WebGL2·로컬 그림 없음)는 초록·주황 강조가 원본 그대로(방향 선택 그림만 공식).
 - 확인: `public/dev/game-mock.html?stage=act1autochess_m02`(사막)·`act2autochess_m01`, 2000×1125·1920×1080 headless 캡처를 관리자 캡처와 나란히 비교,

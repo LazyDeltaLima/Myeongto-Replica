@@ -147,7 +147,7 @@ Top level: `{ season, seasonName, modes, economy, lpCapPerRound, bossOvertimeAft
 | `itemPoolCopies[tier]` + `itemPoolCopiesOverrides` | `{"1":4,"2":6,"3":7,"4":8,"5":7,"6":3}`; overrides `{"chess_item_2_06_e_a":5,…,"chess_item_5_07_e_a":2}` (简易通讯机 5, 蜂鸣器/防暴盾/浓缩嗅盐 6, 寻呼模块/伪装服/拉特兰桥夹 7, 商业包装方案 2) | shared shop-equipment stock per normal item, the same in solo and co-op (路标月报#2, bilibili BV1eLXXBqEgF; GitHub #466; upstream 6bfc0827; `GameData.itemPoolCopies`, `pool.js SharedItemPool`): owned copies across all players, normal 1, advanced 2; the equipment a 〈获得时〉 trait gives outright (SERVER_GAIN_EQUIP: 盟约之币 / 迅捷作战粮 / 谢拉格不融冰 / 变形同构体, also when a strategy grants the same item — `GameData.isTraitFixedItem`, upstream PR #496) holds none and is never refused; non-shop effect-only equipment uncapped |
 | `goldenCopies` | `3` | pool copies an elite holds; how many copies merge is each chess / item record's `upgradeNum` |
 | `rewardOffer` | `{"count":3,"tierOffset":1,"maxTier":6,"price":0,…}` | merge reward: 3 **different** free chess of tier `min(shopLevel+1,6)` (a short tier tops up from the tier below; `PlayerState.pushRewardOffer`, user playtest #6 item 19) |
-| `handFillOrder` | `"rightToLeft"` | |
+| `handFillOrder` | `"rightToLeft"` | not read: the order is `shared/drop.js fillSlot` |
 | `borrowCount`, `fallbackBondId`, `defaultBandId`, `defaultStartLp` | `20`, `"emptyShip"`, `"band_bldsk"`, `28` | |
 | `diyCharLimitForLevels` | `{"5":2,"6":2}` (规程 only) | the 自选 picks each tier brings into a match from the 12-slot 自选编队, chosen in the CUSTOM_CHECK step (`PHASE.DIY_CHOOSE`, server/match/match/diyChoose.js); absent = every pick plays (盟约) |
 

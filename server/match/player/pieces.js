@@ -7,7 +7,7 @@
 // the player state).
 
 /** @import { PlayerState } from '../PlayerState.js' */
-import { tileKey, boardOrder, freeSlot } from '../board.js';
+import { tileKey, boardOrder, fillSlot, freeSlot } from '../board.js';
 import { TEMP_SIZE } from './common.js';
 
 /**
@@ -105,7 +105,7 @@ export class PlayerPieces {
   }
 
   /**
-   * Put a piece into the hand (right→left) or, when `allowTemp`, the expandable temp queue (due at the deadline of the first prep
+   * Put a piece into the hand (shared/drop.js fillSlot's order) or, when `allowTemp`, the expandable temp queue (due at the deadline of the first prep
    * in which the player can act on it, _tempDueNow). Returns 'hand' | 'temp' | null. A piece put into temp while a hand
    * slot is free (`toTemp`) moves into the hand at the next recompute (_fillHandFromTemp).
    * @param {Piece} piece
@@ -120,19 +120,19 @@ export class PlayerPieces {
         this.hand[/** @type {number} */ (preferIdx)] = piece;
         return 'hand';
       }
-      const i = freeSlot(this.hand);
+      const i = freeSlot(this.hand, this.deployField);
       if (i >= 0) { this.hand[i] = piece; return 'hand'; }
       if (!allowTemp) return null;
     }
     // Five visible slots are a window, not a capacity limit. Once resources are queued, append
     // new gains behind them; recompute fills visible holes without changing an in-progress merge's indices.
-    const j = this.temp.length > TEMP_SIZE ? -1 : freeSlot(this.temp);
+    const j = this.temp.length > TEMP_SIZE ? -1 : freeSlot(this.temp, this.deployField);
     this._putTemp(j >= 0 ? j : this.temp.length, piece);
     return 'temp';
   }
 
   /**
-   * stow in 规程 (bagMode): an item into the 装备区 (the five visible temp slots, right → left as the hand), an operator or
+   * stow in 规程 (bagMode): an item into the 装备区 (the five visible temp slots, in the hand's order), an operator or
    * a summon stack into the hand; what its zone has no room for joins the hidden queue behind the five (temp[5…], due at
    * the deadline as any overflow, _putTemp) — or, `allowTemp` false, is refused (null). `toTemp` (an operator: wait in
    * the queue although the hand has room — the next recompute pulls it in) means nothing for an item, whose zone is the
@@ -162,12 +162,14 @@ export class PlayerPieces {
   }
 
   /**
-   * Overflow refill order: the visible row right-to-left, then the hidden queue (bagMode: the queue only).
+   * Overflow refill order: the visible row in the order it fills (shared/drop.js fillSlot), then the hidden queue
+   * (bagMode: the queue only).
    * @this {PlayerState}
    */
   tempPieces() {
     if (this.bagMode) return this.temp.slice(TEMP_SIZE).filter((p) => p != null);
-    return this.temp.slice(0, TEMP_SIZE).reverse().concat(this.temp.slice(TEMP_SIZE)).filter((p) => p != null);
+    const { deployField: field, temp } = this;
+    return Array.from({ length: TEMP_SIZE }, (_, k) => temp[fillSlot(k, TEMP_SIZE, field)]).concat(temp.slice(TEMP_SIZE)).filter((p) => p != null);
   }
 
   /**
@@ -205,8 +207,9 @@ export class PlayerPieces {
 
   /**
    * PRTS help's hand-area rule: free regular slots automatically receive overflow.
-   * Refill order [ASSUMED]: visible slots right-to-left, followed by the hidden queue in arrival order;
-   * each piece takes the hand's next free slot right-to-left. Recompute runs this after sales, deployments,
+   * Refill order [ASSUMED]: visible slots in the order they fill, followed by the hidden queue in arrival order (the
+   * client's OptimizeHandMap takes the temp pieces in the order of the server's position list);
+   * each piece takes the hand's next free slot (freeSlot). Recompute runs this after sales, deployments,
    * merges, item use and summon removal. Moving into the hand clears the piece's temp deadline;
    * moving within the visible window keeps it. Returns the number moved into the regular hand.
    * @returns {number}
@@ -215,12 +218,13 @@ export class PlayerPieces {
   _fillHandFromTemp() {
     if (this.bagMode) return this._fillZones();
     let moved = 0;
-    const indices = Array.from({ length: TEMP_SIZE }, (_, i) => TEMP_SIZE - 1 - i)
+    const field = this.deployField;
+    const indices = Array.from({ length: TEMP_SIZE }, (_, k) => fillSlot(k, TEMP_SIZE, field))
       .concat(Array.from({ length: Math.max(0, this.temp.length - TEMP_SIZE) }, (_, i) => TEMP_SIZE + i));
     for (const j of indices) {
       const p = this.temp[j];
       if (!p) continue;
-      const i = freeSlot(this.hand);
+      const i = freeSlot(this.hand, this.deployField);
       if (i < 0) break;
       this._detach({ piece: p, area: 'temp', idx: j });
       this.hand[i] = p;
@@ -233,7 +237,7 @@ export class PlayerPieces {
       // through a cast, so that the part does not declare a `temp` of its own (it would win in the merged PlayerState
       // type as `any[] | undefined`: types/README.md "Split classes")
       /** @type {PlayerState} */ (this).temp = new Array(TEMP_SIZE).fill(null);
-      pending.forEach((p, i) => { this.temp[i < TEMP_SIZE ? TEMP_SIZE - 1 - i : i] = p; });
+      pending.forEach((p, i) => { this.temp[i < TEMP_SIZE ? fillSlot(i, TEMP_SIZE, field) : i] = p; });
     }
     return moved;
   }

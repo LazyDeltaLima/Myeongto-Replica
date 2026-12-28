@@ -147,7 +147,7 @@ export function placementContext({ priv, stage, editable, field = 'normal', getC
     board: new Map([...boardAt].map(([k, e]) => [k, e.piece])),
     hand: Array.from({ length: GEO.HAND_SIZE }, (_, i) => handAt.get(i)?.piece),
     temp: Array.isArray(priv?.temp) ? priv.temp : [],
-    deploy, count, cap, bag,
+    deploy, field, count, cap, bag,
     classOf: (p) => /** @type {string} */ (piecePosition(body, p)), // (asked of chess and tokens only)
     tokenOf: (p) => getToken(p.id),
     itemOf: (p) => getItem(p.id),

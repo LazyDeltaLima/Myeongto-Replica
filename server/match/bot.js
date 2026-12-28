@@ -1785,7 +1785,7 @@ export function* botPrepEndSteps(m, ps, job = null) {
   if (job && job.done && job.best !== job.plans[0]) yield* applyPlanSteps(m, ps, job.chosen, job.best);
   // 5. temp → hand / sell / destroy; keep one hand slot free for next round's merges
   resolveTemp(m, ps);
-  if (freeSlot(ps.hand) < 0) freeHandSlot(m, ps);
+  if (freeSlot(ps.hand, ps.deployField) < 0) freeHandSlot(m, ps);
   // what the next prep's bench shed may judge by value: what is owned now (later gains wait for a placement step)
   rememberOwned(ps);
   m.autoPickPersonalChoice(ps, 'bot');
@@ -1908,7 +1908,7 @@ function* buyLoopSteps(m, ps, { fillOnly = false, maxRefreshes = 0 } = {}) {
     if (used >= gd.benchSize - 1 && ownedN > ps.deployCap) sellWeakestHand(m, ps, { keepFresh: true });
     // a full hand refuses every purchase, the third copy of a held pair too (PlayerState.buy, PRTS 卫戍协议/帮助 §手牌区):
     // an affordable one sheds the weakest hand single first (like the shed above, never one of this prep)
-    if (freeSlot(ps.hand) < 0 && ps.shop.slots.some((s) => s && !s.sold && s.kind === 'chess' && ps.priceOf(s) <= ps.funds && ps.completesChessMerge(s.id))) {
+    if (freeSlot(ps.hand, ps.deployField) < 0 && ps.shop.slots.some((s) => s && !s.sold && s.kind === 'chess' && ps.priceOf(s) <= ps.funds && ps.completesChessMerge(s.id))) {
       sellWeakestHand(m, ps, { handOnly: true, keepFresh: true });
     }
     let best = -1;
@@ -1924,7 +1924,7 @@ function* buyLoopSteps(m, ps, { fillOnly = false, maxRefreshes = 0 } = {}) {
       let sc;
       if (s.kind === 'chess') {
         const merges = ps.completesChessMerge(s.id);
-        if (freeSlot(ps.hand) < 0 || (mergesOnly && !merges)) return;
+        if (freeSlot(ps.hand, ps.deployField) < 0 || (mergesOnly && !merges)) return;
         const base = gd.baseIdOf(s.id);
         if (boardFull && !merges && ps.funds - price < reserve) return; // banked (坎诺特)
         sc = buyScore(m, ps, s.id, ctx) - price;
@@ -2007,7 +2007,7 @@ export function* arrangeSteps(m, ps, { final = false, defer = false } = {}) {
   // withdraw board chess that are not chosen (to free cap) when the hand has space
   for (const [, p] of [...ps.board]) {
     if (p.kind !== 'chess' || chosenSet.has(p.uid)) continue;
-    const idx = freeSlot(ps.hand);
+    const idx = freeSlot(ps.hand, ps.deployField);
     if (idx >= 0) tryDo(m, () => ps.move(p.uid, { area: 'hand', idx }));
     else tryDo(m, () => ps.sell(p.uid));
   }
@@ -2075,7 +2075,7 @@ function liftTokens(m, ps) {
   for (const p of [...ps.board.values()]) {
     if (p.kind !== 'token') continue;
     const stack = ps.hand.findIndex((x) => x && x.kind === 'token' && x.ownerUid === p.ownerUid && x.id === p.id);
-    const idx = stack >= 0 ? stack : freeSlot(ps.hand);
+    const idx = stack >= 0 ? stack : freeSlot(ps.hand, ps.deployField);
     if (idx >= 0) tryDo(m, () => ps.move(p.uid, { area: 'hand', idx }));
   }
 }
@@ -2302,7 +2302,7 @@ function useArt(m, ps, item, ctx) {
   const rec = m.gd.item(item.id);
   const keys = (rec && Array.isArray(rec.buffs) ? rec.buffs : []).map((b) => b && b.key);
   if (keys.includes('trap_copy_front_char')) {
-    if (freeSlot(ps.hand) < 0) return;
+    if (freeSlot(ps.hand, ps.deployField) < 0) return;
     const spot = copySpot(m, ps, ctx);
     if (spot) tryDo(m, () => ps.useArt(item.uid, spot[0], spot[1], spot[2]));
     return;
@@ -2343,7 +2343,7 @@ function equipItems(m, ps) {
  * @param {Match} m @param {PlayerState} ps @param {Piece | null} [piece]
  */
 function makeHandRoom(m, ps, piece = null) {
-  const room = () => freeSlot(ps.hand) >= 0 || (piece != null && !ps.temp.includes(piece));
+  const room = () => freeSlot(ps.hand, ps.deployField) >= 0 || (piece != null && !ps.temp.includes(piece));
   if (room()) return true;
   if (sellWeakestHand(m, ps, { handOnly: true }) && room()) return true;
   const gd = ps?.gd || m.gd;
@@ -2382,7 +2382,7 @@ function resolveTemp(m, ps) {
   for (const p of ps.tempPieces()) {
     if (!ps.temp.includes(p)) continue;
     if (ps.bagMode && p.kind === 'item') { resolveQueuedItem(m, ps, p); continue; }
-    const idx = freeSlot(ps.hand); // (a recompute pulls it in; a state set up without one)
+    const idx = freeSlot(ps.hand, ps.deployField); // (a recompute pulls it in; a state set up without one)
     if (idx >= 0 && tryDo(m, () => ps.move(p.uid, { area: 'hand', idx }))) continue;
     if (p.kind === 'chess') {
       if (!sellWeakestHand(m, ps)) tryDo(m, () => ps.sell(p.uid));
@@ -2391,7 +2391,7 @@ function resolveTemp(m, ps) {
       // make room in the hand (sell a bench operator) rather than lose it — only a hand of nothing but items still drops it
       if ((isMutationCell(m.gd, p.id) || ps.autoplay) && makeHandRoom(m, ps, p)) {
         if (!ps.temp.includes(p)) continue;
-        const j = freeSlot(ps.hand);
+        const j = freeSlot(ps.hand, ps.deployField);
         if (j >= 0 && tryDo(m, () => ps.move(p.uid, { area: 'hand', idx: j }))) continue;
       }
       tryDo(m, () => ps.destroy(p.uid));

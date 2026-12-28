@@ -20,14 +20,14 @@ import { consumedOnEquip } from './itemRecord.js';
  * A player's prep state as the judgement reads it.
  * @typedef {{
  *   board: ReadonlyMap<string, DropPiece>, hand: ReadonlyArray<DropPiece | null | undefined>, temp: ReadonlyArray<DropPiece | null | undefined>,
- *   deploy: Map<string, string>, count: number, cap: number, bag: boolean,
+ *   deploy: Map<string, string>, field: string, count: number, cap: number, bag: boolean,
  *   classOf: (piece: DropPiece) => string,
  *   tokenOf: (piece: DropPiece) => { ownerBeside?: unknown, ownerRange?: unknown, ownerRangeOutside?: unknown } | null | undefined,
  *   itemOf: (piece: DropPiece) => { itemType?: unknown, kind?: unknown, noDiy?: unknown } | null | undefined,
  *   isDiy: (piece: DropPiece) => boolean,
  *   gridOf: (owner: DropPiece) => number[][] | null | undefined,
  * }} DropState
- *   board: 'r,c' → piece; deploy: buildDeployMap; count / cap: operators deployed and allowed; bag: 规程's 装备区 (the
+ *   board: 'r,c' → piece; deploy: buildDeployMap on `field` (deploy.js DEPLOY_FIELDS); count / cap: operators deployed and allowed; bag: 规程's 装备区 (the
  *   five visible temp slots hold the items, the hand none); classOf: the placement class of a chess / token (positionClass
  *   of the body it is deployed as); gridOf: an operator's range grid under its loadout, facing RIGHT
  */
@@ -80,11 +80,23 @@ const yes = (act, occupant = null) => ({ ok: true, act, occupant });
 export const pieceDir = (piece) => (piece && isDir(piece.dir) ? piece.dir : DEFAULT_DIR);
 
 /**
- * Index of the free slot to fill (right→left, config.economy.handFillOrder), or -1.
- * @param {ReadonlyArray<unknown>} arr
+ * The k-th slot of a row of `n` (the hand, the five temp slots) in the order the row fills: right → left on the map the
+ * player sees. The official client's ChessMapInfo.GetFirstEmptyHand walks the hand tiles of that map from the highest
+ * column down; the right half of the boss field shows the row mirrored (shared/deploy.js fieldTile), so there slot 0 is
+ * the rightmost and the first (docs/rules/ui.md 「준비 단계의 놓기와 맞바꾸기」).
+ * @param {number} k @param {number} n @param {string} field the deploy field (Match.deployFieldOf)
  */
-export function freeSlot(arr) {
-  for (let i = arr.length - 1; i >= 0; i--) if (arr[i] == null) return i;
+export const fillSlot = (k, n, field) => (field === 'bossR' ? k : n - 1 - k);
+
+/**
+ * Index of the free slot to fill (fillSlot's order), or -1.
+ * @param {ReadonlyArray<unknown>} arr @param {string} field the deploy field
+ */
+export function freeSlot(arr, field) {
+  for (let k = 0; k < arr.length; k++) {
+    const i = fillSlot(k, arr.length, field);
+    if (arr[i] == null) return i;
+  }
   return -1;
 }
 
@@ -205,7 +217,7 @@ function judgeHand(s, { piece, area, idx: own }, idx) {
   if (area === 'hand' && own === idx) return yes('stay');
   const taken = s.hand[idx] != null;
   if (area !== 'board') return yes('move', taken ? 'swap' : null);
-  const free = freeSlot(s.hand);
+  const free = freeSlot(s.hand, s.field);
   return free < 0 ? no('handFull') : { ...yes('move'), slot: taken ? free : idx };
 }
 

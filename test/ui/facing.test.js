@@ -41,7 +41,7 @@ function privWith({ board = [], hand = [] } = {}) {
   return { alive: true, ready: false, funds: 10, board, hand: h, temp: new Array(GEO.TEMP_SIZE).fill(null), deployCap: 8,
     deployCount: board.filter((p) => p.kind === 'chess').length, shop: { level: 3, slots: [] } };
 }
-const ctxFor = (priv) => placementContext({ priv, stage: STAGE, editable: true, getChess, getItem, getToken });
+const ctxFor = (priv, field = 'normal') => placementContext({ priv, stage: STAGE, editable: true, field, getChess, getItem, getToken });
 
 describe('rotation (DESIGN §3: RIGHT (dr,dc) · UP (dc,−dr) · LEFT (−dr,−dc) · DOWN (−dc,dr); row 0 = bottom)', () => {
   test('rotateOffset per direction', () => {
@@ -156,12 +156,15 @@ describe('underframe (research 09 §5): 撤退 / 出售 +N / 销毁', () => {
     assert.equal(underframeActions(ctx, 999999), null);
   });
 
-  test('retreatSlot: the first free bench slot; a full bench → null (for every piece)', () => {
+  test('retreatSlot: the first free bench slot from the right of the map shown; a full bench → null (for every piece)', () => {
     const b = { ...piece(MELEE), row: 9, col: 3 };
     const tok = { uid: ++uid, kind: 'token', id: Object.keys(tokens)[0], count: 1, ownerUid: b.uid, row: 10, col: 4 };
     const hand = [];
-    for (let i = 0; i < 3; i++) hand.push({ idx: i, piece: piece(RANGED) });
-    assert.deepEqual(retreatSlot(ctxFor(privWith({ board: [b], hand })), b.uid), { area: 'hand', idx: 3 });
+    for (const idx of [0, 1, 8, 9]) hand.push({ idx, piece: piece(RANGED) });
+    const priv = privWith({ board: [b], hand });
+    assert.deepEqual(retreatSlot(ctxFor(priv), b.uid), { area: 'hand', idx: 7 });
+    assert.deepEqual(retreatSlot(ctxFor(priv, 'bossL'), b.uid), { area: 'hand', idx: 7 });
+    assert.deepEqual(retreatSlot(ctxFor(priv, 'bossR'), b.uid), { area: 'hand', idx: 2 }, 'the mirrored bench: slot 0 is its right end');
     const full = [];
     for (let i = 0; i < GEO.HAND_SIZE; i++) full.push({ idx: i, piece: piece(RANGED) });
     assert.equal(retreatSlot(ctxFor(privWith({ board: [b], hand: full })), b.uid), null);

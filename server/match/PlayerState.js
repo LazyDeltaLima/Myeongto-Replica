@@ -2,11 +2,11 @@
 //
 // Handlers validate → mutate → recompute bonds → mark the private view dirty. They never throw on bad input; they
 // return `{ ok: true }` or `{ error: ERR.*, detail? }`. Rules (research 00-INDEX §3–§4, 01 A1, 04 §2):
-//   * Hand (整备区) 10 slots filled right→left, temp (临时整备区) 5 visible slots and a hidden queue behind them (PRTS
+//   * Hand (整备区) 10 slots filled right→left on the map shown (shared/drop.js fillSlot), temp (临时整备区) 5 visible slots and a hidden queue behind them (PRTS
 //     "溢出单位无法查看，在临时手牌区出现空位时自动移入"; never sent in m.private). A full hand refuses buys and reward picks —
 //     also one that would complete a merge at once (PRTS 卫戍协议/帮助 §手牌区 "例如招募/购入等通常情况下会增加手牌的操作";
 //     GitHub #82) — and withdrawals, except one whose own summon stack frees a slot. Passive gains (merge results,
-//     grants, returned equipment) overflow into temp, and a free hand slot pulls them back in at once, right→left
+//     grants, returned equipment) overflow into temp, and a free hand slot pulls them back in at once, in that order
 //     (_fillHandFromTemp at every recompute: "常规手牌区出现空位时自动移入"); an occupied temp does not block Ready (the client
 //     only confirms, docs/rules/ui.md).
 //     A temp piece is resolved (chess sold back to the pool, items destroyed, summon stacks removed — they come back at

@@ -17,7 +17,7 @@ export {
   summonExcludedKeys, mergeTile,
 } from '../../shared/deploy.js';
 
-export { pieceDir, freeSlot } from '../../shared/drop.js';
+export { pieceDir, fillSlot, freeSlot } from '../../shared/drop.js';
 
 /**
  * An intent's optional direction: undefined / null ⇒ RIGHT, a direction name ⇒ itself, anything else ⇒ null (invalid).
