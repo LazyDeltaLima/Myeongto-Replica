@@ -59,7 +59,8 @@ const ANY_FREE = [
   'server/sim/content/bands',
   'server/sim/content/bonds/nation',
   'server/sim/content/enemies',
-  'server/sim/content/items/effects',
+  'server/sim/content/garrisons/prep',
+  'server/sim/content/items/**',
   'server/sim/content/kits',
 ];
 

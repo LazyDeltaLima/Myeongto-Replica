@@ -42,14 +42,14 @@ import { bankbookShowValue } from '../../../../shared/showTag.js';
 /** @import { MetaCtx, MetaHandlers, MetaRegistry } from '../../../match/effectsMeta.js' */
 /** @import { PieceView } from '../support/meta.js' */
 /** @import { ShopSlot } from '../../../match/player/economy.js' */
-/** A bounty card of the season's choices (choices.json cards.bounty), read field by field. @typedef {Record<string, any>} BountyCard */
+/** A bounty card of the season's choices (choices.json cards.bounty), read field by field. @typedef {{ payout?: string, effectId?: string, enemyKey: string, [key: string]: unknown }} BountyCard */
 
-const int = (/** @type {number} */ v, d = 0) => (Number.isFinite(v) ? Math.trunc(v) : d);
+const int = (/** @type {unknown} */ v, d = 0) => (Number.isFinite(v) ? Math.trunc(/** @type {number} */ (v)) : d);
 
 /**
  * Params `{ ...bb, ...bbStr }` of the concrete record's buff with official key `key` — or a key a season renamed it to
  * (items/aliases.js) — null when absent.
- * @param {MetaCtx} ctx @param {string | null | undefined} itemId @param {string} key @returns {Record<string, any> | null}
+ * @param {MetaCtx} ctx @param {string | null | undefined} itemId @param {string} key @returns {Record<string, unknown> | null}
  */
 function buffP(ctx, itemId, key) {
   const rec = itemId ? ctx.gd.item(itemId) : null;
@@ -219,7 +219,7 @@ const firstBond = (/** @type {MetaCtx} */ ctx, /** @type {PieceView | null | und
   return Array.isArray(b) && typeof b[0] === 'string' ? b[0] : null;
 };
 const hasBondOf = (/** @type {MetaCtx} */ ctx, /** @type {string} */ id, /** @type {string | null} */ bond) => !!(bond && ctx.gd.chess(id)?.bonds?.includes(bond));
-const nothingToast = (/** @type {MetaCtx} */ ctx, /** @type {Record<string, any>} */ ev) => ctx.toast(msg('{who}：没有可获得的同盟约干员', { who: dn(ctx.gd.item(ev.item?.id)?.name || '') }), 'warn');
+const nothingToast = (/** @type {MetaCtx} */ ctx, /** @type {{ item?: { id: string } | null }} */ ev) => ctx.toast(msg('{who}：没有可获得的同盟约干员', { who: dn(ctx.gd.item(ev.item?.id)?.name || '') }), 'warn');
 
 PREP.push(
   // 简易通讯机 — equip_destory_first_bond_char {count}: "装备时销毁，随机获得1名拥有该干员第一盟约的干员" — 盟约's same-bond
@@ -251,7 +251,7 @@ PREP.push(
   ['equip_destory_skill_pool', null, () => ({
     onEquip(ctx, ev) {
       const p = buffP(ctx, ev.item && ev.item.id, 'equip_destory_skill_pool') || {};
-      const r = ctx.offerBandSkillChoice({ choiceEvent: p.choice_event, desc: ctx.gd.item(ev.item?.id)?.desc ?? '', sourceItemId: ev.item?.id ?? null });
+      const r = ctx.offerBandSkillChoice({ choiceEvent: /** @type {string} */ (p.choice_event), desc: ctx.gd.item(ev.item?.id)?.desc ?? '', sourceItemId: ev.item?.id ?? null });
       if (!r.ok) { ev.error = r.error; ev.detail = r.detail; }
     },
   })],
@@ -365,7 +365,7 @@ export const PREP_BUFF_KEYS = Object.freeze([...new Set(PREP.map(([k]) => k))]);
 /**
  * Register the prep behaviours on the item keys of the season's data (`data`: shared/seasons.js; absent: the default
  * season's) whose records — the normal, golden and Art record of the key — carry their buff keys.
- * @param {MetaRegistry} registry @param {Record<string, any> | null} [data]
+ * @param {MetaRegistry} registry @param {Readonly<Record<string, unknown>> | null} [data]
  */
 export function registerMeta(registry, data = gameData()) {
   const items = (data && data.items) || {};

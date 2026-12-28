@@ -2,7 +2,7 @@
 
 import { growingCounterKey, growingShowValue } from '../../../../../shared/showTag.js';
 import { parseNum as num, splitList as ids } from '../../../../../shared/values.js';
-/** @import { MetaCtx, MetaSource } from '../../../../match/effectsMeta.js' */
+/** @import { MetaCtx, MetaSource, GarrisonRecord, HookEvents, HookFn, RunEv } from '../../../../match/effectsMeta.js' */
 /** @import { Piece } from '../../../../match/player/pieces.js' */
 /** @import { PieceView } from '../../support/meta.js' */
 /**
@@ -10,14 +10,15 @@ import { parseNum as num, splitList as ids } from '../../../../../shared/values.
  * `piece`, `garrisonId`, the record `garrison`, its `bb` / `bbStr` ({} when absent), `where` — 'board', 'hand', … —
  * and `copiedFrom` when a copier runs it). A handler table is `@type {Record<string, GarrisonHandlers>}`, so its
  * methods' `(ctx, ev)` need no `@param`.
- * @typedef {MetaSource & { piece: Piece, garrisonId: string, garrison: Record<string, any>, bb: Record<string, any>,
- *   bbStr: Record<string, any>, where: string }} GarrisonSource
+ * @typedef {MetaSource & { piece: Piece, garrisonId: string, garrison: GarrisonRecord, bb: Record<string, number>,
+ *   bbStr: Record<string, string>, where: string }} GarrisonSource
  * @typedef {Omit<MetaCtx, 'source'> & { source: GarrisonSource }} GarrisonCtx
- * @typedef {{ [hook: string]: (ctx: GarrisonCtx, ev: Record<string, any>) => unknown }} GarrisonHandlers
+ * @typedef {{ [H in keyof HookEvents]?: { fn(ctx: GarrisonCtx, ev: HookEvents[H]): unknown }['fn'] }
+ *   & { run?: { fn(ctx: GarrisonCtx, ev: RunEv): unknown }['fn'], garrisonHooks?: (garrison: GarrisonRecord) => unknown }} GarrisonHandlers
  */
 export { ids, num };
 
-/** "（无需激活盟约）" → false; "使已激活的…" / "当前激活且…" / "自身已激活的盟约" → true. @param {Record<string, any> | null | undefined} g */
+/** "（无需激活盟约）" → false; "使已激活的…" / "当前激活且…" / "自身已激活的盟约" → true. @param {GarrisonRecord | null | undefined} g */
 export function requireActiveOf(g) {
   const d = (g && g.desc) || '';
   if (d.includes('无需激活')) return false;
@@ -81,12 +82,12 @@ export const PREP_CONDITIONS = Object.freeze({
 });
 /**
  * Whether a prep 特质 record's conditionkey (none, or one of PREP_CONDITIONS for its effect key) is one the code reads.
- * @param {Record<string, any>} g
+ * @param {GarrisonRecord} g
 
  */
 export function prepConditionKnown(g) {
   const ck = g?.bbStr?.conditionkey;
-  return ck == null || ck === '' || (PREP_CONDITIONS[g.effectKey] ?? PREP_CONDITIONS['*']).includes(ck);
+  return ck == null || ck === '' || (PREP_CONDITIONS[/** @type {string} */ (g.effectKey)] ?? PREP_CONDITIONS['*']).includes(ck);
 }
 /** @param {GarrisonCtx} ctx @param {PieceView | null | undefined} me */
 export function rowCondition(ctx, me) {

@@ -33,6 +33,7 @@ import { itemKey } from './gamedata.js';
 import { canonicalBuffKey } from '../sim/content/items/aliases.js';
 import { msg, dn } from '../../shared/i18n.js';
 /** @import { MetaCtx, MetaHandlers } from './effectsMeta.js' */
+/** @import { EffectRef } from './PlayerState.js' */
 
 /**
  * @param {unknown} v
@@ -44,7 +45,7 @@ const int = (v, d = 0) => (Number.isFinite(v) ? Math.trunc(/** @type {number} */
  * item record params of the concrete (normal/golden) item
  * @param {MetaCtx} ctx
  * @param {{ id: string } | null | undefined} item
- * @returns {Record<string, any>}
+ * @returns {Record<string, unknown>}
  */
 const paramsOf = (ctx, item) => {
   const rec = item ? ctx.gd.item(item.id) : null;
@@ -55,7 +56,7 @@ const paramsOf = (ctx, item) => {
  * The item gave nothing — the copies are all owned (the shared pool, research 06 §7) or no operator shares the bond — but
  * it is still destroyed ("装备时销毁"): say why instead of swallowing it (GitHub #401, the owner's OK of 2026-10-09).
  * @param {MetaCtx} ctx
- * @param {Record<string, any>} ev
+ * @param {{ item?: { id: string } | null }} ev
  */
 function toastNothing(ctx, ev) {
   const who = ctx.gd.item(ev.item?.id)?.name || '';
@@ -113,7 +114,7 @@ const ITEM_HANDLERS = {
       const n = Math.max(1, int(paramsOf(ctx, ev.item).count, 1));
       for (let k = 0; k < n; k++) {
         const slots = ctx.shopSlots();
-        const idx = slots.map((/** @type {Record<string, any> | null} */ s, /** @type {number} */ i) => (s && s.kind === 'chess' && !s.sold ? i : -1)).filter((/** @type {number} */ i) => i >= 0);
+        const idx = slots.map((/** @type {{ kind: string, sold: boolean } | null} */ s, /** @type {number} */ i) => (s && s.kind === 'chess' && !s.sold ? i : -1)).filter((/** @type {number} */ i) => i >= 0);
         if (!idx.length) break;
         const i = ctx.rng.pick(idx);
         const id = /** @type {{ id: string }} */ (slots[i]).id; // i: a chess slot of idx
@@ -263,7 +264,7 @@ const ITEM_HANDLERS = {
   },
   trap_copy_front_char: {
     onArt(ctx, ev) {
-      const target = ev.targets.find((/** @type {Record<string, any>} */ p) => p.kind === 'chess');
+      const target = ev.targets.find((p) => p.kind === 'chess');
       if (!target) { ev.error = 'BAD_TARGET'; ev.detail = 'no operator in range'; return; }
       const copy = ctx.grantChess(target.id, { requirePool: false });
       if (!copy) { ev.error = 'HAND_FULL'; return; }
@@ -278,7 +279,7 @@ const ITEM_HANDLERS = {
       const rec = ctx.gd.item(ev.item.id);
       const perfectOnly = !!(rec && typeof rec.desc === 'string' && rec.desc.includes('完美'));
       const cards = ((ctx.data.choices && ctx.data.choices.cards && ctx.data.choices.cards.bounty) || [])
-        .filter((/** @type {Record<string, any> | null} */ c) => c && c.tier <= 2 && (perfectOnly ? c.payout === 'perfect' : c.payout === 'kill') && ctx.gd.enemy(c.enemyKey) && !ctx.gd.inactiveEnemies.has(c.enemyKey));
+        .filter((/** @type {{ tier: number, payout?: string, enemyKey: string } | null} */ c) => c && c.tier <= 2 && (perfectOnly ? c.payout === 'perfect' : c.payout === 'kill') && ctx.gd.enemy(c.enemyKey) && !ctx.gd.inactiveEnemies.has(c.enemyKey));
       const card = ctx.rng.pick(cards);
       if (!card) { ev.error = 'BAD_TARGET'; ev.detail = 'no bounty available'; return; }
       ctx.addBounty(card);
@@ -307,8 +308,8 @@ const EFFECT_HANDLERS = {
   builtin_gift: {
     afterElimination: true,
     onRoundStart(ctx) {
-      const ref = /** @type {Record<string, any>} */ (ctx.source.ref); // an effect handler's source carries its ref
-      const p = ref.params || {};
+      const ref = /** @type {EffectRef} */ (ctx.source.ref); // an effect handler's source carries its ref
+      const p = /** @type {{ chessId: string, toPlayerId: string, bonds?: string[] }} */ (ref.params || {});
       const rec = p.chessId ? ctx.gd.chess(p.chessId) : null;
       if (!rec) { ctx.removeEffect(ref.id); return; }
       const to = ctx.player(p.toPlayerId) || mostBondMate(ctx, Array.isArray(p.bonds) ? p.bonds : rec.bonds || []);
@@ -322,22 +323,22 @@ const EFFECT_HANDLERS = {
   // the shared equipment stock has no room for the golden's second copy (upstream 6bfc0827).
   builtin_next_buy_golden_item: {
     onBuy(ctx, ev) {
-      const ref = /** @type {Record<string, any>} */ (ctx.source.ref); // an effect handler's source carries its ref
+      const ref = /** @type {EffectRef} */ (ctx.source.ref); // an effect handler's source carries its ref
       if (ev.kind !== 'item' || !ev.piece || ctx.gd.isGolden(ev.piece.id)) return;
       if (ctx.upgradeItem(ev.piece.uid)) {
-        ref.counter = Math.max(0, (ref.counter || 1) - 1);
-        if (ref.counter <= 0) ctx.removeEffect(ref.id);
+        ref.counter = Math.max(0, (/** @type {number} */ (ref.counter) || 1) - 1);
+        if (/** @type {number} */ (ref.counter) <= 0) ctx.removeEffect(ref.id);
       }
     },
   },
   // 升华: the next purchased operator becomes elite
   builtin_next_buy_elite: {
     onBuy(ctx, ev) {
-      const ref = /** @type {Record<string, any>} */ (ctx.source.ref); // an effect handler's source carries its ref
+      const ref = /** @type {EffectRef} */ (ctx.source.ref); // an effect handler's source carries its ref
       if (ev.kind !== 'chess' || !ev.piece || ctx.gd.isGolden(ev.piece.id)) return;
       if (ctx.promote(ev.piece.uid)) {
-        ref.counter = Math.max(0, (ref.counter || 1) - 1);
-        if (ref.counter <= 0) ctx.removeEffect(ref.id);
+        ref.counter = Math.max(0, (/** @type {number} */ (ref.counter) || 1) - 1);
+        if (/** @type {number} */ (ref.counter) <= 0) ctx.removeEffect(ref.id);
       }
     },
   },
@@ -346,7 +347,7 @@ const EFFECT_HANDLERS = {
 /**
  * Register the built-ins on a registry. Item keys are resolved from the loaded data by buff key.
  * @param {import('./effectsMeta.js').MetaRegistry} reg
- * @param {Readonly<Record<string, any>> | null} [data]
+ * @param {Readonly<Record<string, unknown>> | null} [data]
  */
 export function registerBuiltins(reg, data = null) {
   const d = data ?? getData();
@@ -388,7 +389,7 @@ function mergeHandlers(handlers, buffKeys) {
   for (const [, h] of byKey) for (const name of Object.keys(h)) hooks.add(name);
   for (const hook of hooks) {
     out[hook] = function (ctx, ev) {
-      const item = (ev && ev.item) || (ctx.source && ctx.source.piece);
+      const item = (ev && /** @type {{ item?: { id: string } | null }} */ (ev).item) || (ctx.source && ctx.source.piece);
       const rec = item ? ctx.gd.item(item.id) : null;
       const own = new Set(rec && Array.isArray(rec.buffs) ? rec.buffs.map((/** @type {{ key: string }} */ b) => canonicalBuffKey(b.key)) : []);
       for (const [k, h] of byKey) if (own.has(k) && typeof h[hook] === 'function') h[hook](ctx, ev);

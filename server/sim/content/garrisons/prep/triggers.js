@@ -2,7 +2,7 @@
 
 import { frontPiece } from '../../support/meta.js';
 import { num, selfView, onBoard, chessOnBoard } from './shared.js';
-/** @import { MetaCtx } from '../../../../match/effectsMeta.js' */
+/** @import { MetaCtx, GarrisonRecord } from '../../../../match/effectsMeta.js' */
 /** @import { PieceView } from '../../support/meta.js' */
 
 /** @import { GarrisonHandlers } from './shared.js' */
@@ -16,7 +16,7 @@ export const H = {};
 /** @param {MetaCtx} ctx @param {PieceView | null | undefined} piece */
 const garrisonsOfPiece = (ctx, piece) => {
   const rec = piece ? ctx.chessRecord(piece.id) : null;
-  return /** @type {Record<string, any>[]} */ ((rec && Array.isArray(rec.garrisonIds) ? rec.garrisonIds : []).map((/** @type {string} */ gid) => ctx.gd.garrison(gid)).filter(Boolean));
+  return /** @type {GarrisonRecord[]} */ ((rec && Array.isArray(rec.garrisonIds) ? rec.garrisonIds : []).map((/** @type {string} */ gid) => ctx.gd.garrison(gid)).filter(Boolean));
 };
 /** @param {MetaCtx} ctx @param {PieceView} piece @param {string} eventType */
 const hasEvent = (ctx, piece, eventType) => garrisonsOfPiece(ctx, piece).some((g) => g.eventType === eventType);

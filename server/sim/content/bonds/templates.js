@@ -34,7 +34,7 @@ import { finite as n } from '../../../../shared/values.js';
 
 const num = S.num;
 
-/** `{ ...bb, ...bbStr }` of a bond buff from the match data (ctx.data), or {}. @param {MetaCtx} ctx @param {string} bondId @param {string} key @returns {Record<string, any>} */
+/** `{ ...bb, ...bbStr }` of a bond buff from the match data (ctx.data), or {}. @param {MetaCtx} ctx @param {string} bondId @param {string} key @returns {Record<string, unknown>} */
 export function buff(ctx, bondId, key) {
   const rec = ctx.data && ctx.data.bonds ? ctx.data.bonds[bondId] : null;
   for (const b of (rec && Array.isArray(rec.buffs) ? rec.buffs : [])) {
@@ -115,7 +115,7 @@ function rewardPart(bondId) {
   const h = {};
   for (const hook of HAMMER_HOOKS) {
     h[hook] = (ctx, ev) => {
-      if (hook === 'onLayers' && !(ev && ev.bondId === bondId)) return;
+      if (hook === 'onLayers' && !(ev && /** @type {{ bondId?: string }} */ (ev).bondId === bondId)) return;
       payHammers(ctx, bondId);
     };
   }
@@ -157,7 +157,7 @@ function settleCoins(ctx, bondId) {
 export function settler(bondId, fn) {
   /** @type {MetaHandlers} */
   const h = { onLayers(ctx, ev) { if (ev && ev.bondId === bondId) fn(ctx); } };
-  for (const hook of SETTLE_HOOKS) h[hook] = (ctx) => fn(ctx);
+  for (const hook of SETTLE_HOOKS) h[hook] = (/** @type {MetaCtx} */ ctx) => fn(ctx);
   return h;
 }
 
@@ -242,7 +242,7 @@ function compose(parts) {
 /**
  * Register `bond:<id>` handlers from the season's bond records: each record's templates found in `tables` (template →
  * { bonds, prep }), in PREP_ORDER. A template no table holds runs nothing (tools/season-coverage.mjs reports it).
- * @param {MetaRegistry} registry @param {Record<string, any> | null | undefined} data
+ * @param {MetaRegistry} registry @param {Readonly<Record<string, unknown>> | null | undefined} data
  * @param {ReadonlyArray<Readonly<Record<string, PrepTemplate>>>} tables
  */
 export function registerPrep(registry, data, tables) {

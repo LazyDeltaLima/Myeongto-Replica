@@ -1038,7 +1038,7 @@ function addMark(ctx, ev, data) {
 const BAND_MARK_EFFECT = {
   onRoundStart(ctx) {
     const ref = ctx.source && ctx.source.ref;
-    if (ref && !(ref.data && ref.data.round >= ctx.round)) ctx.removeEffect(ref.id);
+    if (ref && !(ref.data && /** @type {number} */ (ref.data.round) >= ctx.round)) ctx.removeEffect(ref.id);
   },
 };
 
@@ -1085,7 +1085,7 @@ K.skill_mark_shop_equip_tag = (ps) => ({
     if (!rec || rec.itemType !== 'EQUIP') return nothing(ev, 'not equipment');
     if (consumedOnEquip(rec)) return nothing(ev, 'consumed on equip');
     const tag = typeof ps[0].tag === 'string' && ps[0].tag ? ps[0].tag : ev.effectId;
-    if (!ctx.setShopSlot(t.slot, null)) return nothing(ev, 'not removed');
+    if (!ctx.setShopSlot(/** @type {{ slot: number }} */ (t).slot, null)) return nothing(ev, 'not removed');
     addMark(ctx, ev, { effectId: tag, itemId: s.id });
   },
 });
@@ -1130,7 +1130,7 @@ K.skill_add_pos_effect_enemy = (ps) => ({
     const n = ctx.incCounter(CHEST_SEQ, 1);
     ctx.addEffect({
       id: `band:chest:${n}`, key: BAND_CHEST, hidden: true, battle: false, iconKind: 'band',
-      data: { round: ctx.round, bandId: ev.bandId, effectId: ev.effectId, row: t.row, col: t.col, enemyId, coin: Math.max(0, Math.floor(num(p.coin, 0))) },
+      data: { round: ctx.round, bandId: ev.bandId, effectId: /** @type {string} */ (ev.effectId), row: t.row, col: t.col, enemyId, coin: Math.max(0, Math.floor(num(p.coin, 0))) },
     });
     ev.handled = true;
   },

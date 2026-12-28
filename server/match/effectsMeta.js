@@ -63,6 +63,13 @@ import { ascensionRelic } from '../../shared/ascensionRelics.js';
 /** @import { GameData } from './gamedata.js' */
 /** @import { Piece } from './player/pieces.js' */
 /** @import { PreviewState } from './preview.js' */
+/** @import { ShopSlot } from './player/economy.js' */
+/** @import { PlayerBattleInput } from './player/round.js' */
+/** @import { EffectRef } from './PlayerState.js' */
+/** @import { ChoiceCard } from './choices.js' */
+/** @import { PlayerResult, BattleResult } from '../sim/battle/lifecycle.js' */
+/** @import { BandRec, BandSkillEv } from '../sim/content/bands/meta.js' */
+/** @import { SpawnSpec, WaveRoute } from './waves.js' */
 
 /**
  * The state of every player of the match as one string (EffectDispatcher._call: did a 特质's run change anything?). The
@@ -189,7 +196,7 @@ let defaultRegistry = null;
  * Build a registry: engine built-ins first, then every content module's registerMeta (content wins). `data`: the
  * season's data some handlers are built from (shared/seasons.js; absent: the default season's).
  * @param {{ builtins?: boolean, content?: boolean, log?: { error?: (...a: unknown[]) => void, warn?: (...a: unknown[]) => void },
- *   data?: Readonly<Record<string, any>> | null }} [opts]
+ *   data?: Readonly<Record<string, unknown>> | null }} [opts]
  */
 export function createRegistry({ builtins = true, content = true, log = console, data = null } = {}) {
   const reg = new MetaRegistry();
@@ -214,7 +221,7 @@ const seasonRegistries = new WeakMap();
 
 /**
  * The registry built from a season's data (another season's match: Match.js), once per data object.
- * @param {Readonly<Record<string, any>>} data
+ * @param {Readonly<Record<string, unknown>>} data
  */
 export function registryFor(data) {
   let reg = seasonRegistries.get(data);
@@ -243,23 +250,24 @@ export class EffectDispatcher {
     this.errorsByKey = new Map();
   }
 
-  /** @param {string} key @param {string} hook @param {any} e what the handler threw */
+  /** @param {string} key @param {string} hook @param {unknown} e what the handler threw */
   _report(key, hook, e) {
+    const err = /** @type {{ message?: unknown, stack?: unknown } | null | undefined} */ (e);
     if (this.preview) return;
     this.errors++;
-    const msg = `${key}.${hook}: ${e && e.message ? e.message : e}`;
+    const msg = `${key}.${hook}: ${err && err.message ? err.message : e}`;
     const rec = this.errorsByKey.get(msg);
     if (rec) rec.count++;
-    else if (this.errorsByKey.size < 500) this.errorsByKey.set(msg, { count: 1, stack: e && e.stack ? String(e.stack) : null });
+    else if (this.errorsByKey.size < 500) this.errorsByKey.set(msg, { count: 1, stack: err && err.stack ? String(err.stack) : null });
     if (this._errKeys.has(msg)) return;
     this._errKeys.add(msg);
     if (this._errKeys.size > 500) this._errKeys.clear();
-    this.m.log.error?.(`[match ${this.m.roomCode}] meta handler error ${msg}`, e && e.stack ? e.stack.split('\n').slice(0, 4).join(' | ') : '');
+    this.m.log.error?.(`[match ${this.m.roomCode}] meta handler error ${msg}`, err && err.stack ? String(err.stack).split('\n').slice(0, 4).join(' | ') : '');
   }
 
   /**
    * @param {PlayerState} ps @param {string} key @param {MetaHandlers} handler @param {string} hook
-   * @param {MetaSource} source @param {Record<string, any>} ev @param {number} [repeat]
+   * @param {MetaSource} source @param {object} ev @param {number} [repeat]
    */
   _call(ps, key, handler, hook, source, ev, repeat = 1) {
     const fn = typeof handler[hook] === 'function' ? handler[hook] : source.kind === 'garrison' && typeof handler.run === 'function' ? handler.run : null;
@@ -311,12 +319,13 @@ export class EffectDispatcher {
   /**
    * Dispatch a hook for one player. `ev` is passed to every handler (mutable: onPrice writes ev.price, onSold
    * ev.gain, onBattleStart ev.input, …) and returned.
-   * @param {import('./PlayerState.js').PlayerState} ps @param {string} hook @param {Record<string, any>} [ev]
+   * @template {object} E
+   * @param {import('./PlayerState.js').PlayerState} ps @param {string} hook @param {E} [ev]
    * @param {{ quiet?: boolean, skipKey?: string | null }} [opts]
-   * @returns {Record<string, any>}
+   * @returns {E}
    */
-  dispatch(ps, hook, ev = {}, { quiet = false, skipKey = null } = {}) {
-    if (ev.preview && !this.preview) {
+  dispatch(ps, hook, ev = /** @type {E} */ ({}), { quiet = false, skipKey = null } = {}) {
+    if (/** @type {{ preview?: unknown }} */ (ev).preview && !this.preview) {
       // Fresh dispatcher per preview: its errors never enter the match diagnostics.
       // Clone the entire event, including nested effect data and spawn mods, before giving it to any handler.
       const isolated = new EffectDispatcher(this.m, this.registry);
@@ -406,8 +415,8 @@ export class EffectDispatcher {
    * `afterElimination: true` run — 信标's gift still reaches the teammate when its sender is out (builtinMeta.js
    * builtin_gift, GitHub #86). Nothing else of an eliminated player is dispatched.
    */
-  /** @param {PlayerState} ps @param {string} hook @param {Record<string, any>} [ev] */
-  dispatchEliminated(ps, hook, ev = {}) {
+  /** @template {object} E @param {PlayerState} ps @param {string} hook @param {E} [ev] */
+  dispatchEliminated(ps, hook, ev = /** @type {E} */ ({})) {
     if (!ps || ps.alive || this.depth >= MAX_DEPTH) return ev;
     this.depth++;
     try {
@@ -424,7 +433,7 @@ export class EffectDispatcher {
 
   /**
    * Hooks a garrison handler runs on: its eventType's hook, or what `handler.garrisonHooks(garrison)` returns.
-   * @param {MetaHandlers} h @param {Record<string, any>} g the garrison record
+   * @param {MetaHandlers} h @param {GarrisonRecord} g
    * @returns {unknown[]}
    */
   _garrisonHooks(h, g) {
@@ -434,14 +443,14 @@ export class EffectDispatcher {
         if (Array.isArray(list) && list.length) return list;
       } catch (e) { this._report(`garrison:${g.effectKey}`, 'garrisonHooks', e); }
     }
-    return [GARRISON_HOOK[g.eventType]];
+    return [GARRISON_HOOK[/** @type {string} */ (g.eventType)]];
   }
 
   /**
    * Run the owned chess's garrisons of `hook`. `refreshed` (onRefresh): the board / hand chess taken when the dispatch
    * began (refreshPieces) — each runs if it is still on the board or in the hand (where it stands now); a chess gained
    * meanwhile does not run, nor one that left (sold, consumed by a merge, moved to the 临时整备区).
-   * @param {PlayerState} ps @param {string} hook @param {Record<string, any>} ev @param {Piece[] | null} [refreshed]
+   * @param {PlayerState} ps @param {string} hook @param {object} ev @param {Piece[] | null} [refreshed]
    */
   _garrisons(ps, hook, ev, refreshed = null) {
     const gd = ps.gd || this.m.gd;
@@ -460,12 +469,13 @@ export class EffectDispatcher {
         this._call(ps, key, h, hook, { kind: 'garrison', key, piece, garrisonId: gid, garrison: g, bb: g.bb || {}, bbStr: g.bbStr || {}, where }, ev, repeat);
       }
     };
+    const e = /** @type {{ piece?: Piece | null, slot?: ShopSlot | null }} */ (ev);
     if (hook === 'onGain' || hook === 'onSold') {
-      if (ev && ev.piece && ev.piece.kind === 'chess') run(ev.piece, hook === 'onGain' ? 'gained' : 'sold');
+      if (ev && e.piece && e.piece.kind === 'chess') run(e.piece, hook === 'onGain' ? 'gained' : 'sold');
       return;
     }
     if (hook === 'onPrice') {
-      if (ev && ev.slot && ev.slot.kind === 'chess') run(/** @type {Piece} */ ({ uid: 0, kind: 'chess', id: ev.slot.id, items: /** @type {Piece[]} */ ([]) }), 'shop');
+      if (ev && e.slot && e.slot.kind === 'chess') run(/** @type {Piece} */ ({ uid: 0, kind: 'chess', id: e.slot.id, items: /** @type {Piece[]} */ ([]) }), 'shop');
       return;
     }
     if (hook !== 'onPrepStart' && hook !== 'onRoundStart' && hook !== 'onPrepEnd' && hook !== 'onRefresh' && hook !== 'onBattleResult') return;
@@ -523,7 +533,8 @@ export class EffectDispatcher {
   /**
    * Item-specific hook (onEquip / onArt / onDestroy) for one item piece.
    * @param {PlayerState} ps @param {Piece | null | undefined} item @param {Piece | null | undefined} holder @param {string} hook
-   * @param {Record<string, any>} ev
+   * @template {object} E
+   * @param {E} ev
    */
   dispatchItem(ps, item, holder, hook, ev) {
     if (!item || this.depth >= MAX_DEPTH) return ev;
@@ -542,7 +553,7 @@ export class EffectDispatcher {
   /**
    * Run one registry handler directly (choice cards). Returns true when a handler existed.
    * @param {PlayerState} ps @param {string} key @param {string} hook @param {MetaSource} source
-   * @param {Record<string, any>} ev
+   * @param {object} ev
    */
   runKey(ps, key, hook, source, ev) {
     const h = this.registry.get(key);
@@ -617,27 +628,78 @@ export function offerLabel(gd, source) {
  * @param {GameData} gd @param {MetaSource} source
  */
 function grantSpeaker(gd, source) {
-  return offerLabel(gd, source) || (source && source.kind === 'choice' && source.card && source.card.name) || '';
+  return offerLabel(gd, source) || (source && source.kind === 'choice' && source.card && /** @type {string | undefined} */ (source.card.name)) || '';
 }
 
 /**
+ * What each hook's `ev` carries (docs/META.md §2.2 says when each runs and which fields a handler may write).
+ * @typedef {{ round: number, shopFresh?: number[], trigger?: boolean }} RoundEv onRoundStart onPrepStart onPrepEnd
+ * @typedef {{ round: number, income: number, pending: number }} IncomeEv
+ * @typedef {{ piece: Piece, kind: string, source?: string }} GainEv
+ * @typedef {{ piece: Piece, gain: number }} SoldEv
+ * @typedef {{ piece: Piece, price: number }} SellPriceEv
+ * @typedef {{ slots: (ShopSlot | null)[], free: boolean, price: number, source?: string, pinned?: number, trigger?: boolean }} RefreshEv
+ * @typedef {{ acts: boolean }} NextRefreshEv
+ * @typedef {{ slot: ShopSlot, kind: string, id: string, price: number }} PriceEv
+ * @typedef {{ piece: Piece, slot: ShopSlot, price: number, kind: string }} BuyEv
+ * @typedef {{ kind: string, piece: Piece, baseId?: string, itemId?: string, consumed: number[], area?: string | null, fusion?: boolean }} MergeEv
+ * @typedef {{ level: number, price: number }} LevelUpEv
+ * @typedef {{ amount: number, reason: string, total: number }} SpendEv
+ * @typedef {{ input: PlayerBattleInput, kind: string, round: number, spawns?: Array<SpawnSpec | null>, routes?: (WaveRoute | null)[] | null, side?: string | null,
+ *   preview?: boolean }} BattleStartEv
+ * @typedef {{ result: PlayerResult & { bandChestsGone?: string[] }, lpLoss: number, perfect: boolean, unite?: BattleResult | null, boss?: boolean }} BattleResultEv
+ * @typedef {{ card: ChoiceCard & { id: string }, family: unknown, picker: string, forTeammate: boolean }} ChoicePickEv
+ * @typedef {{ item: Piece, target: Piece, golden: boolean, consumed: boolean, keep?: boolean, error?: string | null, detail?: unknown }} EquipEv
+ * @typedef {{ item: Piece, row: number, col: number, dir: string, targets: Piece[], error: string | null, detail?: unknown, used: boolean }} ArtEv
+ * @typedef {{ item: Piece, holder: Piece | null, reason: string }} DestroyEv
+ * @typedef {{ bondId: string, from: number, to: number, reason: string }} LayersEv
+ * @typedef {{ activated: string[], deactivated: string[] }} ActiveBondsEv
+ * @typedef {{ source: string, count: number }} RewardOfferEv
+ * @typedef {{ lp: number }} LpEv onLpOut onLpLost
+ * @typedef {{ onRoundStart: RoundEv, onIncome: IncomeEv, onPrepStart: RoundEv, onPrepEnd: RoundEv, onGain: GainEv, onSold: SoldEv,
+ *   onSellPrice: SellPriceEv, onRefresh: RefreshEv, onNextRefresh: NextRefreshEv, onPrice: PriceEv, onBuy: BuyEv, onSpend: SpendEv,
+ *   onMerge: MergeEv, onLevelUp: LevelUpEv, onBattleStart: BattleStartEv, onBattleResult: BattleResultEv, onChoicePick: ChoicePickEv,
+ *   onEquip: EquipEv, onArt: ArtEv, onDestroy: DestroyEv, onLayers: LayersEv, onActiveBonds: ActiveBondsEv, onBandSkill: BandSkillEv,
+ *   onBandSkillUsed: BandSkillEv, onRewardOffer: RewardOfferEv, onLpOut: LpEv, onRelicTake: object, onLpLost: LpEv }} HookEvents
+ * A 特质's `run`, called on whichever hook its eventType names (and by ctx.triggerGarrisons): the fields such a handler reads.
+ * @typedef {{ trigger?: boolean, result?: PlayerResult, piece?: Piece }} RunEv
+ */
+/**
  * A meta handler's context (makeCtx), one hook's function of (ctx, ev), and a handler set: hook name → its function.
+ * `MetaHook` is the shape of a function whose hook is not known (a composed or looked-up one).
  * `garrisonHooks(garrison)` widens a 特质 handler's hooks (EffectDispatcher._garrisonHooks).
  * @typedef {ReturnType<typeof makeCtx>} MetaCtx
- * @typedef {(ctx: MetaCtx, ev: Record<string, any>) => unknown} MetaHook
- * @typedef {{ afterElimination?: boolean, garrisonHooks?: (garrison: Record<string, any>) => unknown,
- *   [hook: string]: MetaHook | boolean | undefined }} MetaHandlers
+ */
+/**
+ * A hook function of the event `E`. Method-typed, so a set of one event type passes where the hook is not known.
+ * @template E
+ * @typedef {{ fn(ctx: MetaCtx, ev: E): unknown }['fn']} HookFn
+ */
+/**
+ * @typedef {HookFn<object>} MetaHook
+ * @typedef {{ [H in keyof HookEvents]?: HookFn<HookEvents[H]> }} HookTable
+ * @typedef {HookTable & { run?: HookFn<RunEv>, afterElimination?: boolean, garrisonHooks?: (garrison: GarrisonRecord) => unknown,
+ *   [hook: string]: MetaHook | boolean | ((garrison: GarrisonRecord) => unknown) | undefined }} MetaHandlers
+ */
+/**
+ * The records a source carries, read field by field.
+ * @typedef {{ garrisonId?: string, effectKey?: string, eventType?: string, desc?: string, bb?: Record<string, number>,
+ *   bbStr?: Record<string, string>, eventEffect?: string | null, eventTypeIcon?: string | null, [key: string]: unknown }} GarrisonRecord
+ * @typedef {{ name?: string, [key: string]: unknown }} ItemRecord
+ * @typedef {{ uid: number, kind: string, id: string, tier?: number | null, golden?: boolean, items?: { uid: number, id: string }[],
+ *   area: string, holderUid: number | null, idx?: number, [key: string]: unknown }} PieceInfo ctx.piece(uid)
+ * @typedef {{ count?: number, active?: boolean, tier?: number, layers?: number, [key: string]: unknown }} BondState
  */
 /**
  * Where a handler's run comes from (ctx.source): its `kind` and registry `key`, and what that kind carries — a band's
  * `bandId` / `band`, a bond's `bondId` / `bond` (the player's bond state), a 特质's `piece`, `garrison`, `bb`, `bbStr`,
  * `where` (and `copiedFrom` / `triggeredBy` when ctx.triggerGarrisons ran it), an item's `piece`, `holder`, `item`, a
  * persistent effect's `ref`, a choice card's `card`, a 临界 relic's `held` (the player's record of it) and `relic` (the table's).
- * @typedef {{ kind: string, key?: string, bandId?: string | null, band?: Record<string, any> | null, bondId?: string,
- *   bond?: Record<string, any> | null, piece?: Piece, holder?: Piece | null, item?: Record<string, any> | null,
- *   garrisonId?: string, garrison?: Record<string, any>, bb?: Record<string, any>, bbStr?: Record<string, any>,
+ * @typedef {{ kind: string, key?: string, bandId?: string | null, band?: BandRec | null, bondId?: string,
+ *   bond?: BondState | null, piece?: Piece, holder?: Piece | null, item?: ItemRecord | null,
+ *   garrisonId?: string, garrison?: GarrisonRecord, bb?: Record<string, number>, bbStr?: Record<string, string>,
  *   where?: string, trigger?: boolean, copiedFrom?: Piece | null, triggeredBy?: string | null,
- *   ref?: Record<string, any>, card?: Record<string, any>, held?: import('../sim/content/relics.js').HeldRelic,
+ *   ref?: EffectRef, card?: ChoiceCard, held?: import('../sim/content/relics.js').HeldRelic,
  *   relic?: import('../../shared/ascensionRelics.js').AscensionRelic | null }} MetaSource
  */
 
@@ -646,13 +708,14 @@ function grantSpeaker(gd, source) {
  * @param {PlayerState} ps
  * @param {MetaSource} source
  * @param {string} hook
- * @param {Record<string, any> | null} [ev] the event being dispatched (onPrice: ctx.modifyPrice / ctx.setPrice edit ev.price)
+ * @param {object | null} [ev] the event being dispatched (onPrice: ctx.modifyPrice / ctx.setPrice edit ev.price)
  * @param {PreviewState | null} [preview] the isolated dispatcher's preview state (EffectDispatcher.dispatch with ev.preview)
  */
 export function makeCtx(m, ps, source, hook, ev = null, preview = null) {
   // the player's view of the data: its slotted 自选 slots are its operators (0.2.0, player/diy.js) — chessRecord,
   // pieceBonds, a strategy's / 特质's bond and tier reads see the operator; the match's GameData for everyone else
   const gd = ps.gd || m.gd;
+  const priced = /** @type {{ price?: unknown } | null} */ (ev);
   const rng = preview?.rng ?? m.rngMeta;
   // The roll helpers only read pools/data; shadow their RNG receiver without replacing the live match stream.
   const rolls = preview ? Object.assign(Object.create(m), { rngMeta: rng }) : m;
@@ -700,8 +763,7 @@ export function makeCtx(m, ps, source, hook, ev = null, preview = null) {
     piece: (/** @type {number} */ uid) => {
       const l = ps.find(uid);
       if (!l) return null;
-      /** @type {Record<string, any>} */
-      const v = { ...(l.area === 'board' ? ps.pieceView(l.piece, parseKey(l.key)) : view(l.piece)), area: l.area, holderUid: l.holder ? l.holder.uid : null };
+      const v = /** @type {PieceInfo} */ ({ ...(l.area === 'board' ? ps.pieceView(l.piece, parseKey(l.key)) : view(l.piece)), area: l.area, holderUid: l.holder ? l.holder.uid : null });
       if (l.area === 'hand' || l.area === 'temp') v.idx = l.idx;
       return v;
     },
@@ -718,7 +780,7 @@ export function makeCtx(m, ps, source, hook, ev = null, preview = null) {
       const l = ps.find(uid);
       const rec = l && l.piece.kind === 'chess' ? gd.chess(l.piece.id) : null;
       if (!rec || !Array.isArray(rec.garrisonIds)) return [];
-      return /** @type {Record<string, any>[]} */ (rec.garrisonIds.map((/** @type {string} */ gid) => gd.garrison(gid)).filter(Boolean))
+      return /** @type {GarrisonRecord[]} */ (rec.garrisonIds.map((/** @type {string} */ gid) => gd.garrison(gid)).filter(Boolean))
         .map((g) => ({ garrisonId: g.garrisonId, effectKey: g.effectKey, eventType: g.eventType, bb: g.bb || {}, bbStr: g.bbStr || {}, desc: g.desc || '' }));
     },
     stats: () => ({ ...ps.stats }),
@@ -789,8 +851,8 @@ export function makeCtx(m, ps, source, hook, ev = null, preview = null) {
     promotionReward: () => !!ps.pushRewardOffer('merge'),
 
     // ---- prices (onPrice only; the same as writing ev.price)
-    modifyPrice: (/** @type {number} */ delta) => { if (hook === 'onPrice' && ev && Number.isFinite(delta)) ev.price = Math.max(0, (Number(ev.price) || 0) + delta); return ev ? ev.price : null; },
-    setPrice: (/** @type {number} */ v) => { if (hook === 'onPrice' && ev && Number.isFinite(v)) ev.price = Math.max(0, v); return ev ? ev.price : null; },
+    modifyPrice: (/** @type {number} */ delta) => { if (hook === 'onPrice' && priced && Number.isFinite(delta)) priced.price = Math.max(0, (Number(priced.price) || 0) + delta); return priced ? priced.price : null; },
+    setPrice: (/** @type {number} */ v) => { if (hook === 'onPrice' && priced && Number.isFinite(v)) priced.price = Math.max(0, v); return priced ? priced.price : null; },
 
     // ---- layers
     addLayers: (/** @type {string} */ bondId, /** @type {number} */ n, /** @type {{ requireActive?: boolean, reason?: string }} */ opts = {}) => ps.addLayers(bondId, n, { requireActive: !!opts.requireActive, reason: opts.reason || source.key || '' }),
@@ -953,8 +1015,8 @@ export function makeCtx(m, ps, source, hook, ev = null, preview = null) {
     setEffectCounter: (/** @type {string} */ id, /** @type {unknown} */ v) => { const e = ps.effects.find((x) => x.id === id); if (!e) return false; e.counter = v; ps.dirty(); return true; },
 
     // ---- bounties / choices
-    addBounty: (/** @type {Record<string, any>} */ card) => m.addBounty(ps, card),
-    offerBountyChoice: (/** @type {any[]} */ cards, /** @type {string} */ sourceItemId) => m.offerBountyChoice(ps, cards, sourceItemId),
+    addBounty: (/** @type {Parameters<Match['addBounty']>[1]} */ card) => m.addBounty(ps, card),
+    offerBountyChoice: (/** @type {Parameters<Match['offerBountyChoice']>[1]} */ cards, /** @type {string} */ sourceItemId) => m.offerBountyChoice(ps, cards, sourceItemId),
     // 规程's 更换指令 (choiceType SKILL_CHANGE): { choiceEvent, desc, sourceItemId? | sourceBandId? } — match/bandSkill.js
     offerBandSkillChoice: (/** @type {Parameters<Match['offerBandSkillChoice']>[1]} */ opts) => m.offerBandSkillChoice(ps, opts),
 

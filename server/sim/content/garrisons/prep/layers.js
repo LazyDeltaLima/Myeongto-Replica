@@ -36,7 +36,7 @@ H.SERVER_ADD_BOND_CHESS_ALL = {
 
 // 「（每回合至多叠加N层）」 (规程 bb.max: 타락사쿰 garrison_36 16 / 32, 클로저 125, 시 128, 아스트젠 더 라이트체이서 121 18 / 36):
 // the most one run gives each bond — these run once a round (休整期结束时), as 쏜즈's garrison_32 below
-const roundCap = (/** @type {Record<string, any>} */ bb, /** @type {number} */ n) => (num(bb.max, 0) > 0 ? Math.min(n, num(bb.max)) : n);
+const roundCap = (/** @type {Record<string, unknown>} */ bb, /** @type {number} */ n) => (num(bb.max, 0) > 0 ? Math.min(n, num(bb.max)) : n);
 
 /** The bbStr.add_method values SERVER_ADD_BOND_METHOD reads; any other gains nothing (content/coverage.js reports it). */
 export const ADD_METHODS = Object.freeze(['shoplv', 'round_gain_char', 'hand_count', 'same_row', 'same_bond_diff_lv']);
