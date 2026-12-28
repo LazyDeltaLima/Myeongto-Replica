@@ -6,11 +6,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gamedataBase, PINNED_GAMEDATA } from '../tools/gamedata-url.mjs';
 
-test('the activity table and the two enemy tables are pinned at one commit, the others follow master', () => {
+test('the activity table, the battle config of the mode and the two enemy tables are pinned at one commit, the others follow master', () => {
   const sha = PINNED_GAMEDATA['excel/activity_table.json'];
   assert.match(sha, /^[0-9a-f]{40}$/);
   // the current season keeps the enemies it was played with (假想敌：铳 changed in the same update), the operators move on
-  assert.deepEqual(Object.keys(PINNED_GAMEDATA).sort(), ['excel/activity_table.json', 'excel/enemy_handbook_table.json', 'levels/enemydata/enemy_database.json']);
+  assert.deepEqual(Object.keys(PINNED_GAMEDATA).sort(), ['battle/battle_misc_table.json', 'excel/activity_table.json', 'excel/enemy_handbook_table.json', 'levels/enemydata/enemy_database.json']);
   for (const rel of Object.keys(PINNED_GAMEDATA)) assert.ok(gamedataBase(rel).includes(`/${sha}/zh_CN/gamedata/`), rel);
   for (const rel of ['excel/skill_table.json', 'excel/battle_equip_table.json', 'excel/uniequip_table.json', 'excel/character_table.json']) {
     assert.ok(gamedataBase(rel).includes('/master/zh_CN/gamedata/'), rel);

@@ -112,7 +112,8 @@ test('阿戈尔 (bond): bond_aegir_eat_01 on each devour mark as it resolves ([e
   const h = fight({ ops, units, bonds: { egirShip: bondOn(5, 0, [3, 5]) }, foes: [[12, 9]] });
   h.step(1);
   const f = h.unit('fod');
-  assert.deepEqual(tpl(h), [['tplfx', f.id, 'bond_aegir_eat_01', f.id]]);
+  // (and the layers it gave: layer_hint_fx.test.js)
+  assert.deepEqual(tpl(h), [['tplfx', f.id, 'bond_aegir_eat_01', f.id], ['tplfx', f.id, 'common_067_trail_01', null]]);
   const g2 = h.unit('g2');
   kill(h, g2);
   assert.ok(g2.alive, 'the 5-tier free respawn');

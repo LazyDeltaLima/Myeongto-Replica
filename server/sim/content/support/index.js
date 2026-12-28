@@ -491,6 +491,15 @@ export function tplFx(battle, target, effectKey, source = null) {
   battle._ev(['tplfx', target ? target.id : null, effectKey, source ? source.id : null]);
 }
 
+/**
+ * The season's effect for a gain of `bondId`'s layers that comes from no 特质 (bonds.json `gainEffect`, shared/traitFx.js) on
+ * `unit`: the unit the client's AutoChessTriggerGarrisonAbility names, once per trigger that added layers. Display only.
+ * @param {Battle} battle @param {Unit} unit @param {string} bondId
+ */
+export function layerHint(battle, unit, bondId) {
+  tplFx(battle, unit, bondRecord(bondId, battle)?.gainEffect);
+}
+
 /** @type {WeakMap<Battle, Map<string, any>>} */
 const STORES = new WeakMap();
 /**

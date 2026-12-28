@@ -471,6 +471,7 @@ async function loadContext() {
     assets: await loadResearch('07-assets.json'),
   };
 
+  const battleMisc = await loadGamedata('battle/battle_misc_table.json');
   return {
     act, ac, charTable, skillTable, rangeTable, uniequip, battleEquip, handbook, enemyDb,
     // the season's name in the activity table (another season's config seasonName, buildConfig)
@@ -489,6 +490,10 @@ async function loadContext() {
     charPoints: await loadLocalJson('char-points', 'char_points'),
     enemyBindings: await loadLocalJson('enemy-bindings', 'enemy_bindings'),
     buffTemplates: await loadGamedata('battle/buff_template_data.json'),
+    // the effect at the operator whose 特质 (or bond / strategy) raised bond layers (shared/traitFx.js); the 盟约 table keeps a
+    // record per season
+    garrisonHintEffect: required((battleMisc.miscConfig?.AUTOCHESS?.[SEASON] ?? battleMisc.miscConfig?.AUTOCHESS)?.effectConfig,
+      'garrisonHintEffect', `battle_misc_table miscConfig.AUTOCHESS (${SEASON}) effectConfig`),
     enemyStealth: await loadLocalJson('enemy-stealth', 'enemy_stealth', ['enemies']),
     // the other seasons' shop states, for a summon this season's table does not list (summonDisplayType)
     otherShopStates: await loadOtherShopStates(),
@@ -2609,6 +2614,7 @@ function buildBonds(ctx, chess, effects) {
       bb, bbStr, buffs: buffs.map((x) => ({ key: x.key, bb: x.bb, bbStr: x.bbStr })),
       baseParams: baseList, perStackParams: perList,
       members, visibleMembers: members.filter((id) => chess[id].visible),
+      gainEffect: ctx.garrisonHintEffect,
       // (its howToPlay, advice to a player, stays in the research file)
       spec: rb?.spec ? Object.fromEntries(Object.entries(rb.spec).filter(([k]) => k !== 'howToPlay')) : null,
     };
@@ -2650,9 +2656,9 @@ function buildGarrisons(ctx, chess) {
       eventType: g.eventType, eventTypeDesc: g.eventTypeDesc || null, eventTypeIcon: g.eventTypeIcon || null,
       effectType: g.effectType, effectKey: bbStr.key || g.effectType, battleRuneKey: g.battleRuneKey || null,
       charLevel: g.charLevel || 0, bb, bbStr,
-      // 规程's effect over the operator when the 特质 takes effect (a map_v079_buff0N prefab, null for the bond ones — the
-      // client plays map_v079_buff01 for those, shared/traitFx.js); the default season's table has no such field
-      ...('eventEffect' in g ? { eventEffect: g.eventEffect || null } : null),
+      // the effect at the operator when the 特质 takes effect (shared/traitFx.js): 规程's table names one for every type but the
+      // bond ones, whose layer gain plays the season's garrisonHintEffect; 盟约's table has no such field
+      eventEffect: g.eventEffect || (g.eventTypeIcon === 'icon_bond' ? ctx.garrisonHintEffect : null),
       owners: Object.values(chess).filter((c) => c.garrisonIds.includes(id)).map((c) => c.chessId).sort(naturalCmp),
     };
   }

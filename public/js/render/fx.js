@@ -23,8 +23,7 @@
 //                lands on the spot after `t` game s — a launch streak leaves the shooter upwards and the shell drops out
 //                of the sky onto the spot (a long flight climbs out of her first), a closing warning ring marks the spot
 //                meanwhile; 'bombard' is the big explosion at the impact
-//   deploy       drop-in ring + pillar; death dissolve embers; crate splinters; element bursts; leak vignette;
-//                bond-layer glyph pops (screen space, near the top of the field)
+//   deploy       drop-in ring + pillar; death dissolve embers; crate splinters; element bursts; leak vignette
 // Sizes are in tiles × the camera's px per tile at the spot, so effects read alike at every resolution and zoom (3D
 // board or 2D fallback: both project through the same camera). An fx anchored on a unit (extra.id) follows that
 // unit's rendered position when the event happens on it, else it happens at the event's (x, y) (_where).

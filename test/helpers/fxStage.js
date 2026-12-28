@@ -27,7 +27,7 @@ export function nullStage() {
     ready: async () => true,
     canvas(THREE, { side }, onLost) {
       lost[side] = onLost;
-      return (canvases[side] = { canvas: { style: {}, remove() {} }, renderer: renderer(scenes), scene: new THREE.Scene(), n: 0 });
+      return (canvases[side] = { canvas: { style: {}, remove() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 1280, height: 720 }) }, renderer: renderer(scenes), scene: new THREE.Scene(), n: 0 });
     },
     canvases,
     lose: (side) => lost[side](),

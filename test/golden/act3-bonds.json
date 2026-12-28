@@ -290,7 +290,7 @@
       ],
       "enemies": {"enemy_1116_liprr":[11,10,0,1538,75059],"enemy_1116_liprr_2":[4,4,0,184,37325],"enemy_1121_lifbos":[1,1,0,7109,24883]},
       "hooks": [1,33,3300,233,233,283,287,0,19,24,8,7,0,9137,6,18,16,0,1,20,10,0,0],
-      "events": {"atk":279,"deploy":17,"die":24,"dmg":283,"engage":8,"face":11,"fx":26,"layer":10,"skill":15,"spawn":29,"status":73,"swing":242,"text":1,"tplfx":9},
+      "events": {"atk":279,"deploy":17,"die":24,"dmg":283,"engage":8,"face":11,"fx":26,"layer":10,"skill":15,"spawn":29,"status":73,"swing":242,"text":1,"tplfx":12},
       "fx": {"aoe":2,"devour":3,"garrison":5,"liberate":4,"overclock":2,"phase":5,"substitute":1,"summon":3,"swap":1},
       "snaps": "f970dac1 101ad9f7 330636cb bbae10fb 76c986f9 3ac6aad1 30caacff 4fd1af05 7f284c14 c52c6d5b 3c64944c"
     },

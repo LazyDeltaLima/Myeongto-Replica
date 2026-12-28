@@ -1607,9 +1607,11 @@
   回合开始의 `m.layer`가 그 국면의 `m.public`보다 먼저 올 수 있어서 정비 쪽 소리는 남긴다(`installAudio`, `screens/game.js`).
 - 옮긴 방식: upstream은 `_playBondCue`가 노드·토큰을 따로 들고 있었는데, 우리 오디오는 `8a279320`부터 공식 `SoundFXBank` 구조(`_play` + `SfxLimiter`)라 뱅크 채널
   하나로 옮겼다(`_play`의 `channel`, `SfxLimiter.cut`). upstream의 브라우저 e2e(`test/ui/bond-audio.e2e.test.js`)는 옮기지 않았다.
-- [ASSUMED·자료 없음] 공식이 이 소리를 내는 순간: EN 공식 클라에 이벤트 이름 상수(`AudioSignals.ON_ACT1AUTOCHESS_ADD_BOND`)만 있고 그 문자열을 쓰는 곳을 찾지 못했다
-  (2026-10-15). 어느 단계에서 나는지, 전투 중 같은 필드의 다른 박사(联防·보스전) 층에도 나는지는 upstream 판단을 따랐다 — 전투에서는 화면 필드의 모든
-  `layer`에 난다(렌더의 층 팝업과 같음).
+- 공식이 이 소리를 내는 순간(공식 클라에서 확인, 2026-12-28): `AutoChessEffectManager`가 중첩 증가 사건을 받아 이펙트를 만들 때 같이 낸다(fx.md 「특질 발동 이펙트」).
+  한 번의 증가에 맹약이 몇 개 오르든 한 번이고, 전투 중에는 보고 있는 플레이어 자기 전투에서만 난다. 우리는 오른 맹약마다 `layer` 사건이 오지만 같은 틱에 오고
+  채널이 하나(최대 1, popOldest)라 들리는 것은 한 번이다. 맹약 시즌의 보스전·연합 방어에는 증가 자체가 없다.
+  [ASSUMED·서버] 정비에서 특질이 아닌 증가(전략·아이템·임기응변)에도 우리는 소리를 낸다: 공식은 서버 방송(`AutoChessBroadcastParser.BondEffect`)이 올 때 내는데,
+  서버가 언제 보내는지는 클라에 없다. [ASSUMED·CN] 규정에만 있는 증가(우르수스 맹약의 처치, 임시 중첩 장비)도 소리를 낸다.
 - 확인: `test/ui/bond-audio.test.js`(채널·끊기·디코딩 경합·되채움 없음·한 갱신 한 번), `test/match/bond-audio.test.js`(실제 `Match`로 `m.layer`: 단계별·상한·AI 없음).
   [실제 판 이상 없음 2026-10-28] 回合开始·机变·정비 구매(예: 마터호른 두 장 — 쉐라그·고수 층)·전투 중 층 얻음에 소리, 재접속 때 안 남.
 

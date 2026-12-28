@@ -17,6 +17,7 @@ const ROOT = 'zh_CN/gamedata/';
 /** Repository path under zh_CN/gamedata/ → the commit it is read at. */
 export const PINNED_GAMEDATA = Object.freeze({
   'excel/activity_table.json': 'fe7d8d05edc36cf5678a24bfe9e84e891f6cf7ad', // Client 2.7.81, data of 2026-10-22
+  'battle/battle_misc_table.json': 'fe7d8d05edc36cf5678a24bfe9e84e891f6cf7ad', // master holds 规程's 卫戍协议 config only
   'excel/enemy_handbook_table.json': 'fe7d8d05edc36cf5678a24bfe9e84e891f6cf7ad',
   'levels/enemydata/enemy_database.json': 'fe7d8d05edc36cf5678a24bfe9e84e891f6cf7ad',
 });

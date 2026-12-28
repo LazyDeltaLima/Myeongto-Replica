@@ -1,4 +1,4 @@
-// test/render/trait-event-fx.test.js — 规程's 特质 effect (docs/rules/fx.md 「규정 특질 발동 이펙트」): in the prep the server's
+// test/render/trait-event-fx.test.js — 规程's 特质 effect (docs/rules/fx.md 「특질 발동 이펙트」): in the prep the server's
 // m.trait { uid, fx } (main.js → render/fxtrait.js queue → render/app.js frame) plays the prefab once over the piece's
 // view as soon as it exists; in a battle the sim's ['tplfx', holder, prefab] plays it (fxgame.js tplFx, the `map`
 // bundle). Its own file: the effect layer caches the index per process.
@@ -7,7 +7,6 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { createFxLayer } from '../../public/js/render/fxgame.js';
 import { pushTraitFx, drainTraitFx, traitFxPending, clearTraitFx, WAIT_MS } from '../../public/js/render/fxtrait.js';
-import { TRAIT_FX_BUNDLE } from '../../shared/traitFx.js';
 import { familySource } from '../helpers/sourceFamily.js';
 
 const src = (p) => readFileSync(new URL(`../../public/js/${p}`, import.meta.url), 'utf8');
@@ -17,7 +16,7 @@ const view = (uid, id = 100 + uid) => ({ id, uid, info: { id, side: 'player' }, 
 
 function recorder() {
   const played = [];
-  return { played, fx: { statusOnce: (v, b, n) => played.push([v.uid, b, n]) } };
+  return { played, fx: { templateOnce: (v, n) => played.push([v.uid, n]) } };
 }
 
 test('a queued m.trait waits for its piece\'s view, plays once over it, and goes', () => {
@@ -29,7 +28,7 @@ test('a queued m.trait waits for its piece\'s view, plays once over it, and goes
   assert.deepEqual(played, []);
   const views = new Map([['p:5', view(5)]]);
   drainTraitFx(views, fx, true, 1200);
-  assert.deepEqual(played, [[5, TRAIT_FX_BUNDLE, 'map_v079_buff01']]);
+  assert.deepEqual(played, [[5, 'map_v079_buff01']]);
   assert.ok(!traitFxPending());
   drainTraitFx(views, fx, true, 1300);
   assert.equal(played.length, 1, 'once');
@@ -46,7 +45,7 @@ test('a battle on screen plays none; a piece that never shows is dropped after W
   drainTraitFx(views, fx, true, WAIT_MS + 1);
   assert.deepEqual(played, [], 'both too old');
   assert.ok(!traitFxPending());
-  for (const m of [null, {}, { uid: '5', fx: 'map_v079_buff01' }, { uid: 5, fx: 'common_heal_hit_01' }, { uid: 5 }]) pushTraitFx(m, 0);
+  for (const m of [null, {}, { uid: '5', fx: 'map_v079_buff01' }, { uid: 5, fx: '../x' }, { uid: 5 }]) pushTraitFx(m, 0);
   assert.ok(!traitFxPending());
   pushTraitFx({ uid: 5, fx: 'map_v079_buff02' }, 0);
   drainTraitFx(new Map([['p:5', { ...view(5), alive: false }]]), fx, true, 1);

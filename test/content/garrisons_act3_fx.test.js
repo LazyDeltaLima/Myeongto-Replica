@@ -1,13 +1,15 @@
 // 规程's 特质 effect over the operator when the 特质 takes effect (shared/traitFx.js, server/sim/content/garrisons/effects/
-// events.js traitFx; docs/rules/fx.md 「규정 특질 발동 이펙트」): the sim's ['tplfx', holder, prefab] — crossed swords
+// events.js traitFx; docs/rules/fx.md 「특질 발동 이펙트」): the sim's ['tplfx', holder, prefab] — crossed swords
 // (map_v079_buff03) over 莎草 at each skill start (official recording), the chain link (map_v079_buff01) over a bond 特质
-// that gains layers, nothing for a fixed stat 特质 (维伊's 「每叠加2层…」) or on the default season's table.
+// that gains layers, nothing for a fixed stat 特质 (维伊's 「每叠加2层…」). The default season: layer_hint_fx.test.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { ACT3 } from '../helpers/seasonPieces.js';
 import { DataSource, getDefaultSource } from '../../server/sim/simdata.js';
-import { traitEventFx, BOND_TRAIT_FX } from '../../shared/traitFx.js';
+import { traitEventFx } from '../../shared/traitFx.js';
+
+const BOND_TRAIT_FX = 'map_v079_buff01';
 
 function op(id, { g = [], bonds = [] } = {}) {
   return {
@@ -33,18 +35,16 @@ function fight(ops, bonds = {}) {
 const traitFx = (h) => h.eventsOf('tplfx').filter((e) => /^map_v079_buff0/.test(e[2]));
 const done = (h) => { checkInvariants(h.b); assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0])); };
 
-test('the table: battle 特质 → crossed swords, gold → buff04, support → buff02, bond → buff01 (not in the table)', () => {
+test('the table: battle 特质 → crossed swords, gold → buff04, support → buff02, bond → buff01 (its garrisonHintEffect)', () => {
   const G = ACT3.garrisons;
   assert.equal(traitEventFx(G.garrison_44_a), 'map_v079_buff03', '莎草 (the event garrison: the one that plays)');
   assert.equal(traitEventFx(G.garrison_24_a), 'map_v079_buff03', '维伊');
-  assert.equal(G.garrison_51_a.eventEffect, null, '雪猎: null in the table');
   assert.equal(traitEventFx(G.garrison_51_a), BOND_TRAIT_FX, '雪猎: the bond 特质\'s chain link');
   const by = {};
   for (const g of Object.values(G)) (by[g.eventTypeIcon] ??= new Set()).add(traitEventFx(g));
   assert.deepEqual(Object.fromEntries(Object.entries(by).map(([k, v]) => [k, [...v]])), {
     icon_bond: ['map_v079_buff01'], icon_battle: ['map_v079_buff03'], icon_gold: ['map_v079_buff04'], icon_support: ['map_v079_buff02'],
   });
-  assert.equal(traitEventFx({ eventTypeIcon: 'icon_bond' }), null, 'a table without the field (the default season)');
 });
 
 test('莎草 garrison_44 → 233: crossed swords over her at each skill start, once', () => {

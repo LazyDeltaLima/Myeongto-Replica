@@ -21,7 +21,6 @@ import { FxZones } from './zones.js';
  * @import { Lock } from './locks.js'
  * @import { Num, Label } from './numbers.js'
  * @import { Ring, Aura } from './rings.js'
- * @import { Pop } from './arrivals.js'
  * @import { Zone, TileFlash } from './zones.js'
  * @import { OfficialNumbers } from '../num-official.js'
  * @import { Camera } from '../projection.js'
@@ -33,7 +32,7 @@ export class FxSystem {
    *             screen: PIXI.Container }, cam: () => Camera, view?: (id: unknown) => any,
    *           heightAt: (r: number, c: number) => number, settings: any, assets: any, timeScale: () => number,
    *           subProfOf: (defId: string, info?: any) => string|null, screenSize: () => { width: number, height: number },
-   *           fieldTop: () => number, loadLevel?: () => number, redVignette?: any, surfaceLayer?: any, viewport?: any,
+   *           loadLevel?: () => number, redVignette?: any, surfaceLayer?: any, viewport?: any,
    *           fieldRect?: () => any, lookupDef?: (info: any) => any }} ctx
    */
   constructor(ctx) {
@@ -85,8 +84,6 @@ export class FxSystem {
     this.rings = [];          // ground rings { sprite, x, y, z, t, dur, r0, r1, tint }
     /** @type {Ring[]} */
     this.ringFree = [];
-    /** @type {Pop[]} */
-    this.pops = [];           // screen-space pops (bond glyphs)
     /** @type {Zone[]} */
     this.zones = [];          // persistent ground areas (zone / telegraph fx)
     /** @type {Label[]} */
@@ -128,8 +125,6 @@ export class FxSystem {
     this.rings.length = 0;
     for (const a of this.auras.values()) a.sp.destroy({ children: true });
     this.auras.clear();
-    for (const p of this.pops) p.c.destroy({ children: true });
-    this.pops.length = 0;
     this.beamList.length = 0;
     this.beams.clear();
     for (const F of this.flames) this._freeFlame(F);
@@ -157,7 +152,6 @@ export class FxSystem {
     this._offNums?.update(dt); // local patch
     this._updateRings(dt);
     this._updateAuras(dt);
-    this._updatePops(dt);
     this._updateZones(dt);
     this._updateLabels(dt);
     this._updateTileFlashes(dt);

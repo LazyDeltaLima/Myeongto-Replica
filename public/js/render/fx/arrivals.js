@@ -1,13 +1,11 @@
-// public/js/render/fx/arrivals.js — FxSystem deploy, promotion, death, crates and pops.
+// public/js/render/fx/arrivals.js — FxSystem deploy, promotion, death and crates.
 // Installed on FxSystem.prototype by ./system.js (a method container: never instantiated; `this` is the effect system).
 
 /**
  * @import { FxSystem } from './system.js'
- * @typedef {{ c: PIXI.Container, t: number, dur: number, y0: number }} Pop a screen-space pop
  */
 
-import { DMG_STYLE } from '../style.js';
-import { SKILL_GOLD, easeOut } from './limits.js';
+import { SKILL_GOLD } from './limits.js';
 
 export class FxArrivals {
   /** @param {any} view @this {FxSystem} */
@@ -73,62 +71,5 @@ export class FxArrivals {
       });
     }
     this.particle('smoke', p.x, p.y, { add: false, tint: 0x8a7a60, life: 0.7, s0: s / 128 * 0.6, s1: s / 128 * 1.5, a0: 0.45, a1: 0 });
-  }
-
-  /**
-   * Screen-space pop (bond layer gain). `icon` = texture or null.
-   * @param {PIXI.Texture | null} icon @param {string | null} label @param {number} tint @param {number} [i]
-   * @this {FxSystem}
-   */
-  pop(icon, label, tint, i = 0) {
-    const P = this.P;
-    const size = this.ctx.screenSize();
-    const top = this.ctx.fieldTop ? this.ctx.fieldTop() : size.height * 0.2;
-    const c = new P.Container();
-    const x = size.width / 2 + (i % 5 - 2) * 70;
-    c.position.set(x, top);
-    if (icon) {
-      const glow = new P.Sprite(this.tex.glow);
-      glow.anchor.set(0.5); glow.tint = tint; glow.blendMode = P.BLEND_MODES.ADD; glow.scale.set(0.9);
-      const sp = new P.Sprite(icon);
-      sp.anchor.set(0.5);
-      sp.tint = tint;
-      // 46 px along its longer side. A bond icon (app.js 'layer': PIXI.Texture.from(url)) is a 1×1 placeholder until
-      // its image has loaded: sized from that it was drawn 46× too big, ~5000 px over the whole screen for the pop's
-      // 1.4 s (user playtest #4 item 13) — so it is sized once its texture is valid, and hidden until then.
-      const fit = () => {
-        if (sp.destroyed) return;
-        sp.scale.set(46 / Math.max(1, icon.width, icon.height));
-        sp.visible = true;
-      };
-      if (icon.valid) fit();
-      else { sp.visible = false; icon.once('update', fit); }
-      c.addChild(glow, sp);
-    }
-    if (label) {
-      const t = new P.BitmapText(label, { fontName: DMG_STYLE.heal.font, fontSize: 26 });
-      t.anchor.set(0, 0.5);
-      t.position.set(26, 0);
-      c.addChild(t);
-    }
-    this.ctx.layers.screen.addChild(c);
-    this.pops.push({ c, t: 0, dur: 1.4, y0: top });
-    if (this.pops.length > 12) { const o = /** @type {Pop} */ (this.pops.shift()); o.c.destroy({ children: true }); }
-  }
-
-  /** @param {number} dt @this {FxSystem} */
-  _updatePops(dt) {
-    let w = 0;
-    for (const p of this.pops) {
-      p.t += dt;
-      if (p.t >= p.dur) { p.c.destroy({ children: true }); continue; }
-      const k = p.t / p.dur;
-      p.c.position.y = p.y0 - 40 * easeOut(k);
-      p.c.alpha = k < 0.15 ? k / 0.15 : k > 0.7 ? 1 - (k - 0.7) / 0.3 : 1;
-      const s = k < 0.15 ? 0.6 + (k / 0.15) * 0.5 : 1.1 - Math.min(0.1, (k - 0.15));
-      p.c.scale.set(s);
-      this.pops[w++] = p;
-    }
-    this.pops.length = w;
   }
 }

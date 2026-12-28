@@ -72,9 +72,12 @@ test('stepFly: InQuad from where it was made to the place, on real time when `re
   const stepFly = make();
   let stops = 0;
   const l = {
-    inst: { object: { position: new THREE.Vector3() }, stopping: false, stop() { stops++; } },
+    inst: { wait: 0.1, object: { position: new THREE.Vector3() }, stopping: false, stop() { stops++; } },
     fly: { from: new THREE.Vector3(0, 0, 0), to: new THREE.Vector3(4, 0, 0), dur: 0.5, real: true, t: 0, ease: (t) => t * t },
   };
+  stepFly(l, 0.25, 99);
+  assert.equal(l.fly.t, 0, 'it waits for the root\'s _delayToPlay');
+  l.inst.wait = 0;
   stepFly(l, 0.25, 99);
   assert.ok(Math.abs(l.inst.object.position.x - 1) < 1e-9, 'half the time, a quarter of the way');
   assert.equal(stops, 0);
@@ -90,5 +93,5 @@ test('the copies are made at the box point through the emitter node, in the emit
   assert.match(copy, /l\.inst\.def\?\.bundle/);
   assert.match(copy, /if \(e && def\.fly\) startFly\(e\)/);
   assert.match(SRC, /if \(l\.inst\.emitters\?\.length\) stepEmitters\(l\)/);
-  assert.match(SRC, /const FLY_PLACE = \{ 0: '\.dpbox' \}/);
+  assert.match(SRC, /const FLY_PLACE = \{\s*0: '\.dpbox',/);
 });

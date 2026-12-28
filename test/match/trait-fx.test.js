@@ -1,8 +1,9 @@
-// m.trait (docs/rules/fx.md 「규정 특질 발동 이펙트」): 规程's prep 特质 effect — the owner's live { uid, fx } when a piece's
+// m.trait (docs/rules/fx.md 「특질 발동 이펙트」): 规程's prep 特质 effect — the owner's live { uid, fx } when a piece's
 // 特质 runs and changes something: 雪猎 (「获得时」 谢拉格·精准 layers, a bond 特质 → map_v079_buff01) on a real g.buy and when
 // its 「获得时」 runs again (铃兰's 指令: the dispatcher's triggerGarrisons); 投资人's repeat is one; a 特质 whose condition
 // fails (「若同一行有3名干员」 short of three) sends nothing (a maintainer decision, provisional); a shop price (onPrice)
-// sends nothing; the default season (no eventEffect in its table) sends nothing.
+// sends nothing; the default season sends its bond 特质 (the light that flies
+// to the bond bar) and no other.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ACT3_ON_BASE_FIELD } from '../helpers/seasonPieces.js';
@@ -84,7 +85,7 @@ test('规程: a 特质 whose condition fails sends nothing; the same 特质 that
   assert.deepEqual(mine(), [['p_0', { t: 'm.trait', uid: me.uid, fx: m.gd.garrison('garrison_61_a').eventEffect }]]);
 });
 
-test('the default season: a 获得时 特质 sends no m.trait', (t) => {
+test('the default season: 角峰\'s 获得时 raises two bonds and sends one m.trait, the light to the bond bar', (t) => {
   const h = makeMatch({ mode: 'coop', humans: 2, fake: true }).start().toPrep(1);
   t.after(() => h.m.dispose());
   const p = h.ps('p_0');
@@ -92,5 +93,7 @@ test('the default season: a 获得时 特质 sends no m.trait', (t) => {
   h.sent.length = 0;
   assert.ok(buy(h.m, p, 'chess_char_1_02_a').ok); // 角峰 <获得时> 自身所属盟约层数+2
   assert.ok(h.sent.some(([, msg]) => msg.t === 'm.layer'), 'the 特质 ran');
-  assert.deepEqual(traits(h), []);
+  assert.equal(h.sent.filter(([, msg]) => msg.t === 'm.layer').length, 2);
+  const piece = [...p.hand, ...p.board.values()].find((x) => x && x.id === 'chess_char_1_02_a');
+  assert.deepEqual(traits(h), [['p_0', { t: 'm.trait', uid: piece.uid, fx: 'common_067_trail_01' }]]);
 });

@@ -76,7 +76,7 @@ import { ascensionRelic } from '../../shared/ascensionRelics.js';
  * players' own fields — funds, layers, shop, hand, board, counters, effects … — without the engine links (`m`, `gd`), the
  * caches (`_`-prefixed) and the connection flags; Maps and Sets as arrays, an object met twice written once.
  * Cost (measured 2026-11-12 on a desktop x86 machine): ~0.1 ms and ~12 KB for a 4-player room, growing with the players; two per
- * 特质 run, only in 规程 and only for a connected human seat (_traitFx), never on onPrice. Estimated: a human's round
+ * 特质 run that has an effect, only for a connected human seat (_traitFx), never on onPrice. Estimated: a human's round
  * (≲ 60 runs, not measured) ≈ 30 ms at a 2–3× slower server CPU, ≈ 0.05 % of one core per player — a tenth of the core
  * takes ~200 humans preparing at once, and m.private serialises a string of the same size on every change anyway, so
  * that goes first. If it ever shows in a profile: let the handlers report an effect (ctx) instead of comparing — every
@@ -287,7 +287,7 @@ export class EffectDispatcher {
   }
 
   /**
-   * 规程's 特质 effect over the piece whose 特质 runs (shared/traitFx.js; docs/rules/fx.md 「규정 특질 발동 이펙트」): the
+   * The 特质 effect over the piece whose 特质 runs (shared/traitFx.js; docs/rules/fx.md 「특질 발동 이펙트」): the
    * prefab of the owner's live m.trait { uid, fx }, or null when none is sent — 雪猎's chain link when bought (「获得时」) and
    * when 铃兰's 指令 runs it again (official screens). A price (onPrice: 「购买价格为N」, read for every shop slot) is no event;
    * an AI seat or an absent player gets no frame (the state is not compared for them); 投资人's repeats are one effect. Sent

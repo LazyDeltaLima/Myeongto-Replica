@@ -104,6 +104,7 @@ import { whenPlays } from './fx/conds.js';
  *   statusReady(bundle: string, name: string): boolean,
  *   statusStandIn?(bundle?: string, name?: string): unknown,
  *   statusOnce?(view: object, bundle: string, name: string, src?: object | null): void,
+ *   templateOnce?(view: object, name: string): void,
  *   statusLayer?(): unknown,
  *   enemyBuffFx?(view: object, kind: string, tag?: string | null): EnemyBuffs | null,
  *   plays?(): Plays | null,

@@ -45,9 +45,9 @@ export async function withLayer(run, { load = () => 0, unitDef = () => null } = 
 /**
  * Run `run` with the layer playing the extracted effects: { layer, unit, stage, frame, loads, shown }.
  * @param {(o: any) => unknown} run
- * @param {{ load?: () => number, unitDef?: (info: any) => any, quality?: () => string }} [o]
+ * @param {{ load?: () => number, unitDef?: (info: any) => any, quality?: () => string, host?: any }} [o] `host`: the element whose document has the HUD
  */
-export async function withPlayingLayer(run, { load = () => 0, unitDef = () => null, quality = () => 'high' } = {}) {
+export async function withPlayingLayer(run, { load = () => 0, unitDef = () => null, quality = () => 'high', host = null } = {}) {
   const fetch0 = globalThis.fetch, images = stubImages();
   let open = 0;
   globalThis.fetch = async (url) => {
@@ -64,7 +64,7 @@ export async function withPlayingLayer(run, { load = () => 0, unitDef = () => nu
   try {
     await Promise.all([import('../../public/vendor/three.module.js'), import('../../public/js/render/fxplayer.js'), import('../../public/js/render/fxsubmit.js')]);
     const loads = async () => { do { await settle(); } while (open); };
-    layer = createFxLayer({ host: null, above: null, quality, load, unitDef, stage });
+    layer = createFxLayer({ host, above: null, quality, load, unitDef, stage });
     await loads();
     const vp = { width: 1280, height: 720 }, cam = presetCamera('normal', vp);
     const frame = (s = 1 / 30) => { for (let n = Math.max(1, Math.round(s * 30)); n > 0; n--) layer.update(1 / 30, cam, vp); };

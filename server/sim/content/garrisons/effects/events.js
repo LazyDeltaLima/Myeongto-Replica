@@ -97,11 +97,11 @@ function conditionMet(battle, it) {
 }
 
 /**
- * 规程's 特质 effect over its operator (shared/traitFx.js: the record's eventEffect, map_v079_buff01 for a bond one) as a
- * template effect ['tplfx', holder, prefab] — when an event 特质 takes effect: a layer gain that added layers, an effect
- * garrison run (莎草 「每次开启技能时…」: crossed swords over her at each skill, official recording). The fixed
- * stat 特质 (attrByBond 「每叠加N层…」, effects/stats.js) have no event and play nothing. [추정·화면: a gain stopped by its
- * per-battle cap plays nothing; an effect garrison plays even when its effect finds nobody.]
+ * The 特质 effect over its operator (shared/traitFx.js) as a template effect ['tplfx', holder, prefab] — when an event 特质
+ * takes effect: a layer gain that added layers, an effect garrison run (莎草 「每次开启技能时…」: crossed swords over her at
+ * each skill, official recording). The fixed stat 特质 (attrByBond 「每叠加N层…」, effects/stats.js) have no event and play
+ * nothing. A gain stopped by its per-battle cap plays nothing (official client: the event is raised only when a bond
+ * rose). [추정·화면: an effect garrison plays even when its effect finds nobody.]
  * @param {Battle} battle @param {GarrisonInst} it
  */
 function traitFx(battle, it) {

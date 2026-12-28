@@ -22,7 +22,7 @@ node --test test/data.test.js          # integrity tests (+ raw-data cross-check
 Unknown options or a missing option value are errors (exit code 2); `--refresh` and `--offline` are exclusive.
 
 - **Cache.** Official files live under `.cache/gamedata/<repo path>` (`excel/activity_table.json`,
-  `levels/enemydata/enemy_database.json`, `levels/activities/act1autochess/level_*.json`, `battle/buff_template_data.json` (about 30 MB), …) and are fetched from
+  `levels/enemydata/enemy_database.json`, `levels/activities/act1autochess/level_*.json`, `battle/buff_template_data.json` (about 30 MB), `battle/battle_misc_table.json`, …) and are fetched from
   `https://raw.githubusercontent.com/Kengxxiao/ArknightsGameData/master/zh_CN/gamedata/<path>` when missing. `excel/activity_table.json` is read at a fixed commit, the last with the 卫戍协议 sections, and so are the two enemy tables (`excel/enemy_handbook_table.json`, `levels/enemydata/enemy_database.json`): the current season keeps the enemies it was played with, while the operators' changes of later tables apply to it (maintainer decision 2026-11-08; `tools/gamedata-url.mjs`).
   Downloads are validated (must parse as JSON) and written atomically. With `--refresh`, a download that still fails
   after four attempts aborts the build (exit code 1), even if an older cached file exists. Generated files and the
@@ -338,6 +338,7 @@ full-rank build from the others; the build fails unless `atRank` rebuilds every 
 | `buffs[]` | `[{"key":"env_gbuff_new","bb":{…},"bbStr":{"key":"act1autochess_bond_eff_deput"}}, …]` | exact official buffs (e.g. 萨尔贡 has a second buff valid only with `band_narant`) |
 | `baseParams`, `perStackParams` | `["base_def"]`, `["def_per_stack"]` | official descParamBaseList / descParamPerStackList (盟约); 规程 keeps them on the effect instead — `effectDescParamDataDict[effectId].descParamInfos` (descParamBase / descParamPerStack, and descParamMax: a cap, 0 for none, which `effectDescParams[].max` carries); its effects.json records carry the same keys as `descParams` for a direction switch |
 | `members[]`, `visibleMembers[]` | `["chess_char_1_06_a",…]` | base (normal) chessIds incl. hidden / only visible |
+| `gainEffect` | `"common_067_trail_01"` | the season's `garrisonHintEffect` (`battle/battle_misc_table.json`), the same for every bond: played for a gain of its layers that comes from no 特质 |
 | `spec` | `{"tiers":[{"need":"…","effect":"…"}],"formulas":{…},"layerGain":"…",…}` | research 02 implementer spec (null without research) |
 
 ## 4. `garrisons.json` — `{ [garrisonId]: Garrison }` (249; 43 distinct `effectKey`s)
@@ -350,7 +351,7 @@ full-rank build from the others; the build fails unless `atRank` rebuilds every 
 | `effectType` | `"SERVER_ADD_BOND_METHOD"` | |
 | `effectKey` | `"SERVER_ADD_BOND_METHOD"` / `"act1autochess_gar_eff_attrByBond"` | handler key: `bbStr.key` (battle runes) else `effectType` |
 | `battleRuneKey`, `charLevel` | `null`, `0` | |
-| `eventEffect` | `"map_v079_buff03"` / `null` | 规程 only (absent from the default season's table): the effect over the operator when the 特质 takes effect — `shared/traitFx.js` (`null` with `icon_bond`: `map_v079_buff01`) |
+| `eventEffect` | `"map_v079_buff03"` / `"common_067_trail_01"` / `null` | the effect over the operator when the 特质 takes effect (`shared/traitFx.js`): 规程's table names one for every type but `icon_bond`; an `icon_bond` one takes the season's `garrisonHintEffect` (`battle/battle_misc_table.json`); `null` for the other 盟约 ones, whose table has no such field |
 | `bb`, `bbStr` | `{"multi":1}`, `{"add_method":"shoplv","bond":"yanShip"}` | |
 | `owners[]` | `["chess_char_1_03_a"]` | chess carrying it (includes garrisons referenced by other garrisons, which may have no owner) |
 

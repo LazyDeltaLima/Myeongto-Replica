@@ -1,26 +1,18 @@
-// shared/traitFx.js — the effect 规程 plays over an operator when one of its 特质 takes effect (docs/rules/fx.md
-// 「규정 특질 발동 이펙트」).
+// shared/traitFx.js — the effect a 特质 plays over its operator when it takes effect (docs/rules/fx.md 「특질 발동 이펙트」).
 //
-// 规程's garrison table gives each 特质 an `eventEffect` (data/seasons/act3autochess/garrisons.json): map_v079_buff02
-// (support, eventTypeIcon icon_support), _03 (battle, icon_battle: crossed swords) or _04 (gold, icon_gold); the bond
-// ones (icon_bond) have null there, yet the official screen shows map_v079_buff01 (the chain-link icon) over them — over
-// 雪猎 when bought and when 铃兰's 指令 runs its 「获得时」 特质, over the bond 特质 that gain layers in battle (official
-// recordings, maintainer check 2026-11-12). The four prefabs (CN battle/prefabs/effects/map.ab, the `map` bundle) are one
-// look — two icons and a glow rising for 0.6 s at the head (`_spawnLocation` 4) — each with its type's icon. The default
-// season's table has no such field: nothing is played there.
-
-/** The extracted bundle of the four prefabs. */
-export const TRAIT_FX_BUNDLE = 'map';
-/** The bond 特质's effect (not named by the table: the official screen). */
-export const BOND_TRAIT_FX = 'map_v079_buff01';
+// Two official sources. (1) A gain of bond layers: the season's `garrisonHintEffect` (battle_misc_table
+// miscConfig.AUTOCHESS effectConfig): 盟约 common_067_trail_01, a light that flies from the
+// operator's tile to the bond bar; 规程 map_v079_buff01, the chain link at the head. The client makes it once per
+// trigger, however many bonds rose. (2) 规程's garrison table gives every other 特质 an `eventEffect`: map_v079_buff02
+// (support), _03 (battle: crossed swords) or _04 (gold); 盟约's table has no such field and those play nothing.
+//
+// tools/build-data.mjs writes (1) into the bond 特质's `eventEffect` (garrisons.json; null in the official table) and into every
+// bond's `gainEffect` (bonds.json), which the gains that come from no 特质 read (content/support/index.js layerHint).
 
 /**
- * The effect a 特质 plays when it takes effect, or null: its record's `eventEffect`, else map_v079_buff01 for a bond one
- * of a table that has the field.
- * @param {{ eventEffect?: string|null, eventTypeIcon?: string|null }|null|undefined} g a garrisons.json record
+ * The effect a 特质 plays when it takes effect, or null: its record's `eventEffect`.
+ * @param {{ eventEffect?: string|null }|null|undefined} g a garrisons.json record
  */
 export function traitEventFx(g) {
-  if (!g || typeof g !== 'object' || !('eventEffect' in g)) return null;
-  if (typeof g.eventEffect === 'string' && g.eventEffect) return g.eventEffect;
-  return g.eventTypeIcon === 'icon_bond' ? BOND_TRAIT_FX : null;
+  return typeof g?.eventEffect === 'string' && g.eventEffect ? g.eventEffect : null;
 }

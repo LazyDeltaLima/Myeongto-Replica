@@ -517,7 +517,6 @@ export async function createFieldView(host, options = {}) {
   /** @type {AppView | null} */
   let hoverUnit = null;
   let frameMs = 16, fps = 60, lastNow = performance.now();
-  const layerPops = new Map();
   // prep field (render/prepfield.js): identity on the own board, the boss-field half in the Final Assault prep
   let prepXf = IDENTITY;
   /** @type {{ ps: unknown, o: { editable?: unknown, canPlace?: unknown } } | null} */
@@ -607,11 +606,6 @@ export async function createFieldView(host, options = {}) {
     subProfOf: (defId, info = null) => ((info && info.standInFor && data.standIn(defId)) || (info && info.diy && data.diy(defId, info.diy)) || data.chess(defId))?.subProfessionId || null,
     view: (id) => views.get(id) || null,
     screenSize: size,
-    fieldTop: () => {
-      const R = camRect();
-      const p = cam.project((R.c0 + R.c1) / 2, R.r1 + 0.5, 1.6);
-      return Math.max(80, Math.min(size().height * 0.4, p.y));
-    },
   });
   setupCleanup.push(() => fx.destroy());
   ctx.fx = fx;
@@ -2551,18 +2545,8 @@ export async function createFieldView(host, options = {}) {
         if (!(late > 0)) fx.simFx(/** @type {string} */ (e[1]), Number(e[2]), Number(e[3]), e[4]);
         break;
       }
-      case 'layer': {
-        const bondId = e[2], n = Number(e[3]) || 0;
-        if (!(n > 0) || typeof bondId !== 'string') break;
-        const k = bondId;
-        const cur = layerPops.get(k);
-        if (cur && now - cur.t < 0.8) { cur.n += n; break; }
-        layerPops.set(k, { t: now, n });
-        const url = assets.bondIcon ? assets.bondIcon(bondId) : null;
-        fx.pop(url ? urlTexture(P, url) : null, `+${n}`, 0xffffff, layerPops.size);
-        break;
-      }
-      // 'bounty' (coins paid in battle) draws nothing, only sounds (audio.js killCoin): docs/rules/fx.md 「수배 적 머리 위 표식」
+      // 'bounty' (coins paid in battle) and 'layer' (bond layers gained) draw nothing, only sound (audio.js): docs/rules/fx.md
+      // 「수배 적 머리 위 표식」, 「특질 발동 이펙트」
       default: break;
     }
   }

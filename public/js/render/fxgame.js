@@ -225,7 +225,7 @@ import { animPause, backSide, viewHoldsBuff, clipOf, facesBack, idlePause, immun
  *   `ownBuff` / `ownIn`: an enemy cast's own buff effect (its `bundle/prefab`) and the cast's set of those not taken over
  *   by a status (ESkillRec `own`)
  * @typedef {{ from: THREE.Vector3 | null, to: THREE.Vector3 | null, dur: number, real: boolean, t: number,
- *   ease: (t: number) => number }} Fly a FlyToPredefinedLocation flight (startFly)
+ *   ease: (t: number) => number, begin?: (() => void) | null }} Fly a FlyToPredefinedLocation flight (startFly; `begin`: not off yet)
  * @typedef {{ inst: FxInstance | null, tgt: View | null | undefined, x0: number, y0: number, z0?: number, tx: number, ty: number,
  *   tz?: number, k: number, dur: number, arc?: number, key?: string | null, src?: View, back?: number, rate?: number,
  *   phase?: number, ride?: View, d0?: number, gx?: number, gy?: number, still?: boolean, sink?: number,
@@ -1894,13 +1894,18 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   // only AUTOCHESS_BOUND_BAR, so COST is the base battle UI's cost counter = our DP counter (`.dpbox`, ui/combatHud.js).
   // [ASSUMED: its centre; the board the viewer looks at is the viewer's side — the client keeps another side's copy where it is]
   /** @type {Readonly<Record<number, string | undefined>>} */
-  const FLY_PLACE = { 0: '.dpbox' }; // PredefinedLocation COST; others are not drawn by this HUD
+  const FLY_PLACE = {
+    0: '.dpbox',          // PredefinedLocation COST
+    // AUTOCHESS_BOUND_BAR: the client's BoundBarAnchor (act1 / act2autochess_battle_ui_plugin) is a fixed point, the
+    // screen's middle 35 units under its top — the centre of the round bar (34 units under it, css/hud-art.css), over the bond strip
+    8: '.gtop__center',
+  };
   /** @type {Readonly<Record<number, (t: number) => number>>} */
   const EASE = { 1: (t) => t, 5: (t) => t * t }; // DOTween Linear, InQuad (others fall back to InQuad [ASSUMED])
   /** @param {number} loc */
   function flyTarget(loc) {
     const sel = FLY_PLACE[loc];
-    const el = sel && host.ownerDocument?.querySelector(sel);
+    const el = sel && host?.ownerDocument?.querySelector(sel);
     const cv = layers.under?.canvas;
     if (!el || !cv || !camera) return null;
     const r = el.getBoundingClientRect(), c = cv.getBoundingClientRect();
@@ -1914,12 +1919,19 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   /** @param {LiveEntry} l */
   function startFly(l) {
     const f = /** @type {NonNullable<FxDef['fly']>} */ (l.inst.def.fly);
-    const from = l.inst.object.position.clone();
-    // no such place on this screen (the debug arena; 凛御银灰's 战鹰 eagle_flyToHand_01, whose Svash2FlyToPredefinedTokenCard
-    // flies to his eye's deploy card — a card this HUD has not): it stays, and still finishes then
-    const to = flyTarget(f.loc);
-    if (to) l.view = null;   // a spawn on a unit: the flight moves it, not the unit
-    l.fly = { from: f.inv ? to : from, to: f.inv ? from : to, dur: Math.max(1e-3, Number(f.dur) || 0), real: !!f.real, t: 0, ease: EASE[f.ease] || EASE[5] };
+    /** @type {Fly} */
+    const fly = { from: null, to: null, dur: Math.max(1e-3, Number(f.dur) || 0), real: !!f.real, t: 0, ease: EASE[f.ease] || EASE[5] };
+    // the client's `OnPlay` comes after the root's `_delayToPlay`; the place is read then, in a frame: the first effect of a
+    // page is made before the camera has its pose. No such place on this screen (the debug arena; 凛御银灰's 战鹰
+    // eagle_flyToHand_01, whose Svash2FlyToPredefinedTokenCard flies to his eye's deploy card — a card this HUD has not): it
+    // stays, and still finishes then
+    fly.begin = () => {
+      const from = l.inst.object.position.clone(), to = flyTarget(f.loc);
+      if (to) l.view = null;   // a spawn on a unit: the flight moves it, not the unit
+      fly.from = f.inv ? to : from;
+      fly.to = f.inv ? from : to;
+    };
+    l.fly = fly;
   }
   /**
    * One frame of a flying effect: `dt` real seconds, `dtGame` battle seconds; at the end it finishes.
@@ -1928,7 +1940,9 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * @param {number} dtGame
    */
   function stepFly(l, dt, dtGame) {
+    if (l.inst.wait > 0) return;
     const f = /** @type {Fly} */ (l.fly);
+    if (f.begin) { f.begin(); f.begin = null; }
     f.t = Math.min(f.dur, f.t + (f.real ? dt : dtGame));
     if (f.from && f.to) l.inst.object.position.lerpVectors(f.from, f.to, f.ease(f.t / f.dur));
     if (f.t >= f.dur) { l.fly = null; if (!l.inst.stopping) l.inst.stop(); }
@@ -2758,7 +2772,8 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     const inst = new mod.fxp.FxInstance(def, { quality: q(), facing: (view.visFacing ?? view.facing ?? 1) < 0 ? -1 : 1, floor: view.z || 0, tilt: tiltOn(view, def) });
     const anchor = lifted(view, def);
     inst.object.position.set(anchor.x, anchor.y, anchor.z);
-    addLive(inst, { view: anchor, owner: ownerOf(view), unit: view }, layers.over);
+    const l = addLive(inst, { view: anchor, owner: ownerOf(view), unit: view }, layers.over);
+    if (l && def.fly) startFly(l);
     trimLive();
   }
 
@@ -10116,6 +10131,15 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
         if (dry) dryFollow(bundle, n, ownerOf(view) ?? null, ownerOf(view) ?? null);
       });
       playOnce(view, bundle, name, src);
+    },
+    /**
+     * The extracted effect `name` (a data key: tplPrefab) once on `view`, as statusOnce: a prep piece's 特质 effect (fxtrait.js).
+     * @param {View} view
+     * @param {string} name
+     */
+    templateOnce(view, name) {
+      const r = tplPrefab(name);
+      if (r) this.statusOnce(view, r[0], r[1]);
     },
     /**
      * 2026-10-21: a battle unit's Spine clip event (render/app.js ctx.spineEvent): OnDeactivateEffect / OnActivateEffect
