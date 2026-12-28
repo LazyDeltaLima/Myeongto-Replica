@@ -195,8 +195,9 @@ test('ASPD for all: what the round spent, the perfect battles since the pick', (
   m.dispose();
 });
 
-test('《杜林地上环游记》: the first leak of a battle costs no LP — a browser\'s result may say so once, not twice', () => {
-  for (const [n, loss] of [[3, 2], [1, 0]]) {
+test('《杜林地上环游记》: the first leaks of a battle cost no LP — a browser\'s result may say so for that many, not more', () => {
+  const free = V(DURIN).leaks;
+  for (const [n, loss] of [[free + 2, 2], [free, 0]]) {
     const { h, m, ps } = taken(DURIN);
     clear(ps); shortWave(m, n); ps.lp = 20;
     h.drive(() => m.phase === 'SETTLE' && m.round === 4);
@@ -208,24 +209,24 @@ test('《杜林地上环游记》: the first leak of a battle costs no LP — a 
   }
   const cheat = { p_0: { tamper: (result) => { for (const l of result.perPlayer.p_0?.leaked ?? []) l.counted = false; if (result.perPlayer.p_0) result.perPlayer.p_0.perfect = true; return result; } } };
   const { h, m, ps } = taken(DURIN, { perPlayer: cheat });
-  clear(ps); shortWave(m, 3); ps.lp = 20;
+  clear(ps); shortWave(m, free + 2); ps.lp = 20;
   h.drive(() => m.phase === 'SETTLE' && m.round === 4);
   assert.equal(ps.lp, 18, 'the server fought it again');
   m.dispose();
 });
 
 test('《杜林地上环游记》 in a boss field and in 联防', () => {
-  const { m, ps } = taken(DURIN);
+  const { m, ps } = taken(DURIN), n = V(DURIN).leaks + 2;
   const enemyKey = m._normalOpts(ps).spawns.find((s) => s.enemyKey).enemyKey;
   const lost = (kind) => {
     const spec = buildBattleSpec({ battleId: 'x', ...m._normalOpts(ps), kind, data: m.ds });
     const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), new DataSource(DATA, null), { recordEvents: false, quiet: true });
     const meter = attachLpMeter(b);
     b.start();
-    for (let i = 0; i < 3; i++) b.leak(b.spawnEnemy(enemyKey, { routeIndex: spec.spawns[0].routeIndex, sourcePlayerId: ps.playerId }));
+    for (let i = 0; i < n; i++) b.leak(b.spawnEnemy(enemyKey, { routeIndex: spec.spawns[0].routeIndex, sourcePlayerId: ps.playerId }));
     return meter.lp;
   };
-  assert.deepEqual([lost('boss'), lost('hidden'), lost('unite')], [2, 2, 3]);
+  assert.deepEqual([lost('boss'), lost('hidden'), lost('unite')], [2, 2, n]);
   m.dispose();
 });
 
