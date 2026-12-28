@@ -2,8 +2,8 @@
 // the matching action, "正在同步同盟状态…" while a resumed session waits for its room/match state, and "服务器已更新"
 // while a match still runs on a page the server has moved past (ui/buildGuard.js sets ui.buildStale). Outside a
 // match the banner sits at the bottom centre; in a match (html.sp-in-match, set by the match screen) it moves under the
-// top bar so it never covers the combat view switcher or the shop bar. While it shows, html.sp-conn moves the toasts
-// below it (classes instead of CSS :has(), which Firefox ESR / Safari < 15.4 lack).
+// top bar so it never covers the combat view switcher or the shop bar (a class instead of CSS :has(), which Firefox ESR /
+// Safari < 15.4 lack).
 // The deploy's restart countdown (ui/restartNotice.js, ui.restartAt) shows here in its last 5 minutes, ahead of 服务器已更新.
 // Once it is due, and while the page reconnects to the restarted server, the banner says the page reloads by itself
 // (ui/buildGuard.js reloads it as soon as the new build answers) instead of reporting a lost connection.
@@ -18,7 +18,6 @@ import { html, Button, Icon, useTicker } from './components.js';
 import { net, CLIENT_ERR_TEXT } from '../net.js';
 import { useStore, shallowEqual, selectRoute } from '../store.js';
 import { ReconnectMask, battleArt } from './battleArt.js';
-import { useDocClass } from './device.js';
 import { t } from '../../../shared/i18n.js';
 import { restartBannerDue, restartClock } from './restartNotice.js';
 
@@ -26,7 +25,7 @@ import { restartBannerDue, restartClock } from './restartNotice.js';
 const banned = (conn) => conn.status === 'closed' && conn.lastError?.code === 'BANNED';
 
 /**
- * Whether the banner shows for this connection state (mirrors the early returns below).
+ * Whether the banner shows for this connection state.
  * @param {{ status?: string, everOnline?: boolean, lastError?: { code?: string } | null } | null | undefined} conn
  * @param {boolean} entered
  * @param {unknown} restoring
@@ -55,9 +54,7 @@ export function ConnectionBanner() {
   useTicker(conn.status === 'reconnecting' ? 500 : restartAt != null ? 1000 : 0);
   const restartDue = restartBannerDue(restartAt);
   const moving = genMove === 'tab';
-  useDocClass('sp-conn', bannerVisible(conn, entered, restoring, buildStale, restartDue, genMove));
-  if (!entered || banned(conn)) return null;
-  if (conn.status === 'online' && !restoring && !buildStale && !restartDue && !moving) return null;
+  if (!bannerVisible(conn, entered, restoring, buildStale, restartDue, genMove)) return null;
   if (moving && conn.status === 'online' && !restoring) {
     return html`<div class="conn-banner" role="status">
       <${Icon} name="refresh" />
@@ -93,7 +90,6 @@ export function ConnectionBanner() {
       <${Button} size="sm" variant="secondary" icon="refresh" onClick=${() => location.reload()}>${t('刷新页面')}<//>
     </div>`;
   }
-  if (!conn.everOnline && (conn.status === 'connecting' || conn.status === 'handshaking' || conn.status === 'idle')) return null;
   if (conn.status === 'reconnecting' && inGame && battleArt('reconnect').cls) return html`<${ReconnectMask} />`;
   const secs = conn.retryAt ? Math.max(0, Math.ceil((conn.retryAt - Date.now()) / 1000)) : 0;
   const replaced = conn.status === 'closed' && conn.lastError?.code === 'REPLACED';

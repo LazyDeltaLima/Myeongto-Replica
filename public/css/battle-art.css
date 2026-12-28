@@ -469,10 +469,9 @@
 
 /* ---- 卫戍协议 toast (auto_chess_notify_taost) — html.sp-ac-toast while a match screen with the art is open --------- */
 /* root 346 × 114; img_toast_bg (rect 379 × 181 at −18, its 361 × 143 texture 18 / 19 inside: the plate with the "i"
-   mark) behind; the text 230 × 80 at +40, 20 white, line spacing .8. In the middle of the screen [추정: the client's
-   UINotification toast layer]. */
-.sp-ac-toast.sp-in-match .toast-host, .sp-ac-toast.sp-in-match.sp-conn .toast-host { --pu: var(--ui-u, .015rem); top: 50%; transform: translate(-50%, -50%); }
-.sp-ac-toast .toast { position: relative; isolation: isolate; box-sizing: border-box; width: calc(var(--pu) * 346); max-width: none; min-width: 0;
+   mark) behind; the text 230 × 80 at +40, 20 white, line spacing .8. Its place and motion: css/components.css
+   .sp-in-match .toast-host. */
+.sp-ac-toast .toast { --toast-h: calc(var(--pu) * 114); position: relative; isolation: isolate; box-sizing: border-box; width: calc(var(--pu) * 346); max-width: none; min-width: 0;
   min-height: calc(var(--pu) * 114); padding: calc(var(--pu) * 17) calc(var(--pu) * 18) calc(var(--pu) * 17) calc(var(--pu) * 98);
   background: none; border: 0; box-shadow: none; color: #fff; font-size: calc(var(--pu) * 20); line-height: 1.15; }
 .sp-ac-toast .toast::before { content: ''; position: absolute; z-index: -1; left: calc(var(--pu) * -16.42); right: calc(var(--pu) * 1.5);

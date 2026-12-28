@@ -152,7 +152,7 @@ export function useMediaQuery(query, win = globalThis) {
 
 /**
  * Keep a class on <html> while a component is mounted and `on` holds (replaces CSS :has(), which Firefox ESR 115 and
- * Safari < 15.4 lack): the match screen sets sp-in-match, the connection banner sp-conn.
+ * Safari < 15.4 lack): the match screen sets sp-in-match.
  * @param {string} name
  * @param {boolean} [on]
  */

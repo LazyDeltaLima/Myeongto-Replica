@@ -1,8 +1,12 @@
-// Global toast notifications (top-centre stack).
+// Global toast notifications (top-centre stack; in a match the official client's stack at the top right).
 //
 // Imperative API usable from anywhere: `toast(text, kind)`, `toastError(err)`; render <ToastHost/>
 // once near the app root. Identical messages shown within a short window are merged (with a ×N
 // counter) instead of stacking, and the stack is capped so an error storm cannot flood the screen.
+//
+// In a match (html.sp-in-match) the stack follows the client's (UINotification: NotifyViewHost, UINotificationSlideLayouter):
+// a toast stays 3 s after its 0.4 s slide in, a text that is showing is not shown again, a new toast goes below the
+// others, and with more than 5 the oldest slides out. Place and motion: css/components.css.
 
 import { useEffect, useReducer } from '../../vendor/hooks.module.js';
 import { ERR_TEXT } from '../../../shared/constants.js';
@@ -14,6 +18,10 @@ export const TOAST_KINDS = ['info', 'success', 'warn', 'error'];
 const MAX_TOASTS = 4;
 const DEFAULT_MS = { info: 2600, success: 2400, warn: 3200, error: 3600 };
 const MERGE_WINDOW_MS = 2500;
+const LEAVE_MS = 200;
+const MATCH = { max: 5, ms: 3400, leaveMs: 400 };
+/** The match screen is mounted (it keeps the class; the stylesheet reads the same one). */
+const inMatch = () => !!globalThis.document?.documentElement?.classList?.contains('sp-in-match');
 
 let seq = 0;
 /** @typedef {{id:number, text:string, kind:string, count:number, at:number, ttl:number, leaving:boolean}} Toast */
@@ -43,7 +51,12 @@ export function toast(text, kind = 'info', opts = {}) {
   const msg = String(text ?? '').slice(0, 200).trim();
   if (!msg) return -1;
   const now = Date.now();
-  const ttl = Number.isFinite(opts.ttl) && /** @type {number} */ (opts.ttl) > 0 ? /** @type {number} */ (opts.ttl) : DEFAULT_MS[k];
+  const match = inMatch();
+  const ttl = Number.isFinite(opts.ttl) && /** @type {number} */ (opts.ttl) > 0 ? /** @type {number} */ (opts.ttl) : match ? MATCH.ms : DEFAULT_MS[k];
+  if (match) {
+    const showing = toasts.find((t) => !t.leaving && t.text === msg);
+    if (showing) return showing.id;
+  }
   const same = toasts.find((t) => !t.leaving && t.text === msg && t.kind === k && now - t.at < MERGE_WINDOW_MS + t.ttl);
   if (same) {
     toasts = toasts.map((t) => (t === same ? { ...t, count: t.count + 1, at: now, ttl } : t));
@@ -53,8 +66,9 @@ export function toast(text, kind = 'info', opts = {}) {
   }
   const t = { id: ++seq, text: msg, kind: k, count: 1, at: now, ttl, leaving: false };
   toasts = [...toasts, t];
+  if (match) for (const old of toasts.filter((x) => !x.leaving).slice(0, -MATCH.max)) dismissToast(old.id);
   // Cap the stack: drop the oldest immediately.
-  while (toasts.length > MAX_TOASTS) {
+  while (!match && toasts.length > MAX_TOASTS) {
     const old = toasts[0];
     clearTimeout(timers.get(old.id));
     timers.delete(old.id);
@@ -84,7 +98,7 @@ export function dismissToast(id) {
     timers.delete(id);
     toasts = toasts.filter((x) => x.id !== id);
     emit();
-  }, 200));
+  }, inMatch() ? MATCH.leaveMs : LEAVE_MS));
 }
 
 /**

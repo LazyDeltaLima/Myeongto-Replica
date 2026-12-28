@@ -905,13 +905,16 @@ describe('in-match UI (mock harness, headless Chrome)', { skip: !ENABLED && 'set
   }
 
   for (const [w, h] of [[1920, 1080], [1366, 768]]) {
-    test(`toasts clear the top bar capsule; the reconnect banner clears the view switcher (${w}×${h})`, async () => {
+    test(`toasts sit at the top right, clear of the top bar capsule; the reconnect banner clears the view switcher (${w}×${h})`, async () => {
       let { page, problems } = await open('phase=PREP', { w, h });
       await page.evaluate(() => import('/js/ui/toasts.js').then((m) => m.toast('整备区已满', 'error')));
-      await sleep(500);
+      await sleep(600); // the slide in: .4 s
       const toastR = await rectOf(page, '.toast');
-      const cap = await rectOf(page, '.gtop__center');
-      assert.ok(!overlaps(toastR, cap), `toast ${JSON.stringify(toastR)} over the capsule ${JSON.stringify(cap)}`);
+      assert.ok(Math.abs(toastR.right - w) <= 1 && toastR.bottom < h / 2, `toast ${JSON.stringify(toastR)} against the right edge, in the upper half`);
+      // (what the bar shows, not .gtop__center's own box: its transparent ends reach under the toast's corner)
+      const bar = await page.$$eval('.gtop__center .capsule, .gtop__center button', (els) => els.map((el) => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; }));
+      assert.ok(bar.length >= 2, 'the capsule and the bar\'s buttons');
+      for (const r of bar) assert.ok(!overlaps(toastR, r), `toast ${JSON.stringify(toastR)} over the top bar ${JSON.stringify(r)}`);
       assert.deepEqual(problems, []);
       await page.close();
 
@@ -929,8 +932,8 @@ describe('in-match UI (mock harness, headless Chrome)', { skip: !ENABLED && 'set
       const hit = await page.evaluate((x, y, sel) => !!document.elementFromPoint(x, y)?.closest(sel), (vs.left + vs.right) / 2, (vs.top + vs.bottom) / 2, FIELD_CAPTION);
       assert.ok(hit, 'the switcher stays clickable');
       await page.evaluate(() => import('/js/ui/toasts.js').then((m) => m.toast('连接中断', 'error')));
-      await sleep(500);
-      assert.ok(!overlaps(await rectOf(page, '.toast'), banner), 'toasts stack below the banner');
+      await sleep(600);
+      assert.ok(!overlaps(await rectOf(page, '.toast'), banner), 'a toast is clear of the banner');
       assert.deepEqual(problems, []);
       await page.close();
     });

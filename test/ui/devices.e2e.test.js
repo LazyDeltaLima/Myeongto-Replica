@@ -466,16 +466,17 @@ describe('multi-device (Chrome device emulation)', { skip: !ENABLED && 'set SP_E
     assert.ok(r.exit.left >= 47, `exit button clear of the notch (${r.exit.left})`);
     assert.ok(r.corner.bottom <= 390 - 21 + 0.5, 'corner buttons clear of the home indicator');
     await page.screenshot({ path: path.join(OUT, 'device-iphone14-notch.png') });
-    // review regression: a top inset moves the in-match toasts under the top bar once (not twice: margin + top)
+    // review regression: a top inset moves the in-match toasts down once (not twice: margin + top)
     await page.addStyleTag({ content: ':root { --sa-t: 20px !important; }' });
     await page.evaluate(() => import('/js/ui/toasts.js').then((m) => m.toast('整备区已满', 'warn')));
     await page.waitForSelector('.toast');
-    const t = await page.evaluate(() => ({
-      host: document.querySelector('.toast-host').getBoundingClientRect().top,
-      rem: parseFloat(getComputedStyle(document.documentElement).fontSize),
-      official: document.documentElement.classList.contains('sp-ac-toast'), // the official toast sits mid-screen (battle-art.css)
-    }));
-    if (!t.official) assert.ok(Math.abs(t.host - (1.34 * t.rem + 20)) <= 1.5, `toast host at ${t.host} (expected ${1.34 * t.rem + 20})`);
+    const t = await page.evaluate(() => {
+      const probe = document.body.appendChild(Object.assign(document.createElement('i'), { style: 'position: fixed; height: calc(var(--ui-u) * 61.5)' }));
+      const units = probe.getBoundingClientRect().height;
+      probe.remove();
+      return { host: document.querySelector('.toast-host').getBoundingClientRect().top, units };
+    });
+    assert.ok(t.units > 10 && Math.abs(t.host - (t.units + 20)) <= 1, `toast host at ${t.host} (expected ${t.units + 20})`);
     assert.deepEqual(problems, []);
     await page.close();
   });

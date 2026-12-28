@@ -1885,8 +1885,15 @@ upstream UI 12건 + `66297106`의 테스트 조각(관리자 결정 2026-10-09).
   「当前延迟{0}ms」·「PING {0}ms」·「Current ping: {0}ms」), 숫자 색 `gamedata_const` richTextStyles `ping.low/medium/high` #7fa826 / #ec7a00 / #ff3d3d
   (1 / 60 / 200 ms 기준). 그림이 없으면 upstream 알약. 모드 표시 아래(아래 「규정 전투 HUD 모드 표시」, 두 시즌).
 - 위수협약 토스트(`auto_chess_notify_taost`, 공식 클라 `AutoChessUtil.ShowTextToast` — 전투·상점·방·결산의 토스트가 모두 이것): 판 화면이 열려 있고 그림이 있으면
-  모든 토스트를 346×114 판(`img_toast_bg`, 「i」 표시 포함, 텍스처는 rect 379×181 안 18/19) + 글 230×80(+40, 20 흰색)으로, 화면 가운데에(위치 [추정] — 클라
-  일반 토스트 층). `html.sp-ac-toast`(`screens/game.js`).
+  모든 토스트를 346×114 판(`img_toast_bg`, 「i」 표시 포함, 텍스처는 rect 379×181 안 18/19) + 글 230×80(+40, 20 흰색)으로. `html.sp-ac-toast`(`screens/game.js`).
+  - 자리와 움직임(판 화면의 모든 토스트, 그림이 없어도; `css/components.css` `.sp-in-match .toast-host`, `ui/toasts.js` `MATCH`): 화면 오른쪽 끝에 붙고 위에서 61.5단위, 간격 10. 0.4초에
+    오른쪽 밖에서 밀려 들어오고, 3초 뒤 0.4초에 되돌아 나가며 그 아래 토스트가 올라온다. 새 토스트는 맨 아래, 5개를 넘으면 가장 오래된 것부터 나간다. 떠 있는 것과 같은 글은
+    다시 띄우지 않고 시간도 늘리지 않는다. 눌러서 닫히지 않고 밑의 보드가 눌린다(프리팹의 그림·글이 모두 raycast 대상이 아님). 준비 단추 위를 잠깐 덮지만 눌린다.
+  - 근거(EN 공식 클라): `UINotification.HostImpl.SelectLayouter`(`UITextNotifyView`는 `IFloatNotifyView`가 아니라 `UINotificationSlideLayouter`), 씬의 `ui_notification/slide_layout`(위끝 −61.5,
+    `VerticalLayoutGroup` 오른쪽 위 정렬·간격 10), `UINotificationSlideLayouter`(`TWEEN_DURATION` 0.4), `NotifyViewHost`(`DEFAULT_DURATION` 3, `MAX_TOAST_COUNT` 5),
+    `AutoChessUtil.ShowTextToast`(`useDeduplicate` 기본 참), 새 것은 `SetAsLastSibling`. 움직임의 가속은 클라 `DOTweenSettings`의 `defaultEaseType` 6(OutQuad).
+  - 노치 쪽 여백(`--sa-r`·`--sa-t`)만큼 안으로 들인다(우리 휴대폰 규칙). 판 밖(로비·대기실) 토스트는 예전대로 위 가운데.
+  - 확인: `test/toasts.test.js`, `test/ui/mock.e2e.test.js`(자리·연결 배너), `test/ui/devices.e2e.test.js`(노치 여백).
 - 결산 「战斗中...」(`auto_chess_settle_game_player_item` `panel_battle`, 19 #e4e4e4 on `round_battle_bg`): 공식은 탈락해 먼저 결산으로 나간 사람에게 아직 싸우는
   팀원을 보여 주지만, 우리 서버는 판이 끝날 때 모두에게 한 번 결과를 보내 이 상태가 생기지 않는다 — 넣지 않음(먼저 나간 사람의 중간 결산이 서버 기능으로 생기면 그때).
   결산 좋아요는 서버 기능이 필요해 관리자 결정 2026-10-12로 빼 둠(관리자 노트).

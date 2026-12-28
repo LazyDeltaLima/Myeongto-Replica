@@ -1029,7 +1029,7 @@ img.dd__i { opacity: .85; }
 .toast--success { --tc: var(--mint-400); }
 .toast--warn { --tc: var(--amber); }
 .toast--error { --tc: var(--red-premium); }
-/* a fading toast lets presses through (the 卫戍协议 toast sits in the middle of the board) */
+/* a fading toast lets presses through */
 .toast.is-leaving { pointer-events: none; animation: toast-out var(--t-med) var(--ease-in-out) forwards; }
 /* the lobby and the room have a top bar (.topbar 1.1rem, the room's 1.36rem): toasts go under it, never over its title
    (classes set by the screens: html.sp-topbar / html.sp-topbar-tall) */
@@ -1062,16 +1062,22 @@ img.dd__i { opacity: .85; }
 @keyframes conn-in { from { opacity: 0; transform: translate(-50%, .12rem); } }
 @keyframes conn-in-soft { from { opacity: 0; visibility: hidden; transform: translate(-50%, .12rem); } }
 /* In a match the top-centre capsule (round / phase / kills), the ticker strip under it and the bottom centre
-   (combat view switcher, shop bar) are taken: toasts and the connection banner sit below the ticker instead
-   (toasts below the banner while it shows). */
-/* (classes set by js: html.sp-in-match — the match screen is mounted; html.sp-conn — the banner shows. No :has(): Firefox
-   ESR 115 / Safari < 15.4 lack it) */
-.sp-in-match .toast-host { top: calc(1.34rem + var(--sa-t, 0px)); }
+   (combat view switcher, shop bar) are taken: the connection banner sits below the ticker instead. */
+/* (class set by js: html.sp-in-match — the match screen is mounted. No :has(): Firefox ESR 115 / Safari < 15.4 lack it) */
+/* The match's toasts are the client's (UINotificationSlideLayouter; its slide_layout in 1280 × 720 units): against the
+   right edge, 61.5 under the top, 10 apart, a new one below; each slides in from beyond the right edge in .4 s and out
+   the same way while the ones below move up into its place (ui/toasts.js MATCH: how long, how many). The easing is
+   the client's DOTweenSettings default (OutQuad). */
+.sp-in-match .toast-host { --pu: var(--ui-u, .015rem); top: calc(var(--pu) * 61.5 + var(--sa-t, 0px)); left: auto; right: var(--sa-r, 0px);
+  transform: none; align-items: flex-end; gap: calc(var(--pu) * 10); }
+.sp-in-match .toast { animation: toast-slide-in .4s cubic-bezier(.25, .46, .45, .94) backwards; }
+.sp-in-match .toast.is-leaving { animation: toast-slide-out .4s cubic-bezier(.25, .46, .45, .94) forwards; }
+@keyframes toast-slide-in { from { transform: translateX(calc(100% + var(--pu) * 17 + var(--sa-r, 0px))); } }
+@keyframes toast-slide-out { to { transform: translateX(calc(100% + var(--pu) * 17 + var(--sa-r, 0px))); margin-bottom: calc(var(--toast-h, .5rem) * -1); } }
 /* over the board a toast lets presses through (like .ttoast): a refused drop's toast lay right where the next drop and
    the direction wheel go, and swallowed them */
 .sp-in-match .toast { pointer-events: none; cursor: default; }
 .sp-in-match .conn-banner { top: calc(1.34rem + var(--sa-t, 0px)); bottom: auto; }
-.sp-in-match.sp-conn .toast-host { top: calc(2.0rem + var(--sa-t, 0px)); }
 .conn-banner .icon { width: .22rem; height: .22rem; color: var(--orange-hi); }
 .conn-banner__sub { color: var(--text-lo); font-family: var(--font-num); letter-spacing: -.06em; font-size: .15rem; }
 
