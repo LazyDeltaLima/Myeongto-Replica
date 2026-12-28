@@ -38,7 +38,7 @@
 import { useRef, useState } from '../../vendor/hooks.module.js';
 import { html, Icon, TierChip, Button, useScrollEdges } from './components.js';
 import { Img, RichText, GIcon, itemSkillIconUrl } from './gameComponents.js';
-import { ChessDetail, liveStat, RangeGrid, cardRangeGrid, resolveDetail, hpOf, enemyImmunities, RANK, DMG, MorphPairings, MorphGrantLine, PROF_NAME, chessTalents, skillTags, skillTextNote, summonDeployHint, itemText, fmtInterval, fmtRes } from './detailPanel.js';
+import { ChessDetail, liveStat, RangeGrid, cardRangeGrid, resolveDetail, hpOf, enemyImmunities, RANK, DMG, MorphPairings, MorphGrantLine, PROF_NAME, chessTalents, skillTags, skillTextNote, summonDeployHint, itemText, equipHint, fmtInterval, fmtRes } from './detailPanel.js';
 import { abilityRows } from './abilityLines.js';
 import { attackInterval, fmtNum, chessLoadout, pickGetter, standInLoadout, standInLabel, standInTip, standInForText } from './gameLogic.js';
 import { chessPortraitUrl, profIconUrl, uiUrl, enemyIconUrl, factionIconUrl, itemIconUrl, tokenAvatarUrl, skillRecordIconUrl } from '../assetUrls.js';
@@ -418,7 +418,7 @@ export function itemTrapStats(item) {
  * No art (a trap has no 立绘); the class box holds the device card's glyph ([ASSUMED]: the client's TRAP class icon is
  * not extracted). 销毁 stays the underframe's (the card renders it only for a caller that passes `editable` + `onDestroy`).
  * @typedef {{ id?: string, name?: string, itemType?: string, isGolden?: boolean, rangeGrid?: number[][], effectName?: string,
- *   canGiveBond?: boolean, giveBondId?: string, note?: string, flavor?: string, mergeable?: boolean,
+ *   canGiveBond?: boolean, giveBondId?: string, note?: string, flavor?: string, mergeable?: boolean, upgradeNum?: number, upgradeChessId?: string | null,
  *   shopExcluded?: boolean, shopExcludedBy?: string, tier?: number, iconId?: string, trapId?: string,
  *   [key: string]: unknown }} ItemCard  an items.json record
  * @param {{ item: ItemCard | null, piece?: CardPiece | null, editable?: boolean,
@@ -452,7 +452,7 @@ export function ItemDetailArt({ item, piece = null, editable = false, onDestroy 
       item?.flavor ? html`<p key="f" class="dtext dart__flavor">${item.flavor}</p>` : null,
       magic
         ? html`<p key="u" class="dhint"><${Icon} name="info" />${t('将其拖拽至战场上的格子使用')}</p>`
-        : html`<p key="u" class="dhint"><${Icon} name="info" />${t('拖拽至干员身上进行配发（每名干员最多 2 件，配发后无法取下）')}${item?.mergeable ? t('；2 件相同装备自动合成进阶装备') : ''}</p>`,
+        : html`<p key="u" class="dhint"><${Icon} name="info" />${equipHint(item)}</p>`,
       item?.shopExcluded ? html`<p key="x" class="dhint dhint--source"><${Icon} name="info" />${t('调度中心不出售，获取途径：{source}', { source: item.shopExcludedBy || t('效果获得') })}</p>` : null,
       piece && editable && onDestroy ? html`<div key="a" class="dactions"><${Button} variant="danger" onClick=${() => onDestroy(piece, item)}>${t('销毁道具')}<//></div>` : null,
     ].filter(Boolean) },

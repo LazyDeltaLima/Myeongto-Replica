@@ -44,6 +44,7 @@ import { data } from '../data.js';
 import { attackRangeGrid } from '../../../shared/loadoutRecord.js';
 import { SKILL_SUMMON_START_DEPLOY } from '../../../shared/constants.js';
 import { equipSlotsOf } from '../../../shared/drop.js';
+import { itemMerge } from '../../../shared/itemRecord.js';
 import { moduleBadge, fullTraitText } from './loadoutModel.js';
 import { t, tc, N_ } from '../../../shared/i18n.js';
 import { audio } from '../audio.js';
@@ -525,7 +526,7 @@ export function ChessDetail({ chess, piece, unit, snapHp, editable, onSell, bond
   const skSlot = sk && Number.isInteger(sk.index) ? `S${sk.index + 1}` : null;
   const garrison = Array.isArray(c.garrisonIds) && c.garrisonIds[0] ? data.lookup('garrisons', c.garrisonIds[0]) : null;
   const items = Array.isArray(piece?.items) ? piece.items : [];
-  const slots = equipSlotsOf(c);
+  const slots = slotsOf(c);
   // the bonds the unit counts for: its own + a 变形同构体 pairing's (its piece's items; without one: `unitItems` — a
   // teammate's unit's UnitInfo items, a bond popup 同构 row's wearer's)
   const carried = piece ? items : (Array.isArray(unitItems) ? unitItems : []);
@@ -591,7 +592,7 @@ export function ChessDetail({ chess, piece, unit, snapHp, editable, onSell, bond
       ${items.length ? items.map((/** @type {CarriedItem} */ it) => html`<${ItemRow} key=${it.uid} itemId=${it.id} carried=${items} off=${offBonds} />`) : html`<p class="t-dim dempty">${t('拖拽装备至该干员以配发（最多 {n} 件）', { n: slots })}</p>`}
     <//>`
     // no own piece (a teammate's unit, a bond popup's 变形同构体 row): what it carries, read-only
-    : !piece && carried.length ? html`<${Section} key="equip" title=${t('装备')} micro=${`EQUIP ${carried.length}/2`} class="dsec--equip">
+    : !piece && carried.length ? html`<${Section} key="equip" title=${t('装备')} micro=${`EQUIP ${carried.length}/${slots}`} class="dsec--equip">
       ${/** @type {string[]} */ (carried).map((id, i) => html`<${ItemRow} key=${`${i}:${id}`} itemId=${id} carried=${carried} off=${offBonds} />`)}
     <//>` : null;
   const talents = chessTalents(fr);
@@ -605,6 +606,23 @@ export function ChessDetail({ chess, piece, unit, snapHp, editable, onSell, bond
   // a merge-completing shop / reward card: where the elite goes (shopBar mergeHint), right under the header
   if (hint) out.splice(1, 0, html`<p key="merge" class="dhint dhint--merge"><${Icon} name="info" />${t('可晋升：{hint}', { hint })}</p>`);
   return out;
+}
+
+/** Equipment slots of a chess record in the season on screen. @param {{ equipSlots?: unknown } | null} rec */
+const slotsOf = (rec) => equipSlotsOf(rec, data.get('config')?.economy?.equipPerChess);
+
+/**
+ * How a piece of equipment is used, the line under its card's text (both forms: ItemDetail, detailArt.js ItemDetailArt):
+ * the slots an operator has in this season, each operator that has more (规程's “暴躁铁皮”), and the copies a merge takes.
+ * @param {ItemCard | null | undefined} item
+ */
+export function equipHint(item) {
+  const n = slotsOf(null);
+  const more = data.list('chess').filter((c) => !c.isGolden && slotsOf(c) > n)
+    .map((c) => t('，{name} {n} 件、其精锐 {elite} 件', { name: c.name, n: slotsOf(c), elite: slotsOf(data.lookup('chess', c.goldenId)) })).join('');
+  const merge = itemMerge(item);
+  return t('拖拽至干员身上进行配发（每名干员最多 {n} 件{more}，配发后无法取下）', { n, more })
+    + (merge ? t('；{n} 件相同装备自动合成进阶装备', { n: merge.need }) : '');
 }
 
 /**
@@ -636,7 +654,7 @@ export function ItemDetail({ item, piece, editable, onDestroy, offBonds = null }
     ${item.note ? html`<p class="dhint dhint--rule"><${Icon} name="info" />${item.note}</p>` : null}
     ${item.itemType === 'MAGIC'
       ? html`<p class="dhint"><${Icon} name="info" />${t('将其拖拽至战场上的格子使用')}</p>`
-      : html`<p class="dhint"><${Icon} name="info" />${t('拖拽至干员身上进行配发（每名干员最多 2 件，配发后无法取下）')}${item.mergeable ? t('；2 件相同装备自动合成进阶装备') : ''}</p>`}
+      : html`<p class="dhint"><${Icon} name="info" />${equipHint(item)}</p>`}
     ${item.shopExcluded ? html`<p class="dhint dhint--source"><${Icon} name="info" />${t('调度中心不出售，获取途径：{source}', { source: item.shopExcludedBy || t('效果获得') })}</p>` : null}
     ${piece && editable ? html`<div class="dactions"><${Button} variant="danger" onClick=${() => onDestroy(piece, item)}>${t('销毁道具')}<//></div>` : null}`;
 }
