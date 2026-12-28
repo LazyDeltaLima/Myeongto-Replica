@@ -14,6 +14,7 @@ import { handRules, swapBondRecord } from '../../sim/content/bonds/dispatch.js';
 import { handRules as switchHandRules } from '../../sim/content/garrisons/effects/switch.js';
 import { BAND_MARK, BAND_CHEST, STAGE_COUNTER, COMMAND_STAGE_COUNTER } from '../../sim/content/bands/meta.js';
 import { markInputNeeds } from '../../sim/content/bands/battle.js';
+import { ownedKeys } from '../unitTally.js';
 
 /**
  * A board or 整备区 operator of the PlayerBattleInput (chessBattleEntry): its tile (`row` `col` `dir`) or hand `slot`,
@@ -81,6 +82,7 @@ export class PlayerRound {
     this.alive = false;
     this.ready = false;
     this.eliminatedRound = round;
+    this.ownedAtOut = ownedKeys(this.gd, this); // the settlement tells a sold operator from one lost here
     const all = [];
     for (const p of this.board.values()) all.push(p);
     for (const p of this.hand) if (p) all.push(p);

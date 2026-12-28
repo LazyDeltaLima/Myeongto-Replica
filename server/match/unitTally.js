@@ -26,6 +26,7 @@ const MAX_UNIT_ROWS = 24;
 /** @import { GameData } from './gamedata.js' */
 /** @import { PlayerState } from './PlayerState.js' */
 /** @import { Piece } from './player/pieces.js' */
+/** @import { UnitStat } from '../sim/battle/lifecycle.js' */
 /**
  * One row of unitRows.
  * @typedef {{ id: string, golden: boolean, tier: number|null, diy?: object, standInFor?: string, sold?: true,
@@ -46,6 +47,18 @@ function chessFor(byUid, uid) {
 }
 
 /**
+ * The row key of a chess piece: its base chess id, a 自选 slot its pick's charId.
+ * @param {GameData} gd
+ * @param {PlayerState} ps
+ * @param {Piece} piece
+ * @returns {string}
+ */
+function keyOf(gd, ps, piece) {
+  const pick = typeof ps.diyPickOf === 'function' ? ps.diyPickOf(piece.id) : null;
+  return pick ? `diy:${pick.charId}` : gd.baseIdOf(piece.id);
+}
+
+/**
  * The player's row of a chess piece (created on first use); its look follows the latest piece (elite, pick, stand-in).
  * @param {GameData} gd
  * @param {PlayerState} ps
@@ -53,7 +66,7 @@ function chessFor(byUid, uid) {
  */
 function rowOf(gd, ps, piece) {
   const pick = typeof ps.diyPickOf === 'function' ? ps.diyPickOf(piece.id) : null;
-  const key = pick ? `diy:${pick.charId}` : gd.baseIdOf(piece.id);
+  const key = keyOf(gd, ps, piece);
   let row = ps.unitTally.get(key);
   if (!row) ps.unitTally.set(key, (row = { key, id: piece.id, dmg: 0, final: 0, hidden: 0, byType: [0, 0, 0, 0], finalByType: [0, 0, 0, 0], hiddenByType: [0, 0, 0, 0], assist: {}, summon: false }));
   row.id = piece.id;
@@ -72,7 +85,7 @@ function addTypes(to, from, scale) {
  * Add one battle's unitStats of a player.
  * @param {GameData} gd the match's game data
  * @param {PlayerState} ps
- * @param {any[]|undefined} unitStats BattleResult.perPlayer[pid].unitStats
+ * @param {(Partial<UnitStat> | null)[]|undefined} unitStats BattleResult.perPlayer[pid].unitStats
  * @param {{ boss?: 'final'|'hidden'|null, bossCap?: number|null }} [o] a boss round: which leader, and what the server credited
  */
 export function tallyBattle(gd, ps, unitStats, { boss = null, bossCap = null } = {}) {
@@ -82,7 +95,7 @@ export function tallyBattle(gd, ps, unitStats, { boss = null, bossCap = null } =
   const hits = [];
   for (const u of unitStats) {
     if (!u) continue;
-    const piece = (Number.isInteger(u.uid) && chessFor(byUid, u.uid)) || (Number.isInteger(u.ownerUid) && chessFor(byUid, u.ownerUid)) || null;
+    const piece = (Number.isInteger(u.uid) && chessFor(byUid, /** @type {number} */ (u.uid))) || (Number.isInteger(u.ownerUid) && chessFor(byUid, /** @type {number} */ (u.ownerUid))) || null;
     if (piece) hits.push([rowOf(gd, ps, piece), u, u.uid !== piece.uid]);
   }
   let scale = 1;
@@ -109,20 +122,28 @@ export function tallyBattle(gd, ps, unitStats, { boss = null, bossCap = null } =
 }
 
 /**
+ * The row keys of the operators the player holds now: on the board, in the hand and in temp.
+ * @param {GameData} gd
+ * @param {PlayerState} ps
+ * @returns {Set<string>}
+ */
+export function ownedKeys(gd, ps) {
+  const owned = new Set();
+  for (const p of [...ps.board.values(), ...(ps.hand || []), ...(ps.temp || [])]) if (p && p.kind === 'chess') owned.add(keyOf(gd, ps, p));
+  return owned;
+}
+
+/**
  * The player's rows for m.result: every operator that dealt damage or knocked out another player's enemy, most damage
- * first, at most MAX_UNIT_ROWS. `sold`: the operator is no longer the player's (not on the board, in the hand or in temp).
+ * first, at most MAX_UNIT_ROWS. `sold`: the operator was no longer the player's (ownedKeys) at the end of the match, or
+ * for an eliminated or departed player when it went out: the elimination itself takes every piece (PlayerState.ownedAtOut).
  * @param {GameData} gd
  * @param {PlayerState} ps
  * @returns {UnitRow[]}
  */
 export function unitRows(gd, ps) {
   if (!ps || !ps.unitTally) return [];
-  const owned = new Set();
-  for (const p of [...ps.board.values(), ...(ps.hand || []), ...(ps.temp || [])]) {
-    if (!p || p.kind !== 'chess') continue;
-    const pick = typeof ps.diyPickOf === 'function' ? ps.diyPickOf(p.id) : null;
-    owned.add(pick ? `diy:${pick.charId}` : gd.baseIdOf(p.id));
-  }
+  const owned = ps.ownedAtOut || ownedKeys(gd, ps);
   const rows = [];
   for (const r of ps.unitTally.values()) {
     const assistSum = Object.values(r.assist).reduce((s, n) => s + n, 0);

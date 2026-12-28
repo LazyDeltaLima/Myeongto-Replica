@@ -310,6 +310,8 @@ export class PlayerState {
     this.winStreak = 0;
     /** the settlement's per-operator numbers (server/match/unitTally.js): row key → row; kept apart from `stats` */
     this.unitTally = new Map();
+    /** the operators held when the player went out (unitTally.js ownedKeys, set by eliminate); null while still in */
+    this.ownedAtOut = /** @type {Set<string> | null} */ (null);
     /** 联防 as a leaker: enemies its leaks sent in over the match (re-entered or not) and those that still got through */
     this.uniteTally = { sent: 0, through: 0 };
     this.eliminatedRound = /** @type {number | null} */ (null);

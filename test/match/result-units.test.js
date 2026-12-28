@@ -6,6 +6,7 @@
 //   - tallyBattle on its own: a summon counts for its summoner (board summon piece and battle-created unit), leader
 //     damage is capped at what the pool credited the player (a browser-run field counts against its local copy), a
 //     unit no operator stands behind counts for nobody, rows survive elites (one row per base chess) and mark sold ones
+//   - a player who went out (eliminated, departed) keeps its operators unmarked: the elimination takes them, no sale
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -94,6 +95,49 @@ test('real match path, server-run combat, boosted to the Hidden Core: both leade
   assert.ok(res.hiddenReached, 'the boosted run reaches the Hidden Core');
   assert.ok(res.players.some((p) => p.units.some((u) => u.hidden > 0)), 'someone hit the hidden leader');
   assert.ok(res.players.some((p) => p.units.some((u) => u.final > 0)), 'someone hit the Final Assault leader');
+});
+
+test('real match path: an eliminated and a departed player keep their operators unmarked, only one really sold reads sold', () => {
+  const h = makeMatch({ mode: 'coop', difficulty: 'NORMAL', humans: 2, bots: 0, seed: 3, captureFrames: false, clientCombat: true, pace: 'instant' });
+  h.autoHumans();
+  const m = h.m;
+  m.start();
+  const held = new Map();
+  const base = (id) => m.gd.baseIdOf(id);
+  const bases = (ps) => new Set([...ps.board.values(), ...ps.hand, ...ps.temp].filter((p) => p && p.kind === 'chess').map((p) => base(p.id)));
+  /** Sell every copy of the player's operator with the most damage, then note what it still holds. */
+  const sellBest = (ps) => {
+    const best = [...ps.unitTally.values()].filter((r) => bases(ps).has(r.key)).sort((a, b) => b.dmg - a.dmg)[0];
+    assert.ok(best && best.dmg > 0, `${ps.playerId} has an operator that dealt damage`);
+    for (const p of [...ps.board.values(), ...ps.hand, ...ps.temp]) if (p && p.kind === 'chess' && base(p.id) === best.key) m.handle(ps.playerId, { t: 'g.sell', uid: p.uid });
+    assert.ok(!bases(ps).has(best.key), `${ps.playerId} sold it`);
+    return best.key;
+  };
+  const out = (ps) => { held.set(ps.playerId, bases(ps)); };
+  h.run(() => m.phase === PHASE.PREP && m.round >= 5, { maxSteps: 5e6 });
+  const gone = h.ps('p_1'), fallen = h.ps('p_0');
+  const sold = sellBest(gone);
+  out(gone);
+  m.onLeave('p_1');
+  sellBest(fallen);
+  // out of LP at this round's settlement: the elimination there clears the board
+  const eliminate = fallen.eliminate;
+  fallen.eliminate = function (round) { out(this); return eliminate.call(this, round); };
+  fallen.lp = 0;
+  h.run(() => h.ended != null, { maxSteps: 5e6 });
+  const res = h.lastTo('p_0', 'm.result');
+  m.dispose();
+  if (h.clients) h.clients.closeAll();
+  for (const p of res.players) {
+    assert.equal(p.alive, false, `${p.playerId} went out`);
+    const kept = p.units.filter((u) => held.get(p.playerId).has(base(u.id)));
+    assert.ok(kept.length > 0, `${p.playerId}: rows of operators held to the end`);
+    for (const u of p.units) {
+      assert.equal(!!u.sold, !held.get(p.playerId).has(base(u.id)), `${p.playerId} ${u.id}: 「已出售」 only for an operator no longer held when the player went out (an elimination clears the board; docs/rules/ui.md 「결산 대미지 · 연합 방어 탭」)`);
+    }
+  }
+  // p_1 left right after its sale (p_0's autoplay may have bought its operator back)
+  assert.equal(res.players.find((p) => p.playerId === 'p_1').units.find((u) => base(u.id) === sold)?.sold, true, 'the operator sold before leaving is marked');
 });
 
 /** A minimal PlayerState stand-in for tallyBattle / unitRows. */
