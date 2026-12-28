@@ -6,26 +6,23 @@
    notice / flash defaults: upstream's PhaseBanner and cards stay as they are. */
 
 /* ---- round-start banner (round_start_dialog) ------------------------------------------------------------------------ */
-.parb { --pu: var(--ui-u, .015rem); /* css/hud-art.css */ position: fixed; inset: 0; z-index: var(--z-banner); pointer-events: none; overflow: hidden;
-  animation: parb-in .26s var(--ease-out) both; }
-.parb.is-leaving { animation: parb-out .26s var(--ease-in-out) both; }
-@keyframes parb-in { from { opacity: 0; transform: scale(1.06); } to { opacity: 1; transform: none; } }
-@keyframes parb-out { from { opacity: 1; } to { opacity: 0; transform: scale(.98); } }
+.parb { --pu: var(--ui-u, .015rem); /* css/hud-art.css */ position: fixed; inset: 0; z-index: var(--z-banner); pointer-events: none; overflow: hidden; } /* its motion: css/window-clips.css */
 /* (:where(): a part's own class below wins by order, no !important) */
 .parb :where(i, span, div) { position: absolute; display: block; }
 .parb .parb__c { overflow: visible; }
 /* 9-sliced plates are drawn by a ::before over the whole box (a border on the box itself would shrink the box its children
-   are placed in). The dark plate: round_bg (border 79 / 82 / 75 / 79 — its soft edge), the contour lines round_bg_line #31543b */
+   are placed in). A clip folds a plate below its corners' size, so the corners are only border-image widths (they shrink
+   together) and the border itself stays 1px. The dark plate: round_bg (border 79 / 82 / 75 / 79 — its soft edge), the contour lines round_bg_line #31543b */
 .parb__bg, .parb__box, .prb__bg { isolation: isolate; }
 .parb__bg::before, .parb__box::before, .prb__bg::before { content: ''; position: absolute; inset: 0; z-index: -1; border-style: solid; border-color: transparent; box-sizing: border-box; }
-.parb__bg::before { border-width: calc(var(--pu) * 79) calc(var(--pu) * 82) calc(var(--pu) * 75) calc(var(--pu) * 79);
+.parb__bg::before { border-width: 1px;
   border-image: var(--pa-bg) 79 82 75 79 fill / calc(var(--pu) * 79) calc(var(--pu) * 82) calc(var(--pu) * 75) calc(var(--pu) * 79); opacity: .92; }
 .parb__line { background: #31543b;
   -webkit-mask: var(--pa-line) center / 100% 100% no-repeat; mask: var(--pa-line) center / 100% 100% no-repeat; }
 .parb__tile { background: var(--pa-tile) 0 0 / calc(var(--pu) * 31) calc(var(--pu) * 31) repeat; opacity: .05;
   -webkit-mask: radial-gradient(closest-side, #000 60%, transparent); mask: radial-gradient(closest-side, #000 60%, transparent); }
 .parb__cross { background: var(--pa-cross) center / 100% 100% no-repeat; }
-.parb__frame { border-style: solid; border-color: transparent; border-width: calc(var(--pu) * 4) 0; box-sizing: border-box;
+.parb__frame { border-style: solid; border-color: transparent; border-width: 1px 0; box-sizing: border-box;
   border-image: var(--pa-frame) 4 0 fill / calc(var(--pu) * 4) 0; }
 .parb__frame.is-r, .parb__bracket.is-r { transform: scaleX(-1); }
 /* the clipboard: book_mask (38.9 × 52.3, turned 11.6° — Unity z, counter-clockwise) holds the book sprite; its stencil
@@ -33,6 +30,7 @@
 .parb__clip { transform: rotate(-11.6deg); }
 .parb__book { background: var(--pa-book) center / 100% 100% no-repeat;
   filter: drop-shadow(calc(var(--pu) * 1.5) 0 0 #1c1c1c) drop-shadow(calc(var(--pu) * -1.5) 0 0 #1c1c1c) drop-shadow(0 calc(var(--pu) * 1.5) 0 #1c1c1c); } /* the dark edge the KR capture shows where it overlaps the head [추정: the mask's own outline] */
+.parb__emoji, .prb__emoji { overflow: hidden; } /* a RectMask2D, which the clips open and close */
 .parb__head { background: var(--pa-head) center / 100% 100% no-repeat; }
 .parb__body { background: var(--pa-body) center / 100% 100% no-repeat; }
 .parb__hand { background: var(--pa-hand) center / 100% 100% no-repeat; transform-origin: 0 50%; animation: parb-wave .5s ease-in-out .2s 2 alternate; }
@@ -54,6 +52,7 @@
    it: both counts go .07 em down to sit where the prefab puts them (the 获得 icons stay on the group's middle) */
 .parb__round { display: flex; align-items: center; justify-content: center; font-family: 'Lexend Exa', 'Novecento Wide', var(--font-num);
   font-weight: 500; font-size: calc(var(--pu) * 40); color: #dfdfdf; line-height: 1; letter-spacing: -.06em; transform: translateY(.07em); }
+.parb__round.is-before { opacity: 0; } /* the round before, seen only while the clip rolls it away */
 /* 获得: round_sources_icon (32 × 25) and round_plus (14.7 × 14) left of the count (#ffba00, 26) */
 .parb__src { display: flex; align-items: center; justify-content: center; }
 .parb__num { position: relative; top: .07em; font-family: 'Lexend Exa', 'Novecento Wide', var(--font-num); font-weight: 500;
@@ -63,19 +62,24 @@
 .parb__plus { left: calc(var(--pu) * (-9.4 - 7.35)); top: calc(50% - .07em); width: calc(var(--pu) * 14.7); height: calc(var(--pu) * 14); margin-top: calc(var(--pu) * (-7 + 3.6));
   background: var(--pa-plus) center / 100% 100% no-repeat; }
 /* the glow under the count ([추정] its ext sprite: a soft ellipse, #f2ff00) and the gold pixels of the ui_particle */
-.parb__glow { background: radial-gradient(closest-side, rgba(242, 255, 0, .16), transparent); animation: parb-glow 1.2s ease-out both; }
-@keyframes parb-glow { from { opacity: 0; } 30% { opacity: 1; } to { opacity: .4; } }
-.parb__dot { background: #ffc21a; opacity: 0; animation: parb-dot 1s ease-out var(--d) both; }
+/* its alpha keys are 1 to 0.917 s, 0 at 1.167 s; the light itself starts at 0.8 s [ASSUMED: read from the colour keys, which
+   feed its material] */
+.parb__glow { background: radial-gradient(closest-side, rgba(242, 255, 0, .16), transparent); opacity: 0; animation: parb-glow 1.167s linear both; }
+@keyframes parb-glow { 0%, 68.5% { opacity: 0; } 71.4%, 78.57% { opacity: 1; animation-timing-function: cubic-bezier(.333, 0, .667, 1); } 100% { opacity: 0; } }
+/* the count's box opens from nothing (group_sources maxWidth 0 → 50, 0.833–0.95 s), which carries the icons to the left */
+.parb__count { position: static; display: inline; }
+.parb.is-start .parb__num { animation: parb-count 1.167s linear both; }
+@keyframes parb-count { 0%, 71.4% { translate: calc(var(--pu) * 12) 0; animation-timing-function: cubic-bezier(.333, 0, .667, 1); } 81.4%, 100% { translate: 0 0; } }
+.parb__dot { background: #ffc21a; opacity: 0; animation: parb-dot 1s ease-out calc(.833s + var(--d)) both; } /* ui_particle switches on at 0.833 s */
 @keyframes parb-dot { 0% { opacity: 0; transform: translateY(calc(var(--pu) * 6)); } 30% { opacity: .9; } 100% { opacity: 0; transform: translateY(calc(var(--pu) * -10)); } }
 /* the boss trailer line (round_countdown, 2026-10-10): round_countdown_bg 322 × 64 (9-sliced; dark pill without the local
    art), 剩余 N 回合 20 #a6a6a6 with the number #ff682d, opening out from the middle (round_start_dialog_in 0.1–0.47 s) */
-.parb__remain { display: flex; align-items: center; justify-content: center; background: var(--pa-remain, none) center / 100% 100% no-repeat;
-  animation: parb-remain .4s var(--ease-out) .1s both; }
-.parb__remain:not([style*="--pa-remain"]) { background: radial-gradient(closest-side, rgba(20, 20, 20, .85), transparent); }
-@keyframes parb-remain { from { opacity: 0; transform: translateY(calc(var(--pu) * 80)) scaleX(.7); } to { opacity: 1; transform: none; } }
+.parb__remain { display: flex; align-items: center; justify-content: center; isolation: isolate; }
+.parb__remain::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--pa-remain, none) center / 100% 100% no-repeat; }
+.parb__remain:not([style*="--pa-remain"])::before { background: radial-gradient(closest-side, rgba(20, 20, 20, .85), transparent); }
 .parb__remain-text { position: static; white-space: nowrap; font-size: calc(var(--pu) * 20); color: #a6a6a6; font-weight: 500; }
 .parb__remain-text b { color: #ff682d; font-weight: 700; margin: 0 .2em; }
-@media (prefers-reduced-motion: reduce) { .parb, .parb *, .pcturn, .pcturn * { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .pcturn, .pcturn * { animation: none !important; } }
 
 /* ---- choice screen (autochess_battle_effect_choose_panel) ---------------------------------------------------------- */
 .spov__notice { display: none; }
@@ -319,9 +323,9 @@
 
 /* ---- battle-end banner (round_result_dialog) ------------------------------------------------------------------------ */
 /* plates: bg_all (teal glow, 9-sliced 95 / 95 / 86 / 85) for a perfect battle, round_bg (9-sliced 79 / 82 / 75 / 79) else */
-.prb__bg::before { opacity: .94; border-width: calc(var(--pu) * 79) calc(var(--pu) * 82) calc(var(--pu) * 75) calc(var(--pu) * 79);
+.prb__bg::before { opacity: .94; border-width: 1px;
   border-image: var(--pr-bg) 79 82 75 79 fill / calc(var(--pu) * 79) calc(var(--pu) * 82) calc(var(--pu) * 75) calc(var(--pu) * 79); }
-.prb.is-perfect .prb__bg::before { border-width: calc(var(--pu) * 85) calc(var(--pu) * 95) calc(var(--pu) * 86) calc(var(--pu) * 95);
+.prb.is-perfect .prb__bg::before {
   border-image: var(--pr-all) 85 95 86 95 fill / calc(var(--pu) * 85) calc(var(--pu) * 95) calc(var(--pu) * 86) calc(var(--pu) * 95); }
 .prb__line { background: #31543b; -webkit-mask: var(--pr-line) center / 100% 100% no-repeat; mask: var(--pr-line) center / 100% 100% no-repeat; }
 .prb__dot { background: #28c79f; }
@@ -339,18 +343,18 @@
 .prb__head.is-miss { background-image: var(--pr-miss); }
 /* the sword sprite is white, tinted #39d3a5 (perfect) / #1aad88 (miss, mirrored); its pivot is the hilt end */
 .prb__sword { background: #39d3a5; -webkit-mask: var(--pr-sword) center / 100% 100% no-repeat; mask: var(--pr-sword) center / 100% 100% no-repeat;
-  transform-origin: 0 100%; animation: prb-swing .35s var(--ease-out) .15s both; }
-.prb__sword.is-down { background: #1aad88; transform: scaleX(-1); transform-origin: 100% 100%; animation: none; }
-@keyframes prb-swing { from { transform: rotate(-30deg); } to { transform: none; } }
-.prb__spark { background: #39d3a5; transform-origin: 50% 100%; transform: rotate(-30deg); animation: prb-spark .5s ease-out .3s both; }
+  transform-origin: 0 100%; }
+.prb__sword.is-down { background: #1aad88; transform: scaleX(-1); transform-origin: 100% 100%; }
+.prb__spark { background: #39d3a5; transform-origin: 50% 100%; transform: rotate(-30deg); }
 .prb__spark.is-2 { transform: rotate(-60deg); } .prb__spark.is-3 { transform: rotate(-90deg); height: calc(var(--pu) * 10) !important; }
-@keyframes prb-spark { from { opacity: 0; } to { opacity: 1; } }
 .prb__body { background: #1aad88; -webkit-mask: var(--pr-body) center / 100% 100% no-repeat; mask: var(--pr-body) center / 100% 100% no-repeat; }
 .prb__hand { background: #1aad88; }
 .prb__title { display: flex; align-items: center; justify-content: center; white-space: nowrap; font-size: calc(var(--pu) * 40); font-weight: 900;
   color: #d0d0d0; line-height: 1; letter-spacing: .04em; }
 .prb__desc { display: flex; align-items: center; gap: calc(var(--pu) * 6); white-space: nowrap; font-size: calc(var(--pu) * 22); font-weight: 900; color: #2ce3b8; line-height: 1; }
 .prb.is-miss .prb__desc { font-size: calc(var(--pu) * 19); font-weight: 500; color: #f24549; }
-.prb__desc > * { position: static; }
+.prb__desc { clip-path: inset(0 -100vw); } /* mask_desc: the line rises into it */
+.prb__desctext { display: flex !important; align-items: center; gap: inherit; }
+.prb__desc .prb__desctext, .prb__desctext > * { position: static; }
 .prb__blood { display: inline-block; width: calc(var(--pu) * 13); height: calc(var(--pu) * 21); background: var(--pr-blood) center / 100% 100% no-repeat; margin-left: calc(var(--pu) * 4); }
 .prb__lost { font-family: 'Novecento Wide', var(--font-display); font-size: calc(var(--pu) * 26); font-weight: 400; color: #ff3b3b; }

@@ -1,12 +1,13 @@
 /* Official 卫戍协议 battle dialogs (js/ui/battleArt.js; docs/rules/ui.md 「공식 위수협약 UI」). Sizes and places are the
    client prefabs' in the 1280×720 canvas unit --pu (1 unit = 1.5 px at 1920 wide, as css/hud-art.css); sprites are the
-   local-client extraction's, handed in as --ba-* variables. Motion follows the prefabs' clips where their lengths are
-   known; the curves are not keyed from the clips: the entrances' are [추정], the closing one is a maintainer decision
-   (2026-12-26), beside the official one in docs/rules/ui.md 「공식 창이 닫히는 모습」. */
+   local-client extraction's, handed in as --ba-* variables. The windows that play an official
+   clip get their motion from it in css/window-clips.css (generated; docs/rules/ui.md 「공식 창이 뜨고 닫히는 모습」); here is
+   their shown pose and what moves without a clip. */
 
-.bart { --pu: var(--ui-u, .015rem); position: fixed; inset: 0; z-index: var(--z-banner); pointer-events: none; overflow: hidden;
-  animation: bart-in .3s var(--ease-out) both; }
-.bart.is-leaving { animation: bart-out .3s var(--ease-in-out) both; }
+.bart { --pu: var(--ui-u, .015rem); position: fixed; inset: 0; z-index: var(--z-banner); pointer-events: none; overflow: hidden; }
+/* the dialogs' common switch (DefaultDialogSwitchTween 0.16 s, OutQuad): the waiting dialog, and the bottom tip band */
+.bwait, .btip { animation: bart-in .16s cubic-bezier(.333, .667, .667, 1) both; }
+.bwait.is-leaving, .btip.is-leaving { animation: bart-out .16s cubic-bezier(.333, .667, .667, 1) both; }
 @keyframes bart-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes bart-out { from { opacity: 1; } to { opacity: 0; } }
 /* (:where(): a part's own class below wins by order, no !important) */
@@ -33,34 +34,27 @@
 .bload__loading b { font-weight: 400; }
 
 /* ---- game opening (game_start_dialog, 3.42 s) ---------------------------------------------------------------------- */
-.bgs__bg { background: var(--ba-bg) center / 100% 100% no-repeat; animation: bgs-open .45s var(--ease-out) both; }
-@keyframes bgs-open { from { transform: scaleY(0); opacity: 0; } to { transform: none; opacity: 1; } }
+.bgs__bg { background: var(--ba-bg) center / 100% 100% no-repeat; }
 .bgs__tile { background: var(--ba-tile) 0 0 / calc(var(--pu) * 31) calc(var(--pu) * 31) repeat; opacity: .12; filter: brightness(0); }
-.bgs__doc { background-position: center; background-size: 100% 100%; background-repeat: no-repeat; opacity: 0; animation: bart-in .2s ease-out calc(.5s + var(--k) * .06s) both; }
+.bgs__doc { background-position: center; background-size: 100% 100%; background-repeat: no-repeat; }
 .bgs__doc.is-0 { background-image: var(--ba-t0); } .bgs__doc.is-1 { background-image: var(--ba-t1); } .bgs__doc.is-2 { background-image: var(--ba-t2); }
 .bgs__doc.is-3 { background-image: var(--ba-t3); } .bgs__doc.is-4 { background-image: var(--ba-t4); }
-.bgs__blank { background: #279481; opacity: var(--a); animation: bgs-blink 1.2s steps(2, jump-none) calc(var(--k) * .17s) infinite; }
-@keyframes bgs-blink { 50% { opacity: calc(var(--a) * .35); } }
-.bgs__cross { background: var(--ba-cross) center / 100% 100% no-repeat; animation: bgs-pop .35s var(--ease-out) .3s both; }
-.bgs__rtile { background: var(--ba-rtile) center / 100% 100% no-repeat; border-radius: 50%; animation: bgs-pop .4s var(--ease-out) .35s both; }
-.bgs__round { background: var(--ba-round) center / 100% 100% no-repeat; animation: bgs-ring .6s var(--ease-out) .2s both; }
-.bgs__round.is-2 { animation-delay: .4s; }
-@keyframes bgs-pop { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes bgs-ring { from { transform: scale(1.6); opacity: 0; } to { transform: none; opacity: 1; } }
-.bgs__frame { border-style: solid; border-color: transparent; border-width: calc(var(--pu) * 4) 0; box-sizing: border-box;
-  border-image: var(--ba-frame) 4 0 fill / calc(var(--pu) * 4) 0; animation: bart-in .2s ease-out .25s both; }
+.bgs__blank { background: #279481; }
+.bgs__cross { background: var(--ba-cross) center / 100% 100% no-repeat; }
+.bgs__rtile { background: var(--ba-rtile) center / 100% 100% no-repeat; border-radius: 50%; }
+.bgs__round { background: var(--ba-round) center / 100% 100% no-repeat; }
+.bgs__frame { border-style: solid; border-color: transparent; border-width: 1px 0; box-sizing: border-box; /* the corners shrink with it: css/phase-art.css */
+  border-image: var(--ba-frame) 4 0 fill / calc(var(--pu) * 4) 0; }
 .bgs__frame.is-r { transform: scaleX(-1); }
 .bgs__mask { overflow: hidden; }
-.bgs__head, .bgs__goal { white-space: nowrap; line-height: 1; letter-spacing: .02em; animation: bgs-type .5s var(--ease-out) both; }
-.bgs__head { font-family: var(--font-cjk); font-weight: 900; font-size: calc(var(--pu) * 27); color: #1bf0b1; animation-delay: .45s; }
-.bgs__goal { font-family: var(--font-cjk); font-weight: 500; font-size: calc(var(--pu) * 35); color: #fefefe; animation-delay: .65s; }
-@keyframes bgs-type { from { transform: translateX(-104%); } to { transform: none; } }
+.bgs__head, .bgs__goal { white-space: nowrap; line-height: 1; letter-spacing: .02em; }
+.bgs__head { font-family: var(--font-cjk); font-weight: 900; font-size: calc(var(--pu) * 27); color: #1bf0b1; }
+.bgs__goal { font-family: var(--font-cjk); font-weight: 500; font-size: calc(var(--pu) * 35); color: #fefefe; }
 
 /* ---- bottom tip band (panel_bottom_tips) ---------------------------------------------------------------------------- */
 .btip { --pu: var(--ui-u, .015rem); position: fixed; left: 0; right: 0; bottom: calc(var(--pu) * 47.7 + var(--sa-b, 0px)); z-index: 4; height: 0;
-  display: flex; justify-content: center; pointer-events: none; transition: bottom .08s linear; animation: bart-in .25s ease-out both; }
+  display: flex; justify-content: center; pointer-events: none; transition: bottom .08s linear; }
 .btip.is-up { bottom: calc(var(--pu) * (47.7 + 172) + var(--sa-b, 0px)); }
-.btip.is-leaving { animation: bart-out .25s ease-in both; }
 /* inner_layout 54 tall: the icon 32, the text 18 white, padding 30, gap 9.27, 410…690 wide. Its bkg img_bg (104 × 54,
    9-sliced 26 | 30) tinted per type is a soft sprite: only a stadium 33 tall shows (rows 10–42, 10 in from either end,
    white at 70 % alpha) with a fringe 10 wide fading out from 25 % (82 % grey) — ::after draws that, the box stays clear */
@@ -98,17 +92,16 @@
 .bwait__sub { align-items: flex-start; font-weight: 500; font-size: calc(var(--pu) * 19); color: #71ccb7; }
 
 /* ---- 联防 banner (help_battle_dialog, 3.0 s): round_result_dialog's frame in orange ----------------------------------- */
-.bhelp__bg { isolation: isolate; animation: bhelp-open .35s var(--ease-out) both; }
-@keyframes bhelp-open { from { transform: scaleX(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+.bhelp__bg { isolation: isolate; }
 .bhelp__bg::before { content: ''; position: absolute; inset: 0; z-index: -1; box-sizing: border-box; border-style: solid; border-color: transparent; opacity: .94;
-  border-width: calc(var(--pu) * 79) calc(var(--pu) * 82) calc(var(--pu) * 75) calc(var(--pu) * 79);
+  border-width: 1px;
   border-image: var(--ba-bg) 79 82 75 79 fill / calc(var(--pu) * 79) calc(var(--pu) * 82) calc(var(--pu) * 75) calc(var(--pu) * 79); }
 .bhelp__line { background: #6c5e48; -webkit-mask: var(--ba-line) center / 100% 100% no-repeat; mask: var(--ba-line) center / 100% 100% no-repeat; }
 .bhelp__dot { background: #ffb134; -webkit-mask: var(--ba-dot) center / 100% 100% no-repeat; mask: var(--ba-dot) center / 100% 100% no-repeat; }
 .bhelp__dot.is-r { background: #f1671f; }
 .bhelp__doc { background: #ffb135; -webkit-mask: var(--ba-doc) center / 100% 100% no-repeat; mask: var(--ba-doc) center / 100% 100% no-repeat; }
-.bhelp__arrow { background: var(--ba-arrow) center / 100% 100% no-repeat; opacity: var(--a); animation: bhelp-arrow 1s linear calc(var(--k) * -.25s) infinite; }
-@keyframes bhelp-arrow { 0% { opacity: var(--a); } 50% { opacity: calc(var(--a) * .35); } 100% { opacity: var(--a); } }
+.bhelp__arrow { background: var(--ba-arrow) center / 100% 100% no-repeat; }
+.bhelp__arrows, .bhelp__emoji { overflow: hidden; } /* RectMask2Ds */
 .bhelp__tile { background: var(--ba-tile) 0 0 / calc(var(--pu) * 31) calc(var(--pu) * 31) repeat; opacity: .05; filter: brightness(0); }
 .bhelp__cross, .bhelp__frame, .bhelp__text1, .bhelp__text2 { background: #ffa421; }
 .bhelp__cross { -webkit-mask: var(--ba-cross) center / 100% 100% no-repeat; mask: var(--ba-cross) center / 100% 100% no-repeat; }
@@ -121,7 +114,7 @@
 .bhelp__fig.is-1 { background-image: var(--ba-emoji1); } .bhelp__fig.is-2 { background-image: var(--ba-emoji2); animation-delay: -.5s; }
 @keyframes bhelp-bob { 50% { transform: translateY(calc(var(--pu) * -3)); } }
 .bhelp__title { display: flex; align-items: center; white-space: nowrap; font-family: var(--font-cjk); font-weight: 900; font-size: calc(var(--pu) * 40);
-  color: #ffaa24; letter-spacing: .04em; line-height: 1; animation: bgs-type .45s var(--ease-out) .25s both; }
+  color: #ffaa24; letter-spacing: .04em; line-height: 1; }
 .bhelp__right { overflow: hidden; }
 
 /* ---- the round bar's stage changes (player_info_view trans_*), in the HUD unit --u ------------------------------------- */
@@ -249,36 +242,30 @@
 
 /* ---- boss round openings (single / multi / hidden_boss_prepare_dialog) ------------------------------------------- */
 .bbp__blk { position: absolute; inset: 0; background: rgba(0, 0, 0, .5); }
-.bbp__plate { background: var(--bb-bg) center / 100% 100% no-repeat; animation: bbp-plate .35s var(--ease-out) both; }
+.bbp__plate { background: var(--bb-bg) center / 100% 100% no-repeat; }
 .bbp.is-hidden .bbp__plate { background-image: var(--bb-sp-bg); }
-@keyframes bbp-plate { from { transform: scaleY(.2); opacity: 0; } to { transform: none; opacity: 1; } }
 .bbp__spline { background: var(--bb-sp-line) center / 100% 100% no-repeat; opacity: .8; }
 .bbp__upper1 { background: #2a3230; -webkit-mask: var(--bb-upper1) center / 100% 100% no-repeat; mask: var(--bb-upper1) center / 100% 100% no-repeat; }
 .bbp__upper2 { background: var(--bb-upper2) center / 100% 100% no-repeat; }
 .bbp__lower { background: #758682; -webkit-mask: var(--bb-lower) center / 100% 100% no-repeat; mask: var(--bb-lower) center / 100% 100% no-repeat; }
 .bbp__lower.is-r { background: #e6612c; }
-.bbp__warn { background: var(--bb-warn) center / 100% 100% no-repeat; animation: bbp-blink .6s steps(2, jump-none) .3s 4 both; }
+.bbp__warn { background: var(--bb-warn) center / 100% 100% no-repeat; }
 .bbp__warn.is-glow { filter: drop-shadow(0 0 calc(var(--pu) * 8) rgba(255, 60, 60, .7)); }
 .bbp__wtext { background: var(--bb-warn-text) center / 100% 100% no-repeat; }
-@keyframes bbp-blink { 50% { opacity: .3; } }
 /* the rings (an ext sprite: soft magenta circles at 20 / 10 / 10 %, 30 % in the hidden round) [추정: their look] */
 .bbp__rings { border-radius: 50%; box-shadow: inset 0 0 0 calc(var(--pu) * 2) rgba(252, 0, 255, .1), 0 0 0 calc(var(--pu) * -42) rgba(254, 0, 255, .1);
-  background: radial-gradient(closest-side, transparent 58%, rgba(238, 0, 255, .14) 60%, transparent 63%, transparent 70%, rgba(254, 0, 255, .08) 71.5%, transparent 74%);
-  animation: bbp-ring .8s var(--ease-out) .1s both; }
+  background: radial-gradient(closest-side, transparent 58%, rgba(238, 0, 255, .14) 60%, transparent 63%, transparent 70%, rgba(254, 0, 255, .08) 71.5%, transparent 74%); }
 .bbp.is-hidden .bbp__rings { filter: brightness(2.2); }
-@keyframes bbp-ring { from { transform: scale(1.5); opacity: 0; } to { transform: none; opacity: 1; } }
 .bbp__main { transform-origin: 50% 50%; }
-.bbp__frame { border-style: solid; border-color: transparent; border-width: calc(var(--pu) * 6) 0; box-sizing: border-box;
-  border-image: var(--bb-frame) 6 0 fill / calc(var(--pu) * 6) 0; animation: bbp-open-l .5s var(--ease-out) both; }
-.bbp__frame.is-r { transform: scaleX(-1); animation-name: bbp-open-r; }
-@keyframes bbp-open-l { from { transform: translateX(calc(var(--pu) * 100)); } to { transform: none; } }
-@keyframes bbp-open-r { from { transform: translateX(calc(var(--pu) * -100)) scaleX(-1); } to { transform: scaleX(-1); } }
+.bbp__frame { border-style: solid; border-color: transparent; border-width: 1px 0; box-sizing: border-box;
+  border-image: var(--bb-frame) 6 0 fill / calc(var(--pu) * 6) 0; }
+.bbp__frame.is-r { transform: scaleX(-1); }
 .bbp__icon { background: #e6612c; -webkit-mask: var(--bb-icon) center / contain no-repeat; mask: var(--bb-icon) center / contain no-repeat;
-  filter: drop-shadow(0 0 calc(var(--pu) * 12) rgba(230, 97, 44, .55)); animation: bbp-icon .5s var(--ease-out) .1s both; }
-@keyframes bbp-icon { from { opacity: 0; transform: scale(1.2); } to { opacity: 1; transform: none; } }
-.bbp__spicon { background: var(--bb-sp-icon) center / contain no-repeat; animation: bbp-icon .5s var(--ease-out) .1s both; }
+  filter: drop-shadow(0 0 calc(var(--pu) * 12) rgba(230, 97, 44, .55)); }
+.bbp.is-hidden .bbp__icon { opacity: 0; } /* the leader's mark gives way to the hidden core's at 0.65 s */
+.bbp__spicon { background: var(--bb-sp-icon) center / contain no-repeat; }
 .bbp__doctext { background: var(--bb-doctext) center / 100% 100% no-repeat; }
-.bbp__doc { background: #d24529; -webkit-mask: var(--bb-line) center / 100% 100% no-repeat; mask: var(--bb-line) center / 100% 100% no-repeat; animation: bart-in .3s ease-out .45s both; }
+.bbp__doc { background: #d24529; -webkit-mask: var(--bb-line) center / 100% 100% no-repeat; mask: var(--bb-line) center / 100% 100% no-repeat; }
 .bbp__dblank, .bbp__dframe { position: absolute; top: 50%; }
 .bbp__dblank { width: calc(var(--pu) * 6); height: calc(var(--pu) * 17); margin-top: calc(var(--pu) * -8.5); background: #d24529;
   -webkit-mask: var(--bb-dblank) center / 100% 100% no-repeat; mask: var(--bb-dblank) center / 100% 100% no-repeat; }
@@ -286,7 +273,7 @@
   -webkit-mask: var(--bb-dframe) center / 100% 100% no-repeat; mask: var(--bb-dframe) center / 100% 100% no-repeat; }
 .bbp__doc.is-l .bbp__dblank { left: calc(var(--pu) * -7.8); } .bbp__doc.is-l .bbp__dframe { left: calc(var(--pu) * (-26.53 - 11.7)); }
 .bbp__doc.is-r .bbp__dblank { right: calc(var(--pu) * -8.6); } .bbp__doc.is-r .bbp__dframe { right: calc(var(--pu) * (-27.3 - 11.7)); }
-.bbp__info { transform-origin: 50% 50%; animation: bart-in .3s ease-out .35s both; }
+.bbp__info { transform-origin: 50% 50%; }
 .bbp__infobg { background: var(--bb-info) center / 100% 100% no-repeat; }
 .bbp__info.is-sp .bbp__infobg { background-image: var(--bb-sp-info); }
 .bbp__portrait { border-radius: 50%; background: center / cover no-repeat; }
@@ -294,30 +281,21 @@
 .bbp__info.is-sp .bbp__tiny { background-image: var(--bb-sp-tiny); }
 .bbp__shadow { background: var(--bb-shadow) center / 100% 100% no-repeat; opacity: .9; }
 .bbp__small, .bbp__big { display: flex; align-items: center; justify-content: center; white-space: nowrap; font-family: var(--font-cjk); line-height: 1.1; }
-.bbp__small { font-weight: 500; font-size: calc(var(--pu) * 18); color: #fefefe; animation: bart-in .25s ease-out .5s both; }
-.bbp__big { font-weight: 900; font-size: calc(var(--pu) * 32); color: #ec6b38; animation: bbp-desc .7s var(--ease-out) .3s both; }
+.bbp__small { font-weight: 500; font-size: calc(var(--pu) * 18); color: #fefefe; }
+.bbp__big { font-weight: 900; font-size: calc(var(--pu) * 32); color: #ec6b38; }
 .bbp.is-multi .bbp__big { color: #22e8bd; }
 .bbp.is-hidden .bbp__small { font-size: calc(var(--pu) * 19); color: #a0b2b3; }
 .bbp.is-hidden .bbp__big { font-size: calc(var(--pu) * 34); color: #09d7e3; }
-@keyframes bbp-desc { from { opacity: 0; transform: scale(1.22) translateY(calc(var(--pu) * -9)); } 26% { opacity: 1; } to { opacity: 1; transform: none; } }
 .bbp__screen { background: var(--bb-screen) 0 0 / calc(var(--pu) * 4) calc(var(--pu) * 4) repeat; opacity: .16; mix-blend-mode: screen; }
 /* co-op: in_01 (1.27 s) the team in the middle, in_02 (1.17 s) the team slides left as the leader comes in on the right */
-.bbp.is-multi .bbp__team { animation: bbp-team 2.44s linear both; }
-@keyframes bbp-team { 0% { transform: translateX(calc(var(--pu) * 133)); opacity: 0; } 4% { opacity: 1; } 52% { transform: translateX(calc(var(--pu) * 133)); }
-  59% { transform: translateX(calc(var(--pu) * 34)); } 72%, 100% { transform: none; opacity: 1; } }
 /* the 8-player mode: four a side of the ring — in_01 the ring in the screen's middle, in_02 the team shrinks about the ring
    (66.66 % of the block) as it slides left, so its right column ends left of the leader [추정] */
-.bbp.is-multi .bbp__team.is-8 { transform-origin: 66.66% 50%; animation-name: bbp-team8; }
-@keyframes bbp-team8 { 0% { transform: translateX(calc(var(--pu) * -1.5)); opacity: 0; } 4% { opacity: 1; } 52% { transform: translateX(calc(var(--pu) * -1.5)); }
-  59% { transform: translateX(calc(var(--pu) * -80)) scale(.85); } 72%, 100% { transform: translateX(calc(var(--pu) * -201.5)) scale(.62); opacity: 1; } }
-.bbp.is-multi .bbp__main, .bbp.is-multi .bbp__info, .bbp.is-multi .bbp__desc { animation-delay: 1.27s !important; }
-.bbp.is-multi .bbp__main { animation: bart-in .3s ease-out 1.27s both; }
-.bbp.is-multi .bbp__main > *, .bbp.is-multi .bbp__info, .bbp.is-multi .bbp__small, .bbp.is-multi .bbp__big { animation-delay: calc(1.27s + .1s) !important; }
-.bbp.is-multi .bbp__desc { animation: bart-in .2s ease-out 1.27s both; }
+.bbp.is-multi .bbp__team.is-8 { transform-origin: 66.66% 50%; animation: bbp-team8 3.8s cubic-bezier(.333, 0, .667, 1) both; }
+/* group_team's x keys (1.4, 1.567, 1.9 s) with the shrink */
+@keyframes bbp-team8 { 0%, 36.84% { transform: translateX(calc(var(--pu) * -1.5)); animation-timing-function: cubic-bezier(.333, 0, .667, .847); }
+  41.23% { transform: translateX(calc(var(--pu) * -149.6)) scale(.717); animation-timing-function: cubic-bezier(.333, .857, .667, 1); } 50%, 100% { transform: translateX(calc(var(--pu) * -201.5)) scale(.62); } }
 .bbp__lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.bbp__lines polyline { fill: none; stroke: rgba(105, 105, 105, .72); stroke-width: 1.5; animation: bbp-flicker .2s steps(5, jump-none) calc(.25s + var(--k) * .04s) both; }
-@keyframes bbp-flicker { 0% { opacity: 0; } 20% { opacity: .67; } 40% { opacity: .15; } 60% { opacity: .79; } 80% { opacity: .37; } 100% { opacity: 1; } }
-.bbp__member { animation: bart-in .3s ease-out calc(.1s + var(--k) * .06s) both; }
+.bbp__lines polyline { fill: none; stroke: rgba(105, 105, 105, .72); stroke-width: 1.5; }
 .bbp__avatar { overflow: hidden; background: #000; display: flex; align-items: center; justify-content: center; }
 .bbp__avatar .pavatar { --pa: calc(var(--pu) * 59) !important; }
 .bbp__mine { background: var(--bb-mine) center / 100% 100% no-repeat; }
@@ -330,73 +308,61 @@
 .bbp__bmask { border-radius: 50%; background: rgba(24, 24, 24, .8); transform: scale(.7); }
 .bbp__bicon { background: #0fb590; -webkit-mask: var(--bb-bicon) center / 100% 100% no-repeat; mask: var(--bb-bicon) center / 100% 100% no-repeat; }
 .bbp__btext { display: flex; align-items: center; justify-content: center; font-size: calc(var(--pu) * 31); color: #fff; line-height: 1; }
-.bbp__cross { background: #23eabd; -webkit-mask: var(--bb-cross) center / 100% 100% no-repeat; mask: var(--bb-cross) center / 100% 100% no-repeat;
-  animation: bart-in .2s ease-out .25s both; }
+.bbp__cross { background: #23eabd; -webkit-mask: var(--bb-cross) center / 100% 100% no-repeat; mask: var(--bb-cross) center / 100% 100% no-repeat; }
 
 /* ---- the match's end (settle_ending_dialog panels) ------------------------------------------------------------------ */
-.bse__blk { position: absolute; inset: 0; background: rgba(0, 0, 0, .55); animation: bart-in .3s ease-out both; }
-.bse__plate { background: center / 100% 100% no-repeat; animation: bbp-plate .4s var(--ease-out) both; }
+.bse__blk { position: absolute; inset: 0; background: rgba(0, 0, 0, .55); }
+.bse__plate { background: center / 100% 100% no-repeat; }
 .bse__plate.is-1 { background-image: var(--se-bg1); } .bse__plate.is-2 { background-image: var(--se-bg2); }
-.bse__fx { background: var(--se-fx) center / 100% 100% no-repeat; animation: bse-pulse 1.5s ease-in-out .3s infinite alternate; }
-@keyframes bse-pulse { from { opacity: .55; } to { opacity: 1; } }
+.bse__fx { background: var(--se-fx) center / 100% 100% no-repeat; }
 .bse__boss { background: #000; -webkit-mask: var(--se-icon) center / contain no-repeat; mask: var(--se-icon) center / contain no-repeat;
-  filter: drop-shadow(0 0 calc(var(--pu) * 10) rgba(255, 55, 23, .85)); animation: bse-hit .6s var(--ease-out) .15s both; }
-@keyframes bse-hit { 0% { opacity: 0; transform: scale(1.25); } 40% { opacity: 1; } 100% { transform: none; } }
-.bse__back { background: var(--se-back) center / contain no-repeat; animation: bart-in .4s ease-out .2s both; }
-.bse__sp { background: var(--se-sp) center / contain no-repeat; filter: grayscale(.35) brightness(.8); animation: bart-in .4s ease-out .3s both; }
-.bse__win { background: var(--se-win) center / contain no-repeat; animation: bse-hit .6s var(--ease-out) .2s both; }
-.bse__win.is-sp { background-image: var(--se-win-sp); animation-delay: .45s; }
-.bse__info { animation: bart-in .3s ease-out .5s both; }
+  filter: drop-shadow(0 0 calc(var(--pu) * 10) rgba(255, 55, 23, .85)); }
+.bse__back { background: var(--se-back) center / contain no-repeat; }
+.bse__sp { background: var(--se-sp) center / contain no-repeat; filter: grayscale(.35) brightness(.8); }
+.bse__win { background: var(--se-win) center / contain no-repeat; }
+.bse__win.is-sp { background-image: var(--se-win-sp); }
 .bse__infobg { background: var(--se-info) center / 100% 100% no-repeat; }
 .bse__info.is-sp .bse__infobg { background-image: var(--se-info-sp); }
 .bse__portrait { border-radius: 50%; background: center / cover no-repeat; }
 .bse__tiny { background: var(--se-tiny) center / 100% 100% no-repeat; }
 .bse__info.is-sp .bse__tiny { background-image: var(--se-tiny-sp); }
-.bse__clear { background: var(--se-clear) center / 100% 100% no-repeat; animation: bse-stamp .35s var(--ease-out) .9s both; }
+.bse__clear { background: var(--se-clear) center / 100% 100% no-repeat; }
 .bse__info.is-sp .bse__clear { background-image: var(--se-clear-sp); }
-@keyframes bse-stamp { from { opacity: 0; transform: scale(1.8); } to { opacity: 1; transform: none; } }
 .bse__text { display: flex; align-items: center; justify-content: center; white-space: nowrap; font-family: var(--font-cjk); font-weight: 900;
-  font-size: calc(var(--pu) * 38); color: #ff5d00; letter-spacing: .04em; line-height: 1; text-shadow: 0 0 calc(var(--pu) * 14) rgba(255, 93, 0, .35);
-  animation: bbp-desc .6s var(--ease-out) .45s both; }
+  font-size: calc(var(--pu) * 38); color: #ff5d00; letter-spacing: .04em; line-height: 1; text-shadow: 0 0 calc(var(--pu) * 14) rgba(255, 93, 0, .35); }
 /* img_text_win_all (329 × 116): the teal → orange title of the client picture, drawn as text so it can be translated */
 .bse__text.is-all { font-size: calc(var(--pu) * 40); color: transparent; background: linear-gradient(90deg, #1ec8b0 0 40%, #f0601e 60% 100%); -webkit-background-clip: text; background-clip: text;
   text-shadow: none; filter: drop-shadow(0 calc(var(--pu) * 3) calc(var(--pu) * 6) rgba(0, 0, 0, .85)); }
 .bse__text.is-fail { font-size: calc(var(--pu) * 46); color: #e82727; text-shadow: 0 0 calc(var(--pu) * 16) rgba(232, 39, 39, .35); }
 .bse__shadow { box-sizing: border-box; background: var(--se-shadow) center / 100% 100% no-repeat; opacity: .9; }
 .bse__link i { position: absolute; left: 0; right: 0; background: center / 100% 100% no-repeat; }
-/* each chain: the whole img_link_out first, then it snaps into its two halves img_link_01 / 02 drifting apart [추정: the
-   clip's motion] */
-.bse__link .is-out { top: 0; height: 100%; background-image: var(--se-linkout); animation: bse-snap .5s ease-in calc(.35s + var(--k) * .1s) both; }
-.bse__link .is-1 { top: 0; height: 41%; background-image: var(--se-link1); animation: bse-up .6s var(--ease-out) calc(.6s + var(--k) * .1s) both; }
-.bse__link .is-2 { bottom: 0; height: 54%; background-image: var(--se-link2); animation: bse-down .6s var(--ease-out) calc(.6s + var(--k) * .1s) both; }
-@keyframes bse-snap { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes bse-up { from { opacity: 0; } to { opacity: 1; transform: translateY(calc(var(--pu) * -10)) rotate(-4deg); } }
-@keyframes bse-down { from { opacity: 0; } to { opacity: 1; transform: translateY(calc(var(--pu) * 12)) rotate(5deg); } }
-.bse__link { animation: bart-in .2s ease-out calc(.15s + var(--k) * .08s) both; }
+/* each chain: its glow img_link_out over the upper half img_link_01 (128 tall from the top) and the lower img_link_02 */
+.bse__link .is-out { top: 0; height: 100%; background-image: var(--se-linkout); }
+.bse__link .is-1 { top: 0; height: calc(var(--pu) * 128); background-image: var(--se-link1); }
+.bse__link .is-2 { bottom: 0; height: calc(100% - var(--pu) * 110.92); background-image: var(--se-link2); }
 .bse__screen { background: var(--se-screen) 0 0 / calc(var(--pu) * 4) calc(var(--pu) * 4) repeat; opacity: .16; mix-blend-mode: screen; }
 
 /* ---- the viewer is out (self_dead_dialog, battle_lose_you_out_show 1.85 s) -------------------------------------------- */
 .bsd { pointer-events: auto; z-index: calc(var(--z-banner) + 1); }
-.bsd__blk { position: absolute; inset: 0; background: rgba(0, 0, 0, .8); animation: bart-in .3s ease-out both; }
-.bsd__plate { background: var(--sd-bg) center / 100% 100% no-repeat; animation: bbp-plate .4s var(--ease-out) .1s both; }
+.bsd__blk { position: absolute; inset: 0; background: rgba(0, 0, 0, .8); }
+.bsd__plate { background: var(--sd-bg) center / 100% 100% no-repeat; }
 .bsd__side { background: var(--sd-side) center / 100% 100% no-repeat; } .bsd__side.is-r { transform: none; } .bsd__side:not(.is-r) { transform: scaleX(-1); }
 .bsd__up1, .bsd__up2 { background: #a61f1f; }
 .bsd__up1 { -webkit-mask: var(--sd-up1) center / 100% 100% no-repeat; mask: var(--sd-up1) center / 100% 100% no-repeat; }
 .bsd__up2 { -webkit-mask: var(--sd-up2) center / 100% 100% no-repeat; mask: var(--sd-up2) center / 100% 100% no-repeat; }
-.bsd__cross { box-sizing: border-box; background: rgba(142, 40, 12, .7); -webkit-mask: var(--sd-cross) center / 100% 100% no-repeat; mask: var(--sd-cross) center / 100% 100% no-repeat;
-  animation: bart-in .3s ease-out .3s both; }
+.bsd__cross { box-sizing: border-box; background: rgba(142, 40, 12, .7); -webkit-mask: var(--sd-cross) center / 100% 100% no-repeat; mask: var(--sd-cross) center / 100% 100% no-repeat; }
 .bsd__shadow { background: var(--sd-shadow) center / 100% 100% no-repeat; }
 .bsd__text { display: flex; align-items: center; white-space: nowrap; font-family: var(--font-cjk); font-weight: 900; font-size: calc(var(--pu) * 40);
-  color: #e82727; line-height: 1; animation: bgs-type .5s var(--ease-out) .6s both; }
+  color: #e82727; line-height: 1; }
 .bsd__main { overflow: visible; }
 .bsd__tiny { background: var(--sd-tiny) center / 100% 100% no-repeat; } .bsd__sp { background: var(--sd-sp) center / 100% 100% no-repeat; }
-.bsd__i1 { background: var(--sd-i1) center / 100% 100% no-repeat; animation: bsd-crack .9s steps(1) .5s both; }
+.bsd__face.is-1 { overflow: hidden; } .bsd__face.is-2 { opacity: 0; } /* the whole face gives way to the broken one */
+.bsd__i1 { background: var(--sd-i1) center / 100% 100% no-repeat; }
 .bsd__i2 { background: var(--sd-i2) center / 100% 100% no-repeat; } .bsd__i3 { background: var(--sd-i3) center / 100% 100% no-repeat; }
-.bsd__i4 { background: var(--sd-i4) center / 100% 100% no-repeat; animation: bsd-crack .9s steps(1) .5s both; }
-/* the face breaks: the whole icon_01 / icon_04 blink out and leave icon_02 / icon_03 [추정: the clip's sequence] */
-@keyframes bsd-crack { 0% { opacity: 1; } 30% { opacity: 0; } 45% { opacity: 1; } 60%, 100% { opacity: 0; } }
+.bsd__i4 { background: var(--sd-i4) center / 100% 100% no-repeat; }
+/* the face breaks: icon_02 / icon_03 blink out and icon_01 / icon_04 come in over them, larger */
 .bsd__itext { background: var(--sd-itext) center / 100% 100% no-repeat; }
-.bsd__btn { position: absolute; padding: 0; border: 0; background: none; cursor: pointer; animation: bart-in .3s ease-out 1.2s both; }
+.bsd__btn { position: absolute; padding: 0; border: 0; background: none; cursor: pointer; }
 .bsd__btn:hover { filter: brightness(1.12); }
 .bsd__btnbg { background: var(--sd-cont) center / 100% 100% no-repeat; }
 .bsd__btn.is-end .bsd__btnbg { background-image: var(--sd-end); }

@@ -68,7 +68,9 @@
 
 /* ---- banners (ui/prefab/banners.js): in the middle of the field, where the hand-made plates sit (.parb) ---- */
 .mpop--pf { position: fixed; inset: 0; z-index: var(--z-banner); display: grid; place-items: center; pointer-events: none; overflow: hidden; }
-.mpop--pf.is-leaving { animation: parb-out .26s var(--ease-in-out) both; }
+/* the theme's motion off: only the root's fade of the out clip (its last 0.2 s) */
+.mpop--pf.is-leaving { animation: mpop-out .333s linear both; }
+@keyframes mpop-out { 0%, 40% { opacity: 1; animation-timing-function: cubic-bezier(.333, 0, .667, 1); } 100% { opacity: 0; } }
 /* the 机变 turn: over the cards, as the hand-made 「轮到你了」 flash */
 .spov__pfturn { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; pointer-events: none; }
 .spov__pfturn > .mpop--pf { position: absolute; }

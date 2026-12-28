@@ -29,7 +29,7 @@ import { uiUrl } from '../assetUrls.js';
 import { data, localAsset } from '../data.js';
 import { PHASE } from '../../../shared/constants.js';
 import { t, tParts } from '../../../shared/i18n.js';
-import { box, i } from './battleArt.js';
+import { at, box, i, usePlay } from './battleArt.js';
 
 const ROUND = Object.freeze({
   '--pa-bg': 'roundStartDialog/round_bg',
@@ -108,34 +108,36 @@ const BLANKS = [[-30, 50.7], [-47.8, 38.1], [-38, 25.7], [47.2, 41], [55.2, 24.9
 // gold pixels around 获得 (frame 13 of the KR capture: the ui_particle `dot`, [추정] places)
 const DOTS = [[-40, 4, 0], [-30, -20, 0.15], [36, 14, 0.3], [44, -8, 0.1], [-6, 26, 0.45], [24, -24, 0.25], [-44, -12, 0.35]];
 
+/** How long the round-start banner stays before its out clip and that clip's length: round_start_dialog_in 1.167 s, the
+ *  dialog's `_normalWaitTime` 1 s, round_start_dialog_out 0.333 s. */
+export const ROUND_START_MS = Object.freeze({ stay: 2167, out: 333 });
+/** The battle end's one clip (round_result_dialog_perfect / _miss / _done): it comes in, holds and folds away. */
+export const ROUND_RESULT_MS = 3000;
+
 /**
- * The round-start banner (round_start_dialog): ~1.8 s, then fades (its round_start_dialog_out). `watching`: an eliminated
+ * The round-start banner (round_start_dialog; its motion: css/window-clips.css). The number of the round before gives way
+ * to this round's. `watching`: an eliminated
  * player or a spectator seat — the round pays it nothing (server startRound pays the seats still in), so the [获得] box
  * gives way to 「观战中」 in the [回合] box's look (upstream 7d97b80b / GitHub #236's word; [추정] look: no capture of a
  * watcher's dialog).
  * `remain`: rounds left before the boss round, shown in the last few (the prefab's round_countdown — the client's
  * AutoChessBattleUIViewModel.CheckIfNeedRoundRemainTip: boss round − this round, when ≤ constants.bossTrailerStartRound
  * (3) and above 0): 剩余 N 回合 (20 #a6a6a6, the number #ff682d; KR 「남은 라운드 N」, ours) on round_countdown_bg 91.6 above.
- * @param {{ round: number, gold?: number|null, watching?: boolean, remain?: number|null, duration?: number, onDone?: () => void }} props
+ * @param {{ round: number, gold?: number|null, watching?: boolean, remain?: number|null, onDone?: () => void }} props
  */
-export function RoundStartBanner({ round, gold = null, watching = false, remain = null, duration = 1800, onDone }) {
-  const [leaving, setLeaving] = useState(false);
-  const [gone, setGone] = useState(false);
+export function RoundStartBanner({ round, gold = null, watching = false, remain = null, onDone }) {
+  const [gone, leaving] = usePlay(ROUND_START_MS.stay, ROUND_START_MS.out, onDone);
   // local patch: keep the credited funds once known — the banner outlives ROUND_START (the phase turns PREP / 机变 while
   // it still shows, and useRoundGold is null there: the 获得 box dropped to 0)
   const kept = useRef(/** @type {number | null} */ (null));
   if (Number.isFinite(gold)) kept.current = gold;
   gold = kept.current;
-  useEffect(() => {
-    const t1 = setTimeout(() => setLeaving(true), duration);
-    const t2 = setTimeout(() => { setGone(true); onDone?.(); }, duration + 260);
-    return () => { clearTimeout(t1); clearTimeout(t2); };
-  }, [duration]);
   if (gone) return null;
   const art = phaseArt('round');
-  const r = String(Math.max(0, Math.trunc(Number(round) || 0))).padStart(2, '0');
+  const n = Math.max(0, Math.trunc(Number(round) || 0));
+  const r = String(n).padStart(2, '0');
   const g = Number.isFinite(gold) && /** @type {number} */ (gold) > 0 ? Math.trunc(/** @type {number} */ (gold)) : 0;
-  return html`<div class=${['parb', art.cls, leaving && 'is-leaving'].filter(Boolean).join(' ')} style=${art.style} role="status" aria-live="polite"
+  return html`<div class=${['parb', 'is-start', art.cls, leaving && 'is-leaving'].filter(Boolean).join(' ')} style=${art.style} role="status" aria-live="polite"
       aria-label=${watching ? `${t('回合 {r}', { r })}${t('，')}${t('观战中')}` : g ? t('回合 {r}，获得 {g}', { r, g }) : t('回合 {r}', { r })}>
     <div class="parb__c" style=${box(0, 0, 1280, 720)}>
       <i class="parb__bg" style=${box(2.3, 2.8, 631.8, 298.6)} aria-hidden="true"><i class="parb__line" style=${box(-2, -0.6, 496, 169.2)}></i></i>
@@ -157,16 +159,17 @@ export function RoundStartBanner({ round, gold = null, watching = false, remain 
       <div class="parb__box" style=${box(38.6, 1.8, 112, 108)}>
         ${i('parb__bracket', box(-36.2, 23.2, 4.2, 23.1))}${i('parb__bracket is-r', box(35.3, 23.2, 4.2, 23.1))}
         <span class="parb__title" style=${box(0, 24.1, 71.7, 24.8)}>${t('回合')}</span>
+        <span class="parb__round is-before num" style=${box(-2.7, -11.65, 100, 49.2)} aria-hidden="true">${String(Math.max(0, n - 1)).padStart(2, '0')}</span>
         <span class="parb__round num" style=${box(-2.7, -11.65, 100, 49.2)}>${r}</span>
       </div>
-      ${watching ? html`<div class="parb__box is-watch" style=${box(168.6, 1.8, 112, 108)}>
+      ${watching ? html`<div class="parb__box is-money is-watch" style=${box(168.6, 1.8, 112, 108)}>
         ${i('parb__bracket', box(-36.2, 23.2, 4.2, 23.1))}${i('parb__bracket is-r', box(35.3, 23.2, 4.2, 23.1))}
         <span class="parb__title" style=${box(0, 0, 100, 24.8)}>${t('观战中')}</span>
-      </div>` : html`<div class="parb__box is-gold" style=${box(168.6, 1.8, 112, 108)}>
+      </div>` : html`<div class="parb__box is-money is-gold" style=${box(168.6, 1.8, 112, 108)}>
         ${i('parb__bracket', box(-36.2, 23.2, 4.2, 23.1))}${i('parb__bracket is-r', box(35.3, 23.2, 4.2, 23.1))}
         <span class="parb__title" style=${box(0, 24.1, 71.7, 24.8)}>${t('获得')}</span>
         <span class="parb__src" style=${box(27, -13.2, 50, 28.9)}><span class="parb__num num">
-          <i class="parb__gold" aria-hidden="true"></i><i class="parb__plus" aria-hidden="true"></i>${g}</span></span>
+          <i class="parb__gold" aria-hidden="true"></i><i class="parb__plus" aria-hidden="true"></i><span class="parb__count">${g}</span></span></span>
         <i class="parb__glow" style=${box(0, -15, 112, 32.5)} aria-hidden="true"></i>
         ${DOTS.map(([x, y, d], k) => html`<i key=${k} class="parb__dot" style=${`${box(27 + x, -13 + y, 4, 4)};--d:${d}s`} aria-hidden="true"></i>`)}
       </div>`}
@@ -203,16 +206,10 @@ export function roundsToBoss(round, bossRound, trailer = 3) {
  * AutoChessBattleUIRoundResultDialog.OnRender: panel_perfect = isAllPrefect, panel_miss = !isAllPrefect,
  * the LP text set only when lostHp > 0; the anim / sound by isAllPrefect → _allPrefectAnim + BATTLEOVER_NOREDUCE,
  * lostHp ≤ 0 → _perfectAnim + _NORMAL, else _missAnim + _REDUCE (gameLogic/phases.js battleOverOf).
- * @param {{ perfect: boolean, lost?: number, duration?: number, onDone?: () => void }} props
+ * @param {{ perfect: boolean, lost?: number, onDone?: () => void }} props
  */
-export function BattleEndBanner({ perfect, lost = 0, duration = 1800, onDone }) {
-  const [leaving, setLeaving] = useState(false);
-  const [gone, setGone] = useState(false);
-  useEffect(() => {
-    const t1 = setTimeout(() => setLeaving(true), duration);
-    const t2 = setTimeout(() => { setGone(true); onDone?.(); }, duration + 260);
-    return () => { clearTimeout(t1); clearTimeout(t2); };
-  }, [duration]);
+export function BattleEndBanner({ perfect, lost = 0, onDone }) {
+  const [gone] = usePlay(ROUND_RESULT_MS, 0, onDone);
   if (gone) return null;
   const art = phaseArt('result');
   const n = Math.max(0, Math.trunc(Number(lost) || 0));
@@ -220,23 +217,19 @@ export function BattleEndBanner({ perfect, lost = 0, duration = 1800, onDone }) 
   const P = perfect
     ? { bg: box(2.8, 2.8, 618.9, 291.6), blank: [-119.8, 112.1], doc: [-112.5, 83.5], dot: [-82.2, -80.4], left: -135.3, title: -2.5, mask: -18.6 }
     : { bg: box(2.3, 2.8, 631.8, 298.6), blank: [-127.2, 115.6], doc: [-120.1, 87.3], dot: [-90.1, -82.8], left: -137, title: -4.4, mask: -18.1 };
-  const W = perfect ? 618.9 : 631.8, H = perfect ? 291.6 : 298.6;
-  // anchors (1, 0) / (1, 1) of the plate: from its right-bottom / right-top corner
-  /** @param {number} x @param {number} y @param {number} w @param {number} h */
-  const rb = (x, y, w, h) => box(W / 2 + x, -H / 2 + y, w, h);
-  /** @param {number} x @param {number} y @param {number} w @param {number} h */
-  const rt = (x, y, w, h) => box(W / 2 + x, H / 2 + y, w, h);
+  // the title alone (round_result_dialog_done) sits lower: panel_right y −15.1
+  const rightY = perfect || n > 0 ? 1.8 : -15.1;
   const ALPHA = [0.6, 1, 0.2, 0.6, 0.4, 1];
-  return html`<div class=${['parb', 'prb', perfect ? 'is-perfect' : 'is-miss', art.cls, leaving && 'is-leaving'].filter(Boolean).join(' ')} style=${art.style}
+  return html`<div class=${['parb', 'prb', perfect ? 'is-perfect' : 'is-miss', art.cls].filter(Boolean).join(' ')} style=${art.style}
       role="status" aria-live="polite" aria-label=${perfect ? t('战斗结束，完美作战！') : n > 0 ? t('战斗结束，目标生命值减少 {n}', { n }) : t('战斗结束')}>
     <div class="parb__c" style=${box(0, 0, 1280, 720)}>
       <i class="prb__bg" style=${P.bg} aria-hidden="true">
         <i class="prb__line" style=${box(-2, -0.6, 496, 169.2)}></i>
-        <i class="prb__blanks" style=${rb(P.blank[0], P.blank[1], 100, 100)}>
+        <i class="prb__blanks" style=${at(1, 0, P.blank[0], P.blank[1], 100, 100)}>
           ${[[21, 4.3], [30, 4.3], [39.2, 4.3], [21, -4.9], [30, -4.9], [39.2, -4.9]].map(([x, y], k) => html`<i key=${k} class="prb__dot" style=${`${box(x, y, 7.2, 8)};opacity:${ALPHA[k]}`}></i>`)}
         </i>
-        <i class="prb__doc" style=${rb(P.doc[0], P.doc[1], 75, 18)}></i>
-        <i class="prb__dot is-r" style=${rt(P.dot[0], P.dot[1], 9.5, 10.3)}></i>
+        <i class="prb__doc" style=${at(1, 0, P.doc[0], P.doc[1], 75, 18)}></i>
+        <i class="prb__dot is-r" style=${at(1, 1, P.dot[0], P.dot[1], 9.5, 10.3)}></i>
       </i>
       <i class="prb__tile" style=${box(0, 0, 583.4, 222.2)} aria-hidden="true"></i>
       <div class="prb__left" style=${box(P.left, 1.8, 221.5, 168.6)} aria-hidden="true">
@@ -254,10 +247,10 @@ export function BattleEndBanner({ perfect, lost = 0, duration = 1800, onDone }) 
         </div>
         ${i('prb__text1', box(-5.6, -60.9, 56.2, 7.2))}${i('prb__text2', box(-6.2, -67.8, 43.2, 4.1))}
       </div>
-      <div class="prb__right" style=${box(105.4, 1.8, 284.7, 168.6)}>
+      <div class="prb__right" style=${box(105.4, rightY, 284.7, 168.6)}>
         <span class="prb__title" style=${box(P.title, 16.7, 249.7, 50)}>${t('战斗结束')}</span>
-        <span class="prb__desc" style=${box(P.mask, -22.8, 222.4, 29)}>${perfect ? t('完美作战！')
-          : n > 0 ? html`<span>${t('目标生命值减少')}</span><i class="prb__blood" aria-hidden="true"></i><b class="prb__lost num">${n}</b>` : null}</span>
+        <span class="prb__desc" style=${box(P.mask, -22.8, 222.4, 29)}><span class="prb__desctext">${perfect ? t('完美作战！')
+          : n > 0 ? html`<span>${t('目标生命值减少')}</span><i class="prb__blood" aria-hidden="true"></i><b class="prb__lost num">${n}</b>` : null}</span></span>
       </div>
     </div>
   </div>`;

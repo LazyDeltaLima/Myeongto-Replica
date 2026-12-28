@@ -132,6 +132,12 @@ export function preloadBattleArt(kinds) {
  * @param {number} x @param {number} y @param {number} w @param {number} h
  */
 export const box = (x, y, w, h) => `left:calc(50% + var(--pu) * ${x - w / 2});top:calc(50% - var(--pu) * ${y + h / 2});width:calc(var(--pu) * ${w});height:calc(var(--pu) * ${h})`;
+/**
+ * The same against another anchor of the parent, as a share of its width / height from the left bottom corner (1, 1 = its
+ * right top corner): the element follows that corner when a clip resizes the parent.
+ * @param {number} ax @param {number} ay @param {number} x @param {number} y @param {number} w @param {number} h
+ */
+export const at = (ax, ay, x, y, w, h) => `left:calc(${ax * 100}% + var(--pu) * ${x - w / 2});top:calc(${(1 - ay) * 100}% - var(--pu) * ${y + h / 2});width:calc(var(--pu) * ${w});height:calc(var(--pu) * ${h})`;
 /** @param {string} cls @param {string} b @param {string} [extra] */
 export const i = (cls, b, extra = '') => html`<i class=${cls} style=${extra ? `${b};${extra}` : b} aria-hidden="true"></i>`;
 
@@ -161,11 +167,14 @@ function useLinger(on, ms) {
   return [mounted || on, !on];
 }
 
+/** The dialogs' common hide (DefaultDialogSwitchTween: alpha to 0), also the bottom tip band's. */
+export const DIALOG_FADE_MS = 160;
+
 /**
- * A dialog that plays `ms` and fades out over `outMs`, then calls onDone; returns [gone, leaving].
+ * A dialog that stays `ms`, then plays its out clip for `outMs` (0: its one clip folds it away) and calls onDone; returns [gone, leaving].
  * @param {number} ms @param {number} outMs @param {(() => void) | undefined} onDone @returns {[boolean, boolean]}
  */
-function usePlay(ms, outMs, onDone) {
+export function usePlay(ms, outMs, onDone) {
   const [leaving, setLeaving] = useState(false);
   const [gone, setGone] = useState(false);
   useEffect(() => {
@@ -247,8 +256,8 @@ export function LoadingScreen({ show, art, tips }) {
 
 // ---- the game's opening (game_start_dialog) ------------------------------------------------------------------------
 
-/** game_start_dialog_show (3.42 s; the dialog's MAX_SHOW_TIME is 3.5). */
-export const GAME_START_MS = 3420;
+/** game_start_dialog_show (the dialog's MAX_SHOW_TIME is 3.5 s); the clip folds the dialog away from 2.7 s on. */
+export const GAME_START_MS = 3417;
 
 /**
  * The opening of a match (game_start_dialog, sound ON_ACT1AUTOCHESS_TARGET): the dark map plate goal_bg, the target
@@ -257,25 +266,27 @@ export const GAME_START_MS = 3420;
  * @param {{ onDone?: () => void }} props
  */
 export function GameStartBanner({ onDone }) {
-  const [gone, leaving] = usePlay(GAME_START_MS - 300, 300, onDone);
+  const [gone] = usePlay(GAME_START_MS, 0, onDone);
   if (gone) return null;
   const art = battleArt('start');
   const ALPHA = [0.6, 1, 0.2, 0.6, 0.4, 1];
   const DOC = [[-351.1, 37.4, 11, 9, 0], [217, 67, 11, 9, 0], [399.65, -4.47, 11, 9, 0], [81.1, -39.4, 11, 9, 1],
     [247.5, -91.8, 98, 11, 2], [294, -39.6, 90, 9, 3], [-409.7, 73.4, 71, 12, 4]];
-  return html`<div class=${['bart', 'bgs', art.cls, leaving && 'is-leaving'].filter(Boolean).join(' ')} style=${art.style}
+  return html`<div class=${['bart', 'bgs', art.cls].filter(Boolean).join(' ')} style=${art.style}
       role="status" aria-live="polite" aria-label=${`${t('全局作战目标')}${t('，')}${t('通过14回合，消灭领袖')}`}>
     <div class="bart__c" style=${box(0, 0, 1280, 720)}>
       ${i('bgs__bg', box(0, 9.9, 1048, 296))}
       <i class="bgs__tile" style=${box(0, 9.9, 1048, 294)} aria-hidden="true"></i>
-      ${DOC.map(([x, y, w, h, k], n) => i(`bgs__doc is-${k}`, box(x, y, w, h), `--k:${n}`))}
+      <div class="bgs__group" style=${box(0, 0, 1280, 720)} aria-hidden="true">
+      ${DOC.map(([x, y, w, h, k]) => i(`bgs__doc is-${k}`, box(x, y, w, h)))}
       <i class="bgs__blanks" style=${box(415.7, 10.9, 100, 100)} aria-hidden="true">
-        ${[[-17.1, 13.3], [-7.1, 13.3], [2.9, 13.3], [-17.1, 0.94], [-7.1, 0.94], [2.9, 0.94]].map(([x, y], k) => html`<i key=${k} class="bgs__blank" style=${`${box(x, y, 8, 8)};--a:${ALPHA[k]};--k:${k}`}></i>`)}
+        ${[[-17.1, 13.3], [-7.1, 13.3], [2.9, 13.3], [-17.1, 0.94], [-7.1, 0.94], [2.9, 0.94]].map(([x, y], k) => html`<i key=${k} class="bgs__blank" style=${`${box(x, y, 8, 8)};opacity:${ALPHA[k]}`}></i>`)}
       </i>
       <i class="bgs__title" style=${box(-323.6, 10.9, 189.88, 159.53)} aria-hidden="true">
         ${i('bgs__rtile', box(-2.4, 0.3, 146, 146))}${i('bgs__cross', box(0, 0, 83, 83))}
         ${i('bgs__round', box(0, 0, 205, 205))}${i('bgs__round is-2', box(153.6, 0, 205, 205))}
       </i>
+      </div>
       ${i('bgs__frame', box(-383.7, 9, 17, 103.13))}${i('bgs__frame is-r', box(351.9, 9, 17, 103.13))}
       <div class="bgs__mask" style=${box(-26.82, 13.82, 524.96, 75.15)}>
         <span class="bgs__head" style=${box(2.05, 21.45, 520.86, 27.06)}>${t('全局作战目标')}</span>
@@ -341,7 +352,7 @@ export function bottomTipType({ prep, watching, ready, overflow, full, ownDone, 
 export function BottomTips({ type, shopOpen = false }) {
   const [shown, setShown] = useState(type);
   useEffect(() => { if (type) setShown(type); }, [type]);
-  const [mounted, leaving] = useLinger(!!type, 250);
+  const [mounted, leaving] = useLinger(!!type, DIALOG_FADE_MS);
   const cur = type || shown;
   const cfg = TIPS[/** @type {keyof typeof TIPS} */ (cur)];
   if (!mounted || !cfg) return null;
@@ -382,7 +393,7 @@ export function WaitingDialog({ phase, deadline, paused = false, now = Date.now 
     return () => clearInterval(id);
   }, []);
   const show = !paused && waitsForStage({ phase, deadline, now: now() });
-  const [mounted, leaving] = useLinger(show, 300);
+  const [mounted, leaving] = useLinger(show, DIALOG_FADE_MS);
   const art = battleArt('waiting');
   if (!mounted || !art.cls) return null;
   return html`<div class=${['bart', 'bwait', art.cls, leaving && 'is-leaving'].filter(Boolean).join(' ')} style=${art.style} role="status" aria-live="polite">
@@ -417,28 +428,23 @@ export const HELP_BATTLE_MS = 3000;
  * @param {{ onDone?: () => void }} props
  */
 export function HelpBattleBanner({ onDone }) {
-  const [gone, leaving] = usePlay(HELP_BATTLE_MS - 300, 300, onDone);
+  const [gone] = usePlay(HELP_BATTLE_MS, 0, onDone);
   if (gone) return null;
   const art = battleArt('help');
-  const W = 631.78, H = 298.59;
-  /** @param {number} x @param {number} y @param {number} w @param {number} h */
-  const rb = (x, y, w, h) => box(W / 2 + x, -H / 2 + y, w, h);
-  /** @param {number} x @param {number} y @param {number} w @param {number} h */
-  const rt = (x, y, w, h) => box(W / 2 + x, H / 2 + y, w, h);
   const ALPHA = [0.6, 1, 0.2, 0.6, 0.4, 1];
   const ARROWS = [[190.6, 0.4], [147.3, 1], [103.7, 0.4], [60.1, 0.2]];
-  return html`<div class=${['bart', 'bhelp', art.cls, leaving && 'is-leaving'].filter(Boolean).join(' ')} style=${art.style}
+  return html`<div class=${['bart', 'bhelp', art.cls].filter(Boolean).join(' ')} style=${art.style}
       role="status" aria-live="polite" aria-label=${t('联防阶段')}>
     <div class="bart__c" style=${box(0, 0, 1280, 720)}>
-      <i class="bhelp__bg" style=${box(2.29, 2.8, W, H)} aria-hidden="true">
+      <i class="bhelp__bg" style=${box(2.29, 2.8, 631.78, 298.59)} aria-hidden="true">
         <i class="bhelp__line" style=${box(-2, -0.58, 496, 169.16)}></i>
-        <i class="bhelp__blanks" style=${rb(-127.18, 115.6, 100, 100)}>
+        <i class="bhelp__blanks" style=${at(1, 0, -127.18, 115.6, 100, 100)}>
           ${[[21.03, 4.28], [30, 4.28], [39.2, 4.28], [21.03, -4.9], [30, -4.9], [39.2, -4.9]].map(([x, y], k) => html`<i key=${k} class="bhelp__dot" style=${`${box(x, y, 7.2, 8)};opacity:${ALPHA[k]}`}></i>`)}
         </i>
-        <i class="bhelp__doc" style=${rb(-120.1, 87.3, 75, 18)}></i>
-        <i class="bhelp__dot is-r" style=${rt(-90.1, -82.79, 9.51, 10.34)}></i>
-        <i class="bhelp__arrows" style=${box(-2.29, -1.03, 495.46, H - 129.41)}>
-          ${ARROWS.map(([x, a], k) => html`<i key=${k} class="bhelp__arrow" style=${`${box(x, 0, 87, 169)};--a:${a};--k:${k}`}></i>`)}
+        <i class="bhelp__doc" style=${at(1, 0, -120.1, 87.3, 75, 18)}></i>
+        <i class="bhelp__dot is-r" style=${at(1, 1, -90.1, -82.79, 9.51, 10.34)}></i>
+        <i class="bhelp__arrows" style=${'left:calc(50% - var(--pu) * 250.02);width:calc(var(--pu) * 495.46);top:calc(var(--pu) * 65.74);height:calc(100% - var(--pu) * 129.41)'}>
+          ${ARROWS.map(([x, a], k) => html`<i key=${k} class="bhelp__arrow" style=${`${box(x, 0, 87, 169)};opacity:${a}`}></i>`)}
         </i>
       </i>
       <i class="bhelp__tile" style=${box(0, 0, 583.4, 222.2)} aria-hidden="true"></i>
@@ -586,10 +592,10 @@ export function CapsuleTransHost({ phase }) {
 // ---- the boss rounds' openings (single / multi / hidden_boss_prepare_dialog) ---------------------------------------
 
 /**
- * How long each opening plays (ms): panel_single_boss_start_in / panel_boss_sp_start_in 2.67 s, the co-op's in_01 1.27 +
- * in_02 1.17 s; each then holds [추정 0.8 s] and fades.
+ * How long each opening plays (ms): panel_single_boss_start_in / panel_boss_sp_start_in, which also fold it away; the
+ * co-op dialog's `_enterAnimDuration` 1.4 + `_expandAnimDuration` 1.4 + `_exitAnimDuration` 1.0 s over its three clips.
  */
-export const BOSS_PREP_MS = Object.freeze({ single: 3500, hidden: 3500, multi: 3300 });
+export const BOSS_PREP_MS = Object.freeze({ single: 2667, hidden: 2667, multi: 3800 });
 
 /**
  * Which boss opening a phase change starts, or null. The client opens these dialogs from the BOSS_PREPARE_WAITING state
@@ -625,7 +631,7 @@ export function bossOpening(phase, pub, solo) {
  *   `avatar`: the member's avatar vnode
  */
 export function BossPrepare({ kind, portrait = null, team = [], onDone }) {
-  const [gone, leaving] = usePlay(BOSS_PREP_MS[kind] || 3500, 400, onDone);
+  const [gone] = usePlay(BOSS_PREP_MS[kind], 0, onDone);
   if (gone) return null;
   const art = battleArt('boss');
   const hidden = kind === 'hidden';
@@ -646,11 +652,11 @@ export function BossPrepare({ kind, portrait = null, team = [], onDone }) {
     <i class="bbp__dblank"></i><i class="bbp__dframe"><i></i></i></i>`;
   const title = multi ? t('合力迎击领袖！') : hidden ? t('挑战失败不影响胜利结算') : t('迎击首领敌人');
   const plateMask = maskBox(-5.2, -20.1, 1000, 520, [0, 52, 0, 52]);
-  return html`<div class=${['bart', 'bbp', `is-${kind}`, art.cls, leaving && 'is-leaving'].filter(Boolean).join(' ')} style=${art.style}
+  return html`<div class=${['bart', 'bbp', `is-${kind}`, art.cls].filter(Boolean).join(' ')} style=${art.style}
       role="status" aria-live="polite" aria-label=${hidden ? `${t('隐藏回合已解锁')}${t('，')}${title}` : `${t('决战回合')}${t('，')}${title}`}>
     <i class="bbp__blk" aria-hidden="true"></i>
     <div class="bart__c" style=${box(0, 0, 1280, 720)}>
-      <div style=${plateMask.style} aria-hidden="true">
+      <div class="bbp__mask" style=${plateMask.style} aria-hidden="true">
         <i class="bbp__plate" style=${box(plateMask.dx + 4.6, plateMask.dy + (hidden ? 1.5 : 0), 1041, hidden ? 571.41 * 0.95 : 418)}>
           ${hidden ? html`<i class="bbp__spline" style=${box(35.8, 123.3, 424, 315)}></i>` : null}
         </i>
@@ -662,18 +668,18 @@ export function BossPrepare({ kind, portrait = null, team = [], onDone }) {
           <i class="bbp__warn is-glow" style=${`${box(206.1, 38.5, 51, 44)};transform:scale(.72)`}></i>
           <i class="bbp__warn is-glow" style=${`${box(-176.6, -46.4, 51, 44)};transform:scale(.49)`}></i>`
         : html`
-          <i class="bbp__upper1" style=${box(-480 + 65.6, 170 - 42.1, 72, 13)}></i><i class="bbp__upper2" style=${box(480 - 74.9, 170 - 60.3, 80, 24)}></i>
-          <i class="bbp__lower" style=${box(-421.5 + 2.44 + 69.7, -170 + 49 - 12.3 + 7.4, 220, 60)}></i>
-          <i class="bbp__lower is-r" style=${box(426.3 + 2.44 - 85, -170 + 49 - 10.8 - 17.5, 220, 60)}></i>`}
+          <i class="bbp__upper1" style=${at(0, 1, 65.6, -42.1, 72, 13)}></i><i class="bbp__upper2" style=${at(1, 1, -74.9, -60.3, 80, 24)}></i>
+          <i class="bbp__lower" style=${at(0.5, 0, -421.5 + 2.44 + 69.7, 49 - 12.3 + 7.4, 220, 60)}></i>
+          <i class="bbp__lower is-r" style=${at(0.5, 0, 426.3 + 2.44 - 85, 49 - 10.8 - 17.5, 220, 60)}></i>`}
       </i>
       ${multi ? null : html`<i class="bbp__rings" style=${box(-98.8 + 97.5, 12 - 1.6, 294, 294)} aria-hidden="true"></i>`}
       ${multi ? html`<div class=${wide ? 'bbp__team is-8' : 'bbp__team'} style=${box(-96, 8.8, 585.42, 340)}>
         <i class="bbp__rings" style=${box(RING, -1.6, 294, 294)} aria-hidden="true"></i>
         <svg class="bbp__lines" viewBox="-292.71 -170 585.42 340" aria-hidden="true">
-          ${sides.map((list, r) => ysOf(list.length).slice(0, list.length).map((y, k) => html`<polyline key=${`${r}:${k}`} style=${`--k:${k + 4 * r}`}
+          ${sides.map((list, r) => ysOf(list.length).slice(0, list.length).map((y, k) => html`<polyline key=${`${r}:${k}`}
             points=${`${mx(-199.5 + 75, r)},${-y} ${mx(-60, r)},${-y} ${mx(RING - 50, r)},${1.6 - (y > 0 ? 18 : y < 0 ? -18 : 0)}`} />`))}
         </svg>
-        ${sides.map((list, r) => { const ys = ysOf(list.length); return list.map((m, k) => html`<div key=${m.id} class=${r ? 'bbp__member is-r' : 'bbp__member'} style=${`${box(mx(-199.5, r), ys[k] ?? 0, 150, 70)};--k:${k + 4 * r}`}>
+        ${sides.map((list, r) => { const ys = ysOf(list.length); return list.map((m, k) => html`<div key=${m.id} class=${r ? 'bbp__member is-r' : 'bbp__member'} style=${`${box(mx(-199.5, r), ys[k] ?? 0, 150, 70)};--y:${ys[k] ?? 0}`}>
           <span class="bbp__avatar" style=${box(r ? 40.5 : -40.5, 0.7, 59, 59)}>${m.avatar}</span>
           ${m.mine ? html`<i class="bbp__mine" style=${box(r ? 64.7 : -64.7, 23.4, 28, 28)} aria-hidden="true"></i>` : null}
           <span class="bbp__plp" style=${box(r ? -46.9 : 46.9, 3.3, 100, 34.6)}><i class="bbp__plpicon" aria-hidden="true"></i><b class="num">${Math.max(0, Math.trunc(Number(m.lp) || 0))}</b></span>
@@ -683,11 +689,11 @@ export function BossPrepare({ kind, portrait = null, team = [], onDone }) {
           <i class="bbp__bicon" style=${box(0, 15.2, 23, 35)}></i>
           <b class="bbp__btext num" style=${box(0, -19.9, 100, 40.8)}>${total}</b>
         </div>
-        ${[[-66.9, 57.9], [66.8, 57.9], [-66.4, -45.9], [66.8, -45.9]].map(([x, y], k) => html`<i key=${k} class="bbp__cross" style=${box(97.3 + x, -1.6 + y, 11, 12)}></i>`)}
+        ${[[-66.9, 57.9], [66.8, 57.9], [-66.4, -45.9], [66.8, -45.9]].map(([x, y], k) => html`<i key=${k} class=${`bbp__cross is-${k + 1}`} style=${box(97.3 + x, -1.6 + y, 11, 12)}></i>`)}
       </div>` : null}
       <div class="bbp__main" style=${`${box(mainX, mainY, 460, 380)};transform:scale(1.09)`}>
         ${i('bbp__frame', box(-114.8, 34.41, 9, 70.97))}${i('bbp__frame is-r', box(110.8, 34.41, 9, 70.97))}
-        ${hidden ? i('bbp__spicon', box(1.33, 52.9, 331.24, 236.6)) : i('bbp__icon', box(0, 40, 220, 220))}
+        ${hidden ? i('bbp__spicon', box(1.33, 52.9, 331.24, 236.6)) : null}${i('bbp__icon', box(0, 40, 220, 220))}
         ${multi ? i('bbp__doctext', box(0, -79, 98, 10)) : html`${doc('l')}${doc('r')}`}
       </div>
       <div class=${hidden ? 'bbp__info is-sp' : 'bbp__info'} style=${`${box(multi ? 370.8 : hidden ? 78.8 : 83.4, multi ? -55.8 : hidden ? -29.5 : -29.9, 100, 100)};transform:scale(${hidden ? 1.15 : 1.19})`}>
@@ -724,13 +730,13 @@ export function endingOf(r) {
   return r.hiddenReached ? 'HIDE_BOSS_FAIL' : 'NORM_BOSS_WIN';
 }
 
-/** Each ending's clip (battle_win_first_boss 1.97 s, battle_lose_break_one_boss 1.97, battle_win_all_boss 3.0, battle_lose_all_out
- * 2.10) plus a hold [추정], within the dialog's MAX_SHOW_TIME 4 s; its sound (_PlayAudio). */
+/** Each ending's clip length (battle_win_first_boss, battle_lose_break_one_boss, battle_win_all_boss, battle_lose_all_out: the
+ * dialog closes when it ends, MAX_SHOW_TIME 4 s is only a cap) and its sound (_PlayAudio). */
 export const ENDINGS = Object.freeze({
-  NORM_BOSS_WIN: { ms: 3000, sfx: 'killBossNormal' },
-  HIDE_BOSS_FAIL: { ms: 3000, sfx: 'killBoss' },
-  HIDE_BOSS_WIN: { ms: 3800, sfx: 'killBossAll' },
-  GAME_OVER: { ms: 3000, sfx: 'disconnect' },
+  NORM_BOSS_WIN: { ms: 1967, sfx: 'killBossNormal' },
+  HIDE_BOSS_FAIL: { ms: 1967, sfx: 'killBoss' },
+  HIDE_BOSS_WIN: { ms: 3000, sfx: 'killBossAll' },
+  GAME_OVER: { ms: 2100, sfx: 'disconnect' },
 });
 
 /**
@@ -742,7 +748,7 @@ export const ENDINGS = Object.freeze({
  */
 export function SettleEnding({ status, portrait = null, onDone }) {
   const cfg = ENDINGS[status] || ENDINGS.GAME_OVER;
-  const [gone, leaving] = usePlay(cfg.ms - 400, 400, onDone);
+  const [gone] = usePlay(cfg.ms, 0, onDone);
   if (gone) return null;
   const art = battleArt('ending');
   /** @param {number} x @param {number} y @param {boolean} sp the hidden core's @param {boolean} cleared */
@@ -755,28 +761,30 @@ export function SettleEnding({ status, portrait = null, onDone }) {
   let body;
   if (status === 'GAME_OVER') {
     const mk = maskBox(0, 0, 1000, 520, [0, 140, 0, 133]);
-    body = html`<div style=${mk.style}><i class="bse__plate is-1" style=${box(mk.dx, mk.dy - 22.5, 1008, 520)}></i></div>
+    body = html`<div class="bse__mask" style=${mk.style}><i class="bse__plate is-1" style=${box(mk.dx, mk.dy - 22.5, 1008, 520)}></i></div>
+      <div class="bse__main" style=${box(0, 0, 1280, 720)}>
       <i class="bse__links" style=${box(-101, 8.8 - 4.2, 760, 450)}>
-        ${[-104, -52, 0, 52, 104].map((x, k) => html`<i key=${k} class="bse__link" style=${`${box(x, 0, 40, 296)};--k:${k}`}><i class="is-1"></i><i class="is-2"></i><i class="is-out"></i></i>`)}
+        ${[-104, -52, 0, 52, 104].map((x, k) => html`<i key=${k} class="bse__link" style=${`${box(x, 0, 40, 296)};opacity:${[0.2, 0.4, 1, 0.4, 0.2][k]}`}><i class="is-1"></i><i class="is-2"></i><i class="is-out"></i></i>`)}
       </i>
       <i class="bse__shadow" style=${box(215.7, 8.8 - 13.5, 430, 166)}></i>
-      <b class="bse__text is-fail" style=${box(163.4, 8.8, 250, 66.7)}>${t('模拟中断')}</b>`;
+      <b class="bse__text is-fail" style=${box(163.4, 8.8, 250, 66.7)}>${t('模拟中断')}</b>
+      </div>`;
   } else if (status === 'HIDE_BOSS_WIN') {
     const mk = maskBox(0, 0, 1000, 520, [0, 72, 0, 76]);
-    body = html`<div style=${mk.style}><i class="bse__plate is-1" style=${box(mk.dx + 4.6, mk.dy, 1008, 520)}><i class="bse__fx" style=${box(-4.6, -5.1, 946, 433)}></i></i></div>
+    body = html`<div class="bse__mask" style=${mk.style}><i class="bse__plate is-1" style=${box(mk.dx + 4.6, mk.dy, 1008, 520)}><i class="bse__fx" style=${box(-4.6, -5.1, 946, 433)}></i></i></div>
       <i class="bse__win" style=${box(-68, 8.8 + 22.5, 240, 240)}></i><i class="bse__win is-sp" style=${box(72, 8.8 + 21.1, 240, 240)}></i>
       ${info(-166.5, 28.8, false, true)}${info(166.5, 28.8, true, true)}
       <b class="bse__text is-all" style=${box(0, 8.8 - 95.6, 600, 116)}>${t('已击败全部领袖！')}</b>`;
   } else {
     const fail = status === 'HIDE_BOSS_FAIL';
     const mk = maskBox(0, 0, 1000, 520, [0, 52, 0, 52]);
-    body = html`<div style=${mk.style}><i class="bse__plate is-2" style=${box(mk.dx + 4.6, mk.dy, 1009, 417)}></i></div>
+    body = html`<div class="bse__mask" style=${mk.style}><i class="bse__plate is-2" style=${box(mk.dx + 4.6, mk.dy, 1009, 417)}></i></div>
       ${fail ? html`<i class="bse__back" style=${box(88, 8.8 + 36.3, 400, 391)}></i><i class="bse__sp" style=${box(88, 8.8 + 46.3, 200, 200)}></i>
         <i class="bse__boss" style=${box(-88, 8.8 + 45.7, 155.5, 155.5)}></i>${info(-37.5, -4.3, false, true)}${info(151.6, -4.3, true, false)}`
         : html`<i class="bse__boss" style=${box(0, 8.8 + 40, 220, 220)}></i>${info(133.5, 45, false, true)}`}
       <b class="bse__text" style=${box(0, 8.8 - 93, 600, 68.9)}>${t('已击败首个领袖！')}</b>`;
   }
-  return html`<div class=${['bart', 'bse', `is-${status.toLowerCase()}`, art.cls, leaving && 'is-leaving'].filter(Boolean).join(' ')} style=${art.style}
+  return html`<div class=${['bart', 'bse', `is-${status.toLowerCase()}`, art.cls].filter(Boolean).join(' ')} style=${art.style}
       role="status" aria-live="polite">
     <i class="bse__blk" aria-hidden="true"></i>
     <div class="bart__c" style=${box(0, 0, 1280, 720)}>${body}
@@ -786,6 +794,9 @@ export function SettleEnding({ status, portrait = null, onDone }) {
 }
 
 // ---- the viewer is out (self_dead_dialog) --------------------------------------------------------------------------
+
+/** battle_lose_you_out_hide, the elimination dialog's out clip. */
+export const SELF_DEAD_HIDE_MS = 267;
 
 /**
  * The elimination dialog (self_dead_dialog, the client's AutoChessBattleUISelfDeadDialog: EventOnBtnWatchOther /
@@ -797,6 +808,13 @@ export function SettleEnding({ status, portrait = null, onDone }) {
  * @param {{ onWatch: () => void, onExit: () => void }} props
  */
 export function SelfDead({ onWatch, onExit }) {
+  // battle_lose_you_out_hide plays once a button is pressed, then the button's action runs
+  const [picked, setPicked] = useState(/** @type {'watch' | 'exit' | null} */ (null));
+  useEffect(() => {
+    if (!picked) return undefined;
+    const id = setTimeout(() => (picked === 'watch' ? onWatch : onExit)?.(), SELF_DEAD_HIDE_MS);
+    return () => clearTimeout(id);
+  }, [picked]);
   const art = battleArt('dead');
   const cont = t('继续观战'), exit = t('退出模拟');
   // the labels shrink to their button (ui/fitLine.js; maintainer decision 2026-12-22)
@@ -805,29 +823,27 @@ export function SelfDead({ onWatch, onExit }) {
   useFitLine(exitRef, `${art.cls}|${exit}`, { wrap: false, min: 6 });
   if (!art.cls) return null;
   const deadMask = maskBox(0, 0, 1000, 520, [0, 140, 0, 133]);
-  return html`<div class=${['bart', 'bsd', art.cls].join(' ')} style=${art.style} role="dialog" aria-modal="true" aria-label=${t('防线已被突破')}>
+  return html`<div class=${['bart', 'bsd', art.cls, picked && 'is-leaving'].filter(Boolean).join(' ')} style=${art.style} role="dialog" aria-modal="true" aria-label=${t('防线已被突破')}>
     <i class="bsd__blk" aria-hidden="true"></i>
     <div class="bart__c" style=${box(0, 0, 1280, 720)}>
-      <div style=${deadMask.style} aria-hidden="true"><i class="bsd__plate" style=${box(deadMask.dx, deadMask.dy - 22.5, 1008, 520)}></i></div>
+      <div class="bsd__mask" style=${deadMask.style} aria-hidden="true"><i class="bsd__plate" style=${box(deadMask.dx, deadMask.dy - 22.5, 1008, 520)}></i></div>
       <i class="bsd__dec" style=${box(0, 5, 960, 250)} aria-hidden="true">
-        <i class="bsd__side" style=${box(-480 + 170 - 112.5, -1.3, 225, 25)}></i><i class="bsd__side is-r" style=${box(480 - 170 + 112.5, -1.3, 225, 25)}></i>
-        <i class="bsd__up1" style=${box(-480 + 75.84, 125 - 34.45, 72, 13)}></i><i class="bsd__up2" style=${box(-480 + 75.84, 125 - 87.6, 80, 44)}></i>
+        <i class="bsd__side" style=${at(0, 0.5, 170 - 112.5, -1.3, 225, 25)}></i><i class="bsd__side is-r" style=${at(1, 0.5, -170 + 112.5, -1.3, 225, 25)}></i>
+        <i class="bsd__up1" style=${at(0, 1, 75.84, -34.45, 72, 13)}></i><i class="bsd__up2" style=${at(0, 1, 75.84, -87.6, 80, 44)}></i>
       </i>
       ${i('bsd__cross', box(0, 8.8, 552, 203))}
       <div class="bsd__main" style=${box(0, 8.8, 460, 140)}>
-        ${i('bsd__shadow', box(103, -13.5, 430, 166))}${i('bsd__shadow', box(-103.8, 0.7, 150, 186))}
+        ${i('bsd__shadow', box(103, -13.5, 430, 166))}${i('bsd__shadow is-icon', box(-103.8, 0.7, 150, 186))}
         <b class="bsd__text" style=${box(-43.3 + 125, 7.9, 250, 66.7)}>${t('防线已被突破')}</b>
         ${i('bsd__tiny', box(45.3, 49.6, 133, 8))}${i('bsd__sp', box(49.2, -36.9, 188, 20))}
-        <i class="bsd__icon" style=${box(-103.9, 12.8, 80, 80)} aria-hidden="true">
-          ${i('bsd__i2', box(0, 0, 61, 61))}${i('bsd__i3', box(0, 0, 39, 26))}
-          ${i('bsd__i1', box(0, 0, 73, 74))}${i('bsd__i4', box(0, 0, 39, 43))}
-        </i>
+        <i class="bsd__face is-2" style=${box(-103.9, 12.8, 73, 74)} aria-hidden="true">${i('bsd__i2', box(0, 0, 61, 61))}${i('bsd__i3', box(0, 0, 39, 26))}</i>
+        <i class="bsd__face is-1" style=${box(-103.9, 12.8, 80, 80)} aria-hidden="true">${i('bsd__i1', box(0, 0, 73, 74))}${i('bsd__i4', box(0, 0, 39, 43))}</i>
         ${i('bsd__itext', box(-103.9, -40.3, 74, 21))}
       </div>
-      <button type="button" class="bsd__btn is-cont" style=${box(-170, -188, 250, 86)} onClick=${() => onWatch?.()}>
+      <button type="button" class="bsd__btn is-cont" style=${box(-170, -188, 250, 86)} onClick=${() => setPicked((p) => p || 'watch')}>
         <i class="bsd__btnbg" style=${box(0, -5, 216, 62)}></i><span class="bsd__btntext" ref=${contRef} style=${box(30, 0, 132, 45)}>${cont}</span>
       </button>
-      <button type="button" class="bsd__btn is-end" style=${box(170, -188, 250, 86)} onClick=${() => onExit?.()}>
+      <button type="button" class="bsd__btn is-end" style=${box(170, -188, 250, 86)} onClick=${() => setPicked((p) => p || 'exit')}>
         <i class="bsd__btnbg" style=${box(0, -5, 218, 62)}></i><span class="bsd__btntext" ref=${exitRef} style=${box(30, 0, 132, 45)}>${exit}</span>
       </button>
       <i class="bse__screen" style=${box(0, 0, 1000, 520 - 273)} aria-hidden="true"></i>

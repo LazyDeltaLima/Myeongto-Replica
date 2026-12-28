@@ -54,18 +54,21 @@ export function clipPeak(clip) {
   return fadesOut ? len / 2 : len;
 }
 
+/** The wait between the round start's in and out clips (the dialog's `_normalWaitTime`). */
+const ROUND_WAIT_MS = 1000;
+
 /** Two-digit round number. @param {number} n */
 const digits = (n) => String(Math.max(0, Math.trunc(Number(n) || 0)) % 100).padStart(2, '0');
 
 /**
  * One banner: laid out at its show clip's peak, played once, then `onDone` after the clip — or, for an in / out pair,
- * held `holdMs` from the start, then its out clip fitted into `outMs` (the hand-made banner's fold), then `onDone`.
+ * the in clip, `waitMs`, then the out clip at its own length, then `onDone`.
  * @param {{ pack: Pack, prefab: PNode|null|undefined, show: ClipRef|null, out?: ClipRef|null, texts?: Map<number, string|null>|null,
- *   active?: Map<number, boolean>|null, textFor?: ((node: PNode) => string|null)|null, holdMs?: number, outMs?: number,
+ *   active?: Map<number, boolean>|null, textFor?: ((node: PNode) => string|null)|null, waitMs?: number,
  *   onDone?: (() => void)|null, still?: boolean, label?: string, testid?: string, hide?: readonly string[]|null }} props
  */
-export function PrefabBanner({ pack, prefab, show, out = null, texts = null, active = null, textFor = null, holdMs = 1800,
-  outMs = 280, onDone = null, still = false, label = '', testid = undefined, hide = null }) {
+export function PrefabBanner({ pack, prefab, show, out = null, texts = null, active = null, textFor = null, waitMs = ROUND_WAIT_MS,
+  onDone = null, still = false, label = '', testid = undefined, hide = null }) {
   const clips = pack?.doc?.clips || {};
   const clip = show ? clips[show.clip] : null;
   const peak = clip ? clipPeak(clip) : 0;
@@ -80,13 +83,13 @@ export function PrefabBanner({ pack, prefab, show, out = null, texts = null, act
       const id = setTimeout(() => done.current?.(), Math.max(400, len * 1000));
       return () => clearTimeout(id);
     }
-    const a = setTimeout(() => setPhase('out'), holdMs);
-    const b = setTimeout(() => done.current?.(), holdMs + outMs);
+    const a = setTimeout(() => setPhase('out'), len * 1000 + waitMs);
+    const b = setTimeout(() => done.current?.(), (len + outLen) * 1000 + waitMs);
     return () => { clearTimeout(a); clearTimeout(b); };
   }, [show?.clip]);
   const poses = useMemo(() => (show ? [{ on: show.on, clip: show.clip, at: peak }] : null), [show?.clip, show?.on, peak]);
   const play = useMemo(() => {
-    if (phase === 'out' && out) return [{ clip: out.clip, on: out.on, rate: outLen * 1000 > outMs ? (outLen * 1000) / outMs : 1 }];
+    if (phase === 'out' && out) return [{ clip: out.clip, on: out.on }];
     return show ? [{ clip: show.clip, on: show.on }] : null;
   }, [phase, show?.clip, out?.clip]);
   if (!pack || !prefab || !clip) return null;
@@ -117,10 +120,10 @@ const WATCH_HIDE = Object.freeze(['panel_sources']);
 /**
  * The round start: the round rolls from the last one, 获得 N (not for an eliminated player or a spectator seat), the
  * 剩余 N 回合 tag when the boss round is three rounds or fewer away (ui/phaseArt.js roundsToBoss).
- * @param {{ pack: Pack, round: number, gold?: number|null, remain?: number|null, watching?: boolean, holdMs?: number, still?: boolean,
+ * @param {{ pack: Pack, round: number, gold?: number|null, remain?: number|null, watching?: boolean, still?: boolean,
  *   onDone?: (() => void)|null }} props
  */
-export function RegRoundStart({ pack, round, gold = null, remain = null, watching = false, holdMs = 1800, still = false, onDone = null }) {
+export function RegRoundStart({ pack, round, gold = null, remain = null, watching = false, still = false, onDone = null }) {
   const prefab = pack?.doc?.prefabs?.['banner/round_start'];
   // keep the credited funds once known: the banner outlives ROUND_START (useRoundGold is null after it)
   const kept = useRef(/** @type {number|null} */ (null));
@@ -146,7 +149,7 @@ export function RegRoundStart({ pack, round, gold = null, remain = null, watchin
   const textFor = useMemo(() => (/** @type {PNode} */ node) => bannerText(node), []);
   if (!binds?.show) return null;
   return html`<${PrefabBanner} pack=${pack} prefab=${prefab} show=${binds.show} out=${binds.out} texts=${binds.texts} active=${binds.active}
-    textFor=${textFor} holdMs=${holdMs} still=${still} label=${t('第 {r} 回合', { r: round })} testid="round-popup"
+    textFor=${textFor} still=${still} label=${t('第 {r} 回合', { r: round })} testid="round-popup"
     hide=${watching ? WATCH_HIDE : null} onDone=${onDone} />`;
 }
 
