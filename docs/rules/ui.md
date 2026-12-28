@@ -1146,10 +1146,11 @@ index.json에 두 번들 추가 — 기존 125개 그대로), 전부 루프(`_is
   - 부양: 아이린 S1·S2·S3 `irene_wind_01`, 하루카 S3 `haruka_skill_03_hit_buff`. 기절: 모스티마 S2 `mostma_skill_02_buff`, 유넥티스 S2 `zumama_skill_02_buff_02`(S3 뒤 자기 기절은 공용), 선원·갑판장(`enemy_1160_hvyslr`) `enemy_hvyslr_2_buff`. 수면: 블레미샤인 S2 `blemsh_skill_02_buff_02`, 티티가 재우는 아군은 수면이 아니라 버프 표의 `doze[inf]` → `buff_doze`(적은 `sleep` 그대로).
   - 패스파인더 전달자(`enemy_1219_mtrbty`)의 사격은 무장 해제와 침묵을 한 버프(`disarmed_and_cant_use_skill`)로 걸어 `common_disarm_01` 하나만 나온다. 텍사스 디 오메르토사 S1의 지속 피해 `texas2_s_1[dot]`은 맞은 적에게 `texas2_skill_01_hit_buff`(전에는 이름 규칙이 본인에게 그림).
   - 숨는 스킬: 크루스 더 킨 글린트 S1 `kroos2_skill_01_buff`, 이네스 S2 `ines_skill_02_buff_01`만 나온다(`SKILL_HIDDEN`; 공용 이펙트는 다른 은신·위장이 같이 있을 때만).
-  - 모델 색: ColorModifier는 `common_invisible`에만 있다. 위장과 이네스 S2는 모델을 그대로 둔다(전에는 45 % 반투명; 이펙트 층이 꺼졌을 때만 남음). [화면 미확인]
+  - 모델 색: 모델을 회색(.5, α .894)으로 만드는 ColorModifier는 `common_invisible`과 데겐블레허의 두 번째 모습 `enemy_blkswb_buff_03`에만 있다(`fxstatus.js COLOR_MODIFIER_FX`). 위장, 칸 은신, 이네스 S2, 제 이펙트로 숨는 다른 적(아마추어 경연자·축제 재즈 연주가 `enemy_cnvsld_buff_01`, 패밀리 멸살자 `enemy_sgkill_buff`, 산해중 두목 `enemy_ymkilr_buff_01`, 가상적: 골극 `enemy_acbunn_buff`)은 모델을 그대로 둔다. 45 % 반투명은 이펙트 층이 꺼졌을 때의 대체 표시다. [화면 미확인]
   - 기절·수면 이펙트는 그 상태가 걸렸을 때만 그린다. 시뮬의 STUNNED 표시는 부양과 적의 부활 중에도 켜져, 전에는 그때도 `buff_stun`이 나왔다.
-  - 알려진 차이: 같은 상태를 두 버프가 같이 걸면 공식은 둘 다, 우리는 먼저 걸린 것 하나를 그린다(시뮬의 상태는 이름당 하나).
-  - 재발 방지: `test/render/status-buff-fx.test.js` 「a status is drawn by the effect its buff names」, `test/render/tile-stealth-fx.test.js`(모델 색).
+  - 같은 상태를 두 버프가 같이 걸면 둘 다 그리고, 저마다 제 시간이 끝나면 꺼진다(기절한 적을 모스티마 S2가 치면 `buff_stun`과 `mostma_skill_02_buff`). 시뮬의 상태는 여전히 이름당 하나고 판정은 그대로다. 버프는 태그(`fxTag`)와 건 유닛의 종류로 구분하고(`Buff.looks`, `battle/status.js _addLook`), 상태 사건은 그때 걸려 있는 것을 모두 싣는다(`also`). 같은 버프를 다시 걸면 사건이 없다. 세기를 겨루는 상태(감속·취약 …)에서 져서 기다리는 약한 효과는 다시 켜질 때 그린다.
+  - 화면이 열릴 때 걸려 있는 상태: `UnitInfo.status`(`battle/status.js statusesOf`)가 상태와 중첩 수를 싣고, 화면은 유닛을 만들 때 그것부터 켠다. 관전, 재접속, 숨겼다 돌아온 탭과, 전투를 만들 때 붙는 듀얼 모드 기계팔·천사의 고정의 이펙트(전에는 한 번도 안 나옴)가 이 길이다. [화면 미확인]
+  - 재발 방지: `test/render/status-buff-fx.test.js` 「a status is drawn by the effect its buff names」, `test/render/status-looks.test.js`(두 버프, 열릴 때의 상태), `test/render/tile-stealth-fx.test.js`(모델 색).
 **약화·감속의 이펙트** (2026-12-25, 공식 클라에서 확인 — 클라 버프 표, 버프 템플릿 전부, 오퍼레이터·스킬·모듈·소환물 프리팹의 버프(EN·CN)): 공격력 감소(`attr_down[atk]`)와 이동 속도 감소에는
   공용 이펙트가 없다. 버프마다 제 `overrideEffectKey`가 있을 때만 나온다. 전에는 상태 이름만 보고 약화에 `buff_weak`, 감속에 `buff_slowdown`을 늘 그렸다(토스카·메커니스트·아스카론 S2·모스티마 재능·왕 S2 …).
   - `buff_weak`를 부르는 버프 가운데 시뮬이 상태로 거는 것은 마운틴의 재능 '거력중권' `f12yin_t_1[reduceAtk]`와 무스 S1 `frncat_s_1[debuff]`(버프 이름이 클라 키)뿐이다. 마운틴은 약화 상태의 `fxTag`로 가린다(`fxstatus.js HINT_FX`). 상태가 아닌 버프로는 프라마닉스 S1의

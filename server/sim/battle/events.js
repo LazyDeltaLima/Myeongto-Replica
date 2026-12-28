@@ -4,6 +4,7 @@
 
 /** @import { Battle } from '../Battle.js' */
 /** @import { Unit } from '../units.js' */
+/** @import { Buff } from './status.js' */
 /**
  * The snapshot of a field (Battle.snapshot): the lists after `resolved` only when non-empty.
  * @typedef {{ fieldId: string | null, t: number, units: unknown[][], dp: number, killed: number, total: number,
@@ -33,8 +34,21 @@ export class BattleEvents {
     // caster (docs/SIM.md events) unless they name one themselves
     const cast = this._castAbility;
     if (cast && extra.ability === undefined) { extra.ability = cast.ability; extra.caster = cast.id; }
+    if (kind === 'stacks') this._noteCount(extra);
     this._ev(['fx', kind, Math.round(x * 100) / 100, Math.round(y * 100) / 100, extra]);
     return extra;
+  }
+
+  /**
+   * A buff's stack count goes to the screen (fx 'stacks' { id, buff, n, max?, mid? }; `buff`: the status it shows as): kept on the
+   * buff for a view that opens later (battle/status.js statusesOf).
+   * @param {Record<string, unknown>} e
+   * @this {Battle}
+   */
+  _noteCount(e) {
+    const list = /** @type {Buff[] | undefined} */ (this.unitById(/** @type {number} */ (e.id))?.buffs);
+    const b = list?.find((x) => (x.status ?? x.key) === e.buff);
+    if (b) b.shown = { n: Number(e.n) || 0, ...(Number(e.max) > 0 ? { max: Number(e.max) } : {}), ...(Number(e.mid) > 0 ? { mid: Number(e.mid) } : {}) };
   }
 
   /**

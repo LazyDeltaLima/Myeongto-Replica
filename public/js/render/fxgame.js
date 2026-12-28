@@ -2706,9 +2706,12 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     /** @type {Set<string>} */
     const out = new Set();
     if (!v?.statusFrom) return out;
-    for (const [k, from] of v.statusFrom) {
-      if (!v.statuses?.has(k) || typeof from?.fx !== 'string' || !from.fx.startsWith('buff:')) continue;
-      for (const s of api.enemyBuffFx(v, 'key', from.fx.slice(5))?.on || []) out.add(`${s[0]}/${s[1]}`);
+    for (const [k, first] of v.statusFrom) {
+      if (!v.statuses?.has(k)) continue;
+      for (let from = first; from; from = /** @type {typeof first} */ (from.next)) {
+        if (typeof from.fx !== 'string' || !from.fx.startsWith('buff:')) continue;
+        for (const s of api.enemyBuffFx(v, 'key', from.fx.slice(5))?.on || []) out.add(`${s[0]}/${s[1]}`);
+      }
     }
     return out;
   }

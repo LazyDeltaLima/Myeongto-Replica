@@ -54,7 +54,8 @@ import { whenPlays } from './fx/conds.js';
  */
 /**
  * What the client needs of a status (statusSource; `max` / `mid` with a kit's fx 'stacks').
- * @typedef {{ src?: string | null, id?: unknown, def?: string | null, fx?: unknown, n?: number, max?: unknown, mid?: unknown }} StatusFrom
+ * `next`: the same status by another buff at the same time, which the client draws beside this one's.
+ * @typedef {{ src?: string | null, id?: unknown, def?: string | null, fx?: unknown, n?: number, max?: unknown, mid?: unknown, next?: StatusFrom | null }} StatusFrom
  */
 /**
  * The loaded plays.json (tools/build-fx-plays.mjs): client key → what its buffs hold (`held`), create once (`once`) and as
@@ -86,6 +87,7 @@ import { whenPlays } from './fx/conds.js';
  * @property {unknown} [_statusIcons]
  * @property {Set<string>} [_fxStatusOn]
  * @property {Map<string, unknown>} [_fxStatusBy]
+ * @property {Set<string>} [_fxTint] of `_fxStatusOn`, the effects that colour the model (COLOR_MODIFIER_FX)
  */
 /**
  * An enemy's own buff effects (fxgame.js enemyBuffFx).
@@ -279,8 +281,12 @@ const tileStealth = (st) => !!st?.has?.('terrain:smog') || !!st?.has?.('terrain:
 const ownCamou = (st) => !!st?.has?.('relic:rogue_2_relic_fight_132:camou') || !!st?.has?.('turdus_s2[camouflage]');
 /** 绿叶菜罐头's and 叙拉古人的愤怒's (KEY_FX): one effect for both. */
 const SKILL_ATK_RELIC = Object.freeze(cite('[g]atk_up_on_skill_start', /** @type {FxSpec} */ (['relic', 'relic_1_q15_buff_01_start', OWN])));
-/** The 隐匿 effects without a ColorModifier (`bundle/prefab`, a view's `_fxStatusOn`), a tile's two and 伊内丝 S2's: units.js leaves the model's colour. */
-export const PLAIN_STEALTH_FX = Object.freeze(['common/common_invisible_02', 'common/common_079_stealth_01', 'ines/ines_skill_02_buff_01']);
+/**
+ * The effects whose prefab colours its holder's model (official client: a ColorModifier, grey .5 at α .894 on both): the shared
+ * 隐匿 and 锏's second form's. units.js greys the model while one is on (`_fxTint`); the other hiding effects — 迷彩, a tile's, 伊内丝
+ * S2's, and the ones of 业余竞演者, 家族灭迹人, 假想敌：骨刺 … — have none.
+ */
+export const COLOR_MODIFIER_FX = Object.freeze(new Set(['common_invisible', 'enemy_blkswb_buff_03']));
 /**
  * A kit buff → the official buff's effect: by its key; a list of specs when the buff stands for several; a function picks by
  * the holder (`view`) and its statusSource() (`from`) or returns null for none.
@@ -681,10 +687,9 @@ const bound = (b, from) => (typeof b === 'number' ? b : Number(from?.[b]) || Inf
  * The fx code of a view's character (fxmap.js fxBundleOf: 'char_469_indigo' → 'indigo'), or ''.
  * @param {{ info?: { spine?: string, defId?: string } } | null | undefined} v
  */
-function fxCode(v) {
-  const id = v && v.info && (v.info.spine || v.info.defId);
-  return id ? String(id).replace(/^char_\d+_/, '') : '';
-}
+function fxCode(v) { return codeOf(v && v.info && (v.info.spine || v.info.defId)); }
+/** The fx code of a character's art id. @param {string | null | undefined | false} id */
+function codeOf(id) { return id ? String(id).replace(/^char_\d+_/, '') : ''; }
 
 /**
  * An enemy applier's defId by its unit id, as statusSource last saw its view (kept past the view; only read for an id
@@ -694,25 +699,48 @@ function fxCode(v) {
 const APPLIER_DEF = new Map();
 
 /**
- * What the client needs of a 'status' on-event `e` (['status', id, key, 1, sourceId?, { fx?, n? }?], sim
- * battle/status.js): the applier's fx code (resolved now: the applier may be gone by the next frame), the buff's `fx`
- * hint and its layer count. null when the event carries none.
+ * What the client needs of a 'status' on-event `e` (['status', id, key, 1, sourceId?, { fx?, n?, max?, mid?, by?, def?, also? }?],
+ * sim battle/status.js lookInfo): the applier's fx code (resolved now: the applier may be gone by the next frame; `by` / `def`
+ * name one this screen may not have seen), the buff's `fx` hint and its layer or stack count; `also`: the other buffs that
+ * give the status now (`next`). null when the event carries none.
  * @param {Map<unknown, StatusView | null | undefined>} views
  * @param {readonly unknown[]} e
  * @returns {StatusFrom | null}
  */
 export function statusSource(views, e) {
-  const info = /** @type {{ fx?: unknown, n?: unknown } | null} */ (e[5] && typeof e[5] === 'object' ? e[5] : null);
+  const info = /** @type {{ fx?: unknown, n?: unknown, max?: unknown, mid?: unknown, by?: unknown, def?: unknown, also?: unknown } | null} */ (e[5] && typeof e[5] === 'object' ? e[5] : null);
   if (e[4] == null && !info) return null;
+  /** @type {StatusFrom | null} */
+  let next = null;
+  if (Array.isArray(info?.also)) for (let i = info.also.length - 1; i >= 0; i--) {
+    const one = statusSource(views, [e[0], e[1], e[2], 1, ...info.also[i]]);
+    if (one) next = { ...one, next };
+  }
   // `id`: the applier's unit id (2026-11-11 — wantedStatusFx's bySrc finds an enemy applier's view by it; `src` is its fx code);
   // `def` (2026-11-27): an enemy applier's defId, its binding once its view has left the field — what it left behind outlives
   // it (咸鳞汁推荐者's barrel zone buffs the enemies walking in after it died: APPLIER_DEF, the defId last seen for that id)
   const a = e[4] != null ? views.get(e[4]) : null;
   let def = a && a.isEnemy && typeof a.info?.defId === 'string' ? a.info.defId : null;
   if (def) { if (APPLIER_DEF.get(e[4]) !== def) { if (APPLIER_DEF.size >= 512) APPLIER_DEF.clear(); APPLIER_DEF.set(e[4], def); } }
-  else if (!a && e[4] != null) def = APPLIER_DEF.get(e[4]) ?? null;
-  return { src: a ? fxCode(a) || null : null, id: e[4] ?? null, ...(def ? { def } : null), fx: info?.fx ?? null, n: Number(info?.n) || 0 };
+  else if (!a && e[4] != null) def = typeof info?.def === 'string' ? info.def : APPLIER_DEF.get(e[4]) ?? null;
+  return { src: (a ? fxCode(a) : codeOf(typeof info?.by === 'string' && info.by)) || null, id: e[4] ?? null, ...(def ? { def } : null), fx: info?.fx ?? null, n: Number(info?.n) || 0,
+    ...(Number(info?.max) > 0 ? { max: Number(info?.max) } : null), ...(Number(info?.mid) > 0 ? { mid: Number(info?.mid) } : null), ...(next ? { next } : null) };
 }
+
+/**
+ * The statuses a unit already holds as its view's info comes (UnitInfo `status`, sim battle/status.js statusesOf): key →
+ * statusSource; app.js keeps it by the 'status' events for a view built later.
+ * @param {unknown} list
+ * @returns {Map<string, StatusFrom>}
+ */
+export function heldStatuses(list) {
+  /** @type {Map<string, StatusFrom>} */
+  const out = new Map();
+  if (Array.isArray(list)) for (const x of list) if (Array.isArray(x) && typeof x[0] === 'string') out.set(x[0], statusSource(NO_VIEWS, ['status', null, x[0], 1, x[1], x[2]]) ?? { src: null, fx: null, n: 0 });
+  return out;
+}
+/** @type {Map<unknown, StatusView>} */
+const NO_VIEWS = new Map();
 
 /** The STATUS_FX key of a sim 'status' key ('tremble', 'talent:weak_fragile' …), or null. @param {unknown} key @returns {string | null} */
 export function statusFxKey(key) {
@@ -1032,7 +1060,9 @@ export function wantedStatusFx(v, out = WANT, ebuff = null, plays = null, readyO
   if (f & UF.STEALTH) {
     const k = f & UF.CAMOU ? 'camou' : v.isEnemy ? 'stealth' : 'stealthAlly';
     // a 迷彩 whose applier SOURCE_FX names draws its buff's own effect (the statuses below), not the common one
-    const camouBy = k === 'camou' ? v.statusFrom?.get?.('camou')?.src : undefined;
+    // (another 迷彩 beside it, by a buff that names none, still draws it)
+    let camouOwn = false;
+    if (k === 'camou') for (let s = v.statusFrom?.get?.('camou') ?? null; s; s = s.next ?? null) if (!(camouOwn = s.src != null && s.src in SOURCE_FX.camou)) break;
     // an enemy's 隐匿 is its own invisible buff's effect: common_invisible for most, 假想敌：骨刺's enemy_acbunn_buff, 家族灭迹人's
     // enemy_sgkill_buff, 锏's second form enemy_blkswb_buff_03 (enemy-modes.json `stealth`: its buffs with the INVISIBLE flag)
     const r = k === 'stealth' && own ? own('stealth') : null;
@@ -1044,64 +1074,68 @@ export function wantedStatusFx(v, out = WANT, ebuff = null, plays = null, readyO
     const bySkill = hide && hide.skill === v.info?.skillIndex ? hide : null;
     if (bySkill) byName(out, bySkill.spec);
     const skillOnly = !!bySkill && bySkill.camou === (k === 'camou') && !v.statuses?.has?.(bySkill.camou ? 'camou' : 'stealth');
-    if (r) byOwn(r); else if (!skillOnly && !tileOnly && !camouOnly && (camouBy == null || !(camouBy in SOURCE_FX.camou))) put(out, k, STATUS_FX[k]);
+    if (r) byOwn(r); else if (!skillOnly && !tileOnly && !camouOnly && !camouOwn) put(out, k, STATUS_FX[k]);
   }
   if (v.statuses) {
     for (const k of v.statuses) {
-      const from = v.statusFrom?.get?.(k) || null;
-      byNow = from?.id ?? null;
-      const counted = own ? COUNTED_TAGS[k] : null;
-      if (counted) {
-        const tag = counted.tag(countedNow.get(k) || 0), r = tag ? /** @type {NonNullable<typeof own>} */ (own)('key', tag) : null;
-        if (r) byOwn(r);
-        continue;
-      }
-      // the client buff an enemy's own status stands for (its `fxTag` 'buff:<client buff keys>'), a rebirth's 无敌 (`ab:…:inv`,
-      // reborn() in server/sim/content/enemies/archetypes.js): the enemy's own buff effects — none bound, nothing drawn
-      const tag = typeof from?.fx === 'string' && from.fx.startsWith('buff:') ? from.fx.slice(5) : null;
-      if (tag != null || /^ab:.*:inv$/.test(k)) {
-        // (2026-12-24) a tag that names its enemy ('<enemy id>/<key>') is read in that enemy's binding, whoever wears the buff
-        const r = tag?.includes('/') ? (typeof ebuff === 'function' ? ebuff(v, 'key', tag) : null)
-          : (own ? (tag != null ? own('key', tag) : own('inv')) : null) ?? (bySrc && tag != null ? bySrc(from, tag) : null);
-        if (r) byOwn(r);
-        continue;
-      }
-      // a buff named by its `fxTag` (HINT_FX) draws its own effect before the status's applier table: 萨尔贡's 流沙 束缚 is a
-      // sourceless 'bind', which SOURCE_FX would draw as nothing
-      const hinted = typeof from?.fx === 'string' ? HINT_FX[from.fx] : null;
-      if (hinted) { byName(out, hinted); continue; }
-      const per = SOURCE_FX[k];
-      const e = per ? per[from?.src || fxCode(v)] : null;
-      if (per && (e || !STATUS_FALLBACK.has(k))) {
-        byName(out, Array.isArray(e) ? /** @type {FxSpec} */ (e) : e && from?.fx != null ? /** @type {Readonly<Record<string, FxSpec>>} */ (e)[/** @type {string} */ (from.fx)] : null);
-        continue;
-      }
-      const kf = KEY_FX[k] ?? KEY_FX[k.replace(/:\d+$/, '')];
-      // (a RENEWED key's row is a spec)
-      if (kf && RENEWED.has(k)) { if (/** @type {FxSpec} */ (kf)[0]) put(out, `${/** @type {FxSpec} */ (kf)[0]}/${/** @type {FxSpec} */ (kf)[1]}#${from?.n || 0}`, /** @type {FxSpec} */ (kf)); continue; }
-      if (kf) {
-        const spec = typeof kf === 'function' ? kf(v, from) : kf;
-        if (spec && Array.isArray(spec[0])) for (const s of /** @type {readonly FxSpec[]} */ (spec)) byName(out, s); else byName(out, /** @type {FxSpec | null} */ (spec));
-        continue;
-      }
-      const layers = LAYER_FX[k];
-      if (layers) { for (let i = 0; i < Math.min(layers.length, from?.n || 0); i++) byName(out, layers[i]); continue; }
-      const entry = STACK_FX[k] ?? STACK_FX[k.replace(/:\d+$/, '')];
-      // (a `by` entry: the holder's own — none for a holder it does not name)
-      const stacks = entry && 'by' in entry ? /** @type {StackBy} */ (entry).by[fxCode(v)] ?? null : /** @type {StackedFx | readonly StackRow[] | undefined} */ (entry);
-      if (entry && !stacks) continue;
-      if (stacks) {
-        const n = from?.n || 1;
-        if (/** @type {StackedFx} */ (stacks).tpl) for (const s of stackedSpecs(/** @type {StackedFx} */ (stacks), n, from, plays)) put(out, `${s[0]}/${s[1]}`, s);
-        else for (const [min, spec, below] of /** @type {readonly StackRow[]} */ (stacks)) if (n >= bound(min, from) && (below == null || n < bound(below, from))) byName(out, spec);
-        continue;
-      }
-      const named = namedSpec(k, plays);
-      if (named) { byName(out, named); continue; }
-      const s = statusFxKey(k);
-      if (s === 'stealth' || s === 'camou') continue; // by the flags above (side, 迷彩)
-      if (s === 'freeze') { put(out, s, frozenFx(v)); continue; }
-      if (s && STATUS_FX[s]) put(out, s, typeof STATUS_FX[s][1] === 'string' ? STATUS_FX[s] : specsOf(STATUS_FX[s], plays)[0]);
+      /** @type {StatusFrom | null} */
+      let from = v.statusFrom?.get?.(k) || null;
+      // each buff that gives the status now draws its own (`next`; the `continue`s below go on to it)
+      do {
+        byNow = from?.id ?? null;
+        const counted = own ? COUNTED_TAGS[k] : null;
+        if (counted) {
+          const tag = counted.tag(countedNow.get(k) || 0), r = tag ? /** @type {NonNullable<typeof own>} */ (own)('key', tag) : null;
+          if (r) byOwn(r);
+          continue;
+        }
+        // the client buff an enemy's own status stands for (its `fxTag` 'buff:<client buff keys>'), a rebirth's 无敌 (`ab:…:inv`,
+        // reborn() in server/sim/content/enemies/archetypes.js): the enemy's own buff effects — none bound, nothing drawn
+        const tag = typeof from?.fx === 'string' && from.fx.startsWith('buff:') ? from.fx.slice(5) : null;
+        if (tag != null || /^ab:.*:inv$/.test(k)) {
+          // (2026-12-24) a tag that names its enemy ('<enemy id>/<key>') is read in that enemy's binding, whoever wears the buff
+          const r = tag?.includes('/') ? (typeof ebuff === 'function' ? ebuff(v, 'key', tag) : null)
+            : (own ? (tag != null ? own('key', tag) : own('inv')) : null) ?? (bySrc && tag != null ? bySrc(from, tag) : null);
+          if (r) byOwn(r);
+          continue;
+        }
+        // a buff named by its `fxTag` (HINT_FX) draws its own effect before the status's applier table: 萨尔贡's 流沙 束缚 is a
+        // sourceless 'bind', which SOURCE_FX would draw as nothing
+        const hinted = typeof from?.fx === 'string' ? HINT_FX[from.fx] : null;
+        if (hinted) { byName(out, hinted); continue; }
+        const per = SOURCE_FX[k];
+        const e = per ? per[from?.src || fxCode(v)] : null;
+        if (per && (e || !STATUS_FALLBACK.has(k))) {
+          byName(out, Array.isArray(e) ? /** @type {FxSpec} */ (e) : e && from?.fx != null ? /** @type {Readonly<Record<string, FxSpec>>} */ (e)[/** @type {string} */ (from.fx)] : null);
+          continue;
+        }
+        const kf = KEY_FX[k] ?? KEY_FX[k.replace(/:\d+$/, '')];
+        // (a RENEWED key's row is a spec)
+        if (kf && RENEWED.has(k)) { if (/** @type {FxSpec} */ (kf)[0]) put(out, `${/** @type {FxSpec} */ (kf)[0]}/${/** @type {FxSpec} */ (kf)[1]}#${from?.n || 0}`, /** @type {FxSpec} */ (kf)); continue; }
+        if (kf) {
+          const spec = typeof kf === 'function' ? kf(v, from) : kf;
+          if (spec && Array.isArray(spec[0])) for (const s of /** @type {readonly FxSpec[]} */ (spec)) byName(out, s); else byName(out, /** @type {FxSpec | null} */ (spec));
+          continue;
+        }
+        const layers = LAYER_FX[k];
+        if (layers) { for (let i = 0; i < Math.min(layers.length, from?.n || 0); i++) byName(out, layers[i]); continue; }
+        const entry = STACK_FX[k] ?? STACK_FX[k.replace(/:\d+$/, '')];
+        // (a `by` entry: the holder's own — none for a holder it does not name)
+        const stacks = entry && 'by' in entry ? /** @type {StackBy} */ (entry).by[fxCode(v)] ?? null : /** @type {StackedFx | readonly StackRow[] | undefined} */ (entry);
+        if (entry && !stacks) continue;
+        if (stacks) {
+          const n = from?.n || 1;
+          if (/** @type {StackedFx} */ (stacks).tpl) for (const s of stackedSpecs(/** @type {StackedFx} */ (stacks), n, from, plays)) put(out, `${s[0]}/${s[1]}`, s);
+          else for (const [min, spec, below] of /** @type {readonly StackRow[]} */ (stacks)) if (n >= bound(min, from) && (below == null || n < bound(below, from))) byName(out, spec);
+          continue;
+        }
+        const named = namedSpec(k, plays);
+        if (named) { byName(out, named); continue; }
+        const s = statusFxKey(k);
+        if (s === 'stealth' || s === 'camou') continue; // by the flags above (side, 迷彩)
+        if (s === 'freeze') { put(out, s, frozenFx(v)); continue; }
+        if (s && STATUS_FX[s]) put(out, s, typeof STATUS_FX[s][1] === 'string' ? STATUS_FX[s] : specsOf(STATUS_FX[s], plays)[0]);
+      } while ((from = from?.next ?? null));
     }
   }
   byNow = null;
@@ -1155,6 +1189,7 @@ export function syncStatusFx(views, fxGame, battle) {
         const by = WANT_BY.get(k);
         if (by != null) (v._fxStatusBy ||= new Map()).set(k, by);
         MINE.add(k);
+        if (COLOR_MODIFIER_FX.has(/** @type {string} */ (name))) (v._fxTint ||= new Set()).add(k);
         fxGame.statusOn(v, bundle, /** @type {string} */ (name), k, frac, hold, false, ONCE_OF.has(k), !!kept, by == null ? v : views.get(by) ?? null);
       }
     }
@@ -1165,6 +1200,7 @@ export function syncStatusFx(views, fxGame, battle) {
       for (const k of [...on]) {
         if (want.has(k) || !MINE.has(k)) continue;
         fxGame.statusOff(v, k, true);
+        v._fxTint?.delete(k);
         const by = v._fxStatusBy?.get(k);
         if (by != null) /** @type {Map<string, unknown>} */ (v._fxStatusBy).delete(k);
         // 2026-10-21: a buff's end effect, once, when the buff ends on a living unit (END_FX, an enemy buff's `buffEnd`)

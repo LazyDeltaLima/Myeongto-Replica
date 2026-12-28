@@ -341,9 +341,9 @@
     `BuffTile._buffs`, 아군만)는 `overrideEffectKey` `common_invisible_02`(EN·CN `common.ab`; 바닥 가운데 `_spawnLocation` 5, 바닥 메시 + 연기 —
     주인이 隐匿 면역이면 멈춤), 규정 초원 `tile_duel_grassland`은 템플릿이 만드는 `dule_grassland[invisible]`(아군·적 둘 다)의 `common_079_stealth_01`
     (CN `common.ab`; 발, 디졸브 띠 둘·멈춤 조건 없음 — 저지된 적도 버프가 남으니 이펙트도 남음). 두 프리팹 다 ColorModifier가 없어 모델 색·투명도는
-    그대로다(`common_invisible`만 회색 .5·α .894). 시뮬은 두 칸 버프를 `visible`로 보내고(`devices.js enterTerrain` → 'status' `terrain:smog`·
+    그대로다(`common_invisible`은 회색 .5·α .894). 시뮬은 두 칸 버프를 `visible`로 보내고(`devices.js enterTerrain` → 'status' `terrain:smog`·
     `terrain:grassland`), `fxstatus.js` KEY_FX가 그 이펙트를, 같은 유닛의 `common_invisible`은 隐匿 상태(`stealth`, 시라쿠사 맹약·아이템)가 따로 있을
-    때만 그린다; `units.js`는 칸 이펙트만 있을 때 회색·45 % 반투명을 안 준다(`PLAIN_STEALTH_FX`). 알려진 차이: 상태 없이 플래그만 주는 다른 隐匿이
+    때만 그린다; `units.js`는 칸 이펙트만 있을 때 모델 색을 안 바꾼다(`COLOR_MODIFIER_FX`에 없음). 알려진 차이: 상태 없이 플래그만 주는 다른 隐匿이
     (이네스 S2는 스킬로 알아 둘 다 그림) 칸 위에서 겹치면 공식은 둘 다 그리지만 우리는 칸 것만(뷰가 플래그의 출처를 모름). 재발 방지: `test/render/tile-stealth-fx.test.js`.
   - **손으로 놓은 돌 / 재능(跟子) 돌**: 跟子는 望의 투사체(PRTS 备注, 클라이언트 `projectile_chr_wang_stone1/2/3`)라 이펙트가 그녀 번들(`wang`)의 것 —
     `_effectsToTileWhenStart` `wang_passive_01_buff`(검·흰·금 고리, andi_lne + 루프 별빛), `_triggeredEffect` `wang_passive_01_buff_02`. 놓은 돌(토큰
@@ -1191,7 +1191,7 @@
     — 2026-10-31부터 `fxgame.js TPL_BUFF_S`가 그 0.5 s로 끝냄(그 전엔 프리팹 길이 2.83 s 동안).
   - 소지 중 장비 이펙트(한 번이 아니라 버프 동안 — `fxstatus.js KEY_FX`, sim의 수정치 없는 표시 버프): 듀얼 모드 기계팔(장비) 전역 버프의
     `act1autochess_acarm067_buff`(INFINITY, `map_act1autochess_chaosbuff_01`, `'item:dualArm'`), 천사의 고정(장비) `act1autochess_acarm077_buff`가 炎 소지자에게 만드는
-    `[attr]`(INFINITY, `trap_acarm40_buff`, `'item:cauldron'`; 얻은 수가 0이어도 — 버프 템플릿에서 확인: 炎 필터 뒤 CreateBuff에 수 조건 없음). 모드 템플릿은 바인딩 표 밖이라 `fx-bindings`
+    `[attr]`(INFINITY, `trap_acarm40_buff`, `'item:cauldron'`; 둘 다 전투를 만들 때 붙어 유닛의 'spawn'에 실려 간다 — ui.md 「버프마다 제 상태 이펙트」; 얻은 수가 0이어도 — 버프 템플릿에서 확인: 炎 필터 뒤 CreateBuff에 수 조건 없음). 모드 템플릿은 바인딩 표 밖이라 `fx-bindings`
     KNOWN `untabled`.
   - 추출: `--bundle trap --prefab trap_acarm40_buff`, `--bundle common --prefab common_071_bond_kazimierz_hit_01_new`.
   - 2026-10-25 (묶음 U — 위 전수가 다른 모드 이름(`act1vautochess_*`) 줄을 모두 「이 모드에 없음」으로 뺐는데, 그중 둘은 이 시즌 활동 표 `eff_acarm040`·

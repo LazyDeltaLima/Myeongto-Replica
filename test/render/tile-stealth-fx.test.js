@@ -62,24 +62,31 @@ test('an enemy on 草地: the tile buff\'s effect; its own invisible buff still 
   assert.deepEqual(want(view(['terrain:grassland'], { enemy: true, flags: 0 })), ['common/common_079_stealth_01']);
 });
 
-test('units.js: a tile 隐匿 effect alone keeps the model\'s colour; common_invisible greys it; no effect drawn — the ghost', () => {
+test('units.js: only an effect with a ColorModifier (common_invisible, 锏\'s) greys a hidden model; without the effect layer — the ghost', () => {
   const cam = () => presetCamera('normal', { width: 1280, height: 720 });
   const ctx = fakeViewCtx(fake.P, { cam });
   const sample = (flags) => ({ x: 5, y: 10, hp: 1000, maxHp: 1000, sp: 0, spMax: 0, flags, anim: 0, vx: 0, vy: 0 });
-  const alphaOf = (flags, on, icons) => {
+  const layer = { statusReady: () => true, statusLayer: () => true, statusOn: (v, b, n, k) => { (v._fxStatusOn ||= new Set()).add(k); }, statusOff: (v, k) => { v._fxStatusOn.delete(k); } };
+  // `statuses`: what hides it, drawn by the layer; `ebuff`: an enemy's own 隐匿 buff (enemy-modes.json `stealth`)
+  const alphaOf = (flags, statuses, ebuff = null) => {
     const v = new UnitView(ctx, { id: 1, side: 'ally', kind: 'chess', defId: 'char_x', tier: 3, x: 5, y: 10, maxHp: 1000, dir: 'RIGHT' });
     v.sync(sample(flags), 1);
-    if (on) v._fxStatusOn = new Set(on);
-    if (icons != null) v._statusIcons = icons;
+    if (ebuff) v.isEnemy = true;
+    for (const k of statuses || []) v.onStatus(k, true);
+    if (statuses) F.syncStatusFx(new Map([[1, v]]), { ...layer, enemyBuffFx: (_, kind) => (ebuff && kind === 'stealth' ? { on: [['pfx', ebuff, 'own']] } : null) }, true);
     v.update(1 / 30, cam(), 1);
     return v.alpha;
   };
   const base = alphaOf(0, null);
   assert.ok(base > 0);
-  for (const k of F.PLAIN_STEALTH_FX) assert.ok(Math.abs(alphaOf(UF.STEALTH, [k]) - base) < 1e-9, `${k}: no ColorModifier — ${WHY}`);
-  assert.ok(Math.abs(alphaOf(UF.STEALTH, ['stealthAlly', F.PLAIN_STEALTH_FX[0]]) - base * 0.894) < 1e-9, 'with common_invisible: its α .894');
-  assert.ok(Math.abs(alphaOf(UF.STEALTH, ['stealthAlly']) - base * 0.894) < 1e-9);
-  assert.ok(Math.abs(alphaOf(UF.STEALTH, null) - base * 0.45) < 1e-9, 'no effect drawn: the ghost');
-  assert.ok(Math.abs(alphaOf(UF.STEALTH | UF.CAMOU, ['camou'], false) - base) < 1e-9, 'a 迷彩: none of its effects has a ColorModifier');
-  assert.ok(Math.abs(alphaOf(UF.STEALTH | UF.CAMOU, null, true) - base * 0.45) < 1e-9, '… the ghost while the effect layer is off');
+  const like = (got, k, what) => assert.ok(Math.abs(got - base * k) < 1e-9, `${what}: α ${got}, not ${base * k}`);
+  for (const k of ['terrain:smog', 'terrain:grassland']) like(alphaOf(UF.STEALTH, [k]), 1, `${k}: no ColorModifier — ${WHY}`);
+  like(alphaOf(UF.STEALTH, ['terrain:smog', 'stealth']), 0.894, 'with common_invisible: its α .894');
+  like(alphaOf(UF.STEALTH, []), 0.894, 'common_invisible');
+  like(alphaOf(UF.STEALTH | UF.CAMOU, []), 1, 'a 迷彩: none of its effects has a ColorModifier');
+  // the enemies that hide by an effect of their own: of the five prefabs only 锏's has a ColorModifier (docs/rules/ui.md 「버프마다 제 상태 이펙트」)
+  for (const n of ['enemy_cnvsld_buff_01', 'enemy_sgkill_buff', 'enemy_ymkilr_buff_01', 'enemy_acbunn_buff']) like(alphaOf(UF.STEALTH, [], n), 1, n);
+  like(alphaOf(UF.STEALTH, [], 'enemy_blkswb_buff_03'), 0.894, 'enemy_blkswb_buff_03');
+  like(alphaOf(UF.STEALTH, null), 0.45, 'no effect layer: the ghost');
+  like(alphaOf(UF.STEALTH | UF.CAMOU, null), 0.45, '… of a 迷彩 too');
 });

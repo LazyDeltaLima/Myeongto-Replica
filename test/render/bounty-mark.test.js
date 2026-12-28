@@ -30,7 +30,7 @@ test('the season decides: 规程 marks a 悬赏 card\'s specs, the default seaso
   assert.equal(specs[0].mods.bountyMark, undefined, 'the input specs are not edited');
   assert.ok(markBounties(null, specs) === specs, 'the default season: the same list');
   // UnitInfo: an enemy with the card and the mark; neither alone (a child lost the card, another season has no mark)
-  const u = (mods) => ({ id: 1, side: 'enemy', kind: 'enemy', defId: 'x', s: { maxHp: 1 }, mods });
+  const u = (mods) => ({ id: 1, side: 'enemy', kind: 'enemy', defId: 'x', s: { maxHp: 1 }, mods, buffs: [] });
   assert.equal(unitInfo(u({ bountyId: 'bounty:1', bountyMark: true })).bounty, true);
   assert.equal(unitInfo(u({ bountyMark: true })).bounty, undefined);
   assert.equal(unitInfo(u({ bountyId: 'bounty:1' })).bounty, undefined);

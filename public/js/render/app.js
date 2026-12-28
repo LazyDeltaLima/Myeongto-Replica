@@ -2263,6 +2263,7 @@ export async function createFieldView(host, options = {}) {
     v._seen = false;
     v._born = performance.now();
     views.set(id, v);
+    for (const [k, from] of info.status) v.onStatus?.(k, true, from);
     // a summon's prefab mode it is already in (a 'copy' / 'split' fx before this view): its clip set, no change clip
     // (`by`: the summon's owner, an operator's view)
     if (info.tmode && v.setTokenMode) v.setTokenMode(info.tmode.mode, { quiet: true, by: info.tmode.by != null ? /** @type {UnitView | null} */ (views.get(info.tmode.by) ?? null) : null });
@@ -2454,7 +2455,13 @@ export async function createFieldView(host, options = {}) {
         if (harm) fx.leak();
         break;
       }
-      case 'status': { const v = views.get(e[1]); if (v) v.onStatus?.(e[2], !!e[3], e[3] ? statusSource(/** @type {StatusViews} */ (views), e) : null); break; }
+      case 'status': {
+        const from = e[3] ? statusSource(/** @type {StatusViews} */ (views), e) ?? { src: null, fx: null, n: 0 } : null;
+        const held = infos.get(e[1])?.status;   // (kept for a view built later: battleView; one record with the view's, its count too)
+        if (e[3]) held?.set(e[2], from); else held?.delete(e[2]);
+        views.get(e[1])?.onStatus?.(e[2], !!e[3], from);
+        break;
+      }
       case 'fx': {
         // a 护盾 layer used up (sim damage.js absorbShields): one fewer layer effect (fxstatus.js LAYER_FX)
         if (e[1] === 'parry' && e[4] && typeof e[4] === 'object' && e[4].buff) views.get(e[4].id)?.onStatusHit?.(/** @type {string} */ (e[4].buff)); // (the sim's buff key)

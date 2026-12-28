@@ -11,6 +11,6 @@ import { BattleEvents } from '../../server/sim/battle/events.js';
  */
 export function fxEvent(kind, params = {}) {
   const out = [];
-  BattleEvents.prototype.fx.call({ _castAbility: null, _ev: (t) => out.push(t) }, kind, params);
+  BattleEvents.prototype.fx.call({ _castAbility: null, _noteCount: () => {}, _ev: (t) => out.push(t) }, kind, params);
   return out[0];
 }

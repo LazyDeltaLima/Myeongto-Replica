@@ -175,7 +175,7 @@
         "enemy_1329_cbshld": [12,5,3,26668,55848]
       },
       "hooks": [1,118,5700,1528,1528,1868,1869,221,95,102,29,29,0,31023,2248,105,101,7,1,95,0,2,17],
-      "events": {"atk":1673,"bounty":4,"castHit":6,"deploy":17,"die":95,"dmg":1869,"engage":11,"face":49,"fx":167,"heal":144,"leak":7,"skill":61,"spawn":113,"status":545,"swing":1591,"text":88,"tplfx":6,"voidHit":44},
+      "events": {"atk":1673,"bounty":4,"castHit":6,"deploy":17,"die":95,"dmg":1869,"engage":11,"face":49,"fx":167,"heal":144,"leak":7,"skill":61,"spawn":113,"status":574,"swing":1591,"text":88,"tplfx":6,"voidHit":44},
       "fx": {"aoe":60,"burst":2,"dodge":21,"enemySkill":3,"parry":21,"phase":1,"shieldBreak":21,"slash":38},
       "snaps": "ab56bf03 ccd184c4 b19090a2 48fd36db fcb61a0a 15d9ecc7 40575543 9a4f858e 1834a78d 6d26b914 f343127c 36bf5723 bdd6296b a8889e67 37404093 f674f353 479a92e3 400fae40 1a71064a"
     },

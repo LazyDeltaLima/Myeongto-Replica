@@ -11,7 +11,7 @@ import { renderInfo } from '../../public/js/render/app/info.js';
 /** UnitInfo fields the views do not take, each with why. */
 const NOT_RENDERED = new Map(/** @type {[string, string][]} */ ([]));
 
-const sample = { id: 1, side: 'enemy', kind: 'enemy', defId: 'x', s: { maxHp: 1 }, mods: {} };
+const sample = { id: 1, side: 'enemy', kind: 'enemy', defId: 'x', s: { maxHp: 1 }, mods: {}, buffs: [] };
 
 test('renderInfo keeps every UnitInfo field (or the field is listed with its reason)', () => {
   // unitInfo writes every key, absent ones as undefined, so its keys are the whole field list

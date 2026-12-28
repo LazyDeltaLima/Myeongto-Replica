@@ -4,7 +4,7 @@
 //   (sp / spMax of a summon with a life bar — unit.countdown, content/tokens.js startCountdown — are the seconds of its life
 //   left / its whole life)
 // UnitInfo = { id, kind, side, ownerId, defId, name, tier, golden, spine, avatar, x, y, facing, dir, maxHp, motion?, boss?, uid?,
-//   form?, swim?, skillIndex?, skillId?, moduleId?, items?, standInFor?, diy?, skin?, lifeBar? }  (skin = the owning player's outfit skinId — a
+//   form?, swim?, skillIndex?, skillId?, moduleId?, items?, standInFor?, diy?, skin?, lifeBar?, status? }  (skin = the owning player's outfit skinId — a
 //   summon its owner operator's, which the client maps to the summon's own outfit through that skin's tokenSkinMap:
 //   display only, docs/rules/upstream.md 「오퍼레이터 스킨」; standInFor = the replaced operator's charId of a 补位
 //   stand-in; diy = a 自选 piece's pick { charId, skillIndex, uniEquipId } — defId is its slot, spine / avatar the operator's;
@@ -14,6 +14,8 @@
 //   SKIN_FORMS)
 //   dir = 'UP'|'RIGHT'|'DOWN'|'LEFT' (allies: the deploy direction, sim/dir.js); facing = its horizontal sign (±1).
 //   items = an ally operator's equipped item ids (absent without any).
+//   status = the statuses it holds, [key, sourceId, info] each (battle/status.js statusesOf): a view heard none of their events
+//   when it opens mid-battle, nor of a buff given before the unit's 'spawn' (an item's as the battle is made).
 // flags bits & anim codes come from shared/constants.js (UF / ANIM); an enemy's stealth bit = its 隐匿 is on (not while it
 // is blocked or revealed, nor in the seconds after a block before it hides again — targeting.js enemyStealthed), an
 // ally's = 隐匿 / 迷彩 whatever it blocks.
@@ -22,6 +24,7 @@ import { UF, ANIM } from '../../shared/constants.js';
 import { DIE_ANIM_TIME, ATTACK_ANIM_TIME, DEPLOY_ANIM_TIME } from './constants.js';
 import { enemyStealthed } from './targeting.js';
 import { ownStun } from './buffs.js';
+import { statusesOf } from './battle/status.js';
 /** @import { Unit } from './units.js' */
 
 /** @param {number} v */
@@ -96,6 +99,7 @@ export function unitInfo(u) {
     // a summon whose SP bar is its life (data `lifeBar`, content/tokens.js startCountdown): 'cast' — the official cast slider
     // (SpShowBuff without `_isSkillCountDown`: 机动盾牌) — or 'sp' (render/units.js)
     lifeBar: d.lifeBar === 'cast' || d.lifeBar === 'sp' ? d.lifeBar : undefined,
+    status: statusesOf(u),
   };
 }
 

@@ -5,6 +5,7 @@
 
 /** @import { Battle } from '../Battle.js' */
 /** @import { Unit } from '../units.js' */
+/** @import { Look } from '../buffs.js' */
 /**
  * A buff on a unit (makeBuff's record; `Unit.buffs` is `object[]`: the lists are read through a cast).
  * @typedef {ReturnType<typeof makeBuff>} Buff
@@ -34,17 +35,83 @@ const GLOBAL_BUFF = /^(bond|item|gar|band|ascln):/;
 /** … but these: plain buffs a global buff made, which end with the rest — the 不死 a 坚固维式重锤 opened, the ATK 卡莱莎's 食腐之蝶 gave (act1autochess_band15_buff[attr], not durable). */
 const MADE_BY_GLOBAL = new Set(['item:hammer:undying', 'band:band_qalaisa']);
 
+/** The id the client's effect tables know an applier by (snapshot.js unitInfo `spine`). @param {Unit} u @returns {string} */
+const artOf = (u) => u.def?.spine ?? u.def?.charId ?? u.defId;
+/** Whether two looks are the same buff of the client's: the same tag from the same operator or enemy. @param {{ source: Unit | null, fx: unknown }} a @param {{ source: Unit | null, fx: unknown }} b */
+const sameLook = (a, b) => a.fx === b.fx && (a.source === b.source || (!!a.source && !!b.source && artOf(a.source) === artOf(b.source)));
+
+/** The looks buff `b` gives its status. @param {Buff} b @returns {Look[]} */
+const ownLooks = (b) => b.looks ?? [{ source: b.source, fx: b.fxTag, left: b.timeLeft }];
+
 /**
- * ['status', id, key, 1, sourceId?, { fx?, n? }?, k?]: the applier, the buff's `fxTag` (sent as `fx`) and its 护盾 layers let the client draw
- * the official effect of the buff the status stands for (render/fxstatus.js — the client names effects per buff, not per
- * status); `k`: the sounds the buff starts with (its `k`, damage.js SoundKeys — the client buff's audioSignal). Display only: the golden digests count events by type.
- * @param {Unit} unit @param {string} key @param {Buff} buff
+ * The looks `unit`'s status `key` has now, each once, in the order of its buffs (`skip`: but for that one's); empty without
+ * the status.
+ * @param {Unit} unit @param {string} key @param {Buff | null} [skip] @returns {{ looks: Look[], buff: Buff | null }} `buff`: the one whose count is sent
  */
-function statusOnEvent(unit, key, buff) {
-  const src = buff.source && buff.source.id != null ? buff.source.id : null;
-  const info = buff.fxTag != null || buff.shieldHits > 0 ? { ...(buff.fxTag != null ? { fx: buff.fxTag } : {}), ...(buff.shieldHits > 0 ? { n: buff.shieldHits } : {}) } : null;
-  if (buff.k != null) return ['status', unit.id, key, 1, src, info, buff.k];
+function looksOf(unit, key, skip = null) {
+  /** @type {Look[]} */
+  const looks = [];
+  /** @type {Buff | null} */
+  let buff = null;
+  for (const b of /** @type {Buff[]} */ (unit.buffs)) {
+    if (b === skip || !(b.visible || b.status) || (b.status ?? b.key) !== key) continue;
+    if (!buff || (!(buff.shieldHits > 0) && b.shieldHits > 0)) buff = b;
+    for (const l of ownLooks(b)) if (!looks.some((x) => sameLook(x, l))) looks.push(l);
+  }
+  return { looks, buff };
+}
+
+/**
+ * What the client needs to draw a status with these looks: [sourceId, info] — the first look's applier and
+ * { fx?, n?, max?, mid?, by?, def?, also? }: its `fxTag`; the buff's 护盾 layers or its last sent stack count with the count's
+ * bounds (events.js fx 'stacks'); `named`: the applier's art id and, of an enemy, its defId, for a screen that may not have
+ * seen it; `also`: the other looks, [sourceId, { fx?, by?, def? }] each, named.
+ * @param {Look[]} looks @param {Buff | null} buff @param {boolean} named @returns {[unknown, Record<string, unknown> | null]}
+ */
+function lookInfo(looks, buff, named) {
+  const one = (/** @type {Look} */ l, /** @type {boolean} */ by) => ({
+    ...(l.fx != null ? { fx: l.fx } : {}),
+    ...(by && l.source ? { by: artOf(l.source), ...(l.source.side === 'enemy' ? { def: l.source.defId } : {}) } : {}),
+  });
+  const count = buff && buff.shieldHits > 0 ? { n: buff.shieldHits } : buff && buff.shown ? buff.shown : null;
+  const info = {
+    ...one(looks[0], named), ...count,
+    ...(looks.length > 1 ? { also: looks.slice(1).map((l) => [l.source?.id ?? null, one(l, true)]) } : {}),
+  };
+  return [looks[0].source?.id ?? null, Object.keys(info).length ? info : null];
+}
+
+/**
+ * ['status', id, key, 1, sourceId?, info?, k?]: the status with every look it has now (lookInfo) — a later one replaces it, so
+ * only the last per unit and status counts (battle/runner.js compactHeld); `k`: the sounds the buff starts with (its `k`,
+ * damage.js SoundKeys — the client buff's audioSignal). Display only: the golden digests count events by type.
+ * @param {Unit} unit @param {string} key @param {Look[]} looks @param {Buff | null} buff @param {Buff['k']} [k]
+ */
+function statusOnEvent(unit, key, looks, buff, k = null) {
+  const [src, info] = lookInfo(looks, buff, looks.length > 1);
+  if (k != null) return ['status', unit.id, key, 1, src, info, k];
   return info ? ['status', unit.id, key, 1, src, info] : src != null ? ['status', unit.id, key, 1, src] : ['status', unit.id, key, 1];
+}
+
+/**
+ * The statuses a unit holds, for a view that heard none of their events (snapshot.js unitInfo `status`): [key, sourceId, info]
+ * each, as the 'status' event says them, every applier named; undefined without one.
+ * @param {Unit} unit
+ */
+export function statusesOf(unit) {
+  /** @type {[string, unknown, Record<string, unknown> | null][] | undefined} */
+  let out;
+  /** @type {Set<string>} */
+  const seen = new Set();
+  for (const b of /** @type {Buff[]} */ (unit.buffs)) {
+    if (!(b.visible || b.status)) continue;
+    const key = b.status ?? b.key;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const { looks, buff } = looksOf(unit, key);
+    (out ??= []).push([key, ...lookInfo(looks, buff, true)]);
+  }
+  return out;
 }
 
 export class BattleStatus {
@@ -75,18 +142,23 @@ export class BattleStatus {
           if (buff.flags) old.flags = buff.flags;
           unit.markDirty();
           return old;
-        case 'extend':
+        case 'extend': {
+          const had = old.timeLeft;
           old.timeLeft = Math.max(old.timeLeft, buff.duration);
           old.duration = Math.max(old.duration, buff.duration);
+          this._addLook(unit, old, buff, had);
           if (buff.mods) { old.mods = buff.mods; old.groupPrio = buff.groupPrio; }
           if (buff.flags) old.flags = buff.flags;
           if (buff.shield > old.shield) old.shield = buff.shield;
           if (buff.shieldHits > old.shieldHits) old.shieldHits = buff.shieldHits;
           unit.markDirty();
           return old;
+        }
         default:
           list[idx] = buff;
           unit.markDirty();
+          // another of the client's buffs takes the place: its effect with it (the same buff given anew sends nothing)
+          if ((buff.visible || buff.status) && (buff.fxTag !== old.fxTag || old.looks)) this._sendStatus(unit, buff.status ?? buff.key);
           return buff;
       }
     }
@@ -105,9 +177,68 @@ export class BattleStatus {
     unit.markDirty();
     if (buff.visible || buff.status) {
       const key = buff.status ?? buff.key;
-      if (list.filter((x) => (x.status ?? x.key) === key).length === 1) this._ev(statusOnEvent(unit, key, buff));
+      const [own] = ownLooks(buff);
+      if (!looksOf(unit, key, buff).looks.some((l) => sameLook(l, own))) this._sendStatus(unit, key, buff.k);
     }
     return buff;
+  }
+
+  /**
+   * `b`, a buff with a status, has just left `unit.buffs`: send its status's looks again if one went with it and the status
+   * goes on by another buff. Returns whether it goes on.
+   * @param {Unit} unit @param {string} key @param {Buff} b
+   * @this {Battle}
+   */
+  _lookGone(unit, key, b) {
+    const { looks } = looksOf(unit, key);
+    if (!looks.length) return false;
+    if (ownLooks(b).some((l) => !looks.some((x) => sameLook(x, l)))) this._sendStatus(unit, key);
+    return true;
+  }
+
+  /**
+   * Send what the unit's status `key` looks like now (statusOnEvent); `k`: the sounds of the buff that just started.
+   * @param {Unit} unit @param {string} key @param {Buff['k']} [k]
+   * @this {Battle}
+   */
+  _sendStatus(unit, key, k = null) {
+    const { looks, buff } = looksOf(unit, key);
+    if (looks.length) this._ev(statusOnEvent(unit, key, looks, buff, k));
+  }
+
+  /**
+   * `by`, given while `old` of the same key runs, only prolongs it (refresh 'extend'): one buff here, two in the client when
+   * they are different ones there — each with its own effect for its own time. `had`: what `old` had left before.
+   * @param {Unit} unit @param {Buff} old @param {Buff} by @param {number} had
+   * @this {Battle}
+   */
+  _addLook(unit, old, by, had) {
+    if (!(old.visible || old.status)) return;
+    const look = { source: by.source, fx: by.fxTag, left: by.duration };
+    if (!old.looks) {
+      const first = { source: old.source, fx: old.fxTag, left: had };
+      if (sameLook(first, look)) return;
+      old.looks = [first];
+    }
+    const same = old.looks.find((l) => sameLook(l, look));
+    if (same) { same.left = Math.max(same.left, look.left); return; }
+    old.looks.push(look);
+    this._sendStatus(unit, old.status ?? old.key, by.k);
+  }
+
+  /**
+   * One tick of the looks of a buff that several of the client's buffs stand behind (_addLook): one that ran out goes, the
+   * last stays as long as the buff.
+   * @param {Unit} unit @param {Buff} b @param {number} dt
+   * @this {Battle}
+   */
+  _tickLooks(unit, b, dt) {
+    const looks = /** @type {Look[]} */ (b.looks);
+    for (const l of looks) l.left -= dt;
+    const on = looks.filter((l) => l.left > 1e-9);
+    if (on.length === looks.length || !on.length) return;
+    b.looks = on;
+    this._sendStatus(unit, b.status ?? b.key);
   }
 
   /**
@@ -190,7 +321,7 @@ export class BattleStatus {
       const { buff: b, expired } = due[i];
       if (b.visible || b.status) {   // (the status ends with its last instance: one still waiting here counts)
         const key = b.status ?? b.key, same = (/** @type {Buff} */ x) => (x.status ?? x.key) === key;
-        if (!/** @type {Buff[]} */ (unit.buffs).some(same) && !due.some((d, j) => j > i && same(d.buff))) this._ev(['status', unit.id, key, 0]);
+        if (!this._lookGone(unit, key, b) && !due.some((d, j) => j > i && same(d.buff))) this._ev(['status', unit.id, key, 0]);
       }
       if (expired) { if (b.onExpire) this._safe(() => /** @type {NonNullable<Buff['onExpire']>} */ (b.onExpire)({ battle: this, unit, buff: b }), 'buff.onExpire', unit); }
       else if (b.onRemove) this._safe(() => /** @type {NonNullable<Buff['onRemove']>} */ (b.onRemove)({ battle: this, unit, buff: b }), 'buff.onRemove', unit);
@@ -231,7 +362,7 @@ export class BattleStatus {
     unit.markDirty();
     if ((b.visible || b.status)) {
       const key = b.status ?? b.key;
-      if (!/** @type {Buff[]} */ (unit.buffs).some((x) => (x.status ?? x.key) === key)) this._ev(['status', unit.id, key, 0]);
+      if (!this._lookGone(unit, key, b)) this._ev(['status', unit.id, key, 0]);
     }
     if (callRemove && b.onRemove) this._safe(() => /** @type {NonNullable<Buff['onRemove']>} */ (b.onRemove)({ battle: this, unit, buff: b }), 'buff.onRemove', unit);
   }
@@ -338,6 +469,7 @@ export class BattleStatus {
           }
         } else this._safe(() => /** @type {NonNullable<Buff['onTick']>} */ (b.onTick)({ battle: this, unit: u, buff: b, dt }), 'buff.onTick', u);
       }
+      if (b.looks) this._tickLooks(u, b, dt);
       if (b.timeLeft !== Infinity) {
         b.timeLeft -= dt;
         if (b.timeLeft <= 1e-9) {
@@ -587,9 +719,7 @@ export class BattleStatus {
     if (strength(value, as) > strength(oldV, oldAs) + 1e-12) {
       // Stronger: take over now, retaining every old effect that can still become active afterwards.
       const tail = after(entry(oldV, oldAs, { until: oldEnd, tail: oldTail, fx: old.fxTag ?? null }), newEnd);
-      const b = this.addBuff(target, make(value, duration, tail, as, fxTag));
-      // a replaced buff sends no 'status': a new display tag is sent as one (display only — render/fxstatus.js)
-      if (b && (!tpl.plain || tpl.visible) && (old.fxTag ?? null) !== fxTag) this._ev(statusOnEvent(target, key, b));
+      this.addBuff(target, make(value, duration, tail, as, fxTag));
     } else if (strength(value, as) < strength(oldV, oldAs) - 1e-12) {
       // Weaker: insert among the waiting effects instead of replacing the one with the latest expiry.
       if (newEnd > oldEnd) old.data = { ...old.data, value: oldV, tail: insertTail(oldTail, entry(value, as, { until: newEnd, fx: fxTag })) };

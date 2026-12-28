@@ -60,7 +60,7 @@ test('谢拉格\'s giant switches between its two clip sets by its form', () => 
 });
 
 test('the sim\'s unit info says `walks` for a walking ally only', () => {
-  const base = { id: 1, kind: 'token', side: 'ally', defId: LTS, def: {}, s: { maxHp: 100 }, x: 1, y: 1 };
+  const base = { id: 1, kind: 'token', side: 'ally', defId: LTS, def: {}, s: { maxHp: 100 }, x: 1, y: 1, buffs: [] };
   assert.equal(unitInfo({ ...base, walks: true }).walks, true);
   assert.equal(unitInfo(base).walks, undefined);
 });

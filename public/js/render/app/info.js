@@ -1,5 +1,7 @@
 // public/js/render/app/info.js — battle-unit info handed to a view, and which deaths draw particles.
 
+import { heldStatuses } from '../fxstatus.js';
+
 /**
  * Generic death particles for a battle unit's 'die' event: never for stage devices, nor for a summon used up by its
  * own effect (user playtest #2 item 4: 香槟炸弹's blast — sim fx `{ consumed: true, id }` before its 'die' — is its end,
@@ -87,6 +89,9 @@ export function renderInfo(u) {
     // a summon whose SP bar is its life (UnitInfo `lifeBar`, sim snapshot.js unitInfo): 'cast' draws it as the official
     // cast slider (render/units.js lifeCast — 机动盾牌)
     lifeBar: u.lifeBar === 'cast' || u.lifeBar === 'sp' ? u.lifeBar : undefined,
+    // the statuses the unit holds as this comes (UnitInfo `status`), kept by the 'status' events (app.js): a view built from it
+    // draws their effects
+    status: heldStatuses(u.status),
   };
 }
 

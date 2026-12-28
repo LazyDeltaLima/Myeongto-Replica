@@ -189,6 +189,13 @@ function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 
 let buffSeq = 0;
 
+/**
+ * One look of a status: whose buff gives it and which of the client's buffs that is (`fxTag`). The client draws each buff's own
+ * effect while that buff lasts, so a status several buffs give at once has several looks. `left`: the seconds this one still
+ * has on a buff whose time others prolonged (`looks` below).
+ * @typedef {{ source: import('./units.js').Unit | null, fx: string | number | null, left: number }} Look
+ */
+
 /** Normalise a buff descriptor (does not attach it). @param {Record<string, any>} b — any: the Buff type is inferred from this function; a typed descriptor fails some 45 loose callers in 25 files, its own change */
 export function makeBuff(b) {
   const duration = b.duration == null ? Infinity : Number(b.duration);
@@ -230,6 +237,11 @@ export function makeBuff(b) {
     // which of the applier's official buffs this is, when only one of them has an effect (qiubai S1's 束缚 's1'): sent
     // with the status for the client's effect (battle/status.js statusOnEvent, render/fxstatus.js SOURCE_FX); no rule
     fxTag: b.fxTag ?? null,
+    // the client's buffs this one stands for once another was given while it ran (refresh 'extend': battle/status.js _addLook);
+    // null: itself alone; no rule
+    looks: /** @type {Look[] | null} */ (null),
+    // the stack count and its bounds as last sent to the screen (battle/events.js fx 'stacks'); no rule
+    shown: /** @type {{ n: number, max?: number, mid?: number } | null} */ (null),
     // the client's override group across our own buff keys (`Buff.OverrideGroup`, DEFAULT): of a unit's buffs with the same
     // `group` only the highest `groupPrio`'s mods count (aggregateMods); null = a buff of its own
     group: b.group ?? null,

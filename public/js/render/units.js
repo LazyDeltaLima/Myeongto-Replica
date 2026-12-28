@@ -87,7 +87,6 @@ import { aglGlideBack } from '../../../shared/aglnaGlide.js'; // 予愿安洁莉
 import { syncHeldWeapon } from './heldWheel.js'; // local patch: a 回环射手's boomerang in her hand (Spine skin 'Bullet')
 import { loadPlaces, modelPlace, placesVersion, GRAPHIC_TILT } from './fxpoints.js'; // a model's place and shadow in its battle prefab
 import { clamp, nowMs } from './util.js';
-import { PLAIN_STEALTH_FX } from './fxstatus.js'; // the 隐匿 effects that leave the model's colour
 import { HomeMark, HOME_MARK } from './home-mark.js'; // a dragged piece's greyed, outlined picture left on its tile
 import { ElementRing, epRingState, AllyBars, EnemyBars, giantBossOf, hudUnit, uiWorldPx, hudAnchorY, HUD_ANCHOR, prepChip, PREP_CHIP, PREP_TOKEN, tokenCountPlate, EquipBar, equipTextures, RespawnHud, respawnTextures, shieldedBar, SkillMark, HunterBar, HUNTER_BAR } from './hud-bars.js'; // local patch: official battle HUD
 
@@ -1204,7 +1203,7 @@ function bar(P, parent, color, alpha = 1) {
  * @typedef {{ x: number, y: number, width: number, height: number }} LocalBounds the skeleton's local bounds (_impBox)
  * @typedef {{ root: PIXI.Container, model: PIXI.Sprite | null, plate: PIXI.Sprite, shadow: PIXI.Sprite, g: { x: number, y: number, z: number } }} ItemCopy
  *   a hand item's dragged copy (ItemView._makeCopy)
- * @typedef {{ src?: string | null, id?: unknown, fx?: unknown, n: number, max?: number, mid?: number }} StatusFrom
+ * @typedef {{ src?: string | null, id?: unknown, fx?: unknown, n: number, max?: number, mid?: number, next?: StatusFrom | null }} StatusFrom
  *   a status's source (onStatus; fxstatus.js statusSource) and its layer count
  * @typedef {{ change?: string | readonly string[] | null, end?: string | null, endLen?: number, next?: string | null,
  *   leave?: string | readonly string[] | null, hold?: boolean, stands?: boolean, quiet?: boolean, endsWithSkill?: boolean,
@@ -1382,6 +1381,8 @@ export class UnitView {
     this.sp = 0; this.spMax = 0;
     this.flags = 0; this.anim = /** @type {number} */ (ANIM.IDLE);
     this.statuses = new Set();
+    /** @type {Set<string> | undefined} */
+    this._fxTint = undefined;     // its status effects that colour the model (fxstatus.js syncStatusFx)
     this.alive = true;
     this.dying = 0;               // seconds left of the death fade (0 = not dying)
     this.dieT = 0;                // seconds since die() (the Die clip's clock; a late Spine model catches up)
@@ -2736,11 +2737,9 @@ export class UnitView {
     else if (this.actor) { this.actor.deploy(this._deployKey); if (official) this._bornT = BORN_TINT_S; }
   }
 
-  /** Whether what hides the unit leaves its model as it is: a 迷彩 while the effects draw, or a PLAIN_STEALTH_FX one is on. */
-  _hiddenPlain() {
-    if (this.flags & UF.CAMOU && this._statusIcons === false) return true;
-    const on = this._fxStatusOn;
-    if (on?.size) for (const k of PLAIN_STEALTH_FX) if (on.has(k)) return true;
+  /** Whether an effect whose prefab colours the model (its ColorModifier: fxstatus.js COLOR_MODIFIER_FX) is on. */
+  _fxGreyed() {
+    if (this._fxTint?.size) for (const k of this._fxTint) if (this._fxStatusOn?.has(k)) return true;
     return false;
   }
 
@@ -2748,7 +2747,7 @@ export class UnitView {
   onStatus(key, on, from = null) {
     if (typeof key !== 'string') return;
     if (on) this.statuses.add(key); else this.statuses.delete(key);
-    if (on && from) (this.statusFrom ||= new Map()).set(key, { ...from });
+    if (on && from) (this.statusFrom ||= new Map()).set(key, from);
     else this.statusFrom?.delete(key);
   }
 
@@ -3037,10 +3036,10 @@ export class UnitView {
       if (this.dying <= 0) { this.dying = 0; this.remove = true; alpha = 0; }
     }
     // local patch (⑤): a 隐匿 drawn by its official effect takes the prefab's ColorModifier — grey (.5) at α .894
-    // (common_invisible; allies too since maintainer report 2026-10-07 — fxstatus.js). No 迷彩 effect has a ColorModifier, nor
-    // have a tile's 隐匿 and 伊内丝 S2's (PLAIN_STEALTH_FX): the model stays as it is. The 45 % ghost stands in without the effects
-    const lpInvis = !!(this._fxStatusOn?.has('stealth') || this._fxStatusOn?.has('stealthAlly'));
-    if (this.flags & UF.STEALTH && (lpInvis || !this._hiddenPlain())) alpha *= lpInvis ? 0.894 : 0.45;
+    // (fxstatus.js COLOR_MODIFIER_FX; allies too since maintainer report 2026-10-07). Every other effect that hides a unit has none:
+    // the model stays as it is. The 45 % ghost stands in only where the effects do not play (`_statusIcons`: not told to be off)
+    const lpInvis = this._fxGreyed();
+    if (this.flags & UF.STEALTH && (lpInvis || this._statusIcons !== false)) alpha *= lpInvis ? 0.894 : 0.45;
     if (this.dimmed) alpha *= 0.35;
     this.alpha = alpha;
 
@@ -3112,7 +3111,7 @@ export class UnitView {
       else if (this._still) tint = DOWN_LOOK.tint;
       else if (this.flags & UF.FROZEN && !this._fxStatusOn?.has('freeze')) tint = 0x9fd4ff; // local patch: not under the official ice block
       else if (this.flags & UF.COLD && !this._fxStatusOn?.has('cold')) tint = 0xcfe6ff;
-      else if (lpInvis) tint = 0x808080; // local patch: common_invisible's ColorModifier (.5, .5, .5)
+      else if (lpInvis) tint = 0x808080; // the ColorModifier's (.5, .5, .5)
       if (flashK > 0) tint = mixTint(tint, 0xff8a80, flashK * 0.8);
       if (this._bornT > 0) tint = mixTint(tint, 0x000000, BORN_TINT_K * (this._bornT / BORN_TINT_S)); // local patch
       if (this.overlapped) tint = mulTint(tint, HOME_MARK.tint);
