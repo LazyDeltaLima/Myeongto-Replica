@@ -2,19 +2,21 @@
 
 import { GEO } from '../../../../shared/constants.js';
 import { attackRangeGrid } from '../../../../shared/loadoutRecord.js';
+import { buildDeployMap, inField, positionClass, tileKey } from '../../../../shared/deploy.js';
 import {
-  buildDeployMap, canPlace as classMayStand, inField, positionClass, summonExcludedKeys, summonRangeKeys, tileKey,
-} from '../../../../shared/deploy.js';
-import { pieceDir } from './facing.js';
+  equipSlotsOf, judgeArt, judgeEquip, judgeMove, summonExcluded as excludedOf, summonRange as rangeOf,
+} from '../../../../shared/drop.js';
+import { consumedOnEquip } from '../../../../shared/itemRecord.js';
 /** @import { Bag } from './shared.js' */
 import { deployedRecord, fieldsStandIn, standInOf } from './standIn.js';
 import { ownDiyRecord } from './diy.js';
-import { t } from '../../../../shared/i18n.js';
+import { N_, t } from '../../../../shared/i18n.js';
 import { bandSkillTileAt } from '../../../../shared/bandSkillTile.js';
 import { isObj } from '../../../../shared/values.js';
 
+/** @import { DropFrom, DropPiece, DropState, Why } from '../../../../shared/drop.js' */
 
-// ---- placement (canPlace mirror) ------------------------------------------------------------------------
+// ---- placement (what a drop does: shared/drop.js) -----------------------------------------------------------
 
 /**
  * @typedef {ReturnType<typeof placementContext>} PlaceCtx
@@ -138,7 +140,20 @@ export function placementContext({ priv, stage, editable, field = 'normal', getC
   const deploy = stage ? buildDeployMap(stage, { ...ov, field }) : new Map();
   // 规程's 装备区 (m.private bag > 0): the five visible temp slots hold equipment and 秘术, the hand no items
   const bag = Number(priv?.bag) > 0;
-  return { priv, pieces, boardAt, handAt, deploy, cap, count, field, editable: !!editable, getChess, getToken, getItem, backups, bag, stage, overrides: ov };
+  const body = { priv, getChess, getToken, backups };
+  /** @type {DropState} */
+  const drop = {
+    board: new Map([...boardAt].map(([k, e]) => [k, e.piece])),
+    hand: Array.from({ length: GEO.HAND_SIZE }, (_, i) => handAt.get(i)?.piece),
+    temp: Array.isArray(priv?.temp) ? priv.temp : [],
+    deploy, count, cap, bag,
+    classOf: (p) => /** @type {string} */ (piecePosition(body, p)), // (asked of chess and tokens only)
+    tokenOf: (p) => getToken(p.id),
+    itemOf: (p) => getItem(p.id),
+    isDiy: (p) => !!getChess(p.id)?.isDiy,
+    gridOf: (p) => ownerGrid(body, p),
+  };
+  return { priv, pieces, boardAt, handAt, deploy, cap, count, field, editable: !!editable, getChess, getToken, getItem, backups, bag, stage, overrides: ov, drop };
 }
 
 /**
@@ -164,10 +179,12 @@ export function bandSkillTiles(ctx, filter, chests = []) {
   return out;
 }
 
+/** What tells the body a piece is deployed as (a placementContext has it). @typedef {Pick<PlaceCtx, 'priv' | 'getChess' | 'getToken' | 'backups'>} BodyCtx */
+
 /**
  * Placement class of a chess / token piece (shared/deploy.js positionClass: 'melee' | 'ranged' | 'all' | 'high'), or null
  * for items.
- * @param {PlaceCtx} ctx @param {Bag | null | undefined} piece
+ * @param {BodyCtx} ctx @param {Bag | null | undefined} piece
  */
 export function piecePosition(ctx, piece) {
   if (!isObj(piece)) return null;
@@ -179,65 +196,59 @@ export function piecePosition(ctx, piece) {
   return piece.kind === 'token' ? positionClass(ctx.getToken(piece.id) || null) : null;
 }
 
-/** Whether a unit piece (chess/token) may stand on a board tile. @param {PlaceCtx} ctx @param {Bag | null | undefined} piece @param {number} row @param {number} col */
-export function tileAllows(ctx, piece, row, col) {
-  const pos = piecePosition(ctx, piece);
-  return !!pos && classMayStand(ctx.deploy, pos, row, col);
-}
-
 /**
- * Board tiles ('r,c') a summon bound to its owner may stand on (shared/deploy.js summonRangeKeys), or null when it is
- * not bound this way or its owner is not on the board.
+ * Board tiles ('r,c') a summon bound to its owner may stand on (shared/drop.js summonRange), or null when it is not bound
+ * this way or its owner is not on the board.
  * @param {PlaceCtx} ctx @param {Bag | null | undefined} piece
- * @returns {Set<string> | null}
  */
-export function summonRange(ctx, piece) {
-  if (!isObj(piece) || piece.kind !== 'token') return null;
-  const at = summonOwnerAt(ctx, piece);
-  return summonRangeKeys(ctx.getToken(piece.id), at, () => ownerGrid(ctx, at));
-}
+export const summonRange = (ctx, piece) => rangeOf(ctx.drop, /** @type {DropPiece | null | undefined} */ (piece));
 
 /**
- * Board tiles ('r,c') an outside-bound summon may NOT stand on (shared/deploy.js summonExcludedKeys), or null.
+ * Board tiles ('r,c') an outside-bound summon may NOT stand on (shared/drop.js summonExcluded), or null.
  * @param {PlaceCtx} ctx @param {Bag | null | undefined} piece
- * @returns {Set<string> | null}
  */
-export function summonExcluded(ctx, piece) {
-  if (!isObj(piece) || piece.kind !== 'token') return null;
-  const at = summonOwnerAt(ctx, piece);
-  return summonExcludedKeys(ctx.getToken(piece.id), at, () => ownerGrid(ctx, at));
-}
+export const summonExcluded = (ctx, piece) => excludedOf(ctx.drop, /** @type {DropPiece | null | undefined} */ (piece));
 
-/**
- * Where a summon piece's owner stands (its tile, the piece, its facing); null when it is off the board.
- * @param {PlaceCtx} ctx @param {Bag} piece
- */
-function summonOwnerAt(ctx, piece) {
-  for (const [key, e] of ctx.boardAt) if (e.piece.uid === piece.ownerUid && e.piece.kind === 'chess') return { key, piece: e.piece, dir: /** @type {string} */ (pieceDir(e.piece)) };
-  return null;
-}
-
-/** The attack-range grid (facing RIGHT) of a summon's owner under its loadout. @param {PlaceCtx} ctx @param {ReturnType<typeof summonOwnerAt>} at */
-function ownerGrid(ctx, at) {
-  const rec = at && ctx.getChess(at.piece.id);
+/** The attack-range grid (facing RIGHT) of an own operator under its loadout. @param {BodyCtx} ctx @param {DropPiece} piece */
+function ownerGrid(ctx, piece) {
+  const rec = ctx.getChess(piece.id);
   if (!rec) return null;
   let grid = null;
   try { grid = attackRangeGrid(deployedRecord(rec, ctx.priv, ctx.getChess, ctx.backups) || rec); } catch { /* the data grid */ }
   return grid || rec.rangeGrid;
 }
 
+/** What the page says of a refused drop (shared/drop.js). @type {Readonly<Record<Why, string>>} */
+const REASONS = Object.freeze({
+  slot: N_('无法放置在该位置'),
+  zone: N_('装备只能放在装备区'),
+  handFull: N_('整备区已满'),
+  item: N_('请将装备拖拽至干员身上'),
+  tile: N_('无法部署在该位置'),
+  groundOnly: N_('近战单位只能部署在地面'),
+  highOnly: N_('只能部署在远程位'),
+  ownOwner: N_('该位置已有单位'),
+  ownerBeside: N_('只能放置于召唤者四周'),
+  ownerRange: N_('只能部署在召唤者攻击范围内'),
+  ownerRangeOutside: N_('只能部署在召唤者攻击范围外'),
+  noOwner: N_('召唤者尚未部署'),
+  boardFull: N_('已达到部署上限'),
+  occupied: N_('该位置已有单位'),
+  notLoose: N_('找不到该单位'),
+  notArt: N_('请将装备拖拽至干员身上'),
+  notEquip: N_('该道具需要放置在战场上使用'),
+  notChess: N_('装备只能配发给干员'),
+  noDiy: N_('无法装备给自编干员'),
+  replace: N_('装备只能配发给干员'),
+});
+
+/** An indexPieces entry as shared/drop.js reads it. @param {PieceEntry} e @returns {DropFrom} */
+const dropFrom = (e) => ({ piece: e.piece, area: e.area, idx: e.idx, key: e.area === 'board' ? tileKey(/** @type {number} */ (e.row), /** @type {number} */ (e.col)) : undefined });
+
 /**
- * Placement legality of dropping piece `uid` on `target` (mirror of server/match/PlayerState.js move / equip /
- * useArt; which tile takes the piece is shared/deploy.js):
- *   board ← chess: legal tile for its position, empty or not (an occupant swaps or goes to the hand); from hand/temp the
- *     deploy cap applies unless a chess occupant swaps out.
- *   board ← token: legal tile, not its summoner's own; an occupant goes to the hand; from the hand its summoner must be
- *     deployed.
- *   hand ← chess / token from the board (withdraw): any slot while one is free (it takes the first free one when the slot
- *     is taken, never a swap), else HAND_FULL.
- *   hand ← hand/temp piece: move / swap. hand ← EQUIP item onto a chess: equip; onto a non-chess: swap.
- *   board ← EQUIP item: equip the chess on that tile. board ← MAGIC (Arts): used on that tile — deployable and empty.
- * The official client's rules: docs/rules/ui.md 「준비 단계의 놓기와 맞바꾸기」.
+ * What dropping piece `uid` on `target` does: shared/drop.js, the server's own judgement (the rules are there and in
+ * docs/rules/ui.md 「준비 단계의 놓기와 맞바꾸기」). Here is which message the drop is — an item onto an operator is equipped, a
+ * 秘术 onto a tile used, everything else moved — and what the page says of a refusal.
  * @param {ReturnType<typeof placementContext>} ctx
  * @param {number} uid
  * @param {{area:'board',row:number,col:number}|{area:'hand',idx:number}|{area:'temp',idx:number}|{area:'outside'}} target
@@ -245,96 +256,30 @@ function ownerGrid(ctx, at) {
  */
 export function canPlace(ctx, uid, target) {
   const no = (/** @type {string} */ code, /** @type {string} */ reason) => ({ ok: false, code, reason });
+  const refused = (/** @type {{ why: Why, code: string }} */ v) => no(v.code, t(REASONS[v.why]));
   if (!ctx || !ctx.editable) return no('WRONG_PHASE', t('当前阶段无法进行该操作'));
   const src = ctx.pieces.get(uid);
   if (!src) return no('BAD_TARGET', t('找不到该单位'));
   if (!isObj(target)) return no('BAD_TILE', t('无法部署在该位置'));
-  const piece = src.piece;
-  const isMagic = piece.kind === 'item' && ctx.getItem(piece.id)?.itemType === 'MAGIC';
-
-  if (target.area === 'hand') {
-    const idx = target.idx;
-    if (!Number.isInteger(idx) || idx < 0 || idx >= GEO.HAND_SIZE) return no('BAD_TILE', t('无法放置在该位置'));
-    if (src.area === 'hand' && src.idx === idx) return no('ALREADY', t('位置未变化'));
-    const occ = ctx.handAt.get(idx);
-    // 规程 (bag): an item onto an operator of the hand is equipped, anywhere else of the hand refused (it waits in the 装备区)
-    if (piece.kind === 'item' && ctx.bag && occ?.piece.kind !== 'chess') return no('BAD_TARGET', t('装备只能放在装备区'));
-    if (src.area === 'board') {
-      const free = [...Array(GEO.HAND_SIZE).keys()].some((i) => !ctx.handAt.has(i));
-      return free ? { ok: true, action: 'move' } : no('HAND_FULL', t('整备区已满'));
+  if (target.area !== 'board' && target.area !== 'hand' && target.area !== 'temp') return no('BAD_TILE', t('无法放置在该位置'));
+  const from = dropFrom(src);
+  if (src.piece.kind === 'item' && target.area !== 'temp') {
+    const occ = target.area === 'hand' ? ctx.handAt.get(target.idx) : ctx.boardAt.get(tileKey(target.row, target.col));
+    if (target.area === 'board' && ctx.getItem(src.piece.id)?.itemType === 'MAGIC') {
+      const v = judgeArt(ctx.drop, from, target.row, target.col);
+      return v.ok === false ? refused(v) : { ok: true, action: 'art' };
     }
-    if (!occ) return { ok: true, action: 'move' };
-    if (piece.kind === 'item') {
-      if (occ.piece.kind === 'chess') return isMagic ? no('BAD_TARGET', t('该道具需要放置在战场上使用')) : equipCheck(ctx, piece, occ.piece);
-      return { ok: true, action: 'swap' };
+    if (occ && (target.area === 'board' || occ.piece.kind === 'chess')) {
+      const v = judgeEquip(ctx.drop, from, dropFrom(occ));
+      return v.ok === false ? refused(v) : { ok: true, action: 'equip' };
     }
-    return { ok: true, action: 'swap' };
+    if (target.area === 'board' && !inField(target.row, target.col)) return no('BAD_TILE', t('无法部署在该位置'));
   }
-
-  if (target.area === 'temp') {
-    // 规程's 装备区: an item of it moves between its five slots (the server's PlayerState.move 'temp'); elsewhere the temp
-    // row is overflow nothing is dropped into
-    const idx = target.idx;
-    const inBag = (/** @type {number} */ i) => Number.isInteger(i) && i >= 0 && i < GEO.TEMP_SIZE;
-    if (!ctx.bag || piece.kind !== 'item' || src.area !== 'temp' || !inBag(/** @type {number} */ (src.idx)) || !inBag(idx)) return no('BAD_TILE', t('无法放置在该位置'));
-    if (src.idx === idx) return no('ALREADY', t('位置未变化'));
-    return { ok: true, action: ctx.priv?.temp?.[idx] ? 'swap' : 'move' };
-  }
-
-  if (target.area === 'board') {
-    const { row, col } = target;
-    if (!inField(row, col)) return no('BAD_TILE', t('无法部署在该位置'));
-    const occ = ctx.boardAt.get(tileKey(row, col));
-    if (piece.kind === 'item') {
-      if (isMagic) {
-        if (!ctx.deploy.has(tileKey(row, col))) return no('BAD_TILE', t('无法部署在该位置'));
-        return occ ? no('BAD_TILE', t('该位置已有单位')) : { ok: true, action: 'art' };
-      }
-      if (!occ) return no('BAD_TARGET', t('请将装备拖拽至干员身上'));
-      return equipCheck(ctx, piece, occ.piece);
-    }
-    // its own tile: re-orient in place through the direction wheel (research 09 §1.2)
-    if (src.area === 'board' && src.row === row && src.col === col) return { ok: true, action: 'orient' };
-    if (!tileAllows(ctx, piece, row, col)) {
-      const deployable = ctx.deploy.has(tileKey(row, col));
-      const pos = piecePosition(ctx, piece);
-      return no('BAD_TILE', deployable && pos === 'melee' ? t('近战单位只能部署在地面') : deployable && pos === 'high' ? t('只能部署在远程位') : t('无法部署在该位置'));
-    }
-    if (piece.kind === 'token' && occ && occ.piece.uid === piece.ownerUid) return no('BAD_TILE', t('该位置已有单位')); // never onto its owner's tile
-    // a range-bound summon (战术点): inside its owner's attack range; an outside-bound one (战术锚点) outside it
-    const range = summonRange(ctx, piece);
-    if (range && !range.has(tileKey(row, col))) return no('BAD_TILE', ctx?.getToken?.(piece.id)?.ownerBeside === true ? t('只能放置于召唤者四周') : t('只能部署在召唤者攻击范围内'));
-    const out = summonExcluded(ctx, piece);
-    if (out && out.has(tileKey(row, col))) return no('BAD_TILE', t('只能部署在召唤者攻击范围外'));
-    if (src.area === 'board') return { ok: true, action: occ ? 'swap' : 'move' };
-    if (piece.kind === 'token') {
-      const ownerDeployed = [...ctx.boardAt.values()].some((e) => e.piece.uid === piece.ownerUid);
-      if (Number.isInteger(piece.ownerUid) && !ownerDeployed) return no('BAD_TARGET', t('召唤者尚未部署'));
-      return { ok: true, action: occ ? 'swap' : 'move' };
-    }
-    if ((!occ || occ.piece.kind !== 'chess') && ctx.count >= ctx.cap) return no('BOARD_FULL', t('已达到部署上限'));
-    return { ok: true, action: occ ? 'swap' : 'move' };
-  }
-  return no('BAD_TILE', t('无法放置在该位置'));
+  const v = judgeMove(ctx.drop, from, target);
+  if (v.ok === false) return refused(v);
+  if (v.act === 'stay') return no('ALREADY', t('位置未变化'));
+  return { ok: true, action: v.act === 'orient' ? 'orient' : v.occupant ? 'swap' : 'move' };
 }
-
-/**
- * @param {PlaceCtx} ctx @param {Bag} itemPiece @param {Bag} targetPiece
- * @returns {{ ok: boolean, action?: 'equip', reason?: string, code?: string }}
- */
-function equipCheck(ctx, itemPiece, targetPiece) {
-  const item = ctx.getItem(itemPiece.id);
-  if (item?.itemType === 'MAGIC') return { ok: false, code: 'BAD_TARGET', reason: t('该道具需要放置在战场上使用') };
-  if (!isObj(targetPiece) || targetPiece.kind !== 'chess') return { ok: false, code: 'BAD_TARGET', reason: t('装备只能配发给干员') };
-  // an item whose text forbids a 自选 carrier (data `noDiy`: 信标 "无法装备给自编干员", every season's key; server player/items.js)
-  if (item?.noDiy && ctx.getChess(targetPiece.id)?.isDiy) return { ok: false, code: 'BAD_TARGET', reason: t('无法装备给自编干员') };
-  return { ok: true, action: 'equip' };
-}
-
-/** Whether an item record is consumed on equip (data `kind` consume_on_equip*: it resolves at once and takes no slot). */
-const consumedOnEquip = (/** @type {Bag | null | undefined} */ item) => typeof item?.kind === 'string' && item.kind.startsWith('consume_on_equip');
-/** The carrier's equipment slots: its record's `equipSlots` (规程's 机械 4 / 6; server gamedata equipSlotsOf), else 2. */
-const equipSlotsOf = (/** @type {PlaceCtx} */ ctx, /** @type {Bag | null | undefined} */ piece) => { const n = ctx.getChess?.(piece?.id)?.equipSlots; return Number.isInteger(n) && n > 0 ? n : 2; };
 
 /** Item effects that promote the carrier (博士投影): the server refuses them on an elite (builtinMeta 'already elite'). */
 const PROMOTE_KEYS = new Set(['use_equip_upgrade_char', 'equip_round_start_upgrade_char']);
@@ -350,7 +295,7 @@ const PROMOTE_KEYS = new Set(['use_equip_upgrade_char', 'equip_round_start_upgra
  * @param {Bag | null | undefined} targetPiece
  */
 export function equipReplaces(ctx, uid, targetPiece) {
-  if (!Array.isArray(targetPiece?.items) || targetPiece.items.length < equipSlotsOf(ctx, targetPiece)) return false;
+  if (!Array.isArray(targetPiece?.items) || targetPiece.items.length < equipSlotsOf(ctx.getChess(targetPiece.id))) return false;
   const own = ctx.pieces.get(uid)?.piece;
   const rec = own && ctx.getItem(own.id);
   if (!rec || !consumedOnEquip(rec)) return !equipMerges(ctx, uid);

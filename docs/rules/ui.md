@@ -753,7 +753,7 @@ UI를 만들거나 고치는 사람이 모두 같은 기준으로 만들게 하�
   - 정비 구역이 꽉 차 밀려난 기물이 갈 자리가 없으면 임시 정비 구역(`GetFirstEmptyHand`가 그다음에 보는 칸)으로, 우리는 그 뒤 대기열까지.
   - **비술**: 배치할 수 있는 칸(지상·고지대, 프리팹 `buildableType` ALL)이면서 **빈 칸**에만 쓴다. 전에는 오퍼레이터가 선 칸도, 배치할 수 없는 칸도 받았다.
     그래서 두루마리(`chess_item_6_02_m`)는 늘 옆 칸에서 대상을 보고 쓴다.
-  - 우리: 서버 `server/match/player/placement.js`(`move`, `_displace`)·`items.js useArt`, 클라 판정 `ui/gameLogic/placement.js canPlace`·`ui/gameLogic/facing.js retreatSlot`,
+  - 우리: 판정은 `shared/drop.js`(`judgeMove`·`judgeEquip`·`judgeArt`) 한 벌 — 서버 `server/match/player/placement.js move`·`items.js equip`·`useArt`가 그대로 옮기고, 클라 `ui/gameLogic/placement.js canPlace`가 까닭을 문구로 바꾼다. 퇴각 단추의 자리는 `ui/gameLogic/facing.js retreatSlot`,
     AI `bot.js copySpot`. 규정은 클라 본문을 읽을 수 없어 같은 규칙으로 둔다 [추정·CN]. 재발 방지: `test/match/placement-swaps.test.js`. [화면 미확인]
 - 2D 보드(WebGL2·로컬 그림 없음)는 초록·주황 강조가 원본 그대로(방향 선택 그림만 공식).
 - 확인: `public/dev/game-mock.html?stage=act1autochess_m02`(사막)·`act2autochess_m01`, 2000×1125·1920×1080 headless 캡처를 관리자 캡처와 나란히 비교,

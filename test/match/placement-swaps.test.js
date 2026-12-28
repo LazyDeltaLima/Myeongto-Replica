@@ -1,6 +1,6 @@
 // What a prep drop onto an occupied tile or slot does (docs/rules/ui.md 「준비 단계의 놓기와 맞바꾸기」), on the server
-// (player/placement.js move, player/items.js useArt), in the client's mirror (ui/gameLogic/placement.js canPlace) and for
-// the bots' 画卷.
+// (player/placement.js move, player/items.js useArt), on the page (ui/gameLogic/placement.js canPlace) and for the bots'
+// 画卷. Both sides read shared/drop.js; what can still differ is the state each hands it, which the piece × target sweep sees.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ERR, GEO } from '../../shared/constants.js';
@@ -133,7 +133,7 @@ test('a summon dropped on an operator, from the board or the hand, takes the til
   }
 });
 
-test('an Art goes on a deployable tile with no piece on it, on the server and in the client\'s mirror', () => {
+test('an Art goes on a deployable tile with no piece on it, on the server and on the page', () => {
   const s = prep();
   const { m, ps, ranged, high } = s;
   withWolf(s);

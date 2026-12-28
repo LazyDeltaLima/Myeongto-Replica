@@ -8,7 +8,8 @@
 /** @import { PlayerState } from '../PlayerState.js' */
 /** @import { Piece } from './pieces.js' */
 import { ERR } from '../../../shared/constants.js';
-import { tileKey, canPlace, parseDir } from '../board.js';
+import { judgeArt, judgeEquip } from '../../../shared/drop.js';
+import { tileKey, parseDir } from '../board.js';
 import { offsetTile } from '../../sim/dir.js';
 import { itemKey } from '../gamedata.js';
 import { OK, fail } from './common.js';
@@ -26,19 +27,15 @@ export class PlayerItems {
   equip(itemUid, targetUid, replaceUid = null) {
     const g = this._gate(); if (g) return g;
     const iloc = this.find(itemUid);
-    if (!iloc || iloc.piece.kind !== 'item' || (iloc.area !== 'hand' && iloc.area !== 'temp')) return fail(ERR.BAD_TARGET);
-    const rec = this.gd.item(iloc.piece.id);
-    if (!rec || rec.itemType !== 'EQUIP') return fail(ERR.BAD_TARGET, 'not equipment');
     const tloc = this.find(targetUid);
-    if (!tloc || tloc.piece.kind !== 'chess' || tloc.area === 'equipped') return fail(ERR.BAD_TARGET);
+    // a refusal comes before anything moves: the item stays in the hand, nothing is destroyed
+    const v = judgeEquip(this._dropState(), iloc, tloc, replaceUid);
+    if (v.ok === false) return fail(v.code, v.detail);
+    if (!iloc || !tloc) return fail(ERR.BAD_TARGET); // (judgeEquip refused both)
     const item = iloc.piece;
     const target = tloc.piece;
-    // an item whose text forbids a 自选 carrier (data `noDiy`: 信标 "无法装备给自编干员", every season's key) is refused before
-    // anything moves — the item stays in the hand, nothing is destroyed
-    if (rec.noDiy && this.gd.chess(target.id)?.isDiy) return fail(ERR.BAD_TARGET, 'diy');
-    if (replaceUid != null && !(Number.isInteger(replaceUid) && (target.items || []).some((x) => x.uid === replaceUid))) return fail(ERR.BAD_TARGET, 'replace: not equipped on the target');
-    const consume = typeof rec.kind === 'string' && rec.kind.startsWith('consume_on_equip');
-    if (consume) {
+    const golden = !!this.gd.item(item.id)?.isGolden;
+    if (v.consume) {
       const key = 'item:' + itemKey(item.id, this.gd.raw);
       if (!this.m.registry.has(key)) return fail(ERR.BAD_TARGET, 'effect not available');
       // a full carrier replaces first, consumables included (PRTS 卫戍协议/帮助 "达到上限强行佩戴会改为替换装备：指定一件已佩戴
@@ -47,7 +44,7 @@ export class PlayerItems {
       // free (the normal 博士投影 then takes it: ev.keep, so it no longer pushes the oldest item out). A refusal puts it back.
       const off = this._takeReplaced(target, replaceUid);
       /** @type {{ item: Piece, target: Piece, golden: boolean, keep: boolean, error: string | null, detail?: unknown, consumed: boolean }} the handler's answer */
-      const ev = { item, target, golden: !!rec.isGolden, keep: false, error: null, consumed: true };
+      const ev = { item, target, golden, keep: false, error: null, consumed: true };
       this.m.dispatchItem(this, item, target, 'onEquip', ev);
       if (ev.error) {
         // (_takeReplaced made `target.items`)
@@ -76,7 +73,7 @@ export class PlayerItems {
     }
     this._attach(target, item, replaceUid);
     this.stats.itemsEquipped++;
-    this.m.dispatchItem(this, item, target, 'onEquip', { item, target, golden: !!rec.isGolden, consumed: false });
+    this.m.dispatchItem(this, item, target, 'onEquip', { item, target, golden, consumed: false });
     this.checkItemMerges();
     this.recompute();
     return OK;
@@ -126,12 +123,11 @@ export class PlayerItems {
     let d = parseDir(dir);
     if (!d) return fail(ERR.BAD_TARGET, 'bad dir');
     const loc = this.find(itemUid);
-    if (!loc || loc.piece.kind !== 'item' || (loc.area !== 'hand' && loc.area !== 'temp')) return fail(ERR.BAD_TARGET);
-    const rec = this.gd.item(loc.piece.id);
-    if (!rec || rec.itemType !== 'MAGIC') return fail(ERR.BAD_TARGET, 'not an art');
+    const v = judgeArt(this._dropState(), loc, row, col);
+    if (v.ok === false) return fail(v.code, v.detail);
+    const rec = loc && this.gd.item(loc.piece.id);
+    if (!loc || !rec) return fail(ERR.BAD_TARGET); // (judgeArt refused both)
     if (rec.noDir) d = 'RIGHT';
-    if (!canPlace(this.deployMap(), 'all', row, col)) return fail(ERR.BAD_TILE);
-    if (this.board.has(tileKey(row, col))) return fail(ERR.BAD_TILE, 'occupied');
     if (this.round.arts >= this.gd.maxArtsPerRound) return fail(ERR.BAD_TARGET, 'art limit');
     const key = 'item:' + itemKey(loc.piece.id, this.gd.raw);
     if (!this.m.registry.has(key)) return fail(ERR.BAD_TARGET, 'effect not available');

@@ -1,7 +1,8 @@
-// server/match/player/placement.js — PlayerState methods: g.move — placement legality on the deploy field (board.js),
+// server/match/player/placement.js — PlayerState methods: g.move — placement legality on the deploy field (shared/drop.js),
 // the summon ranges of 狼群 / 流形 (ownerRange) and the summons an owner's move or re-orientation leaves out of range,
 // operator / summon moves onto the board, back to the hand, between hand and temp, swaps and re-orientation in place.
-// What a drop onto an occupied tile or slot does is the official drag handler's (docs/rules/ui.md 「준비 단계의 놓기와 맞바꾸기」).
+// What a drop does — refused, a swap, the piece in the way to the hand — is judged by shared/drop.js, which the page reads
+// too (docs/rules/ui.md 「준비 단계의 놓기와 맞바꾸기」); the methods here move the pieces it says.
 // Installed on PlayerState.prototype by server/match/PlayerState.js (a method container: never instantiated; `this` is
 // the player state).
 
@@ -9,11 +10,12 @@
 /** @import { Piece, PieceLoc } from './pieces.js' */
 import { ERR } from '../../../shared/constants.js';
 import { msg, dn } from '../../../shared/i18n.js';
-import { tileKey, parseKey, inField, canPlace, placeClass, freeSlot, pieceDir, parseDir, summonRangeKeys, summonExcludedKeys } from '../board.js';
+import { judgeMove, mayStand, summonExcluded, summonRange } from '../../../shared/drop.js';
+import { tileKey, placeClass, parseDir } from '../board.js';
 import { attackRangeGrid, loadoutRecord, resolveRecordLoadout } from '../../../shared/loadoutRecord.js';
 import { OK, fail } from './common.js';
 
-/** A summon owner's position: its tile key, the piece and its facing (summonRange `owner`). @typedef {{ key: string, piece: Piece, dir: string }} OwnerAt */
+/** @import { DropPiece, DropState, Move, OwnerAt } from '../../../shared/drop.js' */
 
 export class PlayerPlacement {
   /**
@@ -34,34 +36,47 @@ export class PlayerPlacement {
     if (!loc || loc.area === 'equipped') return fail(ERR.BAD_TARGET);
     if (!to || typeof to !== 'object') return fail(ERR.BAD_TARGET);
     const piece = loc.piece;
-    if (to.area === 'board') {
-      if (piece.kind === 'item') return fail(ERR.BAD_TARGET, 'items are equipped, not placed');
-      let d = parseDir(dir !== undefined ? dir : to.dir);
-      if (!d) return fail(ERR.BAD_TARGET, 'bad dir');
-      if (piece.kind === 'token' && this.gd.token(piece.id)?.noDir) d = 'RIGHT';
-      return piece.kind === 'token' ? this._moveTokenToBoard(loc, to.row, to.col, d) : this._moveChessToBoard(loc, to.row, to.col, d);
-    }
-    if (to.area === 'hand') {
-      if (!Number.isInteger(to.idx) || to.idx < 0 || to.idx >= this.hand.length) return fail(ERR.BAD_TARGET);
-      // 规程 (bagMode): equipment and 秘术 wait in the 装备区, never in the hand
-      if (this.zoneOf(piece.kind) === 'bag') return fail(ERR.BAD_TARGET, 'items wait in the equipment zone');
-      return this._moveToHand(loc, to.idx);
-    }
-    if (to.area === 'temp') {
-      // 规程's 装备区: an item moves between its five slots (into an empty one, or swapping with the item there);
-      // the hidden queue behind them is not reachable
-      if (!this.isBagSlot(to.idx) || this.zoneOf(piece.kind) !== 'bag' || loc.area !== 'temp' || !this.isBagSlot(loc.idx)) return fail(ERR.BAD_TARGET);
-      if (to.idx === loc.idx) return OK;
+    let d = parseDir(dir !== undefined ? dir : to.dir);
+    if (to.area === 'board' && piece.kind !== 'item' && !d) return fail(ERR.BAD_TARGET, 'bad dir');
+    if (piece.kind === 'token' && this.gd.token(piece.id)?.noDir) d = 'RIGHT';
+    const v = judgeMove(this._dropState(), loc, to, d);
+    if (v.ok === false) return fail(v.code, v.detail);
+    if (v.act === 'stay') return OK;
+    if (v.act === 'orient') piece.dir = d; // the range-bound summons it leaves out go back onto their stack (recompute → _liftOutOfRange)
+    else if (to.area === 'board') {
+      const key = tileKey(to.row, to.col);
+      if (piece.kind === 'token') this._moveTokenToBoard(loc, key, /** @type {string} */ (d)); // (checked above)
+      else this._moveChessToBoard(loc, key, /** @type {string} */ (d), v.occupant);
+    } else if (to.area === 'temp') {
       const occ = this.temp[to.idx];
       this.temp[to.idx] = piece;
-      this.temp[loc.idx] = occ || null;
-      this.recompute();
-      return OK;
-    }
-    return fail(ERR.BAD_TARGET);
+      this.temp[/** @type {number} */ (loc.idx)] = occ || null; // (an item of the 装备区: judgeMove)
+    } else if (loc.area === 'board') this._withdraw(loc, /** @type {number} */ (v.slot)); // (a withdrawal names its slot)
+    else this._swapContainers(loc, to.idx);
+    this.recompute();
+    return OK;
   }
 
-  /** @param {Piece} piece @this {PlayerState} */
+  /**
+   * This player's prep state as shared/drop.js reads it.
+   * @returns {DropState}
+   * @this {PlayerState}
+   */
+  _dropState() {
+    const ps = this, { gd } = this;
+    return {
+      board: this.board, hand: this.hand, temp: this.temp, bag: this.bagMode,
+      // read only when the judgement asks: deployMap() may mark the board's legality stale
+      get deploy() { return ps.deployMap(); }, get count() { return ps.deployCount; }, get cap() { return ps.deployCap; },
+      classOf: (p) => this._placementOf(p),
+      tokenOf: (p) => gd.token(p.id),
+      itemOf: (p) => gd.item(p.id),
+      isDiy: (p) => !!gd.chess(p.id)?.isDiy,
+      gridOf: (p) => this._rangeGridOf(p),
+    };
+  }
+
+  /** @param {DropPiece} piece @this {PlayerState} */
   _placementOf(piece) {
     const rec = piece.kind === 'token' ? this.gd.token(piece.id) : this.gd.chess(piece.id);
     // a melee chess whose trait reads 「可以放置于远程位」 may use a 高台, whatever its module (shared/highGround.js); a
@@ -70,74 +85,35 @@ export class PlayerPlacement {
   }
 
   /**
-   * Where piece may stand on (r, c): the deploy map of its position class (board.js canPlace) and, for a summon whose
-   * text reads "只能部署在召唤者攻击范围内" (tokens.json `ownerRange`: 伺夜's 狼群, 缪尔赛思's 流形, Mon3tr's 重构体), a tile of
-   * its owner's attack range (summonRange); for one marked `ownerRangeOutside` (凯尔希·思衡托's 战术锚点), a tile outside it
-   * (summonExcluded).
+   * Whether piece may stand on (r, c) (shared/drop.js mayStand).
    * @param {Piece} piece @param {number} r @param {number} c
    * @this {PlayerState}
    */
-  _legal(piece, r, c) {
-    if (!canPlace(this.deployMap(), this._placementOf(piece), r, c)) return false;
-    const k = tileKey(r, c);
-    const range = this.summonRange(piece);
-    if (range && !range.has(k)) return false;
-    const out = this.summonExcluded(piece);
-    return !out || !out.has(k);
-  }
+  _legal(piece, r, c) { return mayStand(this._dropState(), piece, r, c); }
 
   /**
-   * The 'r,c' keys of the attack range of a range-bound summon's owner (player report #9 after 0.1.0: 伺夜's tactical
-   * point could be placed anywhere; PRTS 狼群 特性 "只能部署在召唤者攻击范围内"): the owner's loadout-resolved range grid
-   * (shared/loadoutRecord.js attackRangeGrid — what the deploy wheel previews) rotated by its facing around its board
-   * tile (shared/deploy.js summonRangeKeys). Null when the piece is not range-bound or its owner is not on the board (the other
-   * rules refuse such a placement). An `ownerBeside` summon (涤火杰西卡's 机动盾牌, T1 "只能放置于涤火杰西卡四周"): the four tiles
-   * next to its owner instead.
-   * @param {Piece | null | undefined} piece
+   * The 'r,c' keys a summon bound to its owner may stand on, or null (shared/drop.js summonRange).
+   * @param {DropPiece | null | undefined} piece
    * @param {OwnerAt | null} [owner] the owner's position to use instead of its current one
-   * @returns {Set<string> | null}
    * @this {PlayerState}
    */
-  summonRange(piece, owner = null) {
-    if (!piece || piece.kind !== 'token') return null;
-    const at = this._summonOwnerAt(piece, owner);
-    return summonRangeKeys(this.gd.token(piece.id), at, () => this._ownerGrid(at));
-  }
+  summonRange(piece, owner = null) { return summonRange(this._dropState(), piece, owner); }
 
   /**
-   * The 'r,c' keys an outside-bound summon may NOT stand on — its owner's attack range (tokens `ownerRangeOutside`: PRTS
-   * 战术锚点 "仅可以部署在凯尔希·思衡托攻击范围外的远程位"; 0.2.0 WE2) — or null (not outside-bound, or the owner is off the
-   * board). Same range as summonRange.
-   * @param {Piece | null | undefined} piece
+   * The 'r,c' keys an outside-bound summon may NOT stand on, or null (shared/drop.js summonExcluded).
+   * @param {DropPiece | null | undefined} piece
    * @param {OwnerAt | null} [owner]
-   * @returns {Set<string> | null}
    * @this {PlayerState}
    */
-  summonExcluded(piece, owner = null) {
-    if (!piece || piece.kind !== 'token') return null;
-    const at = this._summonOwnerAt(piece, owner);
-    return summonExcludedKeys(this.gd.token(piece.id), at, () => this._ownerGrid(at));
-  }
+  summonExcluded(piece, owner = null) { return summonExcluded(this._dropState(), piece, owner); }
 
   /**
-   * Where a summon piece's owner stands: `owner` if given, else its board tile; null when it is off the board.
-   * @param {Piece} piece @param {OwnerAt | null} [owner]
-   * @returns {OwnerAt | null}
+   * An operator's attack-range grid (facing RIGHT) under its loadout: what the deploy wheel previews.
+   * @param {DropPiece} piece
    * @this {PlayerState}
    */
-  _summonOwnerAt(piece, owner = null) {
-    if (owner) return owner;
-    for (const [key, p] of this.board) if (p.uid === piece.ownerUid && p.kind === 'chess') return { key, piece: p, dir: pieceDir(p) };
-    return null;
-  }
-
-  /**
-   * The attack-range grid (facing RIGHT) of a summon's owner under its loadout (summonRange / summonExcluded).
-   * @param {OwnerAt | null} at
-   * @this {PlayerState}
-   */
-  _ownerGrid(at) {
-    const chess = at && this.gd.chess(at.piece.id);
+  _rangeGridOf(piece) {
+    const chess = this.gd.chess(piece.id);
     if (!chess) return null;
     const rec = /** @type {import('../../../shared/loadoutRecord.js').ChessRecord} */ (this.fieldRecord(chess)); // 0.2.0 补位: a stand-in's own range (its backup selection)
     return attackRangeGrid(loadoutRecord(rec, resolveRecordLoadout(rec, this.loadoutFor(chess)))) || rec.rangeGrid;
@@ -150,7 +126,7 @@ export class PlayerPlacement {
    * 并重置至手牌区"; an in-place re-orientation keeps the ones it can]. A passive lift (`allowTemp`) with no stack
    * joins the expandable temp queue, including past the five visible slots (PRTS 卫戍协议/帮助 §手牌区); it does not
    * wait until the next round. The player's own in-place re-orientation still refuses with `HAND_FULL` when a lifted
-   * summon would need a free null slot (`_roomForOutOfRange`). A summon stack that does sit in temp when its prep
+   * summon would need a free null slot (shared/drop.js roomForOutOfRange). A summon stack that does sit in temp when its prep
    * deadline arrives is still removed and comes back at the next round start (startRound → grantTokensFor,
    * "干员所属召唤物会于下一回合返还"). Returns the number taken off the board; a toast names them.
    * @this {PlayerState}
@@ -176,83 +152,28 @@ export class PlayerPlacement {
   }
 
   /**
-   * Whether every range-bound summon of `owner` that the range from (ownerKey, dir) leaves out can go back onto its
-   * stack or into a free hand / temp slot (_reorient refuses otherwise: the player's own re-orientation never costs a
-   * summon, like withdrawing one into a full hand gives HAND_FULL).
-   * @param {Piece} owner @param {string} ownerKey @param {string} dir
+   * Put an operator on the board tile `key` (legal: judgeMove). One that changes its tile takes its summons off the board
+   * (back onto their stacks, _liftTokensOf); a new one is granted them.
+   * @param {PieceLoc} loc @param {string} key @param {string} dir
+   * @param {Move['occupant']} occupant what the piece there does: 'swap' to the source tile (it keeps its own facing) or 'hand'
    * @this {PlayerState}
    */
-  _roomForOutOfRange(owner, ownerKey, dir) {
-    const at = { key: ownerKey, piece: owner, dir };
-    const stacks = /** @type {Piece[]} */ ([...this.hand, ...this.temp].filter((p) => p && p.kind === 'token' && p.ownerUid === owner.uid));
-    const needSlot = new Set();
-    for (const [k, p] of this.board) {
-      if (p.kind !== 'token' || p.ownerUid !== owner.uid || stacks.some((s) => s.id === p.id)) continue;
-      const range = this.summonRange(p, at);
-      const out = this.summonExcluded(p, at);
-      if ((range && !range.has(k)) || (out && out.has(k))) needSlot.add(p.id);
-    }
-    return needSlot.size <= [...this.hand, ...this.temp].filter((p) => p == null).length;
-  }
-
-  /** @param {PieceLoc} loc @param {number} r @param {number} c @param {string} [dir] @this {PlayerState} */
-  _moveChessToBoard(loc, r, c, dir = 'RIGHT') {
+  _moveChessToBoard(loc, key, dir, occupant) {
     const piece = loc.piece;
-    if (!inField(r, c) || !this._legal(piece, r, c)) return fail(ERR.BAD_TILE);
-    const key = tileKey(r, c);
     const occ = this.board.get(key) || null;
-    if (occ === piece) return this._reorient(piece, dir);
-    if (loc.area === 'board') {
-      // board → board: a move, or a swap with an operator that may stand on the source tile (it keeps its own facing);
-      // one that may not goes to the hand, a summon back onto its stack. An operator that changes its tile takes its
-      // summons off the board (back onto their stacks, _liftTokensOf)
-      this.board.delete(loc.key);
-      if (occ) {
-        const [sr, sc] = parseKey(loc.key);
-        this.board.delete(key);
-        if (occ.kind === 'chess' && this._legal(occ, sr, sc)) {
-          this.board.set(loc.key, occ);
-          this._liftTokensOf(occ.uid);
-        } else this._displace(occ);
-      }
-      piece.dir = dir;
-      this.board.set(key, piece);
-      this._liftTokensOf(piece.uid);
-      this.recompute();
-      return OK;
-    }
-    // hand/temp → board
-    if (!occ || occ.kind !== 'chess') {
-      if (this.deployCount >= this.deployCap) return fail(ERR.BOARD_FULL);
-    }
+    const fromBoard = loc.area === 'board';
     this._detach(loc);
     if (occ) {
       this.board.delete(key);
-      this._displace(occ, loc);
+      if (occupant === 'swap' && fromBoard) {
+        this.board.set(loc.key, occ);
+        this._liftTokensOf(occ.uid);
+      } else this._displace(occ, fromBoard ? null : loc);
     }
     piece.dir = dir;
     this.board.set(key, piece);
-    this.grantTokensFor(piece);
-    this.recompute();
-    return OK;
-  }
-
-  /**
-   * In-place re-orientation (g.move onto the piece's own tile with a new direction). An owner's range-bound summons the
-   * new range leaves out go back onto their stack (recompute → _liftOutOfRange); HAND_FULL (nothing changes) when one
-   * of them would have nowhere to go.
-   * @param {Piece} piece @param {string} dir
-   * @this {PlayerState}
-   */
-  _reorient(piece, dir) {
-    if (pieceDir(piece) === dir) return OK;
-    if (piece.kind === 'chess') {
-      const loc = this.find(piece.uid);
-      if (loc && loc.area === 'board' && !this._roomForOutOfRange(piece, loc.key, dir)) return fail(ERR.HAND_FULL);
-    }
-    piece.dir = dir;
-    this.recompute();
-    return OK;
+    if (fromBoard) this._liftTokensOf(piece.uid);
+    else this.grantTokensFor(piece);
   }
 
   /**
@@ -295,27 +216,22 @@ export class PlayerPlacement {
     return !!this.stow(tok, { allowTemp });
   }
 
-  /** @param {PieceLoc} loc @param {number} r @param {number} c @param {string} [dir] @this {PlayerState} */
-  _moveTokenToBoard(loc, r, c, dir = 'RIGHT') {
+  /**
+   * Put a summon on the board tile `key` (legal: judgeMove); from a stack of several, one of them. The piece there goes to
+   * the hand, an operator too: a summon never swaps.
+   * @param {PieceLoc} loc @param {string} key @param {string} dir
+   * @this {PlayerState}
+   */
+  _moveTokenToBoard(loc, key, dir) {
     const piece = loc.piece;
-    if (!inField(r, c)) return fail(ERR.BAD_TILE);
-    const key = tileKey(r, c);
     const occ = this.board.get(key) || null;
-    if (!this._legal(piece, r, c)) return fail(ERR.BAD_TILE);
-    if (occ === piece) return this._reorient(piece, dir);
-    if (occ && occ.uid === piece.ownerUid) return fail(ERR.BAD_TILE, 'its own owner'); // never onto its owner's tile
     if (loc.area === 'board') {
-      // board → board: a summon never swaps — the piece on the tile goes to the hand, an operator too
       this.board.delete(loc.key);
       if (occ) { this.board.delete(key); this._displace(occ); }
       piece.dir = dir;
       this.board.set(key, piece);
-      this.recompute();
-      return OK;
+      return;
     }
-    // owner must be on the board for its summons to be deployable
-    const owner = [...this.board.values()].find((p) => p.uid === piece.ownerUid);
-    if (!owner) return fail(ERR.BAD_TARGET, 'owner not deployed');
     // the piece on the tile goes to the hand: another copy of this summon onto its stack first, any other piece once
     // this one is placed (into the slot a used-up stack leaves)
     const sibling = !!occ && occ.kind === 'token' && occ.ownerUid === piece.ownerUid && occ.id === piece.id;
@@ -332,32 +248,20 @@ export class PlayerPlacement {
       this.board.set(key, piece);
     }
     if (occ && !sibling) this._displace(occ, loc);
-    this.recompute();
-    return OK;
   }
 
   /**
-   * g.move onto a hand slot. From the board (撤退): into that slot, or the first free one when it is taken — never a swap
-   * with the bench card there; a hand without a free slot refuses it (HAND_FULL), whatever would leave it (the
-   * operator's own summon stacks) and for a summon whose stack is there too.
-   * @param {PieceLoc} loc @param {number} idx @this {PlayerState}
+   * 撤退: a board piece into the hand slot `slot` (free: judgeMove), an operator without its summons, a summon onto its
+   * stack when there is one.
+   * @param {PieceLoc} loc @param {number} slot
+   * @this {PlayerState}
    */
-  _moveToHand(loc, idx) {
+  _withdraw(loc, slot) {
     const piece = loc.piece;
-    const occ = this.hand[idx];
-    if (occ === piece) return OK;
-    if (loc.area !== 'board') return this._swapContainers(loc, idx);
-    const free = freeSlot(this.hand);
-    if (free < 0) return fail(ERR.HAND_FULL);
-    const slot = occ == null ? idx : free;
-    this.board.delete(loc.key);
-    if (piece.kind === 'token') this._returnToken(piece, { area: 'hand', idx: slot });
-    else {
-      this.removeTokensOf(piece.uid);
-      this.hand[slot] = piece;
-    }
-    this.recompute();
-    return OK;
+    this._detach(loc);
+    if (piece.kind === 'token') { this._returnToken(piece, { area: 'hand', idx: slot }); return; }
+    this.removeTokensOf(piece.uid);
+    this.hand[slot] = piece;
   }
 
   /**
@@ -374,7 +278,5 @@ export class PlayerPlacement {
       if (loc.area === 'hand') this.hand[loc.idx] = occ;
       else this._putTemp(/** @type {number} */ (loc.idx), occ);
     }
-    this.recompute();
-    return OK;
   }
 }

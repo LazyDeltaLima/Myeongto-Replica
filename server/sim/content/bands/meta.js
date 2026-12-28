@@ -43,6 +43,7 @@
 
 import { ERR, gateOf } from '../../../../shared/constants.js';
 import { bossHalfOf } from '../../../../shared/bossHalf.js';
+import { consumedOnEquip } from '../../../../shared/itemRecord.js';
 import { buffsOf, num, bandRecord, gameData, itemIdOfKey } from '../support/index.js';
 import { metaBonds } from '../support/meta.js';
 import * as garrisons from '../garrisons.js';
@@ -1082,7 +1083,7 @@ K.skill_mark_shop_equip_tag = (ps) => ({
     if (!s || s.kind !== 'item' || s.sold) return nothing(ev, 'no item card');
     const rec = ctx.gd.item(s.id);
     if (!rec || rec.itemType !== 'EQUIP') return nothing(ev, 'not equipment');
-    if (typeof rec.kind === 'string' && rec.kind.startsWith('consume_on_equip')) return nothing(ev, 'consumed on equip');
+    if (consumedOnEquip(rec)) return nothing(ev, 'consumed on equip');
     const tag = typeof ps[0].tag === 'string' && ps[0].tag ? ps[0].tag : ev.effectId;
     if (!ctx.setShopSlot(t.slot, null)) return nothing(ev, 'not removed');
     addMark(ctx, ev, { effectId: tag, itemId: s.id });

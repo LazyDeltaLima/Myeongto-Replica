@@ -133,6 +133,7 @@
 
 import { GEO, ANIM, FORCED_EXIT } from '../../../shared/constants.js';
 import { CHAIN_KINDS } from '../../../shared/faceTurn.js';
+import { equipSlotsOf as slotsOfRecord } from '../../../shared/drop.js';
 import { wideHalves, widenStageData } from '../../../shared/wideField.js';
 import { dieIsDeath, fxDir, fxForm, leakIsHarmful } from '../../../shared/protocol.js';
 import { Camera, presetCamera, lerpCamera, flyRig, easeInOutCubic, easeOutQuart, pickTile, normRect, SIDE_BY, stageCameraConfig } from './projection.js';
@@ -324,9 +325,8 @@ export async function createFieldView(host, options = {}) {
   signal?.throwIfAborted();
   const assets = resolveAssets(opts.assets);
   const data = makeData(opts.data);
-  /** An operator's equipment slots for the prep equip bar: its record's `equipSlots` (规程's “暴躁铁皮” 4 / 6 — server
-   *  gamedata equipSlotsOf, ui/gameLogic/placement.js), else 2. */
-  const equipSlotsOf = (/** @type {unknown} */ chessId) => { const n = data.chess(chessId)?.equipSlots; return Number.isInteger(n) && n > 0 ? n : 2; };
+  /** An operator's equipment slots for the prep equip bar: its record's (shared/drop.js equipSlotsOf). */
+  const equipSlotsOf = (/** @type {unknown} */ chessId) => slotsOfRecord(data.chess(chessId));
   const settings = { damageNumbers: true, quality: 'high', ...(opts.settings || {}) };
   // operator skins (render/skin-gate.js, docs/rules/render.md 「스킨 렌더 게이트」): which model an ally's skin draws, judged
   // per scene (scene() at each prep / battle entry); `otherSkins` false = the other players' units in their default model

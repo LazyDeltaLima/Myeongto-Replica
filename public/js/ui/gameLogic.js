@@ -1,7 +1,7 @@
 // Pure in-match UI logic (no DOM, no Preact) — unit-tested in Node (test/ui/*.test.js).
 //
-// Which tile takes which piece is shared/deploy.js, the server's own rule; what a drop does (`canPlace`) mirrors the
-// server's g.move / g.equip / g.art (DESIGN §3/§6.2) so the render view can light legal tiles while dragging; the server
+// Which tile takes which piece (shared/deploy.js) and what a drop does (`canPlace`: shared/drop.js) are the server's own
+// rules for g.move / g.equip / g.art (DESIGN §3/§6.2), so the render view can light legal tiles while dragging; the server
 // stays authoritative and may still refuse a move.
 //
 //   Board = own normal field (GEO.FIELD rows 9–12, cols 2–10). Melee chess stand on `melee` deploy tiles
@@ -15,7 +15,7 @@
 //   mirrored 'bossR', board (r, c) = stage tile (r − 7, c) / (r − 7, 20 − c)) like the server's deploy map
 //   (shared/deploy.js field; user playtest #5 item 7) — board coordinates stay the same.
 //   Hand = 10 slots (index = col). Temp slots are server-filled only (no move target).
-//   Dropping onto an occupied tile/slot swaps (both pieces must be legal at their new spots);
+//   What a drop onto an occupied tile / slot does: shared/drop.js judgeMove;
 //   an EQUIP item dropped onto a chess piece equips it (tokens can't carry items); an Arts (MAGIC) item
 //   dropped on a field tile is used there (g.art). Deploy cap counts chess pieces on the board only
 //   (summons don't use a slot, research 00 §8 #11). Only PREP, alive and not-ready players may edit.
@@ -35,7 +35,7 @@ export { sortedPlayers, isSoloMatch } from './gameLogic/shared.js';
 export { ownFieldId, homeFieldId, cycleField, watchTarget, switcherLabel, fieldLabel, activeBubbles } from './gameLogic/watch.js';
 export { sortBonds, bondTier, nextThreshold, bondRequireCount, grantedBonds, pieceBondIds, morphPairings, HARMONY_BOND, harmonyMembers, bondMembers, memberHeadCount, memberLit, bannedPerBond, disabledBondSets, bondOffTip, bondLineupNote, bondRoster, modeOffBonds, bandOffBonds, bandOffLine } from './gameLogic/bonds.js';
 export { priceTone, mergeProgress, mergeTarget, handFull, bagFull, zoneFull, overflowOf, completesMerge, offerHeader, shopBlockReason, readyFundsPrompt, readyOverflowPrompt, readyShopFold } from './gameLogic/shop.js';
-export { stageOverrides, effectiveStage, indexPieces, placementContext, placementRecords, piecePosition, tileAllows, summonRange, summonExcluded, canPlace, equipReplaces, equipMerges, boardTargets, bandSkillTiles, dropIntent, dropFailureReason } from './gameLogic/placement.js';
+export { stageOverrides, effectiveStage, indexPieces, placementContext, placementRecords, piecePosition, summonRange, summonExcluded, canPlace, equipReplaces, equipMerges, boardTargets, bandSkillTiles, dropIntent, dropFailureReason } from './gameLogic/placement.js';
 export { terrainInfo, deviceInfo, deviceTipAt, noteDeviceUnits, deviceUnitsForEntry } from './gameLogic/terrain.js';
 export { normalizeDraft, normalizeSp, normalizePersonalChoice, ascensionStep, pickWait, diySlotTier, startStepCount, hasDiyChooseStep, diyChooseRows, toggleDiyChoice, settleDiyChoice } from './gameLogic/draft.js';
 export { groupEnemies, PEN, penZoneTiles, penPlacement, previewEnemyKey, factionTypes, enemyTypeName } from './gameLogic/enemies.js';

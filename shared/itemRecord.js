@@ -14,3 +14,9 @@ export function strengthenedItemId(rec) {
   const gid = rec.upgradeChessId || rec.goldenId;
   return gid && gid !== rec.id ? gid : null;
 }
+
+/**
+ * Whether an item is consumed on equip (data `kind` consume_on_equip*: it resolves at once and takes no slot).
+ * @param {{ kind?: unknown } | null | undefined} rec
+ */
+export const consumedOnEquip = (rec) => typeof rec?.kind === 'string' && rec.kind.startsWith('consume_on_equip');

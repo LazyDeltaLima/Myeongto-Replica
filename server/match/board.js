@@ -1,8 +1,8 @@
 // server/match/board.js — placement legality (DESIGN §3), board/hand/temp slot helpers.
 //
-// The rules both sides read — the deploy map, the placement classes, a summon's bound tiles, a merge's tile — are
-// shared/deploy.js, passed on here; this file adds what only the server has: the player's own body (placeClass), a
-// piece's and an intent's direction, the lists over a board and a hand.
+// The rules both sides read — the deploy map, the placement classes, a summon's bound tiles, a merge's tile
+// (shared/deploy.js), a piece's direction and the slot to fill (shared/drop.js) — are passed on here; this file adds what
+// only the server has: the player's own body (placeClass), an intent's direction, the lists over a board and a hand.
 //
 // Facing: board pieces carry `dir` ∈ UP|RIGHT|DOWN|LEFT (server/sim/dir.js); `pieceDir` reads it (absent ⇒ RIGHT),
 // `parseDir` validates an intent's optional direction.
@@ -17,13 +17,8 @@ export {
   summonExcludedKeys, mergeTile,
 } from '../../shared/deploy.js';
 
+export { pieceDir, freeSlot } from '../../shared/drop.js';
 
-/**
- * A board piece's direction (default RIGHT).
- * @param {{ dir?: unknown, [key: string]: unknown } | null | undefined} piece
- * @returns {string}
- */
-export const pieceDir = (piece) => (piece && isDir(piece.dir) ? piece.dir : DEFAULT_DIR);
 /**
  * An intent's optional direction: undefined / null ⇒ RIGHT, a direction name ⇒ itself, anything else ⇒ null (invalid).
  * @param {string | null | undefined} d
@@ -79,15 +74,6 @@ export function boardOrder(board) {
   return [...board.entries()]
     .map(([k, p]) => { const [r, c] = parseKey(k); return { r, c, piece: p }; })
     .sort((a, b) => b.r - a.r || a.c - b.c);
-}
-
-/**
- * Index of the free slot to fill (right→left, config.economy.handFillOrder), or -1.
- * @param {ReadonlyArray<unknown>} arr
- */
-export function freeSlot(arr) {
-  for (let i = arr.length - 1; i >= 0; i--) if (arr[i] == null) return i;
-  return -1;
 }
 
 /** @param {ReadonlyArray<unknown>} arr */

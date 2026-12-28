@@ -34,6 +34,7 @@ import { canPlace, dropIntent, tileKey } from './gameLogic.js';
 import { useTileScreen } from './facingWheel.js';
 import { t } from '../../../shared/i18n.js';
 import { GEO } from '../../../shared/constants.js';
+import { equipSlotsOf } from '../../../shared/drop.js';
 
 const G = 'ui/battle';
 const SPRITES = ['bg', 'glow', 'frame1', 'frame1_red', 'frame2', 'frame3', 'SlotGlow', 'icon'];
@@ -82,15 +83,13 @@ export function equipHoverState(ctx, itemUid, tile) {
   if (!piece || piece.kind !== 'chess') return null;
   const items = (Array.isArray(piece.items) ? piece.items : []).filter((/** @type {unknown} */ it) => it && typeof it === 'object').map((/** @type {{ id: string }} */ it) => it.id);
   const intent = dropIntent(ctx, itemUid, target);
-  const n = ctx.getChess?.(piece.id)?.equipSlots;
   return {
     uid: piece.uid,
     itemId: ctx.pieces.get(itemUid)?.piece?.id || null,
     row: target.area === 'board' ? target.row : GEO.HAND_ROW,
     col: target.area === 'board' ? target.col : target.idx,
     items,
-    // the operator's equipment slots (规程's “暴躁铁皮” 4 / 6 — the record's `equipSlots`, as placement.js counts them), else 2
-    slots: Math.max(Number.isInteger(n) && n > 0 ? n : 2, items.length),
+    slots: Math.max(equipSlotsOf(ctx.getChess(piece.id)), items.length),
     full: !!intent?.confirmReplace,
   };
 }

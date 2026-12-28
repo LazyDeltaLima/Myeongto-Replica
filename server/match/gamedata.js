@@ -32,6 +32,7 @@ import { getConfig, getMode } from '../data.js';
 import { assertConfig } from './configCheck.js';
 import { isShopItem } from '../sim/simdata.js';
 import { standInRecord } from '../../shared/standIn.js';
+import { equipSlotsOf } from '../../shared/drop.js';
 import { customRoundPlan, customPlanMode, customEnemyRows, customSpRound, customPrepSeconds, keepUnbanned, customPoolCount, poolMultipliers, customBanLimits, lpSharedBandOff, isShopChess, ascensionScales, enemySupplyBuff } from '../../shared/ruleset.js';
 import { BOND_LAYER_CAP, LARGE_SEATS, MAX_SEATS, largeShareOf, isAscensionStep } from '../../shared/constants.js';
 import { numOr, posIntOr } from '../../shared/values.js';
@@ -440,7 +441,7 @@ export class GameData {
    * Equipment slots of chess `id`: the season record's `equipSlots` (规程 equipSlotNum — 机械 acrbot 4 / elite 6), else equipPerChess.
    * @param {string} id
    */
-  equipSlotsOf(id) { const n = this.chess(id)?.equipSlots; return typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : this.equipPerChess; }
+  equipSlotsOf(id) { return equipSlotsOf(this.chess(id), this.equipPerChess); }
   /**
    * 规程's 组合 partner and result of item `id` (items.json fuseWith / fuseResult), or null.
    * @param {string} id

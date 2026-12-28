@@ -84,6 +84,7 @@ import { itemKey } from './gamedata.js';
 import { canonicalBuffKey } from '../sim/content/items/aliases.js';
 import { seasonFeature } from '../../shared/seasons.js';
 import { bossHalfOf } from '../../shared/bossHalf.js';
+import { consumedOnEquip } from '../../shared/itemRecord.js';
 import { computeBonds } from './bondsMeta.js';
 import { isFlyKey, withBounties } from './waves.js';
 import { mitigate } from '../sim/damage.js';
@@ -1425,7 +1426,7 @@ function canUseItem(m, ps, item) {
   const rec = m.gd.item(item.id);
   if (!rec) return false;
   if (rec.itemType === 'MAGIC') return m.registry.has('item:' + itemKey(item.id, m.gd.raw));
-  const consume = typeof rec.kind === 'string' && rec.kind.startsWith('consume_on_equip');
+  const consume = consumedOnEquip(rec);
   if (consume) return m.registry.has('item:' + itemKey(item.id, m.gd.raw));
   return true;
 }
@@ -2250,7 +2251,7 @@ export function itemTarget(m, ps, item, ctx = context(m, ps)) {
     default:
       break;
   }
-  const consume = typeof rec.kind === 'string' && rec.kind.startsWith('consume_on_equip');
+  const consume = consumedOnEquip(rec);
   const list = byVal(deployed);
   const free = (/** @type {Piece} */ p) => (p.items || []).length < gd.equipSlotsOf(p.id);
   // a consumable on a full carrier destroys one of its items (the replace rule, GitHub #263): a carrier with a free slot
