@@ -5082,14 +5082,15 @@ sim.md 「규정 적·보스」 「수배 카드가 부르는 본편 적」 아�
 - **스카이브레이크 탄산음료**(`enemy_10146_nscola`)·**炫目刀技厨师**(공식 한국어 이름 없음, 「현란한 칼솜씨 요리사」, `enemy_10229_agactr_2`): `enemy_nscola_buff_01`·`enemy_agactr_range_02`는 전부터 등장부터 붙는 오라(바인딩 `aura`). 탄산음료의 가속·생명 유실 버프(`enemy_nscola[speed]`·`[passive]`)에는 이펙트 노드가 없다(규정 표 템플릿).
 - 확인: `test/render/bounty-fx.test.js` — 실제 규정 키트(`content/enemies/bounty.js`)의 사건 → 견본 바인딩 렌더 층 + 추출 바인딩 대조. 연결을 하나씩 되돌리면(`eprojDrop`, `ABILITY_SHOT_ATKS`, `AREA_SHOT_BLASTS`, `SWITCH_ONLY`, `FORM_HELD_SKILLS` 둘, `FORMS`, `eblinkFx`, `dying`) 모두 실패. 추출 변경으로 렌더 표가 바뀐 적은 둘(聆风猎手 `skills.blink`, 식인꽃 `dying`)뿐. [화면 미확인]
 
-## 규정 수배 적 머리 위 표식 (2026-11-14, 공식 녹화·CN 프리팹, 관리자 확인 2026-11-14)
+## 수배 적 머리 위 표식 (2026-11-14, 공식 녹화·CN 프리팹, 관리자 확인 2026-11-14)
 
-규정에서 수배 카드로 나온 적은 살아 있는 동안 머리 위에 노란 마름모 셋이 깜박인다(관리자 공식 녹화 2026-11-14). 이 그림은 CN 전용 프리팹 `map_067_reward_01`(`battle/prefabs/effects/map.ab`)이다 — 자체 텍스처 복사본, 루트 `_isLoop` 1·`_spawnLocation` 4, `FollowMountPoint` HEAD, 입자 둘(`reward_01` 수명 2초 알파 0.235 → 1 → 0.235, `reward_glow_01` 1.5초), 프리팹 주기 2초 = 이 모드의 고정 2배속에서 화면 1초(관리자 2026-11-14). 표·버프 템플릿에는 트는 곳이 없어(효과 기록 `add_enemy_kill_gain_coin`은 템플릿을 안 부름) 수배 적이 살아 있는 동안 붙인다(관리자 확인).
-- 시즌: 규정만(`shared/seasons.js` `bountyMark`). 맹약 시즌의 공식 클라(EN)에는 이 프리팹이 없다(EN `map.ab`의 `map_067_*`는 다른 그림뿐).
-- 길: 매치가 수배 카드의 소환 명세(`mods.bountyId`)에 `bountyMark`를 단다(`server/match/waves.js markBounties`, 일반 전투·최종 공세 둘 다). 시뮬의 `UnitInfo` `bounty`가 그 적을 화면에 알리고(분열·소환된 자식은 카드를 잃어 없음 — `modsWithoutBounty`), `fxgame.js stepBountyMarks`가 프레임마다 그 화면에 표식을 붙여 둔다(전투 중에 만든 화면도, 불러오기 실패면 1초 뒤 다시). 쓰러지면 `die`가 끈다(`stopOwned`). 추출이 없으면 아무것도 안 그린다(대체 그림 없음).
+수배 카드로 나온 적은 살아 있는 동안 머리 위에 노란 마름모 셋이 깜박인다(관리자 공식 녹화 2026-11-14, 규정). 이 그림은 CN 전용 프리팹 `map_067_reward_01`(`battle/prefabs/effects/map.ab`)이다 — 자체 텍스처 복사본, 루트 `_isLoop` 1·`_spawnLocation` 4, `FollowMountPoint` HEAD, 입자 둘(`reward_01` 수명 2초 알파 0.235 → 1 → 0.235, `reward_glow_01` 1.5초), 프리팹 주기 2초 = 이 모드의 고정 2배속에서 화면 1초(관리자 2026-11-14). 표·버프 템플릿에는 트는 곳이 없어(효과 기록 `add_enemy_kill_gain_coin`은 템플릿을 안 부름) 수배 적이 살아 있는 동안 붙인다(관리자 확인).
+- 시즌: 모든 시즌(관리자 결정 2026-12-28 — 맹약에도 규정처럼). 맹약에서는 공식과 다르다: 맹약 시즌의 공식 클라(EN)에는 이 프리팹이 없다(EN `map.ab`의 `map_067_*`는 다른 그림뿐).
+- 길: 수배 카드의 소환 명세에는 `mods.bountyId`가 있다(`server/match/waves.js bountySpawns`, 일반 전투·최종 공세 둘 다). 시뮬의 `UnitInfo` `bounty`가 그 적을 화면에 알리고(분열·소환된 자식은 카드를 잃어 없음 — `modsWithoutBounty`), `fxgame.js stepBountyMarks`가 프레임마다 그 화면에 표식을 붙여 둔다(전투 중에 만든 화면도, 불러오기 실패면 1초 뒤 다시). 쓰러지면 `die`가 끈다(`stopOwned`). 추출이 없으면 아무것도 안 그린다(대체 그림 없음).
+- 쓰러뜨렸을 때: 화면 위쪽 가운데에 뜨는 자금 아이콘과 「+N」(`public/js/render/app.js` `bounty` → `fx.pop`)은 공식 프리팹이 아니라 우리 그림이다. 대응하는 공식 프리팹은 찾지 못했다(2026-12-28): EN·CN 이펙트·UI 번들에 처치 자금용 이름이 없고, 모드의 이펙트 설정(`AutoChessBattleMiscConfig.EffectConfig`)과 버프 템플릿에도 없으며, EN 클라의 `AutoChessBattleStatusDataModel.OnSelfBattleEnemyKilled`는 처치를 서버에 알리기만 한다. 공식에 있는 것은 소리 `battle.ON_CUSTOM_TRIGGER.autochess_kill_gain_coin`(우리도 틂)뿐이다. 꼴이 가장 가까운 `map_v079_buff04`(위 「규정 특질 발동 이펙트」)는 자금 특질의 것이다. [추정·화면: 처치 순간의 공식 화면은 없음]
 - 추출: CN 클라에서 `fx_extract.py --client cn --bundle map --match '^map_067_reward_01$'`(git 밖 소재 — 배포 때 로컬 추출 비교로 올라감).
 - 2026-11-29 고침: 화면이 유닛 정보를 받는 `render/app/info.js renderInfo`가 `bounty`를 버리고 있어서, 2026-11-14부터 실제 판에서는 표식이 한 번도 그려지지 않았다(관리자 제보 2026-11-29) — 렌더 층 시험이 손으로 만든 뷰를 써서 이 길을 안 지났다. 이제 `renderInfo`가 `bounty`를 넘긴다(render.md 「함정」 「유닛 정보는 renderInfo를 지나야 화면에 닿는다」).
-- 시험 `test/render/bounty-mark.test.js`(시즌 구분, 실제 매치 경로의 소환 사건, 렌더 층, 실제 소환 정보 → `renderInfo` → 렌더 층) — `fxgame.js`·`snapshot.js`·`renderInfo`를 각각 되돌리면 실패. [화면 미확인]
+- 시험 `test/render/bounty-mark.test.js`(맹약·규정의 실제 매치 경로의 소환 사건, 렌더 층, 실제 소환 정보 → `renderInfo` → 렌더 층) — `fxgame.js`·`snapshot.js`·`renderInfo`를 각각 되돌리면 실패. [화면 미확인]
 
 ## 규정 대포 「염괴포」 (2026-11-12, 공식 클라에서 확인)
 

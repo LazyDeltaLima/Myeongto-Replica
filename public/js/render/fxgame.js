@@ -9449,10 +9449,9 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     for (const v of views.values()) if (v?.info?.kind === 'token' && (v._fxAura || bindOf(v)?.aura)) tokenAura(v);
   }
   /**
-   * 2026-11-14 (docs/rules/fx.md 「규정 수배 적 머리 위 표식」): a 悬赏 card's enemy (UnitInfo `bounty` — 规程, shared/seasons.js
-   * bountyMark) wears map_067_reward_01 (CN map.ab: looping, on the HEAD mount — its FollowMountPoint) while it lives. No
-   * table starts it, so the frame keeps it (a view built mid-battle too, one more try a second after a failed load); its
-   * 'die' ends it (stopOwned).
+   * A 悬赏 card's enemy (UnitInfo `bounty`) wears map_067_reward_01 (CN map.ab: looping, on the HEAD mount — its
+   * FollowMountPoint) while it lives, in every season (docs/rules/fx.md 「수배 적 머리 위 표식」). No table starts it, so the
+   * frame keeps it (a view built mid-battle too, one more try a second after a failed load); its 'die' ends it (stopOwned).
    */
   const BOUNTY_MARK = Object.freeze(['map', 'map_067_reward_01']);
   /** @param {Views | null} views */
@@ -10911,7 +10910,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       if (lastViews && boxLines.size) stepBoxLines(lastViews); // 冲击之械's 【威光冲击】 box
       if (index) flushDeploys(lastViews); // the operators' / tokens' deploy effects
       if (index) stepTokenAuras(lastViews); // the summons' skill auras
-      if (index) stepBountyMarks(lastViews); // 规程's 悬赏 mark over a bounty enemy's head
+      if (index) stepBountyMarks(lastViews); // the 悬赏 mark over a bounty enemy's head
       stepLines(); // buff line effects follow their units
       if (bbSwitches.length) stepSwitchBB(); // SwitchableEffectByBlackboardValue
       // a frame without effects costs them nothing: the means decay (they used to stand at the last effect frame's cost)

@@ -1,16 +1,12 @@
-// test/render/bounty-mark.test.js — 规程's 悬赏 mark (2026-11-14, docs/rules/fx.md 「규정 수배 적 머리 위 표식」): a 悬赏 card's
-// enemy wears map_067_reward_01 (CN map.ab, looping on the HEAD mount) while it lives. The season decides (shared/seasons.js
-// bountyMark — the 盟约 client has no such prefab): the match marks the card's spawn specs (match/waves.js markBounties),
-// the sim hands it to the view (UnitInfo `bounty`, through render/app/info.js renderInfo), the effect layer keeps the mark
-// on the view (fxgame.js stepBountyMarks). 2026-11-29: renderInfo dropped `bounty`, so no real match drew the mark while the
-// layer case below (a hand-made view) passed — the last case feeds the real spawn's UnitInfo through renderInfo.
-// A split child of the bounty enemy loses the card (modsWithoutBounty) and wears none.
+// test/render/bounty-mark.test.js — the 悬赏 mark (docs/rules/fx.md 「수배 적 머리 위 표식」): a 悬赏 card's enemy wears
+// map_067_reward_01 (CN map.ab, looping on the HEAD mount) while it lives, in every season. The sim tells the view (UnitInfo
+// `bounty` from the spawn's mods.bountyId, through render/app/info.js renderInfo), the effect layer keeps the mark on the view
+// (fxgame.js stepBountyMarks). The last case feeds the real spawn's UnitInfo through renderInfo: a hand-made view alone passes
+// when renderInfo drops the field. A split child of the bounty enemy loses the card (modsWithoutBounty) and wears none.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createFxLayer } from '../../public/js/render/fxgame.js';
 import { installFakePixi } from './fakepixi.js';
-import { markBounties } from '../../server/match/waves.js';
-import { seasonFeature } from '../../shared/seasons.js';
 import { unitInfo } from '../../server/sim/snapshot.js';
 import { makeMatch, DATA, specOf, battleOf } from '../match/harness.js';
 import { ACT3_ON_BASE_FIELD } from '../helpers/seasonPieces.js';
@@ -21,19 +17,11 @@ const quiet = { error() {}, warn() {}, info() {}, log() {} };
 
 const MARK = 'map_067_reward_01';
 
-test('the season decides: 规程 marks a 悬赏 card\'s specs, the default season none; specs without the card stay', () => {
-  assert.equal(seasonFeature('act3autochess', 'bountyMark'), true);
-  assert.equal(seasonFeature(null, 'bountyMark'), false);
-  const specs = [{ key: 'a', mods: { bountyId: 'bounty:1', hpMul: 2 } }, { key: 'b', mods: { hpMul: 2 } }, { key: 'c' }];
-  const act3 = markBounties('act3autochess', specs);
-  assert.deepEqual(act3.map((s) => !!s.mods?.bountyMark), [true, false, false]);
-  assert.equal(specs[0].mods.bountyMark, undefined, 'the input specs are not edited');
-  assert.ok(markBounties(null, specs) === specs, 'the default season: the same list');
-  // UnitInfo: an enemy with the card and the mark; neither alone (a child lost the card, another season has no mark)
-  const u = (mods) => ({ id: 1, side: 'enemy', kind: 'enemy', defId: 'x', s: { maxHp: 1 }, mods, buffs: [] });
-  assert.equal(unitInfo(u({ bountyId: 'bounty:1', bountyMark: true })).bounty, true);
-  assert.equal(unitInfo(u({ bountyMark: true })).bounty, undefined);
-  assert.equal(unitInfo(u({ bountyId: 'bounty:1' })).bounty, undefined);
+test('UnitInfo: an enemy with the 悬赏 card is a bounty unit, one without it (a child lost the card) or an ally is not', () => {
+  const u = (mods, side = 'enemy') => ({ id: 1, side, kind: 'enemy', defId: 'x', s: { maxHp: 1 }, mods, buffs: [] });
+  assert.equal(unitInfo(u({ bountyId: 'bounty:1' })).bounty, true);
+  assert.equal(unitInfo(u({ hpMul: 2 })).bounty, undefined);
+  assert.equal(unitInfo(u({ bountyId: 'bounty:1' }, 'ally')).bounty, undefined);
 });
 
 /** The spawn events of a player's normal battle with one 悬赏 card, through the real match path. */
@@ -60,19 +48,18 @@ function bountyBattle(season) {
   return { spawns, key: card.enemyKey };
 }
 
-test('real match path: in 规程 the card\'s enemy spawns as a bounty unit (UnitInfo bounty), the wave\'s own enemies do not', () => {
-  const { spawns, key } = bountyBattle('act3autochess');
-  const own = spawns.filter((i) => i.defId === key && i.bounty);
-  assert.ok(own.length >= 1, `the bounty enemy ${key} marked`);
-  assert.ok(spawns.some((i) => !i.bounty), 'the wave\'s own enemies are not');
-  assert.ok(spawns.every((i) => !i.bounty || i.defId === key), 'only the card\'s enemy');
-});
+/** The seasons the battle cases run in: 盟约 (the default) and 规程. */
+const SEASONS = [['盟约', undefined], ['规程', 'act3autochess']];
 
-test('real match path: the default season marks no enemy', () => {
-  const { spawns, key } = bountyBattle(undefined);
-  assert.ok(spawns.some((i) => i.defId === key), 'the bounty enemy spawned');
-  assert.ok(spawns.every((i) => !i.bounty));
-});
+for (const [name, season] of SEASONS) {
+  test(`real match path, ${name}: the card's enemy spawns as a bounty unit (UnitInfo bounty), the wave's own enemies do not`, () => {
+    const { spawns, key } = bountyBattle(season);
+    const own = spawns.filter((i) => i.defId === key && i.bounty);
+    assert.ok(own.length >= 1, `the bounty enemy ${key} marked`);
+    assert.ok(spawns.some((i) => !i.bounty), 'the wave\'s own enemies are not');
+    assert.ok(spawns.every((i) => !i.bounty || i.defId === key), 'only the card\'s enemy');
+  });
+}
 
 async function layer() {
   const fake = installFakePixi();
@@ -106,8 +93,8 @@ test('the effect layer: a bounty view wears map_067_reward_01 on itself while it
   } finally { fake.restore(); }
 });
 
-test('real match path to the layer: the bounty enemy\'s spawn UnitInfo, through renderInfo, wears the mark', async () => {
-  const { spawns, key } = bountyBattle('act3autochess');
+for (const [name, season] of SEASONS) test(`real match path to the layer, ${name}: the bounty enemy's spawn UnitInfo, through renderInfo, wears the mark`, async () => {
+  const { spawns, key } = bountyBattle(season);
   const own = spawns.find((i) => i.defId === key && i.bounty);
   const other = spawns.find((i) => !i.bounty);
   assert.ok(own && other, 'a bounty spawn and a wave enemy');
@@ -117,7 +104,7 @@ test('real match path to the layer: the bounty enemy\'s spawn UnitInfo, through 
     const o = { ...view(other.id, false), info: renderInfo(other) };
     for (let i = 0; i < 40; i++) await frame(L, new Map([[v.id, v], [o.id, o]]));
     const m = marks(seen);
-    assert.ok(m.length >= 1, 'renderInfo keeps UnitInfo `bounty` (render/app/info.js; docs/rules/fx.md 「규정 수배 적 머리 위 표식」)');
+    assert.ok(m.length >= 1, 'renderInfo keeps UnitInfo `bounty` (render/app/info.js; docs/rules/fx.md 「수배 적 머리 위 표식」)');
     assert.ok(m.every((p) => p.on === own.id), 'on the bounty enemy only');
   } finally { fake.restore(); }
 });

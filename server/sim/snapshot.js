@@ -60,9 +60,9 @@ export function unitInfo(u) {
     // a walking ally built from an enemy record (content/bonds/walker.js): the view draws it as that enemy (render/units.js
     // enemyModel) and its attacks with the enemy's effects (render/fxgame.js erec); defId is the record's key
     walks: u.walks ? true : undefined,
-    // a 悬赏 card's enemy in a season that marks it (match/waves.js markBounties): the view keeps the 悬赏 mark over its head
-    // while it lives (render/fxgame.js bountyMark)
-    bounty: u.side === 'enemy' && u.mods?.bountyMark && u.mods.bountyId != null ? true : undefined,
+    // a 悬赏 card's enemy: the view keeps the 悬赏 mark over its head while it lives (render/fxgame.js stepBountyMarks). A split
+    // or summoned child loses bountyId (content/enemies/helpers.js modsWithoutBounty), so it wears none
+    bounty: u.side === 'enemy' && u.mods?.bountyId != null ? true : undefined,
     // the 赋予 card (临界, shared/ascensionCards.js) the enemy carries: the view plays its range effect (render/fxgame.js eauraFx)
     grant: u.side === 'enemy' && typeof u.mods?.grant === 'string' ? u.mods.grant : undefined,
     // an enemy whose record has the talent Swim (潜水员; content/enemies/element.js kitDeepsea asks the same record): how deep the
