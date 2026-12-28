@@ -3,7 +3,7 @@
 // that carries the key, whatever its item id (items/shared.js: the entry shape and the early / late order).
 
 import { num, battleStore, directMods, onField, tplFx } from '../../support/index.js';
-import { isHpLoss } from '../../../damage.js';
+import { isHpLoss, onAttackOrSkill } from '../../../damage.js';
 import { late, chance, isAddition, procTags } from '../shared.js';
 
 /** @import { Scheduled } from '../../../battle/hooks.js' */
@@ -110,10 +110,8 @@ export const BUFFS = {
     };
     S.on('deploy', (c) => { if (c.unit === u) fresh(); });
     S.on('rejoin', (c) => { if (c.unit === u) { seq = null; fresh(); } });
-    // ON_ABILITY_START: one per ability — an attack, or a skill ability's cast ('skillCast'; a cast that goes out as the
-    // attack is that one ability: its 'attack' is not counted again)
-    S.on('attack', (c) => { if (c.attacker === u && !u.atkCastSkill) started(); });
-    S.on('skillCast', (c) => { if (c.unit === u) started(); });
+    // ON_ABILITY_START: one per ability, however often it strikes
+    S.hooks.push(...onAttackOrSkill(battle, (x) => { if (x === u) started(); }, { owner: u }).filter((k) => !!k));
   }),
   // 炎国短刀: each skill start +atk (≤ atk_buff_cnt stacks) — one 直接乘算 bonus of atk × stacks. Client buff template
   // act1vautochess_acarm024_buff (this season's eff_acarm040 attaches it under the other mode's name): ON_SKILL_START Dice(prob),

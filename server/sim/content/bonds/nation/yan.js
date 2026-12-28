@@ -14,7 +14,7 @@ import * as S from '../../support/index.js';
 import { spawnYanyou } from '../../tokens.js';
 import { isHpLoss } from '../../../damage.js';
 import { TICK } from '../../../constants.js';
-import { num, reached, onLayers, onDealt, standing, fieldMaxLayers, isFoe, isAddition, isElement } from '../shared.js';
+import { num, reached, onLayers, onDealt, standing, fieldMaxLayers, isFoe, isAddition } from '../shared.js';
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BondInstaller, BondTemplate, BuffRec } from '../shared.js' */
@@ -71,7 +71,8 @@ function installYanAct3(battle, pid, bb, members) {
   const scale = () => Math.min(num(bb.ex_atk_scale_max, Infinity), num(bb.ex_atk_scale_base) + num(bb.ex_atk_scale_per_stack) * S.bondLayers(battle, pid, 'yanShip'));
   const onDmg = (/** @type {DamagedEv} */ c) => {
     const u = /** @type {Unit} */ (c.source), t = c.target;   // (onDealt runs it for its source)
-    if (!isFoe(t) || !c.dmg || isElement(c) || isAddition(c.dmg) || isHpLoss(c.dmg) || !(c.amount > 0)) return;
+    // (yan_power's filters ask for no damage type: 元素伤害 counts, an element's 损伤 is no damage; a hit a shield took whole is cancelled)
+    if (!isFoe(t) || !c.dmg || c.type === 'element' || isAddition(c.dmg) || isHpLoss(c.dmg) || !(c.amount > 0)) return;
     const el = YAN_ELEMENTS[battle.rng.int(YAN_ELEMENTS.length)];
     const amount = num(u.s.atk) * scale();
     if (amount > 0) battle.dealDamage(u, t, { amount, type: 'element', element: el, tags: ['bond:yan'] });

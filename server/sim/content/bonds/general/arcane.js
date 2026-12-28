@@ -1,7 +1,7 @@
 // server/sim/content/bonds/general/arcane.js — 奥术 (arcaneShip): 卫戍协议：规程's own template. The default season's
 // act2autochess_bond_eff_arcane runs in addon/battle.js with the other add-on bonds.
 //
-//   act3autochess_bond_eff_arcane   (bondeffect_arcane) each damage a member deals but an 附加 or element one adds ATK ×
+//   act3autochess_bond_eff_arcane   (bondeffect_arcane) each damage a member deals but an 附加 one adds ATK ×
 //                                   (atk_base + per·L) arts (附加); 3 (its act3autochess_bond_eff_arcane_power[enemy] part,
 //                                   one per field, the highest 奥术 layers among the players at 3): each damage an enemy
 //                                   takes (not element) lowers its RES by 1, down to magic_res_max_base + per·L (≥
@@ -24,7 +24,8 @@ import { num, reached, onDealt, fieldMaxLayers, isFoe, isAddition, isElement } f
 function installArcane(battle, pid, bb, members) {
   const onDmg = (/** @type {DamagedEv} */ c) => {
     const u = /** @type {Unit} */ (c.source), t = c.target, dmg = c.dmg;   // (onDealt runs it for its source)
-    if (!isFoe(t) || !dmg || isElement(c) || isAddition(dmg) || isHpLoss(dmg)) return;
+    // (its filters ask for no damage type: 元素伤害 counts, an element's 损伤 is no damage; a hit a shield took whole is cancelled)
+    if (!isFoe(t) || !dmg || c.type === 'element' || !(c.amount > 0) || isAddition(dmg) || isHpLoss(dmg)) return;
     const k = num(bb.atk_base) + num(bb.atk_per_stack) * S.bondLayers(battle, pid, 'arcaneShip');
     if (k > 0) battle.dealDamage(u, t, { amount: k * num(u.s.atk), type: 'arts', tags: ['bond:arcane', 'addition'] });
   };
@@ -40,7 +41,7 @@ function installArcane(battle, pid, bb, members) {
   st.on = true;
   battle.on('damaged', (/** @type {DamagedEv} */ c) => {
     const t = c.target;
-    if (!isFoe(t) || !c.dmg || isElement(c) || isHpLoss(c.dmg)) return;
+    if (!isFoe(t) || !c.dmg || isElement(c) || isHpLoss(c.dmg)) return;   // (ANY_ATTACK_EXCEPT_ELEMENT)
     const L = fieldMaxLayers(battle, 'arcaneShip', bb.power_bond_char_cnt);
     if (L < 0) return;
     const floor = Math.max(num(bb.magic_res_max_min, -100), num(bb.magic_res_max_base) + num(bb.magic_res_max_per_stack) * L);

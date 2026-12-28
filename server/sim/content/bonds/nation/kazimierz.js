@@ -15,7 +15,7 @@
 
 import * as S from '../../support/index.js';
 import { isNormalDamage, isHpLoss } from '../../../damage.js';
-import { num, reached, onLayers, onOwnLayers, onUnitOutput, onDealt, isEnemyTarget, isFoe, isAddition, isElement } from '../shared.js';
+import { num, reached, onLayers, onOwnLayers, onUnitOutput, onDealt, isEnemyTarget, isFoe, isAddition } from '../shared.js';
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BondInstaller, BondTemplate } from '../shared.js' */
@@ -145,7 +145,8 @@ function installKazimierzAct3(battle, pid, bb, members) {
   battle.on('skillSucceed', (/** @type {SkillEv} */ { unit }) => { if (memberSet.has(unit)) until.set(unit, battle.time + dur); });   // ON_SKILL_CAST_SUCCEED
   const onDmg = (/** @type {DamagedEv} */ c) => {
     const u = /** @type {Unit} */ (c.source), t = c.target, dmg = c.dmg;
-    if (!isFoe(t) || !dmg || isElement(c) || isAddition(dmg) || isHpLoss(dmg) || battle.time > (until.get(u) ?? -Infinity) + 1e-9) return;
+    // (its filters ask for no damage type: 元素伤害 counts, an element's 损伤 is no damage; a hit a shield took whole is cancelled)
+    if (!isFoe(t) || !dmg || c.type === 'element' || !(c.amount > 0) || isAddition(dmg) || isHpLoss(dmg) || battle.time > (until.get(u) ?? -Infinity) + 1e-9) return;
     const k = Math.min(num(bb.ex_atk_scale_max, Infinity), num(bb.ex_atk_scale_base) + num(bb.ex_atk_scale_per_stack) * S.bondLayers(battle, pid, 'kazimierzShip'));
     if (k > 0) battle.dealDamage(u, t, { amount: k * num(u.s.atk), type: 'true', canDodge: false, tags: ['bond:kazimierz', 'addition'] });
   };

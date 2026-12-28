@@ -1280,12 +1280,14 @@ function resolveBurst(battle, source, target, el) {
 /**
  * `fn(unit)` once for each ability of a unit's that `FilterAbilityFamily` ATTACK_OR_SKILL lets through (ON_ABILITY_SPELL_ON with a
  * mark of the ability's start): an attack, a heal included, whatever it hits and however often it strikes, or the cast of a skill —
- * one that goes out as the unit's attack is that one ability.
+ * one that goes out as the unit's attack is that one ability. The hooks, for a listener that ends before the battle does.
  * @param {Battle} battle @param {(u: Unit) => void} fn @param {{ owner?: object }} [opts]
  */
 export function onAttackOrSkill(battle, fn, opts) {
-  battle.on('attack', (/** @type {{ attacker: Unit, spell?: number }} */ { attacker: u, spell }) => { if (!(Number(spell) > 0) && !u.atkCastSkill) fn(u); }, opts);
-  battle.on('skillCast', (/** @type {{ unit: Unit }} */ { unit }) => fn(unit), opts);
+  return [
+    battle.on('attack', (/** @type {{ attacker: Unit, spell?: number }} */ { attacker: u, spell }) => { if (!(Number(spell) > 0) && !u.atkCastSkill) fn(u); }, opts),
+    battle.on('skillCast', (/** @type {{ unit: Unit }} */ { unit }) => fn(unit), opts),
+  ];
 }
 
 /**

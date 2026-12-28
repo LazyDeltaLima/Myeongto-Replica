@@ -1350,3 +1350,21 @@ test('规程 谢拉格 6 (real match): six 谢拉格 operators of a 耶拉 holde
   assert.equal(m.errorCount, 0);
   m.dispose?.();
 });
+
+test('规程 炎 / 卡西米尔 / 叙拉古 6, 奥术: 元素伤害 sets them off, an element\'s 损伤 and a hit a shield took whole do not (ON_AFTER_OUTPUT_DAMAGE, no `_filterDamageType` — docs/rules/sim.md 「규정 맹약」)', () => {
+  const sira = { bandId: 'band_siracusa' };
+  for (const [bond, count, tag, extra] of [['yanShip', 6, 'bond:yan'], ['kazimierzShip', 6, 'bond:kazimierz'], ['arcaneShip', 3, 'bond:arcane'], ['siracusaShip', 6, null, sira]]) {
+    const h = fight(ids('m', count).map((id) => [id, [bond]]), { [bond]: bondOn(count, 50, bond === 'arcaneShip' ? [2, 3] : undefined) }, extra);
+    const u = h.unit('m0_a'), e = h.enemies()[0];
+    h.b.rng = Object.assign(() => 0, h.b.rng, { chance: () => true });
+    const n = () => (tag ? tagged(h, tag) : h.hooksOf('statusApplied').filter((c) => c.source === u)).length;
+    const deal = (dmg) => { const was = n(); h.run(0.25); h.b.dealDamage(u, e, { amount: 1, isAttack: true, ...dmg }); return n() - was; };
+    assert.equal(deal({ type: 'elemental', element: 'burn' }), 1, `${bond}: 元素伤害`);
+    assert.equal(deal({ type: 'element', element: 'burn' }), 0, `${bond}: 损伤`);
+    const shield = h.b.addBuff(e, { key: 'test:shield', shield: 1e6 });
+    assert.equal(deal({ type: 'phys' }), 0, `${bond}: a shield took it whole`);
+    h.b.removeBuff(e, shield);
+    assert.equal(deal({ type: 'phys' }), 1, `${bond}: 物理`);
+    assert.deepEqual(h.b.errors, []);
+  }
+});

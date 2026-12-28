@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { onDamageEnemies } from '../../server/sim/content/items/shared.js';
-import { ACT3 } from '../helpers/seasonPieces.js';
+import { ACT3, pieceRec } from '../helpers/seasonPieces.js';
 import { DataSource, getDefaultSource } from '../../server/sim/simdata.js';
 import { hasBattleEffect } from '../../server/sim/content/items/battle.js';
 import { coverageOf } from '../../tools/season-coverage.mjs';
@@ -33,6 +33,8 @@ function fight({ ops = { t_op: op('t_op') }, units, foes = [], bonds, enemy = {}
   h.step();
   return h;
 }
+/** The season's piece with its skill `skillId` picked. */
+const withSkill = (id, skillId) => pieceRec(id, ACT3.chess[id].skills.findIndex((s) => s.skillId === skillId));
 const foes = (h) => h.b.enemies.filter((e) => e.alive);
 function forceRng(h, v) { const orig = h.b.rng; h.b.rng = Object.assign(() => v, orig); }
 const done = (h) => { checkInvariants(h.b); assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0])); };
@@ -469,5 +471,23 @@ test('特质 garrison_23 (塔露拉, 规程): a 乌萨斯 member\'s knock-out gi
       assert.equal(h.b.tempLayerGainsOf('p1').ursusShip, base + ex, `${g} ${n} members`);
       done(h);
     }
+  }
+});
+
+test('动能加速器: one layer an ability — the later spells of one cast (霍尔海雅 S2, 灵知 S1, 至简 S2) add none (ON_ABILITY_START, docs/rules/sim.md 「스킬의 시작을 알리는 훅 셋」)', () => {
+  for (const [id, skill] of [['chess_char_4_18_a', 'skchr_heyak_2'], ['chess_char_4_09_a', 'skchr_gnosis_1'], ['chess_char_3_24_a', 'skchr_malist_2']]) {
+    const h = fight({ ops: { [id]: withSkill(id, skill) }, units: [{ chessId: id, row: 10, col: 4, items: [I('6_07')] }], foes: [[10, 5], [10, 6]] });
+    const u = h.unit(id);
+    assert.equal(u.skill.id, skill);
+    let starts = 0, later = 0;
+    h.b.on('attack', (c) => { if (c.attacker !== u) return; if (c.spell > 0) later++; else if (!u.atkCastSkill) starts++; });
+    h.b.on('skillCast', (c) => { if (c.unit === u) starts++; });
+    u.skill.gainSp(u.skill.spCost, 'test');
+    if (!u.skill.active) u.skill.activate('test');
+    for (let i = 0; i < 300 && !(later >= 1 && starts >= 3); i++) h.step();
+    assert.ok(later >= 1 && starts >= 3, `${skill}: ${starts} abilities, ${later} later spells`);
+    const layers = u.buffs.find((x) => x.key.startsWith('item:') && x.key.endsWith(':aspd')).mods.aspd / 2;
+    assert.equal(layers, starts, `${skill}: ${later} later spells`);
+    done(h);
   }
 });

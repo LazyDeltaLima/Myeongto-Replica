@@ -15,7 +15,7 @@
 import * as S from '../../support/index.js';
 import { isNormalDamage, isHpLoss } from '../../../damage.js';
 import { dicePRD } from '../addon/battle.js';
-import { num, reached, onUnitOutput, onDealt, fieldMaxLayers, isEnemyTarget, isFoe, isElement } from '../shared.js';
+import { num, reached, onUnitOutput, onDealt, fieldMaxLayers, isEnemyTarget, isFoe } from '../shared.js';
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BondInstaller, BondTemplate } from '../shared.js' */
@@ -83,7 +83,8 @@ function installSiracusaAct3(battle, pid, bb, members) {
     const u = /** @type {Unit} */ (c.source), t = c.target, dmg = c.dmg;
     // FilterAbilityFamily ATTACK_OR_COMBAT is its only filter of the damage (`_filterSharedMask` off: 持续 is not asked): riders
     // of an attack — a talent's, an item's, a bond's — roll, a skill ability's own damage does not (damage.js byAttackOf)
-    if (!isFoe(t) || !dmg?.byAttack || isElement(c) || isHpLoss(dmg)) return;
+    // (nor is its type: 元素伤害 rolls, an element's 损伤 is no damage; a hit a shield took whole is cancelled)
+    if (!isFoe(t) || !dmg?.byAttack || c.type === 'element' || !(c.amount > 0) || isHpLoss(dmg)) return;
     if (battle.time < (next.get(u) ?? -Infinity) - 1e-9) return;
     if (!battle.rng.chance(num(bb.prob))) return;
     next.set(u, battle.time + 0.2);
