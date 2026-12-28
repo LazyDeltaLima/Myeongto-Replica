@@ -200,7 +200,7 @@ export function ascensionStackRows(step, coop, config = getConfig()) {
  * @returns {string[]}
  */
 export function ascensionCommonLines() {
-  const lines = [t('第{rounds}回合的休整期各选择一张敌人强化卡和一件藏品', { rounds: ASCENSION_PICKS.map((p) => p.round) })];
+  const lines = [t('第{rounds}回合的休整期前各选择一张敌人强化卡和一件藏品', { rounds: ASCENSION_PICKS.map((p) => p.round) })];
   const clamp = RULE_OPTIONS.bossHitClamp;
   if (resolveRuleset(ASCENSION_PRESET).options.bossHitClamp) {
     lines.push(t('{label}：单次造成 {n} 以上的伤害按 {n} 计算', { label: t(clamp.label), n: (clamp.noteN ?? 0).toLocaleString('en-US') }));

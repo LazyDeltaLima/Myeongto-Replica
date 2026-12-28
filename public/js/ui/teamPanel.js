@@ -55,19 +55,19 @@ import { cx } from '../util.js';
  * null otherwise. And its action_status: 'done' (complete_part ✓ — ready, done) or 'doing' (moving_part, three dots —
  * a battle still running: fighting, or helping in a 联防); null otherwise — the dead, the departed, and a player still
  * deciding or not yet ready shows nothing (maintainer report 2026-10-10: the dots are the battle phase's, for the
- * players whose battle has not ended). 'choosing' (a teammate with a 临界 pick open, the official hourglass; maintainer
- * decision 2026-12-24 — the own pick is on the own screen). A player who left is eliminated too (the server sends alive false with status
+ * players whose battle has not ended — and for a teammate with a 临界 pick open, maintainer decision 2026-12-28; the own
+ * pick is on the own screen). A player who left is eliminated too (the server sends alive false with status
  * 'left'): the quit mask, not the dead one.
  * @param {{ alive?: boolean, status?: string, connected?: boolean, isBot?: boolean, choosing?: string } | null | undefined} p m.public players[] entry
  * @param {boolean} [self] the viewer's own row
- * @returns {{ mask: 'dead'|'quit'|'reconnect'|null, action: 'done'|'doing'|'choosing'|null }}
+ * @returns {{ mask: 'dead'|'quit'|'reconnect'|null, action: 'done'|'doing'|null }}
  */
 export function cardState(p, self = false) {
   if (p?.status === 'left') return { mask: 'quit', action: null };
   const status = p?.alive === false ? 'dead' : p?.status;
   if (status === 'dead') return { mask: 'dead', action: null };
   const mask = p?.connected === false && !p?.isBot ? 'reconnect' : null;
-  if (p?.choosing && !self) return { mask, action: 'choosing' };
+  if (p?.choosing && !self) return { mask, action: 'doing' };
   if (status === 'ready' || status === 'done') return { mask, action: 'done' };
   if (status === 'combat' || status === 'helping') return { mask, action: 'doing' };
   return { mask, action: null };
@@ -208,7 +208,7 @@ export function TeamPanel({ pub, myId, watching, bubbles, onWatch, compact = fal
     ${players.map((p, i) => {
       const self = p.playerId === myId;
       const card = cardState(p, self);
-      const status = p.alive === false ? 'dead' : card.action === 'choosing' ? 'deciding' : p.status;
+      const status = p.alive === false ? 'dead' : p.status;
       const meta = (/** @type {Record<string, (typeof STATUS_META)[keyof typeof STATUS_META]>} */ (STATUS_META))[status] || STATUS_META.acting;
       const watched = watching && (watching === p.fieldId || watching === `n:${p.playerId}`);
       const bubble = bubbles?.get(p.playerId);

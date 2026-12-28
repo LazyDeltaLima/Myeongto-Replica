@@ -22,6 +22,7 @@ import { battleProgress, bossTopUnits, BOSS_TOP_ROWS } from '../../sim/spec.js';
 import { seasonFeature } from '../../../shared/seasons.js';
 import { INFO_CHECK_SECONDS } from './common.js';
 import { seatUiTheme } from './intents.js';
+import { isAscensionPick } from './ascension.js';
 
 /**
  * A scouted operator's potential (below 6) and 练度 (0.2.2), like the sim's UnitInfo: PlayerState.loadoutFor's
@@ -58,6 +59,7 @@ export class MatchViews {
       case PHASE.SP_DRAFT:
         if (this.sp && this.sp.picks[ps.playerId] != null) return 'ready';
         return this.sp && this.spTurn() === ps.playerId ? 'deciding' : 'acting';
+      case PHASE.ASCENSION_PICK: return isAscensionPick(ps.personalChoice) ? 'deciding' : 'ready';
       case PHASE.PREP: return ps.ready ? 'ready' : 'acting';
       case PHASE.COMBAT: case PHASE.FINAL_ASSAULT: case PHASE.HIDDEN_CORE: {
         const f = this.fields.find((x) => x.players.includes(ps.playerId));
@@ -245,7 +247,7 @@ export class MatchViews {
         autoplay: ps.autoplay,
         // 临界 (match/ascension.js): the enemy cards and relics the player holds, and the pick it has open (`choosing`)
         ...this.ascensionView(ps),
-        ...(ps.personalChoice?.kind === 'enemyCard' || ps.personalChoice?.kind === 'relic' ? { choosing: ps.personalChoice.kind } : {}),
+        ...(isAscensionPick(ps.personalChoice) ? { choosing: ps.personalChoice.kind } : {}),
         // the LP this round's own battle will cost at settlement so far (COMBAT / 联防 only, omitted when 0)
         ...this._pendingLpView(ps),
         // 规程's avatar badges: 完美连胜, and in a boss round the share of the leader (_badgeView)

@@ -3,7 +3,9 @@
 /** @import { Bag, Pub, PubPlayer } from './shared.js' */
 import { isObj } from '../../../../shared/values.js';
 import { PHASE } from '../../../../shared/constants.js';
+import { ASCENSION_PICK_SECONDS, ascensionPickOf } from '../../../../shared/ascensionCards.js';
 import { N_, t } from '../../../../shared/i18n.js';
+import { sortedPlayers } from './shared.js';
 
 
 // ---- 机变 / band draft normalisation ----------------------------------------------------------------------
@@ -83,7 +85,7 @@ export function normalizeSp(sp, players = []) {
 
 /**
  * The words of a 临界 pick's two steps, by the choice's `kind` (server/match/match/ascension.js): the screen's title and
- * request, the line under them, what the deadline does without a pick (ascensionDefaultPick), the step's name — on the
+ * request, the line under them, what the end of its time does without a pick (ascensionDefaultPick), the step's name — on the
  * step row and the folded button — and why 准备 waits.
  */
 export const ASCENSION_STEPS = Object.freeze({
@@ -99,12 +101,14 @@ export const ascensionStep = (kind) => (kind === 'enemyCard' || kind === 'relic'
 export const pickWait = (choice) => { const step = ascensionStep(choice?.family); return step && t(step.wait); };
 
 /**
- * Adapt only the recipient's current PREP choice; never write it into the public draft.
+ * Adapt only the recipient's current choice — of the PREP, or a 临界 pick's step in its own phase (`deadline` and `total`:
+ * its clock, 0 when untimed); never write it into the public draft.
  * @param {Pub | null | undefined} pub @param {Bag | null | undefined} priv @param {string} myId
  */
 export function normalizePersonalChoice(pub, priv, myId) {
   const choice = priv?.personalChoice;
-  if (pub?.phase !== PHASE.PREP || !priv || priv.playerId !== myId || priv.alive === false
+  const step = ascensionStep(choice?.kind);
+  if (pub?.phase !== (step ? PHASE.ASCENSION_PICK : PHASE.PREP) || !priv || priv.playerId !== myId || priv.alive === false
     || !choice || choice.round !== pub.round) return null;
   if (choice.kind === 'bandSkill') {
     // 规程's 更换指令 (server/match/match/bandSkill.js offerBandSkillChoice): cards of 指令, the source (投机骰子 — an item —
@@ -122,12 +126,13 @@ export function normalizePersonalChoice(pub, priv, myId) {
       },
     };
   }
-  const step = ascensionStep(choice.kind);
   if (step) {
     // a 临界 pick: the enemy card, then the relic of its grade — `taken` is the card the relic follows
     return {
       ...normalizeSp({ family: choice.kind, name: t(step.title), desc: t(step.ask), cards: choice.cards, turn: myId, order: [myId], picks: {} }),
       id: choice.id,
+      deadline: Number(choice.deadline) || 0,
+      total: ASCENSION_PICK_SECONDS[/** @type {'enemyCard' | 'relic'} */ (choice.kind)],
       taken: choice.kind === 'relic' && Array.isArray(priv.enemyCards) ? priv.enemyCards.at(-1) ?? null : null,
     };
   }
@@ -136,6 +141,25 @@ export function normalizePersonalChoice(pub, priv, myId) {
       cards: choice.cards, turn: myId, order: [myId], picks: {} }),
     id: choice.id,
   };
+}
+
+/**
+ * The 临界 picks once the own two steps are done and a teammate still chooses, null otherwise: the card and the relic taken
+ * this round (`cards`, as normalizePersonalChoice's) and the players still in, each with the step it is at (null: done).
+ * `priv` says the own pick is done: the own row of m.public comes later.
+ * @param {Pub | null | undefined} pub @param {Bag | null | undefined} priv @param {string} myId
+ */
+export function normalizePicksDone(pub, priv, myId) {
+  const pick = pub?.phase === PHASE.ASCENSION_PICK ? ascensionPickOf(Number(pub.round)) : 0;
+  if (!pick || !priv || priv.playerId !== myId || priv.alive === false || priv.personalChoice) return null;
+  const own = (/** @type {unknown} */ ids) => (Array.isArray(ids) && ids.length >= pick ? ids.at(-1) : null);
+  const card = own(priv.enemyCards), relic = own(priv.relics);
+  if (!card) return null;
+  const players = sortedPlayers(pub).filter((p) => p.alive !== false && p.status !== 'left')
+    .map((p) => ({ playerId: p.playerId, name: p.name, step: p.playerId === myId ? null : ascensionStep(p.choosing) }));
+  if (!players.some((p) => p.step)) return null;
+  const cards = [{ idx: 0, kind: 'enemyCard', id: card }, ...(relic ? [{ idx: 1, kind: 'relic', id: relic }] : [])];
+  return { id: `picks-done.${pub?.round}`, family: 'picksDone', cards, players };
 }
 
 // ---- 规程's 确定自选编队 (screens/diyChoose.js; server/match/match/diyChoose.js) ----------------------------------------

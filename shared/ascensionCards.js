@@ -24,12 +24,18 @@ export const ASCENSION_GRADES = Object.freeze(/** @type {const} */ ([1, 2, 3]));
 export const ENEMY_CARD_AXES = Object.freeze(/** @type {const} */ (['formation', 'raid', 'grant']));
 /** @typedef {typeof ENEMY_CARD_AXES[number]} EnemyCardAxis */
 
-/** The three picks: the round whose prep opens it and the last normal round its card plays in. */
+/** The three picks: the round it comes before the prep of and the last normal round its card plays in. */
 export const ASCENSION_PICKS = Object.freeze([
   Object.freeze({ round: 4, to: 6 }), Object.freeze({ round: 7, to: 9 }), Object.freeze({ round: 10, to: 13 }),
 ]);
 
-/** The pick (1–3) the prep of `round` opens, 0 for none. @param {number} round */
+/**
+ * Seconds of the two steps of a pick in a timed match, each counted from its own start: a player's relic step starts when
+ * its card is taken, whatever the others do (maintainer decision 2026-12-28).
+ */
+export const ASCENSION_PICK_SECONDS = Object.freeze({ enemyCard: 30, relic: 20 });
+
+/** The pick (1–3) before the prep of `round`, 0 for none. @param {number} round */
 export const ascensionPickOf = (round) => ASCENSION_PICKS.findIndex((p) => p.round === round) + 1;
 
 /**

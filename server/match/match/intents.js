@@ -7,7 +7,7 @@
 /** @import { Match } from '../Match.js' */
 /** @import { PlayerState } from '../PlayerState.js' */
 import { unitStatsEntry, isUiThemeId, wornUiTheme } from '../../../shared/protocol.js';
-import { PHASE, ERR, EMOTES, EMOTE_COOLDOWN_MS, GEO } from '../../../shared/constants.js';
+import { PHASE, PREP_PHASES, ERR, EMOTES, EMOTE_COOLDOWN_MS, GEO } from '../../../shared/constants.js';
 import { deriveSeed } from '../../sim/rng.js';
 import { OK, fail } from './common.js';
 import { onHumanEmote } from '../botEmotes.js';
@@ -132,6 +132,7 @@ export class MatchIntents {
     else if (this.phase === PHASE.BAND_DRAFT && this.draftTurn() === ps.playerId) this.scheduleBandBot();
     else if (this.phase === PHASE.DIY_CHOOSE && !ps.diyChooseReady) { ps.diyChooseReady = true; this.markPublic(); this.maybeEndDiyChoose(); }
     else if (this.phase === PHASE.SP_DRAFT && this.spTurn() === ps.playerId) this.scheduleSpBot();
+    else if (this.phase === PHASE.ASCENSION_PICK && ps.alive) this.scheduleBotPick(ps);
     else if (this.phase === PHASE.PREP && ps.alive && !ps.ready) this.scheduleBotPrep(ps, 0);
   }
 
@@ -144,13 +145,13 @@ export class MatchIntents {
    * that moment included), read and dropped: it is never stepped and no skill starts (`flags.statsPreview`), so skills and
    * what comes later do not show. Pushed to the player as `m.unitStats { seq, round, units }`
    * (units: shared/protocol.js unitStatsEntry, board operators and summons by uid); cached per input (a build costs
-   * ≈ 0.3–0.7 ms). Prep phases only (ROUND_START, 机变, PREP); a battle's live stats come from the browser's own sim.
+   * ≈ 0.3–0.7 ms). Prep phases only (PREP_PHASES); a battle's live stats come from the browser's own sim.
    * @param {PlayerState} ps @param {number|null} seq echoed (the client keeps the newest answer)
    * @this {Match}
    */
   unitStats(ps, seq = null) {
     if (!ps.alive) return fail(ERR.ELIMINATED);
-    if (this.phase !== PHASE.ROUND_START && this.phase !== PHASE.SP_DRAFT && this.phase !== PHASE.PREP) return fail(ERR.WRONG_PHASE);
+    if (!PREP_PHASES.has(this.phase)) return fail(ERR.WRONG_PHASE);
     const units = this._unitStatsOf(ps);
     this.sendTo(ps.playerId, { t: 'm.unitStats', seq: Number.isInteger(seq) ? seq : null, round: this.round, units });
     return OK;

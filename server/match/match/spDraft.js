@@ -1,7 +1,7 @@
 // server/match/match/spDraft.js — Match methods: the 机变 draft (SP_DRAFT: turn order, timers, AI picks, the card applied
 // by choices.js applyCard), the personal bounty choice of the Art 教鞭 (offerBountyChoice / pickPersonalChoice /
-// autoPickPersonalChoice: held by the player inside PREP — no phase, no timer of its own; 规程's 更换指令 and the 临界 picks
-// use the same slot: match/bandSkill.js, match/ascension.js) and the rolls the meta effects
+// autoPickPersonalChoice: held by the player inside PREP — no phase, no timer of its own; 规程's 更换指令 uses the same slot,
+// match/bandSkill.js, and so do the 临界 picks, which have a phase: match/ascension.js) and the rolls the meta effects
 // ask for — bounties (addBounty), item ids (rollItemId) and choices.json pools (rollPool).
 // Installed on Match.prototype by server/match/Match.js (a method container: never instantiated; `this` is the match).
 
@@ -15,6 +15,7 @@ import { onPickCard } from '../botEmotes.js';
 import { weightedPick } from '../waves.js';
 import { botPickCard, botPickBandCommand } from '../bot.js';
 import { OK, fail, DELAYS } from './common.js';
+import { isAscensionPick } from './ascension.js';
 
 /** Cards of the personal choice (PRTS 卫戍协议：盟约 下半 §法术 教鞭: "于3个战术特训的悬赏任务中选择一项"). */
 const PERSONAL_OFFER_SIZE = 3;
@@ -24,7 +25,7 @@ export class MatchSpDraft {
   enterSpDraft() {
     const draft = generateDraft(this.gd, this.rngDraft, this.round, { stageId: this.stageId, bondAvailable: (bondId) => this.bondLive(bondId), itemAvailable: id => this.itemPool.canGain(id) });
     const alive = this.alivePlayers();
-    if (!draft || !alive.length) { this.enterPrep(); return; }
+    if (!draft || !alive.length) { this.openPrep(); return; }
     this.phase = PHASE.SP_DRAFT;
     let order = alive.map((p) => p.playerId);
     if (!this.isSolo) this.rngDraft.shuffle(order);
@@ -127,7 +128,7 @@ export class MatchSpDraft {
     if (this.phase !== PHASE.SP_DRAFT) return;
     this.cancel(this._turnTimer);
     this._turnTimer = null;
-    this.enterPrep();
+    this.openPrep();
   }
 
   /**
@@ -161,20 +162,21 @@ export class MatchSpDraft {
    * @this {Match}
    */
   pickPersonalChoice(ps, idx, choiceId, { auto = false } = {}) {
-    if (this.phase !== PHASE.PREP) return fail(ERR.WRONG_PHASE);
+    const pending = ps.personalChoice;
+    if (this.phase !== (isAscensionPick(pending) ? PHASE.ASCENSION_PICK : PHASE.PREP)) return fail(ERR.WRONG_PHASE);
     if (!ps.alive) return fail(ERR.ELIMINATED);
     if (ps.ready) return fail(ERR.WRONG_PHASE, 'ready');
-    const pending = ps.personalChoice;
     if (!pending || pending.id !== choiceId || pending.round !== this.round) return fail(ERR.BAD_TARGET);
     if (!Number.isInteger(idx) || idx < 0 || idx >= pending.cards.length) return fail(ERR.BAD_TARGET);
     // 临界 (match/ascension.js): the choice closes first — taking the card opens the next one
-    if (pending.kind === 'enemyCard' || pending.kind === 'relic') {
+    if (isAscensionPick(pending)) {
       ps.personalChoice = null;
       ps.pickLog.push({ round: this.round, kind: pending.kind, offer: pending.cards.map((/** @type {{ id: string }} */ c) => c.id), pick: idx, ...(auto ? { auto: 1 } : {}) });
       if (pending.kind === 'enemyCard') this.takeEnemyCard(ps, pending.cards[idx]);
       else this.takeRelic(ps, pending.cards[idx]);
       ps.dirty();
-      this.markPublic(); // the player's row shows what it holds and that it is choosing
+      this._timePick(ps);
+      this._ascensionPicksMoved(); // the player's row shows what it holds and that it is choosing
       return OK;
     }
     // 规程's 更换指令 (match/bandSkill.js offerBandSkillChoice): the card is a 指令, not a bounty
@@ -197,7 +199,7 @@ export class MatchSpDraft {
   autoPickPersonalChoice(ps, mode) {
     const pending = ps.personalChoice;
     if (!pending) return undefined;
-    if (pending.kind === 'enemyCard' || pending.kind === 'relic') {
+    if (isAscensionPick(pending)) {
       const done = this.pickPersonalChoice(ps, this.ascensionDefaultPick(ps, pending), pending.id, { auto: true });
       return pending.kind === 'enemyCard' && ps.personalChoice?.kind === 'relic' ? this.autoPickPersonalChoice(ps, mode) : done;
     }

@@ -1,11 +1,11 @@
 // test/match/ascension-picks.test.js — the three picks of a 临界 match (feat, maintainer decisions 2026-12-12 … 2026-12-23;
 // shared/ascensionCards.js, server/match/match/ascension.js; docs/rules/sim.md 「임계 세 회차의 카드」): the card table, the
 // draw (one card of every grade, three axes, the two filters) over many seeds, and the choice itself in a real Match —
-// opened by the prep of rounds 4 / 7 / 10, the relic choice after the card, Ready refused, the defaults of the deadline and
-// of the AI playing the seat, the views, and nothing of it in any other match.
+// the phase before the preps of rounds 4 / 7 / 10, the relic choice after the card, each player's own clock, the defaults of
+// its end and of the AI playing the seat, a player who leaves, the views, and nothing of it in any other match.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ASCENSION_GRADES, ASCENSION_PICKS, ENEMY_CARDS, ENEMY_CARD_AXES, ascensionPickOf, enemyCard } from '../../shared/ascensionCards.js';
+import { ASCENSION_GRADES, ASCENSION_PICKS, ASCENSION_PICK_SECONDS, ENEMY_CARDS, ENEMY_CARD_AXES, ascensionPickOf, enemyCard } from '../../shared/ascensionCards.js';
 import { drawEnemyCards, enemyCardPool } from '../../server/match/match/ascension.js';
 import { setupMatchWaves } from '../../server/match/waves.js';
 import { GameData } from '../../server/match/gamedata.js';
@@ -17,11 +17,12 @@ const ASC = { mode: 'solo', difficulty: 'ABYSS', ruleset: 'ascension', ascension
 const COOP = { ...ASC, mode: 'coop', humans: 2 };
 const relicTable = (perGrade) => ASCENSION_GRADES.flatMap((grade) => Array.from({ length: perGrade }, (_, i) => ({ id: `r${grade}_${i + 1}`, grade, name: `r${grade}_${i + 1}` })));
 const RELICS = relicTable(4);
-/** A match at the prep of `round` with `relics` standing in for the relic table. */
+/** A match at the picks of `round` with `relics` standing in for the relic table. */
 function at(round, opts = {}, relics = RELICS) {
   const h = makeMatch({ seed: 7, ...ASC, ...opts });
   h.m.ascensionRelics = () => relics;
-  h.start().toPrep(round);
+  h.start();
+  assert.ok(h.drive(() => h.m.phase === 'ASCENSION_PICK' && h.m.round === round, { picks: false }), `the picks of R${round}`);
   return h;
 }
 const choose = (h, id, idx) => h.m.handle(id, { t: 'g.choice', idx, choiceId: h.ps(id).personalChoice.id });
@@ -91,7 +92,7 @@ test('the draw over 3000 matches: always one card of every grade on three axes, 
   assert.deepEqual([...pairs].sort(), ['asc3_3_breadwinner_add + asc3_2_revenge_every', 'asc3_3_breadwinner_add + asc3_2_upgrade', 'asc3_3_count + asc3_2_revenge_every', 'asc3_3_count + asc3_2_sentinel_swap'], 'over a 频次 round of the third pick');
 });
 
-test('solo: the prep of round 4 opens the card choice, the card the relics of its grade; Ready waits for both', () => {
+test('solo: the picks come before the prep of round 4 — the card, then the relics of its grade, untimed, nothing else to do meanwhile', () => {
   const h = at(4), ps = h.ps('p_0');
   const offer = ps.personalChoice;
   assert.equal(offer.kind, 'enemyCard');
@@ -101,6 +102,11 @@ test('solo: the prep of round 4 opens the card choice, the card the relics of it
   assert.equal(priv.personalChoice.kind, 'enemyCard');
   assert.deepEqual(priv.personalChoice.cards[2], { kind: 'enemyCard', id: offer.cards[2].id, grade: 3, name: offer.cards[2].name });
   assert.equal(priv.canReady, false);
+  assert.equal(priv.personalChoice.deadline, undefined, 'no clock');
+  assert.equal(h.m.publicView().deadline, 0);
+  h.sched.advance(10 * 60e3);
+  assert.equal(h.m.phase, 'ASCENSION_PICK');
+  assert.equal(h.m.handle('p_0', { t: 'g.refresh' }).ok, undefined, 'no shop before the prep');
   assert.deepEqual([priv.enemyCards, priv.relics], [[], []]);
   assert.equal(h.m.publicView().players[0].choosing, 'enemyCard');
   assert.equal(h.m.handle('p_0', { t: 'g.ready', ready: true }).ok, undefined, 'not Ready with the choice open');
@@ -129,6 +135,9 @@ test('solo: the prep of round 4 opens the card choice, the card the relics of it
   assert.deepEqual([row.enemyCards, row.relics, row.choosing], [priv.enemyCards, priv.relics, undefined]);
   assert.deepEqual([3, 4, 6, 7].map((r) => h.m.activeEnemyCard(ps, r)?.id ?? null), [null, offer.cards[2].id, offer.cards[2].id, null]);
   h.invariants();
+  h.sched.advance(1);
+  assert.equal(h.m.phase, 'PREP', 'the prep starts with the last pick');
+  h.invariants();
   assert.equal(h.m.handle('p_0', { t: 'g.ready', ready: true }).ok, true);
   h.m.dispose();
 });
@@ -137,6 +146,7 @@ test('no relic of the grade: the card is the whole pick', () => {
   const h = at(4, {}, []);
   assert.equal(choose(h, 'p_0', 0).ok, true);
   assert.equal(h.ps('p_0').personalChoice, null);
+  h.sched.advance(1);
   assert.equal(h.m.handle('p_0', { t: 'g.ready', ready: true }).ok, true);
   h.m.dispose();
 });
@@ -194,20 +204,58 @@ test('co-op: every seat draws its own cards and relics over 300 matches, by the 
   assert.ok(sharedCard > pairs * 0.1, `the pool is not shared out, one card may come to both: ${sharedCard} of ${pairs}`);
 });
 
-test('co-op: the prep opens each player\'s own offer; the deadline takes the weakest card and a random relic', () => {
+test('co-op: every player has its own offer and its own clock, 30 s for the card and 20 s for the relic from the card on; the end of a step takes its default', () => {
   const h = at(4, { ...COOP, seed: 8 }); // a seed whose two seats draw different cards (seed 7 happens to give both the same)
   const [a, b] = [h.ps('p_0'), h.ps('p_1')];
   for (const ps of [a, b]) assert.deepEqual(ps.personalChoice.cards, h.m.enemyCardOffer(ps, 1));
   assert.notDeepEqual(a.personalChoice.cards.map((c) => c.id), b.personalChoice.cards.map((c) => c.id));
+  const S = 1000, t0 = h.sched.now(), { enemyCard: CARD, relic: RELIC } = ASCENSION_PICK_SECONDS;
+  assert.deepEqual([CARD, RELIC], [30, 20]);
+  assert.deepEqual([a, b].map((ps) => ps.personalChoice.deadline - t0), [CARD * S, CARD * S]);
+  assert.equal(h.m.publicView().deadline - t0, (CARD + RELIC) * S, 'the latest the prep can start');
+  h.sched.advance(10 * S);
   assert.equal(choose(h, 'p_0', 2).ok, true); // p_0 leaves its relics open, p_1 everything
   const offered = a.personalChoice.cards.map((r) => r.id);
-  h.m.prepDeadline();
+  assert.equal(a.personalChoice.deadline - t0, (10 + RELIC) * S, 'its relic time starts with its card');
+  assert.equal(b.personalChoice.deadline - t0, CARD * S, 'the other clock runs on');
+  h.sched.advance(20 * S - 1);
+  assert.deepEqual([a.relics.length, b.enemyCards.length], [0, 0]);
+  h.sched.advance(1);
+  assert.deepEqual([a.relics.length, b.enemyCards.length, b.relics.length], [1, 1, 0]);
+  assert.deepEqual(h.m.publicView().players.map((p) => [p.choosing, p.status]), [[undefined, 'ready'], ['relic', 'deciding']]);
+  assert.equal(h.m.phase, 'ASCENSION_PICK', 'p_0 waits for p_1');
+  h.invariants();
+  h.sched.advance(RELIC * S - 1);
+  assert.equal(b.relics.length, 0, 'the relic step has its whole time after a card taken by the clock');
+  h.sched.advance(2);
+  assert.equal(h.m.phase, 'PREP');
+  assert.ok(Math.abs(h.m.deadline - h.sched.now() - h.m.gd.prepTime(4) * S) <= 2, 'the prep has its whole time');
   assert.deepEqual([a.enemyCards.length, a.relics.length, b.enemyCards.length, b.relics.length], [1, 1, 1, 1]);
   assert.equal(enemyCard(a.enemyCards[0].id).grade, 3);
   assert.ok(offered.includes(a.relics[0].id));
   assert.equal(enemyCard(b.enemyCards[0].id).grade, 1);
   assert.equal(b.relics[0].id[1], '1', 'a relic of the weakest card\'s grade');
   assert.ok(!a.personalChoice && !b.personalChoice);
+  assert.deepEqual([a, b].map((ps) => ps.pickLog.map((p) => p.auto ?? 0)), [[0, 1], [1, 1]]);
+  h.m.dispose();
+});
+
+test('co-op: the prep starts at once when everybody has picked, and nobody waits for a player who left', () => {
+  const both = at(4, { ...COOP, seed: 8 });
+  for (const id of ['p_0', 'p_1']) { choose(both, id, 0); choose(both, id, 0); }
+  both.sched.advance(1);
+  assert.equal(both.m.phase, 'PREP');
+  both.sched.advance(60e3);
+  assert.deepEqual(both.m.order.map((ps) => ps.relics.length), [1, 1], 'the clocks of the picks are over');
+  both.m.dispose();
+  const h = at(4, { ...COOP, humans: 3, seed: 8 });
+  for (const id of ['p_0', 'p_1']) { choose(h, id, 0); choose(h, id, 0); }
+  h.sched.advance(1);
+  assert.equal(h.m.phase, 'ASCENSION_PICK');
+  h.m.onLeave('p_2');
+  h.sched.advance(1);
+  assert.equal(h.m.phase, 'PREP');
+  h.invariants();
   h.m.dispose();
 });
 
@@ -240,12 +288,12 @@ test('a match the AI plays (托管): three picks at 4, 7 and 10, the weakest car
   h.m.dispose();
 });
 
-test('托管 switched on with the choice open: the AI resolves both steps and readies', () => {
+test('托管 switched on with the choice open: the AI resolves both steps, the other seat still chooses', () => {
   const h = at(4, COOP);
   assert.equal(h.m.handle('p_1', { t: 'g.autoplay', on: true }).ok, true);
   const b = h.ps('p_1');
   const weakest = b.personalChoice.cards[0].id;
-  assert.ok(h.run(() => b.ready), 'ready');
+  assert.ok(h.run(() => !b.personalChoice));
   assert.equal(b.enemyCards[0].id, weakest, 'of the seat\'s own offer');
   assert.deepEqual([enemyCard(b.enemyCards[0].id).grade, b.relics.length, b.personalChoice], [1, 1, null]);
   assert.equal(h.ps('p_0').personalChoice.kind, 'enemyCard', 'the other seat still chooses');

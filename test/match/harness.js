@@ -121,7 +121,7 @@ export function makeMatch(o = {}) {
     return h;
   };
   /** drive human decisions (info, band, 机变, ready) until `pred` holds */
-  h.drive = (pred, { ready = true, band = 'band_bldsk', diyChoose = true, maxSteps = 3e6 } = {}) => {
+  h.drive = (pred, { ready = true, band = 'band_bldsk', diyChoose = true, picks = true, maxSteps = 3e6 } = {}) => {
     for (let i = 0; i < maxSteps; i++) {
       if (pred()) return true;
       if (h.ended) return !!pred();
@@ -148,9 +148,10 @@ export function makeMatch(o = {}) {
           const idx = m.sp.cards.map((c) => c.idx).find((k) => m.spCardAvailable(m.sp.cards[k]));
           if (idx != null) m.handle(ps.playerId, { t: 'g.choice', idx });
         }
+        // the 临界 picks (an enemy card opens the relic choice); `picks: false` leaves them open
+        if (picks && m.phase === 'ASCENSION_PICK' && ps.alive) for (let n = 0; ps.personalChoice && n < 2; n++) m.handle(ps.playerId, { t: 'g.choice', idx: 0, choiceId: ps.personalChoice.id });
         if (ready && m.phase === 'PREP' && ps.alive && !ps.ready) {
-          // (a 临界 enemy card opens the relic choice)
-          for (let n = 0; ps.personalChoice && n < 3; n++) m.handle(ps.playerId, { t: 'g.choice', idx: 0, choiceId: ps.personalChoice.id });
+          if (ps.personalChoice) m.handle(ps.playerId, { t: 'g.choice', idx: 0, choiceId: ps.personalChoice.id });
           if (!ps.tempEmpty) ps.resolveTemp();
           m.handle(ps.playerId, { t: 'g.ready', ready: true });
         }

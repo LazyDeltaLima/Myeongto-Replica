@@ -145,12 +145,13 @@ import { PlayerDiy, DiyStock } from './player/diy.js';
  */
 /**
  * The open personal choice (`PlayerState.personalChoice`): cards.bounty entries (read field by field), or 规程's 指令 cards
- * (`kind` 'bandSkill'), or a 临界 pick's (`kind` 'enemyCard' / 'relic', server/match/match/ascension.js).
+ * (`kind` 'bandSkill'), or a 临界 pick's (`kind` 'enemyCard' / 'relic', server/match/match/ascension.js; `deadline`: when
+ * the step ends without a pick, server ms, absent in an untimed match).
  * @typedef {{ id: string, round: number, sourceItemId: string | null, choiceEvent?: string | null, sourceBandId?: string | null }} PersonalChoiceBase
  * @typedef {PersonalChoiceBase & { kind?: 'bounty', cards: Record<string, unknown>[] }
  *   | PersonalChoiceBase & { kind: 'bandSkill', cards: { bandId: string, effectId: string }[] }
- *   | PersonalChoiceBase & { kind: 'enemyCard', cards: import('../../shared/ascensionCards.js').EnemyCard[] }
- *   | PersonalChoiceBase & { kind: 'relic', cards: import('../../shared/ascensionRelics.js').AscensionRelic[] }} PersonalChoice
+ *   | PersonalChoiceBase & { kind: 'enemyCard', deadline?: number, cards: import('../../shared/ascensionCards.js').EnemyCard[] }
+ *   | PersonalChoiceBase & { kind: 'relic', deadline?: number, cards: import('../../shared/ascensionRelics.js').AscensionRelic[] }} PersonalChoice
  */
 
 export class PlayerState {

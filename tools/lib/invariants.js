@@ -27,7 +27,7 @@
 //            match has any of it
 //   match    phase known; teamLp / boss pool within range; combat fields match the alive players
 
-import { PHASE, BOND_LAYER_CAP } from '../../shared/constants.js';
+import { PHASE, PREP_PHASES, BOND_LAYER_CAP } from '../../shared/constants.js';
 import { FIELD, canPlace, placeClass, positionClass, parseKey } from '../../server/match/board.js';
 import { computeBonds } from '../../server/match/bondsMeta.js';
 import { itemMerge } from '../../shared/itemRecord.js';
@@ -104,7 +104,8 @@ export function collectViolations(m, { limit = 25 } = {}) {
     if (ps.bandCommand != null && (ps.bandCommand === ps.bandId || !(m.gd.band(ps.bandCommand)?.skills || []).length)) fail(`${id}: band command ${ps.bandCommand} (own ${ps.bandId})`);
     const pc = ps.personalChoice;
     if (pc) {
-      if (!ps.alive || ps.ready || m.phase !== PHASE.PREP || pc.round !== m.round) fail(`${id}: a personal choice outside its own prep (${m.phase} R${m.round}, offered in R${pc.round})`);
+      const at = pc.kind === 'enemyCard' || pc.kind === 'relic' ? PHASE.ASCENSION_PICK : PHASE.PREP;
+      if (!ps.alive || ps.ready || m.phase !== at || pc.round !== m.round) fail(`${id}: a personal choice outside its own phase (${m.phase} R${m.round}, offered in R${pc.round})`);
       if (!Array.isArray(pc.cards) || !pc.cards.length || pc.cards.length > 3 || new Set(pc.cards.map((c) => c && ('effectId' in c ? c.effectId : c.id))).size !== pc.cards.length) fail(`${id}: personal choice of ${pc.cards && pc.cards.length} cards`);
     }
     // 临界's three picks
@@ -115,8 +116,8 @@ export function collectViolations(m, { limit = 25 } = {}) {
       for (const c of cardsHeld) if (!ascensionPickOf(c.round) || enemyCard(c.id)?.pick !== ascensionPickOf(c.round)) fail(`${id}: enemy card ${c.id} taken in R${c.round}`);
       if (new Set(relicsHeld.map((r) => r.id)).size !== relicsHeld.length) fail(`${id}: holds a relic twice`);
       if (pc?.kind === 'enemyCard' && (new Set(pc.cards.map((c) => c.grade)).size !== 3 || new Set(pc.cards.map((c) => c.axis)).size !== 3)) fail(`${id}: enemy cards ${pc.cards.map((c) => c.id)}`);
-      const past = ASCENSION_PICKS.filter((p) => p.round < m.round || (p.round === m.round && m.phase === PHASE.PREP && ps.ready)).length;
-      if (ps.alive && (cardsHeld.length < past || cardsHeld.length > past + 1)) fail(`${id}: ${cardsHeld.length} enemy cards after ${past} picks`);
+      const past = ASCENSION_PICKS.filter((p) => p.round < m.round || (p.round === m.round && (!PREP_PHASES.has(m.phase) || m.phase === PHASE.PREP))).length;
+      if (ps.alive && (cardsHeld.length < past || cardsHeld.length > past + (m.phase === PHASE.ASCENSION_PICK ? 1 : 0))) fail(`${id}: ${cardsHeld.length} enemy cards after ${past} picks`);
     }
 
     // pieces

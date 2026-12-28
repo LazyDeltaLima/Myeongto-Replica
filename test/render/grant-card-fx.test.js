@@ -55,7 +55,7 @@ function granted(id) {
   h.start().toPrep(4);
   const ps = h.m.alivePlayers()[0], pick = ENEMY_CARDS.find((c) => c.id === id).pick, round = pick * 3 + 1;
   if (round !== 4) { h.m.round = round; h.m.wave = buildNormalWave(h.m.gd, createRng(1), h.m.factions, round); }
-  ps.personalChoice = null; ps.bounties = []; ps.enemyCards = [{ id, round }];
+  ps.bounties = []; ps.relics = []; ps.enemyCards = [{ id, round }];
   const chess = chessOfTier(1, (c) => c.position === 'MELEE').find((x) => h.m.pool.has(x));
   assert.ok(give(h.m, ps, chess, 'board', legalTileFor(h.m, ps, chess)));
   const b = createBattleFromSpec(buildBattleSpec({ ...h.m._normalOpts(ps), data: h.m.ds }), undefined, { recordEvents: true, quiet: true });

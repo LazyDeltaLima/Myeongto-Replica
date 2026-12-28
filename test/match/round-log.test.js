@@ -64,6 +64,8 @@ test('an eliminated player keeps its board and bonds in the record; a pick the d
   h.toPrep(1);
   const ps = m.order[0];
   ps.lp = 500;
+  assert.ok(h.drive(() => m.phase === 'ASCENSION_PICK' && m.round === 4, { picks: false }));
+  m.autoPickPersonalChoice(ps, 'random');
   h.toPrep(4);
   const [pick] = chessOfTier(1, (c) => c.bonds?.some((b) => !m.disabledBonds.includes(b)));
   const chess = typeof pick === 'string' ? pick : pick.id;
@@ -72,7 +74,6 @@ test('an eliminated player keeps its board and bonds in the record; a pick the d
   ps.layers[bond] = 37;
   ps.recompute();
   ps.lp = 1;
-  m.autoPickPersonalChoice(ps, 'random');
   h.drive(() => h.ended != null);
   clean(m);
   const row = recs.at(-1).players[0];

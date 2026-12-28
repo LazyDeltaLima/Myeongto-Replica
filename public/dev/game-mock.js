@@ -21,7 +21,7 @@ import { GAME_FILES } from '/js/ui/gameComponents.js';
 import { initLang } from '/js/ui/lang.js';
 import { PHASE, GEO } from '/shared/constants.js';
 import { bondsOff } from '/shared/seasons.js';
-import { ASCENSION_PICKS, enemyCard } from '/shared/ascensionCards.js';
+import { ENEMY_CARDS, ASCENSION_PICKS, enemyCard } from '/shared/ascensionCards.js';
 import { ASCENSION_RELICS, ascensionRelic } from '/shared/ascensionRelics.js';
 import { battleRunner } from '/js/battle/runner.js';
 
@@ -217,8 +217,8 @@ function mockCommandChoice(priv, n, round) {
 
 /**
  * A 临界 pick as server/match/match/ascension.js opens it (?asc=<enemy card or relic ids>[&took=<the card taken before>]): the
- * match is a 临界 one at the prep of the card's round, two teammates still choose; g.choice takes a card and goes on to
- * three relics of its grade.
+ * match is a 临界 one before the prep of the card's round (phase=ASCENSION_PICK), two teammates still choose; g.choice
+ * takes a card and goes on to three relics of its grade. ?picked=1 with the card in `took`: both taken, asc's first the relic.
  */
 function mockAscensionPick(priv, pub) {
   const kind = enemyCard(ASC[0]) ? 'enemyCard' : 'relic';
@@ -229,7 +229,14 @@ function mockAscensionPick(priv, pub) {
   priv.relics = [];
   priv.personalChoice = ascensionChoice(kind, ASC.map((id) => enemyCard(id) || ascensionRelic(id)), pub.round);
   priv.canReady = false;
-  pub.players.forEach((p, i) => { if (i === 1 || i === 2) { p.choosing = i === 1 ? 'relic' : 'enemyCard'; p.ready = false; p.status = 'acting'; } });
+  priv.personalChoice.deadline = Date.now() + 20000;
+  if (params.has('picked')) { // with what the picks before took: one card and one relic each
+    const before = ASCENSION_PICKS.slice(0, took.pick - 1);
+    priv.enemyCards = [...before.map((_, i) => ENEMY_CARDS.find((c) => c.pick === i + 1).id), took.id];
+    priv.relics = [...ASCENSION_RELICS.filter((r) => r.id !== ASC[0]).slice(0, before.length).map((r) => r.id), ASC[0]];
+    priv.personalChoice = null;
+  }
+  pub.players.forEach((p, i) => { p.ready = false; p.status = i === 1 || i === 2 ? 'deciding' : 'ready'; if (i === 1 || i === 2) p.choosing = i === 1 ? 'relic' : 'enemyCard'; });
 }
 /**
  * A 临界 match in its last card's rounds (?held=1 | 8): what every player holds, as Match.ascensionView sends it — the own
@@ -1083,8 +1090,9 @@ async function mockRequest(t, f = {}) {
     }
     case 'g.choice': {
       if (f.choiceId !== undefined) {
-        prepOnly();
         const choice = p.personalChoice;
+        if (choice?.kind !== 'enemyCard' && choice?.kind !== 'relic') prepOnly();
+        else if (pub.phase !== PHASE.ASCENSION_PICK) fail('WRONG_PHASE');
         if (!choice || choice.id !== f.choiceId || choice.round !== pub.round || !choice.cards[f.idx]) fail('BAD_TARGET');
         const card = choice.cards[f.idx];
         if (choice.kind === 'enemyCard') {
@@ -1195,7 +1203,7 @@ const SWITCH = [
   ['BATTLE_CHECK', PHASE.BATTLE_CHECK, ''], ['ROUND_START', PHASE.ROUND_START, ''], ['PREP', PHASE.PREP, ''], ['PREP + reward', PHASE.PREP, 'reward'],
   ['PREP + temp', PHASE.PREP, 'temp'], ['PREP frozen', PHASE.PREP, 'frozen'], ['PREP dead', PHASE.PREP, 'dead'],
   ['PREP boss (L)', PHASE.PREP, 'boss'], ['PREP boss (R)', PHASE.PREP, 'bossR'], ['PREP 标准 同构体 + 调和', PHASE.PREP, 'funny,morph,harmony'],
-  ['SP bounty', PHASE.SP_DRAFT, 'bounty'], ['SP supply', PHASE.SP_DRAFT, 'supply'], ['SP shop', PHASE.SP_DRAFT, 'shop'], ['SP tactic', PHASE.SP_DRAFT, 'tactic'], ['SP solo', PHASE.SP_DRAFT, 'solo'],
+  ['临界 pick', PHASE.ASCENSION_PICK, ''], ['SP bounty', PHASE.SP_DRAFT, 'bounty'], ['SP supply', PHASE.SP_DRAFT, 'supply'], ['SP shop', PHASE.SP_DRAFT, 'shop'], ['SP tactic', PHASE.SP_DRAFT, 'tactic'], ['SP solo', PHASE.SP_DRAFT, 'solo'],
   ['COMBAT', PHASE.COMBAT, ''], ['COMBAT done', PHASE.COMBAT, 'done'], ['UNITE', PHASE.UNITE, ''], ['UNITE leaker', PHASE.UNITE, 'leaker'], ['SETTLE', PHASE.SETTLE, ''],
   ['FINAL_ASSAULT', PHASE.FINAL_ASSAULT, ''], ['FA overtime soon', PHASE.FINAL_ASSAULT, 'overtime'], ['FA draining', PHASE.FINAL_ASSAULT, 'drain'],
   ['HIDDEN_CORE', PHASE.HIDDEN_CORE, ''], ['COMBAT solo (pause)', PHASE.COMBAT, 'solo'], ['FA solo paused', PHASE.FINAL_ASSAULT, 'solo,paused'],

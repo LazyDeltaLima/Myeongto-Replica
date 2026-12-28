@@ -237,7 +237,7 @@ function cardBattle(id, round, each, { unit = false } = {}) {
   h.start().toPrep(Math.min(round, 4));
   if (h.m.round !== round) { h.m.round = round; h.m.wave = buildNormalWave(h.m.gd, createRng(1), h.m.factions, round); }
   const ps = h.m.alivePlayers()[0];
-  ps.personalChoice = null; ps.bounties = [];
+  ps.bounties = []; ps.relics = [];
   ps.enemyCards = [{ id, round }];
   if (unit) {
     const chess = chessOfTier(1, (c) => c.position === 'MELEE').find((x) => h.m.pool.has(x));
@@ -450,7 +450,7 @@ test('co-op: the enemies a holder leaks enter 联防 with the card\'s effect, th
   const h = makeMatch({ seed: 7, ...ASC, mode: 'coop', humans: 2, clientCombat: true });
   h.start().toPrep(4);
   const [a, b] = h.m.alivePlayers();
-  for (const p of [a, b]) { p.personalChoice = null; p.bounties = []; }
+  for (const p of [a, b]) { p.bounties = []; p.enemyCards = []; p.relics = []; }
   const card = 'asc1_3_dodge_all';
   a.enemyCards = [{ id: card, round: 4 }];
   b.enemyCards = [{ id: 'asc1_1_bleed', round: 4 }];
@@ -476,7 +476,7 @@ test('co-op: each player\'s card changes that player\'s preview and battle alone
   const h = makeMatch({ seed: 7, ...ASC, mode: 'coop', humans: 2 });
   h.start().toPrep(4);
   const [a, b] = h.m.alivePlayers();
-  for (const p of [a, b]) { p.personalChoice = null; p.bounties = []; }
+  for (const p of [a, b]) { p.bounties = []; p.enemyCards = []; p.relics = []; }
   const plain = h.m.nextEnemiesFor(a);
   assert.deepEqual(h.m.nextEnemiesFor(b), plain, 'no card: the same wave');
   a.enemyCards = [{ id: 'asc1_3_count', round: 4 }];
@@ -505,7 +505,7 @@ test('the AI playing a seat plans on that seat\'s own wave: its field model has 
   h.start().toPrep(4);
   const m = h.m;
   const [a, b] = m.alivePlayers();
-  for (const p of [a, b]) { p.personalChoice = null; p.bounties = []; }
+  for (const p of [a, b]) { p.bounties = []; p.enemyCards = []; p.relics = []; }
   const raid = ENEMY_CARDS.find((c) => c.rule.kind === 'raid' && c.rule.mode === 'add');
   const count = (model) => model.routes.reduce((n, r) => n + r.n, 0);
   const plain = fieldModel(m, b);

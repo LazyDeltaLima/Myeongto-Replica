@@ -60,7 +60,7 @@ test('co-op: every battle of the match carries what its players hold — the rou
   h.start().toPrep(4);
   const { m } = h;
   const [a, b] = m.alivePlayers();
-  for (const p of [a, b]) { p.personalChoice = null; p.bounties = []; p.enemyCards = [{ id: 'asc1_1_bleed', round: 4 }]; }
+  for (const p of [a, b]) { p.bounties = []; p.relics = []; p.enemyCards = [{ id: 'asc1_1_bleed', round: 4 }]; }
   assert.ok(!('relics' in m._normalOpts(a).flags), 'nobody holds one: the spec is what it was');
   // the stats preview: a relic taken during the prep is no cached answer
   let previews = 0;

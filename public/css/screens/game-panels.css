@@ -523,6 +523,21 @@ button.bpop__harmony:hover { border-style: solid; color: #fff; }
 /* a phone: between the reason under 准备 (.readywrap__why) and the shop's 配置人数 label, which sits at the middle of a 390-high screen */
 @media (max-height: 520px) { .spov-pill { top: 42%; } }
 .spov__order.is-8 .spov__wname { max-width: .8rem; }
+/* the 临界 picks done, a teammate still choosing (ui/choiceOverlay.js PicksDoneOverlay): the row of where every player is over the two cards taken */
+.spov--done .spov__order { justify-content: center; }
+.spov--done .spov__who { padding: .05rem .12rem; }
+.spov--done .spov__wstate img { display: block; width: auto; height: max(.2rem, 13px); }
+.spov--done .spov__wstep { font-size: max(.14rem, 10.5px); font-weight: 700; color: var(--text-md); white-space: nowrap; }
+.spov--done .is-done .spov__wstep { color: var(--mint-400); }
+.spov--done .spov__grid--3 { grid-template-columns: repeat(2, minmax(0, 4.3rem)); }
+.spov--done .spov__grid--3 .spov__collapse { grid-column: 3; }
+@media (min-height: 521px) {
+  .spov--done .spov__who { padding: .07rem .14rem; }
+  .spov--done .spov__wname, .spov--done .spov__wstep { font-size: .2rem; }
+  .spov--done .spov__wname { max-width: 1.5rem; }
+  .spov--done .is-8 .spov__wname, .spov--done .is-8 .spov__wstep { font-size: .17rem; }
+}
+@media (max-height: 520px) { .spov--done .is-8 .spov__wstep { display: none; } }
 /* The official card (research 06 §11.5; the official 悬赏 / 机密商店 / 战术 screenshots): a framed icon at the top-left
    with the bold name beside it, the effect text under both across the card, left-aligned; the tier chip on the icon's
    corner, the taker's round avatar at the top-right (user playtest #6 item 6: the centred icon + name used to push the

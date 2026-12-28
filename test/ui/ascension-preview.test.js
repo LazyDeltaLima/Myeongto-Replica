@@ -36,7 +36,6 @@ function previewWith(id) {
   const h = makeMatch({ seed: 7, ...ASC });
   h.start().toPrep(4);
   const ps = h.ps('p_0');
-  ps.personalChoice = null;
   ps.enemyCards = id ? [{ id, round: 4 }] : [];
   ps.dirty();
   h.flushAll();

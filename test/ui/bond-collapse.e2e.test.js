@@ -115,7 +115,7 @@ describe('collapsible bond strip (issue #142)', { skip: !ENABLED && 'set SP_E2E=
       const cards = ENEMY_CARDS.filter((c) => c.pick === 1).slice(0, 3).map((c) => c.id);
       try {
         await page.setViewport({ width, height, isMobile: touch, hasTouch: touch });
-        for (const state of [`phase=PREP&asc=${cards.join(',')}`, 'phase=SP_DRAFT']) {
+        for (const state of [`phase=ASCENSION_PICK&asc=${cards.join(',')}`, 'phase=SP_DRAFT']) {
           await page.goto(`${srv.url}/dev/game-mock.html?shot=1&render=fallback&${state}`, { waitUntil: 'domcontentloaded' });
           await page.waitForSelector('.spov');
           await page.waitForSelector('.bslot .bond');

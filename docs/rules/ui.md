@@ -3297,9 +3297,9 @@ CN 11-01부터 들어온 전투 HUD 요소 넷(EN 10-14 클라에는 없음). �
 - 줄인 기록(최근 30판 밖)이 시즌을 잃던 것을 고침: 줄인 꼴이 `season`을 빼먹어 규정 기록이 맹약 통계에 섞였다.
 - 재발 방지: `test/lobby-ascension.test.js`, `test/ui/stats.test.js` 「临界 progress」, `test/match/results.test.js` 「临界」, `test/ui/season-picker.test.js` 「features」, `test/ui/achievements.test.js` 「규칙 모드 apart」.
 
-### 임계 고르기 화면 (2026-12-24, 관리자 결정 2026-12-21·2026-12-24)
+### 임계 고르기 화면 (2026-12-24, 관리자 결정 2026-12-21·2026-12-24·2026-12-28)
 
-- 4·7·10라운드 휴식 기간의 적 강화 카드 3택과 이어지는 유물 3택(규칙은 [sim.md](sim.md) 「임계 세 회차의 카드」)은 교편·지령 변경과 같은 개인 선택 화면(`ui/choiceOverlay.js`, 공식
+- 4·7·10라운드 휴식 기간 앞 고르기 단계(`ASCENSION_PICK`, 위쪽 막대의 이름 「카드 선택」)의 적 강화 카드 3택과 이어지는 유물 3택(규칙은 [sim.md](sim.md) 「임계 세 회차의 카드」)은 교편·지령 변경과 같은 개인 선택 화면(`ui/choiceOverlay.js`, 공식
   `autochess_battle_effect_choose_panel`·`card_small_item`)이다. 갈래는 `m.private.personalChoice.kind`의 `enemyCard`·`relic`이고, 두 걸음의 말(제목·부탁·안내·시간이 끝났을 때·접힌 단추 이름·준비가
   막힌 이유)은 `gameLogic/draft.js ASCENSION_STEPS` 한 표에서 온다. 준비 막힘 문구는 지령 변경도 제 이름으로 나온다(그 전에는 셋 다 「먼저 교편 선택을 마치세요」).
 - **두 걸음**: 카드 위의 걸음 줄(`PickSteps`) 「1 적 강화 카드 › 2 유물」. 둘째 걸음에서는 첫 칸이 고른 카드의 이름·눈금·라운드로 바뀐다(`enemyCards`의 마지막).
@@ -3315,13 +3315,14 @@ CN 11-01부터 들어온 전투 HUD 요소 넷(EN 10-14 클라에는 없음). �
   리더 라운드에서 하는 일([sim.md](sim.md) 「임계 세 회차의 카드」의 리더 라운드)은 맨 뒤 문장으로 붙는다(`withLeaderRounds`): 중·강 카드의 「최종 공세와 히든 코어의 리더 적 HP +N%」(협동은 「생존한 팀 전체의 평균으로 적용」), 3회차 카드가 호위에 하는 일, `지연`이 호위에 걸리지 않는 라운드와 그때의 리더 적 HP(maintainer decision 2026-12-26). [화면 미확인: 늘어난 글이 휴대폰 카드에서 스크롤로 들어가는지]
 - **그림**: 내습은 그 적의 초상, 구성·부여는 공식 적 효과 문양(`ui/buffIcon/icon_enemy_debuff`)을 마스크로 써 등급 색으로 칠함, 유물은 클라 추출물 `local/relic/<id>.png`, 없으면 공개 미러에서 받은 `ui/relic/<id>.png`(`data.js artUrls`; 투명한 가장자리를 잘라 낸 그림이라 칸에 조금 더 크게 참 — 그대로 둠, maintainer decision 2026-12-24), 둘 다 없으면 번개 기호. 재발 방지: `test/assets.test.js` 「the pictures of every 临界 relic」(유물이 표에 늘었는데 받는 목록·`data/assets.json`에 없으면 실패), `test/ui/ascension-choice.test.js` 「a relic's picture」.
 - **둘째 글**(`.spcard__sub`): 내습은 공식 적 설명(적 표의 `desc`, 작고 흐린 기울임꼴로 카드 효과와 구별 — 기울임꼴은 이 글에만 쓰고 카드 효과 글과 적 정보 카드의 글은 곧게 둔다, maintainer decision 2026-12-24), 협동에서 적을 약하게 하는 유물은 협동 안내. 넘치면 카드 안에서 스크롤한다.
-- **시간**: 오른쪽 위에 시간이 끝났을 때의 결과(카드는 왼쪽 = 가장 약한 카드, 유물은 무작위). 시간 제한이 없으면 「시간 제한 없음」.
+- **시간**: 오른쪽 위에 시간이 끝났을 때의 결과(카드는 왼쪽 = 가장 약한 카드, 유물은 무작위). 시간 제한이 없으면 「시간 제한 없음」. 카운트다운은 자기 걸음의 것이고(`personalChoice.deadline`), 고르는 동안 위쪽 막대의 카운트다운도 같다.
+- **다 고르고 기다리기**(maintainer decision 2026-12-28, 시안 A; `choiceOverlay.js PicksDoneOverlay`, `gameLogic normalizePicksDone`): 두 걸음을 마쳤는데 아직 고르는 팀원이 있으면 고르기 화면에 남는다. 고른 카드와 유물 두 장, 그 위에 남아 있는 사람마다의 걸음(「적 강화 카드」·「유물」·「완료」), 오른쪽 위에 휴식 기간이 가장 늦게 시작될 때까지의 시간. 접으면 전장과 공식 아래 띠(`BottomTips` `PICKS_DONE`, 전투 종료 대기 띠의 색·아이콘) 「선택 완료, 팀원의 선택을 기다리는 중」이 보인다. 모두 고르면 닫힌다. 상점은 이 단계 동안 없다. 공식에 없는 단계라 화면 전체가 우리 것이다.
 - **적 미리보기는 두 걸음이 끝날 때까지 꺼져 있다**(maintainer decision 2026-12-25): 고르기 화면을 접어도 위쪽 오른쪽 🔍 단추와 단축키가 듣지 않는다(결정 단계와 같은 꺼진 모양, `gameLogic pickWait` → `screens/game.js penAvail`). 도움말은
   「준비 완료」가 막힌 이유와 같은 말(「먼저 적 강화 카드를 고르세요」)이다. 서버가 보내는 적 목록과 필드의 적은 그대로이고, 교편·지령 변경을 고르는 동안에는 켜져 있다.
-- **동료의 고르는 중**: 팀원 카드의 상태 자리(점 셋·✓와 같은 곳)에 공식 모래시계 `icon_waiting`(29 px 그림, 21 단위 칸), 고르기가 끝나면 사라진다(`teamPanel.js cardState` 'choosing', `m.public.players[].choosing`).
-  본인 줄에는 없다. 공식 결정 단계는 한 사람씩 차례라 팀원 카드에 이런 표시가 없다(일부러 다름).
+- **동료의 고르는 중**: 팀원 카드의 상태 자리에 공식 카드 프리팹의 진행 중 부품인 깜빡이는 점 셋(`player_status_item` `action_status`의 `moving_part`), 다 고르면 ✓(`complete_part`; `teamPanel.js cardState`, `m.public.players[].choosing`). 그 프리팹의 상태는 이 둘뿐이다(maintainer decision 2026-12-28, 전에는 다른 자리의 모래시계 `icon_waiting`).
+  고르는 중인 본인 줄에는 없다. 공식 결정 단계는 한 사람씩 차례라 팀원 카드에 이런 표시가 없다(일부러 다름).
 - **휴대폰**: 카드를 걸음 줄 바로 아래로 붙여 왼쪽 아래 단추 위에서 끝나게 하고, 글자 하한을 둔다. 접기·펼치기 단추의 터치 영역은 44 px(`devices.css` 「touch targets」), 펼치기 단추는 준비 막힘 문구와
-  「배치 가능 인원」 사이(위에서 42 %)에 선다. 모든 선택 화면에 공통이다. 740×360에서 모래시계는 ✓처럼 첫 카드의 왼쪽 테두리에 조금 걸친다.
+  「배치 가능 인원」 사이(위에서 42 %)에 선다. 모든 선택 화면에 공통이다. 740×360에서 8인의 걸음 이름은 숨기고 ✓·모래시계만 둔다.
 - 재발 방지: `test/ui/ascension-choice.test.js`(모든 카드·유물의 글, 실제 매치의 두 걸음과 그동안 꺼진 적 미리보기 단추), `test/match/ascension-cards.test.js` 「the card says how many enemies a round of its pick gains」(「구성: 증원」의 `from`·`to`가 웨이브에서 나오는 범위와 같은지).
 
 ### 임계 판 안 표시 (2026-12-24, 관리자 결정 2026-12-24)

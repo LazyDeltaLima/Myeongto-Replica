@@ -17,20 +17,22 @@ const SPENT = ['rogue_1_relic_q26', 'rogue_1_relic_q27', 'rogue_1_relic_q28'];
 const V = (id) => ascensionRelic(id).values;
 const SOLO = { mode: 'solo', difficulty: 'ABYSS', ruleset: 'ascension', ascension: 1, clientCombat: true, seed: 7 };
 
-/** The prep of round 4 with its two choices open (`relic`: the only one on offer; null: taken away again). */
+/** The picks before round 4's prep, open (`relic`: the only one on offer; null: none). */
 function atPick(relic, o = {}) {
   const h = makeMatch({ ...SOLO, ...o }).start();
-  h.toPrep(4);
+  assert.ok(h.drive(() => h.m.phase === 'ASCENSION_PICK' && h.m.round === 4, { picks: false }));
   Object.assign(h.ps('p_0'), { lp: 400, bounties: [] });
   h.m.ascensionRelics = () => (relic ? [ascensionRelic(relic)] : []);
   return h;
 }
+/** Take the relic and go on to the prep. */
 function pick(h, relic, pid = 'p_0') {
   const ps = h.ps(pid);
   assert.equal(h.m.handle(pid, { t: 'g.choice', idx: ascensionRelic(relic).grade - 1, choiceId: ps.personalChoice.id }).ok, true);
   assert.equal(ps.personalChoice.kind, 'relic');
   assert.equal(h.m.handle(pid, { t: 'g.choice', idx: 0, choiceId: ps.personalChoice.id }).ok, true);
   assert.deepEqual([ps.personalChoice, ps.relics.map((r) => r.id)], [null, [relic]]);
+  assert.ok(h.drive(() => h.m.phase === 'PREP', { ready: false }));
   return ps;
 }
 const taken = (relic, o) => { const h = atPick(relic, o); return { h, m: h.m, ps: pick(h, relic) }; };

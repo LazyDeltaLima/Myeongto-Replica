@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeMatch } from './harness.js';
-import { BOND_LAYER_CAP, PHASE } from '../../shared/constants.js';
+import { BOND_LAYER_CAP, PHASE, PREP_PHASES } from '../../shared/constants.js';
 import { S2C } from '../../shared/protocol.js';
 
 const cues = (h) => h.sent.filter(([, msg]) => msg.t === 'm.layer');
@@ -43,7 +43,7 @@ test('only 回合开始 / 机变 / 休整期 gains send it — not a settlement,
     p.layers.sargonShip = 0;
     h.sent.length = 0;
     p.addLayers('sargonShip', 1);
-    assert.equal(cues(h).length, [PHASE.ROUND_START, PHASE.SP_DRAFT, PHASE.PREP].includes(phase) ? 1 : 0, phase);
+    assert.equal(cues(h).length, PREP_PHASES.has(phase) ? 1 : 0, phase);
   }
   h.m.phase = PHASE.PREP;
   h.sent.length = 0;

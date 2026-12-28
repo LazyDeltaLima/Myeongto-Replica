@@ -13,6 +13,7 @@ LOBBY(room) → INFO_CHECK (co-op 45 s — `INFO_CHECK_SECONDS`, the remake's; t
                     prep (§6.2 temp overflow), unfrozen shop slots rerolled, frozen kept, 「回合开始时」 effects)
      [SP_DRAFT]    (if r ∈ spRounds: 机变 draft; co-op: random order (「AI 队友最后选择」, off by default: humans first, the same partition as the strategy draft), 30 s first picker / 16 s others; solo 3 cards; solo / single human untimed;
                     a card is picked with two taps, §18.2)
+     [ASCENSION_PICK] (临界 at rounds 4 / 7 / 10: everybody takes an enemy card, then a relic, on their own clock; docs/META.md)
      PREP          (opens with the <进入休整期时> effects — the strategies' prep-start grants and the SERVER_PREP_START traits —,
                     after the 机变 draft (upstream #851, maintainer decision 2026-10-29); co-op: timer from config, ends when all alive humans+bots ready; solo / single human: untimed, ends on ready)
      PREP_END      (<休整期结束时> effects; unfrozen shop cleared; Ready is blocked while a personal choice is pending — a temp overflow is not (the client confirms first, 2026-10-10);

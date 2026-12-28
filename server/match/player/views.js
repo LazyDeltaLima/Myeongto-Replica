@@ -9,6 +9,7 @@ import { PHASE } from '../../../shared/constants.js';
 import { boardOrder, pieceDir } from '../board.js';
 import { bondList, offBondCounts } from '../bondsMeta.js';
 import { bountyText, bountyCard } from '../choices.js';
+import { isAscensionPick } from '../match/ascension.js';
 import { hasShowTag, garrisonShowValue, itemShowValue } from '../../../shared/showTag.js';
 
 /** The 特质 records whose text carries 「{showtag_value_1}」 (规程: ten 特质, normal and elite), per game data. */
@@ -164,9 +165,11 @@ export class PlayerViews {
         // shared/ascensionCards.js / ascensionRelics.js by `id`)
         kind: this.personalChoice.kind ?? 'bounty',
         choiceEvent: this.personalChoice.choiceEvent ?? null,
+        // a timed 临界 pick: the end of the step it is at
+        ...(isAscensionPick(this.personalChoice) && this.personalChoice.deadline ? { deadline: this.personalChoice.deadline } : {}),
         cards: this.personalChoice.kind === 'bandSkill'
           ? this.personalChoice.cards.map((c) => this.m.bandCommandCard(this, c))
-          : this.personalChoice.kind === 'enemyCard' || this.personalChoice.kind === 'relic'
+          : isAscensionPick(this.personalChoice)
           ? this.personalChoice.cards.map(({ id, grade, name }) => ({ kind: this.personalChoice?.kind, id, grade, name }))
           : this.personalChoice.cards.map((c) => bountyCard(this.gd, c)),
       } : null,

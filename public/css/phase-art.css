@@ -194,6 +194,10 @@
 .spov.has-phase-art .spov__now { margin-top: calc(var(--pu) * 8); gap: calc(var(--pu) * 10); padding: calc(var(--pu) * 4) calc(var(--pu) * 16) calc(var(--pu) * 4) calc(var(--pu) * 4); font-size: calc(var(--pu) * 15); }
 .spov.has-phase-art .spov__nowicon { width: calc(var(--pu) * 32); height: calc(var(--pu) * 32); }
 
+/* the 临界 picks done (ui/choiceOverlay.js PicksDoneOverlay): two cards, the players' row centred over them */
+.spov--done.has-phase-art .spov__grid--3 { grid-template-columns: repeat(2, calc(var(--pu) * 307)); }
+.spov--done.has-phase-art .spov__order { margin-left: 0; }
+.spov--done.has-phase-art .spov__name { line-height: 1.45; }
 /* the 临界 picks (ui/ascensionPicks.js): the picture cell framed in the grade's colour, the rounds and bars under the name, the
    second text; no text under a phone's floor, and there the cards stand right under the steps, clear of the corner buttons */
 .spov.has-phase-art .spov__steps { --st: var(--pu); }

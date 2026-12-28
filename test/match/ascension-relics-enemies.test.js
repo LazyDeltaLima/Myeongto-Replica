@@ -42,7 +42,7 @@ const aspdOf = (id) => V(id).enemyAspd ?? (id === STATUE ? V(id).aspd : 0);
 function atPrep(o, round = 4) {
   const h = makeMatch({ ...ASC, ...o }).start();
   h.toPrep(round);
-  for (const p of h.m.alivePlayers()) Object.assign(p, { personalChoice: null, bounties: [], enemyCards: [], lp: 400 });
+  for (const p of h.m.alivePlayers()) Object.assign(p, { bounties: [], enemyCards: [], relics: [], lp: 400 });
   return h;
 }
 /** Three operators of each position on the board. */

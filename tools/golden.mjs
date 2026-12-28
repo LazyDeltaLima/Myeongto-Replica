@@ -994,7 +994,7 @@ export function runMatch(cfg) {
         h.shop.upgradePrice = m.gd.upgradeBase(h.shop.level) ?? 0;
         h.rollShop({ keepFrozen: false });
       }
-      if (m.phase === 'PREP') takeCards();
+      if (m.phase === 'ASCENSION_PICK') takeCards();
       // funds when the prep opens (income in, nothing bought yet: the bots play their prep in later callbacks)
       if (m.phase === 'PREP') for (const ps of m.order) prepFunds[ps.playerId] = ps.funds;
       if (m.phase === 'SETTLE') {

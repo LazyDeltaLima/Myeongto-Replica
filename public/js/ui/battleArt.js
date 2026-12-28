@@ -315,6 +315,8 @@ export const TIPS = Object.freeze({
   HAND_FULL: { color: '#ff9000', icon: 'icon_yellow', text: N_('整备区已满，无法购买') },
   HAND_OVERFLOW: { color: '#d22e2e', icon: 'icon_red', text: N_('整备区溢出，溢出的资源将在下一回合销毁') },
   WAIT_FINISH: { color: '#171717', icon: 'icon_waiting', text: N_('战斗结束，等待队友的战斗') },
+  // ours (no official phase has it): the 临界 picks done, the choice screen folded away
+  PICKS_DONE: { color: '#171717', icon: 'icon_waiting', text: N_('选择完成，等待队友选择') },
   PREP_READY: { color: '#18a486', icon: 'icon_ready', text: N_('准备完成，等待模拟') },
   // 规程 (CN _tipConfigs showType 5 / 6: HAND_FULL's tint and icon; text keys AUTO_CHESS_BATTLE_TIP_HAND_CHAR_FULL /
   // _HAND_EQUIP_FULL — their texts are not in our tables, the wording is ours [ASSUMED·자료 없음])
@@ -325,11 +327,12 @@ export const TIPS = Object.freeze({
 /**
  * Which band shows (the client's AutoChessBattleUIBottomTipsViewModel.UpdateData, 2026-10-10): in the prep (not watching
  * another board) the own ready → PREP_READY, else the temp overflow row holding pieces → HAND_OVERFLOW, else a full hand
- * → HAND_FULL; anywhere else (battle, 联防, watching) the own battle over while alive → WAIT_FINISH; else none.
- * @param {{ prep: boolean, watching: boolean, ready: boolean, overflow: boolean, full: boolean, ownDone: boolean, alive: boolean, bag?: boolean, bagFull?: boolean }} s
+ * → HAND_FULL; `picksDone`, the 临界 picks waiting for a teammate behind the folded screen → PICKS_DONE; anywhere else (battle, 联防, watching) the own battle over while alive → WAIT_FINISH; else none.
+ * @param {{ prep: boolean, watching: boolean, ready: boolean, overflow: boolean, full: boolean, ownDone: boolean, alive: boolean, bag?: boolean, bagFull?: boolean, picksDone?: boolean }} s
  * @returns {keyof typeof TIPS | null}
  */
-export function bottomTipType({ prep, watching, ready, overflow, full, ownDone, alive, bag = false, bagFull = false }) {
+export function bottomTipType({ prep, watching, ready, overflow, full, ownDone, alive, bag = false, bagFull = false, picksDone = false }) {
+  if (picksDone) return 'PICKS_DONE';
   if (prep && !watching) {
     if (!alive) return null;
     if (ready) return 'PREP_READY';
@@ -375,7 +378,7 @@ export function BottomTips({ type, shopOpen = false }) {
  * @param {{ phase: string|null|undefined, deadline: number|null|undefined, now: number, graceMs?: number }} s
  */
 export function waitsForStage({ phase, deadline, now, graceMs = 800 }) {
-  if (!['PREP', 'SP_DRAFT', 'ROUND_START', 'SETTLE'].includes(String(phase))) return false;
+  if (!['PREP', 'SP_DRAFT', 'ASCENSION_PICK', 'ROUND_START', 'SETTLE'].includes(String(phase))) return false;
   return Number.isFinite(deadline) && /** @type {number} */ (deadline) > 0 && now > /** @type {number} */ (deadline) + graceMs;
 }
 

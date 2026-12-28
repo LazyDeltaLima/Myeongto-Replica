@@ -44,7 +44,6 @@ test('the views carry the value now of the relics that add up, from the holder\'
   const h = makeMatch({ seed: 7, ...ASC });
   h.start().toPrep(4);
   const ps = h.ps('p_0');
-  ps.personalChoice = null;
   ps.relics = [];
   for (const id of [PLAIN, FRISTON, COIN]) h.m.takeRelic(ps, ascensionRelic(id));
   assert.deepEqual(h.m.ascensionView(ps).relicNow, {

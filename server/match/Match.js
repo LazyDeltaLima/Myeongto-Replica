@@ -463,6 +463,8 @@ export class Match {
     this._timers = new Set();
     this._phaseTimer = /** @type {unknown} */ (null);
     this._turnTimer = /** @type {unknown} */ (null);
+    /** The running step timers of the 临界 picks, by playerId (match/ascension.js). @type {Map<string, unknown>} */
+    this._pickTimers = new Map();
     this._pubDirty = false;
     this._pubTimer = /** @type {unknown} */ (null);
     this._lastPubAt = -Infinity;

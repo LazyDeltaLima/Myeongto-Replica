@@ -2615,7 +2615,7 @@
       "combat": "client",
       "boost": {"lp":400,"layers":300},
       "setup": {"stageId":"act2autochess_m02","bossId":"boss_4","hiddenBossId":"boss_9","factions":["ELEMENT","DOT","INVISIBLE"]},
-      "end": {"victory":true,"roundsPassed":14,"hiddenReached":true,"hiddenCleared":false,"reason":"victory","teamLp":236,"bossPoolLeft":3336104,"virtualMs":113700},
+      "end": {"victory":true,"roundsPassed":14,"hiddenReached":true,"hiddenCleared":false,"reason":"victory","teamLp":236,"bossPoolLeft":3336104,"virtualMs":116400},
       "rng": {"setup":25,"shop":399,"waves":0,"draft":58,"bots":8774,"meta":16},
       "errors": {"engine":0,"logged":0,"sim":0,"dispatcher":0},
       "rounds": [
@@ -2657,7 +2657,7 @@
         },
         {
           "round": 10,
-          "ai_0": [1,388,13,0,0,6,8,"dc879c65",2904,"arcaneShip 1/326, deputShip 1/310, egirShip 0/300, emptyShip 0/300, indomShip 0/300, investShip 0/300, kazimierzShip 0/300, kjeragShip 0/302, lateranoShip 0/300, maniShip 0/300, miraShip 1/302, preciShip 0/300, raidShip 0/300, sargonShip 0/300, siracusaShip 1/332, skillfulShip 1/310, soloShip 1/319, steadShip 0/302, suntShip 1/306, swiftShip 0/306, victoriaShip 0/300, visiShip 1/306, yanShip 1/393",20,20,0,128]
+          "ai_0": [1,388,17,0,0,6,8,"dc879c65",2904,"arcaneShip 1/326, deputShip 1/310, egirShip 0/300, emptyShip 0/300, indomShip 0/300, investShip 0/300, kazimierzShip 0/300, kjeragShip 0/302, lateranoShip 0/300, maniShip 0/300, miraShip 1/302, preciShip 0/300, raidShip 0/300, sargonShip 0/300, siracusaShip 1/332, skillfulShip 1/310, soloShip 1/319, steadShip 0/302, suntShip 1/306, swiftShip 0/306, victoriaShip 0/300, visiShip 1/306, yanShip 1/393",20,20,0,128]
         },
         {
           "round": 11,
@@ -2703,7 +2703,7 @@
       "combat": "client",
       "boost": {"lp":400,"layers":300},
       "setup": {"stageId":"act1autochess_m04","bossId":"boss_6","hiddenBossId":"boss_9","factions":["DOT","INVISIBLE","REFLECTION"]},
-      "end": {"victory":true,"roundsPassed":14,"hiddenReached":true,"hiddenCleared":false,"reason":"victory","teamLp":650,"bossPoolLeft":8491583,"virtualMs":135150},
+      "end": {"victory":true,"roundsPassed":14,"hiddenReached":true,"hiddenCleared":false,"reason":"victory","teamLp":650,"bossPoolLeft":8491583,"virtualMs":138900},
       "rng": {"setup":25,"shop":645,"waves":0,"draft":40,"bots":14861,"meta":26},
       "errors": {"engine":0,"logged":0,"sim":0,"dispatcher":0},
       "rounds": [
@@ -2819,7 +2819,7 @@
       "combat": "client",
       "boost": {"lp":400,"layers":300},
       "setup": {"stageId":"act2autochess_m01","bossId":"boss_2","hiddenBossId":"boss_8","factions":["FLY","TIMES","REFLECTION"]},
-      "end": {"victory":true,"roundsPassed":15,"hiddenReached":true,"hiddenCleared":true,"reason":"victory","teamLp":380,"bossPoolLeft":0,"virtualMs":113700},
+      "end": {"victory":true,"roundsPassed":15,"hiddenReached":true,"hiddenCleared":true,"reason":"victory","teamLp":380,"bossPoolLeft":0,"virtualMs":116400},
       "rng": {"setup":25,"shop":386,"waves":0,"draft":42,"bots":6827,"meta":140},
       "errors": {"engine":0,"logged":0,"sim":0,"dispatcher":0},
       "rounds": [
@@ -2905,7 +2905,7 @@
       "combat": "client",
       "boost": {"lp":400,"layers":100},
       "setup": {"stageId":"act1autochess_m03","bossId":"boss_5","hiddenBossId":"boss_9","factions":["FLY","TIMES","DOT"]},
-      "end": {"victory":false,"roundsPassed":13,"hiddenReached":false,"hiddenCleared":false,"reason":"defeat","teamLp":602,"bossPoolLeft":5912485,"virtualMs":119900},
+      "end": {"victory":false,"roundsPassed":13,"hiddenReached":false,"hiddenCleared":false,"reason":"defeat","teamLp":602,"bossPoolLeft":5912485,"virtualMs":123650},
       "rng": {"setup":25,"shop":519,"waves":0,"draft":46,"bots":16037,"meta":33},
       "errors": {"engine":0,"logged":0,"sim":0,"dispatcher":0},
       "rounds": [

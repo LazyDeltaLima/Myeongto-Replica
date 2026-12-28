@@ -85,7 +85,7 @@ function leaderPrep(cards, { hidden = false, opts = {}, pick = null } = {}) {
   const h = makeMatch({ seed: 7, ...ASC, ...(cards.length > 1 ? { mode: 'coop', humans: cards.length } : {}), ...opts });
   h.start().toPrep(4);
   const m = h.m, players = m.alivePlayers();
-  players.forEach((ps, i) => { ps.personalChoice = null; ps.bounties = []; ps.relics = []; ps.enemyCards = cards[i].map((id) => ({ id, round: [4, 7, 10][enemyCard(id).pick - 1] })); });
+  players.forEach((ps, i) => { ps.bounties = []; ps.relics = []; ps.enemyCards = cards[i].map((id) => ({ id, round: [4, 7, 10][enemyCard(id).pick - 1] })); });
   m.round = hidden ? m.gd.hiddenRound : m.gd.bossRound;
   m.wave = null;
   if (pick) m.factions.schedule.picks[m.round] = { ...m.factions.schedule.picks[m.round], ...pick };

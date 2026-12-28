@@ -9,7 +9,7 @@
 /** @import { Battle } from '../../sim/Battle.js' */
 /** @import { Ok, Fail } from './common.js' */
 import { C2S } from '../../../shared/protocol.js';
-import { PHASE, ERR } from '../../../shared/constants.js';
+import { PHASE, PREP_PHASES, ERR } from '../../../shared/constants.js';
 import { syntheticResult } from '../fields.js';
 import { FLOW_TICKER_PRIORITY, OK, fail } from './common.js';
 import { msg } from '../../../shared/i18n.js';
@@ -285,7 +285,7 @@ export class MatchPlatform {
     ps.lp = 0;
     ps.eliminate(passedRound);
     this.tickerText(msg('{name}博士中途退出了模拟', { name: nameParam(ps.name) }), FLOW_TICKER_PRIORITY, { type: 'PLAYER_LEFT', playerId: ps.playerId });
-    if (this.bossWaves && (phase === PHASE.ROUND_START || phase === PHASE.SP_DRAFT || phase === PHASE.PREP)) {
+    if (this.bossWaves && PREP_PHASES.has(phase)) {
       // before the boss fight: pair the players left again (the prep preview shows the new partner / template); a
       // player moved to the other half re-checks its board there at once (recompute → deployMap, marks it private)
       this._planBossWaves();
@@ -301,6 +301,7 @@ export class MatchPlatform {
       return;
     }
     if (phase === PHASE.SP_DRAFT && this.sp && this.spTurn() === ps.playerId) this.startSpTurn();
+    else if (phase === PHASE.ASCENSION_PICK) this._ascensionPicksMoved();
     else if (phase === PHASE.PREP) this.maybeEndPrep();
   }
 

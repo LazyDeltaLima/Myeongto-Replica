@@ -404,7 +404,7 @@ test('collectViolations: a 教鞭 choice belongs to its owner\'s open prep only'
   assert.deepEqual(collectViolations(m), [], 'an open choice in its own prep is fine');
   const pc = ps.personalChoice;
   pc.round = m.round - 1;
-  assert.match(collectViolations(m).join('\n'), /personal choice outside its own prep/, 'a choice left from an earlier round');
+  assert.match(collectViolations(m).join('\n'), /personal choice outside its own phase/, 'a choice left from an earlier round');
   pc.round = m.round;
   pc.cards = [pc.cards[0], pc.cards[0]];
   assert.match(collectViolations(m).join('\n'), /personal choice of 2 cards/, 'the same card twice');

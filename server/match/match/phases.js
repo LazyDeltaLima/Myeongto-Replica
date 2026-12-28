@@ -489,6 +489,6 @@ export class MatchPhases {
   /** @this {Match} */
   afterRoundStart() {
     if (this.gd.spRounds().includes(this.round)) this.enterSpDraft();
-    else this.enterPrep();
+    else this.openPrep();
   }
 }

@@ -74,7 +74,7 @@
 // phase). Its pill reads 观战中, never "你已被淘汰"; its exit only leaves the seat (ui/matchChrome.js ExitModal).
 
 import { useCallback, useEffect, useMemo, useRef, useState } from '../../vendor/hooks.module.js';
-import { PHASE, GEO } from '../../../shared/constants.js';
+import { PHASE, PREP_PHASES, GEO } from '../../../shared/constants.js';
 import { html, Spinner, PhaseBanner, ResultDialog, Icon, Button, confirmDialog, closeAllDialogs, useTicker, remPx } from '../ui/components.js';
 import { useGameData, GIcon, PlayerAvatar } from '../ui/gameComponents.js';
 import { enemyIconUrl } from '../assetUrls.js';
@@ -88,7 +88,7 @@ import { ShopBar, ShopTop } from '../ui/shopBar.js';
 import { DetailPanel, resolveDetail } from '../ui/detailPanel.js';
 import { TileToast } from '../ui/tileToast.js';
 import { RewardOverlay } from '../ui/rewardOverlay.js';
-import { ChoiceOverlay, useChoiceFold } from '../ui/choiceOverlay.js';
+import { ChoiceOverlay, PicksDoneOverlay, useChoiceFold } from '../ui/choiceOverlay.js';
 import { heldPicks, PenCardBand } from '../ui/ascensionPicks.js';
 import { EnemyDrawer } from '../ui/enemyDrawer.js';
 import { Ticker } from '../ui/ticker.js';
@@ -126,6 +126,7 @@ import {
   shopBlockReason, stageOverrides, effectiveStage, watchTarget, dropFailureReason,
   previewEnemyKey, prepCamera, prepCameraFor, foldCamera, sideCamera, sideCameraOn, selectedTile, deployFoldsShop, deployFieldOf, fieldTile, panelSide, panelSlots, bondPopupPlace, unitLoadout, deployedRecord,
   mergeTarget, modeOffBonds, readyFundsPrompt, readyOverflowPrompt, readyShopFold, ownerBandId, ownDiyRecord, ownStandIn, handFull, bagFull, isSoloMatch,
+  normalizePicksDone,
 } from '../ui/gameLogic.js';
 import { toast } from '../ui/toasts.js';
 import { matchToast } from '../ui/matchToast.js';
@@ -471,14 +472,18 @@ function MatchScreen() {
   const scoutBandOwner = scoutPid ? (playerName(players.find((p) => p.playerId === scoutPid)?.name) || null) : null;
   const personalChoice = !spectator && alive ? normalizePersonalChoice(pub, priv, myId) : null;
   const hasPersonalChoice = !!personalChoice;
+  const picksDone = !spectator && alive ? normalizePicksDone(pub, priv, myId) : null; // the own 临界 picks done, a teammate's not
   const editable = phase === PHASE.PREP && !!priv && alive && !priv.ready && !watchingOther && !hasPersonalChoice;
   const showShop = !!priv && alive && (phase === PHASE.PREP || phase === PHASE.SP_DRAFT || phase === PHASE.ROUND_START) && !watchingOther;
   const layersDisabled = bondLayersPaused(phase, roomSeason);
   const sp = phase === PHASE.SP_DRAFT ? normalizeSp(pub?.sp, players) : null;
-  const [choiceFolded, setChoiceFolded] = useChoiceFold(sp || personalChoice, pub);
+  const [choiceFolded, setChoiceFolded] = useChoiceFold(sp || personalChoice || picksDone, pub);
   // the choice screen covers the field: the HUD under it hides (css .has-sp) until it is folded away or done
-  const choiceOpen = (!!sp || hasPersonalChoice) && !choiceFolded;
-  const total = phaseTotalSeconds(pub, gd.config, myId);
+  const choiceOpen = (!!sp || hasPersonalChoice || !!picksDone) && !choiceFolded;
+  // a 临界 pick runs on the player's own clock, the HUD's countdown too
+  const ownStep = /** @type {{ deadline?: number, total?: number } | null} */ (personalChoice);
+  const ownClock = Number(ownStep?.deadline) > 0 ? ownStep : null;
+  const total = ownClock ? ownClock.total ?? null : phaseTotalSeconds(pub, gd.config, myId);
   // solo pause: offered in the own battle; while m.public.paused every HUD clock stops at the pause moment
   const paused = isPaused(pub);
   const pauseSeenRef = useRef(/** @type {number | null} */ (null));
@@ -1020,7 +1025,7 @@ function MatchScreen() {
     else if (phase === PHASE.UNITE) audio.sfx('defenceUnite');
     else if (phase === PHASE.FINAL_ASSAULT && !bossBattle) audio.sfx(solo ? 'bossRoundSingle' : 'bossRoundTeam');
     else if (phase === PHASE.HIDDEN_CORE && !bossBattle) audio.sfx('bossRoundSecret');
-    else if (phase === PHASE.SP_DRAFT) audio.sfx('draft');
+    else if (phase === PHASE.SP_DRAFT || phase === PHASE.ASCENSION_PICK) audio.sfx('draft');
     else if (phase === PHASE.SETTLE) {
       // the own battle's end held for SETTLE (co-op — holdsBattleEnd) or whose result never came in (server-run combat, a
       // reconnect, a battle this client did not run): every alive player's charge of the round (m.public.roundLosses — after
@@ -1037,7 +1042,7 @@ function MatchScreen() {
     // the server resets every watcher to its own field on phase changes — but an eliminated player / spectator seat
     // keeps the prep board it follows from 回合开始 through 机变 and 休整期 (Match._followScout re-points it only at the
     // round start): resetting here would fly the camera home and back at every prep phase (item 56)
-    const keepScout = (phase === PHASE.SP_DRAFT || phase === PHASE.PREP) && (!alive || spectator)
+    const keepScout = PREP_PHASES.has(phase) && phase !== PHASE.ROUND_START && (!alive || spectator)
       && typeof live.current.watching === 'string' && live.current.watching.startsWith('n:');
     if (!keepScout) {
       setWatching(null);
@@ -1694,7 +1699,7 @@ function MatchScreen() {
     if (!msg || msg.seq !== statsSeqRef.current || !Array.isArray(msg.units)) return;
     setUnitStats({ seq: msg.seq, round: msg.round, units: new Map(msg.units.filter((/** @type {Fields} */ u) => u && Number.isInteger(u.uid)).map((/** @type {Fields} */ u) => [u.uid, u])) });
   }), []);
-  const prepStatsUid = (phase === PHASE.PREP || phase === PHASE.SP_DRAFT || phase === PHASE.ROUND_START) && showPrep && alive
+  const prepStatsUid = PREP_PHASES.has(phase) && showPrep && alive
     && !!resolved?.piece && (resolved.type === 'chess' || resolved.type === 'token') && placeCtx.pieces.get(/** @type {number} */ (resolved.piece.uid))?.area === 'board'
     ? resolved.piece.uid : null;
   useEffect(() => {
@@ -1944,7 +1949,7 @@ function MatchScreen() {
   // the official bottom band (panel_bottom_tips): ready / overflow / full hand in the prep, the own battle over in a battle
   const tipType = spectator || !battleArt('waiting').cls ? null : bottomTipType({
     prep: phase === PHASE.PREP, watching: watchingOther, ready: !!priv?.ready, overflow: temp.count > 0, full: !!priv && handFull(priv), bag: Number(priv?.bag) > 0, bagFull: !!priv && bagFull(priv),
-    ownDone: !!myDone && (phase === PHASE.COMBAT || phase === PHASE.UNITE), alive,
+    ownDone: !!myDone && (phase === PHASE.COMBAT || phase === PHASE.UNITE), alive, picksDone: !!picksDone && choiceFolded,
   });
   // the frame the panels are laid out in: the HUD layer (client px; inside the safe-area insets of a notched phone),
   // and the root font size (1rem)
@@ -2032,7 +2037,7 @@ function MatchScreen() {
     </div>
 
     <div class="gm__hud" ref=${hudElRef}><${ShopTop} theme=${themePack} />${hudParts < 1 ? null : html`
-      <${TopBar} pub=${pub} priv=${priv} total=${total} drawer=${drawer} myId=${myId} theme=${themePack} themeStill=${themeStill}
+      <${TopBar} pub=${ownClock ? { ...pub, deadline: ownClock.deadline } : pub} priv=${priv} total=${total} drawer=${drawer} myId=${myId} theme=${themePack} themeStill=${themeStill}
         onExit=${() => setExitOpen(true)} onDrawer=${(/** @type {string} */ t) => setDrawer((d) => (d ? null : t))} onReady=${toggleReady}
         readyBusy=${readyBusy} readyCount=${readyCount} playerCount=${solo ? 1 : aliveCount}
         pen=${pen} penAvail=${penAvail} penWait=${penWait} onPen=${togglePen} config=${gd.config} frozenAt=${frozenAt} onTimerWarn=${timerCue}
@@ -2133,6 +2138,8 @@ function MatchScreen() {
         await actions.choice(i, choiceId);
         setPersonalBusy((b) => b?.choiceId === choiceId ? null : b);
       }} />` : null}
+
+    <${PicksDoneOverlay} pub=${pub} done=${picksDone} myId=${myId} folded=${choiceFolded} onFold=${setChoiceFolded} total=${total} />
 
     <div class=${cx('gm__corner', choiceOpen && 'is-over-choice', (pub?.players?.length ?? 0) > 4 && 'is-8' /* the 8-player list ends beside it (css/devices.css) */)}>${/* local patch (maintainer report): out of .gm__hud, above the 机变 / 悬赏 screen (css/phase-art.css) */ ''}${hudParts < 3 ? null : html`
       ${spectator ? null : html`<${EmoteWheel} open=${emoteOpen} onToggle=${setEmoteOpen} onSend=${(/** @type {string} */ id, /** @type {string} */ set) => actions.emote(id, set)} disabled=${!online} />`}

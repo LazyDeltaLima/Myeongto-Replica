@@ -5,6 +5,7 @@ import { BATTLE_PHASES, PHASE, PREP_PHASES } from '../../../../shared/constants.
 import { bossLevelSeconds } from './matchStatus.js';
 import { clamp, int, isSoloMatch, sortedPlayers } from './shared.js';
 import { normalizeSp } from './draft.js';
+import { ASCENSION_PICK_SECONDS } from '../../../../shared/ascensionCards.js';
 import { t } from '../../../../shared/i18n.js';
 import { playerName } from '../../../../shared/botNames.js';
 import { seasonFeature } from '../../../../shared/seasons.js';
@@ -221,6 +222,7 @@ export function roundResultBox(loss) {
 /** Label of the prep capsule ("休息一下" in the original). @param {string | null | undefined} phase */
 export function prepCapsuleLabel(phase) {
   if (phase === PHASE.SP_DRAFT) return t('机变阶段');
+  if (phase === PHASE.ASCENSION_PICK) return t('卡牌选择');
   if (phase === PHASE.ROUND_START) return t('回合开始');
   if (phase === PHASE.BATTLE_CHECK) return t('协议启动');
   if (phase === PHASE.SETTLE) return t('回合结算');
@@ -292,6 +294,8 @@ export function phaseTotalSeconds(pub, config, myId = null) {
       const first = !sp || sp.pickedCount === 0;
       return first ? (num(timers.spFirst) ?? 30) : (num(timers.spTurn) ?? 16);
     }
+    // m.public.deadline is the latest end of the phase; the own step has its own (normalizePersonalChoice `total`)
+    case PHASE.ASCENSION_PICK: return ASCENSION_PICK_SECONDS.enemyCard + ASCENSION_PICK_SECONDS.relic;
     // a custom match: the prep's own length (m.public.prepSeconds) and the round's source round (srcRound) in the config
     case PHASE.PREP: return num(pub.prepSeconds) ?? num(mode?.rounds?.[String(pub.srcRound ?? pub.round)]?.prepTime);
     case PHASE.COMBAT:

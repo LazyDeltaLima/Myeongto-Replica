@@ -24,7 +24,7 @@ export function atPrep(o = {}) {
   h.toPrep(4);
   const all = Object.values(DATA.chess).filter((x) => x.visible && !x.isGolden && !x.isDiy);
   for (const p of h.m.alivePlayers()) {
-    Object.assign(p, { personalChoice: null, bounties: [], enemyCards: [], lp: 400 });
+    Object.assign(p, { bounties: [], enemyCards: [], relics: [], lp: 400 });
     if (p.isBot) continue;
     const picks = [...all.filter((c) => c.profession === 'SNIPER').slice(0, 2),
       ...all.filter((c) => c.position === 'RANGED' && c.profession !== 'SNIPER').slice(0, 2), ...all.filter((c) => c.position === 'MELEE').slice(0, 3)];

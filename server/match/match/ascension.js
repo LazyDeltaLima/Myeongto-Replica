@@ -1,9 +1,12 @@
 // server/match/match/ascension.js — Match methods: the three picks of a 临界 match (feat, maintainer decisions
-// 2026-12-12 … 2026-12-23; docs/rules/sim.md 「임계 세 회차의 카드」). The preps of rounds 4, 7 and 10 (shared/ascensionCards.js
-// ASCENSION_PICKS) open with a personal choice of three enemy cards, one of every grade; the card taken opens the second
-// one, three relics of its grade (shared/ascensionRelics.js). Both use the personal choice slot of the Art 教鞭
-// (ps.personalChoice, `kind` 'enemyCard' / 'relic'; match/spDraft.js): g.choice picks, Ready is refused while one is open,
-// and the prep's deadline or the AI playing the seat resolves both (ascensionDefaultPick).
+// 2026-12-12 … 2026-12-23; docs/rules/sim.md 「임계 세 회차의 카드」). Before the preps of rounds 4, 7 and 10
+// (shared/ascensionCards.js ASCENSION_PICKS), after the 机变 draft when the round has one, the phase ASCENSION_PICK runs:
+// every player takes one of three enemy cards, one of every grade, then one of three relics of that grade
+// (shared/ascensionRelics.js), all at the same time; the prep starts, with its whole time, once nobody has a pick open
+// (maintainer decision 2026-12-28). Both steps use the personal choice slot of the Art 教鞭 (ps.personalChoice, `kind`
+// 'enemyCard' / 'relic'; match/spDraft.js) and g.choice. Each step has its own time and each player its own clock
+// (ASCENSION_PICK_SECONDS; solo and a single human: none); its end, or the AI playing the seat, takes the default
+// (ascensionDefaultPick).
 //
 // Every draw is a seat's own, cards and relics alike (maintainer decision 2026-12-23): its stream is derived from the match
 // seed, what is drawn and the seat, so no other draw of the match moves and nobody's pace or picks change what another seat
@@ -18,11 +21,20 @@
 /** @import { Rng } from '../pool.js' */
 /** @import { EnemyCard, EnemyCardAxis, AscensionGrade } from '../../../shared/ascensionCards.js' */
 /** @import { AscensionRelic } from '../../../shared/ascensionRelics.js' */
-import { ASCENSION_GRADES, ASCENSION_PICKS, ENEMY_CARDS, ENEMY_CARD_AXES, FROST_ELITE, ascensionPickOf, enemyCard, leaderHpOf, pickPlaysIn } from '../../../shared/ascensionCards.js';
+import { ASCENSION_GRADES, ASCENSION_PICKS, ASCENSION_PICK_SECONDS, ENEMY_CARDS, ENEMY_CARD_AXES, FROST_ELITE, ascensionPickOf, enemyCard, leaderHpOf, pickPlaysIn } from '../../../shared/ascensionCards.js';
 import { ASCENSION_RELICS, ascensionRelic } from '../../../shared/ascensionRelics.js';
 import { PHASE } from '../../../shared/constants.js';
 import { createRng, deriveSeed } from '../../sim/rng.js';
 import { RANDOM_RELICS, RELIC_USELESS, battleHeld, relicNow } from '../../sim/content/relics.js';
+import { DELAYS } from './common.js';
+
+/** @typedef {import('../PlayerState.js').PersonalChoice} PersonalChoice */
+/**
+ * Whether an open personal choice is a step of a 临界 pick.
+ * @param {PersonalChoice | null | undefined} choice
+ * @returns {choice is Extract<PersonalChoice, { kind: 'enemyCard' | 'relic' }>}
+ */
+export const isAscensionPick = (choice) => choice?.kind === 'enemyCard' || choice?.kind === 'relic';
 
 /** Relics of one offer. */
 const RELIC_OFFER_SIZE = 3;
@@ -75,8 +87,64 @@ export class MatchAscension {
     return drawEnemyCards(this._ascensionRng(ps, `cards:${pick}`), enemyCardPool(pick, { types: this.factions, ...schedule }));
   }
 
+  /** The way into a round's prep, after ROUND_START and the 机变 draft: through the picks when the round has them. @this {Match} */
+  openPrep() {
+    if (this.ascension !== null && ascensionPickOf(this.round)) this.enterAscensionPick();
+    else this.enterPrep();
+  }
+
+  /** @this {Match} */
+  enterAscensionPick() {
+    this.phase = PHASE.ASCENSION_PICK;
+    this.sp = null;
+    this.setDeadline(0);
+    let bots = 0;
+    for (const ps of this.alivePlayers()) {
+      this.openAscensionPick(ps);
+      this._timePick(ps);
+      if (ps.botControlled) this.scheduleBotPick(ps, bots++);
+    }
+    this._ascensionPicksMoved();
+  }
+
   /**
-   * The start of a prep (enterPrep): a player still in opens the round's pick, when the round has one it has not made.
+   * Start the clock of the step the player has open, in place of its last one: at its end the step takes its default, and
+   * a relic step opened by that has its whole time.
+   * @param {PlayerState} ps @this {Match}
+   */
+  _timePick(ps) {
+    this.cancel(this._pickTimers.get(ps.playerId));
+    this._pickTimers.delete(ps.playerId);
+    const open = ps.personalChoice;
+    if (!isAscensionPick(open) || this.soloUntimed) return;
+    const ms = this.scaled(ASCENSION_PICK_SECONDS[open.kind] * 1000);
+    open.deadline = this.sched.now() + ms;
+    this._pickTimers.set(ps.playerId, this.later(ms, () => {
+      if (ps.personalChoice === open) this.pickPersonalChoice(ps, this.ascensionDefaultPick(ps, open), open.id, { auto: true });
+    }));
+  }
+
+  /**
+   * A pick was opened or taken, or a player left: the phase's deadline is the latest moment the last player can be done —
+   * a card step counts the relic step after it —, and with no pick open the prep starts.
+   * @this {Match}
+   */
+  _ascensionPicksMoved() {
+    const open = this.alivePlayers().map((ps) => ps.personalChoice).filter(isAscensionPick);
+    this.deadline = Math.max(0, ...open.map((c) => (c.deadline ? c.deadline + (c.kind === 'enemyCard' ? this.scaled(ASCENSION_PICK_SECONDS.relic * 1000) : 0) : 0)));
+    this.markPublic();
+    if (!open.length) this.later(0, () => { if (this.phase === PHASE.ASCENSION_PICK) this.enterPrep(); });
+  }
+
+  /** The AI playing a seat takes both steps' defaults. @param {PlayerState} ps @param {number} [i] its place in the staggered start @this {Match} */
+  scheduleBotPick(ps, i = 0) {
+    this.later(this.scaled(DELAYS.BOT_ACTION + i * DELAYS.BOT_STAGGER), () => {
+      if (this.phase === PHASE.ASCENSION_PICK && ps.botControlled) this.autoPickPersonalChoice(ps, 'bot');
+    });
+  }
+
+  /**
+   * A player still in opens the round's pick, when the round has one it has not made.
    * @param {PlayerState} ps @this {Match}
    */
   openAscensionPick(ps) {

@@ -117,6 +117,8 @@ export const PHASE = Object.freeze({
   BATTLE_CHECK: 'BATTLE_CHECK',
   ROUND_START: 'ROUND_START',
   SP_DRAFT: 'SP_DRAFT',
+  // the enemy card and relic picks of a 临界 match (server/match/match/ascension.js)
+  ASCENSION_PICK: 'ASCENSION_PICK',
   PREP: 'PREP',
   COMBAT: 'COMBAT',
   UNITE: 'UNITE',
@@ -126,8 +128,8 @@ export const PHASE = Object.freeze({
   RESULT: 'RESULT',
 });
 
-/** The phases before a round's battle: 回合开始, 机变, 休整期. @type {ReadonlySet<unknown>} */
-export const PREP_PHASES = new Set([PHASE.ROUND_START, PHASE.SP_DRAFT, PHASE.PREP]);
+/** The phases before a round's battle: 回合开始, 机变, the 临界 picks, 休整期. @type {ReadonlySet<unknown>} */
+export const PREP_PHASES = new Set([PHASE.ROUND_START, PHASE.SP_DRAFT, PHASE.ASCENSION_PICK, PHASE.PREP]);
 /** The phases a battle runs in: a field can surrender, the page shows its combat screen, a skill's loop sounds. @type {ReadonlySet<unknown>} */
 export const BATTLE_PHASES = new Set([PHASE.COMBAT, PHASE.UNITE, PHASE.FINAL_ASSAULT, PHASE.HIDDEN_CORE]);
 /** The battle phases a solo match may pause (it has no 联防). @type {ReadonlySet<unknown>} */
@@ -143,7 +145,7 @@ export const ROOM_VOTE_START_PHASES = new Set([PHASE.INFO_CHECK, PHASE.BAND_DRAF
 
 export const PHASE_NAMES = {
   LOBBY: N_('等待中'), INFO_CHECK: N_('确认本局信息'), BAND_DRAFT: N_('选择策略'), DIY_CHOOSE: N_('确定自选编队'), BATTLE_CHECK: N_('协议启动'),
-  ROUND_START: N_('回合开始'), SP_DRAFT: N_('机变阶段'), PREP: N_('休整期'), COMBAT: N_('作战中'), UNITE: N_('联防阶段'),
+  ROUND_START: N_('回合开始'), SP_DRAFT: N_('机变阶段'), ASCENSION_PICK: N_('卡牌选择'), PREP: N_('休整期'), COMBAT: N_('作战中'), UNITE: N_('联防阶段'),
   SETTLE: N_('结算'), FINAL_ASSAULT: N_('最终攻势'), HIDDEN_CORE: N_('隐秘核心'), RESULT: N_('模拟结束'),
 };
 

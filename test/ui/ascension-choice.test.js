@@ -1,7 +1,8 @@
 // The 临界 picks on the choice screen (ui/ascensionPicks.js, ui/choiceOverlay.js, gameLogic/draft.js ASCENSION_STEPS;
 // docs/rules/ui.md 「임계 고르기 화면」, maintainer decisions 2026-12-24): every enemy card and relic has a text with its own numbers
 // and none left open, the server's own offers (a real Match) are drawn as the two steps — the grade as colour and bars,
-// never a word — and not as 教鞭 cards, 准备 says which pick is open, and a choosing teammate wears the hourglass.
+// never a word — and not as 教鞭 cards, 准备 says which pick is open, and a choosing teammate wears the official card's dots; both
+// steps done, the screen stays while a teammate chooses.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -20,11 +21,12 @@ globalThis.fetch = async (url) => {
     return { ok: false, status: 404, json: async () => ({}) };
   }
 };
-const { ChoiceView, ChoicePill, resolveSpCard } = await import('../../public/js/ui/choiceOverlay.js');
+const { ChoiceView, ChoicePill, PicksDoneOverlay, resolveSpCard } = await import('../../public/js/ui/choiceOverlay.js');
 const { GradeMark, PickArt, enemyCardText, enemyCardRounds, relicText } = await import('../../public/js/ui/ascensionPicks.js');
-const { normalizePersonalChoice, pickWait, shopBlockReason } = await import('../../public/js/ui/gameLogic.js');
+const { normalizePersonalChoice, normalizePicksDone, phaseTotalSeconds, pickWait, shopBlockReason } = await import('../../public/js/ui/gameLogic.js');
 const { checkButtons } = await import('../../public/js/ui/hud.js');
 const { cardState } = await import('../../public/js/ui/teamPanel.js');
+const { bottomTipType } = await import('../../public/js/ui/battleArt.js');
 const { ENEMY_CARDS, LEADER_COUNT, enemyCard } = await import('../../shared/ascensionCards.js');
 const { ASCENSION_RELICS, ENEMY_RELIC_COOP_NOTE, ascensionRelic } = await import('../../shared/ascensionRelics.js');
 const { data } = await import('../../public/js/data.js');
@@ -81,7 +83,7 @@ test('every enemy card and relic has a whole text, from its own record', () => {
 
 test('a real match: the enemy card, then the relic of its grade, each on its own screen', () => {
   const h = makeMatch({ mode: 'coop', humans: 2, seed: 7, difficulty: 'ABYSS', ruleset: 'ascension', ascension: 1, fake: true }).start();
-  h.toPrep(4);
+  assert.ok(h.drive(() => h.m.phase === 'ASCENSION_PICK' && h.m.round === 4, { picks: false }));
   const m = h.m;
   const view = () => { m.flush(true); return { priv: h.lastTo('p_0', 'm.private'), pub: m.publicView() }; };
   let { priv, pub } = view();
@@ -91,7 +93,10 @@ test('a real match: the enemy card, then the relic of its grade, each on its own
   const right = () => checkButtons({ pen: false, penAvail: !pickWait(sp), penWait: pickWait(sp), infoOpen: false }).right;
   assert.deepEqual([right().grey, right().tip], [true, '请先选择敌人强化卡']);
   assert.equal(shopBlockReason('ready', { priv, editable: true }), '请先选择敌人强化卡');
-  let tree = ChoiceView({ pub: { ...pub, deadline: Date.now() + 9000 }, sp, myId: 'p_0', solo: false, personal: true });
+  assert.equal(sp.total, 30);
+  assert.equal(pub.deadline - sp.deadline, 20000, 'm.public has the latest end, the choice its own step\'s');
+  assert.equal(phaseTotalSeconds(pub, {}), 50);
+  let tree = ChoiceView({ pub, sp, myId: 'p_0', solo: false, personal: true });
   assert.equal(text(find(tree, 'spov__name')[0]), '敌人强化');
   assert.equal(text(find(tree, 'spov__turntxt')[0]), '时间结束时选定左侧的卡');
   assert.equal(find(tree, 'spcard--bounty').length, 0, 'not 教鞭 cards');
@@ -100,10 +105,10 @@ test('a real match: the enemy card, then the relic of its grade, each on its own
   assert.deepEqual(find(tree, 'spcard__meta').map((x) => find(x, 'is-on').length), [1, 2, 3]);
   assert.equal(find(tree, 'pickart').length, 3);
   assert.equal(find(tree, 'spov__step').length, 2);
-  // the teammate sees the hourglass, the own row does not; a dead or departed seat shows neither
+  // the teammate sees the card's moving_part, the own row does not; a dead or departed seat shows neither
   const row = pub.players.find((p) => p.playerId === 'p_0');
   assert.equal(row.choosing, 'enemyCard');
-  assert.equal(cardState(row).action, 'choosing');
+  assert.equal(cardState(row).action, 'doing');
   assert.equal(cardState(row, true).action, null);
   assert.equal(cardState({ ...row, alive: false }).action, null);
 
@@ -115,7 +120,9 @@ test('a real match: the enemy card, then the relic of its grade, each on its own
   assert.deepEqual([right().grey, right().tip], [true, '请先选择藏品']);
   assert.equal(sp.taken, taken, 'the step row names the card taken');
   assert.equal(shopBlockReason('ready', { priv, editable: true }), '请先选择藏品');
-  tree = ChoiceView({ pub: { ...pub, deadline: 0 }, sp, myId: 'p_0', solo: false, personal: true });
+  assert.equal(normalizePicksDone(pub, priv, 'p_0'), null, 'the relic is still open');
+  assert.equal(sp.total, 20);
+  tree = ChoiceView({ pub, sp: { ...sp, deadline: 0 }, myId: 'p_0', solo: false, personal: true });
   assert.equal(text(find(tree, 'spov__turntxt')[0]), '没有时间限制');
   assert.ok(text(find(tree, 'spov__step')[0]).includes(enemyCard(taken).name));
   assert.ok(find(tree, 'spcard--relic').every((c) => find(c, 'gmark')[0].props['data-grade'] === enemyCard(taken).grade));
@@ -126,6 +133,21 @@ test('a real match: the enemy card, then the relic of its grade, each on its own
   sp = normalizePersonalChoice(pub, priv, 'p_0');
   assert.equal(sp, null);
   assert.equal(right().grey, false);
+  // the teammate still chooses: the screen stays with the two taken and where everybody is
+  const done = normalizePicksDone(pub, priv, 'p_0');
+  assert.deepEqual(done.cards.map((c) => c.id), [taken, priv.relics[0]]);
+  assert.deepEqual(done.players.map((p) => p.step?.name ?? null), [null, '敌人强化卡']);
+  assert.deepEqual(normalizePicksDone({ ...pub, players: pub.players.map((p) => ({ ...p, choosing: p.choosing || 'relic' })) }, priv, 'p_0').players[0].step, null, 'the own row of m.public may come later');
+  tree = PicksDoneOverlay({ pub, done, myId: 'p_0', folded: false, onFold() {} });
+  assert.equal(find(tree, 'spcard').length, 2);
+  assert.deepEqual(find(tree, 'spov__wstep').map(text), ['完成', '敌人强化卡']);
+  assert.equal(bottomTipType({ prep: false, watching: false, ready: false, overflow: false, full: false, ownDone: false, alive: true, picksDone: true }), 'PICKS_DONE');
+  assert.equal(m.phase, 'ASCENSION_PICK');
+  m.autoPickPersonalChoice(h.ps('p_1'), 'bot');
+  assert.equal(normalizePicksDone(m.publicView(), priv, 'p_0'), null, 'nobody to wait for');
+  h.sched.advance(1);
+  assert.equal(m.phase, 'PREP');
+  ({ priv, pub } = view());
   assert.equal(pickWait({ family: 'bounty' }) ?? pickWait({ family: 'command' }), null, 'not for 教鞭 or 更换指令');
   const game = familySource('public/js/screens/game.js');
   assert.match(game, /const penWait = pickWait\(personalChoice\);\n\s*(?:export )?const penAvail = [^;]*&& !penWait;/, 'game.js: the 🔍 and its shortcut read it');

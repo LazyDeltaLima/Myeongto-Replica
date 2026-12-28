@@ -363,7 +363,7 @@ function RelicPanel({ relic, m }) {
 function RelicsTab({ groups, sel, onSel, q, onQ }) {
   return html`<div class="sw-rbar">
       <b class="rtag--ascension">${t('临界')}</b>
-      <span class="sw-rbar__t">${t('第{rounds}回合的休整期各选择一张敌人强化卡和一件藏品', { rounds: ASCENSION_PICKS.map((p) => p.round) })}</span>
+      <span class="sw-rbar__t">${t('第{rounds}回合的休整期前各选择一张敌人强化卡和一件藏品', { rounds: ASCENSION_PICKS.map((p) => p.round) })}</span>
       <label class="sw-search"><${Icon} name="search" /><input type="search" value=${q} placeholder=${t('藏品名称或效果')} onInput=${(/** @type {{ currentTarget: HTMLInputElement }} */ ev) => onQ(ev.currentTarget.value)} /></label>
     </div>
     ${groups.length ? groups.map((g) => html`<${Section} key=${g.grade} name=${html`<${GradeMark} grade=${g.grade} />`} count=${g.relics.length} glyph=${html`<${GIcon} name="bolt" />`}>

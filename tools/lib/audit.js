@@ -42,6 +42,7 @@
 // Checks never throw into the match: an exception inside a check is itself recorded as a violation.
 
 import { PHASE } from '../../shared/constants.js';
+import { ASCENSION_PICK_SECONDS } from '../../shared/ascensionCards.js';
 import { ascensionRelic } from '../../shared/ascensionRelics.js';
 import { collectViolations } from './invariants.js';
 import { mergeTile, pieceDir, canPlace, placeClass } from '../../server/match/board.js';
@@ -382,6 +383,16 @@ export function attachAudit(m, { invariants = true, limit = 200 } = {}) {
       if (new Set(holders).size !== holders.length) fail('a player took two 机变 cards');
     });
     return orig();
+  });
+  wrap(m, 'enterAscensionPick', function (orig) {
+    const res = orig();
+    runInvariants();
+    check('ascension pick', () => {
+      if (m.phase !== PHASE.ASCENSION_PICK) return;
+      if (m.soloUntimed) { if (m.deadline) fail('untimed 临界 picks are timed'); }
+      else expectDeadline(ASCENSION_PICK_SECONDS.enemyCard + ASCENSION_PICK_SECONDS.relic, 'ASCENSION_PICK');
+    });
+    return res;
   });
   wrap(m, 'enterPrep', function (orig) {
     const res = orig();

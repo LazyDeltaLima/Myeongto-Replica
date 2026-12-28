@@ -85,7 +85,7 @@ import { net as appNet } from '../net.js';
 import { store as appStore } from '../store.js';
 import { unitStatsEntry, stateFx, RESULT_LIMITS } from '../../../shared/protocol.js';
 import { liveUnitDamage } from '../../../shared/roundDamage.js';
-import { PHASE } from '../../../shared/constants.js';
+import { PHASE, PREP_PHASES } from '../../../shared/constants.js';
 import { spectateEffects, halfSide } from './observe.js';
 import { recordError, setBattleSource, rememberBattle } from '../diag.js';
 import { data as appData } from '../data.js';
@@ -132,9 +132,9 @@ import { data as appData } from '../data.js';
 /**
  * The match phases that drop the runner's battles (as leaving the match does): between a settled battle and the next one.
  * The battle phases and SETTLE keep them; DIY_CHOOSE (before the first battle) is not on the list.
- * @type {Set<string>}
+ * @type {ReadonlySet<unknown>}
  */
-const CLEAR_PHASES = new Set([PHASE.PREP, PHASE.ROUND_START, PHASE.SP_DRAFT, PHASE.RESULT, PHASE.LOBBY, PHASE.INFO_CHECK, PHASE.BAND_DRAFT, PHASE.BATTLE_CHECK]);
+const CLEAR_PHASES = new Set([...PREP_PHASES, PHASE.RESULT, PHASE.LOBBY, PHASE.INFO_CHECK, PHASE.BAND_DRAFT, PHASE.BATTLE_CHECK]);
 /** Fast-forward budget per frame (ticks) when far behind. */
 export const CATCHUP_TICKS = 240;
 /** Silent catch-up slice (ticks) while a new battle is prepared before it is shown. */

@@ -47,10 +47,10 @@ const textOf = (v) => {
 const pics = (row) => [...walk(row)].filter((x) => x.type === PickArt).map((x) => [x.props.kind, x.props.id]);
 const popup = (view, extra = {}) => BondPopup({ bondId: view.bondId, entry: view.entry, priv: view.priv, relics: view.relics, owner: view.name, onClose() {}, ...extra });
 
-/** A 临界 match at the prep of round 4, `pid` with one 坚守 operator alone on the board and the relics taken. */
+/** A 临界 match at round 4 (its picks, or after them the prep), `pid` with one 坚守 operator alone on the board and the relics taken. */
 function held(relics, o = {}, pid = 'p_0') {
   const h = makeMatch({ difficulty: 'ABYSS', ruleset: 'ascension', ascension: 1, clientCombat: true, seed: 7, ...o }).start();
-  h.toPrep(4);
+  assert.ok(h.drive(() => h.m.phase === 'ASCENSION_PICK' && h.m.round === 4, { picks: false }));
   const m = h.m, ps = h.ps(pid);
   clearPieces(ps, { temp: true, recompute: false });
   const op = DATA.bonds.steadShip.visibleMembers[0];
@@ -61,6 +61,7 @@ function held(relics, o = {}, pid = 'p_0') {
   assert.equal(m.handle(pid, { t: 'g.choice', idx: ascensionRelic(relics[0]).grade - 1, choiceId: ps.personalChoice.id }).ok, true);
   assert.equal(m.handle(pid, { t: 'g.choice', idx: 0, choiceId: ps.personalChoice.id }).ok, true);
   for (const id of relics.slice(1)) m.takeRelic(ps, ascensionRelic(id));
+  h.drive(() => m.phase === 'PREP', { ready: false });
   return { h, m, ps };
 }
 

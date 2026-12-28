@@ -23,7 +23,8 @@
 // a new draft opens unfolded. The folded look is ours: the official one is in the CN panel's prefab (docs/rules/ui.md 「임기응변 창 접기·펼치기」).
 // The 临界 picks (maintainer decisions 2026-12-24, docs/rules/ui.md 「임계 고르기 화면」): the same screen for the enemy card and the relic
 // after it, with a row of the two steps over the cards, the grade as colour and bars (ui/ascensionPicks.js), and what the
-// deadline does at the top right.
+// end of the step's own time does at the top right. Both done and a teammate still choosing (maintainer decision
+// 2026-12-28): the screen stays (PicksDoneOverlay) with the two cards taken and a row of where every player is.
 
 import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
 import { html, Icon, TierChip, Countdown, MicroLabel, Button, useScrollEdges } from './components.js';
@@ -35,7 +36,7 @@ import { ascensionStep, sortedPlayers } from './gameLogic.js';
 import { GradeMark, PickArt, enemyCardRounds, enemyCardText, relicText } from './ascensionPicks.js';
 import { enemyCard } from '../../../shared/ascensionCards.js';
 import { ascensionRelic } from '../../../shared/ascensionRelics.js';
-import { data } from '../data.js';
+import { data, localAsset } from '../data.js';
 import { phaseArt, useTurnFlash, YourTurn } from './phaseArt.js'; // local patch: the official look (css/phase-art.css)
 import { t, tName } from '../../../shared/i18n.js';
 import { playerName } from '../../../shared/botNames.js';
@@ -304,7 +305,12 @@ export function ChoicePill({ sp, myId, solo, personal = false, onExpand }) {
   const step = ascensionStep(sp.family);
   const name = step ? t(step.name) : sentText(sp.name, rawFam?.name, fam?.name) || fam?.name || t('机变');
   const myTurn = (personal || solo || sp.turnPid === myId) && sp.pickOf?.get?.(myId) == null;
-  return html`<button type="button" class=${cx('spov-pill', myTurn && 'is-turn')} data-testid="sp-expand" onClick=${onExpand}
+  return ExpandPill({ name, turn: myTurn, onExpand });
+}
+
+/** The 展开 button itself. @param {{ name: string, turn?: boolean, onExpand: () => void }} props */
+function ExpandPill({ name, turn = false, onExpand }) {
+  return html`<button type="button" class=${cx('spov-pill', turn && 'is-turn')} data-testid="sp-expand" onClick=${onExpand}
       aria-label=${t('展开{name}', { name })}>
     <${Icon} name="chevronLeft" /><span class="spov-pill__name">${name}</span><b>${t('展开')}</b>
   </button>`;
@@ -334,6 +340,65 @@ function CardScroll({ children }) {
   </span>`;
 }
 
+/** What a card says, in its scroll view: the icon, the name and what stands under it, the effect text. @param {SpCardView} r */
+const cardFace = (r) => html`<${CardScroll}>
+  <span class="spcard__head">
+    ${r.pickId ? html`<${PickArt} kind=${r.kind} id=${r.pickId} class="spcard__icon" />` : html`<span class=${cx('spcard__icon', r.skillIcon && 'is-skill')}><${Img} src=${r.icon} fallback=${r.kind === 'command' ? html`<span class="spcard__glyph">${[...(r.bandName || r.name || '?')][0]}</span>` : html`<${GIcon} name=${r.kind === 'bounty' ? 'target' : 'bolt'} />`} /></span>`}
+    <span class="spcard__title">
+      <b class="spcard__name">${r.name}</b>
+      ${r.grade ? html`<span class="spcard__meta"><${GradeMark} grade=${r.grade} />${r.rounds ? html`<span>${r.rounds}</span>` : null}</span>` : null}
+      ${r.kind === 'command' && (r.bandName || r.stage) ? html`<span class="spcard__band">${r.bandName}${r.stage ? html`${r.bandName ? t('，') : ''}<b>${t('{n}/{total}阶段', { n: r.stage.n, total: r.stage.of })}</b>` : null}</span>` : null}
+      ${r.team || (r.kind === 'bounty' && r.coin) ? html`<span class="spcard__tags">
+        ${r.team ? html`<span class="spcard__tag spcard__tag--team">${t('全队获得')}</span>` : null}
+        ${r.kind === 'bounty' && r.coin ? html`<span class="spcard__tag spcard__tag--coin">${t('赏金 {coin}', { coin: r.coin })}</span>` : null}
+      </span>` : null}
+    </span>
+  </span>
+  <${RichText} text=${r.desc} class="spcard__desc" />
+  ${r.sub ? html`<span class="spcard__sub">${r.sub}</span>` : null}
+</${CardScroll}>`;
+
+/** 收起 beside the cards. @param {() => void} onCollapse */
+const collapseButton = (onCollapse) => html`<button type="button" class="spov__collapse" data-testid="sp-collapse" onClick=${onCollapse} title=${t('收起，查看战场')}>
+  <${Icon} name="chevronRight" /><span>${t('收起')}</span></button>`;
+
+/** @typedef {NonNullable<ReturnType<typeof import('./gameLogic.js').normalizePicksDone>>} PicksDone */
+
+/**
+ * The 临界 picks done, a teammate still choosing: the choice screen with the two cards taken, over them every player still
+ * in and the step they are at, and the latest the prep can start; folded away, the board with its band (ui/battleArt.js
+ * PICKS_DONE) and the button back.
+ * @param {{ pub: Pub | null | undefined, done: PicksDone | null, myId: string, folded: boolean, onFold: (folded: boolean) => void, total?: number | null }} props
+ */
+export function PicksDoneOverlay({ pub, done, myId, folded, onFold, total = null }) {
+  if (!done) return null;
+  if (folded) return html`<${ExpandPill} name=${t('选择完成')} onExpand=${() => onFold(false)} />`;
+  const art = phaseArt('choose'), glass = localAsset('ui/battle', 'icon_waiting');
+  return html`<div class=${cx('spov', 'spov--picks', 'spov--done', art.cls)} style=${art.style || undefined} role="dialog" aria-label=${t('选择完成')}>
+    <div class="spov__veil" aria-hidden="true"></div>
+    <div class="spov__inner">
+      <header class="spov__head">
+        <div class="spov__titles">
+          <h2 class="spov__title"><span class="spov__name">${t('选择完成')}</span><span class="spov__bar">|</span><span class="spov__desc">${t('等待队友选择')}</span></h2>
+          <p class="spov__notice">${t('所有人选择完成后立即进入休整期')}</p>
+        </div>
+        <div class="spov__turn">${pub?.deadline > 0 ? html`<${Countdown} deadline=${pub?.deadline} total=${total ?? undefined} size="sm" />` : null}</div>
+      </header>
+      <div class=${cx('spov__order', done.players.length > 4 && 'is-8')} role="status">
+        ${done.players.map((p) => html`<div key=${p.playerId} class=${cx('spov__who', !p.step && 'is-done', p.playerId === myId && 'is-self')}>
+          <span class="spov__wname">${playerName(p.name) || t('博士')}</span>
+          <span class="spov__wstate">${!p.step ? html`<${Icon} name="check" />` : glass ? html`<img src=${glass} alt="" draggable=${false} />` : html`<${Icon} name="hourglass" />`}</span>
+          <span class="spov__wstep">${p.step ? t(p.step.name) : t('完成')}</span>
+        </div>`)}
+      </div>
+      <div class="spov__grid spov__grid--3">
+        ${done.cards.map((card) => { const r = resolveSpCard({ ...card, takenBy: null }, card.kind); return html`<div key=${card.idx} class=${`spcard spcard--${r.kind}`}>${cardFace(r)}</div>`; })}
+        ${collapseButton(() => onFold(true))}
+      </div>
+    </div>
+  </div>`;
+}
+
 /**
  * The overlay's view (pure: no hooks — test/ui renders it as a function).
  * @param {{ pub: Pub | null | undefined, sp: SpView | null | undefined, myId: string, solo: boolean, personal?: boolean,
@@ -359,7 +424,8 @@ export function ChoiceView({ pub, sp, myId, solo, personal = false, busyIdx = nu
   const now = command ? currentCommand(command) : null;
   const source = command ? (command.sourceItemId ? data.lookup('items', command.sourceItemId)?.name : data.lookup('bands', command.ownBandId)?.name) || '' : '';
   const order = personal || solo ? [] : sp.order;
-  const timed = personal ? pub?.deadline > 0 : !solo && !sp.untimed;
+  const deadline = step ? Number(sp.deadline) || 0 : pub?.deadline; // a 临界 pick: the player's own step
+  const timed = personal ? deadline > 0 : !solo && !sp.untimed;
   const themeClock = !!(theme && packHud(theme).choose); // the theme's own countdown hangs from the screen's top right corner (css/prefab-theme.css)
   const armedCardRec = armed != null ? sp.cards.find((c) => c && c.idx === armed) : null;
   const armedName = armedCardRec ? resolveSpCard(armedCardRec, sp.family, { solo }).name : null;
@@ -372,14 +438,14 @@ export function ChoiceView({ pub, sp, myId, solo, personal = false, busyIdx = nu
   };
   return html`<div class=${cx('spov', step && 'spov--picks', armed != null && 'has-armed', art.cls)} style=${art.style || undefined} role="dialog" aria-label=${personal ? screen : t('机变阶段')} onPointerDown=${onDown}>
     <div class="spov__veil" aria-hidden="true"></div>
-    ${timed && themeClock ? html`<div class="spov__clock--pf"><${RegDeadlineCountdown} pack=${theme} deadline=${pub?.deadline} total=${total} still=${themeStill} prefabKey="panel_countdown_effect_choose" /></div>` : null}
+    ${timed && themeClock ? html`<div class="spov__clock--pf"><${RegDeadlineCountdown} pack=${theme} deadline=${deadline} total=${total} still=${themeStill} prefabKey="panel_countdown_effect_choose" /></div>` : null}
     <div class="spov__inner">
       <header class=${cx('spov__head', timed && themeClock && 'has-pfclock')}>
         <div class="spov__titles">
           <${MicroLabel} tone="mint">${personal ? screen : t('CONTINGENCY // 机变阶段')}</${MicroLabel}>
           <h2 class=${cx('spov__title', special && 'is-special')}><span class="spov__name">${sentText(sp.name, rawFam?.name, fam?.name) || fam?.name || t('机变')}</span><span class="spov__bar">|</span><span class="spov__desc"><${RichText} text=${sentText(sp.desc, rawFam?.desc, fam?.desc) || fam?.desc || t('选择一项')} /></span></h2>
           <p class="spov__notice">${step ? t(step.notice) : command ? [source, t('被动效果保留')].filter(Boolean).join(t('，')) : t('选择后不可更改')}</p>${/* local patch: the official notice (css/phase-art.css; hidden without the art) */ ''}
-          <p class="spov__sub">${timed ? (personal ? t('休整期结束时未选择将自动选定') : t('倒计时结束后仍未选定将自动分配')) : t('选择一项（无时间限制）')}${mine == null && myTurn ? `${t('。')}${t('点击卡牌选中，再次点击确认')}` : ''}</p>
+          <p class="spov__sub">${timed ? (step ? t(step.timeout) : personal ? t('休整期结束时未选择将自动选定') : t('倒计时结束后仍未选定将自动分配')) : t('选择一项（无时间限制）')}${mine == null && myTurn ? `${t('。')}${t('点击卡牌选中，再次点击确认')}` : ''}</p>
         </div>
         <div class="spov__turn">
           ${personal ? html`<span class="spov__turntxt is-personal">${step ? (timed ? t(step.timeout) : t('没有时间限制')) : command ? t('从候选中选择一项指令') : t('从候选中选择一项战术特训')}</span>`
@@ -388,7 +454,7 @@ export function ChoiceView({ pub, sp, myId, solo, personal = false, busyIdx = nu
             : html`<span class="spov__turntxt">${t('{turnName} 正在决策…', { turnName })}<${Icon} name="hourglass" /></span>`}
           ${armed != null ? html`<${Button} variant="primary" size="lg" icon="check" class="spov__confirm" data-testid="sp-confirm"
               title=${armedName ? t('确认选择「{armedName}」（再次点击卡牌亦可）', { armedName }) : t('确认选择')} onClick=${onConfirm}>${t('确认选择')}<//>` : null}
-          ${timed && !themeClock ? html`<${Countdown} deadline=${pub?.deadline} total=${total ?? undefined} size="sm" />` : null}
+          ${timed && !themeClock ? html`<${Countdown} deadline=${deadline} total=${total ?? undefined} size="sm" />` : null}
         </div>
       </header>
       ${order.length ? html`<div class=${cx('spov__order', order.length > 4 && 'is-8')} aria-label=${t('决策顺序')}>
@@ -423,22 +489,7 @@ export function ChoiceView({ pub, sp, myId, solo, personal = false, busyIdx = nu
               aria-busy=${busy ? 'true' : undefined} aria-pressed=${can ? String(isArmed) : undefined} disabled=${!can} onClick=${() => can && onTap(card.idx)}
               aria-label=${isArmed ? t('{name}，已选中，再次点击确认', { name: r.name }) : takerName ? t('{name}，{takerName}已选择', { name: r.name, takerName }) : r.name} title=${[r.name, richTextPlain(r.desc), r.sub].filter(Boolean).join('\n')}>
             <span class="spcard__glow" aria-hidden="true"></span>
-            <${CardScroll}>
-            <span class="spcard__head">
-              ${r.pickId ? html`<${PickArt} kind=${r.kind} id=${r.pickId} class="spcard__icon" />` : html`<span class=${cx('spcard__icon', r.skillIcon && 'is-skill')}><${Img} src=${r.icon} fallback=${r.kind === 'command' ? html`<span class="spcard__glyph">${[...(r.bandName || r.name || '?')][0]}</span>` : html`<${GIcon} name=${r.kind === 'bounty' ? 'target' : 'bolt'} />`} /></span>`}
-              <span class="spcard__title">
-                <b class="spcard__name">${r.name}</b>
-                ${r.grade ? html`<span class="spcard__meta"><${GradeMark} grade=${r.grade} />${r.rounds ? html`<span>${r.rounds}</span>` : null}</span>` : null}
-                ${r.kind === 'command' && (r.bandName || r.stage) ? html`<span class="spcard__band">${r.bandName}${r.stage ? html`${r.bandName ? t('，') : ''}<b>${t('{n}/{total}阶段', { n: r.stage.n, total: r.stage.of })}</b>` : null}</span>` : null}
-                ${r.team || (r.kind === 'bounty' && r.coin) ? html`<span class="spcard__tags">
-                  ${r.team ? html`<span class="spcard__tag spcard__tag--team">${t('全队获得')}</span>` : null}
-                  ${r.kind === 'bounty' && r.coin ? html`<span class="spcard__tag spcard__tag--coin">${t('赏金 {coin}', { coin: r.coin })}</span>` : null}
-                </span>` : null}
-              </span>
-            </span>
-            <${RichText} text=${r.desc} class="spcard__desc" />
-            ${r.sub ? html`<span class="spcard__sub">${r.sub}</span>` : null}
-            </${CardScroll}>
+            ${cardFace(r)}
             ${card.soldOut && !taker ? html`<span class="spcard__busy spcard__busy--soldout" role="status">${t('库存不足')}</span>` : null}
             ${r.kind === 'command' && r.cost != null ? html`<span class="spcard__cost num" aria-label=${t('指令消耗资金 {cost}', { cost: r.cost })}>${r.cost}</span>` : null}
             ${r.tier ? html`<${TierChip} tier=${r.tier} size="md" class="spcard__tier" />` : null}
@@ -447,8 +498,7 @@ export function ChoiceView({ pub, sp, myId, solo, personal = false, busyIdx = nu
             ${busy ? html`<span class="spcard__busy" role="status">${t('选择中')}</span>` : null}
           </button>`;
         })}
-        ${onCollapse ? html`<button type="button" class="spov__collapse" data-testid="sp-collapse" onClick=${onCollapse} title=${t('收起，查看战场')}>
-          <${Icon} name="chevronRight" /><span>${t('收起')}</span></button>` : null}
+        ${onCollapse ? collapseButton(onCollapse) : null}
       </div>
     </div>
   </div>`;

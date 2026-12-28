@@ -52,6 +52,7 @@ LOBBY → INFO_CHECK (co-op 45 s; solo and single-human matches untimed; all hum
                         shop reroll (frozen slots kept in place, then unfrozen), the round's wave generated (preview),
                         onRoundStart dispatch
      [SP_DRAFT]         r ∈ modes[m].spRounds (机变)
+     [ASCENSION_PICK]   临界, r ∈ ASCENSION_PICKS: every player's enemy card and relic (match/ascension.js); ends with the last pick
      PREP               onPrepStart (「进入休整期时」: after 机变 — the strategies' prep-start grants, SERVER_PREP_START
                         traits); co-op timer rounds[r].prepTime, solo / single human untimed; ends when every alive seat is ready
      (prep end)         onPrepEnd, the temp pieces due at this prep resolved (tempDue; what arrived after Ready or
@@ -85,6 +86,7 @@ legal from R14 into R15. The client mirrors it
 | band draft turn | `Match.BAND_TURN_SECONDS` 50 (upstream owner's official-play report 2026-10-10) (= `timers.bandTurn`), the step's only countdown: `m.public.deadline` = the current turn's end, no step cap (`timers.bandDraft` 50 = the official whole step, informational) (co-op; solo / single human untimed) |
 | BATTLE_CHECK | `battleCheck` 3 |
 | 机变 first / other pickers | `spFirst` 30 / `spTurn` 16 (co-op; solo / single human untimed) |
+| 临界 picks | `ASCENSION_PICK_SECONDS` 30 for the card, 20 for the relic, each player's own clock (`personalChoice.deadline`; `m.public.deadline` = the latest end) (co-op; solo / single human untimed) |
 | PREP | `modes[m].rounds[r].prepTime` (co-op; solo / single human untimed) |
 | COMBAT / 联防 | `modes[m].rounds[r].combatTimeLimit` (= the level's `maxPlayTime`) real seconds = 2× that in game seconds |
 | 最终攻势 / 隐秘核心 | countdown `rounds[r].levelMaxPlayTime` 120 real s, the battle goes on; overtime drain from the countdown's end (120 real s), 1 team LP per real s, until the server ends the battle `rounds[r].bossOvertimeAfter` (bossTurnHpReduceTime 150) real s later (§3) |
@@ -93,7 +95,7 @@ legal from R14 into R15. The client mirrors it
 
 A match with a single human seat at the start (独立模拟, or a 同盟 room started alone / with AI teammates only:
 `Match.loneHuman` → `Match.soloUntimed`, user playtest #4 item 3) times nothing outside its battles: no INFO_CHECK /
-band draft / 机变 / PREP deadline, and BATTLE_CHECK / ROUND_START / SETTLE run silently (deadline 0); the co-op rules
+band draft / 机变 / 临界 picks / PREP deadline, and BATTLE_CHECK / ROUND_START / SETTLE run silently (deadline 0); the co-op rules
 (draft order and skip, 6 机变 cards, 联防) stay.
 `m.public.deadline` is the absolute end of the current timer (ms epoch, 0 = untimed; combat: estimated end at 2×;
 最终攻势 / 隐秘核心: the boss level's `levelMaxPlayTime` countdown, 120 real s — the battle goes on past it — with
@@ -892,7 +894,7 @@ payout?, rounds?, enemyKey?, count?, price?, team?, tacticKind? }], order, turn,
 (SP_DRAFT), `teamLp` / `bossHp {hp,max}` (Final Assault on), `overtimeAt` (最终攻势 / 隐秘核心: ms epoch when the
 overtime drain starts; `deadline` = the level's 120 s countdown), `unite { helpers, leakers }` (UNITE).
 `players[].status`: INFO_CHECK ready/deciding · drafts ready (picked) / deciding (their turn) / acting (waiting) ·
-PREP ready/acting · COMBAT/boss combat/done · UNITE helping/done · others done · `left` / `dead` override.
+ASCENSION_PICK ready (both picked) / deciding · PREP ready/acting · COMBAT/boss combat/done · UNITE helping/done · others done · `left` / `dead` override.
 
 `m.private` = DESIGN §8.3 exactly (sent per player whenever it changed). `nextEnemies` = the current round's wave
 (+ the player's bounty enemies, tag `bounty`; boss rounds: the player's boss field, tag `boss` — the leader's entry with its

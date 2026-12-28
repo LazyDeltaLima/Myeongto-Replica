@@ -80,7 +80,7 @@ The exit dialog and vote banner name the destination. The existing phase and vot
 `m.private`:
 ```js
 { playerId, seat, alive, lp, funds, bandId, ready, canReady /* false while a personal choice is pending (temp overflow no longer blocks Ready, 2026-10-10) */,
-  personalChoice: null | { id, round, sourceItemId, cards: [ { kind: 'bounty', id, name, desc, descRaw, ... } ] }, // recipient only, including reconnect; absent from public / scout views. `kind` 'bandSkill' (规程) / 'enemyCard' → 'relic' (临界: cards { kind, id, grade, name }) — docs/META.md
+  personalChoice: null | { id, round, sourceItemId, cards: [ { kind: 'bounty', id, name, desc, descRaw, ... } ] }, // recipient only, including reconnect; absent from public / scout views. `kind` 'bandSkill' (规程) / 'enemyCard' → 'relic' (临界, phase ASCENSION_PICK: cards { kind, id, grade, name }; `deadline`: the end of the own step, absent when untimed) — docs/META.md
   enemyCards?, relics?: [ id ], // 临界 only: what the player took, in pick order; players[] of m.public has them too, with `choosing` ('enemyCard' | 'relic') while a pick is open; `leaderHp` (a leader round's prep): the leaders' HP × of the player's own cards, and m.public's own `leaderHp` the mean of the players still in
   shop: { level, maxLevel: 6, upgradePrice, refreshPrice /* effective (0 when a free refresh is available) */, freeRefreshes,
           frozen, slots: [ { kind: 'chess'|'item', id, price, basePrice, sold, frozen } | null ],  // slot.frozen: the 冻结 toggle copies onto every unsold slot, and 梓兰's 猎头顾问 freezes ONE card of an active refresh with the toggle off — every card draws its own flag (GitHub #354)
