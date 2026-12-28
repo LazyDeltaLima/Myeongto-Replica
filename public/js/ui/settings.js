@@ -450,7 +450,7 @@ export function SettingsModal({ open, onClose }) {
         </div>` : null}
         <p class="set-hint">${t('对局中显示每名干员在自己的作战中造成的伤害和治疗（作战中实时，整备时为上一场作战），召唤物计入召唤者，不含联防。自动：电脑为详细，手机为简洁。')}</p>
         <${Toggle} label=${t('对局通知')} micro="MATCH NOTICES" value=${s.matchNotices} onChange=${(/** @type {boolean} */ v) => updateSettings({ matchNotices: v })} />
-        <p class="set-hint">${t('关闭后对局中不再弹出任何通知：获得干员、盟约资金等提示，干员退回整备区、淘汰等警告，以及操作无法执行的原因。')}</p>
+        <p class="set-hint">${t('关闭后对局中不再弹出任何通知：干员退回整备区、淘汰等警告，以及操作无法执行的原因。')}</p>
         <${UiScaleSetting} />${/* local patch */ ''}
         <${GpuNote} />
       <//>` : null}

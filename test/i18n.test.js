@@ -103,8 +103,8 @@ test('language state: setLang normalizes, notifies listeners once per change; no
 
 test('server wire format: text keeps the Chinese rendering for older clients; params are sanitized', () => {
   assert.deepEqual(wireMessage('整备区已满，获得的装备已销毁'), { text: '整备区已满，获得的装备已销毁' });
-  const w = wireMessage(msg('【{label}】层数达成，获得{gain}资金', { label: dn('奇迹'), gain: 20, evil: { x: 1 }, 'bad key': 1 }));
-  assert.deepEqual(w, { text: '【奇迹】层数达成，获得20资金', msgid: '【{label}】层数达成，获得{gain}资金', params: { label: { dn: '奇迹' }, gain: 20, evil: null } });
+  const w = wireMessage(msg('{label}：获得{gain}资金', { label: dn('奇迹'), gain: 20, evil: { x: 1 }, 'bad key': 1 }));
+  assert.deepEqual(w, { text: '奇迹：获得20资金', msgid: '{label}：获得{gain}资金', params: { label: { dn: '奇迹' }, gain: 20, evil: null } });
   assert.equal(renderMessage(msg('{who}：获得{name}', { who: dn('歌蕾蒂娅'), name: dn('斯卡蒂') })), '歌蕾蒂娅：获得斯卡蒂');
   // a frame from an older server (no msgid): its text is the msgid
   addMessages('en', { 隐秘核心已解锁: 'Hidden Core unlocked' });
@@ -127,7 +127,7 @@ test('public/i18n/en.json: valid, English values, placeholders kept, the pilot s
   }
   for (const k of ['开始', '博士代号', '设置', '语言', '同盟模拟', '创建同盟', '加入同盟', '开始模拟', 'toggle::关闭', '整备区已满',
     '第 {r} 回合，最终攻势', '本局禁用{names}盟约，此策略效果可能无法发挥', 'bond-threshold::名', 'list::、', '干员持有', '先锋', '开心',
-    '{names}只能部署在召唤者攻击范围内，已退回整备区', '{name}博士的目标生命值已耗尽', '联防阶段：{names} 迎战突破防线的敌人', '【维多利亚】获得{n}件维式重锤']) {
+    '{names}只能部署在召唤者攻击范围内，已退回整备区', '{name}博士的目标生命值已耗尽', '联防阶段：{names} 迎战突破防线的敌人', '{who}：没有可获得的同盟约干员']) {
     assert.ok(EN[k], `en.json lacks ${k}`);
   }
 });

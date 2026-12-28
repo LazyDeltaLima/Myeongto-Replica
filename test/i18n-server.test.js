@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { MatchMessaging } from '../server/match/match/messaging.js';
 import { addMessages, setLang, setMessages, translateWire, msg, dn, registerLangs } from '../shared/i18n.js';
 import { langMetaOf } from '../shared/packs.js';
-import { makeMatch, give, giveItem, DATA, clearPieces } from './match/harness.js';
+import { makeMatch, give, giveItem, DATA } from './match/harness.js';
 import { createRegistry } from '../server/match/effectsMeta.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -227,28 +227,25 @@ test('a real match: every 机变 card\'s effect entry (id `<card>#n`, icon the c
   }
 });
 
-test('a real match: 歌蕾蒂娅 grants a chess → 「歌蕾蒂娅：获得X」 in Chinese, "Gladiia: obtained …" in English', async () => {
-  const h = makeMatch({ mode: 'solo', seed: 11, registry: createRegistry({ log: { warn() {}, error() {}, info() {} } }), fake: true }).start();
+test('a real match: 寻呼模块 finds no operator → 「寻呼模块：没有可获得…」 in Chinese, "Paging Module: no Operator …" in English', async () => {
+  const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seed: 7, fake: true }).start();
   h.toPrep(1);
   const m = h.m;
   const ps = h.ps('p_0');
-  clearPieces(ps, { recompute: false }); ps.temp.fill(null); ps.offers.length = 0; ps.bandId = null; ps.recompute();
-  const prepFree = (c) => (c.garrisonIds || []).every((g) => DATA.garrisons[g].eventType === 'IN_BATTLE');
-  const row = Object.values(DATA.chess).filter((c) => c.visible && !c.isGolden && prepFree(c)).map((c) => c.chessId).sort().slice(0, 2);
-  give(m, ps, 'chess_char_4_12_a', 'board', [10, 4]);
-  give(m, ps, row[0], 'board', [10, 6]);
-  give(m, ps, row[1], 'board', [10, 8]);
+  ps.shop.level = 5; // 缪尔赛思's only bond 调和 has no other operator up to tier V (test/content/feedback5-cb1-pins.test.js)
+  const target = ps.acquireChess('chess_char_6_11_a', { source: 'test' });
+  const item = ps.acquireItem('chess_item_4_01_e_a', { source: 'test' });
   const n0 = h.allTo('p_0', 'm.toast').length;
-  m.dispatch(ps, 'onPrepStart', { round: m.round }); // 歌蕾蒂娅's 「<进入休整期时>」
-  const frame = h.allTo('p_0', 'm.toast').slice(n0).find((t) => t.msgid === '{who}：获得{name}');
+  assert.deepEqual(m.handle('p_0', { t: 'g.equip', itemUid: item.uid, targetUid: target.uid }), { ok: true });
+  const frame = h.allTo('p_0', 'm.toast').slice(n0).find((t) => t.msgid === '{who}：没有可获得的同盟约干员');
   assert.ok(frame, JSON.stringify(h.allTo('p_0', 'm.toast').slice(n0)));
-  assert.ok(frame.text.startsWith('歌蕾蒂娅：获得'), frame.text);
-  assert.deepEqual(frame.params.who, { dn: '歌蕾蒂娅' });
+  assert.equal(frame.text, '寻呼模块：没有可获得的同盟约干员');
+  assert.deepEqual(frame.params.who, { dn: '寻呼模块' });
   setLang('en');
   await data.setLocale('en');
   try {
     const en = translateWire(JSON.parse(JSON.stringify(frame)));
-    assert.match(en, /^Gladiia: obtained [A-Z]/, en);
+    assert.match(en, /^[A-Z].*: no Operator of the same Alliance/, en);
     assert.ok(!/[一-鿿]/.test(en), en);
   } finally {
     setLang('zh');

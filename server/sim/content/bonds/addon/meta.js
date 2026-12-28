@@ -35,10 +35,7 @@ const miraRefreshPart = () => ({
     if (ctx.grantFreeRefresh(0) > 0) return;
     const p = buff(ctx, 'miraShip', 'bond_refresh_shop_next_free');
     const chance = Math.max(0, Math.min(1, n(p.baseprob) + n(p.prob) * ctx.layers('miraShip')));
-    if (ctx.rng() < chance) {
-      ctx.grantFreeRefresh(1);
-      ctx.toast('【奇迹】下次刷新不消耗资金', 'info');
-    }
+    if (ctx.rng() < chance) ctx.grantFreeRefresh(1);
   },
 });
 

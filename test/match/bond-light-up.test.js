@@ -16,14 +16,13 @@ import { DATA, makeMatch, give, giveItem, legalTileFor, checkInvariants, clearPi
 const VICTORIA = ['chess_char_1_06_a', 'chess_char_2_05_a', 'chess_char_3_08_a']; // 刺玫, 哈洛德, 薄绿
 const VISI = ['chess_char_2_02_a', 'chess_char_5_21_a']; // 赫默, 寒檀 (远见 only)
 const MIRA = ['chess_char_2_11_a', 'chess_char_4_26_a']; // 风丸, 华法琳 (奇迹 only)
+const NO_GAIN_TOAST = 'a gain toasted: the official client toasts only a refused action (docs/rules/ui.md 「시뮬레이션 알림 끄기」)';
 const HAMMERS = new Set(DATA.choices.pools.pool_equip_vict.items.map((id) => id.replace(/_[ab]$/, '')));
-const HAMMER_TOAST = '【维多利亚】获得{n}件维式重锤';
-const COIN_TOAST = '【{label}】层数达成，获得{gain}资金';
 
 /**
  * A solo 险境 match (NORMAL: every bond can activate, 奇迹 too — 标准模拟 switches it off) at PREP R1 with the bonds' prep
  * effects only (core + add-on meta), an empty board / hand / temp, and recorders: onActiveBonds events, 维多利亚's hammer
- * gains, toasts.
+ * gains, toasts (a payment sends none: docs/rules/ui.md 「시뮬레이션 알림 끄기」).
  */
 function prep(seed = 5) {
   const reg = createRegistry({ content: false });
@@ -43,7 +42,7 @@ function prep(seed = 5) {
   ps._tempDue.clear();
   ps.recompute();
   events.length = 0;
-  const toasts = (msgid) => h.sent.filter(([id, msg]) => id === 'p_0' && msg.t === 'm.toast' && msg.msgid === msgid).map(([, msg]) => msg);
+  const toasts = () => h.allTo('p_0', 'm.toast').map((t) => t.text);
   return { h, m, ps, events, hammers, toasts };
 }
 
@@ -64,7 +63,7 @@ function hammerCopies(ps) {
 
 const move = (m, uid, to) => m.handle('p_0', { t: 'g.move', uid, to });
 
-test('维多利亚: 25+ layers gathered while inactive — placing the third member in prep grants one 维式重锤 at that moment (toast once)', () => {
+test('维多利亚: 25+ layers gathered while inactive — placing the third member in prep grants one 维式重锤 at that moment, without a toast', () => {
   const { m, ps, events, hammers, toasts } = prep();
   const [t1, t2, t3] = tiles(m, ps, VICTORIA);
   give(m, ps, VICTORIA[0], 'board', t1);
@@ -83,13 +82,13 @@ test('维多利亚: 25+ layers gathered while inactive — placing the third mem
   assert.equal(ps.counters['bond:victoria:hammers'], 1, 'the milestone of 25 is paid');
   assert.equal(hammers.length, 1, 'exactly one hammer, at the placement');
   assert.equal(hammerCopies(ps), 1);
-  assert.deepEqual(toasts(HAMMER_TOAST).map((t) => t.params), [{ n: 1 }], 'one toast');
+  assert.deepEqual(toasts(), [], NO_GAIN_TOAST);
   checkInvariants(m);
   m.dispose();
 });
 
 test('维多利亚: every milestone owed at once (999 layers: 39) is paid in one go, and each hammer has its own onGain — none nested into the depth cap', () => {
-  const { h, m, ps, hammers, toasts } = prep();
+  const { h, m, ps, hammers } = prep();
   const [t1, t2, t3] = tiles(m, ps, VICTORIA);
   give(m, ps, VICTORIA[0], 'board', t1);
   give(m, ps, VICTORIA[1], 'board', t2);
@@ -97,13 +96,14 @@ test('维多利亚: every milestone owed at once (999 layers: 39) is paid in one
   assert.equal(ps.addLayers('victoriaShip', 999), 999);
   let deepest = 0;
   const dispatch = m.dispatcher.dispatch;
+  let granted = 0;
+  const acquireItem = ps.acquireItem.bind(ps);
+  ps.acquireItem = (id, opts) => { const p = acquireItem(id, opts); if (p && opts?.source === 'bond:victoriaShip') granted++; return p; };
   m.dispatcher.dispatch = function counted(...a) { deepest = Math.max(deepest, this.depth + 1); return dispatch.apply(this, a); };
   assert.ok(move(m, third.uid, { area: 'board', row: t3[0], col: t3[1] }).ok);
   assert.equal(ps.counters['bond:victoria:hammers'], 39);
-  const paid = toasts(HAMMER_TOAST).map((t) => t.params.n);
-  assert.equal(paid.length, 1, 'one toast for the whole payment');
-  assert.ok(paid[0] > MAX_DEPTH, `the payment is longer than the depth cap (${paid[0]})`);
-  assert.equal(hammers.length, paid[0], 'every hammer reached the onGain handlers');
+  assert.ok(granted > MAX_DEPTH, `the payment is longer than the depth cap (${granted})`);
+  assert.equal(hammers.length, granted, 'every hammer reached the onGain handlers');
   assert.deepEqual(h.logs.warn.filter((w) => w.includes('depth limit')), [],
     'a dispatch was dropped at the depth cap: a payment nests one dispatch per milestone (bonds/templates.js payHammers; docs/rules/sim.md 「밀린 지급은 맹약이 켜지는 즉시」)');
   assert.ok(deepest <= 3, `the payment does not deepen with the milestones owed (depth ${deepest})`);
@@ -112,7 +112,7 @@ test('维多利亚: every milestone owed at once (999 layers: 39) is paid in one
 });
 
 test('维多利亚: taking a member off and putting it back pays nothing more; a second milestone pays once (active, or owed while off)', () => {
-  const { m, ps, events, hammers, toasts } = prep();
+  const { m, ps, events, hammers } = prep();
   const [t1, t2, t3] = tiles(m, ps, VICTORIA);
   give(m, ps, VICTORIA[0], 'board', t1);
   give(m, ps, VICTORIA[1], 'board', t2);
@@ -133,7 +133,6 @@ test('维多利亚: taking a member off and putting it back pays nothing more; a
   }
   assert.equal(ps.counters['bond:victoria:hammers'], 1);
   assert.equal(hammers.length, 1, 'no second hammer for the same milestone');
-  assert.equal(toasts(HAMMER_TOAST).length, 1);
   // a move on the board that keeps the set of active bonds reports nothing
   events.length = 0;
   const free = legalTileFor(m, ps, VICTORIA[2], new Set([...ps.board.keys()]));
@@ -143,7 +142,6 @@ test('维多利亚: taking a member off and putting it back pays nothing more; a
   ps.addLayers('victoriaShip', 20);
   assert.equal(ps.counters['bond:victoria:hammers'], 2);
   assert.equal(hammers.length, 2);
-  assert.equal(toasts(HAMMER_TOAST).length, 2);
   // the third milestone owed while off, paid once when it lights up again
   assert.ok(move(m, third.uid, { area: 'hand', idx: ps.hand.findIndex((p) => p == null) }).ok);
   ps.addLayers('victoriaShip', 25);
@@ -151,7 +149,6 @@ test('维多利亚: taking a member off and putting it back pays nothing more; a
   assert.ok(move(m, third.uid, { area: 'board', row: t3[0], col: t3[1] }).ok);
   assert.equal(ps.counters['bond:victoria:hammers'], 3);
   assert.equal(hammers.length, 3);
-  assert.equal(toasts(HAMMER_TOAST).length, 3);
   assert.equal(hammerCopies(ps), 3);
   checkInvariants(m);
   m.dispose();
@@ -207,7 +204,6 @@ test('远见 / 奇迹 (they count the hand): funds owed for layers gained while 
     assert.equal(ps.bonds[bond].active, false);
     assert.equal(ps.addLayers(bond, layers), layers);
     const f0 = ps.funds;
-    assert.equal(toasts(COIN_TOAST).length, 0, `${label}: off — owed`);
     // one freed slot: one member in, still off
     assert.ok(m.handle('p_0', { t: 'g.destroy', uid: filler[0].uid }).ok);
     assert.equal(ps.bonds[bond].active, false);
@@ -216,7 +212,6 @@ test('远见 / 奇迹 (they count the hand): funds owed for layers gained while 
     assert.ok(m.handle('p_0', { t: 'g.destroy', uid: filler[1].uid }).ok);
     assert.equal(ps.bonds[bond].active, true, `${label}: lit by the temp → hand move`);
     assert.equal(ps.funds, f0 + gain, `${label}: the owed funds at that moment`);
-    assert.deepEqual(toasts(COIN_TOAST).map((t) => t.params.gain), [gain], `${label}: one toast`);
     // off and on again (sold, then the same operator gained again): nothing more for the same milestones
     const member = ps.hand.find((p) => p && p.kind === 'chess' && p.id === members[0]);
     assert.ok(m.handle('p_0', { t: 'g.sell', uid: member.uid }).ok);
@@ -225,12 +220,10 @@ test('远见 / 奇迹 (they count the hand): funds owed for layers gained while 
     ps.acquireChess(members[0], { source: 'grant' });
     assert.equal(ps.bonds[bond].active, true);
     assert.equal(ps.funds, f1, `${label}: no second payment`);
-    assert.equal(toasts(COIN_TOAST).length, 1);
     // the next milestone while on (onLayers): once
     const f2 = ps.funds;
     ps.addLayers(bond, step);
     assert.equal(ps.funds, f2 + per, `${label}: the next milestone`);
-    assert.equal(toasts(COIN_TOAST).length, 2);
     // one more owed while off, paid once when the bond lights up again
     const again = ps.hand.find((p) => p && p.kind === 'chess' && p.id === members[0]);
     assert.ok(m.handle('p_0', { t: 'g.sell', uid: again.uid }).ok);
@@ -240,7 +233,7 @@ test('远见 / 奇迹 (they count the hand): funds owed for layers gained while 
     ps.acquireChess(members[0], { source: 'grant' });
     assert.equal(ps.bonds[bond].active, true);
     assert.equal(ps.funds, f3 + per, `${label}: the milestone owed while off, once`);
-    assert.equal(toasts(COIN_TOAST).length, 3);
+    assert.deepEqual(toasts(), [], `${label}: ${NO_GAIN_TOAST}`);
     checkInvariants(m);
     m.dispose();
   }

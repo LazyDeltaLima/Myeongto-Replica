@@ -52,7 +52,6 @@ import { registerAllMeta } from '../sim/content/index.js';
 import { bandCommandKey, bandPassiveKey, hasActiveStage } from '../sim/content/bands/meta.js';
 import { prepConditionKnown } from '../sim/content/garrisons/prep/shared.js';
 import { registerBuiltins } from './builtinMeta.js';
-import { msg, dn } from '../../shared/i18n.js';
 import { onGiftTicker } from './botEmotes.js';
 import { previewContext } from './preview.js';
 import { createRng, deriveSeed } from '../sim/rng.js';
@@ -624,14 +623,6 @@ export function offerLabel(gd, source) {
 }
 
 /**
- * Who a grantChess toast names: the same speaker as an offer label, or the choice card's name.
- * @param {GameData} gd @param {MetaSource} source
- */
-function grantSpeaker(gd, source) {
-  return offerLabel(gd, source) || (source && source.kind === 'choice' && source.card && /** @type {string | undefined} */ (source.card.name)) || '';
-}
-
-/**
  * What each hook's `ev` carries (docs/META.md §2.2 says when each runs and which fields a handler may write).
  * @typedef {{ round: number, shopFresh?: number[], trigger?: boolean }} RoundEv onRoundStart onPrepStart onPrepEnd
  * @typedef {{ round: number, income: number, pending: number }} IncomeEv
@@ -866,7 +857,7 @@ export function makeCtx(m, ps, source, hook, ev = null, preview = null) {
     },
 
     // ---- pieces
-    grantChess: (/** @type {string} */ chessId, /** @type {{ golden?: boolean, requirePool?: boolean, source?: string, toTemp?: boolean, fromPool?: boolean, toast?: boolean }} */ opts = {}) => {
+    grantChess: (/** @type {string} */ chessId, /** @type {{ golden?: boolean, requirePool?: boolean, source?: string, toTemp?: boolean, fromPool?: boolean }} */ opts = {}) => {
       if (!ps.alive) return null;
       let id = chessId;
       if (opts.golden) id = gd.goldenIdOf(chessId) || chessId;
@@ -877,16 +868,7 @@ export function makeCtx(m, ps, source, hook, ev = null, preview = null) {
       const pool = typeof ps.poolOf === 'function' ? ps.poolOf(base) : m.pool;
       if (opts.requirePool !== false && pool.has(base) && pool.left(base) < 1) return null;
       const p = ps.acquireChess(id, { source: opts.source || source.key || 'effect', toTemp: !!opts.toTemp, fromPool: opts.fromPool !== false });
-      // 「歌蕾蒂娅：获得斯卡蒂」 — every silent grantChess (a 特质, 余 SERVER_MOST_BOND, a band, an item, a choice).
-      // opts.toast === false skips it. A caller that already says the same thing should pass that.
-      if (p && opts.toast !== false) {
-        const got = gd.chess(p.id);
-        const name = got && got.name;
-        if (name) {
-          const who = grantSpeaker(gd, source);
-          m.toast(ps, 'info', who ? msg('{who}：获得{name}', { who: dn(who), name: dn(name) }) : msg('获得{name}', { name: dn(name) }));
-        }
-      }
+      // no toast: the official client toasts only a refused action of the player's own, never a gain (docs/rules/ui.md 「시뮬레이션 알림 끄기」)
       return p ? view(p) : null;
     },
     grantItem: (/** @type {string} */ itemId, /** @type {{ source?: string, toTemp?: boolean, noPool?: boolean }} */ opts = {}) => {

@@ -23,7 +23,6 @@
 // Latched state lives in player counters; onPrice only reads them (pure).
 
 import * as S from '../support/index.js';
-import { msg, dn } from '../../../../shared/i18n.js';
 import { templatesOf } from './shared.js';
 import { finite as n } from '../../../../shared/values.js';
 /** @import { MetaCtx, MetaHandlers, MetaHook, MetaRegistry } from '../../../match/effectsMeta.js' */
@@ -85,19 +84,12 @@ export function payHammers(ctx, bondId = 'victoriaShip') {
   // milestone, so past five owed at once (999 layers lighting up: 39) the depth cap dropped the items' hooks
   ctx.setCounter(counter, due);
   const items = (due - paid) * Math.max(0, Math.floor(num(p.count, 1)));
-  let granted = 0, last = null;
+  let granted = 0;
   for (let i = 0; i < items; i++) {
     const id = ctx.rollItem({ pool: p.pool });
     // onPrepEnd: grantItem stows this and does not merge until the next prep start, so a second copy does not
     // take an equipped hammer off for the fight (effectsMeta _deferItemMerge). [ASSUMED] every item that hook grants.
-    if (id && ctx.grantItem(id, { source: `bond:${bondId}` })) { granted++; last = id; }
-  }
-  if (granted && typeof ctx.toast === 'function') {
-    if (bondId === 'victoriaShip') ctx.toast(msg('【维多利亚】获得{n}件维式重锤', { n: granted }), 'info');
-    else {
-      const who = S.bondRecord(bondId, ctx)?.name, name = ctx.gd?.item?.(last)?.name;
-      if (who && name) ctx.toast(msg('{who}：获得{name}', { who: dn(who), name: dn(name) }), 'info');
-    }
+    if (id && ctx.grantItem(id, { source: `bond:${bondId}` })) granted++;
   }
   return granted;
 }
@@ -142,14 +134,8 @@ function settleCoins(ctx, bondId) {
   if (due <= paid) return 0;
   ctx.setCounter(counterKey, due);
   const gain = (due - paid) * count;
-  const label = ctx.data?.bonds?.[bondId]?.name ?? bondId;
-  if (prepEnded(ctx)) {
-    ctx.addPendingFunds(gain);
-    ctx.toast(msg('【{label}】层数达成，下回合开始时获得{gain}资金', { label: dn(label), gain }), 'info');
-  } else {
-    ctx.addFunds(gain, `bond:${bondId}`);
-    ctx.toast(msg('【{label}】层数达成，获得{gain}资金', { label: dn(label), gain }), 'info');
-  }
+  if (prepEnded(ctx)) ctx.addPendingFunds(gain);
+  else ctx.addFunds(gain, `bond:${bondId}`);
   return gain;
 }
 
@@ -174,10 +160,7 @@ function latchVisiDiscount(ctx) {
   const L = ctx.layers('visiShip');
   const cur = ctx.counter(C_VISI_DISC);
   const t = L >= n(p.layer2, Infinity) ? 2 : L >= n(p.layer1, Infinity) ? 1 : 0;
-  if (t > cur) {
-    ctx.setCounter(C_VISI_DISC, t);
-    ctx.toast(t >= 2 ? '【远见】所有干员购买价格永久降低' : '【远见】远见干员购买价格永久降低', 'info');
-  }
+  if (t > cur) ctx.setCounter(C_VISI_DISC, t);
 }
 
 /** @returns {MetaHandlers} */

@@ -33,10 +33,7 @@ function latch(ctx) {
   if (!ctx.bondActive('visiShip')) return;
   const L = ctx.layers('visiShip');
   const t = discountSteps(params(ctx, 'visiShip')).filter((s) => L >= s).length;
-  if (t > ctx.counter(C_STEPS)) {
-    ctx.setCounter(C_STEPS, t);
-    ctx.toast('【远见】远见干员购买价格永久降低', 'info');
-  }
+  if (t > ctx.counter(C_STEPS)) ctx.setCounter(C_STEPS, t);
 }
 
 /** @returns {MetaHandlers} */

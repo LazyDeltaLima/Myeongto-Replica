@@ -1147,13 +1147,13 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   이정표마다 카운터라 맹약을 껐다 켜도 한 번만. `audit.js`의 지출 효과 키에도 넣음.
 - 밀린 이정표가 여럿이면 `payHammers`가 카운터를 먼저 끝까지 올리고 아이템을 차례로 준다(`settleCoins`와 같은 꼴). 전에는 하나씩 올려서, 준 해머의
   `onGain`·`onMerge`가 그 안에서 다음 이정표를 또 지급했다 — 이정표마다 한 겹씩 깊어져, 밀린 것이 여섯 이상이면(중첩 999에서 켜지면 39) 디스패처의
-  깊이 한도(`effectsMeta.js MAX_DEPTH` 6)가 나머지 해머의 훅을 버리고 토스트도 여러 번으로 갈렸다. 순환은 아니라 해머 수는 맞았고,
+  깊이 한도(`effectsMeta.js MAX_DEPTH` 6)가 나머지 해머의 훅을 버렸다. 순환은 아니라 해머 수는 맞았고,
   버려진 훅 가운데 맹약의 밀린 지급은 다음 훅이 따라잡지만 합성을 세는 전략(규정 메커니스트의 '정교한 설계')은 다른 훅 안에서 시작된 긴 지급이면 그 합성을 놓칠 수 있었다.
   재발 방지: `test/match/bond-light-up.test.js`.
 - AI 팀원의 배치 리허설(`bot.js createRehearsalSteps`)은 떨어진 사본(`preview.js previewPlayer`)으로 돌아 진짜 상태의 `recompute`를 거치지 않는다 — 리허설
   배치가 맹약을 켜도 아무것도 안 보내고 해머도 안 준다(upstream `ed44ce4d` 이식 전에는 진짜 판에 놓았다 되돌려서 조용한 `recompute`가 따로 있었다).
 - **[ASSUMED]**(upstream 그대로): 远见·奇迹 자금과 远见 할인 걸쇠도 해머와 같은 시점(같은 규칙을 쓰므로 — 공식 확인은 해머뿐).
-- 테스트 `test/match/bond-light-up.test.js`(upstream: 세 번째 멤버 배치 즉시 해머 한 개·토스트 한 번, 뺐다 다시 놓아도 더 없음, 밀린 이정표 둘 = 해머 둘,
+- 테스트 `test/match/bond-light-up.test.js`(upstream: 세 번째 멤버 배치 즉시 해머 한 개, 뺐다 다시 놓아도 더 없음, 밀린 이정표 둘 = 해머 둘,
   이벤트 목록·탈락자 없음, 远见·奇迹 임시 → 손패로 켜질 때 자금, AI 배치; 우리: 리허설이 맹약을 켜는 배치를 시험해도 이벤트·해머 없음),
   `test/match/feedback3-prep-end-item.test.js`(정비 끝 해머는 정비 끝 층 획득이 넘긴 이정표로 바꿈, upstream). golden 변화 없음.
 
