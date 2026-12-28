@@ -44,6 +44,7 @@ import { Grid, DEPLOY_REFUSED_TILES, HAND_TILES } from '../server/sim/grid.js';
 import { TRIG_SORTS } from '../server/sim/targeting.js';
 import { BORN_TIME, ENEMY_COLLIDER_RADIUS } from '../server/sim/constants.js';
 import { bandBondIds } from '../shared/bandBonds.js';
+import { rotateOffset } from '../shared/dir.js';
 import { statusKey, composeUnitRecord, standInRecord, unitForm, chessBody } from '../shared/standIn.js';
 import { LOCAL_DIY_PICKS } from '../shared/local-diy.js';
 import { subprofAttack } from '../shared/subprofessions.js';
@@ -5402,19 +5403,6 @@ function deviceActiveAtStart(stageId, d) { // eslint-disable-line no-unused-vars
   return !d.hidden;
 }
 
-/**
- * Rotate a facing-right range grid [[dRow,dCol]…] to a direction (row 0 = bottom, so UP = +row):
- * RIGHT (dr,dc) · UP (dc,−dr) · LEFT (−dr,−dc) · DOWN (−dc,dr). Unknown directions keep RIGHT.
- * @param {number[][]} grid
- * @param {string} dir RIGHT / UP / LEFT / DOWN
- * @returns {number[][]}
- */
-function rotateGrid(grid, dir) {
-  const rot = { UP: ([r, c]) => [c, -r], LEFT: ([r, c]) => [-r, -c], DOWN: ([r, c]) => [-c, r] }[dir];
-  // `x + 0` normalizes -0 so the JSON output stays clean.
-  return grid.map((p) => (rot ? rot(p) : p).map((x) => x + 0));
-}
-
 /** Device (predefined token/trap) record with stats and skill blackboard at its instance level. */
 function deviceRecord(ctx, t) {
   const key = t.inst?.characterKey;
@@ -5431,7 +5419,7 @@ function deviceRecord(ctx, t) {
   rec.rangeGrid = rangeGrid(ctx, ch.phases?.[ph]?.rangeId);
   // Absolute tiles covered by the (direction-rotated) range, clipped to the 19×21 grid.
   rec.rangeTiles = rec.rangeGrid && rec.pos
-    ? rotateGrid(rec.rangeGrid, rec.dir).map(([dr, dc]) => [rec.pos[0] + dr, rec.pos[1] + dc])
+    ? rec.rangeGrid.map(([dr, dc]) => rotateOffset(dr, dc, rec.dir)).map(([dr, dc]) => [rec.pos[0] + dr, rec.pos[1] + dc])
       .filter(([r, c]) => r >= 0 && r < 19 && c >= 0 && c < 21)
     : null;
   const sk = ch.skills?.[t.skillIndex ?? 0];
