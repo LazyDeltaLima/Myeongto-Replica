@@ -185,7 +185,7 @@ describe('2: 机变 cards take two taps (select → confirm), like buying in the
     assert.ok(!hasClass(ChoicePill({ sp: sp({ pickOf: new Map([['me', 0]]) }), ...me, onExpand() {} }), 'is-turn'), 'picked: plain');
     assert.ok(hasClass(ChoicePill({ sp: sp({ turnPid: 'p2' }), ...me, personal: true, onExpand() {} }), 'is-turn'), 'a personal pick (教鞭) is always mine');
     const src = read('public/js/ui/choiceOverlay.js');
-    assert.match(src, /useEffect\(\(\) => \{ setCollapsed\(false\); \}, \[draftKey\]\)/, 'a new draft opens unfolded');
+    assert.match(src, /useEffect\(\(\) => \{ setFolded\(false\); \}, \[draftKey\]\)/, 'a new draft opens unfolded');
   });
 
   test('the overlay keeps the selection itself and drops it on Esc / a tap elsewhere (source contract)', () => {

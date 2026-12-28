@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { launchBrowser } from '../e2e/browser.mjs';
+import { ENEMY_CARDS } from '../../shared/ascensionCards.js';
 
 const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const ENABLED = process.env.SP_E2E === '1' && existsSync(CHROME);
@@ -100,6 +101,35 @@ describe('collapsible bond strip (issue #142)', { skip: !ENABLED && 'set SP_E2E=
         assert.equal(await expanded(), 'true');
         assert.equal(await page.$eval('.bstrip', (el) => el.getAttribute('data-owner')), null, 'my own battle shows my own bonds again');
         await page.screenshot({ path: `${OUT}/bonds-expanded-${width}.png` });
+        assert.deepEqual(errors, []);
+      } finally { await page.close(); }
+    });
+
+    test(`a choice screen folded away gives the bond strip and the effects back at ${width}×${height}`, async () => {
+      const page = await browser.newPage();
+      const errors = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      const shown = (want) => page.waitForFunction((v) => ['.gm__bonds', '.gm__effects'].every((s) => getComputedStyle(document.querySelector(s)).opacity === v), { timeout: 5000 }, want)
+        .catch(() => assert.fail(`the bond strip and the effects should have opacity ${want}: .has-sp hides them and belongs to an unfolded choice only (screens/game.js choiceOpen; docs/rules/ui.md 「임기응변 창 접기·펼치기」)`));
+      // the 临界 pick (a personal choice) and the 机变 draft share the screen
+      const cards = ENEMY_CARDS.filter((c) => c.pick === 1).slice(0, 3).map((c) => c.id);
+      try {
+        await page.setViewport({ width, height, isMobile: touch, hasTouch: touch });
+        for (const state of [`phase=PREP&asc=${cards.join(',')}`, 'phase=SP_DRAFT']) {
+          await page.goto(`${srv.url}/dev/game-mock.html?shot=1&render=fallback&${state}`, { waitUntil: 'domcontentloaded' });
+          await page.waitForSelector('.spov');
+          await page.waitForSelector('.bslot .bond');
+          await shown('0');
+          await page.$eval('.spov__collapse', (el) => el.click());
+          await page.waitForSelector('.spov-pill');
+          await shown('1');
+          await page.screenshot({ path: `${OUT}/bonds-choice-folded-${state.startsWith('phase=PREP') ? 'pick' : 'draft'}-${width}.png` });
+          await (touch ? page.tap : page.click).call(page, '.bslot .bond');
+          await page.waitForSelector('.bpop');
+          await page.$eval('.spov-pill', (el) => el.click());
+          await page.waitForSelector('.spov');
+          await shown('0');
+        }
         assert.deepEqual(errors, []);
       } finally { await page.close(); }
     });

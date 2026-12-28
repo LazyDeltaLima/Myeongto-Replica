@@ -88,7 +88,7 @@ import { ShopBar, ShopTop } from '../ui/shopBar.js';
 import { DetailPanel, resolveDetail } from '../ui/detailPanel.js';
 import { TileToast } from '../ui/tileToast.js';
 import { RewardOverlay } from '../ui/rewardOverlay.js';
-import { ChoiceOverlay } from '../ui/choiceOverlay.js';
+import { ChoiceOverlay, useChoiceFold } from '../ui/choiceOverlay.js';
 import { heldPicks, PenCardBand } from '../ui/ascensionPicks.js';
 import { EnemyDrawer } from '../ui/enemyDrawer.js';
 import { Ticker } from '../ui/ticker.js';
@@ -475,6 +475,9 @@ function MatchScreen() {
   const showShop = !!priv && alive && (phase === PHASE.PREP || phase === PHASE.SP_DRAFT || phase === PHASE.ROUND_START) && !watchingOther;
   const layersDisabled = bondLayersPaused(phase, roomSeason);
   const sp = phase === PHASE.SP_DRAFT ? normalizeSp(pub?.sp, players) : null;
+  const [choiceFolded, setChoiceFolded] = useChoiceFold(sp || personalChoice, pub);
+  // the choice screen covers the field: the HUD under it hides (css .has-sp) until it is folded away or done
+  const choiceOpen = (!!sp || hasPersonalChoice) && !choiceFolded;
   const total = phaseTotalSeconds(pub, gd.config, myId);
   // solo pause: offered in the own battle; while m.public.paused every HUD clock stops at the pause moment
   const paused = isPaused(pub);
@@ -2010,7 +2013,7 @@ function MatchScreen() {
   const showBandSkill = !!priv?.bandSkill && !spectator && alive && !watchingOther;
   // what the player on screen holds in a 临界 match (the watched teammate's while their board is shown)
   const held = heldPicks(watchingOther ? players.find((p) => p.playerId === watchedPid) : priv, pub, { mine: !watchingOther });
-  return html`<div class=${cx('screen', 'gm', `gm--${mode}`, drag && 'is-dragging', barCollapsed && 'is-collapsed', (sp || hasPersonalChoice) && 'has-sp', pen && 'is-pen', readyWhy && 'has-readywhy', showBandSkill && 'has-bskill', hudLook.cls)}
+  return html`<div class=${cx('screen', 'gm', `gm--${mode}`, drag && 'is-dragging', barCollapsed && 'is-collapsed', choiceOpen && 'has-sp', pen && 'is-pen', readyWhy && 'has-readywhy', showBandSkill && 'has-bskill', hudLook.cls)}
       style=${hudLook.style} data-camera=${pen ? 'pen' : camKind}>
     <div class="gm__field" ref=${hostRef} onContextMenu=${(/** @type {MouseEvent} */ e) => e.preventDefault()}></div>
     ${fieldLoading ? html`<div class="gm__loading"><${Spinner} label="LOADING FIELD" /></div>` : null}
@@ -2120,9 +2123,9 @@ function MatchScreen() {
         skill=${ufSkill} skillRange=${skillRangeOn} onSkillRange=${(/** @type {boolean} */ on) => setSkillRangeOf(on ? sel : null)} />` : null}
     `}</div>
 
-    ${sp ? html`<${ChoiceOverlay} pub=${pub} sp=${sp} myId=${myId} solo=${solo} busyIdx=${spBusy} total=${total} theme=${themePack} themeStill=${themeStill}
+    ${sp ? html`<${ChoiceOverlay} pub=${pub} sp=${sp} myId=${myId} solo=${solo} busyIdx=${spBusy} total=${total} folded=${choiceFolded} onFold=${setChoiceFolded} theme=${themePack} themeStill=${themeStill}
       onPick=${async (/** @type {number} */ i) => { setSpBusy(i); await actions.choice(i); setSpBusy(null); }} />` : null}
-    ${personalChoice ? html`<${ChoiceOverlay} key=${personalChoice.id} pub=${pub} sp=${personalChoice} myId=${myId} solo=${solo} personal=${true}
+    ${personalChoice ? html`<${ChoiceOverlay} key=${personalChoice.id} pub=${pub} sp=${personalChoice} myId=${myId} solo=${solo} personal=${true} folded=${choiceFolded} onFold=${setChoiceFolded}
       busyIdx=${personalBusy?.choiceId === personalChoice.id ? /** @type {{ idx: number }} */ (personalBusy).idx : null} total=${total}
       onPick=${async (/** @type {number} */ i) => {
         const choiceId = personalChoice.id;
@@ -2131,7 +2134,7 @@ function MatchScreen() {
         setPersonalBusy((b) => b?.choiceId === choiceId ? null : b);
       }} />` : null}
 
-    <div class=${cx('gm__corner', (sp || personalChoice) && 'is-over-choice', (pub?.players?.length ?? 0) > 4 && 'is-8' /* the 8-player list ends beside it (css/devices.css) */)}>${/* local patch (maintainer report): out of .gm__hud, above the 机变 / 悬赏 screen (css/phase-art.css) */ ''}${hudParts < 3 ? null : html`
+    <div class=${cx('gm__corner', choiceOpen && 'is-over-choice', (pub?.players?.length ?? 0) > 4 && 'is-8' /* the 8-player list ends beside it (css/devices.css) */)}>${/* local patch (maintainer report): out of .gm__hud, above the 机变 / 悬赏 screen (css/phase-art.css) */ ''}${hudParts < 3 ? null : html`
       ${spectator ? null : html`<${EmoteWheel} open=${emoteOpen} onToggle=${setEmoteOpen} onSend=${(/** @type {string} */ id, /** @type {string} */ set) => actions.emote(id, set)} disabled=${!online} />`}
       ${solo ? null : html`<${GameChat} open=${chatOpen} onToggle=${(/** @type {boolean} */ v) => { setChatOpen(v); if (v) setEmoteOpen(false); }} disabled=${!online} />`}
       ${/* phones (css/devices.css): ⚙ / 📖 / ⛶ fold behind one ⋯ button so the corner stops covering the bottom row of

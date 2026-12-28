@@ -20,7 +20,7 @@
 // 收起 (maintainer decision 2026-11-15, the official 机密商店 has it — upstream 7a9d225f / d4dd2318; the look is ours, the
 // mockup the maintainer picked): a button just right of the cards folds the overlay away so the board shows; a 展开 button
 // at the screen's right edge (ChoicePill: the family's name, glowing while it is the viewer's turn) opens it again, and
-// a new draft opens unfolded [ASSUMED·화면: the official folded state was not on screen in the recordings].
+// a new draft opens unfolded. The folded look is ours: the official one is in the CN panel's prefab (docs/rules/ui.md 「임기응변 창 접기·펼치기」).
 // The 临界 picks (maintainer decisions 2026-12-24, docs/rules/ui.md 「임계 고르기 화면」): the same screen for the enemy card and the relic
 // after it, with a row of the two steps over the cards, the grade as colour and bars (ui/ascensionPicks.js), and what the
 // deadline does at the top right.
@@ -248,17 +248,26 @@ export function armedCard(armed, sp, o) {
 }
 
 /**
- * The overlay: keeps the two-tap selection and renders ChoiceView. `onPick(idx)` sends the confirmed card (g.choice).
+ * The open choice's 收起 state, held by the game screen: folded until 展开; a new draft (another family, round or card
+ * set) opens unfolded. The screen shows its HUD (the bond strip, the effects) again while the choice is folded away.
+ * @param {{ id?: unknown, family?: string | null, cards?: { idx: number }[] } | null | undefined} sp @param {Pub | null | undefined} pub
+ * @returns {[boolean, (folded: boolean) => void]}
+ */
+export function useChoiceFold(sp, pub) {
+  const [folded, setFolded] = useState(false);
+  const draftKey = sp ? `${sp.id ?? ''}|${sp.family}|${pubRound(pub)}|${(sp.cards || []).map((c) => c?.idx).join(',')}` : '';
+  useEffect(() => { setFolded(false); }, [draftKey]);
+  return [folded && !!sp, setFolded];
+}
+
+/**
+ * The overlay: keeps the two-tap selection and renders ChoiceView, or the ChoicePill while `folded` (useChoiceFold). `onPick(idx)` sends the confirmed card (g.choice).
  * @param {{ pub: Pub | null | undefined, sp: SpView | null | undefined, myId: string, solo: boolean, personal?: boolean,
- *   onPick: (idx: number) => void, busyIdx?: number | null, total?: number | null, theme?: Pack | null, themeStill?: boolean }} props
+ *   folded: boolean, onFold: (folded: boolean) => void, onPick: (idx: number) => void, busyIdx?: number | null, total?: number | null, theme?: Pack | null, themeStill?: boolean }} props
  */
 export function ChoiceOverlay(props) {
-  const { sp, myId, solo, busyIdx = null, onPick } = props;
+  const { sp, myId, solo, busyIdx = null, onPick, folded, onFold } = props;
   const [sel, setSel] = /** @type {[number | null, (v: number | null) => void]} */ (useState(null));
-  // 收起: folded until 展开; a new draft (another family, round or card set) opens unfolded
-  const [collapsed, setCollapsed] = useState(false);
-  const draftKey = sp ? `${sp.family}|${pubRound(props.pub)}|${(sp.cards || []).map((c) => c?.idx).join(',')}` : '';
-  useEffect(() => { setCollapsed(false); }, [draftKey]);
   const armed = armedCard(sel, sp, { myId, solo, busyIdx });
   const turnFlash = useTurnFlash(!props.personal && !solo && !!sp && sp.turnPid === myId && sp.pickOf?.get?.(myId) == null); // local patch (a personal pick — 教鞭 — never flashes 「轮到你」: decision 13, 2026-10-09)
   // a selection whose card cannot be picked any more (taken, the turn moved on, a pick in flight) is dropped
@@ -276,9 +285,9 @@ export function ChoiceOverlay(props) {
     setSel(r.armed);
     if (r.pick != null) onPick(r.pick);
   };
-  if (collapsed) return html`<${ChoicePill} sp=${sp} myId=${myId} solo=${solo} personal=${!!props.personal} onExpand=${() => setCollapsed(false)} />`;
+  if (folded) return html`<${ChoicePill} sp=${sp} myId=${myId} solo=${solo} personal=${!!props.personal} onExpand=${() => onFold(false)} />`;
   return html`<${ChoiceView} ...${props} armed=${armed} onTap=${tap} turnFlash=${turnFlash}
-    onConfirm=${() => { if (armed != null) tap(armed); }} onDisarm=${() => setSel(null)} onCollapse=${() => { setSel(null); setCollapsed(true); }} />`;
+    onConfirm=${() => { if (armed != null) tap(armed); }} onDisarm=${() => setSel(null)} onCollapse=${() => { setSel(null); onFold(true); }} />`;
 }
 
 const pubRound = (/** @type {Pub | null | undefined} */ pub) => (pub && Number.isFinite(pub.round) ? pub.round : '');
