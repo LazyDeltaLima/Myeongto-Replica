@@ -51,6 +51,7 @@ import { isRulePreset, rulesetKey, ASCENSION_PRESET, RULE_PRESETS, DEFAULT_PRESE
 import { DEFAULT_SEASON } from '../../../shared/seasons.js';
 import { ASCENSION_PICKS } from '../../../shared/ascensionCards.js';
 import { isObj } from '../../../shared/values.js';
+import { topUnitRows } from '../../../shared/roundDamage.js';
 import { isSoloMatch } from './gameLogic/shared.js';
 
 /** Current record-envelope version (bump + add a MIGRATIONS step when the record shape changes). */
@@ -224,8 +225,8 @@ function normalizePlayerRow(raw, quit = false) {
   const bonds = (Array.isArray(p.bonds) ? p.bonds : []).filter(isObj).slice(0, MAX_BONDS).map((b) => ({
     bondId: str(b.bondId) || str(b.id) || '', layers: int(b.layers, 0), active: bool(b.active),
   })).filter((b) => b.bondId);
-  // the result screen's 伤害 / 联防 tabs (server/match/unitTally.js): the top MAX_UNITS operators, numbers rounded
-  const units = (Array.isArray(p.units) ? p.units : []).filter(isObj).slice(0, MAX_UNITS).map((u) => {
+  // the result screen's 伤害 / 联防 tabs (server/match/unitTally.js): MAX_UNITS operators, numbers rounded
+  const units = topUnitRows((Array.isArray(p.units) ? p.units : []).filter(isObj), MAX_UNITS).map((u) => {
     /** @type {UnitRow} */
     const e = { id: str(u.id) || '', golden: bool(u.golden), tier: int(u.tier, 0), dmg: pos(u.dmg), final: pos(u.final), hidden: pos(u.hidden) };
     for (const k of /** @type {const} */ (['byType', 'finalByType', 'hiddenByType'])) if (Array.isArray(u[k]) && u[k].length === 4) e[k] = u[k].map(pos);

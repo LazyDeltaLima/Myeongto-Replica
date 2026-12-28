@@ -32,7 +32,9 @@ export const MIN_COLOR_DE = 15;
  *   a normalized result unit row (normalizeResult)
  * @typedef {{ playerId: string, units?: ChartUnit[], unite?: { sent?: number, through?: number }|null, [key: string]: any }} ChartPlayer
  * @typedef {{ maxHp: number, dealt: number }} BossPool
- * @typedef {{ playerId: string, unit: ChartUnit, total: number, leader: number, totalParts: number[]|null, leaderParts: number[]|null }} RankRow
+ * @typedef {'sum'|'final'|'hidden'} LeaderRound a leader round, or 'sum' = both
+ * @typedef {'all'|LeaderRound} DamageView the damage tab's view: the whole match's damage, or the leader damage of a round
+ * @typedef {{ playerId: string, unit: ChartUnit, value: number, parts: number[]|null }} RankRow
  */
 /** @param {number} c */
 const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -80,10 +82,12 @@ export function playerColors(players) {
 }
 
 /** A unit row's leader damage for a round choice: 'sum' (both rounds), 'final' or 'hidden'. */
-/** @param {ChartUnit} u @param {'sum'|'final'|'hidden'} [round] */
+/** @param {ChartUnit} u @param {LeaderRound} [round] */
 export const leaderOf = (u, round = 'sum') => (round === 'final' ? u.final || 0 : round === 'hidden' ? u.hidden || 0 : (u.final || 0) + (u.hidden || 0));
-/** Its leader damage by type for the same choice. @param {ChartUnit} u @param {'sum'|'final'|'hidden'} [round] @returns {number[]} */
+/** Its leader damage by type for the same choice. @param {ChartUnit} u @param {LeaderRound} [round] @returns {number[]} */
 export const leaderTypesOf = (u, round = 'sum') => [0, 1, 2, 3].map((i) => (round === 'hidden' ? 0 : u.finalByType?.[i] || 0) + (round === 'final' ? 0 : u.hiddenByType?.[i] || 0));
+/** A unit row's number in a view of the damage tab. @param {ChartUnit} u @param {DamageView} view */
+const damageOf = (u, view) => (view === 'all' ? u.dmg || 0 : leaderOf(u, view));
 /** Sum of a 联防 assist map. */
 /** @param {ChartUnit | null | undefined} u */
 export const assistSum = (u) => (u && u.assist ? Object.values(u.assist).reduce((s, n) => s + (Number(n) || 0), 0) : 0);
@@ -93,35 +97,41 @@ export const assistSum = (u) => (u && u.assist ? Object.values(u.assist).reduce(
 export const hasUnitCharts = (r) => !!(r && Array.isArray(r.players) && r.players.some((p) => Array.isArray(p.units) && p.units.length));
 
 /**
- * The damage tab's ranking: every operator of every player, sorted by the chosen column; `totalParts` / `leaderParts` =
- * each number's shares by damage type (damageShares, null without them).
- * @param {ChartPlayer[]} players normalized result players (units)
- * @param {{ sort?: 'total'|'leader', round?: 'sum'|'final'|'hidden' }} [o]
- * @returns {RankRow[]}
+ * The views the damage tab offers: the whole match, then the leader rounds that were fought (their sum when both were).
+ * @param {{ final?: BossPool|null, hidden?: BossPool|null } | null | undefined} bossPools
+ * @returns {DamageView[]}
  */
-export function damageRanking(players, { sort = 'leader', round = 'sum' } = {}) {
-  /** @type {RankRow[]} */
-  const rows = [];
-  for (const p of players || []) for (const u of p.units || []) {
-    const total = u.dmg || 0, leader = leaderOf(u, round);
-    if (total > 0 || leader > 0) rows.push({ playerId: p.playerId, unit: u, total, leader, totalParts: damageShares(u.byType), leaderParts: damageShares(leaderTypesOf(u, round)) });
-  }
-  const key = sort === 'total' ? (/** @type {{ total: number }} */ x) => x.total : (/** @type {{ leader: number }} */ x) => x.leader;
-  return rows.sort((a, b) => key(b) - key(a) || b.total - a.total);
+export function damageViews(bossPools) {
+  const f = !!bossPools?.final, h = !!bossPools?.hidden;
+  return ['all', ...(f && h ? /** @type {const} */ (['sum']) : []), ...(f ? /** @type {const} */ (['final']) : []), ...(h ? /** @type {const} */ (['hidden']) : [])];
 }
 
 /**
- * A player's sum over its units: 'total' damage or a round's leader damage.
- * @param {ChartPlayer | null | undefined} p @param {'total'|'leader'} [what] @param {'sum'|'final'|'hidden'} [round]
+ * The damage tab's ranking in a view: only the operators that dealt that view's damage, most first; `parts` = its shares
+ * by damage type (damageShares, null without them).
+ * @param {ChartPlayer[]} players normalized result players (units)
+ * @param {DamageView} [view]
+ * @returns {RankRow[]}
  */
-export function playerSum(p, what = 'total', round = 'sum') {
-  return (p && p.units ? p.units : []).reduce((/** @type {number} */ s, /** @type {ChartUnit} */ u) => s + (what === 'total' ? u.dmg || 0 : leaderOf(u, round)), 0);
+export function damageRanking(players, view = 'sum') {
+  /** @type {RankRow[]} */
+  const rows = [];
+  for (const p of players || []) for (const u of p.units || []) {
+    const value = damageOf(u, view);
+    if (value > 0) rows.push({ playerId: p.playerId, unit: u, value, parts: damageShares(view === 'all' ? u.byType : leaderTypesOf(u, view)) });
+  }
+  return rows.sort((a, b) => b.value - a.value || (b.unit.dmg || 0) - (a.unit.dmg || 0));
+}
+
+/** A player's sum over its units in a view. @param {ChartPlayer | null | undefined} p @param {DamageView} [view] */
+export function playerSum(p, view = 'all') {
+  return (p && p.units ? p.units : []).reduce((/** @type {number} */ s, /** @type {ChartUnit} */ u) => s + damageOf(u, view), 0);
 }
 
 /**
  * The leader pool of a round choice (m.result bossPools): { maxHp, dealt } summed for 'sum', or null when the round
  * was not fought.
- * @param {{ final?: BossPool|null, hidden?: BossPool|null } | null | undefined} bossPools @param {'sum'|'final'|'hidden'} [round]
+ * @param {{ final?: BossPool|null, hidden?: BossPool|null } | null | undefined} bossPools @param {LeaderRound} [round]
  */
 export function leaderPool(bossPools, round = 'sum') {
   const f = bossPools && bossPools.final, h = bossPools && bossPools.hidden;

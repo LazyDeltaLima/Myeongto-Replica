@@ -119,7 +119,6 @@
 .rch { display: flex; flex-direction: column; gap: .12rem; padding: .04rem 0 .1rem; animation: card-in var(--t-slow) var(--ease-out) backwards; }
 .rch-cap { font-size: max(.12rem, var(--rs)); color: var(--text-dim); font-weight: 400; letter-spacing: 0; }
 .rch-empty { padding: .4rem 0; text-align: center; color: var(--text-lo); font-size: max(.16rem, var(--rm)); }
-.rch-sub { display: flex; align-items: center; gap: .1rem; }
 .rch-seg-ctl { display: inline-flex; align-self: flex-start; border: 1px solid var(--line-2); }
 .rch-seg-ctl button { font: inherit; font-size: max(.13rem, var(--rm)); white-space: nowrap; padding: .03rem .14rem; color: var(--text-lo); background: transparent; border: 0; cursor: pointer; }
 .rch-seg-ctl button + button { border-left: 1px solid var(--line-2); }
@@ -144,7 +143,8 @@
 .rch-types span { gap: max(.05rem, 4px); }
 .rch-types span::before { width: max(.1rem, 7px); height: max(.1rem, 7px); }
 .rch-rank { display: flex; flex-direction: column; gap: 1px; }
-.rch-row { display: grid; grid-template-columns: max(.26rem, 15px) max(.5rem, 26px) minmax(max(1.2rem, 84px), max(2.2rem, 130px)) minmax(0, 1fr) max(.66rem, 40px) minmax(0, 1fr) max(.66rem, 40px); gap: max(.1rem, 5px); align-items: center; padding: .03rem .06rem; background: rgba(11, 15, 13, .85); }
+.rch-row { display: grid; gap: max(.1rem, 5px); align-items: center; padding: .03rem .06rem; background: rgba(11, 15, 13, .85); }
+.rch-row.is-dmg { grid-template-columns: max(.26rem, 15px) max(.5rem, 26px) minmax(max(1.2rem, 84px), max(2.2rem, 130px)) minmax(0, 1fr) max(.66rem, 46px) max(.66rem, 40px); }
 .rch-row.is-one { grid-template-columns: max(.26rem, 15px) max(.5rem, 26px) minmax(max(1.2rem, 84px), max(2.2rem, 130px)) minmax(0, 1fr) max(.4rem, 22px) max(1.4rem, 104px); }
 .rch-row:hover { background: rgba(78, 216, 175, .05); }
 .rch-row.is-head { background: none; padding-top: 0; padding-bottom: 0; border-bottom: 1px solid var(--line); }
@@ -161,13 +161,11 @@
 .rch-nm em { font-style: normal; color: var(--text-dim); margin-left: .06rem; }
 .rch-track { height: .16rem; position: relative; min-width: 0; }
 .rch-bar { position: absolute; left: 0; top: 0; bottom: 0; min-width: 2px; border-radius: 0 4px 4px 0; }
-.rch-track.is-off .rch-bar { opacity: .4; }
 .rch-val { text-align: right; font-size: max(.17rem, calc(var(--rm) + 1px)); color: #fff; white-space: nowrap; }
-.rch-val.is-off { font-size: max(.15rem, var(--rm)); color: var(--text-lo); }
 .rch-by { font-size: max(.12rem, var(--rs)); color: var(--text-lo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rch-colh { font: inherit; grid-column: span 2; text-align: left; background: none; border: 0; border-bottom: 2px solid transparent; padding: .02rem 0 .05rem; font-size: max(.13rem, var(--rm)); white-space: nowrap; color: var(--text-lo); cursor: pointer; display: flex; justify-content: space-between; gap: .06rem; }
-.rch-colh[aria-pressed="true"] { color: var(--text-hi); border-bottom-color: var(--mint-500); }
-.rch-colh[aria-pressed="true"]::after { content: '▼'; font-size: max(.09rem, 8px); color: var(--mint-400); align-self: center; }
+.rch-colh { grid-column: 4 / span 2; padding: .02rem 0 .05rem; font-size: max(.13rem, var(--rm)); white-space: nowrap; color: var(--text-lo); }
+.rch-colh.is-pct { grid-column: 6; justify-self: end; }
+.rch-pct { text-align: right; font-size: max(.15rem, var(--rm)); color: var(--text-lo); white-space: nowrap; }
 .rch-more { font: inherit; align-self: flex-start; font-size: max(.13rem, var(--rm)); color: var(--mint-400); background: none; border: 0; padding: .02rem; cursor: pointer; }
 .rch-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; }
 .rch-tiles > div { display: flex; flex-direction: column; padding: .05rem .12rem; background: #0e1210; box-shadow: 0 0 0 1px var(--line); min-width: 0; }
@@ -212,10 +210,9 @@
   width: var(--rpk-pop); box-sizing: border-box; background: rgba(14, 20, 18, .97); border: 1px solid rgba(255, 255, 255, .16); text-align: left; }
 .rpk__pop.is-up { top: auto; bottom: calc(100% + 2px); }
 @media (prefers-reduced-motion: reduce) { .rpk { animation: none; } }
-/* a short screen (phone landscape): the longest card label and the sortable column heads stay on one line at 740 */
+/* a short screen (phone landscape): the longest card label stays on one line at 740 */
 @media (max-height: 500px) {
   .rstat { padding-inline: .08rem; gap: .02rem; }
   .rstat > span:first-child { letter-spacing: -.03em; }
-  .rch-colh { font-size: var(--rs); }
 }
 @media (prefers-reduced-motion: reduce) { .rch, .rch-seg { animation: none; transition: none; } }

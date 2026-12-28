@@ -315,7 +315,7 @@ describe('multi-device (Chrome device emulation)', { skip: !ENABLED && 'set SP_E
           await sleep(300);
           await sweep(page, `${dev} ${q} with ⋯ open`);
         }
-        if (q.startsWith('phase=RESULT')) { // the 伤害 / 联防 tabs: the round switch, the player chips, the column heads
+        if (q.startsWith('phase=RESULT')) { // the 伤害 / 联防 tabs: the damage views, the player chips
           for (const [i, own] of [[1, '.rch-seg-ctl'], [2, '.rch-legend']]) {
             await page.evaluate((n) => document.querySelectorAll('.result__tabs .tabs__tab')[n]?.click(), i);
             await page.waitForSelector(own, { timeout: 5000 });

@@ -20,6 +20,8 @@
 //
 // Pure bookkeeping on the PlayerState (`unitTally`): nothing here reads or changes what a battle does.
 
+import { topUnitRows } from '../../shared/roundDamage.js';
+
 /** Most rows a player's result carries (the screen ranks the top ones; the stored match records keep fewer). */
 const MAX_UNIT_ROWS = 24;
 
@@ -135,7 +137,7 @@ export function ownedKeys(gd, ps) {
 
 /**
  * The player's rows for m.result: every operator that dealt damage or knocked out another player's enemy, most damage
- * first, at most MAX_UNIT_ROWS. `sold`: the operator was no longer the player's (ownedKeys) at the end of the match, or
+ * first, at most MAX_UNIT_ROWS (topUnitRows). `sold`: the operator was no longer the player's (ownedKeys) at the end of the match, or
  * for an eliminated or departed player when it went out: the elimination itself takes every piece (PlayerState.ownedAtOut).
  * @param {GameData} gd
  * @param {PlayerState} ps
@@ -161,6 +163,5 @@ export function unitRows(gd, ps) {
     if (assistSum) e.assist = { ...r.assist };
     rows.push(e);
   }
-  rows.sort((a, b) => b.dmg - a.dmg || (b.final + b.hidden) - (a.final + a.hidden));
-  return rows.slice(0, MAX_UNIT_ROWS);
+  return topUnitRows(rows, MAX_UNIT_ROWS);
 }

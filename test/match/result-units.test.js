@@ -187,6 +187,14 @@ test('unitRows: one row per base chess through an elite promotion; sold operator
   assert.equal(rows[0].id, 'chess_x_b', 'most damage first');
 });
 
+test('unitRows: past the row cap an operator that hit a leader stays before one with more damage that did not', () => {
+  const ps = fakePs(Array.from({ length: 30 }, (_, i) => ({ uid: i + 1, kind: 'chess', id: `chess_n${i}_a` })));
+  tallyBattle(gd, ps, Array.from({ length: 29 }, (_, i) => ({ uid: i + 1, dmg: 1000 - i })));
+  tallyBattle(gd, ps, [{ uid: 30, dmg: 5, boss: 5 }], { boss: 'final', bossCap: 5 });
+  const rows = unitRows(gd, ps);
+  assert.deepEqual([rows.length, rows[0].id, rows[22].id, rows[23].id, rows[23].final], [24, 'chess_n0_a', 'chess_n22_a', 'chess_n29_a', 5]);
+});
+
 test('b.result wire check: the unit fields are optional and bounded (boss ≥ 0, assist a small id → count map, ownerUid a uid)', () => {
   const base = { reason: 'cleared', time: 10, killed: 0, total: 0, errors: 0, perPlayer: { p_0: { killed: 0, total: 0, leaked: [], perfect: true, layerGains: {}, unitsEnd: [], unitStats: [] } } };
   const withUnit = (u) => ({ ...base, perPlayer: { p_0: { ...base.perPlayer.p_0, unitStats: [{ uid: 1, defId: 'char_x', dmg: 1, kills: 0, heal: 0, taken: 0, attacks: 0, ...u }] } } });

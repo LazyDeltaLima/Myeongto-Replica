@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  playerColors, colorDistance, DEFAULT_PLAYER_COLORS, SPARE_PLAYER_COLORS, MIN_COLOR_DE, damageRanking, playerSum, leaderPool,
+  playerColors, colorDistance, DEFAULT_PLAYER_COLORS, SPARE_PLAYER_COLORS, MIN_COLOR_DE, damageRanking, damageViews, playerSum, leaderPool,
   uniteFlows, hasUnitCharts, normalizeResult, leaderTypesOf,
 } from '../../public/js/ui/gameLogic.js';
 import { buildRecord, recordToResult, compactRecord } from '../../public/js/ui/stats.js';
@@ -54,24 +54,30 @@ const players = [
   { playerId: 'b', units: [{ id: 'z', dmg: 500, final: 0, hidden: 0, assist: { a: 2 } }, { id: 'w', dmg: 0, final: 0, hidden: 0 }], unite: { sent: 5, through: 1 } },
 ];
 
-test('damage ranking: sorted by the chosen column, zero rows dropped; player sums and the leader pool of a round', () => {
-  assert.deepEqual(damageRanking(players, { sort: 'total' }).map((x) => x.unit.id), ['x', 'z', 'y']);
-  assert.deepEqual(damageRanking(players, { sort: 'leader', round: 'sum' }).map((x) => [x.unit.id, x.leader]), [['y', 300], ['x', 150], ['z', 0]]);
-  assert.deepEqual(damageRanking(players, { sort: 'leader', round: 'hidden' })[0].unit.id, 'x');
-  assert.deepEqual([playerSum(players[0], 'total'), playerSum(players[0], 'leader', 'final')], [1000, 400]);
+test('damage ranking: a view lists only the operators that dealt its damage; player sums and the leader pool of a round', () => {
+  assert.deepEqual(damageRanking(players, 'all').map((x) => x.unit.id), ['x', 'z', 'y']);
+  assert.deepEqual(damageRanking(players, 'sum').map((x) => [x.unit.id, x.value]), [['y', 300], ['x', 150]], 'z never hit a leader');
+  assert.deepEqual(damageRanking(players, 'hidden').map((x) => x.unit.id), ['x']);
+  assert.deepEqual([playerSum(players[0], 'all'), playerSum(players[0], 'final')], [1000, 400]);
   const pools = { final: { maxHp: 1000, dealt: 1000 }, hidden: { maxHp: 800, dealt: 600 } };
   assert.deepEqual(leaderPool(pools, 'sum'), { maxHp: 1800, dealt: 1600 });
   assert.deepEqual(leaderPool(pools, 'hidden'), { maxHp: 800, dealt: 600 });
   assert.equal(leaderPool({ final: null, hidden: null }, 'sum'), null);
 });
 
+test('damage views: the whole match, then the leader rounds that were fought', () => {
+  const f = { maxHp: 1000, dealt: 1 };
+  assert.deepEqual([damageViews({ final: f, hidden: f }), damageViews({ final: f, hidden: null }), damageViews({ final: null, hidden: null }), damageViews(null)],
+    [['all', 'sum', 'final', 'hidden'], ['all', 'final'], ['all'], ['all']]);
+});
+
 test('damage ranking: each number\'s shares by damage type follow the round choice; without type numbers there are none', () => {
   const u = { id: 'x', dmg: 100, final: 40, hidden: 10, byType: [75, 25, 0, 0], finalByType: [0, 40, 0, 0], hiddenByType: [0, 0, 10, 0] };
-  const row = (round) => damageRanking([{ playerId: 'a', units: [u] }], { round })[0];
-  assert.deepEqual([row('sum').totalParts, row('sum').leaderParts], [[0.75, 0.25, 0, 0], [0, 0.8, 0.2, 0]]);
-  assert.deepEqual([row('final').leaderParts, row('hidden').leaderParts], [[0, 1, 0, 0], [0, 0, 1, 0]]);
+  const row = (view) => damageRanking([{ playerId: 'a', units: [u] }], view)[0];
+  assert.deepEqual([row('all').parts, row('sum').parts], [[0.75, 0.25, 0, 0], [0, 0.8, 0.2, 0]]);
+  assert.deepEqual([row('final').parts, row('hidden').parts], [[0, 1, 0, 0], [0, 0, 1, 0]]);
   assert.deepEqual(leaderTypesOf({ id: 'y' }), [0, 0, 0, 0]);
-  assert.deepEqual([damageRanking(players)[0].totalParts, damageRanking(players)[0].leaderParts], [null, null], 'an older payload: plain bars');
+  assert.equal(damageRanking(players)[0].parts, null, 'an older payload: plain bars');
 });
 
 test('联防 flows: helper → leaker pairs, per-leaker rescued / sent / through, operator ranking', () => {
@@ -112,5 +118,8 @@ test('stats record: a settled record keeps the tabs\' fields for the re-view (bo
   const big = raw();
   big.players[0].units = Array.from({ length: 30 }, (_, i) => ({ id: `chess_${i}`, dmg: i }));
   assert.equal(buildRecord(big, { myId: 'me', now: 1 }).players[0].units.length, 16, 'a stored record keeps the top 16');
+  big.players[0].units[2].final = 1; // little damage, but on the leader: the leader views list it
+  const kept = buildRecord(big, { myId: 'me', now: 1 }).players[0].units;
+  assert.deepEqual([kept.length, kept.at(-1).id, kept[0].id], [16, 'chess_2', 'chess_29']);
   assert.equal(compactRecord(rec).players[0].units, undefined);
 });

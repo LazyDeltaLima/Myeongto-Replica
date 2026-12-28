@@ -13,6 +13,22 @@
 export const DAMAGE_TYPES = Object.freeze(['phys', 'arts', 'true', 'elemental']);
 
 /**
+ * The operator rows a capped result keeps (m.result players[].units, server/match/unitTally.js; the stored match record,
+ * public/js/ui/stats.js), most damage first. An operator that hit a leader is kept before one that did not: the result
+ * screen lists a leader round's operators by themselves, and one that joined late has little damage over the match.
+ * @template {{ dmg?: number, final?: number, hidden?: number }} T
+ * @param {T[]} rows @param {number} max
+ * @returns {T[]}
+ */
+export function topUnitRows(rows, max) {
+  const n = (/** @type {unknown} */ v) => Number(v) || 0;
+  const leader = (/** @type {T} */ u) => n(u.final) + n(u.hidden);
+  const byDamage = (/** @type {T} */ a, /** @type {T} */ b) => n(b.dmg) - n(a.dmg) || leader(b) - leader(a);
+  const hit = (/** @type {T} */ u) => (leader(u) > 0 ? 1 : 0);
+  return [...rows].sort((a, b) => hit(b) - hit(a) || byDamage(a, b)).slice(0, max).sort(byDamage);
+}
+
+/**
  * A battle's units of one player in the unitStats shape the fold reads ({ uid, ownerUid, dmg, heal, byType }): the sim's
  * lifecycle.js result, taken from the live units.
  * @param {any[]|undefined} units Battle.players[i].units
