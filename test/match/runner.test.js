@@ -3,12 +3,13 @@
 // b.progress / b.result when authoritative (valid protocol frames, the same result as the server's simulation),
 // fast-forward to `elapsed`, b.end (forced / takeover), the hidden-tab pump, the boss pool sync, phase clearing, the live
 // leak count of normal fields (state().leaks, user playtest #3 item 2), the own battle stepping off screen while a
-// teammate's is shown (state().mine).
+// teammate's is shown (state().mine), a battle whose numbers cannot be read (battleProgress / uniteLeft throw).
 import { runeMul } from '../../shared/potential.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createBattleRunner, ticksPerFrameCap, REPLICA_LEAD_S, REPLICA_LEAD_MAX_S } from '../../public/js/battle/runner.js';
 import { createStore, initialState } from '../../public/js/store.js';
+import { errorLog, clearErrorLog } from '../../public/js/diag.js';
 import * as specMod from '../../server/sim/spec.js';
 import { DataSource } from '../../server/sim/simdata.js';
 import { validateC2S } from '../../shared/protocol.js';
@@ -30,7 +31,7 @@ function fakeNet() {
   return n;
 }
 
-function rig({ hidden = false } = {}) {
+function rig({ hidden = false, spec = specMod } = {}) {
   let t = 1000;
   const frames = [];
   const intervals = [];
@@ -44,7 +45,7 @@ function rig({ hidden = false } = {}) {
     caf: () => {},
     setInterval: (fn) => { intervals.push(fn); return intervals.length; },
     clearInterval: () => {},
-    loadSim: async () => ({ spec: specMod, ds: DS }),
+    loadSim: async () => ({ spec, ds: DS }),
     logger: { error() {}, warn() {}, info() {}, debug() {} },
   });
   const feed = { snaps: [], evs: [], fields: [] };
@@ -646,4 +647,51 @@ test('live unit stats (user playtest #4 item 7): unitStats(id) reads the battle 
   assert.equal(r.runner.unitStats(ally.id), null, 'nothing on screen after the battles were dropped');
   assert.equal(r.runner.unitIdOf(ally.uid, ally.ownerId), null);
   r.runner.dispose();
+});
+
+/** What the runner told the error log: [detail, count] of its entries. */
+const toldByRunner = () => errorLog().filter((x) => x.source === 'runner').map((x) => [x.detail, x.count]);
+
+test('battleProgress throws: the frames go on and the battle still ends with its b.result; each place is told once per battle', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  clearErrorLog();
+  const start = realStart(7309);
+  let calls = 0;
+  const r = rig({ spec: { ...specMod, battleProgress() { calls++; throw new Error('no progress'); } } });
+  r.net.emit('b.start', start);
+  await r.settle();
+  const e = r.runner._entries.get(start.battleId);
+  assert.ok(e, 'the battle was built and shown');
+  const snaps = r.feed.snaps.length;
+  const why = 'runner.js progress() must not throw: frame() then never schedules the next one and the field stands still (docs/rules/sim.md 「진행 보고가 끊긴 담당 브라우저」)';
+  assert.doesNotThrow(() => r.advance(3000), why);
+  assert.ok(calls >= 3, `the reports were tried (${calls})`);
+  assert.ok(r.feed.snaps.length - snaps >= 170, `${r.feed.snaps.length - snaps} frames in 3 s — ${why}`);
+  for (let i = 0; i < 400 && !e.done; i++) r.advance(1000, 50);
+  assert.ok(e.done, 'finished');
+  await r.settle();
+  assert.deepEqual(r.net.sent.map((x) => x.t), ['b.result'], 'no report, the result all the same');
+  assert.equal(r.store.get().match.battle.done, true, 'the end is published');
+  assert.deepEqual(toldByRunner().sort(), [['battle progress failed', 1], ['leak count failed', 1]]);
+  r.runner.dispose();
+  clearErrorLog();
+});
+
+test('uniteLeft throws: the 联防 field keeps its frames and its last count, told once', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  clearErrorLog();
+  const start = realStart(7309);
+  let calls = 0;
+  const r = rig({ spec: { ...specMod, uniteLeft() { calls++; throw new Error('no count'); } } });
+  r.net.emit('b.start', { ...start, kind: 'unite', fieldId: 'u1', authoritative: false });
+  await r.settle();
+  const snaps = r.feed.snaps.length;
+  // (a spawn moves the count's mark: the read is tried again)
+  for (let i = 0; i < 60 && calls < 3; i++) r.advance(1000, 50);
+  assert.ok(calls >= 3, `the count was read again (${calls})`);
+  assert.ok(r.feed.snaps.length > snaps, 'the frames go on');
+  assert.equal(r.runner.state().uniteLeft, null, 'the last count (none yet)');
+  assert.deepEqual(toldByRunner(), [['unite left count failed', 1]]);
+  r.runner.dispose();
+  clearErrorLog();
 });

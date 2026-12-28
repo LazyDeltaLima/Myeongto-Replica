@@ -6074,6 +6074,9 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   전투가 원래 끝날 때 풀린다. 일시정지(솔로)는 감시를 멈추고 푼 뒤 정지 시간만큼 미룬다(`pause.js`).
 - 재발 방지: `test/match/clientCombat.test.js` 「a connected client that stops reporting」(감시를 끄면 60초 뒤에야 넘겨받아 실패), 기한 쪽은
   같은 파일 「keeps reporting progress but never sends its result」·`test/match/leftovers.test.js` 「solo pause」.
+- 브라우저가 보고할 값을 읽다가 던져도(`spec.js battleProgress`·`uniteLeft`) 전투 화면은 계속 돌고 결과도 보낸다: 그 보고만 건너뛰고 전투마다 자리별로
+  한 번 오류 기록에 남긴다(`battle/runner.js readFailed`, 문제 제보의 진단 정보에 실림). 막지 않으면 다음 프레임이 안 잡혀 화면이 선다.
+  보고가 계속 실패하면 위의 침묵 감시가 전장을 넘겨받는다. 재발 방지: `test/match/runner.test.js` 「battleProgress throws」·「uniteLeft throws」.
 
 ## 전투 포기 (관리자 결정 2026-11-18, PR #21, 공식에 없는 기능)
 

@@ -126,7 +126,7 @@ import { data as appData } from '../data.js';
  *   members: string[], t0: number, lastProgressAt: number, topSent: string | null, done: boolean, resultSent: boolean,
  *   authGt: number | null, authGtAt: number, result: Bag | null, delivery: 'pending' | 'delivered' | 'undelivered' | null,
  *   leaks: number, leakMark: string, left: Record<string, number> | null, live: LayerMap | null, temp: LayerMap | null,
- *   layerSum: number, held: EvTuple[], stale: boolean, slices: EvSlice[] }} Entry
+ *   layerSum: number, held: EvTuple[], stale: boolean, slices: EvSlice[], told: Set<string> }} Entry
  */
 
 /**
@@ -405,6 +405,17 @@ export function createBattleRunner(deps) {
   }
 
   /**
+   * Reading a battle's numbers failed: the battle and its frames go on without them. Told once per battle and place
+   * (console, and the error log a player's report carries): the same mistake comes back with every report.
+   */
+  function readFailed(/** @type {Entry} */ e, /** @type {string} */ what, /** @type {unknown} */ err) {
+    if (e.told.has(what)) return;
+    e.told.add(what);
+    console.warn(`[runner] ${what} failed`, err);
+    recordError('runner', err, `${what} failed`);
+  }
+
+  /**
    * Re-count an entry's leaks when its battle recorded a new one (Battle.leakedCount) or ended (timeout leaks, and the
    * final result): the settle rule's count, leaked entries with counted !== false (/sim/spec.js battleProgress).
    * 联防: each leaker's enemies still standing (/sim/spec.js uniteLeft) whenever a kill, a leak, a spawn or the end
@@ -419,7 +430,7 @@ export function createBattleRunner(deps) {
     if (mark === e.leakMark) return;
     e.leakMark = mark;
     let n = e.leaks;
-    try { n = Math.max(0, Math.trunc(Number(e.sim.spec.battleProgress(b).leaks) || 0)); } catch { /* keep the last count */ }
+    try { n = Math.max(0, Math.trunc(Number(e.sim.spec.battleProgress(b).leaks) || 0)); } catch (err) { readFailed(e, 'leak count', err); } // (keeps the last count)
     if (n !== e.leaks) { e.leaks = n; leaksDirty = true; }
   }
 
@@ -429,7 +440,7 @@ export function createBattleRunner(deps) {
     if (mark === e.leakMark) return;
     e.leakMark = mark;
     let left = e.left;
-    try { left = e.sim.spec.uniteLeft(b) || left; } catch { /* keep the last count */ }
+    try { left = e.sim.spec.uniteLeft(b) || left; } catch (err) { readFailed(e, 'unite left count', err); } // (keeps the last count)
     if (JSON.stringify(left) !== JSON.stringify(e.left)) { e.left = left; leaksDirty = true; }
   }
 
@@ -585,12 +596,24 @@ export function createBattleRunner(deps) {
     if (e && e.battle.finished && (e.held.length || e.stale)) emitFrame(e, false);
   }
 
+  /**
+   * Report an authoritative battle (b.progress) when one is due. A report that cannot be built is skipped, never thrown:
+   * frame() must reach its schedule() and finished() its b.result.
+   */
   function progress(/** @type {Entry} */ e, force = false) {
     if (!e.authoritative || e.resultSent || !net) return;
     const t = now();
     const every = bossLike(e) ? 250 : 1000;
     if (!force && t - e.lastProgressAt < every) return;
     e.lastProgressAt = t;
+    /** @type {Bag} */
+    let msg;
+    try { msg = progressMsg(e); } catch (err) { readFailed(e, 'battle progress', err); return; }
+    try { net.send('b.progress', msg); } catch { /* offline */ }
+  }
+
+  /** The b.progress of an entry's battle now (shared/protocol.js). */
+  function progressMsg(/** @type {Entry} */ e) {
     const p = e.sim.spec.battleProgress(e.battle);
     /** @type {Bag} */
     const msg = { battleId: e.battleId, gt: Math.min(1e5, p.gt), killed: Math.min(p.killed, p.total), total: Math.min(1e5, p.total), done: !!p.done };
@@ -623,7 +646,7 @@ export function createBattleRunner(deps) {
       // 联防: the leakers' enemies still standing (shared/protocol.js b.progress `left`, ≤ RESULT_LIMITS.players)
       if (p.left) msg.left = Object.fromEntries(Object.entries(p.left).slice(0, RESULT_LIMITS.players));
     }
-    try { net.send('b.progress', msg); } catch { /* offline */ }
+    return msg;
   }
 
   function finished(/** @type {Entry} */ e) {
@@ -853,6 +876,8 @@ export function createBattleRunner(deps) {
       // heldAt = the game time each was drained at), and whether that backlog overflowed (the next frame re-enters the
       // view from the field meta); the event batches of the current sliced step (stepEntry)
       held: [], stale: false, slices: [],
+      // the reads of its numbers that failed and were told (readFailed)
+      told: new Set(),
     }));
     noteAuthGt(e, lastPool);
     pending.set(e.battleId, e);
