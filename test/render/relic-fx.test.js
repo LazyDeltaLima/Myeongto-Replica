@@ -19,6 +19,8 @@ import { atPrep, hold, melee, normalSpec, opsOf, ranged } from '../match/ascensi
 
 const INDEX = new URL('../../public/assets/local/fx/index.json', import.meta.url);
 const GRUDGES = 'rogue_6_relic_artifact_7';
+/** The knock-outs that make its ATK +100 %, where the effect shows. */
+const GRUDGES_SHOWN = Math.ceil(1 / ascensionRelic(GRUDGES).values.atk);
 /** relic → the prefab its one operator wears (集成战略: the relic's blackboard `effect`). */
 const ONE = {
   rogue_1_relic_m10: 'relic/relic_1_m17_buff_01_start', rogue_3_relic_fight_8: 'rogue/rogue_3_relic_fight_8',
@@ -103,19 +105,19 @@ test('several relics on one operator each show their own effect', () => {
   assert.deepEqual([...wantedStatusFx(v, new Map()).keys()].sort(), [...RELIC_FX].sort());
 });
 
-test('仇名录: every operator deployed from 500 knock-outs on, not the ones on the field as the count gets there', () => {
+test('仇名录: every operator deployed from +100 % ATK on, not the ones on the field as the count gets there', () => {
   const { m, ps } = atPrep();
   hold(ps, GRUDGES);
   const start = (kills) => { ps.relics[0].kills = kills; const w = watch(normalSpec(m, ps)); w.b.step(); return w; };
-  const at500 = start(500);
-  assert.deepEqual([...at500.shown()].sort((x, y) => x[0] - y[0]), opsOf(at500.b, ps).map((u) => [u.id, [EVERY]]).sort((x, y) => x[0] - y[0]));
-  const { b, shown } = start(499);
+  const full = start(GRUDGES_SHOWN);
+  assert.deepEqual([...full.shown()].sort((x, y) => x[0] - y[0]), opsOf(full.b, ps).map((u) => [u.id, [EVERY]]).sort((x, y) => x[0] - y[0]));
+  const { b, shown } = start(GRUDGES_SHOWN - 1);
   assert.equal(shown().size, 0, 'one short');
   const [u, killer] = opsOf(b, ps);
   while (!b.enemies.some((e) => e.alive)) b.step();
   b.kill(b.enemies.find((e) => e.alive), killer);
   b.step();
-  assert.equal(shown().size, 0, 'the 500th: nobody deployed since');
+  assert.equal(shown().size, 0, 'the last one: nobody deployed since');
   fell(b, u);
   assert.ok(b.redeploy(u));
   b.step();
@@ -127,7 +129,7 @@ test('a leaders\' field of two: each half has its own, the mirrored one too', ()
   const { h, m } = atPrep({ mode: 'coop', humans: 2 });
   h.drive(() => m.phase === 'PREP' && m.round === m.gd.bossRound);
   const both = m.alivePlayers(), BLADE = 'rogue_4_relic_fight_20';
-  for (const p of both) { hold(p, BLADE, GRUDGES); p.relics[1].kills = 500; }
+  for (const p of both) { hold(p, BLADE, GRUDGES); p.relics[1].kills = GRUDGES_SHOWN; }
   h.drive(() => m.phase === 'FINAL_ASSAULT');
   const { b, shown } = watch(m.fields[0].spec), sides = [];
   b.step();

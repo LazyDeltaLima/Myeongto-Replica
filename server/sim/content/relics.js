@@ -397,8 +397,8 @@ const dodgeAtk = (dodge) => (/** @type {Battle} */ battle, /** @type {Holding} *
 const opKills = (result) => (/** @type {Partial<PlayerResult> | null | undefined} */ (result)?.unitStats ?? []).reduce((n, u) => n + (u.kind === 'op' ? count(u.kills) : 0), 0);
 /** 仇名录, whose knock-outs are counted through the match (PREP_RELICS, battleHeld). */
 const GRUDGES = 'rogue_6_relic_artifact_7';
-/** … and from how many on its effect shows (its global buff's `stack_layer_effect`, official client). */
-const GRUDGES_SHOWN = 500;
+/** … and from what ATK of theirs on its effect shows: the global buff's `stack_layer_effect` is 500 knock-outs of +0.2 % each (official client), which a relic of another step reaches at another count. */
+const GRUDGES_SHOWN = 1;
 const isRangedOp = (/** @type {Unit} */ u) => isOp(u) && !isGroundOp(u);
 /** Did the unit's exit run ON_OWNER_KILLED: a knock-out, or an exit that is a death (Battle.retreat `dying`)? @param {{ reason: string, dying?: boolean }} ev */
 const isDeath = ({ reason, dying }) => reason === 'killed' || !!dying;
@@ -847,7 +847,7 @@ export const BATTLE_RELICS = Object.freeze({
     onKnockOut(battle, h, () => { if (v.atk * n++ < v.max) put(); });
     // its effect is made as the global buff starts on an operator (rogue6_relic_fight_63 ON_BUFF_START): one on the field as
     // the count gets there has none before its next deployment
-    showsOn(battle, h, (u) => n >= GRUDGES_SHOWN && ops.includes(u), ['deploy', 'rejoin']);
+    showsOn(battle, h, (u) => STACKS.kills(v, h.held, n) >= GRUDGES_SHOWN && ops.includes(u), ['deploy', 'rejoin']);
   },
   // 得胜琴: the LP lost since the pick (PREP_RELICS counts them)
   rogue_5_relic_legacy_162(battle, h) {

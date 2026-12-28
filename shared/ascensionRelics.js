@@ -180,7 +180,7 @@ const TABLE = {
     rogue_1_relic_a25: [N_('“复仇者”'), TEXT.ENEMY_PHYS, { phys: 0.35 }],
     rogue_1_relic_q32: [N_('“文明的存续”'), N_('敌人受到的真实伤害+{pure}%'), { pure: 1.5 }],
     rogue_5_relic_blockg_2: [N_('老者面'), N_('干员每秒对自身阻挡的敌人造成相当于攻击力{atk}%的法术伤害，这些敌人的攻击有{miss}%概率落空'), { atk: 1.5, miss: 0.15 }],
-    rogue_6_relic_artifact_7: [N_('仇名录'), N_('所有干员最终攻击力+{atkFinal}%；本局中干员每击倒1名敌人，所有干员攻击力+{atk}%（最多+{max}%）'), { atkFinal: 0.02, atk: 0.002, max: 2 }],
+    rogue_6_relic_artifact_7: [N_('仇名录'), N_('所有干员最终攻击力+{atkFinal}%；本局中干员每击倒1名敌人，所有干员攻击力+{atk}%（最多+{max}%）'), { atkFinal: 0.02, atk: 0.004, max: 1 }],
     rogue_1_relic_a10: [N_('《大静谧》'), TEXT.ENEMY_HP, { hp: 0.2 }],
     rogue_4_relic_fight_20: [N_('无惧之刃'), N_('战斗开始时，阶级最高的一名干员（阶级相同时取战斗开始时攻击力最高者）最终攻击力与防御力+{stat}%'), { stat: 0.5 }],
     rogue_5_relic_cardg_5: [N_('艺影'), N_('战斗开始时，位于作战区最左侧的一名干员（并列时取最下方者）最终攻击力+{atk}%，攻击速度+{aspd}，初始技力+{sp}'), { atk: 0.6, aspd: 30, sp: 10 }],

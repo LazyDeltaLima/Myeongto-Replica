@@ -334,7 +334,8 @@ test('仇名录: this battle\'s knock-outs on top of the match\'s, up to its mos
   b.kill(e, ops[1]);
   for (const u of ops) near(modOf(u, GRUDGES).atkPct, at0 + v.atk, 'one more');
   const at = (kills) => { ps.relics[0].kills = kills; return opsOf(battleOf(normalSpec(m, ps)), ps).map((u) => modOf(u, GRUDGES)?.atkPct ?? 0); };
-  for (const x of at(300)) near(x, v.atk * 300, '300 knock-outs');
+  const half = Math.floor(v.max / v.atk / 2);
+  for (const x of at(half)) near(x, v.atk * half, 'half of its most');
   for (const x of at(5000)) near(x, v.max, 'its most');
   delete ps.relics[0].kills;
   h.drive(() => m.phase === 'SETTLE');

@@ -64,7 +64,7 @@ test('the views carry the value now of the relics that add up, from the holder\'
 
   ps.relics = [{ id: GRUDGES, round: 4, kills: 187 }, { id: HARP, round: 4, lost: 8 }, { id: SURVIVOR, round: 2 }, { id: TIME, round: 4 }];
   let now = h.m.ascensionView(ps).relicNow;
-  assert.deepEqual(now[GRUDGES], { stat: 'atk', value: 0.002 * 187 }, 'the knock-outs alone: the fixed final ATK is not part of it');
+  assert.deepEqual(now[GRUDGES], { stat: 'atk', value: ascensionRelic(GRUDGES).values.atk * 187 }, 'the knock-outs alone: the fixed final ATK is not part of it');
   assert.deepEqual(now[HARP], { stat: 'atkFinal', value: ascensionRelic(HARP).values.atkFinal * 8 });
   assert.deepEqual(now[SURVIVOR], { stat: 'atkDef', value: 0.2 + 0.2 * 2 }, 'a step per round since the pick');
   assert.ok(!(TIME in now), '“时光之末” says nothing until it is used');
