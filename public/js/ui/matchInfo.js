@@ -31,8 +31,8 @@
 // ALLIANCE ACTIVATED, the other greyed), the 附加盟约 title carries the 「部分盟约所含干员阵容不完整」 tip in place of the legend
 // line; the briefing picks there (screens/briefing.js), the dialog and the in-game tab show them read-only.
 // A 临界 match (m.public `ascension`; feat, docs/rules/ui.md 「규칙 모드 — 임계」) shows, where a 自定义 match has its custom
-// rules box, the 临界 box: the ladder rules in force at its step (ui/ruleset.js ascensionStackRows — a rule a later step
-// replaced is left out, maintainer decision 2026-12-21), in the custom box's part (.crs) in the 临界 colour (.crs--asc).
+// rules box, the 临界 box: the ladder rules in force at its step (ui/ruleset.js ascensionStackRows — a leader HP a later
+// step raised is left out, maintainer decision 2026-12-21), in the custom box's part (.crs) in the 临界 colour (.crs--asc).
 // Styles: css/screens/briefing.css (.brief-*, .bgrp), css/screens/draft.css (.minfo-dlg).
 
 import { useLayoutEffect, useRef } from '../../vendor/hooks.module.js';

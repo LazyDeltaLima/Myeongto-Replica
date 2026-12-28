@@ -19,7 +19,7 @@ import { DATA, makeMatch } from './harness.js';
 const close = (a, b, msg) => assert.ok(Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b)), `${msg}: ${a} ≠ ${b}`);
 const SOLO = 'mode_single_abyss', COOP = 'mode_multi_abyss';
 
-test('the ladder: ten steps, the rules of steps 1..n, 攻坚装备XXXIX in place of XLVII from A9', () => {
+test('the ladder: ten steps, the rules of steps 1..n, 攻坚装备XLVII a second time from A9', () => {
   assert.equal(ASCENSION_LADDER.length, MAX_ASCENSION);
   assert.equal(ascensionRules(0), null);
   assert.equal(ascensionRules(MAX_ASCENSION + 1), null);
@@ -30,7 +30,7 @@ test('the ladder: ten steps, the rules of steps 1..n, 攻坚装备XXXIX in place
   assert.equal(ascensionRules(4).aspdAdd, 0);
   assert.equal(ascensionRules(5).aspdAdd, 10);
   const a9 = ascensionRules(9);
-  assert.deepEqual(a9.effects, [{ id: 'aceffect_enemy_19', leaders: false }, { id: 'aceffect_enemy_15', leaders: true }, { id: 'aceffect_enemy_18', leaders: true }]);
+  assert.deepEqual(a9.effects, [{ id: 'aceffect_enemy_19', leaders: false }, { id: 'aceffect_enemy_26', leaders: true }, { id: 'aceffect_enemy_15', leaders: true }, { id: 'aceffect_enemy_26', leaders: true }]);
   assert.deepEqual(a9.leaderHp, { solo: 1.4, coop: 1.8 });
   assert.deepEqual(ascensionRules(10).leaderHp, { solo: 1.5, coop: 2.0 });
   const hp = [2, 4, 6, 8, 10].map((s) => ascensionRules(s).leaderHp);
@@ -68,9 +68,11 @@ test('every step: the enemies take the step\'s effects and attack speed on the r
   const off = { [SOLO]: new GameData(DATA, SOLO), [COOP]: new GameData(DATA, COOP) };
   for (let step = 1; step <= MAX_ASCENSION; step++) {
     const rules = ascensionRules(step);
-    const has = (id) => rules.effects.some((e) => e.id === id);
-    // the expected folds from the effects' numbers (攻坚装备XL ATK ×1.1 / HP ×1.08, XLVII ATK ×1.05, XXXV HP ×1.04 + 5, XXXIX ATK ×1.1)
-    const atk = (has('aceffect_enemy_19') ? 1.1 : 1) * (has('aceffect_enemy_26') ? 1.05 : 1) * (has('aceffect_enemy_18') ? 1.1 : 1);
+    const times = (id) => rules.effects.filter((e) => e.id === id).length;
+    const has = (id) => times(id) > 0;
+    // the expected folds from the effects' numbers (攻坚装备XL ATK ×1.1 / HP ×1.08, XLVII ATK ×1.05 each time, XXXV HP ×1.04 + 5)
+    const atk = (has('aceffect_enemy_19') ? 1.1 : 1) * 1.05 ** (step >= 9 ? 2 : step >= 3 ? 1 : 0);
+    assert.equal(times('aceffect_enemy_26'), step >= 9 ? 2 : step >= 3 ? 1 : 0);
     const hp = (has('aceffect_enemy_19') ? 1.08 : 1) * (has('aceffect_enemy_15') ? 1.04 : 1);
     const aspd = rules.aspdAdd + (has('aceffect_enemy_15') ? 5 : 0);
     for (const modeId of [SOLO, COOP]) {

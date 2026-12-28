@@ -325,13 +325,14 @@ top-player variant for solo, the co-op model for 4 players) against 终极 [ASSU
 | A6 | leader HP | ×1.3 / ×1.6 | −13.0 / −17.0 | −17.3 |
 | A7 | 攻坚装备XXXV `aceffect_enemy_15` (HP +4 %, attack speed +5) | | −16.3 / −21.0 | −18.0 |
 | A8 | leader HP | ×1.4 / ×1.8 | −18.0 / −24.0 | −21.3 |
-| A9 | 攻坚装备XXXIX `aceffect_enemy_18` (ATK +10 %) in place of XLVII | | −20.7 / −24.7 | −24.7 |
+| A9 | 攻坚装备XLVII `aceffect_enemy_26` once more (ATK +5 %) | | −20.7 / −24.7 | −24.7 |
 | A10 | leader HP | ×1.5 / ×2.0 | −24.0 / −29.3 | −30.7 |
 
 Every step's effects reach every enemy from round 1 (escorts and 特训 enemies included); their HP buffs skip the 器物
-hit-count keys as 补给线's do. The co-op column was measured before the three card / relic picks moved to rounds 4 / 7 / 10
-and before A1's effect; the solo column with both. A step's row counts the three picks too (its yardstick cards, not the table
-below).
+hit-count keys as 补给线's do. The A9 and A10 rows were measured with 攻坚装备XXXIX (ATK +10 %) in place of XLVII, ×1.10 where
+the two XLVII give ×1.1025 (maintainer decision 2026-12-28; not measured again). The co-op column was measured before the
+three card / relic picks moved to rounds 4 / 7 / 10 and before A1's effect; the solo column with both. A step's row counts
+the three picks too (its yardstick cards, not the table below).
 
 **临界's enemy cards** (`shared/ascensionCards.js ENEMY_CARDS`, `docs/rules/sim.md` 「임계 세 회차의 카드」): what one card costs a
 player who holds it and nothing else of 临界 — solo 终极 without a step, the maintainer's play model (average player)

@@ -774,11 +774,12 @@ export const ASCENSION_EFFECT_SEASON = 'act3autochess';
  * The 临界 ladder (feat, maintainer decisions 2026-12-18 / 2026-12-21; [ASSUMED·자료 없음: the official game has no such
  * difficulty — the numbers were set on the maintainer's play model]): step n plays the rules of steps 1..n on top of
  * 终极模拟, on every enemy from round 1 to the end — the steps differ only in numbers. A rule is one of
- *   { effect, leaders?, replaces? }  an ENEMY effect of ASCENSION_EFFECT_SEASON (its record: config.json
+ *   { effect, leaders? }             an ENEMY effect of ASCENSION_EFFECT_SEASON (its record: config.json
  *                                    `ascension.effects`, tools/build-data.mjs), folded as a round's effect
  *                                    (enemyEffectStep: its max_hp buff skips the 器物 hit-count keys its enemy_exclude
  *                                    lists); `leaders: false` keeps it off the 最终攻势 / 隐秘核心 leaders and their summons
- *                                    (escorts and 特训 enemies take it); `replaces`: in place of that earlier effect
+ *                                    (escorts and 特训 enemies take it); an effect a later step names again
+ *                                    applies once more (the two multiply)
  *   { aspdAdd }                      attack speed added to every enemy's, the leaders' too
  *   { leaderHp: { solo, coop } }     the leaders' shared HP pool × that, in place of the earlier step's
  * One table: the match (server/match/gamedata.js ascensionScales), the generator and the measurement tools read it.
@@ -792,7 +793,7 @@ export const ASCENSION_LADDER = Object.freeze([
   Object.freeze({ leaderHp: Object.freeze({ solo: 1.3, coop: 1.6 }) }), // A6
   Object.freeze({ effect: 'aceffect_enemy_15' }), // A7 攻坚装备XXXV: HP +4 %, attack speed +5
   Object.freeze({ leaderHp: Object.freeze({ solo: 1.4, coop: 1.8 }) }), // A8
-  Object.freeze({ effect: 'aceffect_enemy_18', replaces: 'aceffect_enemy_26' }), // A9 攻坚装备XXXIX (ATK +10 %) for XLVII
+  Object.freeze({ effect: 'aceffect_enemy_26' }), // A9 攻坚装备XLVII once more: ATK +5 % (maintainer decision 2026-12-28)
   Object.freeze({ leaderHp: Object.freeze({ solo: 1.5, coop: 2.0 }) }), // A10
 ]);
 
@@ -800,8 +801,8 @@ export const ASCENSION_LADDER = Object.freeze([
 export const ASCENSION_EFFECT_IDS = Object.freeze([...new Set(ASCENSION_LADDER.flatMap((r) => ('effect' in r ? [r.effect] : [])))]);
 
 /**
- * The rules of 临界 step `step` (steps 1..step of ASCENSION_LADDER): its effects in order (an effect `replaces` names
- * left out), the attack speed added and the leader HP multipliers; null for no step (anything but 1..ladder length).
+ * The rules of 临界 step `step` (steps 1..step of ASCENSION_LADDER): its effects in order (one two steps name, twice),
+ * the attack speed added and the leader HP multipliers; null for no step (anything but 1..ladder length).
  * @param {unknown} step
  * @returns {{ effects: { id: string, leaders: boolean }[], aspdAdd: number, leaderHp: { solo: number, coop: number } } | null}
  */
@@ -823,18 +824,16 @@ export function ascensionRules(step) {
 /** A rule of ASCENSION_LADDER. @typedef {typeof ASCENSION_LADDER[number]} AscensionRule */
 
 /**
- * The ladder rules in force at 临界 step `step`, in ladder order with their steps (1-based): steps 1..step less those a
- * later one of them takes the place of — an effect its `replaces` names, a leader HP row the next leader HP row. What
- * ascensionRules folds and what the screens list (the briefing shows only the rules in force, maintainer decision
- * 2026-12-21); null for no step.
+ * The ladder rules in force at 临界 step `step`, in ladder order with their steps (1-based): steps 1..step less the
+ * leader HP rows a later leader HP row takes the place of. What ascensionRules folds and what the screens list (the
+ * briefing shows only the rules in force, maintainer decision 2026-12-21); null for no step.
  * @param {unknown} step
  * @returns {{ step: number, rule: AscensionRule }[] | null}
  */
 export function ascensionStack(step) {
   if (!Number.isInteger(step) || /** @type {number} */ (step) < 1 || /** @type {number} */ (step) > ASCENSION_LADDER.length) return null;
   const rows = ASCENSION_LADDER.slice(0, /** @type {number} */ (step)).map((rule, i) => ({ step: i + 1, rule }));
-  return rows.filter(({ step: n, rule: r }) => !rows.some(({ step: m, rule: x }) => m > n
-    && (('effect' in r && 'replaces' in x && x.replaces === r.effect) || ('leaderHp' in r && 'leaderHp' in x))));
+  return rows.filter(({ step: n, rule: r }) => !('leaderHp' in r && rows.some(({ step: m, rule: x }) => m > n && 'leaderHp' in x)));
 }
 
 /**

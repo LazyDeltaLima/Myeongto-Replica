@@ -157,42 +157,31 @@ function effectStats(id, buffsOf) {
 }
 
 /**
- * The line of one ladder rule: what it does (`replaced`: the rule it takes the place of shown as old → new, the step
- * list's 「더하는 것」) for a solo or co-op room (the leader HP rows differ).
+ * The line of one ladder rule: what it does, for a solo or co-op room (the leader HP rows differ).
  * @param {{ step: number, rule: import('../../../shared/ruleset.js').AscensionRule }} row @param {boolean} coop
- * @param {boolean} [replaced] @param {unknown} [config] config.json
+ * @param {unknown} [config] config.json
  */
-export function ascensionRuleLine({ rule: r }, coop, replaced = false, config = getConfig()) {
+export function ascensionRuleLine({ rule: r }, coop, config = getConfig()) {
   if ('leaderHp' in r) return t('领袖生命值 ×{mul}', { mul: (coop ? r.leaderHp.coop : r.leaderHp.solo).toFixed(1) });
   if ('aspdAdd' in r) return t('所有敌人攻击速度 +{n}', { n: r.aspdAdd });
   const asc = /** @type {{ ascension?: { effects?: unknown } } | null} */ (config)?.ascension;
   const buffsOf = /** @type {(id: string) => { bb: Record<string, number> }[]} */ (enemyEffectBuffs(asc?.effects ?? null));
-  const old = replaced && 'replaces' in r ? effectStats(r.replaces, buffsOf) : [];
-  const parts = effectStats(r.effect, buffsOf).map(({ key, value, mul }) => {
-    const name = t(/** @type {Record<string, { name: string }>} */ (ASC_STAT)[key].name);
-    const was = old.find((o) => o.key === key);
-    return was ? `${name} ${ascAmount(was.value, mul)} → ${ascAmount(value, mul)}` : `${name} ${ascAmount(value, mul)}`;
-  });
+  const parts = effectStats(r.effect, buffsOf).map(({ key, value, mul }) =>
+    `${t(/** @type {Record<string, { name: string }>} */ (ASC_STAT)[key].name)} ${ascAmount(value, mul)}`);
   let line = parts.length ? t('敌方{list}', { list: parts.join(t('、')) }) : t('敌方强化');
   if ('leaders' in r && r.leaders === false) line += t('（领袖除外）');
   return line;
 }
 
 /**
- * What 临界 step `step` adds (the step list's row, ascensionRuleLine with the rule it replaces), '' for no step.
+ * What 临界 step `step` adds (the step list's row, ascensionRuleLine), '' for no step.
  * @param {number} step @param {boolean} coop @param {unknown} [config] config.json
  */
 export function ascensionStepLine(step, coop, config = getConfig()) {
   const stack = ascensionStack(step);
   const row = stack ? stack[stack.length - 1] : null;
   if (!row || row.step !== step) return '';
-  const line = ascensionRuleLine(row, coop, true, config);
-  const r = row.rule;
-  if ('replaces' in r) {
-    const was = ascensionStack(step - 1)?.find((x) => 'effect' in x.rule && x.rule.effect === r.replaces);
-    if (was) return `${line}${t('（替换{n}阶）', { n: was.step })}`;
-  }
-  return line;
+  return ascensionRuleLine(row, coop, config);
 }
 
 /**
@@ -201,7 +190,7 @@ export function ascensionStepLine(step, coop, config = getConfig()) {
  * @param {number} step @param {boolean} coop @param {unknown} [config] config.json @returns {{ step: number, text: string }[]}
  */
 export function ascensionStackRows(step, coop, config = getConfig()) {
-  return (ascensionStack(step) ?? []).map((row) => ({ step: row.step, text: ascensionRuleLine(row, coop, false, config) }));
+  return (ascensionStack(step) ?? []).map((row) => ({ step: row.step, text: ascensionRuleLine(row, coop, config) }));
 }
 
 /**

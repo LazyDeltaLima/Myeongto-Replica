@@ -2208,7 +2208,6 @@
   "敌方{list}": "Enemy {list}",
   "敌方强化": "Enemies strengthened",
   "（领袖除外）": " (leaders excepted)",
-  "（替换{n}阶）": " (replaces Stage {n})",
   "{n}阶：{rule}": "Stage {n}: {rule}",
   "正在寻找临界公开联合": "Looking for a Critical public room",
   "临界匹配不会自动组队。以公开联合等待，匹配临界的博士会加入": "Critical matchmaking forms no group. Wait as a public room: Doctors matching Critical will join",
