@@ -197,25 +197,29 @@ test('来袭, added: the units stand among their host action\'s like a bounty\'s
   }
 });
 
-test('来袭, added to the middle action: the units join the action a swapped card takes, on its route; without a walker, a bounty\'s', () => {
-  const rules = ENEMY_CARDS.flatMap((c) => (c.rule.kind === 'raid' && c.rule.middle ? [c.rule] : []));
-  assert.ok(rules.length > 0, 'a card joins the middle action');
+test('来袭, added at more than one time: each part joins the action that far through the wave in time, the last ones the last action', () => {
+  const cards = ENEMY_CARDS.filter((c) => c.rule.kind === 'raid' && c.rule.spots);
+  assert.deepEqual(cards.map((c) => [c.id, c.rule.enemy, c.rule.count, c.rule.spots]),
+    [['asc1_3_sentinel_add', SENTINEL, 4, [[0.5, 2], [1, 2]]], ['asc2_3_sentinel_add', SENTINEL, 6, [[0.5, 3], [1, 3]]]], 'maintainer decision 2026-12-29');
   let ground = 0, flyers = 0;
-  for (const rule of rules) for (const { r, wave, at } of waves(60)) {
+  for (const { rule } of cards) for (const { r, wave, at } of waves(60)) {
     const before = structuredClone(wave);
     const list = withBounties(gd, r, cardWave(gd, wave, rule), [], 'p_0'), mine = list.filter((s) => s.enemyKey === rule.enemy);
     assert.deepEqual(wave, before, `${at}: the shared wave is not edited`);
     assert.ok(total(mine) === rule.count && total(list) === total(wave.spawns) + rule.count, at);
-    const swapped = cardWave(gd, wave, { ...rule, mode: 'swap', count: 1 }), i = swapped.spawns.findIndex((s, k) => s !== wave.spawns[k]), slot = wave.spawns[i];
-    if (isFlyKey(gd, slot.enemyKey)) {
-      flyers++;
-      const plain = withBounties(gd, r, cardWave(gd, wave, { ...rule, middle: false }), [], 'p_0');
-      assert.deepEqual(list, plain, `${at}: no walking action to join`);
-      continue;
+    const slots = wave.spawns.filter((s) => cls(wave, s)).sort((a, b) => a.time - b.time), walkers = slots.filter((s) => !isFlyKey(gd, s.enemyKey));
+    const own = walkers.length ? walkers : slots;
+    if (walkers.length) ground++; else flyers++;
+    const why = `${at} (server/match/waves.js cardWave; docs/rules/sim.md 「임계 세 회차의 카드」)`;
+    for (const [i, [, units]] of rule.spots.entries()) {
+      const slot = own[i ? own.length - 1 : Math.floor(own.length / 2)], part = mine.filter((s) => s.actionIndex === slot.actionIndex), { window } = act(wave, slot);
+      assert.equal(total(part), units, `${why}: ${i ? 'the last' : 'the middle'} action`);
+      for (const s of part) {
+        assert.ok(s.time >= slot.time && s.time <= slot.time + window, why);
+        if (walkers.length) assert.equal(s.routeIndex, slot.routeIndex, why);
+        else assert.notEqual(wave.routes[s.routeIndex].motion, 'FLY', `${why}: a walker keeps to the ground`);
+      }
     }
-    ground++;
-    const { window } = act(wave, slot);
-    for (const s of mine) assert.ok(s.actionIndex === slot.actionIndex && s.routeIndex === slot.routeIndex && s.time >= slot.time && s.time <= slot.time + window, `${at}: with the middle normal action in time (server/match/waves.js cardWave; docs/rules/sim.md 「임계 세 회차의 카드」)`);
   }
   assert.ok(ground > 50 && flyers > 20, `rounds of walkers ${ground}, of flyers ${flyers}`);
 });

@@ -62,15 +62,15 @@ export const pickPlaysIn = (pick, round, leaders = false) => {
  *          count (`keep`) or the official count formula (waves.js replacedCount); `chain`: the elite (E / EF) actions
  *          spawn the round's special enemy too. A card without `chain` plays ONE_KIND_COUNT in a round whose normal and
  *          elite enemies are one
- *   raid   `add`: `count` units of `enemy` join the wave the way a bounty's do (`middle`: they join the action a `swap` would
- *          take, and walk its route); `swap`: `count` normal actions of the
+ *   raid   `add`: `count` units of `enemy` join the wave the way a bounty's do (`spots`: each [at, units] of them join the action
+ *          that far through the wave's actions in time — 0.5 the middle one, 1 the last —, and walk its route); `swap`: `count` normal actions of the
  *          enemy's motion spawn it instead (the count by the formula), of the other motion in a round that has none
  *   grant  the enemies of `who` (elite: E / EF; eliteGround: E; normalElite: N / NF too; all: S / SF too) carry the effect `grant`
  *          (`inType`: another share, with its own `from`–`to`, in a round of a 特训敌人 type)
  * @typedef {{ kind: 'count', add: number, share: number, from: number, to: number,
  *   inType?: Readonly<Record<string, { share: number, from: number, to: number }>> }} CountRule
  * @typedef {{ kind: 'elite', share: number, keep: boolean, chain: boolean }} EliteRule
- * @typedef {{ kind: 'raid', mode: 'add' | 'swap', enemy: string, count: number, middle?: boolean }} RaidRule
+ * @typedef {{ kind: 'raid', mode: 'add' | 'swap', enemy: string, count: number, spots?: readonly (readonly [at: number, units: number])[] }} RaidRule
  * @typedef {{ kind: 'grant', grant: keyof typeof GRANTS, who: 'elite' | 'eliteGround' | 'normalElite' | 'all', value?: number,
  *   radius?: number, duration?: number, hpBelow?: number, rangeOf?: string }} GrantRule
  * `notIn`: the 特训敌人 types of a round the card is not offered over — one such round in its pick is enough
@@ -215,9 +215,13 @@ const elites = (all) => ({ key: all ? 'elite_all' : 'elite_half', axis: 'formati
 /** Every action one class up. @param {number} share @returns {CardDraft} */
 const upgrade = (share) => ({ key: share < 1 ? 'upgrade_half' : 'upgrade', axis: 'formation', name: N_('编成：升格'),
   rule: { kind: 'elite', share, keep: false, chain: true } });
-/** @param {keyof typeof RAIDERS} who @param {'add' | 'swap'} mode @param {number} [count] @param {{ middle?: boolean }} [at] @returns {CardDraft} */
-const raid = (who, mode, count = 1, at = {}) => ({ key: `${who}_${mode}`, axis: 'raid', name: RAIDERS[who].name,
-  rule: { kind: 'raid', mode, enemy: RAIDERS[who].enemy, count, ...at } });
+/** @param {keyof typeof RAIDERS} who @param {RaidRule} rule @returns {CardDraft} */
+const raidOf = (who, rule) => ({ key: `${who}_${rule.mode}`, axis: 'raid', name: RAIDERS[who].name, rule });
+/** @param {keyof typeof RAIDERS} who @param {'add' | 'swap'} mode @param {number} [count] @returns {CardDraft} */
+const raid = (who, mode, count = 1) => raidOf(who, { kind: 'raid', mode, enemy: RAIDERS[who].enemy, count });
+/** Units added at more than one time of the wave. @param {keyof typeof RAIDERS} who @param {[at: number, units: number][]} spots @returns {CardDraft} */
+const raidAt = (who, ...spots) => raidOf(who, { kind: 'raid', mode: 'add', enemy: RAIDERS[who].enemy,
+  count: spots.reduce((n, [, units]) => n + units, 0), spots: Object.freeze(spots.map((s) => Object.freeze(s))) });
 /**
  * @param {keyof typeof GRANTS} grant @param {{ value?: number, who?: GrantRule['who'] }} [over] @param {readonly string[]} [notIn]
  * @returns {CardDraft}
@@ -236,13 +240,13 @@ const dodgeAll = () => give('dodge', { who: 'normalElite' }, HIT_COUNT);
 /** pick → grade → its cards. @type {Record<AscensionGrade, CardDraft[]>[]} */
 const TABLE = [
   { // rounds 4–6
-    3: [reinforce(1, 4, 6), raid('breadwinner', 'add'), raid('sentinel', 'add', 3, { middle: true }), delay(-0.45), dodgeAll()],
+    3: [reinforce(1, 4, 6), raid('breadwinner', 'add'), raidAt('sentinel', [0.5, 2], [1, 2]), delay(-0.45), dodgeAll()],
     2: [elites(false), upgrade(1), upgrade(0.5), raid('herald', 'add', 2), raid('breadwinner', 'swap'), delay(-0.4)],
     1: [elites(true), raid('herald', 'add'), raid('sentinel', 'add'),
       delay(-0.2), give('resUp'), give('defUp'), stealth(), give('revenge'), give('dodge'), give('bleed'), give('refraction')],
   },
   { // rounds 7–9
-    3: [upgrade(1), raid('breadwinner', 'add', 2), raid('sentinel', 'swap'), delay(-0.6)],
+    3: [upgrade(1), raid('breadwinner', 'add', 2), raidAt('sentinel', [0.5, 3], [1, 3]), delay(-0.6)],
     2: [elites(false), raid('breadwinner', 'add'), delay(-0.3), dodgeAll()],
     1: [elites(true), raid('breadwinner', 'swap'), raid('sentinel', 'add'), raid('herald', 'swap'),
       stealth(), give('dodge'), give('resUp'), give('regen'), give('revenge'), give('defUp'), give('bleed'), give('refraction')],

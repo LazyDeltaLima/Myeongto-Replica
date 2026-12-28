@@ -335,23 +335,104 @@ three card / relic picks moved to rounds 4 / 7 / 10 and before A1's effect; the 
 the three picks too (its yardstick cards, not the table below).
 
 **临界's enemy cards** (`shared/ascensionCards.js ENEMY_CARDS`, `docs/rules/sim.md` 「임계 세 회차의 카드」): what one card costs a
-player who holds it and nothing else of 临界 — solo 终极 without a step, the maintainer's play model (average player)
-[ASSUMED·관리자 플레이 모델]. The change of the clear rate, average / bad luck in %p (a single value = average luck only), then for
-the grades 2 and 3 the LP lost more in the card's own rounds (`LP`, the same two lucks). The grade is this size in its own pick:
-by the LP in picks 1 and 2, by the clear rate in pick 3 (maintainer decision 2026-12-26). A card is named by its id without
-`asc<pick>_<grade>_`; what it does stands in the table of that file alone.
+player, solo, in the maintainer's play model [ASSUMED·관리자 플레이 모델]. Every cell is LP / clear rate: the LP lost more in the card's
+own rounds and the change of the clear rate in %p, against the same runs without the card.
 
-| pick (rounds) | grade | 编成 | 来袭 | 赋予 |
-|---|---|---|---|---|
-| 1 (4–6) | 3 | `count` −7.0 / −4.8, LP +3.5 / +3.6 | `breadwinner_add` −8.7 / −4.7, LP +4.4 / +4.6 · `sentinel_add` with 3 −6.7 / −11.7, LP +4.0 / +4.3 | `delay` −7.0 / −5.7, LP +3.7 / +3.9 · `dodge_all` −5.3 / −5.3, LP +3.3 / +3.6 |
-| | 2 | `elite_half` −3.0 / −2.3, LP +2.0 / +2.1 · `upgrade` −4.3 / −3.7, LP +2.1 / +2.3 · `upgrade_half` −4.3 / −3.3, LP +1.7 / +1.9 | `herald_add` −5.0 / −4.0, LP +2.8 / +3.0 · `breadwinner_swap` −6.0 / −10.0, LP +2.6 / +2.6 | `delay` −5.7 / −3.9, LP +2.9 / +3.1 |
-| | 1 | `elite_all` −2.0 | `herald_add` −1.3 · `sentinel_add` −1.3 | `delay` −1.7 · `resUp` −2.7 · `defUp` −2.7 · `stealth` −2.2 · `revenge` −2.0 · `dodge` −1.3 · `bleed` −1.3 · `refraction` −1.3 |
-| 2 (7–9) | 3 | `upgrade` −5.7 / −2.7, LP +3.2 / +3.4 | `breadwinner_add` (below) · `sentinel_swap` −7.3 / −9.0, LP +3.9 / +4.1 | `delay` at −45 %: −6.5 / −4.7, LP +3.8 / +4.0 |
-| | 2 | `elite_half` −5.3 / −4.7, LP +2.4 / +2.6 | `breadwinner_add` −5.3 / −4.3, LP +2.3 / +2.7 | `delay` −3.3 / −1.9, LP +1.9 / +2.1 · `dodge_all` −4.4 / −4.4, LP +2.4 / +2.8 |
-| | 1 | `elite_all` −2.0 | `breadwinner_swap` −2.0 · `sentinel_add` −1.3 · `herald_swap` −1.7 | `stealth` −2.5 · `dodge` −2.7 · `resUp` −2.7 · `revenge` −2.0 · `regen` −1.7 · `defUp` −1.3 · `bleed` −0.7 · `refraction` 0.0 |
-| 3 (10–13) | 3 | `count` at half of the actions: −6.3 / −4.9, LP +2.1 / +2.5 | `breadwinner_add` with 3: −8.3 / −6.3, LP +3.0 / +3.6 | `delay` −8.5 / −4.8, LP +2.9 / +3.0 |
-| | 2 | `upgrade` −4.7 / −2.3, LP +1.8 / +1.9 | `sentinel_swap` −6.3 / −14.7, LP +2.2 / +3.0 | `delay` −5.3 / −4.2, LP +2.0 / +2.1 · `dodge_all` −4.9 / −2.9, LP +1.5 / +1.9 · `revenge_every` −2.3 / −5.7, LP +1.8 / +1.9 |
-| | 1 | `elite_half` −1.3 · `elite_all` −1.3 | `sentinel_add` −2.0 · `herald_swap` +0.3 | `stealth` 0.0 · `delay` 0.0 · `dodge` −0.7 · `bleed` −0.7 · `defUp` 0.0 · `refraction` 0.0 · `regen` 0.0 |
+- **alone**: the card and nothing else of 临界 — no step, no relic; average player, with average and with bad luck.
+- **A10 with relics**: step A10, a relic of grade 3 at every pick and a strong card at the two other picks (`sentinel_add` of pick 1
+  as it was before 2026-12-29, `upgrade`, `count`); top player, average luck. The rate is the Final Assault won. Strong cards only. By
+  the later picks many a run is lost already, so its LP is not to be compared between picks.
+- **measured**: the day of December 2026 of the average · bad luck column; A10 is all of 12-29. 300 runs a cell, ±1.96 SE 2–5 %p and
+  0.3–0.7 LP; grade 1 has 150 runs, ±0.2–0.7 LP and mostly 1–5 %p, so its rates tell little.
+
+The grade is this size in its own pick: by the LP in picks 1 and 2, by the clear rate in pick 3 (maintainer decision 2026-12-26). A card is
+named by its id without `asc<pick>_<grade>_`; what it does stands in the table of that file alone.
+
+| pick 1 (4–6) | card | alone, average luck | alone, bad luck | A10 with relics | measured |
+|---|---|---|---|---|---|
+| 3 | `breadwinner_add` | +4.6 / −9.7 | +4.6 / −4.7 | +4.7 / −12.3 | 12-29 · 12-26 |
+| 3 | `delay` | +3.7 / −7.0 | +3.9 / −5.7 | +3.9 / −11.8 | 12-26 · 12-26 |
+| 3 | `sentinel_add` | +3.6 / −8.3 | +4.0 / −11.0 | +3.9 / −9.7 | 12-29 · 12-29 |
+| 3 | `count` | +3.5 / −7.0 | +3.6 / −4.8 | +3.8 / −14.0 | 12-26 · 12-26 |
+| 3 | `dodge_all` | +3.3 / −5.3 | +3.6 / −5.3 | +3.8 / −10.5 | 12-26 · 12-26 |
+| 2 | `delay` | +2.9 / −5.7 | +3.1 / −3.9 | – | 12-26 · 12-26 |
+| 2 | `herald_add` | +2.8 / −5.0 | +3.0 / −4.0 | – | 12-26 · 12-26 |
+| 2 | `breadwinner_swap` | +2.6 / −6.0 | +2.6 / −10.0 | – | 12-28 · 12-28 |
+| 2 | `upgrade` | +2.1 / −4.3 | +2.3 / −3.7 | – | 12-26 · 12-26 |
+| 2 | `elite_half` | +2.0 / −3.0 | +2.1 / −2.3 | – | 12-26 · 12-26 |
+| 2 | `upgrade_half` | +1.7 / −4.3 | +1.9 / −3.3 | – | 12-26 · 12-26 |
+| 1 | `defUp` | +1.4 / −1.3 | – | – | 12-29 |
+| 1 | `dodge` | +1.3 / −2.0 | – | – | 12-29 |
+| 1 | `sentinel_add` | +1.3 / −3.3 | – | – | 12-29 |
+| 1 | `delay` | +1.1 / 0.0 | – | – | 12-29 |
+| 1 | `herald_add` | +1.0 / −2.7 | – | – | 12-29 |
+| 1 | `resUp` | +0.8 / −2.0 | – | – | 12-29 |
+| 1 | `elite_all` | +0.8 / −0.7 | – | – | 12-29 |
+| 1 | `refraction` | +0.8 / −2.6 | – | – | 12-29 |
+| 1 | `revenge` | +0.5 / −2.0 | – | – | 12-29 |
+| 1 | `bleed` | +0.4 / 0.0 | – | – | 12-29 |
+| 1 | `stealth` | +0.3 / 0.0 | – | – | 12-29 |
+
+| pick 2 (7–9) | card | alone, average luck | alone, bad luck | A10 with relics | measured |
+|---|---|---|---|---|---|
+| 3 | `delay` | +6.6 / −15.4 | +6.8 / −14.5 | +3.7 / −14.5 | 12-29 · 12-29 |
+| 3 | `breadwinner_add` | +6.1 / −14.0 | +6.6 / −14.3 | +3.3 / −12.7 | 12-29 · 12-29 |
+| 3 | `sentinel_add` | +5.0 / −11.7 | +5.2 / −13.0 | +2.7 / −10.3 | 12-29 · 12-29 |
+| 3 | `upgrade` | +3.2 / −5.7 | +3.4 / −2.7 | +2.1 / −10.3 | 12-26 · 12-26 |
+| 2 | `elite_half` | +2.4 / −5.3 | +2.6 / −4.7 | – | 12-26 · 12-26 |
+| 2 | `dodge_all` | +2.4 / −4.4 | +2.8 / −4.4 | – | 12-26 · 12-26 |
+| 2 | `breadwinner_add` | +2.3 / −5.3 | +2.7 / −4.3 | – | 12-26 · 12-26 |
+| 2 | `delay` | +1.9 / −3.3 | +2.1 / −1.9 | – | 12-26 · 12-26 |
+| 1 | `dodge` | +1.2 / −1.3 | – | – | 12-29 |
+| 1 | `resUp` | +1.2 / −0.7 | – | – | 12-29 |
+| 1 | `breadwinner_swap` | +1.0 / −2.0 | – | – | 12-29 |
+| 1 | `bleed` | +1.0 / 0.0 | – | – | 12-29 |
+| 1 | `sentinel_add` | +1.0 / −2.7 | – | – | 12-29 |
+| 1 | `elite_all` | +0.9 / +1.3 | – | – | 12-29 |
+| 1 | `defUp` | +0.9 / −0.7 | – | – | 12-29 |
+| 1 | `herald_swap` | +0.8 / −2.0 | – | – | 12-29 |
+| 1 | `refraction` | +0.6 / −1.3 | – | – | 12-29 |
+| 1 | `revenge` | +0.6 / −1.3 | – | – | 12-29 |
+| 1 | `stealth` | +0.5 / −5.0 | – | – | 12-29 |
+| 1 | `regen` | +0.3 / 0.0 | – | – | 12-29 |
+
+| pick 3 (10–13) | card | alone, average luck | alone, bad luck | A10 with relics | measured |
+|---|---|---|---|---|---|
+| 3 | `breadwinner_add` | +5.3 / −17.7 | +5.9 / −20.3 | +1.5 / −11.0 | 12-29 · 12-29 |
+| 3 | `count` | +4.1 / −15.7 | +4.7 / −18.7 | +1.9 / −10.3 | 12-29 · 12-29 |
+| 3 | `delay` | +2.9 / −8.5 | +3.0 / −4.8 | +1.2 / −11.6 | 12-26 · 12-26 |
+| 2 | `sentinel_swap` | +2.2 / −6.3 | +3.0 / −14.7 | – | 12-28 · 12-28 |
+| 2 | `delay` | +2.0 / −5.3 | +2.1 / −4.2 | – | 12-26 · 12-26 |
+| 2 | `upgrade` | +1.8 / −4.7 | +1.9 / −2.3 | – | 12-26 · 12-26 |
+| 2 | `revenge_every` | +1.8 / −2.3 | +1.9 / −5.7 | – | 12-26 · 12-26 |
+| 2 | `dodge_all` | +1.5 / −4.9 | +1.9 / −2.9 | – | 12-26 · 12-26 |
+| 1 | `refraction` | +1.4 / −2.6 | – | – | 12-29 |
+| 1 | `stealth` | +1.2 / +2.6 | – | – | 12-29 |
+| 1 | `elite_half` | +0.8 / −2.0 | – | – | 12-29 |
+| 1 | `delay` | +0.8 / −6.1 | – | – | 12-29 |
+| 1 | `dodge` | +0.8 / −4.0 | – | – | 12-29 |
+| 1 | `sentinel_add` | +0.7 / −4.7 | – | – | 12-29 |
+| 1 | `bleed` | +0.6 / −2.5 | – | – | 12-29 |
+| 1 | `elite_all` | +0.5 / 0.0 | – | – | 12-29 |
+| 1 | `regen` | +0.5 / −2.0 | – | – | 12-29 |
+| 1 | `defUp` | +0.3 / −3.3 | – | – | 12-29 |
+| 1 | `herald_swap` | +0.1 / 0.0 | – | – | 12-29 |
+
+**The strong 萨卡兹哨兵 and 搏命养家者 cards on 2026-12-29** (maintainer decision 2026-12-29: 哨兵 in the middle and at the end of the wave,
+2 + 2 in pick 1 and 3 + 3 in pick 2). The same units later in the wave cost less, because the alarm reaches only the enemies on the field.
+Average luck, alone, LP / clear rate; in brackets the LP against the card before, on the same runs:
+
+| card | before | tried |
+|---|---|---|
+| pick 1 `sentinel_add` | 3 in the middle normal action +4.0 / −7.0 | middle + end: 1 + 2 +2.6 / −7.3 · 2 + 1 +2.8 / −7.7 · **2 + 2 +3.6 / −8.3 (−0.3 ± 0.4)** · 2 + 3 +4.6 / −11.3 · 3 + 2 +5.1 / −12.0 · 3 + 3 +6.2 / −14.3 (+2.3 ± 0.5) |
+| pick 2 sentinels | a normal action swapped +3.9 / −10.0 | 2 + 2 +3.5 / −7.7 · 2 + 3 +3.9 / −9.3 · **3 + 3 +5.0 / −11.7 (+1.1 ± 0.4)** |
+| pick 1 `breadwinner_add` | **1 at a bounty's place +4.6 / −9.7** | 1 in the middle +2.3 / −6.0 (−2.3 ± 0.4) · middle + end +5.5 / −12.0 · 1 more at the end +7.6 / −18.7, in the middle +8.5 / −20.3 |
+| pick 2 `breadwinner_add` | **2 at a bounty's place +6.1 / −14.0** | middle + end +3.2 / −8.7 · quarter + middle + end +7.0 / −16.7 · 1 more at the end +7.2 / −17.3, in the middle +9.4 / −21.7 |
+| pick 3 `breadwinner_add` | **4 at a bounty's place +5.3 / −17.7** | 2 + 2 +3.1 / −11.3 · spread over four actions +2.9 / −10.7, 5 so +4.5 / −18.3 · 3 + 2 at the end +3.8 / −18.0 · 2 + 1 + 2 +3.5 / −16.7 · 1 more at the end +5.4 / −20.3, in the middle +6.3 / −21.3 |
+
+At A10 with relics the two changes cost, against the card before: pick 1 LP −0.3 ± 0.3 and the Final Assault +4.0 ± 2.6 %p (a little
+weaker), pick 2 LP +0.5 ± 0.4 and −3.0 ± 2.5 %p; one 搏命养家者 in the middle is −2.1 ± 0.4 LP and +5.7 ± 2.9 %p against the one at a bounty's
+place.
 
 **The strong cards raised on 2026-12-26** (maintainer decision 2026-12-26: a player who took the strong cards and their relics lost
 less than one with the weak ones) were measured another way: solo A10 with a strong card and a relic of grade 3 at every pick, one
@@ -372,13 +453,13 @@ ones: in the leader rounds alone, against the weak cards, medium −9.3 ± 5.6 a
 clear rate rises by 3.0 ± 2.1 (medium) and 5.0 ± 2.6 (strong). The share of a `delay` that does not play there, at A10: strong
 −2.3 ± 2.6 solo and −3.4 ± 3.8 co-op, medium −1.5 ± 2.1 and −1.1 ± 2.2.
 
-Every value of the grades 2 and 3 in the table, and `elite_all`, `elite_half` and `stealth` of grade 1, were measured on 2026-12-26 with the
-weaker rules of a 折射 / 元素 round in the match (`ruleInType`): 300 runs a luck, ±1.96 SE 2–4, base 70.0 % / 49.0 % (those of
-grade 1: 150 runs, average luck, ±3–5). The other cards of grade 1 are from before 2026-12-25, over a base of 69.3 %. `count`,
+The bases of the table's columns alone: 70.0 % / 49.0 % for 12-26, 66.7 % / 52.3 % for 12-28, 67.0 % / 52.3 % for 12-29 — each value is against its own.
+All were measured with the weaker rules of a 折射 / 元素 round in the match (`ruleInType`). `count`,
 `delay`, `dodge_all` and `stealth` are counted over the matches that may offer them (`notIn`: no 频次 round in the card's rounds; for
-`delay` no 寒霜 elite either) — 189 to 228 of the 300 runs, `stealth` of pick 3 only 38 of 150. `count` of
+`delay` no 寒霜 elite either; `stealth`, `bleed` and `refraction` no 特训敌人 of their own kind) — 189 to 228 of the 300 runs, `bleed` and `refraction` 78 to 81
+and `stealth` 38 to 46 of 150. `count` of
 pick 3 is offered over a 频次 round too, where it gave a quarter then (half since the raise): over the 286 matches of 900 with one in rounds 10–13 it costs
-−4.2 / −4.9, LP +2.0 / +2.4 (the row above is over the others). The `_swap` cards were measured again on
+−4.2 / −4.9, LP +2.0 / +2.4 (before the raise; the table's row is the card as it is, over every match). The `_swap` cards were measured again on
 2026-12-28, over a base of 66.7 % / 52.3 % (300 runs a luck, ±1.96 SE 2–5 and LP ±0.3–0.6), when they began to take the middle
 normal action in time instead of the middle one of the template's list. On the same runs that moves the LP of the card's rounds by
 +0.3 ± 0.4 (`sentinel_swap`) and −0.7 ± 0.4 (`breadwinner_swap`) in pick 1, by +2.0 ± 0.5 (`sentinel_swap`), +0.1 ± 0.3
