@@ -200,7 +200,7 @@ test('来袭, added: the units stand among their host action\'s like a bounty\'s
 test('来袭, added at more than one time: each part joins the action that far through the wave in time, the last ones the last action', () => {
   const cards = ENEMY_CARDS.filter((c) => c.rule.kind === 'raid' && c.rule.spots);
   assert.deepEqual(cards.map((c) => [c.id, c.rule.enemy, c.rule.count, c.rule.spots]),
-    [['asc1_3_breadwinner_add', 'enemy_10196_ubba', 2, [[0.5, 1], [1, 1]]], ['asc1_3_sentinel_add', SENTINEL, 6, [[0.5, 3], [1, 3]]], ['asc2_3_sentinel_add', SENTINEL, 6, [[0.5, 3], [1, 3]]]], 'maintainer decision 2026-12-29');
+    [['asc1_3_breadwinner_add', 'enemy_10196_ubba', 2, [[0.5, 1], [1, 1]]], ['asc1_3_sentinel_add', SENTINEL, 6, [[0.5, 3], [1, 3]]], ['asc2_3_sentinel_add', SENTINEL, 8, [[0.5, 4], [1, 4]]]], 'maintainer decision 2026-12-29');
   let ground = 0, flyers = 0;
   for (const { rule } of cards) for (const { r, wave, at } of waves(60)) {
     const before = structuredClone(wave);

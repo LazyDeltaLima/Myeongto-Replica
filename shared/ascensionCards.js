@@ -254,7 +254,7 @@ const TABLE = [
       delay(-0.2), give('resUp'), give('defUp'), stealth(), give('revenge'), give('dodge'), give('bleed'), give('refraction')],
   },
   { // rounds 7–9
-    3: [raid('breadwinner', 'add', 2), raidAt('sentinel', [0.5, 3], [1, 3]), delay(-0.6)],
+    3: [raid('breadwinner', 'add', 2), raidAt('sentinel', [0.5, 4], [1, 4]), delay(-0.6)],
     2: [elites(false), upgrade(), raid('breadwinner', 'add'), delay(-0.4), dodgeAll()],
     1: [elites(true), raid('breadwinner', 'swap'), raid('sentinel', 'add'), raid('herald', 'swap'),
       stealth(), give('dodge'), give('resUp'), give('regen'), give('revenge'), give('defUp'), give('bleed'), give('refraction')],

@@ -376,7 +376,7 @@ named by its id without `asc<pick>_<grade>_`; what it does stands in the table o
 |---|---|---|---|---|---|
 | 3 | `delay` | +6.6 / −15.4 | +6.8 / −14.5 | +3.7 / −14.5 | 12-29 · 12-29 |
 | 3 | `breadwinner_add` | +6.1 / −14.0 | +6.6 / −14.3 | +3.3 / −12.7 | 12-29 · 12-29 |
-| 3 | `sentinel_add` | +5.0 / −11.7 | +5.2 / −13.0 | +2.7 / −10.3 | 12-29 · 12-29 |
+| 3 | `sentinel_add` | +6.4 / −12.3 | – | +3.3 / −10.3 | 12-29 |
 | 2 | `upgrade` | +3.3 / −5.3 | +3.2 / −8.0 | – | 12-29 · 12-29 |
 | 2 | `elite_half` | +2.4 / −5.3 | +2.6 / −4.7 | – | 12-26 · 12-26 |
 | 2 | `dodge_all` | +2.4 / −4.4 | +2.8 / −4.4 | – | 12-26 · 12-26 |
@@ -467,6 +467,19 @@ bounty's place (the start), in the middle and at the end were tried too, 300 run
 | 2 + 2 + 2 | +7.1 / −16.3 | +6.7 / −19.0 |
 
 The spread alone changes nothing (1 + 2 + 2 against 3 + 2: LP +0.1 ± 0.3 both ways); the sixth unit does.
+
+Pick 2's `sentinel_add` went from 3 + 3 to 4 + 4 the same day (maintainer decision 2026-12-29: it cost the least of the pick's strong
+cards). 300 runs, average luck, against the same runs without the card; at A10 the other two picks are `sentinel_add` 3 + 3 and `count`:
+
+| units | alone, LP / clear rate | A10 with relics, LP / Final Assault won |
+|---|---|---|
+| 3 + 3 in the middle and at the end | +5.0 / −11.7 | +2.4 / −6.3 |
+| 4 + 3 | +5.9 / −11.7 | +3.0 / −9.3 |
+| **4 + 4** | +6.4 / −12.3 | +3.3 / −10.3 |
+| 2 at a bounty's place (3 to 5 s in rounds 8 and 9) + 3 + 3 | +6.5 / −11.7 | +3.6 / −11.3 |
+
+At A10 4 + 4 against 3 + 3 is LP +0.9 ± 0.3 and −4.0 ± 2.4 %p. Pick 3's `sentinel_swap` stays: there it costs −8.3 %p where `upgrade`,
+of the same grade, costs −4.0.
 
 **The strong cards raised on 2026-12-26** (maintainer decision 2026-12-26: a player who took the strong cards and their relics lost
 less than one with the weak ones) were measured another way: solo A10 with a strong card and a relic of grade 3 at every pick, one
