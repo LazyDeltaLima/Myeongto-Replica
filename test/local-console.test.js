@@ -155,7 +155,7 @@ describe('the commands (local debug mode in a co-op match, as the old debug pane
       'char_1034_jesca2', 'char_4055_bgsnow', 'char_180_amgoat', 'char_293_thorns', 'char_4009_irene', 'char_400_weedy', 'char_113_cqbw', 'char_4027_heyak', 'char_4228_closur', 'char_4246_dminon',
       'char_4217_makoto', 'char_1031_slent2', 'char_4088_hodrer', 'char_4230_mcnist',
       'char_4138_narant', 'char_377_gdglow', 'char_450_necras', 'char_134_ifrit', 'char_4152_morphs',
-      'char_1043_leizi2', 'char_4011_lessng', 'char_4121_zuole', 'char_4229_aphris'], 'the fifty-one offered 自选 picks (shared/local-diy.js)');
+      'char_1043_leizi2', 'char_4011_lessng', 'char_4121_zuole', 'char_4229_aphris', 'char_4080_lin'], 'the fifty-two offered 自选 picks (shared/local-diy.js)');
   });
 
   test('con.addDiy sets a 自选 pick on a slot of the tier and puts its chess into the hand (merges), refuses a full hand and non-candidates', async () => {

@@ -167,6 +167,7 @@ const VOID_MOMENTS = {
   'op-ines.js': [1, 'S3 projectile_chr_ines_guard_back: HitBehaviour.DealHitTarget → Projectile.DealHitTarget → OnHitTarget → `_effectsWhenHit` before the damage'],
   'op-ju.js': [0, 'ju_s_2[damage]: AdvancedApplyDamage → PlayAudio → AlwaysNext → CreateEffect (ends at the PlayAudio)'],
   'op-kaitou.js': [0, 'kaitou_s_*[ep_damage]: AdvancedApplyDamage ELEMENT → CreateEffect'],
+  'op-lin.js': [0, 'lin_t_1[damage]: CreateEffect after the damage node'],
   'op-makoto.js': [1, 'S3 makoto_s3_1_standin: ON_CALCULATE_DAMAGE; S2 makoto_s2_fear_damage / fear_aura_inst_kill after the damage'],
   'op-mantra.js': [0, 'mantra_t_1: AdvancedApplyDamage ELEMENT → CreateEffect'],
   'op-morphs.js': [1, 'S1 skchr_morphs_1: the MeleeAttack ability\'s `_hitEffects` — AbilityStandard.OnCastOnTarget, no damage result read'],

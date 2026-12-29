@@ -1139,17 +1139,35 @@ function diyLayout(stageId, wanted) {
 }
 
 /**
- * The diy family: the configurations (diyConfigs) 12 per battle, each on the next of its tier's two slots (the elite
+ * The picks that open a battle of their own, though the one before has room left: an operator added to the pool must not join (and
+ * so change) a battle the golden already stores. A pick whose rows start a battle anyway needs no entry.
+ */
+const DIY_OPENS_BATTLE = new Set(['char_4080_lin']);
+
+/** The configurations of each diy battle: 12, or up to a pick of DIY_OPENS_BATTLE. @param {ReturnType<typeof diyConfigs>} configs */
+function diyChunks(configs) {
+  /** @type {(typeof configs)[]} */
+  const out = [];
+  const opened = new Set();
+  for (const c of configs) {
+    const opens = DIY_OPENS_BATTLE.has(c.pick.charId) && !opened.has(c.pick.charId);
+    if (opens) opened.add(c.pick.charId);
+    if (opens || !out.length || out[out.length - 1].length >= 12) out.push([]);
+    out[out.length - 1].push(c);
+  }
+  return out;
+}
+
+/**
+ * The diy family: the configurations (diyConfigs) 12 per battle (diyChunks), each on the next of its tier's two slots (the elite
  * twin for an elite form); a real stage and mode in turn, the round of the strongest piece (BAND_ROUND), the round's
  * real wave three times over, no bonds / items / band (the 自选 bonds come with the per-player roster). `pass` 0 = the
  * first battle of each group (operator kits, prototypes): the fast subset.
  */
 export function diyScenarios() {
-  const configs = diyConfigs();
   const scenarios = [];
   const firstOf = new Set();
-  for (let i = 0, n = 0; i < configs.length; i += 12, n++) {
-    const chunk = configs.slice(i, i + 12);
+  for (const [n, chunk] of diyChunks(diyConfigs()).entries()) {
     const stageId = STAGES[n % STAGES.length];
     const modeId = ROSTER_MODES[n % ROSTER_MODES.length];
     const gd = gdFor(modeId);

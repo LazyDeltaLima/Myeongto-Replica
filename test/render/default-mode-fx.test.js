@@ -35,6 +35,7 @@ test('extracted: the Default mode attach of every operator that has one', () => 
     char_4134_cetsyr: ['cetsyr_buff_01'],           // Default/Body/CommonAbility/Effect cetsyr_common_effect
     char_422_aurora: ['aurora_buff_01'],            // Default/Talents/1 aurora_t_1, a toggled buff: the kit's status draws it (worn), not the mode
     char_426_billro: ['billro_beidong_buff_03'],    // Default/Trait_Eff billro_trait_eff
+    char_4080_lin: ['lin_buff_02'],                 // Default/GeneralAbilities/Trait_Effect lin_trait_eff
   });
 });
 
@@ -42,6 +43,7 @@ test('extracted: 阵法术师 trait buffs off in the skill modes, 卡涅利安 S
   assert.deepEqual(at('char_426_billro', 'S1_Enhance'), ['billro_beidong_buff_03'], 'its _generalAbilities: Trait_Eff only');
   for (const m of ['S1', 'S2', 'S2_Enhance', 'S3', 'S3_Enhance']) assert.ok(!at('char_426_billro', m).includes('billro_beidong_buff_03'), m);
   for (const m of ['S1', 'S2']) assert.deepEqual(at('char_344_beewax', m), [], m);
+  for (const m of ['S1', 'S2', 'S3']) assert.deepEqual(at('char_4080_lin', m), [], m);
   assert.ok(!at('char_388_mint', 'S2').includes('mint_buff_01_range'));
 });
 

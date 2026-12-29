@@ -3641,6 +3641,32 @@
     "side": 2
    }
   },
+  "skchr_lin_1": {
+   "ability": null,
+   "begin": "Skill_1_Begin",
+   "cls": "cast",
+   "frames": 0,
+   "reset": 0,
+   "state": 1
+  },
+  "skchr_lin_2": {
+   "ability": null,
+   "begin": "Skill_2_Begin",
+   "buff": 1,
+   "cls": "cast",
+   "frames": 1,
+   "reset": 0,
+   "state": 1
+  },
+  "skchr_lin_3": {
+   "ability": null,
+   "begin": "Skill_3_Begin",
+   "buff": 1,
+   "cls": "cast",
+   "frames": 1,
+   "reset": 0,
+   "state": 1
+  },
   "skchr_lionhd_2": {
    "ability": {
     "anim": "Skill",

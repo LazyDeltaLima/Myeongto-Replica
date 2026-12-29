@@ -596,6 +596,16 @@ export function absorbShields(battle, target, amount, type = null, info = null) 
   /** @type {Buff[] | null} */
   let broken = null;
   const absorbs = (/** @type {Buff} */ b) => !b.shieldType || (Array.isArray(b.shieldType) ? b.shieldType.includes(type) : b.shieldType === type);
+  // BlockDamage `_useFixedValue` (林's lin_t_1): up to `blockFixed` of this hit, the layer unspent; a hit over it goes on in its
+  // graph (`dynamic` < 0 → the break)
+  const blockFixed = (/** @type {Buff} */ b) => {
+    if (rest > b.blockFixed && b.onBreak) (broken ??= []).push(b);
+    rest = Math.max(0, rest - b.blockFixed);
+    if (info) info.key = b.key;
+    if (!(rest > 0)) battle.fx('parry', { x: target.x, y: target.y, id: target.id, buff: b.key, whole: 1 });
+  };
+  // (a layer above the default priority comes before the counted ones too)
+  for (const b of /** @type {Buff[]} */ (target.buffs)) if (rest > 0 && b.blockFixed > 0 && b.prio > 0 && absorbs(b)) blockFixed(b);
   for (let i = 0; i < target.buffs.length && rest > 0; i++) {
     const b = /** @type {Buff} */ (target.buffs[i]);
     if (b.shieldHits > 0 && absorbs(b)) {
@@ -615,6 +625,7 @@ export function absorbShields(battle, target, amount, type = null, info = null) 
   }
   for (let i = 0; i < target.buffs.length && rest > 0; i++) {
     const b = /** @type {Buff} */ (target.buffs[i]);
+    if (b.blockFixed > 0 && !(b.prio > 0) && absorbs(b)) { blockFixed(b); continue; }
     if (b.shield > 0 && absorbs(b)) {
       const take = Math.min(b.shield, rest);
       if (info) info.key = b.key; // local patch

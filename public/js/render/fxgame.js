@@ -3949,13 +3949,14 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   // and enemy_mdrock_skill_buff_05 (sim layers 'ab:rockPower[1..3]'; its artsBarrier's own 'shieldBreak' follows: SHATTERS).
   // 2026-10-24 (묶음 S11): 凛御银灰 S1's 屏障 card svash2_s_1[build] runs the template `shield` (BlockDamage `_useDynamicVar`) with
   // the deck's blackboard `effect` svash2_skill_01_shieldHit_01 (svash2_s_1[deck] EnsureBlackboardDefaultValue)
+  // 林's 琉璃璧 lin_t_1 / lin_t_1_s_3: `_specifyBlockEffect` lin_block_01, its key `lin:glass:<林>` read without the id
   // 2026-11-07: 斥罪's barrier judge_t_1 ON_TAKE_DAMAGE BlockDamage `_useDynamicVar` `_specifyBlockEffect` judge_shield_hit_01
   const PARRY = 'common_buff_parry_01';
   const XI_HIT = ['pfx_enemy_14', 'enemy_xi_skill_02_buff_hit'], ROCK_HIT = ['pfx_enemy_8', 'enemy_mdrock_skill_01_buff_hit'];
   /** @type {Readonly<Record<string, string[] | undefined>>} */
   const BLOCK_FX = { 'mudrok:layers': ['mudrok', 'mudrok_buff_01_hit'], 'ab:xiShield[a]': XI_HIT, 'ab:xiShield[b]': XI_HIT, 'ab:xiShield[c]': XI_HIT,
     'ab:rockPower[1]': ROCK_HIT, 'ab:rockPower[2]': ROCK_HIT, 'ab:rockPower[3]': ROCK_HIT, 'svash2:barrier': ['svash2', 'svash2_skill_01_shieldHit_01'],
-    'talent:judge:barrier': ['judge', 'judge_shield_hit_01'] };
+    'talent:judge:barrier': ['judge', 'judge_shield_hit_01'], 'lin:glass': ['lin', 'lin_block_01'] };
   /** @type {Readonly<Record<string, string | undefined>>} */
   const AFTER_FX = { 'mudrok:layers': 'common_heal_hit_01' };
   /** @type {Readonly<Record<string, [string, string] | undefined>>} */
@@ -3963,7 +3964,8 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   const SHATTERS = new Set(['ab:rockPower[3]']);
   // 2026-11-17 (official tables + client): BlockDamage creates its block effect with a source only when the node's `_useSource`
   // (GetActionTarget `_sourceType`; the default common_buff_parry_01 never has one) — 泥岩's mudrok_t_1[shield_a/b/c] BUFF_OWNER
-  // and 斥罪's judge_t_1 SOURCE, both the holder: a skin of hers turns it (spawn `hook`); 凛御银灰's `shield` template has none
+  // and 斥罪's judge_t_1 SOURCE, both the holder: a skin of hers turns it (spawn `hook`); 林's SOURCE is the 林 who gave it (the id of
+  // its key); 凛御银灰's `shield` template has none
   const BLOCK_SRC = new Set(['mudrok:layers', 'talent:judge:barrier']);
   const brokeOwn = perBattle(new Set());   // ids whose barrier break played its official effect this moment
   /** @param {string} n */
@@ -3977,8 +3979,9 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     /** @param {string | null} b @param {string} n @param {View | null} [hook] */
     const at = (b, n, hook = null) => { if (b && index?.bundles?.[b]?.includes(n)) spawn(b, n, tgt, { owner: null, buff: false, on: tgt.id ?? e[4].id, tag: 'parry' }, { over: true, facing: efacing(tgt), hook }); };
     if (e[4].whole !== 0) {
-      const own = BLOCK_FX[e[4].buff];
-      if (own && index?.bundles?.[own[0]]?.includes(own[1])) at(own[0], own[1], BLOCK_SRC.has(e[4].buff) ? tgt : null);
+      const [, glass, giver] = /^(lin:glass):(.+)$/.exec(e[4].buff ?? '') ?? [];
+      const own = BLOCK_FX[glass ?? e[4].buff];
+      if (own && index?.bundles?.[own[0]]?.includes(own[1])) at(own[0], own[1], BLOCK_SRC.has(e[4].buff) ? tgt : glass ? views.get(Number(giver)) ?? null : null);
       else at('common', PARRY);
       const after = AFTER_FX[e[4].buff];
       if (after) at(anyBundle(after), after);
@@ -6035,10 +6038,13 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     // the buffs that hide 寒芒克洛丝 (S1) and 伊内丝 (S2) and, on the enemy, 遥 S3's 浮空, 森蚺 S2's 晕眩 and 缄默德克萨斯 S1's dot: held
     // with the status (fxstatus.js SKILL_HIDDEN, HINT_FX, KEY_FX)
     'kroos2_skill_01_buff', 'ines_skill_02_buff_01', 'haruka_skill_03_hit_buff', 'zumama_skill_02_buff_02', 'texas2_skill_01_hit_buff']);
+  // 林 S3: the cast effects of her three attack clips (modes.json clipFx), drawn with each attack: the `_start` / `_range` name rules
+  // drew them at the skill's start and for all of it as well
+  const CLIP_OWNED = ['lin_skill_03_start_A_01', 'lin_skill_03_start_C_01', 'lin_skill_03_range_01'];
   // 2026-11-06: with the buffs a kit wears as statuses (fxstatus.js wornPrefabs), which those draw on whoever wears them
   let ownedOf = /** @type {Plays | null} */ (null), ownedSet = KIT_OWNED;
   const ownedNow = () => {
-    if (ownedOf !== plays) { ownedOf = plays; ownedSet = new Set([...KIT_OWNED, ...wornPrefabs(plays)]); }
+    if (ownedOf !== plays) { ownedOf = plays; ownedSet = new Set([...KIT_OWNED, ...CLIP_OWNED, ...wornPrefabs(plays)]); }
     return ownedSet;
   };
   /**

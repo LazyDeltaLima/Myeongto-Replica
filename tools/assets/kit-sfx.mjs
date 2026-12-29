@@ -674,6 +674,9 @@ export const KIT_HIT_BANKS = Object.freeze({
   'aphris:turn2': 'battle.ON_CUSTOM_TRIGGER.skchr_aphris_2_change_dir',
   'aphris:turn3': 'battle.ON_CUSTOM_TRIGGER.skchr_aphris_3_change_dir',
   'aphris:s3on': 'battle.ON_ABILITY_START.skchr_aphris_3.2',
+  // 林's 琉璃璧 breaking: the `audioSignal` of lin_t_1[disable], or of the lin_t_1[audio] a knock-out in 流光乍裂 makes instead
+  'lin:burst': 'battle.ON_BUFF_START.lin_t_1[audio]',
+  'lin:burst3': 'battle.ON_BUFF_START.lin_t_1[audio]',
 });
 
 /**

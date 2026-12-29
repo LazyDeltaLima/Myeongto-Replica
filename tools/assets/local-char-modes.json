@@ -18070,6 +18070,187 @@
    }
   ]
  },
+ "char_4080_lin": {
+  "modes": [
+   "Default",
+   "S1",
+   "S2",
+   "S3"
+  ],
+  "proj": [
+   [],
+   [],
+   [],
+   []
+  ],
+  "cast": [
+   [],
+   [
+    "lin_skill_01_range_01",
+    "lin_skill_01_weapon_01"
+   ],
+   [
+    "lin_skill_02_range_01"
+   ],
+   []
+  ],
+  "hit": [
+   [],
+   [
+    "lin_skill_01_hit_01"
+   ],
+   [
+    "lin_skill_02_hit_01"
+   ],
+   [
+    "lin_skill_03_hit_01"
+   ]
+  ],
+  "trail": [
+   [],
+   [],
+   [],
+   []
+  ],
+  "attach": [
+   [
+    "lin_buff_02"
+   ],
+   [],
+   [],
+   []
+  ],
+  "castOpt": [
+   {},
+   {
+    "lin_skill_01_range_01": {
+     "s": 2,
+     "e": 3,
+     "o": 0
+    },
+    "lin_skill_01_weapon_01": {
+     "s": 2,
+     "e": 3,
+     "o": 0
+    }
+   },
+   {
+    "lin_skill_02_range_01": {
+     "s": 4,
+     "e": 3,
+     "o": 0
+    }
+   },
+   {
+    "lin_skill_03_start_A_01": {
+     "s": 2,
+     "e": 3,
+     "o": 0
+    },
+    "lin_skill_03_range_01": {
+     "s": 2,
+     "e": 3,
+     "o": 0
+    },
+    "common_empty": {
+     "s": 2,
+     "e": 3,
+     "o": 0
+    },
+    "lin_skill_03_start_C_01": {
+     "s": 2,
+     "e": 3,
+     "o": 0
+    }
+   }
+  ],
+  "clipFx": [
+   null,
+   null,
+   null,
+   {
+    "src": "Skill_3_Attack_A",
+    "loop": 0,
+    "groups": [
+     {
+      "anim": "Skill_3_Attack_A",
+      "cast": [
+       "lin_skill_03_start_A_01",
+       "lin_skill_03_range_01"
+      ],
+      "hit": []
+     },
+     {
+      "anim": "Skill_3_Attack_B",
+      "cast": [
+       "lin_skill_03_range_01",
+       "common_empty"
+      ],
+      "hit": []
+     },
+     {
+      "anim": "Skill_3_Attack_C",
+      "cast": [
+       "lin_skill_03_start_C_01",
+       "lin_skill_03_range_01"
+      ],
+      "hit": []
+     }
+    ]
+   }
+  ],
+  "skillMode": [
+   null,
+   2,
+   3
+  ],
+  "switchTo": [
+   [],
+   [
+    2
+   ],
+   [
+    3
+   ]
+  ],
+  "noRestart": [
+   [
+    0,
+    1
+   ],
+   [],
+   []
+  ],
+  "skills": [
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "lin_skill_01_buff_01"
+    ],
+    "target": [],
+    "targetBuff": []
+   },
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "lin_skill_02_buff_01"
+    ],
+    "target": [],
+    "targetBuff": []
+   },
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "lin_skill_03_buff_01"
+    ],
+    "target": [],
+    "targetBuff": []
+   }
+  ]
+ },
  "char_4082_qiubai": {
   "modes": [
    "Default",

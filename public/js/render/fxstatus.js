@@ -438,6 +438,7 @@ export const KEY_FX = Object.freeze(/** @type {Record<string, FxSpec | readonly 
   'ab:aweAura': cite('enemy_1535_wlfmster/CommonAbilities/FearAura/Aura', ['pfx_enemy_14', 'enemy_wlfmster_B_buff_02', OWN]),
   // 2026-10-16 (이펙트 연결 전수 묶음 3, docs/rules/fx.md 「재능 버프·시전 이펙트」): talent buffs' overrideEffectKey (EN charpacks
   // Talents/N; a key ending in `:<id>` — one buff per applier — matches without it)
+  'lin:glass': keyedAll('lin_t_1[effect]', 'lin', OWN),   // 林's 琉璃璧 while it stands, on each holder (op-lin.js `lin:glass:<林>`)
   'agoat2:mist': keyed('agoat2_t_1', 'agoat2', OWN),   // (Talents/1 _additiveActiveBuffs) on the healed ally
   'pasngr:enhance': keyedAll('pasngr_t_1[enhance]', 'pasngr', OWN),   // pasngr_t_1 → pasngr_t_1[enhance] on the enemy
   'udflow:dot': keyed('udflow_t_1', 'udflow', OWN),   // on the enemy

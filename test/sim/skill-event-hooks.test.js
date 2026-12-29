@@ -146,6 +146,7 @@ const STAYS = {
   'server/sim/professions.js': [3, 'trait state of the unit while its skill runs (the skill buff\'s own start, timed skills)'],
   'server/sim/content/tokens.js': [1, 'the generic kit\'s skill summons: the skill\'s own effect'],
   'server/sim/content/bonds/nation/laterano.js': [1, 'the bullets of an ammo skill (CastSkillWithLimitTimes._UpdateMaxAdditionCount), after the kit\'s own'],
+  'server/sim/content/kits/ops/op-lin.js': [1, 'PLX-X keeps part of the trait in the skill modes (lin_trait_override: the mode, no client event)'],
   'server/sim/content/kits/ops/op-aphris.js': [1, 'her path is rebuilt as S2 / S3 starts (range bookkeeping, no client event)'],
   'server/sim/content/kits/ops/op-inside.js': [2, 'ammo added to an ammo skill as it starts (after the kit\'s onStart)'],
   'server/sim/content/kits/ops/op-lemuen.js': [1, 'ammo added to an ammo skill as it starts'],
