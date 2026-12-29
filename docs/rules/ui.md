@@ -565,6 +565,16 @@ UI를 만들거나 고치는 사람이 모두 같은 기준으로 만들게 하�
 - 아직 없는 것: 접기 상자의 마스코트 Spine(`trap_1096_acshopup`, 텍스처 미추출 — PIXI로 따로 그려야 함), 웹 소재의 `shopPanel/level`이 다른 그림이라
   승급 상자의 "LEVEL"은 글자로 그림.
 
+### 접힌 상점 (2026-12-29)
+
+- **무엇**: 접힌 상점(`.shopbar-tab.has-fold-art`)을 공식 프리팹의 접힌 상태 `state_able`로 그린다 — 맹약은 EN `autochess_shop`의 `main_view/state_able/btn_open`, 규정은 테마 `ac_n_initial`의 `panel_shop_main/state_able/btn_open`. 그림은 `ui/shopArt.js shopFoldArt`가 `--sf-*`로 주고 배치는 `css/shop-art.css` 「the folded shop」. 그림이 하나라도 없으면 원본 CSS 탭, 우르수스 단결단 테마도 아직 그 CSS 탭이다(제 접힌 판은 따로).
+- **자리와 크기**: 접는 클립(`layout_fold`·`shop_fold`)이 끝난 자세의 숫자다. 화면 오른쪽 아래 모서리에 붙고, 단위는 펼친 상점과 같은 `--u`다. 판은 맹약 182×195 · 규정 195×212, LEVEL 칸은 75×73(숫자 38) · 91×85(숫자 34, 옅은 띠 `loop_bar` 포함), 자금 판은 110×37 · 120×47, 누르는 곳은 `entry_enable_hotspot`(168×184 · 186×210).
+- **둘이 다른 것**: 맹약에는 펼치기 글자가 없고 손 모양 말풍선(`root_bubble`, 자금이 있을 때만 — 클라 `AutoChessBattleShopMainView`의 `_popTips`)이 있다. 규정은 「상점 펼치기」 글자와 화살표(`root_text_unfold`)다. 두 프리팹의 글자 칸은 비어 있어 문구는 쓰던 우리 문구다. 기물을 들거나 고른 동안은 펼칠 수 없으므로 판만 남고 단추(글자·말풍선)는 없다.
+- **잔여 배치 인원**도 접힌 동안 남는다(`panel_remaining_available_character`, 가운데가 아래에서 230 · 253). 전에는 접으면 사라졌다.
+- **안 그리는 것**: 판 안의 Spine 마스코트와 그 그늘(`fold_mask_spine`), 잠긴 상태 `state_disable`. 공식은 준비 완료를 누르면(그리고 정비 본단계가 아닐 때) 상점을 못 펼치고 회색 판을 보인다(공식 클라에서 확인: `AutoChessGameStatus.get_shopValid`). 우리는 준비 완료 뒤에도 펼칠 수 있어, 잠긴 그림만 옮기면 화면이 틀린 말을 한다.
+- **카메라**: 접힌 카메라가 비우는 띠(`ui/fieldHost.js hudBands`)는 그대로다. 판은 그 띠보다 높지만 대기열과 전장 칸의 오른쪽에 서서 어느 칸도 가리지 않는다.
+  재발 방지: `test/ui/shop-fold.test.js`(화면 여덟 크기 × 일반 정비·최종 공세 양쪽의 칸 — 단위의 상한을 풀면 실패하는 것을 봄; 스타일이 읽는 `--sf-*` = 코드가 쓰는 것)
+
 ## 정비 카메라와 상점 높이 (2026-12-25, 관리자 결정)
 
 - 정비 카메라(일반 정비·최종 공세 준비)는 어느 화면에서나 **상점이 실제로 그려지는 높이만큼** 비우고 전장을 잡는다(maintainer decision 2026-12-25). 전에는 그림 없는 상점의 높이를 옮겨 적은 상수(2.64rem + 3 px)여서 21:9의 「UI 크기」 100 %, 넓은 휴대폰, 우르수스 단결단 테마에서는 카드·가격이 대기열 칸을 가렸고, 작은 휴대폰에서는 남아서 전장이 괜히 작았다. 카메라를 HUD에 맞추는 것 자체는 우리 화면 편의다(공식 카메라 값은 그대로, 그림만 옮기고 줄임 — `render/projection.js clearHud`).

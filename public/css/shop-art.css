@@ -18,6 +18,8 @@
   --u: min(var(--ui-u, .015rem), calc((100vw - 4.75rem) / 1270)); /* --ui-u: css/hud-art.css (PC UI scale) */
   --sb-under: calc(var(--u) * 6); --sb-card: calc(var(--u) * 176); --sb-over: calc(var(--u) * 6);
 }
+/* the folded shop keeps the unit of the bar it folds from */
+.shopbar-tab.has-fold-art { --u: min(var(--ui-u, .015rem), calc((100vw - 4.75rem) / 1270)); }
 :is(.shopbar, .shopbar-top).has-shop-theme { --sb-card: calc(var(--u) * 188); } /* the upgrade box, 1 above the cards' 187 */
 :is(.shopbar, .shopbar-top).has-shop-iron { --sb-over: calc(var(--u) * 10); } /* the operator card's price */
 .shopbar.has-shop-art { gap: calc(var(--u) * 6); }
@@ -261,6 +263,60 @@
 .shopbar.has-shop-art .funds__collapse .icon { width: calc(var(--u) * 20); height: calc(var(--u) * 20); color: transparent; background: var(--sa-x) center / contain no-repeat; }
 .shopbar.has-shop-art .funds__collapse .icon * { display: none; }
 .shopbar.has-shop-art .funds__collapse:hover { color: #7ff5e2; }
+
+/* ---- the folded shop (js/ui/shopArt.js shopFoldArt): the prefabs' state_able in the pose their fold clip ends in, in the
+   screen's bottom-right corner — autochess_shop (盟约), panel_shop_main (规程, has-shop-theme). The box is the panel (bg);
+   every part's place is its prefab rect less the panel's. Not drawn: the Spine mascot with its matte (fold_mask_spine), and
+   state_disable — the client shows it once the player is ready, when our bar still unfolds. The bench ends left of the
+   panel (test/ui/shop-fold.test.js), so the folded camera's band stays the corner's (ui/fieldHost.js hudBands). ---- */
+.shopbar-tab.has-fold-art {
+  right: calc(var(--u) * -1.2); bottom: calc(var(--u) * -.6); width: calc(var(--u) * 182); height: calc(var(--u) * 195); padding: 0; border: 0; display: block;
+  background: var(--sf-panel) center / 100% 100% no-repeat, var(--sf-shadow) calc(var(--u) * 1.5) 0 / calc(var(--u) * 167) calc(var(--u) * 183) no-repeat;
+}
+.shopbar-tab.has-fold-art > :not(button) { position: absolute; pointer-events: none; }
+/* entry_enable_hotspot */
+.shopbar-tab.has-fold-art .shopbar-tab__btn { position: absolute; left: calc(var(--u) * 14); top: calc(var(--u) * 11); width: calc(var(--u) * 168); height: calc(var(--u) * 184); padding: 0; background: none; }
+/* root_bubble/icon: the mascot's hand bubble, only with funds left (_popTips) */
+.shopbar-tab__bubble { position: absolute; left: calc(var(--u) * 42.4); top: calc(var(--u) * 35.3); width: calc(var(--u) * 39.9); height: calc(var(--u) * 42.5); background: var(--sf-bubble) center / 100% 100% no-repeat; }
+.shopbar-tab__btn:hover .shopbar-tab__bubble { filter: brightness(1.15); }
+/* root_level: LEVEL is in the picture; level_num Novecentowide-Medium 38, 1 under the box's centre, and the client font's
+   digits .07 em lower than the web line's (see the price hexagon) */
+.shopbar-tab__level { left: calc(var(--u) * -7.5); top: calc(var(--u) * 95.5); width: calc(var(--u) * 75); height: calc(var(--u) * 73); display: grid; place-items: center; background: var(--sf-level) center / 100% 100% no-repeat; }
+.shopbar-tab__level b { font-size: calc(var(--u) * 38); line-height: 1; color: #3bdfbe; transform: translateY(calc(var(--u) * 3.7)); }
+.shopbar-tab.has-fold-art :is(.shopbar-tab__level, .shopbar-tab__funds) b { font-family: 'Lexend Exa', 'Novecento Wide', var(--font-num); font-weight: 500; letter-spacing: -.06em; }
+/* group_money: the plate and number of the open box */
+.shopbar-tab.has-fold-art .shopbar-tab__funds {
+  left: calc(var(--u) * 38.3); top: calc(var(--u) * -11.4); width: calc(var(--u) * 110); height: calc(var(--u) * 37); box-sizing: border-box; gap: 0; justify-content: center;
+  padding: 0 0 0 calc(var(--u) * 34); background: var(--sf-money) center / 100% 100% no-repeat;
+}
+.shopbar-tab.has-fold-art .shopbar-tab__funds b { font-size: calc(var(--u) * 28); line-height: 1; color: #ffba00; }
+/* panel_remaining_available_character: against the screen's right edge, its centre 230 up (char_num_dn) */
+.shopbar-tab__remain {
+  right: calc(var(--u) * 1.2); bottom: calc(var(--u) * 214.1); padding: 0 calc(var(--u) * 10); white-space: nowrap;
+  font-size: calc(var(--u) * 20); line-height: calc(var(--u) * 33); color: #fff; background: rgba(49, 49, 49, .7);
+}
+.shopbar-tab__remain b { font-family: 'Novecento Wide', var(--font-num); font-weight: 400; letter-spacing: 0; }
+
+/* 规程: panel 195×212, LEVEL box 91×85 with its bar (loop_bar), number 34 (4 right, 2 under the centre), funds plate as in
+   the open box; the 展开 text (root_text_unfold) 20 Heavy with open_arrow before it, over the text shadow */
+.shopbar-tab.has-fold-art.has-shop-theme { right: 0; bottom: 0; width: calc(var(--u) * 195); height: calc(var(--u) * 212); background: var(--sf-panel) center / 100% 100% no-repeat; }
+.shopbar-tab.has-fold-art.has-shop-theme .shopbar-tab__btn { left: calc(var(--u) * 9); top: calc(var(--u) * 2); width: calc(var(--u) * 186); height: calc(var(--u) * 210); }
+.shopbar-tab__text {
+  position: absolute; left: 50%; top: calc(var(--u) * 163.3); transform: translate(-50%, -50%); padding-left: calc(var(--u) * 12); white-space: nowrap;
+  font-size: calc(var(--u) * 20); line-height: calc(var(--u) * 30); font-weight: 900; letter-spacing: 0; color: #37e5ca;
+  background: var(--sf-text) center / calc(var(--u) * 122) calc(var(--u) * 68) no-repeat;
+}
+.shopbar-tab__text::before {
+  content: ''; position: absolute; left: calc(var(--u) * -7.4); top: calc(var(--u) * 7.5); width: calc(var(--u) * 17); height: calc(var(--u) * 15);
+  background: currentColor; -webkit-mask: var(--sf-arrow) center / 100% 100% no-repeat; mask: var(--sf-arrow) center / 100% 100% no-repeat;
+}
+.shopbar-tab__btn:hover .shopbar-tab__text { color: #7ff5e2; }
+.shopbar-tab.has-shop-theme .shopbar-tab__level { left: calc(var(--u) * -18.5); top: calc(var(--u) * 55.5); width: calc(var(--u) * 91); height: calc(var(--u) * 85); }
+.shopbar-tab.has-shop-theme .shopbar-tab__level::before { content: ''; position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 59.63); height: calc(var(--u) * 7); transform: translate(-50%, calc(-50% - var(--u) * 2.33)); background: rgba(11, 172, 134, .2); }
+.shopbar-tab.has-shop-theme .shopbar-tab__level b { font-size: calc(var(--u) * 34); transform: translate(calc(var(--u) * 4), calc(var(--u) * 4.4)); }
+.shopbar-tab.has-fold-art.has-shop-theme .shopbar-tab__funds { left: calc(var(--u) * 42); top: calc(var(--u) * .5); width: calc(var(--u) * 120); height: calc(var(--u) * 47); padding-left: calc(var(--u) * 40); }
+.shopbar-tab.has-shop-theme .shopbar-tab__funds b { transform: translateY(calc(var(--u) * -3)); }
+.shopbar-tab.has-shop-theme .shopbar-tab__remain { right: 0; bottom: calc(var(--u) * 236.5); padding: 0 calc(var(--u) * 14) 0 calc(var(--u) * 17); font-size: calc(var(--u) * 18); background: rgba(0, 0, 0, .7); }
 
 /* ---- promotion reward / special refresh header: as tall as the cards ---- */
 .shopbar.has-shop-art .rwtag { width: calc(var(--u) * 84); height: calc(var(--u) * 176); gap: calc(var(--u) * 4); padding: calc(var(--u) * 6) calc(var(--u) * 4); overflow: hidden; }

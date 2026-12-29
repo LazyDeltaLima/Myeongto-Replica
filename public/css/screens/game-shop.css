@@ -236,7 +236,7 @@
 .funds__collapse:hover { color: var(--text-hi); border-color: var(--line-3); }
 .coin-glyph { fill: var(--gold); }
 
-/* collapsed tab */
+/* collapsed tab (without the official folded panel: css/shop-art.css 「the folded shop」) */
 .shopbar-tab { position: absolute; right: .26rem; bottom: .2rem; display: flex; align-items: center; gap: .1rem; padding: .08rem; background: rgba(8, 11, 10, .92); border: 1px solid var(--line-2); border-top: 2px solid var(--mint-700); }
 .shopbar-tab__funds { display: flex; align-items: center; gap: .06rem; padding: 0 .1rem; }
 .shopbar-tab__funds .coin-glyph { width: .26rem; height: .26rem; }

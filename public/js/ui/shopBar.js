@@ -33,7 +33,7 @@ import { priceTone, completesMerge, mergeTarget, shopBlockReason, chessLoadout, 
 import { chessPortraitUrl, itemIconUrl, profIconUrl, uiUrl, skillIconUrl, skillRecordIconUrl, moduleTypeIconUrl } from '../assetUrls.js';
 import { skinArt, skinPic } from './skins.js';
 import { data } from '../data.js';
-import { shopArt, garrisonMarkUrl, ironLevelUp, cardTriple, ironRoll } from './shopArt.js'; // local patch: the official shop look (css/shop-art.css)
+import { shopArt, shopFoldArt, garrisonMarkUrl, ironLevelUp, cardTriple, ironRoll } from './shopArt.js'; // local patch: the official shop look (css/shop-art.css)
 import { RollFx } from './shopRollFx.js';
 import { ParticleHolder } from './prefab/particles.js';
 import { useGroupPack } from './prefab/view.js';
@@ -539,10 +539,15 @@ export function ShopBar({ priv, editable, collapsed, canExpand = true, onCollaps
   // folded tab returns
   const defaultFx = useGroupPack(data.get('local')?.groups, theme ? '' : defaultFxGroup(shopArt(null).cls));
 
+  const remain = html`${t('剩余可放置角色：')}<b class=${cx('num', remaining === 0 && 't-orange')}>${remaining}</b>`;
   if (collapsed) {
-    return html`<div class="shopbar-tab" ref=${barRef}>
-      <div class="shopbar-tab__funds"><${CoinGlyph} /><b class="num">${funds}</b></div>
-      ${canExpand ? html`<button type="button" class="shopbar-tab__btn" title=${t('展开商店（{key}）', { key: hotkeyLabelOf('shop') })} aria-keyshortcuts=${hotkeyLabelOf('shop')} onClick=${() => onCollapse(false)}><${Icon} name="chevronLeft" />${t('展开商店')}</button>` : null}
+    const fold = shopFoldArt(theme); // the official folded panel (css/shop-art.css 「the folded shop」), else upstream's CSS tab
+    const name = t('展开商店');
+    const face = !fold ? html`<${Icon} name="chevronLeft" />${name}` : fold.theme ? html`<span class="shopbar-tab__text">${name}</span>` : funds > 0 ? html`<i class="shopbar-tab__bubble"></i>` : null;
+    return html`<div class=${cx('shopbar-tab', fold?.cls)} style=${fold?.style} ref=${barRef}>
+      ${fold ? html`<span class="shopbar-tab__remain">${remain}</span><div class="shopbar-tab__level"><b class="num">${shop.level ?? 1}</b></div>` : null}
+      <div class="shopbar-tab__funds">${fold ? null : html`<${CoinGlyph} />`}<b class="num">${funds}</b></div>
+      ${canExpand ? html`<button type="button" class="shopbar-tab__btn" title=${t('展开商店（{key}）', { key: hotkeyLabelOf('shop') })} aria-label=${name} aria-keyshortcuts=${hotkeyLabelOf('shop')} onClick=${() => onCollapse(false)}>${face}</button>` : null}
     </div>`;
   }
 
@@ -558,7 +563,7 @@ export function ShopBar({ priv, editable, collapsed, canExpand = true, onCollaps
   const hk = { refresh: hotkeyLabelOf('refresh'), freeze: hotkeyLabelOf('freeze') }; // the player's keys (设置 → 快捷键)
   return html`<section class=${cx('shopbar', frozen && 'is-frozen', !editable && 'is-locked', showReward && 'has-reward', armed && 'has-armed', art.cls)} style=${art.style} ref=${barRef} aria-label=${t('调度中心')}>
     <div class="shopbar__tools">
-      <span class="shopbar__remain">${t('剩余可放置角色：')}<b class=${cx('num', remaining === 0 && 't-orange')}>${remaining}</b></span>
+      <span class="shopbar__remain">${remain}</span>
       <button type="button" class=${cx('toolbtn', 'toolbtn--ice', frozen && 'is-on')} disabled=${!!frzReason} onClick=${onFreeze}
         title=${frzReason || (frozen ? t('解冻商店（{key}）', { key: hk.freeze }) : t('冻结商店（下回合保留，{key}）', { key: hk.freeze }))}>
         <${Img} src=${uiUrl(data.get('assets'), frozen ? 'shopPanel/frozen_icon2' : 'shopPanel/frozen_icon')} class="toolbtn__img" fallback=${html`<${Icon} name="snow" />`} />

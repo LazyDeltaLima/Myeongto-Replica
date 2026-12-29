@@ -17,6 +17,7 @@
 // `has-shop-iron` over `has-shop-theme` (css/shop-art.css 「乌萨斯齐心团」).
 //
 //   shopArt(pack)        { cls, style } for the <section class="shopbar"> (ui/shopBar.js); pack: the match's theme or null
+//   shopFoldArt(pack)    { cls, style, theme } for the folded shop (.shopbar-tab): the prefabs' state_able, null without its art
 //   garrisonMarkUrl(c)   the card watermark: the type icon of the chess' 特质 (garrison eventTypeIcon — the prefab's
 //                        `garrison_icon`, 65×65 at 35 % alpha, its sprite set at run time through the card's
 //                        `_garrisonIcon`; matched against in-game screenshots 2026-10-06 — 刺玫 differs there, see the doc)
@@ -75,6 +76,17 @@ const THEME_NAME = Object.freeze({
   'shopCard/frame_lv1': 'chess_frame_normal', 'shopCard/frame_lv2': 'chess_frame_level_five', 'shopCard/frame_lv3': 'chess_frame_level_six',
   // the theme's `level` is the folded shop's LEVEL box, another sprite
   'shopPanel/level': null,
+});
+/** The folded shop's sprites (state_able; css/shop-art.css 「the folded shop」): CSS variable → web key of autochess_shop,
+ * and → the theme's sprite of panel_shop_main. The two prefabs share only the panel, the LEVEL box and the funds plate.
+ * `state_disable`'s panel is not here: its sprite `bg_lock` shares its name with the grey button plate, the one extracted. */
+const FOLD = Object.freeze({
+  '--sf-panel': 'shopPanel/bg_open_1', '--sf-level': 'shopPanel/level', '--sf-money': 'shopPanel/bg_money',
+  '--sf-shadow': 'shopPanel/bg_open_shadow', '--sf-bubble': 'shopPanel/icon_dialog',
+});
+const FOLD_THEME = Object.freeze({
+  '--sf-panel': 'seasonSkin/bg_open', '--sf-level': 'seasonSkin/level', '--sf-money': 'seasonSkin/bg_money',
+  '--sf-text': 'seasonSkin/close_text_shadow', '--sf-arrow': 'seasonSkin/open_arrow',
 });
 /** CSS variable → theme sprite with no EN counterpart: the portrait's soft mask (root_char SoftMask, red channel), the
  * card's grey matte (disable_matte) and the upgrade box's inner plate (inner_bg). */
@@ -638,6 +650,28 @@ export function shopArt(pack = null) {
   if (iron) vars.push(...iron);
   const v = ok ? { cls: `has-shop-art${cost ? ' has-shop-cost' : ''}${theme || iron ? ' has-shop-theme' : ''}${iron ? ' has-shop-iron' : ''}`, style: vars.join(';') } : { cls: '', style: '' };
   cache = { m, l, c: cfg, p: pack, v };
+  return v;
+}
+
+/** @type {{ m: unknown, v: { cls: string, style: string, theme: boolean } | null }} */
+let foldCache = { m: null, v: null };
+
+/**
+ * The folded shop's official look: its class and sprite variables, `theme` = 规程's default theme (panel_shop_main, whose
+ * panel carries the 展开 text; autochess_shop's has the hand bubble instead). Null — upstream's CSS tab — when a sprite is
+ * missing, and under a picked theme, whose own folded panel is not drawn yet.
+ * @param {import('./prefab/view.js').Pack | null} [pack] the match's official UI theme (乌萨斯齐心团), or null
+ */
+export function shopFoldArt(pack = null) {
+  if (pack) return null;
+  const m = data.get('assets');
+  if (foldCache.m === m) return foldCache.v;
+  const theme = !!uiUrl(m, 'seasonSkin/chess_frame_normal');
+  const urls = Object.entries(theme ? FOLD_THEME : FOLD).map(([k, key]) => ({ k, u: uiUrl(m, key) }));
+  const v = urls.every(({ u }) => u)
+    ? { cls: `has-fold-art${theme ? ' has-shop-theme' : ''}`, style: urls.map(({ k, u }) => `${k}:url("${u}")`).join(';'), theme }
+    : null;
+  foldCache = { m, v };
   return v;
 }
 
