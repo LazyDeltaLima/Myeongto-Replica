@@ -2204,10 +2204,14 @@
   「늘인 빌보드」 — 머리를 속도 쪽으로 pivot y × 크기 y, 가로로 pivot x × 폭의 반; 이 줄의 「y = 늘인 방향, 길이 단위」 추정은 틀렸음). 메시: 빌보드와
   같은 + 부호로 메시 축의 pivot × 크기를 회전 전에 더함 → 2026-11-04 공식 클라 식으로 바뀜(「메시 입자 pivot」).
 - **메시 방출** (Shape type 6, 클라 79 시스템·운영자 36·적 4 프리팹 — 대부분 범위 윤곽 메시 `general_range_08`·`FX_m_range_03_*`·`lap_s2range02` 위의
-  반짝임): 추출 `shape.mesh`(메시 파일)·`place`(placementMode 0 꼭짓점·1 변·2 삼각형)·`meshCol`(m_UseMeshColors); 클라는 모두 m_MeshSpawn mode 0
-  (무작위)·법선 오프셋 0 — 다른 값이면 `fx_coverage`가 알림. 플레이어 `meshShape`/`meshSample`: 꼭짓점 균등, 변은 길이·삼각형은 넓이 가중(공식 클라에서 확인 2026-11-06, `DidModifyMeshData`·`GetPositionMesh`; 잘라내기 기준값을 256배 정수로 바꾸는 것은 모양 텍스처 `m_Texture` 몫이고 쓰는 계가 없다),
+  반짝임): 추출 `shape.mesh`(메시 파일)·`place`(placementMode 0 꼭짓점·1 변·2 삼각형)·`meshCol`(m_UseMeshColors)·`meshMode`(m_MeshSpawn, 아래 「꼭짓점 차례」);
+  법선 오프셋 0 — 다른 값이면 `fx_coverage`가 알림. 플레이어 `meshShape`/`meshSample`: 꼭짓점 균등, 변은 길이·삼각형은 넓이 가중(공식 클라에서 확인 2026-11-06, `DidModifyMeshData`·`GetPositionMesh`; 잘라내기 기준값을 256배 정수로 바꾸는 것은 모양 텍스처 `m_Texture` 몫이고 쓰는 계가 없다),
   방향 = 그 자리 법선(메시 파일엔 법선이 없어 three가 삼각형으로 계산 — 감은 방향이 Unity 앞면과 같음), 정점 색이 있으면 시작 색에 곱함(없으면 흰색 —
   Unity 매뉴얼의 「재질 색」은 MeshRenderer 모양에만 해당). 예전엔 한 점에서 뿜었다(범위 반짝임이 범위 가운데 한 점).
+  - 꼭짓점 차례(m_MeshSpawn mode 1 Loop, 아스카론 스킨 「옥 누각에 머물러」의 `ascln_skill_01_start_04_sale#21` — 꼭짓점 4개짜리 사각형에서 한 번에 넷을
+    내는 계들): 공식 엔진(`ShapeModule::Start`·`EmitterStoreMeshData`)은 그 계가 시작된 뒤 낸 입자 수를 세어 n번째 입자를 꼭짓점 n mod 꼭짓점 수에 둔다.
+    속도·간격(spread)은 꼭짓점 방출에서 읽지 않고, 다시 시작하면 0부터. 그래서 네 귀에 하나씩 선다(무작위로 두면 겹치는 귀가 생김). 변·삼각형의 차례와
+    mode 2 PingPong은 쓰는 계가 없어 재생하지 않는다(`fx_coverage`가 알림). 재발 방지: `test/render/fx-mesh-shape.test.js`, `test/fx-coverage.test.js`.
 - **클립이 움직이는 값** (`fx_extract.py ANIMATED_VALUES` → `fxplayer.js PS_ANIM`/`UVT_ANIM`): Mecanim 바인딩(경로의 crc32)·레거시 곡선(경로 이름)이
   ParticleSystem의 `EmissionModule.rateOverTime.scalar`/`minScalar`(운영자 13)·`ShapeModule.radius.value`(5)·`SizeModule.curve.scalar`·
   `InitialModule.gravityModifier.scalar`·`InitialModule.startColor.maxColor.*`·`TrailModule.colorOverLifetime.maxColor.*`·`looping`·`simulationSpeed`(2026-10-22, 묶음 J —
@@ -4405,6 +4409,14 @@ ParticleSystem`(`orderRows`·`trailTex`·`ghost`·`ghostTrails`, 정점 셰이�
     무시). `Dissolve(CustomData)`의 흐름은 소수부(`frc`) 없이 `_Time.y × 속도`를 더한다 — 우리는 소수부(아래 「함께 고친 소수부 처리」); Clamp 축이 흐르는
     재질이 없어 그림은 같음.
   - 재발 방지: `test/render/fx-custom-data.test.js`
+- **색 갈림 셰이더**(`Torappu/Particles/RGBsplit`, 아스카론 스킨 「옥 누각에 머물러」 `char_4132_ascln@sale#21`의 이펙트 14개가 처음 씀; 공식 셰이더에서 확인,
+  `fxplayer.js` FRAG `rgbSplit`): 메인 텍스처의 빨강·초록·파랑을 따로 읽는다. 색마다 uv + `_Offset*`.xy × `.z` × 0.1 × 갈림을 0–1로 자른 자리이고,
+  갈림 = 맥동^`_SplitRandom` × `_SplitIntensity` + `_SplitBase`, 맥동 = (sin 15t + 1)/2 × (1 + sin 16t/2) × (1 + sin 19t/2) × (1 + sin 27t/2),
+  t = 시간 × `_SplitFrequency`. 색은 자기 표본의 알파를 곱하고, 알파 = 세 알파 × `_Offset*`.w의 합(0–1). 마지막에 2 × `_TintColor` × 정점 색.
+  `_UseMask`면 `_MaskTex`의 빨강(빨강이 옮겨진 uv에서)이 어긋남에 곱해진다. `_UseCustomData`면 custom1.xyz가 세 어긋남에, custom1.w가 `_SplitBase`에,
+  custom2.x가 `_SplitRandom`에 곱해진다 — 이 스킨은 custom1.x만 값이 있어 빨강만 갈라진다. 블렌드는 SrcAlpha / OneMinusSrcAlpha 고정, 컬링·깊이 쓰기 없음
+  (재질의 `_SrcBlend`·`_DstBlend`·`_ZWrite`는 다른 셰이더의 남은 값). 정점 스트림에 UV2(5)가 끼어 custom1이 셰이더가 읽는 칸에 온다.
+  재발 방지: `test/render/fx-custom-data.test.js`; 모르는 셰이더는 `fx_coverage`가 알림.
 - **빌보드 정렬**(`m_RenderAlignment` → `align`, 빌보드만): 3 Facing(9계)은 카메라 평면이 아니라 카메라 위치를 향한다(Unity 매뉴얼). 4 Velocity(94계 /
   82 프리팹)는 아래 「엔진의 사각형」.
 - **뒤집기**(`m_Flip` → `flip`, x 1.0인 3계 — 丰川祥子 S3 타격 `huan_x`): 그 비율의 입자를 그 축으로 거울(크기 부호, Unity 매뉴얼). 꼬리 폭은 절댓값.

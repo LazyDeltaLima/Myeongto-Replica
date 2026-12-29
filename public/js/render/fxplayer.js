@@ -48,7 +48,7 @@ import { effectTurn, rootWait } from './fx/face.js';
  * @typedef {{ t: number, n: MinMax, cycles?: number, interval?: number, p?: number }} Burst an emission burst
  * @typedef {{ type: number, mesh?: string, radius: number, arc?: number, arcMode?: number, arcSpread?: number, arcSpeed?: MinMax,
  *   radMode?: number, radSpread?: number, radSpeed?: MinMax, thick?: number, angle?: number, length?: number, scale?: number[],
- *   box?: number[], donut?: number, meshCol?: boolean, place?: number, randDir?: number, sphDir?: number, randPos?: number,
+ *   box?: number[], donut?: number, meshCol?: boolean, place?: number, meshMode?: number, randDir?: number, sphDir?: number, randPos?: number,
  *   rotE?: number[], pos?: number[] }} PsShape a ShapeModule
  * @typedef {{ mode: number, align: number, mat?: string, trailMat?: string, mesh?: string, meshes?: string[], lengthScale?: number,
  *   velScale?: number, free?: boolean, rotw?: boolean, pivot?: unknown, sortMode?: number, flip?: number[], layer?: number,
@@ -148,7 +148,8 @@ import { effectTurn, rootWait } from './fx/face.js';
  * @typedef {{ mesh: THREE.Mesh, g: THREE.InstancedBufferGeometry, ib: THREE.InstancedInterleavedBuffer,
  *   src: THREE.BufferGeometry }} MoreMesh a mesh renderer's further mesh (ParticleSystem `more`)
  * @typedef {{ place: number, cum: Float64Array | null, total: number, I: ArrayLike<number>, P: ArrayLike<number>,
- *   N: ArrayLike<number>, C: ArrayLike<number> | null, nv: number, c: number[] }} MeshShapeData a Mesh shape (meshShape)
+ *   N: ArrayLike<number>, C: ArrayLike<number> | null, nv: number, c: number[],
+ *   loop: boolean, next: number }} MeshShapeData a Mesh shape (meshShape); `next`: how many it gave out, for `loop`
  * @typedef {{ k: number, count: number, time: number, t01: number, arcLaps: number, radLaps: number }} ShapeCtx an emission's
  *   place in its frame (shapeSample)
  * @typedef {{ to: number, dur: number, t: number, dt: number }} SmFade a running transition
@@ -502,7 +503,8 @@ const BLEND = { 0: THREE.ZeroFactor, 1: THREE.OneFactor, 2: THREE.DstColorFactor
 // defines), so its code is unchanged and it gets the same values. On the material the old names stay as accessors
 // (PackedFlag / PackedNum): code, clips and tests read and write `uniforms.uOpacity.value` as before.
 const PACKED_FLAGS = ['uFracUV', 'uHasAdd', 'uHasDisturb', 'uHasDisturb2', 'uHasWeight', 'uHasDissolve', 'uVCMajor', 'uHasDissolve2', 'uVCol',
-  'uRim', 'uPremul', 'uZFlat', 'uHasRam', 'uCustom', 'uAdditive', 'uUVRot', 'uFree', 'uRotW', 'uPremulX2', 'uSysOn', 'uRimAdd', 'uCustomBorder'];
+  'uRim', 'uPremul', 'uZFlat', 'uHasRam', 'uCustom', 'uAdditive', 'uUVRot', 'uFree', 'uRotW', 'uPremulX2', 'uSysOn', 'uRimAdd', 'uCustomBorder',
+  'uSplit', 'uSplitMask', 'uSplitCustom'];
 const PACKED_INTS = ['uMode', 'uAlign', 'uDisMode', 'uMulti'];
 const PACKED_FLOATS = ['uAddFactor', 'uOpacity', 'uACtrl', 'uDisturbMain', 'uDisturbDissolve', 'uAmount', 'uBorder', 'uAmount2', 'uBorder2',
   'uRimPower', 'uFloor', 'uBaseH', 'uTime', 'uLengthScale', 'uVelScale', 'uHand', 'uWSign', 'uDisChan', 'uMainChan', 'uRamChan'];
@@ -784,6 +786,7 @@ const FRAG = /* glsl; i18n-ignore: the Chinese is in shader comments */`
   uniform sampler2D uDisturb2; uniform vec4 uDisturb2ST; uniform vec2 uDisturb2Str; uniform vec2 uDisturb2Anchor;
   uniform sampler2D uWeight; uniform vec4 uWeightST;
   uniform sampler2D uAdd; uniform vec4 uAddST; uniform sampler2D uMask;
+  uniform mat4 uSplitM;   // RGBsplit: _OffsetR, _OffsetG, _OffsetB, (_SplitIntensity, _SplitFrequency, _SplitBase, _SplitRandom)
   uniform vec4 uRot0; uniform vec4 uRot1; uniform vec4 uRot2; uniform vec4 uRot3;   // uvRotation (the material's uRot, one uniform each)
   uniform sampler2D uDisB; uniform vec4 uDisBST; uniform vec2 uSpeedB; uniform vec4 uTintB;
   uniform sampler2D uDisC; uniform vec4 uDisCST; uniform vec2 uSpeedC; uniform vec4 uTintC; uniform vec3 uAmountV; uniform vec3 uBorderV;
@@ -795,6 +798,21 @@ const FRAG = /* glsl; i18n-ignore: the Chinese is in shader comments */`
   // 2026-11-16 (client shader): a texture channel selector (_MainTexChannel / _RamTexChannel: 0 rgba, 1 r, 2 g, 3 b, else a —
   // the one channel in all four)
   vec4 chan(vec4 t, float c) { return c < 0.5 ? t : vec4(c < 1.5 ? t.r : c < 2.5 ? t.g : c < 3.5 ? t.b : t.a); }
+  // (client shader) RGBsplit: the red, green and blue of the main texture sampled apart, each at uv + its offset's xy × .z ×
+  // the split × 0.1, clamped to the texture; the split = the pulse (four sines of the time) ^ _SplitRandom × _SplitIntensity
+  // + _SplitBase. With _UseCustomData custom1.xyz scales the three offsets, custom1.w _SplitBase and custom2.x _SplitRandom.
+  // _UseMask: _MaskTex.r, read at the uv moved for red, weighs the shift. Each colour comes out times its own sample's alpha,
+  // and the alpha is the three alphas weighed by the offsets' .w
+  vec4 rgbSplit(vec2 uv) {
+    vec4 k = uSplitCustom ? vC1 : vec4(1.0), p = uSplitM[3];
+    vec4 s = sin(uTime * p.y * vec4(15.0, 16.0, 19.0, 27.0));
+    float pulse = (s.x * 0.5 + 0.5) * (s.y * 0.5 + 1.0) * (s.z * 0.5 + 1.0) * (s.w * 0.5 + 1.0);
+    float amt = pow(max(pulse, 0.0), p.w * (uSplitCustom ? vC2.x : 1.0) + 1e-6) * p.x + p.z * k.w;
+    vec2 r = uSplitM[0].xy * (uSplitM[0].z * k.x * 0.1 * amt), g = uSplitM[1].xy * (uSplitM[1].z * k.y * 0.1 * amt), b = uSplitM[2].xy * (uSplitM[2].z * k.z * 0.1 * amt);
+    float m = uSplitMask ? texture2D(uMask, clamp(uv + r, 0.0, 1.0)).r : 1.0;
+    vec4 cr = texture2D(uMain, clamp(uv + r * m, 0.0, 1.0)), cg = texture2D(uMain, clamp(uv + g * m, 0.0, 1.0)), cb = texture2D(uMain, clamp(uv + b * m, 0.0, 1.0));
+    return vec4(cr.r * cr.a, cg.g * cg.a, cb.b * cb.a, clamp(cr.a * uSplitM[0].w + cg.a * uSplitM[1].w + cb.a * uSplitM[2].w, 0.0, 1.0));
+  }
   void main() {
     if (vH < uFloor) discard;   // local patch: under the floor (FxInstance opts.floor)
     vec2 dis = vec2(0.0);
@@ -836,7 +854,7 @@ const FRAG = /* glsl; i18n-ignore: the Chinese is in shader comments */`
       }
       uv = (vUv + dis) * uMainST.xy + uMainST.zw + fract(uMainSpeed * uTime);
     }
-    vec4 tex = chan(texture2D(uMain, uv), uMainChan);
+    vec4 tex = uSplit ? rgbSplit(uv) : chan(texture2D(uMain, uv), uMainChan);
     // 2026-10-14 (client shader): Mask (AlphaBlend) — main + 2 · _AddFactor · _AddTex(own uv) · _MaskTex.a(main uv)
     if (uHasAdd) tex += 2.0 * uAddFactor * texture2D(uAdd, vUv * uAddST.xy + uAddST.zw) * texture2D(uMask, uv).a;
     vec4 col = tex * uTint * vColor;
@@ -929,6 +947,8 @@ const MAIN_CHAN_READ = /^Torappu\/Particles(-L2D)?\/(Additive|AlphaBlend|Dissolv
 const RAM_CHAN_READ = /^Torappu\/Particles(-L2D)?\/Ram\/Disturb\(CustomData\)$/;
 // 2026-12-14 (client shader, both clients): Disturb/Disturb(CustomData) — its third texture is _WeightTex, not a _RamTex
 const DISTURB_CD = /^Torappu\/Particles(-L2D)?\/Disturb\/Disturb\(CustomData\)$/;
+// (client shader) the main texture's colours drawn apart (FRAG rgbSplit); SrcAlpha OneMinusSrcAlpha, no culling, no depth write
+const RGB_SPLIT = /^Torappu\/Particles\/RGBsplit$/;
 /**
  * 2026-11-16 (client shader): AlphaBlend(ZWrite)'s rim — `_UseRim` > 0 (the pixel stage's own test).
  * @type {(shader: string, f: Record<string, number>) => boolean}
@@ -990,7 +1010,8 @@ function makeMaterial(m, lib) {
   // 2026-10-22: the legacy Alpha Blended (Premultiply) shaders blend over by name too (`_DstBlend` 0 is a value left on them);
   // a `_DstBlend` 0 where the pass reads it (Disturb Origin, 2 of Gnosis's stones: One Zero) draws opaque
   let additive;
-  if (/AlphaBlend|\bAB\b|Alpha Blended/.test(shader)) additive = false;
+  const split = RGB_SPLIT.test(shader);
+  if (split || /AlphaBlend|\bAB\b|Alpha Blended/.test(shader)) additive = false;
   else if (/Additive|Add\b|Add /.test(shader)) additive = true;
   else additive = (f._DstBlend ?? 1) === 1;
   const rs = renderState(shader, f);
@@ -1039,6 +1060,8 @@ function makeMaterial(m, lib) {
   const vec = (a, i) => (Array.isArray(a) ? +a[i] || 0 : 0);
   /** @type {(a: unknown) => THREE.Vector4} */
   const tintOf = (a) => (Array.isArray(a) ? new THREE.Vector4(a[0] * 2, a[1] * 2, a[2] * 2, a[3] * 2) : new THREE.Vector4(1, 1, 1, 1));
+  /** @type {(a: number[] | undefined) => number[]} */
+  const splitOffset = (a) => [0, 1, 2, 3].map((i) => vec(a, i));
   const rot = [0, 1, 2, 3].map(() => new THREE.Vector4(1, 0, 0, 1));
   const mat = new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: rs.zwrite, depthTest: false,
@@ -1099,6 +1122,9 @@ function makeMaterial(m, lib) {
       // `_HGCUSTOMVERTEXSTREAM_ON` (not the `_HGCustomVertexStream` toggle value: 3 materials differ, and AlphaBlend / Additive
       // materials carry the value from another shader)
       uCustom: { value: custom }, uCustomBorder: { value: custom && useTex },
+      uSplit: { value: split }, uSplitMask: { value: split && (f._UseMask ?? 0) > 0 }, uSplitCustom: { value: split && (f._UseCustomData ?? 0) > 0 },
+      uSplitM: { value: new THREE.Matrix4().fromArray(split ? [...splitOffset(c._OffsetR), ...splitOffset(c._OffsetG), ...splitOffset(c._OffsetB),
+        f._SplitIntensity ?? 0, f._SplitFrequency ?? 0, f._SplitBase ?? 0, f._SplitRandom ?? 0] : new Array(16).fill(0)) },
       uTime: { value: 0 }, uAdditive: { value: additive },
       uUVRot: { value: false }, uRot: { value: rot },   // uvRotation
       uRot0: { value: rot[0] }, uRot1: { value: rot[1] }, uRot2: { value: rot[2] }, uRot3: { value: rot[3] },
@@ -2485,6 +2511,7 @@ class ParticleSystem {
       this.time = -(evalMM(this.ps.delay, 0, Math.random()) || 0);
       this.emitAcc = 0; this.distAcc = 0; this.burstDone.fill(0); this.stopped = false; this.cycle = 0;
       this.arcLaps = this.arcLaps0 = this.radLaps = this.radLaps0 = this.nScroll = 0;
+      if (this.meshShape) this.meshShape.next = 0;
       this.warm = !!(this.ps.prewarm && this.ps.loop && this.ps.dur > 0);
     } else { this.stopped = true; while (this.n) this.kill(this.n - 1); }
   }
@@ -3593,8 +3620,9 @@ function boxSurface(type, size, thick, p) {
 
 /**
  * 2026-10-22: a Mesh shape's (6) sampler over geometry `g` (FxLibrary.mesh): placementMode `place` 0 = a vertex, 1 = a
- * point on a triangle's edge (by its length), 2 = a point on a triangle (by its area), at random (m_MeshSpawn mode 0, the
- * client's only one); the direction = the surface normal there (three's from the triangles — the mesh files carry none;
+ * point on a triangle's edge (by its length), 2 = a point on a triangle (by its area), at random (m_MeshSpawn mode 0), or
+ * the vertices in the mesh's order (`meshMode` 1 Loop — official engine, ShapeModule.Start: the n-th particle since the system
+ * started takes vertex n mod the vertex count; the speed and the spread are not read there); the direction = the surface normal there (three's from the triangles — the mesh files carry none;
  * their winding gives Unity's side). `meshCol` (m_UseMeshColors) tints the particle by the vertex colours there (a mesh
  * without them: white). Official client: triangles weighted by area, edges (each triangle's three) by length, vertices evenly.
  * @param {PsShape} sh
@@ -3623,7 +3651,7 @@ function meshShape(sh, g) {
     }
     if (!(total > 0)) return null;
   }
-  return { place, cum, total, I, P, N, C, nv: pos.count, c: [1, 1, 1, 1] };
+  return { place, cum, total, I, P, N, C, nv: pos.count, c: [1, 1, 1, 1], loop: place === 0 && sh.meshMode === 1, next: 0 };
 }
 /**
  * Binary search: the first index of `cum` above r.
@@ -3641,7 +3669,8 @@ function cumIndex(cum, r) {
 function meshSample(ms, p, d) {
   const rand = Math.random, { I, P, N, C } = ms;
   let a, b = 0, c = 0, wa = 1, wb = 0, wc = 0;
-  if (ms.place === 0) a = Math.floor(rand() * ms.nv) % ms.nv;
+  if (ms.loop) a = ms.next++ % ms.nv;
+  else if (ms.place === 0) a = Math.floor(rand() * ms.nv) % ms.nv;
   else if (ms.place === 1) {
     const e = cumIndex(/** @type {Float64Array} */ (ms.cum), rand() * ms.total), t = (e / 3) | 0, k = e % 3;
     a = I[t * 3 + k]; b = I[t * 3 + (k + 1) % 3];

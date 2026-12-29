@@ -68,3 +68,25 @@ test('the fragment stage puts each custom slot where the client shaders do', () 
   assert.match(src, /uCustomBorder \? clamp\(uBorder \+ vC2\.y, 0\.0, 1\.0\)/, 'Dissolve(CustomData): custom2.y on the border, saturated');
   assert.doesNotMatch(src, /vC1\.zw\s*:/, 'custom1.zw is not a distortion strength (docs/rules/fx.md 「사용자 정점 스트림」)');
 });
+
+test('RGBsplit: its own branch, SrcAlpha OneMinusSrcAlpha whatever blend values the material carries, custom data by _UseCustomData', () => {
+  const mat = (floats) => ({ shader: 'Torappu/Particles/RGBsplit', tex: { _MainTex: T('a') }, keywords: null,
+    floats: { _SrcBlend: 1, _DstBlend: 1, _ZWrite: 1, _SplitIntensity: 0.5, _SplitFrequency: 3, _SplitBase: 0.2, _SplitRandom: 0.7, ...floats },
+    colors: { _TintColor: [0.8, 0.8, 0.8, 0.5], _MainColor: [0, 0, 0, 0.5], _OffsetR: [0.5, 0, 2, 1], _OffsetG: [0, 0.5, 2, 1], _OffsetB: [0, -0.5, 2, 1] } });
+  const of = (m) => {
+    const inst = new fxp.FxInstance({ name: 't', duration: 0, materials: { m }, clips: [], geoms: {}, lib: { texture: () => new THREE.Texture() },
+      nodes: [node('t', -1), node('p', 0, { ps })] }, { quality: 'high' });
+    const s = inst.systems[0], M = s.material, u = M.uniforms;
+    const out = { split: u.uSplit.value, custom: u.uSplitCustom.value, mask: u.uSplitMask.value, m: u.uSplitM.value.toArray(), tint: u.uTint.value.x, src: M.blendSrc, dst: M.blendDst, zwrite: M.depthWrite, add: u.uAdditive.value };
+    inst.dispose();
+    return out;
+  };
+  const a = of(mat({ _UseCustomData: 1, _UseMask: 0 }));
+  assert.deepEqual([a.split, a.custom, a.mask, a.add, a.zwrite], [true, true, false, false, false]);
+  assert.deepEqual([a.src, a.dst], [THREE.SrcAlphaFactor, THREE.OneMinusSrcAlphaFactor]);
+  assert.deepEqual(a.m, [0.5, 0, 2, 1, 0, 0.5, 2, 1, 0, -0.5, 2, 1, 0.5, 3, 0.2, 0.7], 'the columns: R, G, B, (intensity, frequency, base, random)');
+  assert.equal(a.tint, 1.6, '2 × _TintColor, not the _MainColor left on the material');
+  const b = of(mat({ _UseCustomData: 0, _UseMask: 1 }));
+  assert.deepEqual([b.custom, b.mask], [false, true]);
+  assert.equal(of({ ...mat({}), shader: 'Torappu/Particles/AlphaBlend' }).split, false, 'the values left on another shader\'s material are not read');
+});

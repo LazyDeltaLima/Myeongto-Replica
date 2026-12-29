@@ -98,3 +98,17 @@ test('mesh particles move by their renderer\'s pivot as (x, -z, y) × the partic
   // freeform (2026-10-27, the engine's freeform quad): the pivot moves the corner before the turn and the stretch, as a billboard's
   assert.match(PLAYER, /vec2 c = \(position\.xy \+ uPivot\.xy\) \* iSize\.xy;/);
 });
+
+test('m_MeshSpawn mode 1 (Loop): the particles take the mesh\'s vertices in order, on through the next burst, from the first again on a restart', async () => {
+  const ps = { ...sys({ type: 6, mesh: 'r', place: 0, meshCol: true, meshMode: 1 }, 4, 0), bursts: [{ t: 0, n: mm(3) }, { t: 0.1, n: mm(3) }] };
+  const inst = await play([node('v', 0, ps)], { r: await rect() });
+  const s = inst.systems[0];
+  const corners = [[-1, 0], [1, 0], [1, 1], [-1, 1]];
+  const at = () => Array.from({ length: s.n }, (_, i) => corners.findIndex(([x, y]) => Math.abs(s.pos[i * 3] - x) < 1e-6 && Math.abs(s.pos[i * 3 + 1] - y) < 1e-6));
+  assert.deepEqual(at(), [0, 1, 2]);
+  for (let i = 0; i < 4; i++) inst.update(1 / 30);
+  assert.deepEqual(at(), [0, 1, 2, 3, 0, 1], 'the second burst goes on where the first stopped');
+  s.setActive(false); s.setActive(true);
+  inst.update(1 / 30);
+  assert.deepEqual(at().slice(0, 3), [0, 1, 2], 'a restart begins at the first vertex');
+});

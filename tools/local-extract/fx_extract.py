@@ -485,8 +485,10 @@ def particle_system(ps, psr, mat_key, mesh_key, trail_mat=None, shape_mesh=None,
             o['shape']['randPos'] = r4(sh['randomPositionAmount'])
         if sh['type'] == 6 and shape_mesh:
             # 2026-10-22: a Mesh shape — its mesh file, placementMode (0 vertex, 1 edge, 2 triangle) and m_UseMeshColors
-            # (the client's 79 systems: m_MeshSpawn mode 0 Random, no normal offset; fx_coverage reports another)
+            # (m_MeshSpawn mode 0 Random, no normal offset; `meshMode` 1 = the vertices in order; fx_coverage reports another)
             o['shape'].update({'mesh': shape_mesh, 'place': sh.get('placementMode', 0), 'meshCol': bool(sh.get('m_UseMeshColors', 1))})
+            if (sh.get('m_MeshSpawn') or {}).get('mode', 0):
+                o['shape']['meshMode'] = sh['m_MeshSpawn']['mode']
     mods = {}
     if ps['SizeModule']['enabled']:
         s = ps['SizeModule']

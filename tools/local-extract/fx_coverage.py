@@ -246,7 +246,7 @@ PS_FIELDS = {
     'ShapeModule.m_Mesh': _K('shape.mesh', _shape_in(6)),
     'ShapeModule.m_MeshMaterialIndex': _N('only with m_UseMeshMaterialIndex'),
     'ShapeModule.m_UseMeshMaterialIndex': _A(False, 'emits from one sub-mesh', _shape_in(6)),
-    'ShapeModule.m_MeshSpawn.mode': _N(_SHAPE_KIND), 'ShapeModule.m_MeshSpawn.speed': _N(_SHAPE_KIND),
+    'ShapeModule.m_MeshSpawn.mode': _K('shape.meshMode', _shape_in(6)), 'ShapeModule.m_MeshSpawn.speed': _N(_SHAPE_KIND),
     'ShapeModule.m_MeshSpawn.spread': _N(_SHAPE_KIND), 'ShapeModule.m_MeshNormalOffset': _N(_SHAPE_KIND),
     'ShapeModule.m_MeshRenderer': _N(_SHAPE_KIND), 'ShapeModule.m_SkinnedMeshRenderer': _N(_SHAPE_KIND),
     'ShapeModule.m_Sprite': _N(_SHAPE_KIND), 'ShapeModule.m_SpriteRenderer': _N(_SHAPE_KIND),
@@ -831,7 +831,9 @@ PLAYER_VALUES = {'_Color', '_MainColor', '_TintColor', '_UVTween', '_AddFactor',
                  '_MainVSpeed', '_Opacity', '_RimPower', '_ToggleUseDissolve', '_ToggleUseDisturb2', '_UseDissolveTex', '_ZTest',
                  '_CullMode', '_ZWrite', '_SrcBlend', '_BaselineZ',
                  '_Dissolve', '_TexSpeed', '_TexSpeed2', '_TintColorB', '_TintColorC',
-                 '_PremultiplyAlpha', '_DissolvTexChannel', '_MainTexChannel', '_RamTexChannel', '_UseRim', '_RimCol'}
+                 '_PremultiplyAlpha', '_DissolvTexChannel', '_MainTexChannel', '_RamTexChannel', '_UseRim', '_RimCol',
+                 '_OffsetR', '_OffsetG', '_OffsetB', '_SplitIntensity', '_SplitFrequency', '_SplitBase', '_SplitRandom',
+                 '_UseCustomData', '_UseMask'}
 # shaders whose behaviour render/fxplayer.js was checked against (by name: blend, tint, distortion, dissolve families)
 # (2026-10-16: every shader of the extracted effects then — a shader outside the list is new to the player)
 SHADERS_CHECKED = {
@@ -874,6 +876,8 @@ SHADERS_CHECKED = {
     # 2026-11-16 (유키 마코토's S1 heal): Unity's built-in Standard Unlit in its Fade mode — `_Color` × vertex × texture, blended
     # by `_SrcBlend` / `_DstBlend`; flipbook, soft particles, distortion, emission and lighting all off on its one material
     'Particles/Standard Unlit',
+    # 阿斯卡纶's skin sale#21: the main texture's red, green and blue sampled apart (fxplayer.js FRAG rgbSplit)
+    'Torappu/Particles/RGBsplit',
 }
 
 # known items: 'kind:what' -> (status, note). `todo` = known, not drawn as the client does (the 2026-10-16 baseline; the
@@ -881,6 +885,9 @@ SHADERS_CHECKED = {
 # `none` = draws nothing, or the player already does the same. Anything not here is `new`.
 _TODO, _HAND, _NONE = 'todo', 'hand', 'none'
 KNOWN = {
+    # UV2 fills TEXCOORD0.zw, so Custom1 is TEXCOORD1 and Custom2 TEXCOORD2 — where Particles/RGBsplit reads them, as
+    # fxplayer.js hands them; the other materials with this order (AlphaBlend, Ram/Disturb without the keyword) read neither
+    'field:renderer.m_VertexStreams = [0, 1, 3, 4, 5, 34, 36]': (_NONE, 'Custom1 / Custom2 as Particles/RGBsplit reads them'),
     # components
     'component:MeshCollider': (_NONE, 'physics / ray casts only'),
     'component:BoxCollider': (_NONE, 'physics / ray casts only'),
@@ -1194,7 +1201,8 @@ class Coverage:
             self.add('shape', f'{t} {SHAPE_NAMES.get(t, "?")}')
         if sh.get('enabled') and sh.get('type') == 6:   # (2026-10-22) the one way a Mesh shape is read
             ms = sh.get('m_MeshSpawn') or {}
-            if ms.get('mode', 0) != 0:
+            # mode 1 on the vertices is played (fxplayer.js meshShape `loop`)
+            if ms.get('mode', 0) not in ((0, 1) if sh.get('placementMode', 0) == 0 else (0,)):
                 self.add('shape', f'6 Mesh m_MeshSpawn mode {ms.get("mode")} (vertices / edges in order, not at random)')
             if sh.get('m_MeshNormalOffset', 0) or sh.get('alignToDirection'):
                 self.add('shape', '6 Mesh normal offset / align to direction')
