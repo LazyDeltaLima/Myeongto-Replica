@@ -2501,7 +2501,7 @@ export async function createFieldView(host, options = {}) {
         // 2026-12-25: the step of a skill's ability sequence that plays its opening clip is cast (fxmap.js STEP_CASTS)
         if (e[1] === 'swordStorm' && e[4]?.id != null) /** @type {UnitView | undefined} */ (views.get(e[4].id))?.onCastStep?.();
         // 谬因 S3's Charge, 3 s before its mode attacks (UnitView.onSkillCharge)
-        if (e[1] === 'kitHit' && e[4]?.k === 'aphris:s3charge' && e[4].id != null) views.get(e[4].id)?.onSkillCharge?.(Number(e[4].t) || 0, LATE.get(e) || 0);
+        if (e[1] === 'kitHit' && e[4]?.k === 'aphris:s3charge' && e[4].id != null) /** @type {UnitView | undefined} */ (views.get(e[4].id))?.onSkillCharge?.(Number(e[4].t) || 0, LATE.get(e) || 0);
         // 2026-12-10: a summon's attack that is one channel starts or ends (悲叹的仆役's 怨火缠身 — UnitView.onChannel)
         if (e[1] === 'channel' && e[4]?.id != null) views.get(e[4].id)?.onChannel?.(!!Number(e[4].on), Number(e[4].dur) || 0, LATE.get(e) || 0);
         // 予愿安洁莉娜 S2's 吟唱: her model glides out along the sweep and back (UnitView.glide; the sim keeps her on her tile)
