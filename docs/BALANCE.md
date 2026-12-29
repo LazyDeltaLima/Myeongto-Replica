@@ -352,7 +352,7 @@ named by its id without `asc<pick>_<grade>_`; what it does stands in the table o
 |---|---|---|---|---|---|
 | 3 | `breadwinner_add` | +5.5 / −12.0 | +5.8 / −14.3 | – | 12-29 · 12-29 |
 | 3 | `delay` | +4.7 / −10.1 | +4.9 / −10.5 | – | 12-29 · 12-29 |
-| 3 | `sentinel_add` | +5.1 / −12.0 | +5.2 / −12.7 | – | 12-29 · 12-29 |
+| 3 | `sentinel_add` | +6.2 / −14.3 | – | – | 12-29 |
 | 3 | `dodge_all` | +5.7 / −12.7 | +5.8 / −11.4 | – | 12-29 · 12-29 |
 | 2 | `count` | +2.6 / −4.4 | +2.9 / −4.0 | – | 12-29 · 12-29 |
 | 2 | `delay` | +2.9 / −5.7 | +3.1 / −3.9 | – | 12-26 · 12-26 |
@@ -419,10 +419,10 @@ named by its id without `asc<pick>_<grade>_`; what it does stands in the table o
 
 **A gap between the grades** (maintainer decision 2026-12-29, the rows of that day in the table): a player with LP to spare took the
 strong card of pick 1 at no risk, where it cost the least of the three picks and its relic serves the longest. Pick 1's strong cards
-went up to those of pick 2 (LP +4.7 to +5.7 where they were +3.3 to +4.6: `sentinel_add` 3 + 2, `breadwinner_add` in the middle and at
-the end, `delay` −50 %, `dodge_all` 50 %), its `count` went to grade 2 with three quarters of the actions and `upgrade_half` left; pick
+went up to those of pick 2 (LP +4.7 to +5.7 where they were +3.3 to +4.6: `sentinel_add` 3 + 2 — 3 + 3 later that day, below — `breadwinner_add` in the middle
+and at the end, `delay` −50 %, `dodge_all` 50 %), its `count` went to grade 2 with three quarters of the actions and `upgrade_half` left; pick
 2's `upgrade` went to grade 2 and its medium `delay` to −40 %; pick 3's strong `delay` to −60 %. The grades now stand apart: pick 1
-≤ +1.4 · +2.0 to +2.9 · +4.7 to +5.7, pick 2 ≤ +1.2 · +2.3 to +3.3 · +5.0 to +6.6. A third-pick `sentinel` added as 2 in the middle
+≤ +1.4 · +2.0 to +2.9 · +4.7 to +6.2, pick 2 ≤ +1.2 · +2.3 to +3.3 · +5.0 to +6.6. A third-pick `sentinel` added as 2 in the middle
 was tried for grade 2 and dropped: LP +1.4 but −15.0 / −20.0 %p, where the swap costs −6.7 / −14.3.
 The whole table before and after, solo, top player, average luck, 300 runs: at each pick the card of that grade the match offers and
 a relic of the grade (weak · medium · strong by pick), the Final Assault won in %, the same runs against each other:
@@ -455,6 +455,18 @@ Average luck, alone, LP / clear rate; in brackets the LP against the card before
 At A10 with relics the two changes cost, against the card before: pick 1 LP −0.3 ± 0.3 and the Final Assault +4.0 ± 2.6 %p (a little
 weaker), pick 2 LP +0.5 ± 0.4 and −3.0 ± 2.5 %p; one 搏命养家者 in the middle is −2.1 ± 0.4 LP and +5.7 ± 2.9 %p against the one at a bounty's
 place.
+
+Later that day pick 1's `sentinel_add` went from 3 + 2 to 3 + 3 (maintainer decision 2026-12-29: still felt weak in play). Units at a
+bounty's place (the start), in the middle and at the end were tried too, 300 runs, average luck, against the same runs without the card:
+
+| units | alone, LP / clear rate | A10 with relics, LP / Final Assault won |
+|---|---|---|
+| 3 + 2 in the middle and at the end | +5.1 / −12.0 | +5.1 / −15.0 |
+| 1 + 2 + 2 | +5.1 / −12.0 | +5.1 / −17.0 |
+| **3 + 3 in the middle and at the end** | +6.2 / −14.3 | not measured |
+| 2 + 2 + 2 | +7.1 / −16.3 | +6.7 / −19.0 |
+
+The spread alone changes nothing (1 + 2 + 2 against 3 + 2: LP +0.1 ± 0.3 both ways); the sixth unit does.
 
 **The strong cards raised on 2026-12-26** (maintainer decision 2026-12-26: a player who took the strong cards and their relics lost
 less than one with the weak ones) were measured another way: solo A10 with a strong card and a relic of grade 3 at every pick, one

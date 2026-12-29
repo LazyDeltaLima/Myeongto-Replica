@@ -248,7 +248,7 @@ const dodgeAll = (value) => give('dodge', { who: 'normalElite', ...(value ? { va
 /** pick → grade → its cards. @type {Record<AscensionGrade, CardDraft[]>[]} */
 const TABLE = [
   { // rounds 4–6
-    3: [raidAt('breadwinner', [0.5, 1], [1, 1]), raidAt('sentinel', [0.5, 3], [1, 2]), delay(-0.5), dodgeAll(0.5)],
+    3: [raidAt('breadwinner', [0.5, 1], [1, 1]), raidAt('sentinel', [0.5, 3], [1, 3]), delay(-0.5), dodgeAll(0.5)],
     2: [elites(false), upgrade(), reinforce(0.75, 3, 4), raid('herald', 'add', 2), raid('breadwinner', 'swap'), delay(-0.4)],
     1: [elites(true), raid('herald', 'add'), raid('sentinel', 'add'),
       delay(-0.2), give('resUp'), give('defUp'), stealth(), give('revenge'), give('dodge'), give('bleed'), give('refraction')],
