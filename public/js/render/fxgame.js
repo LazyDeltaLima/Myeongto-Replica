@@ -1423,7 +1423,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     if (!b || (b.summon && !given)) return;
     // local patch (maintainer report): a directional emitter entry plays the copy for the facing (dirPick)
     // (2026-11-07) a skill's hit a kit's moment plays is not the name rule's as well (KIT_OWNED: attackHit falls back here on a mode with no bound hit)
-    const { names: picked, unflip } = dirPick(view, given || effectsFor(b.prefabs, kind, skillIndex).filter((n) => !emittedIn(b.bundle).has(n) && !packedIn(b.bundle).has(n) && !(kind === 'skillHit' && KIT_OWNED.has(n))));
+    const { names: picked, unflip } = dirPick(view, given || effectsFor(b.prefabs, kind, skillIndex).filter((n) => !emittedIn(b.bundle).has(n) && !packedIn(b.bundle).has(n) && !(kind === 'skillHit' && KIT_OWNED.has(n))).filter((n) => !(kind === 'attackStart' && KIT_OWNED.has(n))));
     const names = [...picked];
     // 2026-11-17: a unit drawn in a skin plays its skin's effects (skinName) — traced as played
     if (skinOf(view)) await skinTables();
@@ -2177,6 +2177,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    */
   function stopBuffs(ownerId, now = false) {
     for (const l of live) if (l.buff && !l.status && l.owner === ownerId) endBuffFx(l, now);
+    bendEnd(ownerId, true);
   }
   /** One buff's effect ends (stopBuffs' `now`). @param {LiveEntry} l @param {boolean} now */
   function endBuffFx(l, now) {
@@ -4468,6 +4469,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     const x = Number(e[2]), y = Number(e[3]);
     let n = 0, flight = 0;
     const casts = [];
+    bendTrim(opId, plan.play);
     for (const p of plan.play) {
       // (2026-12-09) `hold`: her held effects of that tag outlast her leaving until `life` s from now (stopOwned)
       if (p.hold) {
@@ -4484,6 +4486,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       if (p.held) { heldPlay(/** @type {View} */ (op), pb.bundle, name, p.held, [o[p.on]].flat(), views); n++; continue; } // (2026-12-26)
       if (p.edge) { if (edgeLines(slot ?? `${opId}|edge`, pb.bundle, name, o[p.edge], opId, p.life === 'skill')) n++; continue; } // (2026-11-10)
       if (p.drift) { if (driftPlay(pb.bundle, name, p.drift, x, y, Number(p.life) || 0, opId, op)) n++; continue; } // (2026-12-14)
+      if (p.bend) { bendPlay(pb.bundle, name, p, /** @type {View} */ (op), opId); n++; continue; }
       if (p.path) { if (pathLine(pb.bundle, name, o[p.path], !!p.loop, Number(/** @type {View} */ (op).z) || 0, Number(p.after) || 0, Number(p.life) || 0, op)) n++; continue; } // (2026-11-19)
       if (slot) {
         const s = slots.get(slot);
@@ -5065,6 +5068,52 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     };
     if (after > 0) castsDelayed.push({ t: clockS + after, run: go }); else go();
     return true;
+  }
+  /**
+   * Line effects and points a `bend` play holds for the operator's skill (kitofficial.js): `${opId}|bend|${slot}` → the effect
+   * and where it goes.
+   * @type {Map<string, { name: string, op: unknown, slot: string, l: LiveEntry | null, at: { x: number, y: number, z: number }, pts: { x: number, y: number, z: number }[] }>}
+   */
+  const bends = perBattle(new Map());
+  /** A plan's `bend` plays leave out a turn an earlier one held: its effect finishes. @param {unknown} opId @param {import('./fx/kitofficial.js').KitPlay[]} plays */
+  function bendTrim(opId, plays) {
+    if (!bends.size || !plays.some((p) => p.bend && p.life === 'skill')) return;
+    for (const [k, b] of bends) if (b.op === opId && !plays.some((p) => p.bend && p.slot === b.slot)) { bends.delete(k); b.l?.inst.stop(); }
+  }
+  /**
+   * One `bend` play (kitofficial.js; client AbstractLineEffectEmitter: made at world points, cleared at once — FinishMe
+   * (immediately) — as the cast that emitted it ends). Held ones move to a later plan's points (`_effectReuse`).
+   * @param {string} bundle @param {string} name @param {import('./fx/kitofficial.js').KitPlay} p @param {View} op @param {unknown} opId
+   */
+  function bendPlay(bundle, name, p, op, opId) {
+    let from = null;
+    try { from = shotFrom(op); } catch { /* no camera yet: over its feet */ }
+    const muzzle = from && [from.x, from.y, from.z].every(Number.isFinite) ? from : { x: op.x, y: op.y, z: (op.z || 0) + 0.5 };
+    const pts = /** @type {([number, number, number | null] | null)[]} */ (p.bend).map((q) => (q ? { x: Number(q[0]) || 0, y: Number(q[1]) || 0, z: q[2] == null ? muzzle.z : Number(q[2]) || 0 } : { x: muzzle.x, y: muzzle.y, z: muzzle.z }));
+    const keep = p.life === 'skill', key = `${opId}|bend|${p.slot}`, had = keep ? bends.get(key) : null;
+    if (had && had.name === name && (!had.l || (!had.l.inst.stopping && live.includes(had.l)))) {
+      had.pts = pts;
+      Object.assign(had.at, pts[0]);
+      if (pts.length > 1) had.l?.inst.setPath?.(pts);
+      return;
+    }
+    const rec = { name, op: opId, slot: p.slot, l: /** @type {LiveEntry | null} */ (null), at: { ...pts[0] }, pts };
+    if (keep) bends.set(key, rec);
+    const cast = op._fxCast;
+    const entry = keep ? { owner: opId, buff: false, onCaster: true, until: null, tag: 'bend' }
+      : { owner: opId, buff: false, onCaster: true, until: cast?.end != null && cast.end > clockS ? cast.end : clockS + BEND_S, tag: 'bend' };
+    spawn(bundle, name, rec.at, entry, { over: true, hook: op, ...(p.dir === 'face' ? { dir: unitFaceTo(op, false) } : null) }).then((l) => {
+      if (!l) return;
+      if (keep && bends.get(key) !== rec) { l.inst.stop(true); return; }
+      rec.l = l;
+      if (rec.pts.length > 1) l.inst.setPath?.(rec.pts);
+    });
+  }
+  const BEND_S = 1;   // … with no known end of the attack (no model yet): past the line clips (0.9 s)
+  /** The bends of operator `opId` end at once: its attack's or its skill's end (`held`). @param {unknown} opId @param {boolean} held */
+  function bendEnd(opId, held) {
+    if (held) for (const [k, b] of bends) if (b.op === opId) { bends.delete(k); b.l?.inst.stop(true); }
+    if (!held) for (const l of live) if (l.tag === 'bend' && l.owner === opId && l.until != null) l.inst.stop(true);
   }
   const orbitAt = { x: 0, y: 0, z: 0 };   // an orbiter's centre (bodyPoint), read at once
   /**
@@ -5891,6 +5940,9 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     typeof v?._wantsBack === 'function' ? v._wantsBack() : facesBack(v));
   // prefabs a kit event here draws instead (余 S3's wall piece: one per tile along the wall, not one on him)
   const KIT_OWNED = new Set(['yu_skill3_range_01',
+    // 谬因's line starts, on her muzzle at each strike, and S3's charge, then the skill's look after it (kitofficial.js bentLine, her kitHit):
+    // the `_start` / `_buff` name rules drew them at the cast's start, all from the charge on
+    'aphris_attack_01_start_01', 'aphris_skill_02_start_01', 'aphris_skill_03_start_01', 'aphris_skill_03_charge_01', 'aphris_skill_03_buff_01',
     // 2026-11-10: 사일런스 더 패러디그매틱 S3's 不死 on the ally it saves (kitofficial.js, its undying plan): the `_buff` name rule drew it on her at the cast
     'slent2_skill_03_buff_02',
     // 2026-12-09: 伊芙利特 S3's tile fire, on each tile of her range from the first strike (kitofficial.js, her S3 ticks): the `_range`
@@ -6101,6 +6153,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   function endCast(v) {
     if (v._fxCast) v._fxCast.over = true;
     const id = ownerOf(v);
+    bendEnd(id, false);
     for (const l of live) if (l.tag === 'castLoop' && l.owner === id && !l.inst.stopping) l.inst.stop();
     v._fxCast = null;
   }
@@ -11010,7 +11063,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
         }
         if (l.fly) stepFly(l, dt, dt * rate2); // FlyToPredefinedLocation
         // 2026-10-23: an end with a recycle (`finishAt`) is the client's FinishMe — its first system only (FxInstance.finish)
-        if (l.until != null && clockS > l.until && !l.stopped) { l.stopped = true; if (l.finishAt != null) l.inst.finish(); else l.inst.stop(); }
+        if (l.until != null && clockS > l.until && !l.stopped) { l.stopped = true; if (l.finishAt != null) l.inst.finish(); else l.inst.stop(l.tag === 'bend'); }
         // 2026-10-27 (official client): the root ParticleEffect's `_maxLifetime` (fx_extract.py `maxLife`) — `_CheckIfAlive`, started
         // by `OnEnable`, waits that many seconds of real time and finishes the effect (`FinishMe(false)`: recycled `finish` s later)
         if (l.inst.def?.maxLife != null && !l.stopped && (l.life = (l.life || 0) + dt) >= l.inst.def.maxLife) {

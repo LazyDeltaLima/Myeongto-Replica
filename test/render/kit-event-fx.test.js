@@ -165,6 +165,7 @@ test('the rules name prefabs the client binds for that operator', () => {
       if (n === 'tockaFx') Object.assign(o, { s: 2, shot: 1 });
       if (n === 'tockaMove') Object.assign(o, { speed: 6 });   // (冻河 S3's effect moving on: its record's speed)
       if (n === 'seaArea') Object.assign(o, { pts: [[4, 9], [7, 10], [4, 12]], delay: 0.5, duration: 19 });
+      if (n === 'bentLine') Object.assign(o, { pts: [[4, 9], [7, 9]], end: 1 });
       if (n === 'shield' && b === 'lmlee') o.kind = 'lmlee';
       if (n === 'buff' && b === 'jesca2') Object.assign(o, { kind: 'turn', shield: 2 });
       if (n === 'counter') Object.assign(o, { tgt: 2, t: 2 });
@@ -173,7 +174,7 @@ test('the rules name prefabs the client binds for that operator', () => {
       if (n === 'aoe' && b === 'etlchi') o.carrier = 2;   // (隐德来希 S2: the other 血镰's carrier)
       // ('hit' rules answer their own moment keys)
       const plans = [{ skill: 0 }, { skill: 1 }, { skill: 2, back: true }].map((c) => ({ ...c, plays: PLAYS }))
-        .flatMap((ctx) => (n === 'hit' ? [...RULE_KEYS, ...HIT_KEYS] : n === 'kitHit' ? RULE_KEYS : [undefined]).map((k) => kitOfficialPlan(n, { ...o, k, heal: 1 }, b, ctx))).filter(Boolean);
+        .flatMap((ctx) => (n === 'hit' ? [...RULE_KEYS, ...HIT_KEYS] : n === 'kitHit' ? RULE_KEYS : n === 'bentLine' ? ['aphris:line', 'aphris:line2', 'aphris:line3'] : [undefined]).map((k) => kitOfficialPlan(n, { ...o, k, heal: 1 }, b, ctx))).filter(Boolean);
       assert.ok(plans.length, `${n} (${b}) plans nothing`);
       for (const plan of plans) {
         for (const p of plan.play) {

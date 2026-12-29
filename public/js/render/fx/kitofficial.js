@@ -67,6 +67,10 @@ import { whenPlays } from './conds.js';
  * `life: 'skill'` (2026-11-16) also as the operator's skill ends.
  * 2026-11-19: a `path` play (the event's field naming ground points [[x, y]…]) is its prefab's LineRenderers through those
  * points in order — closed back to the first with `loop` —, laid `after` s after the event for `life` s, then finished (FinishMe).
+ * A `bend` play is its prefab at the points `bend` [[x, y, z]…] — two or more: its LineRenderers through them; one: the
+ * effect on it, `dir: 'face'` played with the operator's facing. A point `null` is the operator's muzzle, a height `null` the
+ * muzzle's. `life: 'cast'`: until the operator's attack ends, a new one each time; `life: 'skill'`: until its skill ends, one
+ * per `slot`, moved by a later plan, and ended by a plan with `bend` plays that no longer has that slot (fxgame.js bendPlay).
  * 2026-12-14: a `drift` { key, dx, dy } play is its prefab on the ground at the event's point, carried at (dx, dy) tiles / s and
  * turned along it, finished (its main effect) after `life` s — one per operator and `key`: a later play of that key moves the
  * same effect on from its new point, velocity and life (fxgame.js driftPlay; a projectile whose way turns mid-flight).
@@ -100,6 +104,36 @@ const necrasHit = (o) => ({ n: 'necras_skill_02_hit_01', on: 'id', life: 'tag', 
  */
 const evLob = (o) => (Number(o.height) > 0
   ? { arc: Number(o.height), ...(o.noRaise != null && Number.isFinite(Number(o.noRaise)) ? { noRaise: Number(o.noRaise) } : {}) } : {});
+/**
+ * 谬因's lines (AphrisEffectEmitter; op-aphris.js 'bentLine'): `k` → its line, start, turn and end prefabs, and whether the
+ * skill keeps one line (`_effectReuse`) or each spell of an attack draws its stretch (`_progressiveDraw`).
+ * @type {Readonly<Record<string, { line: string, start: string, turn: string, end: string, keep?: boolean } | undefined>>}
+ */
+const APHRIS_LINE = Object.freeze({
+  'aphris:line': { line: 'aphris_attack_01_line_01', start: 'aphris_attack_01_start_01', turn: 'token_aphris_pc_attack_01_buff_01', end: 'aphris_attack_line_point_01' },
+  'aphris:line2': { line: 'aphris_skill_02_line_01', start: 'aphris_skill_02_start_01', turn: 'token_aphris_pc_skill_02_buff_01', end: 'aphris_skill_02_line_point_01', keep: true },
+  'aphris:line3': { line: 'aphris_skill_03_line_01', start: 'aphris_skill_03_start_01', turn: 'token_aphris_pc_skill_03_buff_01', end: 'aphris_skill_03_line_point_01' },
+});
+/** `_waypointFixedHeight`, and how far past the last tile an endless line goes (AphrisEffectEmitter._GetEndPositionAndRotation), tiles. */
+const APHRIS_Z = 0.65, APHRIS_FAR = 1000;
+/**
+ * The plays of one 'bentLine' { k, pts, end?, blocked?, far? }: the line through `pts` (its first `null`: her muzzle), the
+ * start effect when it leaves her, a turn effect on each turn it leaves or passes, the end effect on the path's end. The line
+ * is level at her muzzle's height until its first turn — or the end of a path that met itself — sets the fixed one.
+ * @param {KitEv} o @returns {KitPlay[] | null}
+ */
+function aphrisLine(o) {
+  const L = APHRIS_LINE[/** @type {string} */ (o.k)], pts = /** @type {([number, number] | null)[]} */ (Array.isArray(o.pts) ? o.pts : []);
+  if (!L || pts.length < 2) return null;
+  const last = pts.length - 1, level = pts.length === 2 && !pts[0] && !!o.end && !o.blocked, far = Array.isArray(o.far) ? o.far : null;
+  const at = pts.map((p, i) => (p ? [p[0] + (far && i === last ? far[0] * APHRIS_FAR : 0), p[1] + (far && i === last ? far[1] * APHRIS_FAR : 0), level ? null : APHRIS_Z] : null));
+  const life = L.keep ? 'skill' : 'cast', turned = at.slice(pts[0] ? 0 : 1, -1);
+  return [{ n: L.line, bend: at, life, slot: 'line' },
+    ...(pts[0] ? [] : [{ n: L.start, bend: [null], dir: 'face', life, slot: 'start' }]),
+    ...turned.map((p, i) => ({ n: L.turn, bundle: 'aphris_token', bend: [p], life, slot: `turn${i}` })),
+    // (one past the map is out of sight)
+    ...(o.end && !far ? [{ n: L.end, bend: [at[last]], life, slot: 'end' }] : [])];
+}
 /** 引星棘刺 T2 视界's tile aura (Talent/2 tiles_ally CharacterSharedTileAuraAbility): `_effectInterval` (s) between its tile effects. */
 const THORN2_TILE_GAP = 0.06;
 /** @type {Readonly<Record<string, string>>} */
@@ -859,6 +893,10 @@ export const KIT_OFFICIAL = {
     // (2026-12-12) 洛洛 S2: rockr_s_2[overload]'s finish (her buff check after the skill's end, when it overloaded and she
     // stands — the sim's IfTarget) creates rockr_stun_01 / _02 on her (op-rockr.js 'rockr:ovf', also its sound)
     rockr: cite('rockr_s_2[overload]', (o) => (o.k === 'rockr:ovf' ? { play: [once('rockr_stun_01'), once('rockr_stun_02')] } : null)),
+    // 谬因 S3: the Charge ability's aphris_sk3[charge-vfx] holds aphris_skill_03_charge_01 for `charge_time` (`t`), its
+    // ON_BUFF_FINISH creates the closing one; aphris_sk3[on_finish] (aphris_skill_03_buff_01) is on her from then (op-aphris.js)
+    aphris: cite(['aphris_sk3[charge-vfx]', 'aphris_sk3[on_finish]'], (o) => (o.k === 'aphris:s3charge' ? { play: [{ n: 'aphris_skill_03_charge_01', on: 'op', life: Math.max(0.05, Number(o.t) || 0) }] }
+      : o.k === 'aphris:s3on' ? { play: [once('aphris_skill_03_charge_01_end'), { n: 'aphris_skill_03_buff_01', on: 'op', life: 'skill' }] } : null)),
     // (2026-11-12) 结城理 S3 俄耳甫斯: makoto[s3_heal_others] puts makoto_s3_2_be_healed (0.5 s, its heal ON_BUFF_FINISH) on each
     // ally it picks — ON_BUFF_START CreateEffect makoto_skill_03_p2_heal_01 on the ally (op-makoto.js 'makoto:heal', the first
     // entry of its `k`: the heal's sound follows it)
@@ -961,6 +999,8 @@ export const KIT_OFFICIAL = {
       ? { play: [{ n: 'morphs_ghost_attack_01_trail_01', fly: Number(o.speed), to: 'tgt', from: 'from', fromDead: true, ...(Number.isInteger(o.mount) ? { mount: o.mount } : {}), hit: ['morphs_ghost_attack_01_hit_01'] }] } : null)),
   },
   // (2026-11-03) 斥罪 T2 荆棘环身: judge_t_2 ON_TAKE_DAMAGE — InverseDamage, then judge_reboun_hit_01 on the MODIFIER_SOURCE (`target`)
+  bentLine: { aphris: cite(['char_4229_aphris/Modes/Default/Body/Attack', 'char_4229_aphris/Modes/Sk1/Body/Attack', 'char_4229_aphris/Modes/Sk1_Down/Body/Attack',
+    'char_4229_aphris/Modes/Sk3/Body/Attack', 'char_4229_aphris/Modes/Sk3_Down/Body/Attack', 'skchr_aphris_2'], (o) => { const play = aphrisLine(o); return play && { play }; }) },
   thorns: { judge: cite('judge_t_2', () => ({ play: [once('judge_reboun_hit_01', 'target')] })) },
   // (2026-11-03) 斥罪 S2 坚心苦修: each pulse (judge_s_2[aoe] ON_BUFF_TRIGGER: AOEDamage, then CreateEffect
   // judge_skill_02_weapon_hit_01 on her — enemies hit or not)

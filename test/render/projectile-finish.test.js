@@ -117,7 +117,7 @@ test('FxInstance.finishMain (skipped without public/assets): 언더플로우\'s 
 test('statusOff and the ends with a recycle finish the client\'s way (FxInstance.finish), not stop() on every system', () => {
   const off = SRC.slice(SRC.indexOf('statusOff(view, key, now = false) {'), SRC.indexOf('async playFree('));
   assert.match(off, /if \(fin > 0\) \{ l\.inst\.finish\(\); l\.finishAt = clockS \+ fin; \} else l\.inst\.stop\(now\);/);
-  assert.match(SRC, /l\.stopped = true; if \(l\.finishAt != null\) l\.inst\.finish\(\); else l\.inst\.stop\(\);/);
+  assert.match(SRC, /l\.stopped = true; if \(l\.finishAt != null\) l\.inst\.finish\(\); else l\.inst\.stop\(l\.tag === 'bend'\);/);
   assert.match(body(SRC, 'function endWolves('), /m\.inst\.finish\(\);/);
   const fin = body(PLAYER, '  finish() {');
   assert.match(fin, /this\.finishAnim\(\)/);

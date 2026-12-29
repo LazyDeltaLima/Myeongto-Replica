@@ -75,7 +75,7 @@ const CHARGE_KEY = 'aphris:charge';
 const RELAY_ABNORMAL_KEY = 'aphris:relayAbnormal';
 const S3_KEY = 'aphris:s3';
 
-/** @param {any} chess @param {string} id */
+/** @param {Parameters<typeof skillRec>[0]} chess @param {string} id */
 const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 /** A 中继器 of `unit`. @param {Unit | null | undefined} t @param {Unit} unit */
 const isRelayOf = (t, unit) => !!t && t.kind === 'token' && t.defId === RELAY && t.ownerUnit === unit;
@@ -95,13 +95,14 @@ function relayLife(t) {
 /**
  * Her 延伸 path (header; AphrisRange._InitImpl): absolute tiles in order from her own, `index` (tile key → position) and, per
  * position, `relays` — the 中继器 up to it, its own tile included — and `turns` — the changes of direction up to it (a piece
- * facing straight back is none). `beam` = S2: no length limit, every allied operator turns it too.
+ * facing straight back is none) —, `blocked` (it ended before a tile it already holds) and `last`, its last direction.
+ * `beam` = S2: no length limit, every allied operator turns it too.
  * @param {Battle} battle @param {Unit} unit
  */
 function aphrisPath(battle, unit, beam = false) {
   const tiles = [], relays = [], turns = [];
   const index = new Map();
-  let dir = unit.dir, r = unit.tileR, c = unit.tileC, nRelay = 0, nTurn = 0;
+  let dir = unit.dir, r = unit.tileR, c = unit.tileC, nRelay = 0, nTurn = 0, blocked = false;
   let left = beam ? Infinity : baseTiles(unit);
   while (left > 0 && battle.grid.inBounds(r, c)) { // loop-cap: grid: each turn adds a tile not on the path yet
     index.set(r * COLS + c, tiles.length);
@@ -111,7 +112,7 @@ function aphrisPath(battle, unit, beam = false) {
     left--;
     const [dr, dc] = dirVec(dir);
     r += dr; c += dc;
-    if (index.has(r * COLS + c)) break;
+    if (index.has(r * COLS + c)) { blocked = true; break; }
     if (!(left > 0)) break;
     const o = battle.grid.inBounds(r, c) ? battle.unitAt(r, c) : null;
     if (!o || o === unit || !up(o)) continue;
@@ -124,7 +125,7 @@ function aphrisPath(battle, unit, beam = false) {
       dir = o.dir;
     }
   }
-  return { tiles, index, relays, turns };
+  return { tiles, index, relays, turns, blocked, last: dir };
 }
 
 /** Rebuild her range from the path when it changed (the relative grid of the path in her facing-RIGHT frame). @param {Battle} battle @param {Unit} unit */
@@ -138,6 +139,7 @@ function refreshPath(battle, unit) {
   unit.mem.aphrisSig = sig;
   unit.rangeGrid = p.tiles.map(([r, c]) => toLocal(r - unit.tileR, c - unit.tileC, unit.dir));
   battle.refreshRange(unit);
+  if (beam && unit.mem.beamDrawn) beamLine(battle, unit);
 }
 
 /** `e`'s position on her path: a huge enemy's farthest tile of it (AphrisRange.TryGetGridIndex); -1 off it. @param {Unit} unit @param {Unit} e */
@@ -155,10 +157,30 @@ const turnsTo = (unit, e) => unit.mem.aphrisPath?.turns[pathIndex(unit, e)] ?? 0
 /** The tiles where her path turns, in order (AphrisAudioBehaviour._UpdateWaypointIndices): the k-th is reached by the (k+1)-th spell. @param {Unit} unit @returns {[number, number][]} */
 function turnTiles(unit) {
   const p = unit.mem.aphrisPath;
-  return p ? p.tiles.filter((/** @type {any} */ _t, /** @type {number} */ i) => i > 0 && p.turns[i] > p.turns[i - 1]) : [];
+  return p ? p.tiles.filter((/** @type {unknown} */ _t, /** @type {number} */ i) => i > 0 && p.turns[i] > p.turns[i - 1]) : [];
 }
 /** The sound of her attack or beam at turn tile [r, c]. @param {Battle} battle @param {Unit} unit @param {[number, number]} tile @param {string} k */
 const turnSound = (battle, unit, [r, c], k) => battle.fx('kitHit', { x: c, y: r, id: unit.id, k });
+
+/**
+ * The line of spell `n` of her attack along her path (render/fx/kitofficial.js 'bentLine'; AphrisEffectEmitter._CreateSegmentForGroup):
+ * from her — `null` — or from the n-th turn, to the next turn or, `end`, to the path's end. `p` = the path and `tiles` its
+ * turns when the attack struck. @param {Battle} battle @param {Unit} unit @param {string} k @param {ReturnType<typeof aphrisPath>} p @param {[number, number][]} tiles @param {number} n
+ */
+function attackLine(battle, unit, k, p, tiles, n) {
+  if (!p?.tiles.length) return;
+  const end = n >= tiles.length;
+  const [r, c] = end ? p.tiles[p.tiles.length - 1] : tiles[n];
+  battle.fx('bentLine', { x: unit.x, y: unit.y, id: unit.id, k, pts: [n > 0 ? [tiles[n - 1][1], tiles[n - 1][0]] : null, [c, r]], ...(end ? { end: 1 } : null), ...(p.blocked ? { blocked: 1 } : null) });
+}
+/** S2's line, whole: through every turn to the path's end, past the map unless the path met itself (`far`, a direction; _CreateOrReuseFullLine). @param {Battle} battle @param {Unit} unit */
+function beamLine(battle, unit) {
+  const p = unit.mem.aphrisPath;
+  if (!p?.tiles.length) return;
+  unit.mem.beamDrawn = true;
+  const [dr, dc] = dirVec(p.last);
+  battle.fx('bentLine', { x: unit.x, y: unit.y, id: unit.id, k: 'aphris:line2', pts: [null, ...[...turnTiles(unit), p.tiles[p.tiles.length - 1]].map(([r, c]) => [c, r])], end: 1, ...(p.blocked ? { blocked: 1 } : { far: [dc, dr] }) });
+}
 
 /** Withdraw every 中继器 of hers that stands; `clear` = their redeploy time cleared (ResetTokenRespawnTime). @param {Battle} battle @param {Unit} unit @param {boolean} clear */
 function withdrawRelays(battle, unit, clear) {
@@ -183,7 +205,7 @@ function relayDeployed(battle, unit, t) {
     battle.addBuff(t, { key: RELAY_ABNORMAL_KEY, flags: { invulnerable: true }, persist: true, allowDead: true });
     // back on its tile its respawnTime after it left (at once when its redeploy time was cleared), while she stands, paying its
     // DP, in the automatic deployment pass (Battle.awaitRedeploy); the piece is kept (`removed = false`) so its hooks survive
-    battle.on('death', (/** @type {any} */ c) => {
+    battle.on('death', (c) => {
       if (c.unit !== t || battle.finished) return;
       t.removed = false;
       t.mem.relayReadyAt = battle.time + (t.mem.relayCleared ? 0 : Math.max(0, num(t.base.respawnTime)));
@@ -219,11 +241,11 @@ export default {
         [S2]: {
           kind: 'duration',
           attack: { noAttack: true },
-          onStart({ battle, unit }) {
+          onStart({ unit }) {
             unit.mem.beamAt = 0;
             unit.mem.beamNext = BEAM_FIRST;
             unit.mem.beamTurns = [];
-            battle.fx('beam', { x: unit.x, y: unit.y, id: unit.id, skill: 'aphris:beam' });
+            unit.mem.beamDrawn = false;
           },
           onTick({ battle, unit, skill, dt }) {
             const iv = stepOf('interval', num(b2.interval, 0.5), 0.5);
@@ -236,6 +258,7 @@ export default {
               const tiles = turnTiles(unit), heard = unit.mem.beamTurns;
               for (const t of tiles) if (!heard.some((/** @type {[number, number]} */ [r, c]) => r === t[0] && c === t[1])) turnSound(battle, unit, t, 'aphris:turn2');
               unit.mem.beamTurns = tiles;
+              if (!unit.mem.beamDrawn) beamLine(battle, unit);
               for (const e of battle.enemiesInKeys(unit.rangeKeys, unit, unit.profile)) {
                 battle.dealDamage(unit, e, { amount: unit.s.atk * num(b2.atk_scale), type: 'arts', isSkill: true, tags: ['skill', 'aphris:beam'] });
               }
@@ -259,6 +282,7 @@ export default {
           onStart({ battle, unit }) {
             const ct = num(b3.charge_time);
             if (ct > 0) battle.addBuff(unit, { key: CHARGE_KEY, duration: ct, flags: { disarm: true }, tags: ['skill'] }); // 强制缴械
+            if (ct > 0) battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, k: 'aphris:s3charge', t: ct });
             withdrawRelays(battle, unit, true);   // aphris_sk3[token-withdraw]
             const sk = /** @type {SkillRuntime} */ (unit.skill), { activations } = sk, seq = unit.deploySeq;
             battle.after(ct, () => {   // the sequence's second ability: aphris_sk3[on_finish]'s attributes
@@ -291,7 +315,7 @@ export default {
             if (!up(unit) || !unit.rangeKeySet) return;
             for (const a of battle.alliesFor(unit)) {
               if (a.kind !== 'op' || !unit.rangeKeySet.has(a.tileR * COLS + a.tileC)) continue;
-              const cur = /** @type {any} */ (a.findBuff(SAMPLING_KEY));
+              const cur = /** @type {{ source?: unknown, data?: { v?: number }, timeLeft: number } | null} */ (a.findBuff(SAMPLING_KEY));
               if (cur && cur.source !== unit && (cur.data?.v ?? 0) > v && cur.timeLeft > 0.05) continue;
               battle.addBuff(a, { key: SAMPLING_KEY, duration: AURA_DUR, mods: { resIgnoreFlat: v }, source: unit, data: { v }, tags: ['aura'] });
             }
@@ -311,12 +335,15 @@ export default {
         battle.on('skillStart', (c) => { if (c.unit === unit) refreshPath(battle, unit); }, { owner: unit });
         battle.on('skillEnd', (c) => { if (c.unit === unit) refreshPath(battle, unit); }, { owner: unit });
         battle.on('tick', () => refreshPath(battle, unit), { owner: unit });
-        // each later spell of an attack sounds the turn it goes round, whether or not that stretch has an enemy (_PlayProgressiveAudio)
+        // each spell of an attack draws its stretch of the path, a later one sounds the turn it goes round, whether or not that
+        // stretch has an enemy (AphrisEffectEmitter.OnEmitEvent, _PlayProgressiveAudio)
         battle.on('attack', (c) => {
           if (c.attacker !== unit) return;
           const spells = Math.max(0, ...c.targets.map((/** @type {Unit} */ e) => turnsTo(unit, e)));
-          const k = unit.skill?.active && unit.skill.id === S3 ? 'aphris:turn3' : 'aphris:turn';
-          turnTiles(unit).slice(0, spells).forEach((/** @type {[number, number]} */ t, /** @type {number} */ i) => laterSpell(battle, unit, (i + 1) * HIT_INTERVAL, () => turnSound(battle, unit, t, k)));
+          const s3 = !!unit.skill?.active && unit.skill.id === S3, k = s3 ? 'aphris:turn3' : 'aphris:turn', line = s3 ? 'aphris:line3' : 'aphris:line';
+          const p = unit.mem.aphrisPath, tiles = turnTiles(unit);
+          attackLine(battle, unit, line, p, tiles, 0);
+          tiles.slice(0, spells).forEach((/** @type {[number, number]} */ t, /** @type {number} */ i) => laterSpell(battle, unit, (i + 1) * HIT_INTERVAL, () => { turnSound(battle, unit, t, k); attackLine(battle, unit, line, p, tiles, i + 1); }));
         }, { owner: unit });
       },
     };

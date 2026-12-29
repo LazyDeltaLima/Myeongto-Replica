@@ -5587,6 +5587,20 @@ CN 11-08 갱신으로 바뀐 이펙트 번들 중 우리 추출물(EN)이 있는
 - **티피 S2의 둘째·셋째 탄, 인사이더 S1의 시전 이펙트**: 2026-12-18 EN 클라 갱신으로 바뀐 것이고 CN 클라도 같다 — 티피는 `tippi_skill_02_attack_02_*`·`_03_*`(투사체 `projectile_chr_tippi_s2_2`·`_s2_3`), 인사이더 `inside_skill_01_start_front`는 휘두름 시작이 아니라 타격(ON_SPELL_ON)에.
 - 재발 방지: 원인 제거 — 대상 목록 하나를 모든 추출 도구가 읽는다. 남은 손 단계(번들 추출)는 `test/render/standin-fx.test.js`, `f`는 `test/render/first-attack-fx.test.js`, 소환물은 `test/render/token-held-fx.test.js`. [화면 미확인]
 
+## 아프리사의 꺾이는 선 (2026-12-30)
+
+아프리사(`char_4229_aphris`)의 평타·S2·S3 능력에 붙은 `AphrisEffectEmitter`를 공식 클라에서 확인해 그린다. 시뮬이 `bentLine` 사건을 보내고 `fx/kitofficial.js aphrisLine`이 선·시작·꺾이는 점·끝 이펙트로 바꾼다(`bend` 재생, `fxgame.js bendPlay`).
+
+- 만드는 때는 타격(`_emitOnEvent` ON_SPELL_ON)이지 휘두름 시작이 아니다. 시작 이펙트(`*_start_01`)도 그때 총구에서 난다. 전에는 이름 규칙이 휘두름 시작에 발밑에서, S3 것은 스킬 시작에 한 번만 그렸다.
+- 평타·S3(`_progressiveDraw`): 타격 묶음마다 한 토막. 첫 묶음은 총구 → 첫 꺾이는 칸, 다음 묶음은 앞 꺾이는 칸 → 다음 칸. 꺾이는 점 이펙트(`token_aphris_pc_*_buff_01`)는 토막이 시작하는 칸에, 끝 이펙트는 길 끝에 닿은 토막에만 난다. 길은 시전 때 것을 쓴다.
+- S2(`_effectReuse`): 길 전체를 한 선으로 만들어 두고, 사거리가 바뀌면 같은 이펙트를 옮긴다. 줄어든 꺾이는 점은 서서히 끝난다. 길이 자기 길에 막히지 않았으면 마지막 칸에서 1000칸을 더 뻗는다.
+- 높이: 꺾이는 칸과 그 뒤는 0.65칸(`_waypointFixedHeight`), 꺾이지 않은 길은 총구 높이로 수평.
+- 끝: 그 시전이 끝나면 바로 지운다(`ClearAllEffects`가 `FinishMe(immediately)`). 끝 점 이펙트는 반복 입자라 이것이 없으면 남는다.
+- S3 충전: `aphris_skill_03_charge_01`은 충전 3초 동안만, 끝날 때 `_end`와 `aphris_skill_03_buff_01`(사건 `aphris:s3charge`·`aphris:s3on`).
+- 꺾이는 점 이펙트는 공용 소환물 팩에서 뽑는다: `fx_extract.py --cab-index .cache/fx-cab-index.json --bundle aphris_token --pack pkgrps/btl_pfb_fx_token_3.ab --match '^token_aphris_'`(`--cab-index`를 빼면 입자·재질 없이 빈 노드만 나온다).
+
+[화면 미확인] 시험: `test/render/aphris-line.test.js`, `test/content/op_aphris.test.js`.
+
 ## 함정 (2026-11-14, 관리자 결정 「회귀 방지」)
 
 이펙트 코드(`public/js/render/fxgame.js`·`fxplayer.js`·`fx/`)를 고치기 전에 읽는 목록. 한 번 값을 치른 원인만 적고, 시험이 지키는 것은 그 시험을 적는다(시험이 실패하면 메시지가 원인을 말한다). 새 줄은 시험·린트로 못 잡는 것만 더한다(`CONTRIBUTING.md` 2절 「Regression guards」).

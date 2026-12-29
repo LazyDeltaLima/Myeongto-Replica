@@ -355,3 +355,20 @@ test('the sounds of her path: an attack past a turn sounds it at the 中继器 0
   assert.equal(s3.filter((k) => k === 'aphris:s3on').length, 1);
   assert.ok(s3.includes('aphris:turn3'));
 });
+
+test('the lines of her path (fx \'bentLine\'): one stretch per spell of an attack, S2\'s whole line once while her path stays', () => {
+  const run = (skill) => {
+    const { h, u } = field({ tier: 6, elite: true, mod: null, skill, relay: UP4 });
+    h.spawn('enemy_dummy', { pos: [11, 4] });
+    if (skill) u.skill.gainSp(999);
+    h.run(9);
+    return h.eventsOf('fx').filter((e) => e[1] === 'bentLine' && e[4].id === u.id).map((e) => e[4]);
+  };
+  const [a, b] = run(0);
+  assert.deepEqual([a.k, a.pts[0], a.end], ['aphris:line', null, undefined], 'from her to the turn');
+  assert.deepEqual([b.pts[0], b.end], [a.pts[1], 1], 'from the turn to the end of the path');
+  const beam = run(1).filter((o) => o.k === 'aphris:line2');
+  assert.equal(beam.length, 1);
+  assert.ok(beam[0].pts.length === 3 && beam[0].far, 'past the map');
+  assert.ok(run(2).some((o) => o.k === 'aphris:line3'));
+});

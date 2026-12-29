@@ -2197,5 +2197,5 @@
   - S2: 0.167초 뒤부터 0.5초마다, 길이 제한 없이, 아군 오퍼레이터에서도 꺾인다. 재능 2는 자기도 받는다.
   - S3: 3초 충전 뒤에 공격력·공격 간격이 바뀐다. 꺾인 길을 여러 번 때려도 공격 한 번이 탄 하나(`AbilityEventCounter`의 `_ignoreTriggerOnce`가 꺼짐). 마지막 탄은 그 공격의 시전이 끝나야 스킬이 끝난다(`_resetAfterEnd`: `ON_CAST_END`에 되돌릴 준비 → `CastSkillWithLimitTimes.OnTick`이 끝냄) — 스킬 spec `ammoCast`, `ai.js tickAlly`. 그래서 마지막 탄의 둘째 타격도 들어간다. 다른 탄약 스킬은 아직 타격 순간에 끝난다.
 - [추정·서버] S3가 주는 중계기 2개(`token_recharge_cnt`)는 쓰지 않는다: 자동 전투는 플레이어가 놓은 것만 재배치한다.
-- 소리: `audio.md` 「선발 아프리사 소리」. 이펙트의 꺾이는 선·빔·충전 끝은 아직 안 나온다(`test/render/fx-unplayed-local-list.js`).
+- 소리: `audio.md` 「선발 아프리사 소리」. 이펙트: `fx.md` 「아프리사의 꺾이는 선」. S3 충전·S1 아래쪽 클립 다섯은 아직 안 나온다(`test/render/clip-coverage-list.js`).
 - 시험: `test/content/op_aphris.test.js`(실제 경기 경로 포함).
