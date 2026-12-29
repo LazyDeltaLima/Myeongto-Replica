@@ -26,6 +26,7 @@ The client plays a Spine clip by key only. Abilities, modes and skill prefabs na
             event of each, `_settings[].ev`: 2 ON_CAST_START, 4 ON_SPELL_ON …], pre (`_preDelay` when > 0),
             hook: { from: to } (its `_hookSettings`), src (`_sourceAnimKey`),
             turns: { anims: [keys], loop } (UberAnimationEffectEmitter `_replaceGroup[].anim`, `_loopType` 0 LOOP / 1 RANDOM),
+            turnsDown: the same of the emitter on its down key (put_turns),
             group: { of: [child paths], method?, diff?, seq? } (AbilityRandomGroup `_abilities` / `_selectMethod` /
             `_diffFromLastOneIfNotFirst`, AbilitySelectableGroup `_abilityConfigs[]._ability` / `_selectAbilitySequentially`) }
 
@@ -80,11 +81,13 @@ def down_by(d):
     return by
 
 
-def down_modes(tpl):
+def down_modes(tpl, bb=None):
     """(mode index, 'deploy' | 'face') that buff template `tpl` switches to when its owner was deployed facing down
     (CheckCharacterDefaultDirection) or faces down (CheckFaceDirection) — an IfElse on DOWN whose branch is a SwitchMode
-    (跃跃 S2 `caper_s_2` → `S2[Down]`) — or None."""
+    (跃跃 S2 `caper_s_2` → `S2[Down]`), or an IfConditions on DOWN whose branch copies a value of the buff's blackboard `bb` to
+    the `mode` that a SwitchMode reads (谬因 S1 / S3 `aphris_sk3_switch_mode`: `mode_down` → `Sk1_Down` / `Sk3_Down`) — or None."""
     found = []
+    by_check = {'CheckCharacterDefaultDirection': 'deploy', 'CheckFaceDirection': 'face'}
 
     def kind(o):
         return str(o.get('$type', '')).split(',')[0].split('+')[-1]
@@ -93,11 +96,21 @@ def down_modes(tpl):
         if isinstance(o, dict):
             c = o.get('_conditionNode')
             if kind(o) == 'IfElse' and isinstance(c, dict) and c.get('_direction') == 'DOWN' and not c.get('_useBB'):
-                by = {'CheckCharacterDefaultDirection': 'deploy', 'CheckFaceDirection': 'face'}.get(kind(c))
+                by = by_check.get(kind(c))
                 sw = [n for n in o.get('_succeedNodes') or [] if isinstance(n, dict) and kind(n) == 'SwitchMode'
                       and not n.get('_loadModeFromBlackboard') and isinstance(n.get('_modeIndex'), int)]
                 if by and sw:
                     found.append((sw[0]['_modeIndex'], by))
+            if kind(o) == 'IfConditions':
+                cs = [x for x in o.get('_conditionsNode') or [] if isinstance(x, dict)]
+                by = by_check.get(kind(cs[0])) if len(cs) == 1 and cs[0].get('_direction') == 'DOWN' and not cs[0].get('_useBB') else None
+                keys = [n.get('_inputKey') for n in o.get('_succeedNodes') or [] if isinstance(n, dict)
+                        and kind(n) == 'CalculateBlackboardValueViaParams' and n.get('_outputKey') == 'mode'] if by else []
+                if keys:
+                    if not isinstance((bb or {}).get(keys[0]), (int, float)):
+                        raise SystemExit(f'anim_keys: {tpl.get("templateKey")}: no `{keys[0]}` in the blackboard of the buff that '
+                                         'switches to it facing down')
+                    found.append((int(bb[keys[0]]), by))
             for v in o.values():
                 walk(v)
         elif isinstance(o, list):
@@ -109,14 +122,15 @@ def down_modes(tpl):
 
 
 def skill_templates(comps):
-    """The buff template keys a skill prefab's [(GameObject path, MonoBehaviour, path id)] name, in order."""
-    out = []
+    """{ buff template key: the blackboard of the buff that names it ({ key: value }) } of a skill prefab's [(GameObject path,
+    MonoBehaviour, path id)], in order."""
+    out = {}
 
     def walk(o):
         if isinstance(o, dict):
             tk = o.get('templateKey')
             if isinstance(tk, str) and tk and tk not in out:
-                out.append(tk)
+                out[tk] = {x['key']: x.get('value', 0) for x in o.get('blackboard') or [] if isinstance(x, dict) and s(x.get('key'))}
             for v in o.values():
                 walk(v)
         elif isinstance(o, list):
@@ -177,14 +191,29 @@ def ability_of(d, out):
         if hook:
             out['hook'] = hook
         got = True
-    if s(d.get('_sourceAnimKey')):
-        out['src'] = d['_sourceAnimKey']
-        got = True
     rg = d.get('_replaceGroup')
-    if isinstance(rg, list) and any(isinstance(x, dict) and s(x.get('anim')) for x in rg):
-        out['turns'] = {'anims': [x['anim'] for x in rg if isinstance(x, dict) and s(x.get('anim'))], 'loop': d.get('_loopType')}
+    anims = [x['anim'] for x in rg if isinstance(x, dict) and s(x.get('anim'))] if isinstance(rg, list) else []
+    if s(d.get('_sourceAnimKey')) or anims:
+        out.setdefault('emitters', []).append((s(d.get('_sourceAnimKey')), {'anims': anims, 'loop': d.get('_loopType')} if anims else None))
         got = True
     return got
+
+
+def put_turns(rec):
+    """Fold the UberAnimationEffectEmitters of an ability (`emitters`, ability_of) into its `src` / `turns`, and `turnsDown` from
+    the one whose `_sourceAnimKey` is the ability's `_downAnimKey` (谬因 S1: one emitter for Attack, one for Attack_Down)."""
+    em = rec.pop('emitters', [])
+    down = [e for e in em if len(em) > 1 and e[1] and e[0] and e[0] == rec.get('down')]
+    rest = [e for e in em if e not in down]
+    if len(down) > 1 or len(rest) > 1:
+        raise SystemExit(f'anim_keys: an ability with animation emitters for {[e[0] for e in em]}: only its key and its down key are read')
+    for src, turns in rest:
+        if src:
+            rec['src'] = src
+        if turns:
+            rec['turns'] = turns
+    if down:
+        rec['turnsDown'] = down[0][1]
 
 
 def group_of(d, rel_of):
@@ -212,6 +241,7 @@ def abilities_under(tree, base):
         if g and any(x is not None for x in g['of']):
             rec['group'] = g
     for rec in out.values():
+        put_turns(rec)
         if 'fin' in rec and not (rec.get('chan') or {}).get('wait'):
             del rec['fin']
     return {k: v for k, v in sorted(out.items()) if v}
@@ -511,7 +541,7 @@ def main():
                 e = skill_of(p, comps.get(p, [])) if p else {'id': None, 'abilities': {}}
                 if p in switch:
                     e['mode'] = switch[p]
-                dm = next(filter(None, (down_modes(templates.get(k)) for k in skill_templates(comps.get(p, [])))), None)
+                dm = next(filter(None, (down_modes(templates.get(k), bb) for k, bb in skill_templates(comps.get(p, [])).items())), None)
                 if dm:
                     e['downMode'], e['downBy'] = dm
                 out.append(e)

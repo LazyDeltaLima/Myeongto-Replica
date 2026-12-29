@@ -2699,6 +2699,16 @@ export class UnitView {
   }
 
   /**
+   * The charge that opens its skill starts (the kit's fx, `total` game s, shown `late` of them late): SpineActor.castCharge.
+   * @param {number} total @param {number} [late]
+   */
+  onSkillCharge(total, late = 0) {
+    if (!this.actor || !this.alive || !(total > late)) return;
+    if (!this.actor.skillOn) this.setSkill(true);   // (as onCastStep)
+    if (this.actor.castCharge(total) && late > 0) this.actor.update(late);
+  }
+
+  /**
    * A (re)deployment; `key`: the deploy clip's key (the sim's 'deploy' event 4th field — SpineActor.deploy). Returns
    * whether the official drop-in plays.
    * @param {string | null} [key] @returns {boolean}

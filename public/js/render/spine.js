@@ -67,7 +67,7 @@
  *   plainAttack?: unknown, via?: string, modeAttack?: unknown, firstAttackBegin?: string | null, firstBegin?: unknown,
  *   attackBegin?: string | null, chanBegin?: unknown, attackEnd?: string | null, variants?: Record<string, SpineRole>,
  *   downMode?: SpineRole & { by?: string }, beginDown?: string | null, endDown?: string | null, endProj?: number, endAt?: number,
- *   endMix?: string | null, endHold?: readonly string[], castClip?: boolean,
+ *   endMix?: string | null, endHold?: readonly string[], castClip?: boolean, charge?: { loop?: string | null, end?: string | null },
  *   stun?: string | null, die?: string | null, deploy?: string | null, deploys?: Record<string, string>, speed?: number,
  *   speeds?: Record<string, number>, [key: string]: unknown }} SpineRole
  * @typedef {{ idle?: string | readonly string[] | null, deploy?: string | null, die?: string | null, attack?: SpineRole | null,
@@ -387,6 +387,8 @@ export class SpineActor {
     this.endAt = 0;               // landing in endRoles (the next form's) when given
     this.endRoles = null;
     this.endLen = 0;              // the game seconds it plays in
+    /** @type {number | null} */
+    this.chargeUntil = null;      // the clock the charge that opens the running skill ends (castCharge), null: none runs
     this.stepCast = false;        // its skill's opening clip is a later step's of the ability sequence (castStep; render/fxmap.js STEP_CASTS)
     this.skillIndex = null;       // the skill slot whose clip `skill` plays (setSkillIndex), null = the manifest's primary
     /** @type {string | null} */
@@ -835,6 +837,7 @@ export class SpineActor {
     this.frozen = false;
     this.mode = 'base';
     this.stunHow = null;
+    if (this.chargeUntil != null && this._resumeCharge()) return;
     if (how === 'doze' || how === 'idle') {
       // its skill ended while it slept on the skill's idle: the skin's end clip leads out of it (缇缇 S2's Skill_2_End)
       if (!this.skillOn && sk && this.current === sk.idle && this.current !== this._baseName() && this._skillEnd(sk)) return;
@@ -902,6 +905,7 @@ export class SpineActor {
    * @param {unknown} [named] @param {unknown} [from]
    */
   swing(windup, alt = null, first = false, signal = null, scale = null, named = null, from = null) {
+    this._chargeOver();
     if (this.dead || this.mode === 'stun' || this.mode === 'die' || this.mode === 'change' || this.mode === 'held' || this.mode === 'chant' || this.mode === 'aim' || !(windup > 0)) return false;
     if (this._endPlaying()) return false; // local patch
     const clip = this._attackClip();
@@ -1027,6 +1031,7 @@ export class SpineActor {
    * @param {number} interval @param {boolean} [once] @param {string | null} [signal]
    */
   attack(interval, once = false, signal = null) {
+    this._chargeOver();
     if (this.dead || this.mode === 'stun' || this.mode === 'die' || this.mode === 'change' || this.mode === 'held' || this.mode === 'chant' || this.mode === 'aim') return;   // a form change / 吟唱 plays out
     if (this._endPlaying()) return; // local patch
     if (!once) this.interval = clampN(Number.isFinite(interval) && interval > 0 ? interval : this.interval, 0.08, 8);
@@ -1348,6 +1353,7 @@ export class SpineActor {
     // 2026-10-21: a mode switch attaches the mode's abilities anew, and an attached in-turn group starts over
     // (AbilityRandomGroup.Reset, AbilitySelectableGroup.DoAttach) [추정: a skill that switches no mode resets it too]
     if (this.alt?.clip?.pick === 'loop') this.alt = null;
+    if (!on) this.chargeUntil = null;
     if (!on) this.skillOffAt = this.clock;   // skillDying: an off right before the 'die' event
     this.baseClip = false;
     const sk = this.roles.skill;
@@ -1673,6 +1679,38 @@ export class SpineActor {
     return this.chant({ begin: this._dn(ch, ch.begin), loop: this._dn(ch, ch.loop), end: /** @type {string | null | undefined} */ (this._dn(ch, /** @type {string | null | undefined} */ (ch.end))), total });
   }
 
+  /**
+   * The charge that opens the running skill (anims skill `charge`, tools/assets/anim-keys.mjs: a channel its ability sequence casts
+   * before the mode that attacks — 谬因 S3's `Charge`) over `total` game s: the skill's begin, the loop, the end clip closing `total`
+   * (ThreePartChannelingAnimation.UpdatePlaybackSpeed), then the mode's own idle. False when the skill has none.
+   * @param {number} total
+   */
+  castCharge(total) {
+    const sk = this.roles.skill;
+    if (!this.skillOn || !sk?.charge || this.mode === 'stun' || this.mode === 'held' || this.mode === 'change') return false;
+    const ok = this.chant({ begin: /** @type {string | null | undefined} */ (this._skillBegin(sk)), loop: this._dn(sk, sk.charge.loop), end: this._dn(sk, sk.charge.end), total });
+    this.chargeUntil = ok ? this.clock + total : null;
+    return ok;
+  }
+
+  /** An attack comes: the charge (castCharge), which holds the attacks (强制缴械) to its end, is over, whatever this clock has left of its clip. */
+  _chargeOver() {
+    if (this.chargeUntil == null) return;
+    this.chargeUntil = null;
+    if (this.mode === 'chant') this.mode = 'base';
+  }
+
+  /**
+   * A stun, freeze or levitation ended inside the charge (castCharge): the client's channel starts over without its begin clip
+   * (ThreePartChannelingAnimation._OnStunned, `_dontPlayBeginAnimFromInterrupted`) — its loop, until the charge's end switches the
+   * mode, whose Idle the skin's mix clip (the same end clip) leads into. True when it did.
+   */
+  _resumeCharge() {
+    const sk = this.roles.skill, left = (this.chargeUntil ?? 0) - this.clock;
+    if (!this.skillOn || !sk?.charge || !(left > 0)) { this.chargeUntil = null; return false; }
+    return this.chant({ loop: this._dn(sk, sk.charge.loop), total: left, after: this._dn(sk, sk.charge.end) ?? undefined });
+  }
+
   /** The 吟唱's loop ends early (a held enemy channel's attack-finish event, UnitView.onEnemyAttackFinish): its end clip now, unless it already plays. */
   chantCut() {
     if (this.dead || this.mode !== 'chant') return false;
@@ -1700,6 +1738,7 @@ export class SpineActor {
   /** The 吟唱 is over: its after clip as the skill's begin (setSkill), or the resting state. */
   _chantDone() {
     this.chantStart = null;
+    this.chargeUntil = null;
     const sk = this.roles.skill;
     if (this.skillOn && this.chantAfter) {
       this.mode = 'skillBegin';

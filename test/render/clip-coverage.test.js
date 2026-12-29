@@ -50,6 +50,7 @@ function rolePlayed(anims) {
     if (c.combat) for (const a of [c.combat.loop, c.combat.up, ...(c.combat.alts || [])]) if (a) out.add(a);   // on a blocked enemy (_swingClip)
     for (const v of Object.values(c.variants || {})) for (const n of Object.values(v)) out.add(n);   // a cast's variant (setSkill)
     for (const n of Object.values(c.deploys || {})) out.add(n);   // a 【移动】 by the skill (deploy)
+    for (const n of Object.values(c.charge || {})) if (typeof n === 'string') out.add(n);   // the charge that opens the skill (castCharge)
     // facing down (spine.js _dn / setSkill): a role's facing-down clips, a skill's down begin and its facing-down mode
     const downs = (r) => { for (const n of Object.values(r?.down?.map || {})) out.add(n); for (const n of Object.values(r?.swap || {})) out.add(n); };
     downs(c);

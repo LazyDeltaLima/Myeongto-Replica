@@ -2218,3 +2218,14 @@ iOS에서 그 경합이 얼마인지는 이 로그로 못 가른다 — 그래�
 
 재발 방지: `test/render/assets.test.js`(시즌마다 모든 오퍼레이터의 전장 그림), `test/check-imports.test.js`(최상위 모듈은 `ui/`·`screens/`·`render/`·`battle/`을, `ui/gameLogic/`은 제
 폴더와 `shared/` 밖을 부르지 않는다 — `tools/check-imports.mjs` `ABOVE_TOP`·`GAME_LOGIC_ALSO`).
+
+## 충전으로 여는 스킬 (2026-12-30)
+
+아프리사(`char_4229_aphris`) S3은 능력 묶음의 첫 능력 `Charge`가 3단 채널(`ThreePartChannelingAnimation`)을 틀고, 그다음 능력이 모드를 바꾼다. 공식 클라에서 확인:
+- `ActiveAbilityWrapper`의 능력 시간은 블랙보드 `charge_time`(3초)이고 채널은 그 안에 시작·루프·끝을 채운다: `Skill_3_Charge_Begin` 0.167초 → `Skill_3_Charge_Loop` → 3초에 끝나는 `Skill_3_Charge_End` 0.267초. 모드 전환이 상태를 다시 시작해 그 뒤가 `Skill_3_Idle`이다.
+- 충전 중 기절·빙결·부양이 풀리면 채널을 시작 클립 없이 다시 튼다(`_dontPlayBeginAnimFromInterrupted`). 충전이 끝나며 대기로 갈 때 스킨의 믹스 클립이 같은 끝 클립이다.
+- 구현: `anim-keys.mjs`가 스킬 역할에 `charge` { loop, end }를 적고(제 대기·공격 클립이 따로 있는 모드 앞의 채널), 키트의 `kitHit` `aphris:s3charge`의 `t`로 `SpineActor.castCharge`가 튼다. 공격이 오면 충전은 끝난 것으로 본다(강제 무장 해제라 충전 중에는 공격이 없다).
+
+아래로 배치했을 때: S1·S3의 버프 틀 `aphris_sk3_switch_mode`는 모드 번호를 버프의 블랙보드(`mode_default`·`mode_down`)에서 고른다 → 모드 `Sk1_Down`·`Sk3_Down`(`anim_keys.py down_modes`). S1의 공격 클립은 이미터 둘이 번갈아 고른다: `Attack` → `Skill_1_Loop_A`·`_B`, `Attack_Down` → `Skill_Down_1_Loop_A`·`_B`(`turnsDown`). [화면 미확인]
+
+재발 방지: `test/render/aphris-clips.test.js`, 안 나오는 클립은 `test/render/clip-coverage.test.js`. 한 능력에 이미터가 더 있거나 짝이 안 맞으면 `anim_keys.py`·`anim-keys.mjs`가 멈춘다.

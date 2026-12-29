@@ -258,8 +258,9 @@ export function keyRoles(op, durations, info = null) {
       c.begin ??= cast.begin; c.end ??= cast.end; c.idle = cast.loop; c.loop = abClip(abs[other], m > 0 ? m : 0)?.loop ?? null; loopAb = abs[other];
       why.push(`chan ${castPath || 'root'} stance, attack ${other}`);
     } else if (cast?.chan && sIdle && castPath && ma?.loop && !ma.stance && ma.loop !== out.attack?.loop && ma.loop !== cast.loop) {
-      // a charge before a mode that rests and attacks on clips of its own (谬因 S3 `Charge`): it opens the skill, the mode attacks
-      c.begin ??= cast.begin; why.push(`chan ${castPath} = begin`);
+      // a charge before a mode that rests and attacks on clips of its own (谬因 S3 `Charge`): it opens the skill — begin, loop and
+      // end within its cast time, render/spine.js castCharge —, the mode attacks
+      c.begin ??= cast.begin; c.charge = { loop: cast.loop, end: cast.end }; why.push(`chan ${castPath} = begin`);
     } else if (cast?.chan) {
       c.begin ??= cast.begin; c.loop = cast.loop; c.end ??= cast.end; loopAb = abs[castPath]; why.push(`chan ${castPath || 'root'}`);
     } else if (cast?.loop) {
@@ -393,7 +394,8 @@ export function keyRoles(op, durations, info = null) {
     if (holds.length) c.endHold = holds;
     // the mode its buff switches to when the unit faces down (anim_keys.py down_modes: an IfElse on
     // CheckCharacterDefaultDirection / CheckFaceDirection DOWN before SwitchMode): that mode's roles, by `by`
-    if (Number.isInteger(s?.downMode) && s.downMode > 0 && s.downMode !== m && modes[s.downMode]) {
+    // — not on a skeleton without the Idle that mode pairs (the Back one)
+    if (Number.isInteger(s?.downMode) && s.downMode > 0 && s.downMode !== m && modes[s.downMode] && (!pairs(s.downMode).Idle || J('Idle', s.downMode))) {
       const d = skillRole(s, i, s.downMode).c;
       const dm = { by: s.downBy || 'deploy' };
       // (the skill prefab's begin does not depend on the mode: a down mode without a begin of its own keeps it)
@@ -638,7 +640,7 @@ export function overlayKeyRoles(anims, kr, charId = '') {
       if (k.down) c.down = { by: c.down?.by ?? k.down.by, map: { ...k.down.map, ...c.down?.map } };
     } else {
       c = { begin: k.begin, loop: k.loop, end: k.end, idle: k.idle, index: Number(i) };
-      for (const f of ['firstAttackBegin', 'attackBegin', 'chanBegin', 'attackEnd', 'down', 'signals', 'modeAttack', 'endProj', 'endAt', 'endMix', 'variants']) if (k[f]) c[f] = k[f];
+      for (const f of ['firstAttackBegin', 'attackBegin', 'chanBegin', 'attackEnd', 'down', 'signals', 'modeAttack', 'endProj', 'endAt', 'endMix', 'variants', 'charge']) if (k[f]) c[f] = k[f];
       // the mode attacks with no clip (anim-overrides.mjs applyModeAttacks reads the same from the attack timing file, which
       // has nothing where the mode's attack is not `Body/Attack`: 信仰搅拌机 Sk3, 小满 S2, 薄绿 S2)
       if (k.stance) c.stance = true;
@@ -694,6 +696,12 @@ function downClips(sources, J, mix, idle) {
       const L = ab.key ? J(ab.key, m) : null;
       const D = J(ab.down, m);
       put(L, D, ab.dby);
+      // the clips its emitters play in place of the two keys, turn by turn (谬因 S1: Skill_1_Loop_A / _B, Skill_Down_1_Loop_A / _B)
+      const up = ab.src === ab.key ? ab.turns : null;
+      if (up && ab.turnsDown) {
+        if (up.anims.length !== ab.turnsDown.anims.length || up.loop !== ab.turnsDown.loop) throw new Error(`anim-keys: the facing-down turns ${ab.turnsDown.anims.join(', ')} do not pair with ${up.anims.join(', ')}`);
+        up.anims.forEach((k, i) => put(J(k, m), J(ab.turnsDown.anims[i], m), ab.dby));
+      }
       put(J(ab.end, m), J(ab.downEnd, m), ab.dby);
       if (L && D) { put(mix(idle, L), mix(idle, D), ab.dby); put(mix(L, idle), mix(D, idle), ab.dby); }
     }
