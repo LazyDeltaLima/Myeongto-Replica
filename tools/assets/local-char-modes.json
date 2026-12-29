@@ -19360,7 +19360,8 @@
   ],
   "cast": [
    [
-    "zuole_attack_start_02"
+    "zuole_attack_start_02",
+    "zuole_attack_start_01"
    ],
    [
     "zuole_skill_02_start_01"
@@ -19387,7 +19388,14 @@
     "zuole_attack_start_02": {
      "s": 2,
      "e": 3,
-     "o": 0
+     "o": 0,
+     "f": 1
+    },
+    "zuole_attack_start_01": {
+     "s": 2,
+     "e": 3,
+     "o": 0,
+     "f": 2
     }
    },
    {
@@ -22943,10 +22951,10 @@
       "tippi_skill_02_attack_01_hit"
      ],
      [
-      "tippi_attack_01_hit"
+      "tippi_skill_02_attack_02_hit"
      ],
      [
-      "tippi_attack_01_hit"
+      "tippi_skill_02_attack_03_hit"
      ]
     ],
     "base": [],
@@ -22955,10 +22963,10 @@
       "tippi_skill_02_attack_01_trail"
      ],
      [
-      "tippi_attack_01_trail"
+      "tippi_skill_02_attack_02_trail"
      ],
      [
-      "tippi_attack_01_trail"
+      "tippi_skill_02_attack_03_trail"
      ]
     ]
    },
@@ -29625,7 +29633,7 @@
    },
    {
     "inside_skill_01_start_front": {
-     "s": 2,
+     "s": 4,
      "e": 3,
      "o": 1
     }
@@ -29786,6 +29794,1282 @@
    }
   ]
  },
+ "char_600_cpione": {
+  "modes": [
+   "Default"
+  ],
+  "proj": [
+   []
+  ],
+  "cast": [
+   []
+  ],
+  "hit": [
+   [
+    "cpione_attack_01_hit"
+   ]
+  ],
+  "trail": [
+   []
+  ],
+  "attach": [
+   []
+  ],
+  "skills": [
+   {
+    "cast": [
+     "common_charge_cost_start_01"
+    ],
+    "castLoop": [],
+    "buff": [],
+    "target": [],
+    "targetBuff": []
+   }
+  ]
+ },
+ "char_601_cguard": {
+  "modes": [
+   "Default"
+  ],
+  "proj": [
+   []
+  ],
+  "cast": [
+   [
+    "cguard_attack_start_01"
+   ]
+  ],
+  "hit": [
+   [
+    "cguard_attack_hit"
+   ]
+  ],
+  "trail": [
+   []
+  ],
+  "attach": [
+   []
+  ],
+  "castOpt": [
+   {
+    "cguard_attack_start_01": {
+     "s": 2,
+     "e": 3,
+     "o": 1
+    }
+   }
+  ],
+  "skills": [
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "common_ignite_attack"
+    ],
+    "target": [],
+    "targetBuff": []
+   }
+  ]
+ },
+ "char_602_cdfend": {
+  "modes": [
+   "Default"
+  ],
+  "proj": [
+   []
+  ],
+  "cast": [
+   [
+    "cdfend_attack_01_start"
+   ]
+  ],
+  "hit": [
+   [
+    "cdfend_attack_01_hit"
+   ]
+  ],
+  "trail": [
+   []
+  ],
+  "attach": [
+   []
+  ],
+  "castOpt": [
+   {
+    "cdfend_attack_01_start": {
+     "s": 2,
+     "e": 3,
+     "o": 1
+    }
+   }
+  ],
+  "skills": [
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "common_ignite_defense"
+    ],
+    "target": [],
+    "targetBuff": []
+   }
+  ]
+ },
+ "char_603_csnipe": {
+  "modes": [
+   "Default"
+  ],
+  "proj": [
+   [
+    "projectile_chr_csnipe"
+   ]
+  ],
+  "cast": [
+   [
+    "csnipe_attack_01_start"
+   ]
+  ],
+  "hit": [
+   [
+    "csnipe_attack_01_hit"
+   ]
+  ],
+  "trail": [
+   [
+    "csnipe_attack_01_trail"
+   ]
+  ],
+  "attach": [
+   []
+  ],
+  "castOpt": [
+   {
+    "csnipe_attack_01_start": {
+     "s": 2,
+     "e": 3,
+     "o": 0,
+     "f": 2
+    }
+   }
+  ],
+  "skills": [
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "common_ignite_attack"
+    ],
+    "target": [],
+    "targetBuff": []
+   }
+  ]
+ },
+ "char_604_ccast": {
+  "modes": [
+   "Default"
+  ],
+  "proj": [
+   [
+    "projectile_char_ccast"
+   ]
+  ],
+  "cast": [
+   [
+    "ccast_attack_01_start"
+   ]
+  ],
+  "hit": [
+   [
+    "ccast_attack_01_hit"
+   ]
+  ],
+  "trail": [
+   [
+    "ccast_attack_01_trail"
+   ]
+  ],
+  "attach": [
+   []
+  ],
+  "castOpt": [
+   {
+    "ccast_attack_01_hit": {
+     "s": 4,
+     "e": 3,
+     "o": 1,
+     "t": 3
+    },
+    "ccast_attack_01_start": {
+     "s": 2,
+     "e": 3,
+     "o": 0
+    }
+   }
+  ],
+  "skills": [
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "common_ignite_attack"
+    ],
+    "target": [],
+    "targetBuff": []
+   }
+  ]
+ },
+ "char_605_cmedic": {
+  "modes": [
+   "Default"
+  ],
+  "proj": [
+   [
+    "projectile_chr_cmedic"
+   ]
+  ],
+  "cast": [
+   [
+    "cmedic_attack_01_start"
+   ]
+  ],
+  "hit": [
+   [
+    "cmedic_attack_01_hit"
+   ]
+  ],
+  "trail": [
+   [
+    "cmedic_attack_01_trail"
+   ]
+  ],
+  "attach": [
+   []
+  ],
+  "castOpt": [
+   {
+    "cmedic_attack_01_start": {
+     "s": 2,
+     "e": 3,
+     "o": 1
+    }
+   }
+  ],
+  "skills": [
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "common_ignite_support"
+    ],
+    "target": [],
+    "targetBuff": []
+   }
+  ]
+ },
+ "char_606_csuppo": {
+  "modes": [
+   "Default"
+  ],
+  "proj": [
+   [
+    "projectile_chr_csuppo"
+   ]
+  ],
+  "cast": [
+   []
+  ],
+  "hit": [
+   [
+    "csuppo_attack_01_hit"
+   ]
+  ],
+  "trail": [
+   [
+    "csuppo_attack_01_trail"
+   ]
+  ],
+  "attach": [
+   []
+  ],
+  "skills": [
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "common_ignite_attack"
+    ],
+    "target": [],
+    "targetBuff": []
+   }
+  ]
+ },
+ "char_607_cspec": {
+  "modes": [
+   "Default"
+  ],
+  "proj": [
+   []
+  ],
+  "cast": [
+   []
+  ],
+  "hit": [
+   [
+    "cspec_attack_01_hit"
+   ]
+  ],
+  "trail": [
+   []
+  ],
+  "attach": [
+   []
+  ],
+  "skills": [
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "common_ignite_attack"
+    ],
+    "target": [],
+    "targetBuff": []
+   }
+  ]
+ },
+ "char_608_acpion": {
+  "modes": [
+   "Default"
+  ],
+  "proj": [
+   []
+  ],
+  "cast": [
+   [
+    "acpion_attack_01_start"
+   ]
+  ],
+  "hit": [
+   [
+    "acpion_attack_01_hit"
+   ]
+  ],
+  "trail": [
+   []
+  ],
+  "attach": [
+   []
+  ],
+  "castOpt": [
+   {
+    "acpion_attack_01_start": {
+     "s": 2,
+     "e": 3,
+     "o": 0,
+     "f": 2
+    }
+   }
+  ],
+  "skills": [
+   {
+    "cast": [
+     "common_charge_cost_start_01"
+    ],
+    "castLoop": [],
+    "buff": [],
+    "target": [
+     "acpion_attack_01_hit"
+    ],
+    "targetBuff": []
+   },
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "acpion_skill_02_buff_01"
+    ],
+    "target": [],
+    "targetBuff": []
+   },
+   {
+    "cast": [
+     "common_charge_cost_start_01"
+    ],
+    "castLoop": [],
+    "buff": [],
+    "target": [],
+    "targetBuff": [],
+    "hitGroups": {
+     "g": [
+      [
+       "acpion_skill_03_hit_01"
+      ],
+      [
+       "acpion_skill_03_hit_02"
+      ],
+      [
+       "acpion_skill_03_hit_03"
+      ],
+      [
+       "acpion_skill_03_hit_04"
+      ],
+      [
+       "acpion_skill_03_hit_05"
+      ],
+      [
+       "acpion_skill_03_hit_06"
+      ],
+      [
+       "acpion_skill_03_hit_07"
+      ],
+      [
+       "acpion_skill_03_hit_08"
+      ]
+     ]
+    }
+   }
+  ]
+ },
+ "char_609_acguad": {
+  "modes": [
+   "Default",
+   "S1",
+   "S2",
+   "S3"
+  ],
+  "proj": [
+   [],
+   [],
+   [],
+   []
+  ],
+  "cast": [
+   [
+    "acguad_attack_start"
+   ],
+   [
+    "acguad_attack_start"
+   ],
+   [
+    "acguad_skill_02_start"
+   ],
+   [
+    "acguad_skill_02_start"
+   ]
+  ],
+  "hit": [
+   [
+    "acguad_attack_hit"
+   ],
+   [
+    "acguad_attack_hit"
+   ],
+   [
+    "acguad_skill_02_hit"
+   ],
+   [
+    "acguad_skill_02_hit"
+   ]
+  ],
+  "trail": [
+   [],
+   [],
+   [],
+   []
+  ],
+  "attach": [
+   [],
+   [],
+   [],
+   []
+  ],
+  "castOpt": [
+   {
+    "acguad_attack_start": {
+     "s": 2,
+     "e": 3,
+     "o": 1
+    }
+   },
+   {
+    "acguad_attack_start": {
+     "s": 2,
+     "e": 3,
+     "o": 1
+    }
+   },
+   {
+    "acguad_skill_02_start": {
+     "s": 2,
+     "e": 3,
+     "o": 1
+    }
+   },
+   {
+    "acguad_skill_02_start": {
+     "s": 2,
+     "e": 3,
+     "o": 1
+    }
+   }
+  ],
+  "skillMode": [
+   null,
+   2,
+   3
+  ],
+  "switchTo": [
+   [],
+   [
+    2
+   ],
+   [
+    3
+   ]
+  ],
+  "noRestart": [
+   [],
+   [
+    0,
+    2
+   ],
+   []
+  ],
+  "skills": [
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "acguad_skill_01_buff"
+    ],
+    "target": [],
+    "targetBuff": []
+   },
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "acguad_skill_01_buff"
+    ],
+    "target": [],
+    "targetBuff": []
+   },
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "acguad_skill_03_buff"
+    ],
+    "target": [],
+    "targetBuff": []
+   }
+  ]
+ },
+ "char_610_acfend": {
+  "modes": [
+   "Default"
+  ],
+  "proj": [
+   [
+    "projectile_chr_acfend"
+   ]
+  ],
+  "cast": [
+   [
+    "acfend_attack_start_01"
+   ]
+  ],
+  "hit": [
+   [
+    "acfend_attack_hit"
+   ]
+  ],
+  "trail": [
+   [
+    "acfend_attack_trail"
+   ]
+  ],
+  "attach": [
+   []
+  ],
+  "castOpt": [
+   {
+    "acfend_attack_start_01": {
+     "s": 2,
+     "e": 3,
+     "o": 1
+    }
+   }
+  ],
+  "skills": [
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "acfend_skill_01_buff"
+    ],
+    "target": [],
+    "targetBuff": []
+   },
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "acfend_skill_01_buff"
+    ],
+    "target": [],
+    "targetBuff": []
+   },
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "acfend_skill_03_buff"
+    ],
+    "target": [],
+    "targetBuff": []
+   }
+  ]
+ },
+ "char_611_acnipe": {
+  "modes": [
+   "Default",
+   "S2",
+   "S3"
+  ],
+  "proj": [
+   [
+    "projectile_chr_acnipe"
+   ],
+   [
+    "projectile_chr_acnipe"
+   ],
+   [
+    "projectile_chr_acnipe"
+   ]
+  ],
+  "cast": [
+   [
+    "acnipe_attack_01_start"
+   ],
+   [
+    "acnipe_attack_01_start"
+   ],
+   [
+    "acnipe_attack_01_start"
+   ]
+  ],
+  "hit": [
+   [
+    "acnipe_attack_01_hit"
+   ],
+   [
+    "acnipe_attack_01_hit"
+   ],
+   [
+    "acnipe_attack_01_hit"
+   ]
+  ],
+  "trail": [
+   [
+    "acnipe_attack_01_trail"
+   ],
+   [
+    "acnipe_attack_01_trail"
+   ],
+   [
+    "acnipe_attack_01_trail"
+   ]
+  ],
+  "attach": [
+   [],
+   [],
+   []
+  ],
+  "castOpt": [
+   {
+    "acnipe_attack_01_start": {
+     "s": 2,
+     "e": 3,
+     "o": 0,
+     "f": 2
+    }
+   },
+   {
+    "acnipe_attack_01_start": {
+     "s": 2,
+     "e": 3,
+     "o": 0,
+     "f": 2
+    }
+   },
+   {
+    "acnipe_attack_01_start": {
+     "s": 2,
+     "e": 3,
+     "o": 0,
+     "f": 2
+    }
+   }
+  ],
+  "skillMode": [
+   null,
+   1,
+   2
+  ],
+  "switchTo": [
+   [],
+   [
+    1
+   ],
+   [
+    2
+   ]
+  ],
+  "noRestart": [
+   [],
+   [
+    0,
+    1
+   ],
+   [
+    0,
+    2
+   ]
+  ],
+  "skills": [
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "acnipe_skill_01_buff"
+    ],
+    "target": [],
+    "targetBuff": []
+   },
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "acnipe_skill_02_buff"
+    ],
+    "target": [],
+    "targetBuff": []
+   },
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "acnipe_skill_03_buff"
+    ],
+    "target": [],
+    "targetBuff": []
+   }
+  ]
+ },
+ "char_612_accast": {
+  "modes": [
+   "Default",
+   "s1",
+   "s3"
+  ],
+  "proj": [
+   [
+    "projectile_char_accast"
+   ],
+   [
+    "projectile_char_accast_skill"
+   ],
+   [
+    "projectile_char_accast_skill"
+   ]
+  ],
+  "cast": [
+   [
+    "accast_attack_01_start"
+   ],
+   [
+    "accast_attack_01_start"
+   ],
+   [
+    "accast_attack_01_start"
+   ]
+  ],
+  "hit": [
+   [
+    "accast_attack_01_hit"
+   ],
+   [
+    "accast_attack_01_hit_2"
+   ],
+   [
+    "accast_attack_01_hit_2"
+   ]
+  ],
+  "trail": [
+   [
+    "accast_attack_01_trail"
+   ],
+   [
+    "accast_attack_01_trail"
+   ],
+   [
+    "accast_attack_01_trail"
+   ]
+  ],
+  "attach": [
+   [],
+   [],
+   []
+  ],
+  "castOpt": [
+   {
+    "accast_attack_01_start": {
+     "s": 2,
+     "e": 3,
+     "o": 0
+    }
+   },
+   {
+    "accast_attack_01_start": {
+     "s": 2,
+     "e": 3,
+     "o": 0
+    }
+   },
+   {
+    "accast_attack_01_start": {
+     "s": 2,
+     "e": 3,
+     "o": 0
+    }
+   }
+  ],
+  "switchTo": [
+   [
+    1
+   ],
+   [],
+   [
+    2
+   ]
+  ],
+  "skills": [
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [],
+    "target": [],
+    "targetBuff": []
+   },
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "accast_skill_02_buff_1"
+    ],
+    "target": [],
+    "targetBuff": []
+   },
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "accast_skill_02_buff_2"
+    ],
+    "target": [],
+    "targetBuff": []
+   }
+  ]
+ },
+ "char_613_acmedc": {
+  "modes": [
+   "Default",
+   "S1",
+   "S2",
+   "S3"
+  ],
+  "proj": [
+   [
+    "projectile_chr_acmedc"
+   ],
+   [
+    "projectile_chr_acmedc"
+   ],
+   [
+    "projectile_chr_acmedc"
+   ],
+   [
+    "projectile_chr_acmedc"
+   ]
+  ],
+  "cast": [
+   [
+    "acmedc_attack_01_start",
+    "acmedc_attack_01_start_02"
+   ],
+   [
+    "acmedc_attack_01_start",
+    "acmedc_attack_01_start_02"
+   ],
+   [
+    "acmedc_attack_01_start",
+    "acmedc_attack_01_start_02"
+   ],
+   [
+    "acmedc_attack_01_start",
+    "acmedc_attack_01_start_02"
+   ]
+  ],
+  "hit": [
+   [
+    "acmedc_attack_01_hit"
+   ],
+   [
+    "acmedc_attack_01_hit"
+   ],
+   [
+    "acmedc_attack_01_hit"
+   ],
+   [
+    "acmedc_attack_01_hit"
+   ]
+  ],
+  "trail": [
+   [
+    "acmedc_attack_01_trail"
+   ],
+   [
+    "acmedc_attack_01_trail"
+   ],
+   [
+    "acmedc_attack_01_trail"
+   ],
+   [
+    "acmedc_attack_01_trail"
+   ]
+  ],
+  "attach": [
+   [],
+   [],
+   [],
+   []
+  ],
+  "castOpt": [
+   {
+    "acmedc_attack_01_start": {
+     "s": 2,
+     "e": 3,
+     "o": 1
+    },
+    "acmedc_attack_01_start_02": {
+     "s": 2,
+     "e": 3,
+     "o": 1
+    }
+   },
+   {
+    "acmedc_attack_01_start": {
+     "s": 2,
+     "e": 3,
+     "o": 1
+    },
+    "acmedc_attack_01_start_02": {
+     "s": 2,
+     "e": 3,
+     "o": 1
+    }
+   },
+   {
+    "acmedc_attack_01_start": {
+     "s": 2,
+     "e": 3,
+     "o": 1
+    },
+    "acmedc_attack_01_start_02": {
+     "s": 2,
+     "e": 3,
+     "o": 1
+    }
+   },
+   {
+    "acmedc_attack_01_start": {
+     "s": 2,
+     "e": 3,
+     "o": 1
+    },
+    "acmedc_attack_01_start_02": {
+     "s": 2,
+     "e": 3,
+     "o": 1
+    }
+   }
+  ],
+  "skills": [
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "acmedc_skill_01_buff"
+    ],
+    "target": [],
+    "targetBuff": []
+   },
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "acmedc_skill_02_buff"
+    ],
+    "target": [],
+    "targetBuff": []
+   },
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "acmedc_skill_03_buff"
+    ],
+    "target": [],
+    "targetBuff": []
+   }
+  ]
+ },
+ "char_614_acsupo": {
+  "modes": [
+   "Default",
+   "S1",
+   "S2",
+   "S3"
+  ],
+  "proj": [
+   [
+    "projectile_chr_acsupo"
+   ],
+   [
+    "projectile_chr_acsupo"
+   ],
+   [
+    "projectile_chr_acsupo"
+   ],
+   [
+    "projectile_chr_acsupo"
+   ]
+  ],
+  "cast": [
+   [
+    "acsupo_attack_01_start"
+   ],
+   [
+    "acsupo_attack_01_start"
+   ],
+   [
+    "acsupo_attack_01_start"
+   ],
+   [
+    "acsupo_attack_01_start"
+   ]
+  ],
+  "hit": [
+   [
+    "acsupo_attack_01_hit"
+   ],
+   [
+    "acsupo_attack_01_hit"
+   ],
+   [
+    "acsupo_attack_01_hit"
+   ],
+   [
+    "acsupo_attack_01_hit"
+   ]
+  ],
+  "trail": [
+   [
+    "acsupo_attack_01_trail"
+   ],
+   [
+    "acsupo_attack_01_trail"
+   ],
+   [
+    "acsupo_attack_01_trail"
+   ],
+   [
+    "acsupo_attack_01_trail"
+   ]
+  ],
+  "attach": [
+   [],
+   [],
+   [],
+   []
+  ],
+  "castOpt": [
+   {
+    "acsupo_attack_01_start": {
+     "s": 2,
+     "e": 3,
+     "o": 0
+    }
+   },
+   {
+    "acsupo_attack_01_start": {
+     "s": 2,
+     "e": 3,
+     "o": 0
+    }
+   },
+   {
+    "acsupo_attack_01_start": {
+     "s": 2,
+     "e": 3,
+     "o": 0
+    }
+   },
+   {
+    "acsupo_attack_01_start": {
+     "s": 2,
+     "e": 3,
+     "o": 0
+    }
+   }
+  ],
+  "skillMode": [
+   1,
+   2,
+   3
+  ],
+  "switchTo": [
+   [
+    1
+   ],
+   [
+    2
+   ],
+   [
+    3
+   ]
+  ],
+  "skills": [
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "acsupo_skill_01_buff"
+    ],
+    "target": [],
+    "targetBuff": []
+   },
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "acsupo_skill_02_buff"
+    ],
+    "target": [],
+    "targetBuff": []
+   },
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [],
+    "target": [],
+    "targetBuff": []
+   }
+  ]
+ },
+ "char_615_acspec": {
+  "modes": [
+   "Default",
+   "S1"
+  ],
+  "proj": [
+   [],
+   []
+  ],
+  "cast": [
+   [
+    "acspec_attack_01_start"
+   ],
+   [
+    "acspec_attack_01_start"
+   ]
+  ],
+  "hit": [
+   [
+    "acspec_attack_01_hit"
+   ],
+   [
+    "acspec_attack_01_hit"
+   ]
+  ],
+  "trail": [
+   [],
+   []
+  ],
+  "attach": [
+   [],
+   []
+  ],
+  "castOpt": [
+   {
+    "acspec_attack_01_start": {
+     "s": 2,
+     "e": 3,
+     "o": 0
+    }
+   },
+   {
+    "acspec_attack_01_start": {
+     "s": 2,
+     "e": 3,
+     "o": 0
+    }
+   }
+  ],
+  "skillMode": [
+   1,
+   null,
+   null
+  ],
+  "switchTo": [
+   [
+    1
+   ],
+   [],
+   []
+  ],
+  "skills": [
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "acspec_skill_01_buff"
+    ],
+    "target": [],
+    "targetBuff": []
+   },
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "acspec_skill_02_buff"
+    ],
+    "target": [],
+    "targetBuff": []
+   },
+   {
+    "cast": [
+     "acspec_skill_03_range"
+    ],
+    "castLoop": [],
+    "buff": [],
+    "target": [
+     "acspec_skill_03_hit"
+    ],
+    "targetBuff": []
+   }
+  ]
+ },
  "char_616_pithst": {
   "modes": [
    "Default",
@@ -29838,6 +31122,126 @@
     "buff": [
      "common_ignite_attack"
     ],
+    "target": [],
+    "targetBuff": []
+   }
+  ]
+ },
+ "char_617_sharp2": {
+  "modes": [
+   "Default",
+   "S1"
+  ],
+  "proj": [
+   [
+    "projectile_chr_sharp2"
+   ],
+   [
+    "projectile_chr_sharp2"
+   ]
+  ],
+  "cast": [
+   [
+    "sharp2_combat_start_01",
+    "acguad_attack_start"
+   ],
+   [
+    "sharp2_combat_start_01"
+   ]
+  ],
+  "hit": [
+   [
+    "acguad_attack_hit",
+    "sharp2_combat_hit_01"
+   ],
+   [
+    "sharp2_combat_hit_01"
+   ]
+  ],
+  "trail": [
+   [
+    "sharp2_combat_trail_01"
+   ],
+   [
+    "sharp2_combat_trail_01"
+   ]
+  ],
+  "attach": [
+   [],
+   []
+  ],
+  "castOpt": [
+   {
+    "sharp2_combat_start_01": {
+     "s": 2,
+     "e": 3,
+     "o": 1
+    },
+    "acguad_attack_start": {
+     "s": 2,
+     "e": 3,
+     "o": 1
+    }
+   },
+   {
+    "sharp2_combat_start_01": {
+     "s": 2,
+     "e": 3,
+     "o": 1
+    }
+   }
+  ],
+  "combatSplit": [
+   {
+    "attack": {
+     "cast": [
+      "sharp2_combat_start_01"
+     ],
+     "hit": [
+      "sharp2_combat_hit_01"
+     ]
+    },
+    "combat": {
+     "cast": [
+      "acguad_attack_start"
+     ],
+     "hit": [
+      "acguad_attack_hit"
+     ]
+    }
+   },
+   {
+    "attack": {
+     "cast": [
+      "sharp2_combat_start_01"
+     ],
+     "hit": [
+      "sharp2_combat_hit_01"
+     ]
+    },
+    "combat": {
+     "cast": [
+      "sharp2_combat_start_01"
+     ],
+     "hit": [
+      "sharp2_combat_hit_01"
+     ]
+    }
+   }
+  ],
+  "skillMode": [
+   1
+  ],
+  "switchTo": [
+   [
+    1
+   ]
+  ],
+  "skills": [
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [],
     "target": [],
     "targetBuff": []
    }

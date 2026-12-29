@@ -67,7 +67,7 @@ export default {
         onStrike({ battle, unit, skill }) {
           dp(battle, unit, num(b1.cost));
           const v = /** @type {Unit[]} */ (skill.castPick ?? []).filter((e) => e.alive);
-          if (v.length) battle.fx('slash', { x: unit.x, y: unit.y, id: unit.id, n: v.length });
+          if (v.length) battle.fx('slash', { x: unit.x, y: unit.y, id: unit.id, n: v.length, i: 0 });
           for (const e of v) battle.dealDamage(unit, e, { amount: unit.s.atk * num(b1.atk_scale, 1), type: 'phys', isSkill: true, tags: ['skill'] });
         },
       };
@@ -133,7 +133,7 @@ export default {
               }
             }
             if (over || !main) { battle.removeBuff(unit, FRAGRANCE_KEY); return; }
-            battle.fx('slash', { x: unit.x, y: unit.y, id: unit.id, n: 1 });
+            battle.fx('slash', { x: unit.x, y: unit.y, id: unit.id, n: 1, i });
             battle.dealDamage(unit, main, { amount: unit.s.atk * scale, type: 'phys', defIgnorePct: pen, isSkill: true, tags: ['skill', 'slash'] });
           };
           slash(0);

@@ -89,7 +89,7 @@ test('Pith (补位 for 烛煌): S3 burst and both talents in a match battle', RE
   const r = standIn('char_612_accast', 'chess_char_5_03_b', [12, 3]);
   assert.ok(r.casts > 0, 'the skill cast');
   assert.ok((r.tags.get('accast:aoe') ?? 0) > 0, 'S3 burst at the cast');
-  assert.ok(r.buffs.has('talent:accast:res') && r.buffs.has('talent:accast'), 'talents');
+  assert.ok(r.buffs.has('talent:accast:res') && r.buffs.has('accast_t_2'), 'talents');
 });
 
 test('Stormeye (补位 for 百炼嘉维尔): S3 casts and its extra damage instance lands in a match battle', REAL, () => {

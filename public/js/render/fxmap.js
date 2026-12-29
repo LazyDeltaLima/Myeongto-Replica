@@ -15,7 +15,7 @@ import { whenPlays } from './fx/conds.js';
  * The fields of a modes.json entry (tools/local-extract/char_modes.py; the header of the attack-mode bindings below) these
  * lookups read — the lists are per attack mode (index into `modes`).
  * @typedef {{ cast?: string[], hit?: string[], trail?: string[] }} RoleLists
- * @typedef {{ s: number, e: number, o: number, d?: number, once?: number, t?: number, p?: number }} CastOpt
+ * @typedef {{ s: number, e: number, o: number, d?: number, once?: number, t?: number, p?: number, f?: number }} CastOpt
  * @typedef {{ anim?: string, cast?: string[], hit?: string[], start?: string[] }} AltGroup
  * @typedef {{ groups?: AltGroup[], combat?: unknown, pick?: string, from?: unknown }} AltFx
  * @typedef {{ cast?: string[], castLoop?: string[], buff?: string[], target?: string[], castTgt?: string[], targetBuff?: string[],
@@ -405,7 +405,7 @@ export function foeEffects(bind, prefabs, n) {
 // AbilityStandard.Event: 0 ON_ATTACHED, 1 ON_DETACHED, 2 ON_CAST_START — raised in `_DoCast` before the pre-delay
 // wait, i.e. as the swing starts —, 3 ON_CAST_END, 4 ON_SPELL_ON (the strike), 5 ON_SPELL_END, 6 ON_ATTACK_FINISH, 7
 // ON_ATTACK_CHECK_POINT, 8 ON_OVERLOAD. modes.json `castOpt[mode][name]` = { s: start, e: end, o: oneshot, d?: delay of the
-// first attack (s, ÷ the ability's playback speed), once?: once per cast }.
+// first attack (s, ÷ the ability's playback speed), once?: once per cast, f?: 1 only on a first attack, 2 only on the others }.
 export const CAST_EVENT = Object.freeze({ ATTACHED: 0, DETACHED: 1, CAST_START: 2, CAST_END: 3, SPELL_ON: 4, SPELL_END: 5, ATTACK_FINISH: 6 });
 /**
  * The timing of cast effect `name` of mode `n` (modes.json castOpt), or null when the entry carries none (an older
@@ -413,7 +413,7 @@ export const CAST_EVENT = Object.freeze({ ATTACHED: 0, DETACHED: 1, CAST_START: 
  * @param {ModeBind | null | undefined} bind
  * @param {number|null} n
  * @param {string} name
- * @returns {{ s: number, e: number, o: number, d?: number, once?: number, t?: number, p?: number }|null}
+ * @returns {{ s: number, e: number, o: number, d?: number, once?: number, t?: number, p?: number, f?: number }|null}
  */
 export function castTiming(bind, n, name) {
   const m = Number.isInteger(n) && /** @type {number} */ (n) >= 0 ? bind?.castOpt?.[/** @type {number} */ (n)] : null;

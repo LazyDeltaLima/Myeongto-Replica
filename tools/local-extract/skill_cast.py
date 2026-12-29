@@ -61,7 +61,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from attack_timing import link_fields, put_traces  # noqa: E402
-from char_modes import _mode_switches, buff_templates, char_skill_prefabs, load_tree, skill_bundle, standin_operators  # noqa: E402
+from char_modes import _mode_switches, buff_templates, char_skill_prefabs, load_tree, skill_bundle  # noqa: E402
 from client_path import clients, earlier, kept, kept_all, skills_of, skin_keys, skin_mixes  # noqa: E402
 from char_audio import ABILITY_FIELD, Classes, hit_kind  # noqa: E402
 from op_projectiles import summons, token_skills  # noqa: E402
@@ -1015,7 +1015,7 @@ def main():
     ap.add_argument('--out', default=str(OUT))
     ap.add_argument('--id', action='append', default=[], help='only the skills of this operator (repeatable): every other row stays as the earlier run wrote it')
     args = ap.parse_args()
-    pool = {**standin_operators(), **char_skill_prefabs()}
+    pool = char_skill_prefabs()
     want = set()
     for prefabs in pool.values():
         want.update(p for p in prefabs if p)

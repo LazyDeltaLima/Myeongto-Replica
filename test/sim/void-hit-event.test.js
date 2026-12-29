@@ -182,6 +182,7 @@ const VOID_MOMENTS = {
   'op-thorn2.js': [0, 'thorn2_s2_damage / thorn2_s3_enemy_buff: NoSourceDamage → CreateEffectHookProjectileEffect'],
   'op-weedy.js': [1, 'S3 projectile_weedy_s3: `_effectsWhenReached` / `_effectsWhenHit`'],
   'op-yu.js': [0, 'yu_t_1[enemy]: ApplyElementDamage → AlwaysNext → AdvancedApplyDamage → CreateEffect'],
+  'standin-accast.js': [1, 'S3 accast_s_3[AOE] AOEDamage._DealDamageAndEffect: CreateEffect after ApplyModifier without its result'],
   'tier6.js': [0, 'elementDmg: type element, no voidHit at all'],
 };
 

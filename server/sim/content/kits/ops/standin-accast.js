@@ -38,7 +38,8 @@ const BASE_SHOT = 'projectile_char_accast', SKILL_SHOT = 'projectile_char_accast
 /** Refresh period / length of the S2 aura buff (the non-stacking aura convention of the kits). */
 const AURA_IV = 0.25;
 const AURA_DUR = 0.4;
-const S2_KEY = 'accast:s2';
+/** Her auras' buffs by their client keys, each drawn on every operator it covers (`overrideEffectKey` accast_skill_02_buff_1). */
+const S2_KEY = 'accast_s_2', T2_KEY = 'accast_t_2';
 
 /** S2: ATK +v on every 【术师】 operator unless a stronger one from another source is on it. @param {Battle} battle @param {Unit} unit @param {number} v */
 function casterAtk(battle, unit, v) {
@@ -47,7 +48,7 @@ function casterAtk(battle, unit, v) {
     if (!isCaster(a)) continue;
     const cur = /** @type {BuffRec | null} */ (a.findBuff(S2_KEY));
     if (cur && cur.source !== unit && (cur.data?.v ?? 0) > v && cur.timeLeft > 0.05) continue;
-    battle.addBuff(a, { key: S2_KEY, duration: AURA_DUR, mods: { atkPct: v }, source: unit, data: { v }, tags: ['aura'] });
+    battle.addBuff(a, { key: S2_KEY, duration: AURA_DUR, mods: { atkPct: v }, source: unit, data: { v }, tags: ['aura'], visible: true });
   }
 }
 
@@ -77,7 +78,7 @@ export default {
           onStart({ battle, unit }) {
             const scale = num(b3.atk_scale_aoe, 1);
             for (const e of battle.enemiesInKeys(unit.rangeKeys, unit, unit.profile)) {
-              battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, tags: ['skill', 'accast:aoe'] });
+              battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, tags: ['skill', 'accast:aoe'], moment: 'accast_s_3[AOE]', momentOnVoid: true });
               battle.fx('aoe', { x: e.x, y: e.y, r: 0.5, id: unit.id, skill: 'accast' });
             }
           },
@@ -87,7 +88,7 @@ export default {
         { install(battle, unit) { statBuff(battle, unit, 'talent:accast:res', { resIgnoreFlat: num(t0.magic_resist_penetrate_fixed) }); } },
         { install(battle, unit) {
           const v = num(t1.atk);
-          if (v) installAura(battle, unit, { key: 'talent:accast', value: v, select: (a) => isCaster(a) && (a === unit || adjacent4(a, unit)), mods: { atkPct: v } });
+          if (v) installAura(battle, unit, { key: T2_KEY, visible: true, value: v, select: (a) => isCaster(a) && (a === unit || adjacent4(a, unit)), mods: { atkPct: v } });
         } },
       ],
       install(battle, unit) {

@@ -9,25 +9,39 @@ import { createFxLayer } from '../../public/js/render/fxgame.js';
 import { makeBattle, enemyRec } from '../helpers/battleHarness.js';
 
 const START = 'texas_attack_01_start';
+const FIRST = 'zuole_attack_start_02', LATER = 'zuole_attack_start_01';
 const FILES = {
-  '/assets/local/fx/index.json': { bundles: { texas: [START] } },
+  '/assets/local/fx/index.json': { bundles: { texas: [START], zuole: [FIRST, LATER] } },
   '/assets/local/fx/modes.json': {
     char_102_texas: { modes: ['Default'], cast: [[START]], castOpt: [{ [START]: { s: 2, e: 6, o: 0, d: 0.5 } }], hit: [[]], trail: [[]], attach: [[]], skills: [] },
+    char_4121_zuole: { modes: ['Default'], cast: [[FIRST, LATER]], castOpt: [{ [FIRST]: { s: 2, e: 3, o: 1, f: 1 }, [LATER]: { s: 2, e: 3, o: 1, f: 2 } }], hit: [[]], trail: [[]], attach: [[]], skills: [] },
   },
 };
 
-async function layerWith() {
+async function layerWith(id = 'char_102_texas') {
   const fetch0 = globalThis.fetch;
   globalThis.fetch = async (url) => (FILES[url] ? { ok: true, json: async () => FILES[url] } : { ok: false, json: async () => null });
   const plays = [];
   const layer = createFxLayer({ host: null, above: null, quality: () => 'high', trace: (q) => plays.push(q), dry: true });
   await new Promise((r) => setTimeout(r, 20));
   globalThis.fetch = fetch0;
-  const views = new Map([[1, { id: 1, x: 0, y: 0, alive: true, info: { id: 1, side: 'ally', kind: 'op', defId: 'char_102_texas', spine: 'char_102_texas' } }]]);
+  const views = new Map([[1, { id: 1, x: 0, y: 0, alive: true, info: { id: 1, side: 'ally', kind: 'op', defId: id, spine: id } }]]);
   const tick = (s) => { for (let t = 0; t < s - 1e-9; t += 0.05) layer.update(0.05, { dist: 20 }, { width: 100, height: 100 }); };
   const got = () => plays.splice(0).filter((q) => q.names.includes(START)).length;
-  return { swing: (e) => layer.onEvent(e, views), tick, got };
+  const names = () => plays.splice(0).flatMap((q) => q.names);
+  return { swing: (e) => layer.onEvent(e, views), tick, got, names };
 }
+
+// CastEffectOptions.PlayEffect: `_hookEffectAfterFirstAttack`, when it names one, is created instead of the entry's own effect on
+// every attack but a first one (左乐; 预备干员-狙击, 郁金香 and Stormeye, whose own entry is empty)
+test('fxgame: a cast effect\'s `_hookEffectAfterFirstAttack` takes its place from the second attack on', async () => {
+  const { swing, tick, names } = await layerWith('char_4121_zuole');
+  swing(['swing', 1, 0.3, 'melee', 0, null, 0, 2]);
+  assert.deepEqual(names(), [FIRST], 'a first attack: the entry\'s own effect');
+  tick(1);
+  swing(['swing', 1, 0.3, 'melee']);
+  assert.deepEqual(names(), [LATER], 'the next one: the hooked effect only');
+});
 
 test('fxgame: the first-attack delay waits only on a swing the sim marks first (8th field 1 / 2)', async () => {
   const { swing, tick, got } = await layerWith();

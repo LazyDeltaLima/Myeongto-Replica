@@ -118,6 +118,8 @@ function poolCodes() {
   // a season's pre-table units (tools/build-data.mjs PRE_TABLE_PIECES — no chess record yet), as char_modes.py pre_table_operators
   const seasonBackups = existsSync(seasons) ? readdirSync(seasons).map((id) => join(seasons, id, 'backups.json')).filter((f) => existsSync(f)) : [];
   for (const f of seasonBackups) for (const [id, u] of Object.entries(readJson(f).units || {})) if (u?.preTable && id.startsWith('char_')) chars.add(id);
+  // the 补位 stand-ins of every season, as char_modes.py standin_operators
+  for (const f of [join(ROOT, 'data/backups.json'), ...seasonBackups]) for (const [id, u] of Object.entries(readJson(f).units || {})) if (u?.standsIn && id.startsWith('char_')) chars.add(id);
   // the operators only a kit keeps (data/kit-only.json — a later table left them out), as char_modes.py kit_only_operators
   const kitOnly = join(ROOT, 'data/kit-only.json');
   if (existsSync(kitOnly)) for (const id of Object.keys(readJson(kitOnly).operators || {})) if (id.startsWith('char_')) chars.add(id);
@@ -219,8 +221,9 @@ function node(o, t, conds, ctx, rows, refs) {
     const life = o._createEffectHoldBySource || o._holdIt ? 'hold' : 'once';
     for (const fx of fxs) if (fx) rows.push({ ...base, kind, fx, target: o._targetType || o._ownerType || null, life, conds, node: t });
   }
-  // a damage node that creates the blackboard `effect` on what it strikes (风笛 bpipe_t_1 SplashDamage `_createEffect`)
-  if (o._createEffect === true) rows.push({ ...base, kind: 'effect', fx: '@effect', target: 'TARGET', life: 'once', conds, node: t });
+  // a damage node that creates an effect on what it strikes: the blackboard `effect` (风笛 bpipe_t_1 SplashDamage
+  // `_createEffect`), and without one its `_hitEffectKey` (Nodes.AOEDamage.Execute: Pith S3 accast_skill_hit)
+  if (o._createEffect === true) rows.push({ ...base, kind: 'effect', fx: fxOf(o._hitEffectKey) || '@effect', target: 'TARGET', life: 'once', conds, node: t });
   if (t.startsWith('CreateBuff') && o._buff && typeof o._buff === 'object') {
     const b = o._buff;
     if (b.templateKey && b.templateKey !== 'empty') refs.add(b.templateKey);

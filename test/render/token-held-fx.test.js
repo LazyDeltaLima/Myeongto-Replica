@@ -29,6 +29,15 @@ test('the extract holds the 重构体\'s idle effect under every skill of hers',
   for (const list of Object.values(m.aura)) assert.deepEqual(list, ['token_monstr_prosts_idle']);
 });
 
+test('the extract holds the effect of a summon\'s own aura buff (`_passiveBuffs`): 凯瑟琳\'s 防护单元, not 斯卡蒂的海嗣', { skip: !existsSync(MODES) && 'needs the extracted effects' }, () => {
+  const m = JSON.parse(readFileSync(MODES, 'utf8'));
+  const { bundles } = JSON.parse(readFileSync('public/assets/local/fx/index.json', 'utf8'));
+  for (const list of Object.values(m.token_10041_cathy_catsld.aura)) assert.deepEqual(list, ['token_cathy_catsld_buff_01']);
+  assert.ok(bundles.cathy_token.includes('token_cathy_catsld_buff_01'));
+  // (her skill switches its mode at once: the Default mode's token_skadi2_buff_01_range goes)
+  for (const list of Object.values(m.token_10017_skadi2_dedant.aura)) assert.ok(!list.includes('token_skadi2_buff_01_range'), list.join());
+});
+
 /**
  * The mesh particle's pivot offset of the shader itself, per unit of size: `vec3 piv = vec3(±uPivot.<axis>, …) * abs(iSize)`. The
  * first version of the ring test wrote the formula out, and passed with the old one back in the shader.

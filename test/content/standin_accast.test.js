@@ -105,7 +105,7 @@ test('"授我所授": ATK +10 % (T6 elite: +20 %) on herself and the 【术师�
     ] });
     h.run(1);
     const [p, adj, diag, far, tank] = [1, 2, 3, 4, 5].map((uid) => h.unit(uid));
-    const buff = (x) => x.findBuff('talent:accast')?.mods?.atkPct ?? 0;
+    const buff = (x) => x.findBuff('accast_t_2')?.mods?.atkPct ?? 0;
     assert.deepEqual([buff(p), buff(adj), buff(diag), buff(far), buff(tank)], [v, v, 0, 0, 0], id);
     close(p.s.atk, p.base.atk * (1 + v), `${id}: her ATK`);
     done(h);
@@ -148,7 +148,7 @@ test('S2 "为我所为": her ASPD +35 / +50 and every 【术师】 operator ATK 
     const start = h.b.time;
     assert.equal(u.s.aspd, 100 + sk.bb.attack_speed, `${id}: ASPD`);
     h.run(0.5);
-    const buff = (x) => x.findBuff('accast:s2')?.mods?.atkPct ?? 0;
+    const buff = (x) => x.findBuff('accast_s_2')?.mods?.atkPct ?? 0;
     assert.deepEqual([buff(u), buff(caster), buff(tank)], [sk.bb.atk, sk.bb.atk, 0], id);
     close(u.s.atk, u.base.atk * (1 + 0.1 + sk.bb.atk), `${id}: her ATK (T2 + S2)`);
     h.run(30);

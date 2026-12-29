@@ -32,7 +32,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from char_modes import char_skill_prefabs, load_tree, skill_bundle, standin_operators  # noqa: E402
+from char_modes import char_skill_prefabs, load_tree, skill_bundle  # noqa: E402
 from client_path import clients, earlier, kept, kept_all, skills_of  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -58,7 +58,7 @@ def main():
     ap.add_argument('--out', default=str(OUT))
     ap.add_argument('--id', action='append', default=[], help='only the skills of this operator (repeatable): every other row stays as the earlier run wrote it')
     args = ap.parse_args()
-    pool = {**standin_operators(), **char_skill_prefabs()}
+    pool = char_skill_prefabs()
     want = set()
     for prefabs in pool.values():
         want.update(p for p in prefabs if p)

@@ -5562,6 +5562,19 @@ CN 11-08 갱신으로 바뀐 이펙트 번들 중 우리 추출물(EN)이 있는
 - `at` = { x, y (CSS px), on }은 부른 쪽(HUD 부품)이 매 프레임 고쳐 두고 이펙트가 따라간다. `on`이 꺼지면 안 그린다. 주인이 필드를 떠나면 끝난다.
 - 쓰는 곳: 사냥꾼의 탄 막대가 가득 찰 때(`ui.md` 「사냥꾼의 탄 막대」) 하나. 테스트 `test/render/hunter-bar.test.js` 「fxgame playHud」.
 
+## 예비 오퍼레이터의 이펙트 (2026-12-29, 공식 클라에서 확인)
+
+- **대상**: 추출 도구의 오퍼레이터 목록은 `char_modes.py`의 `pool_char_ids`·`char_skill_prefabs` 하나이고, 이제 두 시즌 `backups.json`의 `standsIn` 유닛(`standin_operators`)도 들어 있다. 전에는 빠져서 예비 오퍼레이터 - 뱅가드(`char_600_cpione`)부터 로드·샤프(`char_617_sharp2`)까지 17명의 공격·스킬 이펙트가 추출되지 않았고 하나도 안 그려졌다. 템플릿 표(`tools/build-fx-templates.mjs`)의 범위에도 넣었다.
+- **뽑은 것**: 17명의 번들(`cpione`~`sharp2`, EN)과, 이름만 빌려 쓰는 프리팹을 자기 번들로 — `common_charge_cost_*`·`common_ignite_*`(`common.ab`), 로드·샤프의 저지 공격 `acguad_attack_start`·`_hit`(`acguad.ab`). `skcom_*`처럼 여럿이 같이 쓰는 스킬의 바인딩 행은 그 스킬을 가진 오퍼레이터마다 하나씩 쓴다(`fx_bindings.py`; 전에는 마지막 한 명 것만 남았다).
+- **저절로 이어진 것**: 평타 시전·타격·투사체 꼬리, 스킬 버프와 시전. 키트 쪽에서 이은 것:
+  - 튤립(`char_608_acpion`) S3: 베기마다 `skchr_acpion_3`의 `_hitGroups` 차례대로 `acpion_skill_03_hit_01`~`_08`을 맞은 적에게(키트의 `slash` 사건이 몇 번째 베기인지 `i`로 알린다). S1은 스킬의 `_hitEffects` `acpion_attack_01_hit`.
+  - 피스(`char_612_accast`) S3 시전 때의 범위 피해: 맞은 적마다 `accast_skill_hit`(`accast_s_3[AOE]`의 `AOEDamage` `_hitEffectKey`). 범위 피해 노드의 이펙트 이름은 블랙보드 `effect`, 없으면 `_hitEffectKey`라서 템플릿 표도 그 이름을 적는다(페넌스 S2·나란투야 S3·실버애쉬 더 레인프로스트 S2의 행도 `@effect`에서 실제 이름으로).
+  - 피스 S2(`accast_s_2`)와 재능 2(`accast_t_2`)의 오라: `accast_skill_02_buff_1`을 받는 캐스터마다 — 키트의 버프 이름을 클라 키로 바꾸고 보이게 했다.
+- **두 번째 공격부터 바뀌는 시전 이펙트**: `CastEffectOptions`의 `_hookEffectAfterFirstAttack`이 이름을 들고 있으면 첫 공격이 아닌 공격은 항목의 이펙트 대신 그것을 튼다(`PlayEffect`). `modes.json` `castOpt`의 `f`(1 첫 공격만, 2 그 뒤만)로 읽는다. 쓰는 오퍼레이터는 좌락(첫 공격 `zuole_attack_start_02`, 그 뒤 `_01`)과 예비 오퍼레이터 - 스나이퍼·튤립·스톰아이(첫 공격은 없음).
+- **소환물 자신의 오라 버프**: `AuraAbility`의 `_passiveBuffs`는 주인 것이라 소환물이 서 있는 동안 든다(`char_modes.py token_auras`). 캐서린의 방호 유닛 `catsld_t_1[vfx_self]` `token_cathy_catsld_buff_01`. 스카디의 시본의 `token_skadi2_buff_01_range`는 스킬이 곧바로 모드를 바꿔 빼고, 전자동 스타일러의 두 층은 키트 버프가 그린다.
+- **티피 S2의 둘째·셋째 탄, 인사이더 S1의 시전 이펙트**: 2026-12-18 EN 클라 갱신으로 바뀐 것이고 CN 클라도 같다 — 티피는 `tippi_skill_02_attack_02_*`·`_03_*`(투사체 `projectile_chr_tippi_s2_2`·`_s2_3`), 인사이더 `inside_skill_01_start_front`는 휘두름 시작이 아니라 타격(ON_SPELL_ON)에.
+- 재발 방지: 원인 제거 — 대상 목록 하나를 모든 추출 도구가 읽는다. 남은 손 단계(번들 추출)는 `test/render/standin-fx.test.js`, `f`는 `test/render/first-attack-fx.test.js`, 소환물은 `test/render/token-held-fx.test.js`. [화면 미확인]
+
 ## 함정 (2026-11-14, 관리자 결정 「회귀 방지」)
 
 이펙트 코드(`public/js/render/fxgame.js`·`fxplayer.js`·`fx/`)를 고치기 전에 읽는 목록. 한 번 값을 치른 원인만 적고, 시험이 지키는 것은 그 시험을 적는다(시험이 실패하면 메시지가 원인을 말한다). 새 줄은 시험·린트로 못 잡는 것만 더한다(`CONTRIBUTING.md` 2절 「Regression guards」).

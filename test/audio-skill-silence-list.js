@@ -29,8 +29,8 @@ export const SILENT_SKILLS = {
   // 2026-12-02 (docs/rules/audio.md 「공격 소리 신호」): a RangedAttack's HIT sounds as it shoots, not on the damage
   'act3autochess/chess_char_2_02_b': 'silent none: 蓝毒 S1 — its HIT p_atk_arrow_h (a Battle_P_SAtk file) sounds as it shoots, at each target; its projectile projectile_bluep has no impact bank',
   'act3autochess/chess_char_5_22_b': 'silent none: “暴躁铁皮” S1 — each hit sounds its mode\'s a_bat_lrgmhcn, a Battle_UI_Important file, so no impact group counts it',
-  // 2026-12-25: the 补位 stand-ins. No stand-in has a row in tools/assets/local-char-audio.json / local-char-modes.json (char_modes.py
-  // pool_char_ids leaves them out), so their projectiles are unknown to tools/assets/plan.mjs, whose name guess is projectile_chr_<name>
+  // 2026-12-25: the 补位 stand-ins. No stand-in has a row in tools/assets/local-char-audio.json yet (char_modes.py pool_char_ids
+  // names them; char_audio.py has not run since), so their projectiles are unknown to tools/assets/plan.mjs, whose name guess is projectile_chr_<name>
   'stand-in char_604_ccast S2': 'silent todo: 预备干员-术师 S2 — ON_PROJECTILE_HIT.projectile_char_ccast p_imp_nmag_n is not in the manifest',
   'stand-in char_604_ccast S3': 'silent todo: 预备干员-术师 S3 — as S2',
   'stand-in char_612_accast S3': 'silent todo: Pith S3 — ON_PROJECTILE_HIT.projectile_char_accast(_skill) and ON_CUSTOM_TRIGGER.accast_skill_aoe, p_imp_nmag_n, are not in the manifest',

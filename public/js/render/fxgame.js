@@ -5701,6 +5701,17 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     }
     // 戴菲恩 S3 (skchr_blkkgt_3): each slash marks its targets (MultiAttack/Damage _activeBuffs → hit_1, while the skill lasts);
     // the finisher (EndAttack, sim fx 'finale') casts end / start_03 / start_04 and hits hit_2 on its targets
+    // A slash that says which strike of its cast it is (`i`: 郁金香 S1 / S3, instant skills with no 'atk'): the skill ability's own
+    // hits — its `_hitGroups` in turn (skchr_acpion_3 acpion_skill_03_hit_01 … _08), else its `_hitEffects` — on who it strikes
+    if (e[1] === 'slash' && Number.isInteger(o.i)) {
+      const src = views.get(o.id), sk = src && bundleOf(src) ? skillBind(src) : null;
+      if (!src || !sk) return false;
+      const g = sk.hitGroups?.g, names = extracted(src, g?.length ? g[Math.min(Number(o.i), g.length - 1)] : sk.target);
+      if (!names.length) return false;
+      ownFx.add(e);
+      expect(src, names);
+      return true;
+    }
     if (e[1] === 'slash' || e[1] === 'finale') {
       const src = views.get(o.id), sk = src && skillBind(src);
       if (!sk || !bundleOf(src) || !src._fxSkillOn) return false;
@@ -6176,6 +6187,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     for (const n of dirPick(v, names).names) {
       const opt = castTiming(bind, c.mode, n);
       if (opt?.once && c.fired.has(n)) continue;
+      if (opt?.f && (opt.f === 1) !== c.first) continue;   // `_hookEffectAfterFirstAttack`: another effect from the second attack on
       c.fired.add(n);
       const loop = opt && opt.o === 0;
       const end = !loop ? null : opt.e === CAST_EVENT.SPELL_ON || opt.e === CAST_EVENT.SPELL_END ? Math.max(c.hitAt, clockS) : c.end;

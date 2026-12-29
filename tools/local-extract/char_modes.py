@@ -95,8 +95,8 @@ def backup_operators():
 
 def standin_operators():
     """{charId: [skill prefabId, …]} of the 补位 stand-ins (预备干员 and the 卫戍协议 pieces fielded for a chess nobody owns: the
-    units of every backups.json with a `standsIn`) in no list above. Their skills are read like any operator's (skill_cast.py,
-    skill_hud.py); the tools of the charpack tables take their operators from pool_char_ids, without them."""
+    units of every backups.json with a `standsIn`) in no list above: fought with like any operator, so in the pool of every tool
+    (pool_char_ids, char_skill_prefabs)."""
     pool, out = {**backup_operators()}, {}
     pool.update({body_id(c): None for c in chess_records()})
     for path in [ROOT / 'data/backups.json', *sorted((ROOT / 'data/seasons').glob('*/backups.json'))]:
@@ -132,7 +132,8 @@ def body_id(c):
 
 
 def pool_char_ids():
-    ids = set(backup_operators())
+    """The operators this server fields: every season's chess, the 선발 picks and what backup_operators adds, the stand-ins."""
+    ids = set(backup_operators()) | set(standin_operators())
     for c in chess_records():
         b = body_id(c)
         if isinstance(b, str) and b.startswith('char_'):
@@ -142,7 +143,7 @@ def pool_char_ids():
 
 def skill_durations():
     """{skill prefabId: table duration} (every season's chess, then the 自选 picks' forms of data/backups.json and the seasons'
-    pre-table units): > 0 a timed skill,
+    pre-table units and stand-ins): > 0 a timed skill,
     0 / -1 none (an instant cast, charges, the next attack)."""
     out = {}
     skills = [s for c in chess_records() for s in c.get('skills') or []]
@@ -151,7 +152,7 @@ def skill_durations():
         if not path.exists():
             continue
         for cid, u in (json.loads(path.read_text(encoding='utf-8')).get('units') or {}).items():
-            if path.parent.name != 'data' and not (isinstance(u, dict) and u.get('preTable')):
+            if path.parent.name != 'data' and not (isinstance(u, dict) and (u.get('preTable') or u.get('standsIn'))):
                 continue
             for f in ((u or {}).get('forms') or {}).values():
                 skills += (f.get('skills') or []) if isinstance(f, dict) else []
@@ -166,7 +167,7 @@ def skill_durations():
 
 def char_skill_prefabs():
     """{charId: [skill prefabId, …]} in skill order (every season's chess — chess_records, by its body_id —, then the 선발 picks of data/backups.json
-    and the seasons' pre-table units: backup_operators)."""
+    and the seasons' pre-table units: backup_operators; then the stand-ins: standin_operators)."""
     out = {}
     for c in chess_records():
         b = body_id(c)
@@ -175,7 +176,7 @@ def char_skill_prefabs():
         sk = c.get('skills')
         if isinstance(sk, list) and sk:
             out[b] = [s.get('prefabId') or s.get('skillId') for s in sk if isinstance(s, dict)]
-    for cid, sk in backup_operators().items():
+    for cid, sk in [*backup_operators().items(), *standin_operators().items()]:
         if cid not in out and sk:
             out[cid] = sk
     return out
@@ -1441,7 +1442,7 @@ def modes_of(path, projectiles=None, tree=None, templates=None):
     clip_fx = [None] * n
     # 2026-10-10, official client — `CastEffectOptions.OnEvent` / `OnCastStart` / `OnCastFinish`: when
     # each cast effect starts and ends: { name: { s: _startEvent, e: _endEvent, o: _oneshot, d?: _delayIfFirstAttack, once?:
-    # _onlyOnce } } per mode (every slot name of the entry, so a directional copy finds its timing). AbilityStandard.Event:
+    # _onlyOnce, f?: _hookEffectAfterFirstAttack } } per mode (every slot name of the entry, so a directional copy finds its timing). AbilityStandard.Event:
     # 0 ON_ATTACHED, 1 ON_DETACHED, 2 ON_CAST_START (the swing start), 3 ON_CAST_END, 4 ON_SPELL_ON (the strike), 5
     # ON_SPELL_END, 6 ON_ATTACK_FINISH, 7 ON_ATTACK_CHECK_POINT, 8 ON_OVERLOAD (render/fxgame.js onSwing)
     cast_opt = [{} for _ in range(n)]
@@ -1571,9 +1572,16 @@ def modes_of(path, projectiles=None, tree=None, templates=None):
             if not isinstance(c, dict):
                 continue
             opt = cast_timing(c)
+            # `_hookEffectAfterFirstAttack` (CastEffectOptions.PlayEffect): that name instead of the entry's own on every attack
+            # but a first one — `f` 1 only on a first attack, 2 only on the others (左乐; the stand-ins' own entry is empty)
+            hook = c.get('_hookEffectAfterFirstAttack')
+            hook = hook if isinstance(hook, str) and hook else None
             for x in c.get('_effects') or []:
                 if isinstance(x, str) and x:
-                    cast_opt[i].setdefault(x, opt)
+                    cast_opt[i].setdefault(x, {**opt, 'f': 1} if hook else opt)
+            if hook:
+                add(cast[i], [hook])
+                cast_opt[i].setdefault(hook, {**opt, 'f': 2})
         hg = hit_groups(d)
         if hg and strikes[i] is None:
             strikes[i] = hg
@@ -1972,8 +1980,9 @@ def funnel_entries(abilities, emitters, idle, projectiles):
 
 LIFE_INFINITY = 2   # Buff lifeTimeType (fx_bindings.py prints it INFINITY)
 LIFE_DURATION = 1   # a talent's buff with no `durationKey` of its own: as long as its token's talent `duration`, its life
-# Drawn by hand as the summon's look or a kit event: fxgame.js SUMMON_LOOK, kitofficial.js (小火龙's 冰靶子 sbell2_tile_frozen)
-TOKEN_FX_BY_HAND = frozenset({'token_aglna2_agairp_01', 'phatm2_skill_03_prison_01', 'sbell2_tile_frozen'})
+# Drawn by hand as the summon's look or a kit event: fxgame.js SUMMON_LOOK, kitofficial.js (小火龙's 冰靶子 sbell2_tile_frozen);
+# 全自动造型仪's two layers by the kit's buffs of the same keys (op-robrta.js COUNT_KEYS: a strike takes one off)
+TOKEN_FX_BY_HAND = frozenset({'token_aglna2_agairp_01', 'phatm2_skill_03_prison_01', 'sbell2_tile_frozen', 'token_robrta_buff_03', 'token_robrta_buff_04'})
 
 
 def token_default_mode_path(rel):
@@ -2018,6 +2027,7 @@ def token_auras(tree, client):
     for gp, d, *_ in tree:
         if isinstance(d.get('_effects'), list) and ('_buffs' in d or '_passiveBuffs' in d):
             eff.setdefault(gp.split('/')[0], []).extend(x for x in d['_effects'] if isinstance(x, str) and x)
+    switch = skill_switch_modes(tree)
     out = {}
     for tid, a in sorted(assets.items()):
         rec = toks.get(tid)
@@ -2033,7 +2043,7 @@ def token_auras(tree, client):
             out[tid] = {'owner': a['owner'], 'aura': dict(sorted(per.items()))}
     from char_points import token_files
     for tid, f in token_files(client, sorted(owners)).items():
-        held = []
+        held, own = [], []   # own: held only while the token is in its Default mode
         for gp, d, *_ in load_tree(str(f))[0]:
             if gp == tid and isinstance(d.get('_startEffect'), str) and d['_startEffect']:
                 out.setdefault(tid, {'owner': owners[tid]})['start'] = d['_startEffect']
@@ -2054,6 +2064,12 @@ def token_auras(tree, client):
                 held.extend(b['overrideEffectKey'] for b in d['_buffs'] if isinstance(b, dict)
                             and (b.get('lifeTimeType') == LIFE_INFINITY or (b.get('lifeTimeType') == LIFE_DURATION and '/Talents/' in gp and not b.get('durationKey')))
                             and isinstance(b.get('overrideEffectKey'), str) and b['overrideEffectKey'] and b['overrideEffectKey'] not in TOKEN_FX_BY_HAND)
+            # an AuraAbility's `_passiveBuffs` are its owner's (its `_buffs` go on the units it covers): 凯瑟琳's 防护单元
+            # catsld_t_1[vfx_self] token_cathy_catsld_buff_01
+            if gp.startswith(f'{tid}/') and '_selfOption' in d and isinstance(d.get('_passiveBuffs'), list) and token_default_mode_path(gp[len(tid) + 1:]):
+                (own if gp.startswith(f'{tid}/Modes/') else held).extend(
+                    b['overrideEffectKey'] for b in d['_passiveBuffs'] if isinstance(b, dict) and b.get('lifeTimeType') == LIFE_INFINITY
+                    and isinstance(b.get('overrideEffectKey'), str) and b['overrideEffectKey'] and b['overrideEffectKey'] not in TOKEN_FX_BY_HAND)
             # 2026-10-26: a talent ability of the token prefab that holds `_attachEffects` while it casts — 酒神's 本能的召唤
             # (Others/Direction/Talents/1, its 诱导: token_encdool_skill_02_range_01) casts for as long as it stands
             # [추정: the cast lasts its life]; held like a skill aura, under every owner skill that makes the token
@@ -2061,17 +2077,23 @@ def token_auras(tree, client):
                 for a in d['_attachEffects']:   # { _directionType, _effects: [prefab, …], _onlyAttachOnDummy }
                     held.extend(x for x in (a.get('_effects') or [] if isinstance(a, dict) else []) if isinstance(x, str) and x)
         rec = toks.get(tid) or backups.get(tid)
-        if held and isinstance(rec, dict):
+        if (held or own) and isinstance(rec, dict):
             idx = set()
             for v in (rec.get('variants') or {}).values():
                 if isinstance((v.get('skill') or {}).get('index'), int):
                     idx.add(v['skill']['index'])
                 idx.update(int(k) for k in (v.get('bySkill') or {}))
-            aura = out.setdefault(tid, {'owner': owners[tid]}).setdefault('aura', {})
+            pids = token_skill_ids(rec)
             # (a summon no skill of its owner picks — a backups.json token has no `variants`: fxgame.js tokenAura takes the first list)
             for i in sorted(idx or {0}):
-                aura[str(i)] = list(dict.fromkeys((aura.get(str(i)) or []) + held))
-            out[tid]['aura'] = dict(sorted(aura.items()))
+                # (a passive skill that switches its mode takes the Default mode's buffs off at once: 斯卡蒂的海嗣's
+                # token_skadi2_buff_01_range, sktok_skadi2_<n>'s switch_mode)
+                now = held + (own if not (i < len(pids) and pids[i] in switch) else [])
+                if now:
+                    aura = out.setdefault(tid, {'owner': owners[tid]}).setdefault('aura', {})
+                    aura[str(i)] = list(dict.fromkeys((aura.get(str(i)) or []) + now))
+            if (out.get(tid) or {}).get('aura'):
+                out[tid]['aura'] = dict(sorted(out[tid]['aura'].items()))
     return {k: out[k] for k in sorted(out)}
 
 
@@ -2193,7 +2215,10 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--client', default=DEFAULT_CLIENT)
     ap.add_argument('--id', action='append', default=[])
+    ap.add_argument('--out', default=str(OUT))
+    ap.add_argument('--fx-out', default=str(FX_OUT), help='the effect bindings (default: beside the extracted effects; the rows an earlier run wrote are read there)')
     a = ap.parse_args()
+    out_p, fx_p = Path(a.out), Path(a.fx_out)
     ids = a.id or pool_char_ids()
     out = json.loads(OUT.read_text(encoding='utf-8')) if OUT.exists() else {}
     out.pop('$comment', None)
@@ -2282,8 +2307,8 @@ def main():
                        'effect bindings (cast / hit / trail). Written by tools/local-extract/char_modes.py from the local client '
                        '(local patch); read by tools/assets/plan.mjs. The effect part also goes to public/assets/local/fx/modes.json.'}
     doc.update({k: out[k] for k in sorted(out)})
-    OUT.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
-    if FX_OUT.parent.exists():
+    out_p.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
+    if fx_p.parent.exists():
         fx = {k: {f: v[f] for f in ('modes', 'skillMode', 'cast', 'castOpt', 'input', 'hit', 'hitGroups', 'tgtStart', 'hitLoop', 'castTgt', 'clipFx', 'altFx', 'talentAtk', 'sideFx', 'combatSplit', 'trail', 'chain', 'chainHit', 'shotFrom', 'attach', 'attachFoe', 'dollBorn', 'dollBack', 'hitAim', 'fortress', 'funnels', 'charge', 'skills', 'turn', 'dirs', 'start', 'startOnce', 'modeStart', 'dead', 'common', 'downMode') if f in v} for k, v in sorted(out.items())}
         # the summons' skill auras and start effects, keyed by token id (render/fxgame.js tokenAura, flushDeploys); a summon
         # whose pack this client lacks keeps the entry an earlier run wrote (凯尔希·思衡托's, from the CN client)
@@ -2294,8 +2319,8 @@ def main():
         # 2026-11-07: and their attack bindings (an earlier run's attack fields are replaced: token_modes reads every summon)
         for tid, row in token_modes(a.client, projectiles, stree, templates, sk_fx, switch, attack_modes).items():
             fx[tid] = {**{k: v for k, v in (fx.get(tid) or {}).items() if k not in TOKEN_ATTACK_FIELDS}, **row}
-        FX_OUT.write_text(json.dumps(dict(sorted(fx.items())), ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
-    print(f'{len(out)} operator(s) → {OUT.relative_to(ROOT)}' + (f' + {FX_OUT.relative_to(ROOT)}' if FX_OUT.parent.exists() else '')
+        fx_p.write_text(json.dumps(dict(sorted(fx.items())), ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
+    print(f'{len(out)} operator(s) → {out_p}' + (f' + {fx_p}' if fx_p.parent.exists() else '')
           + f'; no charpack: {", ".join(missing) or "none"}')
     return failed_exit(failed)
 

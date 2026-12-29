@@ -318,7 +318,11 @@ def main():
     missing['char'] = left
 
     # skills: battle/prefabs/[uc]skills.ab
-    want = {p: cid for cid, lst in skills.items() for p in lst if p}
+    # (a shared skill — skcom_atk_up … — is a row of each operator that has it)
+    want = {}
+    for cid, lst in skills.items():
+        for p in dict.fromkeys(x for x in lst if x):
+            want.setdefault(p, []).append(cid)
     left = set(want)
     for game, cn in games:
         if not left:
@@ -326,8 +330,9 @@ def main():
         roots = roots_of(bundles(game, 'battle/prefabs/[[]uc[]]skills.ab'), lambda r: r in left)
         for r, lst in roots.items():
             for gp, d in lst:
-                R.mb(gp, d, 'ability', want[r], cn)
-                note(d, want[r])
+                for cid in want[r]:
+                    R.mb(gp, d, 'ability', cid, cn)
+                    note(d, cid)
         left -= set(roots)
     missing['skill'] = sorted(left)
 
