@@ -544,7 +544,7 @@ COMP_FIELDS = {
         '_followScale': _K('mount.followScale'), '_pauseWhenMountPointInvalid': _K('mount.pauseWhenInvalid'),
         '_onlyPauseWhenMountPointInvalid': _K('mount.onlyPauseWhenInvalid'), '_keepOriginRotation': _K('mount.keepOriginRotation'),
         '_useBehaviourPause': _K('mount.useBehaviourPause'),
-        '_pauseWhenFollowScaleNearlyZero': _A(0, 'paused while its point\'s scale is nearly zero'),
+        '_pauseWhenFollowScaleNearlyZero': _K('mount.pauseWhenSmall'),
         '_scaleMultiplier': _A(1, 'the point\'s scale multiplied [ASSUMED from its name: a newer field of the CN client]', lambda t, _: bool(t.get('_followScale')))},
     **{f'script:{c}': {
         'm_Enabled': _R('a switched-off tweener moves nothing (it moves the offsets in Update)'),
@@ -741,7 +741,7 @@ COMP_READERS = {
     'Material': ('material',),
     'script:ParticleEffect': ('ROOT_EFFECT_FIELDS', 'root_effect_tree', 'off_on_finish', 'delay_to_finish', 'pos_cap'),
     'script:ProjectileEffect': ('projectile_tree', 'body_face'), 'script:EmptyEffect': ('delay_to_finish', 'body_face'),
-    'script:FxDelay': ('fx_delay_tree', 'enabled'), 'script:FollowMountPoint': ('MOUNT_FIELDS',),
+    'script:FxDelay': ('fx_delay_tree', 'enabled'), 'script:FollowMountPoint': ('MOUNT_FIELDS', 'mount_tree'),
     'script:FxUVTweener': ('uv_tween',), 'script:FxUVTweenerAdvance': ('uv_tween',), 'script:FxUVRotation': ('uv_rotation',),
     'script:SwitchableBackEffect': ('switch_back',), 'script:SwitchableRightEffect': ('right_tree', 'right_flags'),
     'script:LineEffectEmitterDynamic': ('line_dynamic',), 'script:LineEffectEmitter': ('line_emitter',),

@@ -2070,6 +2070,10 @@ iOS에서 그 경합이 얼마인지는 이 로그로 못 가른다 — 그래�
   추출된 행 전수가 바꿀 궤적을 앎)은 `test/render/fx-skin.test.js`, 스킨 프리팹의 셰이더 변형은 `test/render/fx-program-variants.test.js`(기본 묶음과 같이 훑음).
 
 - 새 오퍼레이터의 스킨을 뽑고 `fetch-skin-art.mjs`를 다시 안 돌리면(2026-11-29 관리자 제보: 선발 나란투야·골든글로우·네크라스·이프리트의 스킨 10개와 네크라스 소환물 스킨 둘) `art.json`에 그 스킨이 없어 고르기 화면 초상화가 기본 초상화로 그려졌다. 원인 제거: `tools/build-browser-resources.mjs`가 `skins.json`의 스킨 중 `models.json`·`art.json`의 `skins`에도 `missing`에도 없는 것이 있으면 그 도구 이름과 함께 멈춘다(고정 커밋 `--ref`로 다시 돌리면 다른 항목은 그대로).
+- 이미 뽑힌 오퍼레이터의 새 스킨만 넣을 때(2026-12-29, CN 2.8.01 표의 헬라그 `snow#9`·키치세이 `epoque#61`): 스킨 표(`.cache/gamedata/excel/skin_table.json`)를 올린 뒤
+  `skin_extract.py --id` → 키 표(`anim_keys.py --cn … --out <임시 파일>`로 뽑아 새 스킨의 `skins` 줄만 `.cache/anim-keys.json`에 옮김 — 전체를 다시 쓰면 다른 브랜치가 뽑은 오퍼레이터가 빠진다) → `fetch-skin-models.mjs`·`fetch-skin-art.mjs`(고정 커밋이 새 스킨보다 오래되면 새 커밋을 `--ref`로) → `char_points.py --id` →
+  `fx_extract.py --skin-pairs --id-owner` → `fx_extract.py --skin-effects --id-owner`(그 주인의 스킨 이펙트만 뽑고 마무리까지, 다른 스킨의 파일은 그대로) →
+  `build-browser-resources.mjs`.
 
 ## 스킨 렌더 게이트 (2026-11-16 — 스킨은 표시 전용, 받지 않은 사용자에게는 남의 스킨도 기본 모습)
 

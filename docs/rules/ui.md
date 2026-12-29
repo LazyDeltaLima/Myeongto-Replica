@@ -3620,7 +3620,7 @@ upstream v0.4.0 대조에서 받은 화면 수정(`docs/rules/upstream.md` 「�
   `tools/build-i18n.mjs skinNameRows`가 두 언어의 `skin_table.json`을 스킨 ID로 짝지어 겹침 자료의 `skins`(스킨 ID → 이름)에 넣는다(`data/` 기록이 아님;
   `data/assets.json` `chars`의 모든 이름 있는 스킨이라 추출을 기다리지 않음). 중국어로 열쇠를 잡는 `names`에는 넣지 않는다 — 스킨 이름이 데이터 이름과 같으면
   데이터 쪽 번역이 보였다(스카디 더 커럽팅 하트 스킨 「升华」 `char_1012_skadi2@boc#4`가 KR 표의 「서블리메이션」이 아니라 효과 `allybuff_select_6` 이름 「승화」로,
-  266벌 중 1벌 — 2026-11-17 고침). 겹침 자료에 `skins`가 없거나 그 스킨이 없으면 중국어 이름 그대로. KR 표에 없는 CN 전용 스킨(2026-11-16: 266벌 중 26벌)은 `public/i18n/ko/manual.json` 「오퍼레이터 스킨 이름」 절에 KR 스킨 이름 말투로 손 번역
+  266벌 중 1벌 — 2026-11-17 고침). 겹침 자료에 `skins`가 없거나 그 스킨이 없으면 중국어 이름 그대로. KR 표에 없는 CN 전용 스킨(2026-11-16: 266벌 중 26벌, 2026-12-29: CN 2.8.01 표의 헬라그 「严霜之下」·키치세이 「幻梦奇境」 추가)은 `public/i18n/ko/manual.json` 「오퍼레이터 스킨 이름」 절에 KR 스킨 이름 말투로 손 번역
   [비공식](docs/I18N.md "CN-only texts in Korean" — 시리즈 이름은 KR 표 그대로: 서머 그라스 FA…, 한가로운 휴일 HD…), KR 출시 때 KR 표 이름으로 바뀐다.
   재발 방지: `test/i18n-data.test.js` 「data/i18n/ko.json names every operator skin」(새 CN 전용 스킨이 사전 줄 없이 오면 실패, 「升华」 스킨이 「서블리메이션」),
   「build-i18n skin names」(스킨 이름이 `names`에 들어가면 실패), 「data.js setLocale」(`localeSkinName`이 ID로), `test/ui/skin-picker.test.js`

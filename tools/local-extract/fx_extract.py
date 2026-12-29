@@ -3591,8 +3591,9 @@ class Extractor:
         (PathID MOUNT_SCRIPT): { type, followScaleSign, followScale, pauseWhenInvalid, onlyPauseWhenInvalid,
         keepOriginRotation, useBehaviourPause } (MOUNT_FIELDS; `type` is a MountPointType, its constants: 0 FOOT, 1 HIT,
         2 MUZZLE, 3 HEAD, 4 UI, 5 SPECIAL_0, 6 SPECIAL_1, 7 GROUND, 8–21 SPECIAL_2–15; render/fxpoints.js mountSpawn). None
-        when the root has none. (2026-10-16) Read by its field names when the type tree reads (mount_tree), the raw words
-        (mount_raw) the fallback."""
+        when the root has none; with `_pauseWhenFollowScaleNearlyZero` also `pauseWhenSmall`: 1 (one skin effect sets it,
+        helage_skill_03_buff_snow#9). Read by its field names when the type tree reads (mount_tree), the raw words
+        (mount_raw, without that field) the fallback."""
         for sid, raw, t in self.monos(root):
             if sid not in (MOUNT_SCRIPT, STABLE_MOUNT_SCRIPT) or len(raw) < 32:
                 continue
@@ -3603,7 +3604,10 @@ class Extractor:
     @staticmethod
     def mount_tree(t):
         """mount_point by its field names, None without `_mountPointType`."""
-        return {k: int(t.get(f) or 0) for k, f in MOUNT_FIELDS.items()} if '_mountPointType' in t else None
+        if '_mountPointType' not in t:
+            return None
+        return {**{k: int(t.get(f) or 0) for k, f in MOUNT_FIELDS.items()},
+                **({'pauseWhenSmall': 1} if t.get('_pauseWhenFollowScaleNearlyZero') else {})}
 
     @staticmethod
     def mount_raw(raw):
@@ -4373,8 +4377,10 @@ def skin_bundle(pack):
     return Path(pack).stem
 
 
-def load_skin_plan(games):
-    """skin_effect_plan of this machine's files: skin-effects.json, skins.json and both clients' packs (`games`)."""
+def load_skin_plan(games, owners=None):
+    """skin_effect_plan of this machine's files: skin-effects.json, skins.json and both clients' packs (`games`). With
+    `owners` the `jobs` are only those operators' / summons' skins; `proj` and `missing` are always every skin's (the
+    finish rewrites them whole)."""
     from char_points import skin_list
     skins = skin_list()
     hooks = OUT / SKIN_HOOKS
@@ -4383,14 +4389,19 @@ def load_skin_plan(games):
     rows = json.loads(hooks.read_text(encoding='utf-8')).get('skins') or {}
     names = {c: prefab_names(g, c) for c, g in games.items()}
     carriers = {c: projectile_carriers(g) for c, g in games.items()}
-    return skin_effect_plan(rows, skins, names, carriers)
+    plan = skin_effect_plan(rows, skins, names, carriers)
+    if owners:
+        own = {k: r for k, r in rows.items() if r.get('owner') in owners}
+        plan['jobs'] = skin_effect_plan(own, skins, names, carriers)['jobs']
+    return plan
 
 
-def extract_skin_effects(games, cab_indexes, shard=None, png=False):
+def extract_skin_effects(games, cab_indexes, shard=None, png=False, owners=None):
     """--skin-effects: extract every prefab skin_effect_plan names into OUT/skin/<skin_bundle>/ (each with the prefabs it
     creates by name, as a --prefab run does), then finish_skin_effects. `shard` (k, n): only the k-th of n parts of the
-    packs, without the finish — n processes at once, then one --skin-finish (a single process takes about 70 minutes)."""
-    plan = load_skin_plan(games)
+    packs, without the finish — n processes at once, then one --skin-finish (a single process takes about 70 minutes).
+    `owners`: only their skins, the files of the others left as they are (a new skin of an operator already extracted)."""
+    plan = load_skin_plan(games, owners)
     jobs = list(plan['jobs'].items())
     if shard:
         k, n = shard
@@ -4534,7 +4545,7 @@ def main():
     ap.add_argument('--skin-pairs', action='store_true', help='only write fx/skin/skin-effects.json: each skin model\'s effect and '
                     'projectile replacements (its prefab\'s CharacterSkinHooker, skin_hooks), --game the EN client, '
                     '--other-game the CN one (default: client_path.py); --id-owner limits it to some owners')
-    ap.add_argument('--id-owner', action='append', default=[], metavar='OWNER', help='--skin-pairs: only these owners, the other rows kept')
+    ap.add_argument('--id-owner', action='append', default=[], metavar='OWNER', help='--skin-pairs / --skin-effects: only these owners\' skins, the others kept as they are')
     ap.add_argument('--skin-effects', action='store_true', help='extract the skin effects fx/skin/skin-effects.json names (the '
                     'skins\' effects and the prefabs their drawn projectiles carry) into fx/skin/ (the skin data pack; '
                     '2026-11-17): --game the EN client with --cab-index, --other-game / --other-cab-index the CN one '
@@ -4559,7 +4570,7 @@ def main():
             raise SystemExit(f'--shard {a.shard}: K/N with 0 <= K < N')
         if not a.cab_index:
             raise SystemExit('--skin-effects needs --cab-index (the EN client\'s)')
-        extract_skin_effects(games, cabs, shard, png=a.png)
+        extract_skin_effects(games, cabs, shard, png=a.png, owners=set(a.id_owner) or None)
         return
     if a.skin_pairs:
         from client_path import client_data_cn

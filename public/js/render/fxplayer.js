@@ -113,8 +113,8 @@ import { effectTurn, rootWait } from './fx/face.js';
  *   effect component (render/fx/face.js)
  * @typedef {{ nodes: FxNode[], materials: Record<string, MatRec | undefined>, geoms: Record<string, THREE.BufferGeometry | null>,
  *   lib: FxLibrary, bundle?: string, face?: FaceRec, mount?: { followScaleSign?: boolean, followScale?: boolean,
- *   useBehaviourPause?: boolean, pauseWhenInvalid?: boolean, onlyPauseWhenInvalid?: boolean, keepOriginRotation?: number,
- *   type?: number },
+ *   useBehaviourPause?: boolean, pauseWhenInvalid?: boolean, onlyPauseWhenInvalid?: boolean, pauseWhenSmall?: number,
+ *   keepOriginRotation?: number, type?: number },
  *   jitter?: unknown[], rdir?: unknown[], lod?: { off?: number[], ps?: [number, number][] }, clips?: FxClip[], sms?: SmDef[],
  *   animSrc?: AnimSource[], animBuff?: AnimBuff[], animFin?: AnimFinish[], mainPs?: number, offFinish?: number[],
  *   finish?: number, name?: string, duration?: number, swFace?: { oneShot?: boolean, up?: string, down?: string, left?: string,

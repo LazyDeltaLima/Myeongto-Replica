@@ -275,6 +275,26 @@ test('stepMount (2026-10-27, FollowMountPoint): paused while the point is invali
   assert.equal(c.paused, true);
 });
 
+test('stepMount: `pauseWhenSmall` (FollowMountPoint `_pauseWhenFollowScaleNearlyZero`) pauses while both sides of the followed scale are under 0.02', () => {
+  const h = harness();
+  const mk = (mount, scale) => { const l = entry('m', 1); l.inst.def.mount = mount; l.view = { invalid: false, scale }; return l; };
+  const a = mk({ followScale: 1, pauseWhenInvalid: 1, pauseWhenSmall: 1 }, [0.01, -0.019]);
+  h.stepMount(a);
+  assert.equal(a.paused, true);
+  a.view.scale = [0.01, -0.02];
+  h.stepMount(a);
+  assert.equal(a.paused, false, 'the larger side counts, without its sign');
+  a.view.invalid = true;
+  h.stepMount(a);
+  assert.equal(a.paused, true, 'an invalid point still pauses it');
+  const b = mk({ followScale: 1, pauseWhenInvalid: 1 }, [0, 0]);
+  h.stepMount(b);
+  assert.equal(b.paused, false, 'without the field its scale pauses nothing');
+  const c = mk({ followScale: 0, pauseWhenSmall: 1 }, [0, 0]);
+  h.stepMount(c);
+  assert.equal(c.paused, false, 'only with `_followScale`');
+});
+
 test('the frame loop: stepMount after stepPauses, `_followScale` after the clips, `maxLife` finishes the effect on real time; FxInstance mirrors a `_followScale` mount', () => {
   assert.match(SRC, /if \(mount\) stepMount\(l\);[^\n]*\n\s*if \(\(!l\.hidden && !l\.held && !l\.paused && !l\.frozen\) \|\| l\.inst\.stopping\) l\.inst\.update\([^\n]*\n\s*if \(mount && (?:\/\*\* @type \{NonNullable<FxDef\['mount'\]>\} \*\/ \()?l\.inst\.def\.mount\)?\.followScale && !(?:\/\*\* @type \{Anchor\} \*\/ \()?l\.view\)?\.invalid\)/);
   assert.match(SRC, /\(l\.life = \(l\.life \|\| 0\) \+ dt\) >= l\.inst\.def\.maxLife\) \{\n\s*l\.stopped = true; l\.inst\.finish\(\); l\.finishAt = clockS \+ \(l\.inst\.def\.finish \|\| 0\);/);

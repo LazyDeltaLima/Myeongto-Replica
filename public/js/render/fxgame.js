@@ -1841,19 +1841,22 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     setPaused(l);
   }
   /**
-   * 2026-10-27 (official client; docs/rules/fx.md 「붙는 자리」): FollowMountPoint `_FollowMountPoint` each LateUpdate —
+   * Official client (docs/rules/fx.md 「붙는 자리」): FollowMountPoint `_FollowMountPoint` each LateUpdate —
    * after the other behaviours' Update, so its pause is written last. With `_pauseWhenMountPointInvalid` the effect is
    * paused while its point is invalid and unpaused when it is back; `_onlyPauseWhenMountPointInvalid` only pauses it (nothing
    * of its own unpauses it again); `_useBehaviourPause` makes the pause its own. While the point is valid
    * `_followScale` gives the effect its point's scale (fxpoints.js pointScale) — after the clips (render loop).
-   * (`_pauseWhenFollowScaleNearlyZero`, a pause while that scale is under 0.02, is set on none of the extracted prefabs.)
+   * `_pauseWhenFollowScaleNearlyZero` (`pauseWhenSmall`: 赫拉格's 严霜之下 S3 buff) pauses it as well while both sides of that
+   * scale are under 0.02 (`_IsLocalScaleNearlyZero`).
    * @param {LiveEntry} l
    */
   function stepMount(l) {
     const m = /** @type {NonNullable<FxDef['mount']>} */ (l.inst.def.mount), bad = !!/** @type {Anchor} */ (l.view).invalid;
+    const byScale = !!(m.followScale && m.pauseWhenSmall), sc = byScale && !bad ? /** @type {Anchor} */ (l.view).scale : null;
+    const small = !!sc && Math.max(Math.abs(sc[0]), Math.abs(sc[1])) < 0.02;
     /** @param {boolean} on */
     const pause = (on) => { if (m.useBehaviourPause) behPause(l, 'mount', on); else l.pzSelf = on; };
-    if (m.pauseWhenInvalid) pause(bad);
+    if (m.pauseWhenInvalid || byScale) pause((!!m.pauseWhenInvalid && bad) || small);
     if (m.onlyPauseWhenInvalid && bad) pause(true);
     setPaused(l);
   }

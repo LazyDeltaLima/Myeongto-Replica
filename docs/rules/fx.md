@@ -3187,7 +3187,8 @@
   `otherImmunities`, 시뮬 `immuneSet`과 같은 키)으로 답한다 [추정·자료 없음: 싸움 중 능력·버프가 주는 면역은 뷰에 없음 — 기록의 것만; 운영자 주인·키 없는
   플래그(UNMOVABLE·INVISIBLE·DISARMED)는 예전대로 검사 안 함].
 - 보이는 차이 없음으로 둔 것: `PauseEffectIf._disableMeshRendererWhenPause`는 `Init`이 자기 노드와 그 위의 MeshRenderer를 모으는데, 켠 프리팹 둘(실버애쉬 더
-  레인프로스트 `svash2_attack_start_A_02`, 적 `enemy_crstf_buff_01`) 모두 그 스크립트가 메시 없는 루트에 있다. `_pauseWhenFollowScaleNearlyZero`는 켠 프리팹이 없다.
+  레인프로스트 `svash2_attack_start_A_02`, 적 `enemy_crstf_buff_01`) 모두 그 스크립트가 메시 없는 루트에 있다. `_pauseWhenFollowScaleNearlyZero`는 켠 프리팹이 하나다
+  (헬라그 스킨 「严霜之下」 S3 버프 `helage_skill_03_buff_snow#9`): 추출 `mount.pauseWhenSmall`, `stepMount`가 따라간 크기의 큰 쪽이 0.02 미만인 동안 멈춘다. [화면 미확인]
   `SwitchableEffectByFaceDirection`(`swFace`)은 우리가 사본으로 바꿔 틀어 원본 멈춤이 없다.
 - 덤으로 본 것(W2d에서 고침, 아래 절): `SwitchableBackEffect._UpdateFace`는 뒷면 사본을 처음 한 번만 만들고 앞을 보면 **멈춰 두었다가** 뒤를 보면 이어 튼다.
 - 확인: `test/render/fx-pause.test.js`(면역 답·`ownPause` 함께 쓰는 깃발/행동별·`stepMount` 세 갈래·프레임 순서·`maxLife` 줄·뒤집기),
