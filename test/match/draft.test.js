@@ -5,11 +5,10 @@ import assert from 'node:assert/strict';
 import { ERR, PHASE } from '../../shared/constants.js';
 import { getData } from '../../server/data.js';
 import { DATA, makeMatch, checkInvariants } from './harness.js';
-import { INFO_CHECK_SECONDS } from '../../server/match/match/common.js';
 
 const TURN_S = DATA.config.timers.bandDraft;
 const TURN_MS = TURN_S * 1000;
-const INFO_MS = INFO_CHECK_SECONDS * 1000;
+const INFO_MS = DATA.config.timers.infoCheck * 1000;
 
 test('INFO_CHECK: ends when every human confirmed (bots/departed count as ready) or at the 45 s deadline', () => {
   const h = makeMatch({ mode: 'coop', humans: 2, bots: 1, seed: 1 }).start();
@@ -33,6 +32,21 @@ test('INFO_CHECK: ends when every human confirmed (bots/departed count as ready)
   h2.sched.advance(2);
   assert.equal(h2.m.phase, PHASE.BAND_DRAFT, 'deadline');
   h2.m.dispose();
+});
+
+test('the co-op briefing lasts 盟约 45 s (the remake\'s; the official step is 25 s), 规程 its official INFO_CHECK step\'s 50 s (docs/rules/ui.md 「본판 정보 다시 뽑기」)', () => {
+  for (const [season, seconds, official] of [['act2autochess', 45, 25], ['act3autochess', 50, 50]]) {
+    const h = makeMatch({ mode: 'coop', humans: 2, seed: 1, season, data: getData({ log: { warn() {}, error() {}, info() {}, debug() {} }, season }) }).start();
+    assert.equal(h.m.gd.config.timers.enterSteps.find((s) => s.step === 'INFO_CHECK').time, official, season);
+    const pub = h.lastBc('m.public');
+    assert.equal(pub.infoSeconds, seconds, season);
+    assert.equal(pub.deadline - pub.serverNow, seconds * 1000, season);
+    h.sched.advance(seconds * 1000 - 1);
+    assert.equal(h.m.phase, PHASE.INFO_CHECK, `${season}: still open`);
+    h.sched.advance(2);
+    assert.equal(h.m.phase, PHASE.BAND_DRAFT, `${season}: over`);
+    h.m.dispose();
+  }
 });
 
 test('band draft (co-op): random order, one pick per turn, NOT_YOUR_TURN, one skip each (moves to the end), 队友已选 refused', () => {

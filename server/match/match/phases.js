@@ -11,7 +11,7 @@ import { PHASE, ERR } from '../../../shared/constants.js';
 import { buildNormalWave, buildBossWave, escortWave } from '../waves.js';
 import { pairPlayers } from '../finalAssault.js';
 import { botPickBand } from '../bot.js';
-import { OK, fail, DELAYS, INFO_CHECK_SECONDS } from './common.js';
+import { OK, fail, DELAYS } from './common.js';
 import { SharedPool, bannedChessFor } from '../pool.js';
 import { startRecord } from '../roundLog.js';
 import { seasonFeature } from '../../../shared/seasons.js';
@@ -34,9 +34,9 @@ export class MatchPhases {
     /** the seats voting 重新抽取, in the order they voted (a cancel drops one): [0] is the proposer m.public names */
     this.infoRerollers = [];
     for (const ps of this.order) if (ps.botControlled) ps.infoReady = true;
-    // solo: no time limit (the player confirms); co-op: INFO_CHECK_SECONDS (45 s, the remake's; the official guard is
-    // 25 s) — a seat that has not voted then counts as ready (maybeEndInfo)
-    this.setDeadline(this.soloUntimed ? 0 : INFO_CHECK_SECONDS, () => this.maybeEndInfo(true));
+    // solo: no time limit (the player confirms); co-op: config timers.infoCheck (盟约 45 s, the remake's; 规程 its
+    // official 50 s) — a seat that has not voted then counts as ready (maybeEndInfo). A reroll's new match counts anew
+    this.setDeadline(this.soloUntimed ? 0 : this.gd.timer('infoCheck'), () => this.maybeEndInfo(true));
     this.markPublic();
     for (const ps of this.order) this.markPrivate(ps);
     this.flush(true);
@@ -51,7 +51,7 @@ export class MatchPhases {
    * g.infoReroll { cancel }, maintainer decision 2026-10-12). A unanimous 重新抽取 ends this match for a new one with a
    * new seed (_endInfo('reroll'): the lobby starts it at once, so the boss, the hidden boss, the battlefield, the 特训敌人
    * and the banned bonds are all drawn again); otherwise the strategy draft starts once every seat is ready, or when the
-   * co-op INFO_CHECK_SECONDS run out (`timeout`). A single human decides alone (solo, or a 同盟 room with AI teammates
+   * co-op timers.infoCheck run out (`timeout`). A single human decides alone (solo, or a 同盟 room with AI teammates
    * only). Spectators hold no seat.
    * @this {Match}
    */

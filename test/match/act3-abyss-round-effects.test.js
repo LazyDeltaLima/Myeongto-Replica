@@ -152,7 +152,7 @@ test('config enemyEffects: every mode\'s round effects (an effect id, null, or t
   assert.equal(seq(DATA, 'mode_multi_hard'), '3 3 - 3 - - - - 3 3 3 - 3 3 -');
   assert.equal(seq(DATA, 'mode_multi_abyss'), '3 3 1 3 2_2 share share 2_2 - - 3 2_2 share share -');
   assert.deepEqual(DATA.config.modes.mode_multi_abyss.enemyEffects['6'], { atk: 1.1, hp: 1.08, supplyHp: 0.9 });
-  // only 规程's single grades 1–19 (no source order) and the modes without a table are marked assumed
+  // only 规程's single grades 1–19 and 极速模拟, which takes grade 1's rows (no source order), and the modes without a table are marked assumed
   const assumed = (D) => Object.values(D.config.modes).filter((m) => m.enemyEffectsAssumed).map((m) => m.modeId);
   assert.deepEqual(assumed(DATA), ['mode_training_1']);
   assert.deepEqual(assumed(ACT3), Object.keys(ACT3.config.modes).filter((id) => id.startsWith('mode_single_') && id !== SOLO20));
@@ -218,6 +218,26 @@ test('real match path: solo 规程等级20 round 4 spawns its field enemies on t
     near(e.mods.hpMul, 1.728, `${e.defId} hpMul`);
     near(e.mods.atkMul, 1.331, `${e.defId} atkMul`);
     assert.equal(e.mods.speedMul ?? 1, 1, `${e.defId} speedMul`);
+  }
+});
+
+test('real match path: 规程 极速模拟 fights 规程等级1\'s enemies — every round row grade 1\'s, round 4\'s field enemies and the leader on it (maintainer decision 2026-12-29)', REAL, () => {
+  const FAST = 'mode_single_funny';
+  const { modes } = ACT3.config, rows = modes[FAST].enemyScale;
+  assert.equal(Object.keys(rows).length, 9);
+  for (const [r, row] of Object.entries(rows)) assert.deepEqual(row, modes.mode_single_1.enemyScale[r], `R${r}`);
+  const h = makeMatch({ mode: 'solo', modeId: FAST, humans: 1, seed: 9, data: ACT3, season: 'act3autochess' }).start();
+  h.toPrep(4, { band: 'band_amiya' });
+  const spec = buildBattleSpec({ battleId: 'fast.normal', ...h.m._normalOpts(h.ps('p_0')) });
+  const b = createBattleFromSpec(spec, undefined, { recordEvents: false, quiet: true });
+  for (let i = 0; i < 30 * 40 && b.enemies.length < 3; i++) b.step();
+  const seen = b.units.filter((u) => u.side === 'enemy');
+  near(leaderMods(h.m.gd, 9).atkMul, 0.7, 'leader atkMul');
+  h.m.dispose();
+  assert.ok(seen.length > 0, 'enemies spawned');
+  for (const e of seen) {
+    near(e.mods.hpMul, 0.75, `${e.defId} hpMul`);
+    near(e.mods.atkMul, 0.7, `${e.defId} atkMul`);
   }
 });
 

@@ -1,16 +1,16 @@
 // The briefing's 重新抽取 vote (feat, maintainer decisions 2026-10-09 and 2026-10-12; server/match/match/phases.js
 // maybeEndInfo; separate votes since 2026-10-13): every human seat may press 准备就绪 (final) and, apart from it, vote
 // 重新抽取 (can be taken back); a unanimous reroll ends the match with reason 'reroll' (the lobby starts a new one), every
-// seat ready — or the co-op 45 s guard (INFO_CHECK_SECONDS) — starts the strategy draft. AI seats, departed seats and
+// seat ready — or the co-op 45 s guard (config timers.infoCheck) — starts the strategy draft. AI seats, departed seats and
 // seats under AI 托管 do not vote. m.public.rerollBy names the first seat still voting reroll. No m.result. The vote is a
 // 休闲 convenience (shared/ruleset.js infoReroll): these matches run the casual ruleset; the classic one refuses it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeMatch } from './harness.js';
+import { DATA, makeMatch } from './harness.js';
 import { PHASE, ERR } from '../../shared/constants.js';
 import { INFO_REROLL_MIN_MS } from '../../server/match/match/phases.js';
-import { INFO_CHECK_SECONDS } from '../../server/match/match/common.js';
 
+const INFO_MS = DATA.config.timers.infoCheck * 1000;
 const arm = (h) => h.sched.advance(INFO_REROLL_MIN_MS);
 const results = (h) => [...h.sent.map(([, m]) => m), ...h.bc].filter((m) => m.t === 'm.result');
 const lastPublic = (h) => [...h.bc].reverse().find((m) => m.t === 'm.public');
@@ -138,10 +138,10 @@ test('one human with AI teammates decides alone; the 45 s guard counts a seat th
 
   // 1 reroll, 1 silent seat at the deadline → not unanimous → the draft
   h = makeMatch({ ruleset: 'casual', mode: 'coop', humans: 2, seed: 8 }).start();
-  assert.equal(h.m.deadline - h.sched.now(), INFO_CHECK_SECONDS * 1000, 'the co-op briefing runs 45 s');
+  assert.equal(h.m.deadline - h.sched.now(), INFO_MS, 'the co-op briefing runs 45 s');
   arm(h);
   h.m.handle('p_0', { t: 'g.infoReroll' });
-  h.sched.advance(INFO_CHECK_SECONDS * 1000 - INFO_REROLL_MIN_MS - 100);
+  h.sched.advance(INFO_MS - INFO_REROLL_MIN_MS - 100);
   assert.equal(h.m.phase, PHASE.INFO_CHECK, 'still open just before 45 s');
   h.sched.advance(200);
   assert.equal(h.ended, null);
@@ -150,7 +150,7 @@ test('one human with AI teammates decides alone; the 45 s guard counts a seat th
 
   // nobody votes → the draft, as before
   h = makeMatch({ ruleset: 'casual', mode: 'coop', humans: 2, seed: 8 }).start();
-  h.sched.advance(INFO_CHECK_SECONDS * 1000 + 10);
+  h.sched.advance(INFO_MS + 10);
   assert.equal(h.m.phase, PHASE.BAND_DRAFT);
   h.m.dispose();
 });

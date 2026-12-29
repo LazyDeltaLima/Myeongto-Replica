@@ -43,7 +43,7 @@ server/match/
 ## 1. Match flow
 
 ```
-LOBBY → INFO_CHECK (co-op 45 s; solo and single-human matches untimed; all humans confirmed ⇒ next) → BAND_DRAFT → BATTLE_CHECK (3 s)
+LOBBY → INFO_CHECK (co-op 45 s, 规程 50 s; solo and single-human matches untimed; all humans confirmed ⇒ next) → BAND_DRAFT → BATTLE_CHECK (3 s)
 → for r = 1..lastRound (+ hidden):
      ROUND_START (2 s)  income + pending coins, upgrade price −1 (r > 1, floor 0), temp NOT wiped (what overflowed after
                         the last prep's deadline — battle-result grants, a SETTLE merge's elite with no copy deployed,
@@ -82,7 +82,7 @@ legal from R14 into R15. The client mirrors it
 
 | Timer (real s, × `opts.timerScale`) | Value |
 |---|---|
-| INFO_CHECK | `INFO_CHECK_SECONDS` 45 (the remake's, maintainer decision 2026-10-12; the official step `config.timers.infoCheck` is 25) (co-op; solo / single human untimed) |
+| INFO_CHECK | `timers.infoCheck` 45 (盟约: the remake's, maintainer decision 2026-10-12; the official step is 25, `timers.enterSteps`), 规程 50 (its official step, maintainer decision 2026-12-29) (co-op; solo / single human untimed) |
 | band draft turn | `timers.bandDraft` 50 (规程 70), the season's official BAND_CHECK step time (盟约's turn: upstream owner's official-play report 2026-10-10), the step's only countdown: `m.public.deadline` = the current turn's end, no step cap (co-op; solo / single human untimed) |
 | BATTLE_CHECK | `battleCheck` 3 |
 | 机变 first / other pickers | `spFirst` 30 / `spTurn` 16 (co-op; solo / single human untimed) |

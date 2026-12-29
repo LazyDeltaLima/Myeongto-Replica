@@ -48,7 +48,6 @@ import { collectViolations } from './invariants.js';
 import { mergeTile, pieceDir, canPlace, placeClass } from '../../server/match/board.js';
 import { bossPoolHp, leaderHpMul, hiddenEligible } from '../../server/match/finalAssault.js';
 import { helperOrder } from '../../server/match/unite.js';
-import { INFO_CHECK_SECONDS } from '../../server/match/match/common.js';
 
 const LEVEL_RELIC = 'rogue_1_relic_r33';
 /** @import { PlayerState } from '../../server/match/PlayerState.js' */
@@ -312,7 +311,7 @@ export function attachAudit(m, { invariants = true, limit = 200 } = {}) {
     const r = orig();
     runInvariants();
     if (m.phase === PHASE.INFO_CHECK && m.soloUntimed) check('briefing', () => { if (m.deadline) fail('untimed briefing is timed'); });
-    else if (m.phase === PHASE.INFO_CHECK && m.deadline) expectDeadline(INFO_CHECK_SECONDS, 'INFO_CHECK');
+    else if (m.phase === PHASE.INFO_CHECK && m.deadline) expectDeadline(m.gd.timer('infoCheck'), 'INFO_CHECK');
     return r;
   });
   wrap(m, 'enterBandDraft', function (orig) {

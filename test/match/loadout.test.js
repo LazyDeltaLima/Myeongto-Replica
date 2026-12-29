@@ -263,7 +263,7 @@ test('co-op keeps its guards: INFO_CHECK 45 s, prep timer, transition deadlines'
   const m = h.m;
   const pub = h.lastBc('m.public');
   assert.equal(pub.phase, PHASE.INFO_CHECK);
-  assert.equal(pub.deadline - pub.serverNow, 45000, 'the remake\'s 45 s (common.js INFO_CHECK_SECONDS)');
+  assert.equal(pub.deadline - pub.serverNow, 45000, 'the remake\'s 45 s (config timers.infoCheck)');
   h.toPrep(1);
   assert.ok(m.deadline > 0, 'co-op prep is timed');
   m.dispose();

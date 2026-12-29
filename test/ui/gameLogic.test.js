@@ -211,7 +211,7 @@ describe('countdown', () => {
     assert.equal(countdownState(now + 2_000_000, now).text, '999', 'clamped to 3 digits');
   });
   test('phase totals from config', () => {
-    assert.equal(phaseTotalSeconds({ phase: PHASE.INFO_CHECK }, config), 45, 'the remake\'s co-op briefing (the official step is 25 s)');
+    assert.equal(phaseTotalSeconds({ phase: PHASE.INFO_CHECK }, config), config.timers.infoCheck, 'the remake\'s co-op briefing (the official step is 25 s)');
     assert.equal(phaseTotalSeconds({ phase: PHASE.INFO_CHECK, infoSeconds: 9 }, config), 9, 'm.public.infoSeconds (× timerScale)');
     assert.equal(phaseTotalSeconds({ phase: PHASE.PREP, modeId: 'mode_multi_hard', round: 4 }, config), config.modes.mode_multi_hard.rounds['4'].prepTime);
     assert.equal(phaseTotalSeconds({ phase: PHASE.PREP, modeId: 'mode_single_hard', round: 4 }, config), null, 'solo prep untimed');

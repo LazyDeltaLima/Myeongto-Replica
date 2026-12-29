@@ -283,8 +283,8 @@ export function phaseTotalSeconds(pub, config, myId = null) {
   const mode = isObj(config?.modes) ? config.modes[pub.modeId] : null;
   const num = (/** @type {number} */ v) => (Number.isFinite(v) && v > 0 ? v : null);
   switch (pub.phase) {
-    // the co-op briefing's guard (m.public.infoSeconds = INFO_CHECK_SECONDS, 45 s; the official step is 25 s)
-    case PHASE.INFO_CHECK: return num(pub.infoSeconds) ?? 45;
+    // the co-op briefing's guard (m.public.infoSeconds = timers.infoCheck × timerScale)
+    case PHASE.INFO_CHECK: return num(pub.infoSeconds) ?? num(timers.infoCheck) ?? 45;
     // one countdown: the current turn's (m.public.draft.turnSeconds = timers.bandDraft × timerScale; user playtest #4 item 4)
     case PHASE.BAND_DRAFT: return num(pub.draft?.turnSeconds) ?? num(timers.bandDraft) ?? 50;
     case PHASE.DIY_CHOOSE: return num(pub.diyChoose?.seconds) ?? 30;

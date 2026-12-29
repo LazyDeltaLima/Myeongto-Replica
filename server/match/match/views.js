@@ -20,7 +20,6 @@ import { bossFieldPlacement, leaderCardsMul } from '../finalAssault.js';
 import { bossFieldPaths } from '../bossPath.js';
 import { battleProgress, bossTopUnits, BOSS_TOP_ROWS } from '../../sim/spec.js';
 import { seasonFeature } from '../../../shared/seasons.js';
-import { INFO_CHECK_SECONDS } from './common.js';
 import { seatUiTheme } from './intents.js';
 import { isAscensionPick } from './ascension.js';
 
@@ -297,7 +296,7 @@ export class MatchViews {
     // the briefing: its length (the countdown gauge's total; 0 when untimed) and the first seat still voting 重新抽取
     // (phases.js rerollProposer) — the 「…提议重新抽取」 banner
     if (this.phase === PHASE.INFO_CHECK) {
-      v.infoSeconds = this.soloUntimed ? 0 : this.scaled(INFO_CHECK_SECONDS * 1000) / 1000;
+      v.infoSeconds = this.soloUntimed ? 0 : this.scaled(this.gd.timer('infoCheck') * 1000) / 1000;
       const by = this.rerollProposer();
       if (by) v.rerollBy = by;
     }

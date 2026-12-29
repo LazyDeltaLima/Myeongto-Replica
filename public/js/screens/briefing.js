@@ -8,7 +8,7 @@
 // (a new match), every seat ready starts the strategy draft (server phases.js maybeEndInfo). In co-op a reroll vote can
 // be taken back (取消重新抽取), also by a seat already ready, and the first seat still voting it is named just above the
 // footer, over the screen rather than in its flow (「…提议重新抽取」, m.public.rerollBy), with the vote count (maintainer
-// decisions 2026-10-12; the co-op countdown runs 45 s, m.public.infoSeconds). The right column — 核心盟约
+// decisions 2026-10-12; the co-op countdown runs m.public.infoSeconds). The right column — 核心盟约
 // / 附加盟约 rows of bond discs (disabled bonds greyed with the banned-member badge), the legend and the 本局禁用干员
 // avatars, with the player's own 自选 pieces out of the shop (m.private.diyBanned) — is ui/matchInfo.js MatchInfo, the same
 // blocks the strategy draft's 本局信息 dialog shows (screens/bandDraft.js).

@@ -44,11 +44,3 @@ export const DELAYS = Object.freeze({
   PUBLIC_THROTTLE: 100,
 });
 
-/**
- * Seconds of the co-op briefing (INFO_CHECK) before a seat that has not voted counts as ready. The official step is 25 s
- * (autoChessData.enterStepList, config timers.infoCheck); this remake gives 45 s so a team can read the briefing and
- * talk over its 重新抽取 vote (feat, maintainer decision 2026-10-12). A reroll starts a new match, whose briefing counts
- * from 45 again. × timerScale. Solo / a single human: untimed.
- */
-export const INFO_CHECK_SECONDS = 45;
-

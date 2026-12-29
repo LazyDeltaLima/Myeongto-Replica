@@ -6640,12 +6640,18 @@ function soloReconnectTime(constData) {
   return 86400;
 }
 
+/** Mode difficulties whose enemy multipliers no source gives: ×1, marked `assumed`. */
+const NO_ENEMY_MULTIPLIERS = new Set(['TRAINING']);
+
 /**
- * Mode difficulties whose enemy multipliers no source gives: ×1, marked `assumed`. 规程's FAST (极速模拟, `mode_single_funny`)
- * [ASSUMED·서버]: no table names a multiplier or a round effect for it, and the client applies the effect ids the server sends
- * with the scene (`AutoChessBattleSceneStatus.specialEffects`). docs/rules/sim.md 「규정 적·보스」 라운드 적 효과.
+ * Modes without enemy multipliers of their own, per season: the mode whose round rows they take. 规程 极速模拟
+ * (`mode_single_funny`) fights 规程等级1's enemies (maintainer decision 2026-12-29) [ASSUMED·서버]: no table names a
+ * multiplier or a round effect for it, and the client applies the effect ids the server sends with the scene
+ * (`AutoChessBattleSceneStatus.specialEffects`). Its simulation intensity (「0」) and absent enemies are grade 1's.
+ * docs/rules/sim.md 「규정 적·보스」 라운드 적 효과.
+ * @type {Record<string, Record<string, string>>}
  */
-const NO_ENEMY_MULTIPLIERS = new Set(['TRAINING', 'FAST']);
+const SEASON_BORROWED_ENEMY_ROWS = { act3autochess: { mode_single_funny: 'mode_single_1' } };
 
 function enemyScaleFor(table, type, difficulty, round, isHidden, steps) {
   const t = table?.[type === 'SINGLE' ? 'single' : 'multi']?.[difficulty];
@@ -6702,6 +6708,14 @@ function seasonBans(season) {
 }
 
 /**
+ * Seasons whose co-op briefing does not last the official INFO_CHECK step (autoChessData.enterStepList; the step itself
+ * stays in config timers.enterSteps): 盟约 45 s, not 25 s, so a team can read the briefing and talk over its 重新抽取
+ * vote (maintainer decision 2026-10-12). 规程 keeps its official 50 s (maintainer decision 2026-12-29).
+ * @type {Record<string, number>}
+ */
+const SEASON_INFO_CHECK_SECONDS = { act2autochess: 45 };
+
+/**
  * Build data/config.json: modes (rounds, timers, shop, enemy scaling), economy, bans, timers,
  * titles, tips, broadcasts, trophies and other global tunables.
  */
@@ -6741,6 +6755,9 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
   for (const id of Object.keys(SEASON_ENEMY_ROUND_EFFECTS[SEASON] ?? {})) {
     if (!act.modeDataDict[id]) throw new Error(`enemy round effects: ${SEASON} has no mode ${id}`);
   }
+  for (const id of Object.entries(SEASON_BORROWED_ENEMY_ROWS[SEASON] ?? {}).flat()) {
+    if (!act.modeDataDict[id]) throw new Error(`borrowed enemy rows: ${SEASON} has no mode ${id}`);
+  }
   for (const modeId of Object.keys(act.modeDataDict)) {
     const m = act.modeDataDict[modeId];
     const battle = act.battleDataDict[modeId] || {};
@@ -6749,7 +6766,9 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
     const type = m.modeType;
     const rounds = {};
     const enemyScale = {};
-    const order = SEASON_ENEMY_ROUND_EFFECTS[SEASON]?.[modeId];
+    const lender = SEASON_BORROWED_ENEMY_ROWS[SEASON]?.[modeId];
+    const order = lender ? SEASON_ENEMY_ROUND_EFFECTS[SEASON]?.[lender]?.slice(0, roundNums.length) : SEASON_ENEMY_ROUND_EFFECTS[SEASON]?.[modeId];
+    const scaleDifficulty = act.modeDataDict[lender ?? modeId].modeDifficulty;
     if (order && order.length !== roundNums.length) throw new Error(`enemy round effects ${modeId}: ${order.length} effects for ${roundNums.length} rounds`);
     const measured = order ? measuredEnemyScale(ctx.effects ?? {}, order, modeId) : null;
     const combatTimeLimit = {};
@@ -6773,14 +6792,15 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
         isBoss, isHidden,
         bossOvertimeAfter: isBoss ? required(turn, 'bossTurnHpReduceTime', `mode ${modeId} round ${r}`) : null,
       };
-      enemyScale[r] = measured ? measured[roundNums.indexOf(r)] : enemyScaleFor(multipliers, type, m.modeDifficulty, r, isHidden, enemyStep);
+      enemyScale[r] = measured ? measured[roundNums.indexOf(r)] : enemyScaleFor(multipliers, type, scaleDifficulty, r, isHidden, enemyStep);
       combatTimeLimit[r] = rounds[r].combatTimeLimit;
       if (isHidden) hiddenRound = r; else { lastRound = r; if (isBoss) bossRound = r; }
     }
     const effectList = enemyRoundEffects(ctx.effects ?? {}, roundNums.map((r) => enemyScale[r]), order, modeId);
     const enemyEffects = Object.fromEntries(roundNums.map((r, i) => [r, effectList[i]]));
-    // the stack table stands for no source in another season (规程's single grades) and for nothing on a mode it lacks
-    const enemyEffectsAssumed = (!order && SEASON !== DEFAULT_SEASON) || roundNums.some((r) => enemyScale[r].assumed === true);
+    // the stack table stands for no source in another season (规程's single grades) and for nothing on a mode it lacks;
+    // borrowed rows are another mode's
+    const enemyEffectsAssumed = !!lender || (!order && SEASON !== DEFAULT_SEASON) || roundNums.some((r) => enemyScale[r].assumed === true);
     const shopLv = act.shopLevelDataDict[modeId] || {};
     const levels = Object.keys(shopLv).map(Number).sort((a, b) => a - b);
     modes[modeId] = {
@@ -6907,7 +6927,8 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
       unite: { maxHelpers: 4, wideFrom: 3, wideTimePerHalf: 0.5 },
     },
     timers: {
-      infoCheck: step('INFO_CHECK', 'time'), infoCheckHint: step('INFO_CHECK', 'hintTime'),
+      // infoCheck: the co-op briefing before a seat that has not voted counts as ready (server/match/match/phases.js)
+      infoCheck: SEASON_INFO_CHECK_SECONDS[SEASON] ?? step('INFO_CHECK', 'time'), infoCheckHint: step('INFO_CHECK', 'hintTime'),
       // bandDraft: one turn of the co-op strategy draft, its only countdown (server/match/match/phases.js bandTurnMs).
       // The turn's deadline is the server's, but the client draws its bar over the step's time, and 盟约's official turn
       // is the step's 50 s (upstream owner's official-play report 2026-10-10, upstream 708caf7d). 规程: 70 s [ASSUMED·서버: no
