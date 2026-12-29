@@ -23,6 +23,8 @@ aklz4.py registers a decoder for it. This script pulls the art the web sources l
   - the equipment models (item_spine_ids: every trapId of the item tables, from the same token packs; a season's items
     the --game root lacks from the CN client) → spine/item/<trapId>/, drawn on the hand slots instead of the icon
     plate (data/assets.json itemSpines[trapId])
+  - the official module (uniequip) type icons (module/<typeName>.png; the types the --game root's pack lacks — the CN
+    client has operators' modules first — from the CN client: CN_FILL_SUBS)
   - the pictures of a 临界 match's relics (relic_icon_ids: every id of shared/ascensionRelics.js), 集成战略's collectible
     icons (the CN client for the themes the --game root lacks) → relic/<id>.png
   - for the official 3D board (DESIGN §15): the map theme's Material parameters (map/<theme>/materials.json; shader
@@ -222,6 +224,10 @@ TOKEN_SPINE_SUB = 'spine/token'
 # The magic items whose prefab draws no Spine (an empty Graphic) are reported and keep the icon plate. Output:
 # spine/item/<trapId>/ (manifest group spine/item/<trapId>), metadata tools/assets/local-item-spines.json
 # (`node tools/fetch-assets.mjs --local-spines`), data/assets.json itemSpines[trapId].
+# Sprite jobs whose pack the CN client has more of: after the --game root's run, the names it lacks are read from the CN
+# client's bundle of the same job (export_bundle fill=True; the module type icons of types only CN operators have yet).
+CN_FILL_SUBS = ('module',)
+
 ITEM_TABLES = ('data/items.json', 'data/seasons/*/items.json')
 ITEM_SPINE_SUB = 'spine/item'
 
@@ -650,7 +656,9 @@ def load_failed(log, name, err):
     FAILED.append(name)
 
 
-def export_bundle(ab_root, job, out_root, manifest, log):
+def export_bundle(ab_root, job, out_root, manifest, log, fill=False):
+    """One JOBS entry from `ab_root`. `fill`: only the pictures whose name the manifest's group does not list yet
+    (ignoring case: the files of two names differing in case are one on Windows and macOS)."""
     import aklz4  # noqa: F401  (registers the LZ4AK decoder)
     import UnityPy
     rel, sub, kinds, keep = job_parts(job)
@@ -672,6 +680,7 @@ def export_bundle(ab_root, job, out_root, manifest, log):
     out_dir = out_root / sub
     out_dir.mkdir(parents=True, exist_ok=True)
     seen, n = set(), 0
+    have = {k.casefold() for k in manifest.get(sub, {})} if fill else set()
     materials, prefab, gos, mesh_keys = {}, [], [], {}
     for obj in objects:
         t = obj.type.name
@@ -683,6 +692,8 @@ def export_bundle(ab_root, job, out_root, manifest, log):
             if keep is not None and not keep.search(raw_name):
                 continue
             name = safe_name(raw_name or f'obj_{obj.path_id}')
+            if name.casefold() in have:
+                continue
             if t in ('Sprite', 'Texture2D'):
                 img = data.image
                 if img is None or img.width < 2 or img.height < 2:
@@ -1198,14 +1209,17 @@ def main():
     out_root = Path(args.out)
     out_root.mkdir(parents=True, exist_ok=True)
     manifest, total = {}, 0
+    cn = [r for r in cn_bundle_roots() if client_root(r).resolve() != client_root(ab_root).resolve()]
     print(f'AB root: {ab_root}')
     for job in jobs:
         total += export_bundle(ab_root, job, out_root, manifest, print)
+        if job_parts(job)[1] in CN_FILL_SUBS:
+            for root in cn:
+                total += export_bundle(root, job, out_root, manifest, print, fill=True)
     if enemy_ids:
         total += export_enemy_spines(ab_root, out_root, manifest, print, enemy_ids)
     if token_ids:
         total += export_token_spines(ab_root, out_root, manifest, print, token_ids)
-    cn = [r for r in cn_bundle_roots() if client_root(r).resolve() != client_root(ab_root).resolve()]
     if item_ids:
         total += export_token_spines(ab_root, out_root, manifest, print, item_ids, ITEM_SPINE_SUB, cn, 'item')
     if relic_ids:
