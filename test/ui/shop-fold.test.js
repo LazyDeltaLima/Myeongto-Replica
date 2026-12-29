@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { GEO } from '../../shared/constants.js';
 import { data } from '../../public/js/data.js';
-import { shopFoldArt } from '../../public/js/ui/shopArt.js';
+import { shopFoldArt, shopLockArt } from '../../public/js/ui/shopArt.js';
 import { makePack } from '../../public/js/ui/prefab/view.js';
 import { presetCamera } from '../../public/js/render/projection.js';
 import { HUD_REM } from '../../public/js/ui/fieldHost.js';
@@ -34,6 +34,19 @@ function ironPack(without = '') {
   const files = ['panel', 'level', 'char_2', 'pill', 'arrow', ...lv.map(([n]) => n)].filter((n) => n !== without);
   const groups = { 'themes/t': Object.fromEntries(files.map((n) => [`sprites/${n}.webp`, { path: `/assets/local/themes/t/sprites/${n}.webp` }])) };
   return makePack(groups, 'themes/t', /** @type {import('../../public/js/ui/prefab/view.js').Pack['doc']} */ (/** @type {unknown} */ ({ spPrefabs: 1, prefabs: { 'shop/panel_shop_main': root }, hubs: { shop_level_text_hub: lv }, clips: {} })));
+}
+
+/** The pack of a look's locked panel (state_disable), as its prefab holds it. @param {'盟约' | '规程' | 'iron'} look */
+function lockPack(look) {
+  const img = (/** @type {string} */ sprite) => ({ type: 'simple', color: '#FFFFFF', sprite, file: `sprites/${sprite}.webp`, w: 1, h: 1 });
+  const node = (/** @type {string} */ name, /** @type {unknown[]} */ children = [], more = {}) => ({ name, children, ...more });
+  const level = { 盟约: [node('level_num', [], { text: { color: '#A1A1A1' } })],
+    规程: [node('bg', [], { image: img('level_lock') }), node('root_level_num', [node('dynamic_text_num', [], { text: { color: '#9B9B9B' } })])],
+    iron: [node('root_level_num', [node('img_text_num', [], { image: { type: 'simple', color: '#CDCDCD', sprite: null } })])] }[look];
+  const shut = node('state_disable', [node('btn_disable', [node('bg', [], { image: img('bg_lock') }), node('root_level', level)])]);
+  const prefabs = look === '盟约' ? { 'shop/autochess_shop': node('autochess_shop', [node('main_view', [shut])]) } : { 'shop/panel_shop_main': node('panel_shop_main', [shut]) };
+  const groups = { 'themes/t': Object.fromEntries(['bg_lock', 'level_lock'].map((n) => [`sprites/${n}.webp`, { path: `/assets/local/themes/t/sprites/${n}.webp` }])) };
+  return makePack(groups, 'themes/t', /** @type {import('../../public/js/ui/prefab/view.js').Pack['doc']} */ (/** @type {unknown} */ ({ spPrefabs: 1, prefabs, clips: {} })));
 }
 
 /** shopFoldArt over a manifest with these ui keys. @param {string[]} keys @param {unknown} [pack] */
@@ -65,8 +78,15 @@ describe('the folded shop\'s official panel', () => {
     assert.match(last['--sf-money'], /seasonSkin\/bg_money/, 'the funds plate is the season\'s: the theme\'s prefab leaves its box empty');
     for (const n of ['panel', 'level', 'char_2', 'pill', 'arrow', 'lv_6']) assert.equal(foldOf([...NAMES, ...THEME], ironPack(n))?.cls, cn?.cls, `a pack without ${n}: the default panel, not a half-drawn one`);
     assert.equal(foldOf([...NAMES, ...THEME])?.cls, cn?.cls, 'taken off again');
+    // the locked panel over each of the three, from its own prefab node
+    const url = (/** @type {string} */ n) => `url("/assets/local/themes/t/sprites/${n}.webp")`;
+    assert.equal(shopLockArt(lockPack('盟约')), `--sf-lock:${url('bg_lock')};--sf-lockink:#A1A1A1`);
+    assert.equal(shopLockArt(lockPack('规程')), `--sf-lock:${url('bg_lock')};--sf-locklevel:${url('level_lock')};--sf-lockink:#9B9B9B`);
+    assert.equal(shopLockArt(lockPack('iron')), `--sf-lock:${url('bg_lock')};--sf-lockink:#CDCDCD`);
+    assert.equal(shopLockArt(ironPack()), null, 'a pack without the locked node: the open panel, greyed');
+    assert.equal(shopLockArt(null), null);
     // every variable the stylesheet reads is one of the sets (--sf-lv: the level's own, set by data-lv), and the other way round
-    const written = new Set(['--sf-lv', ...varsOf(en?.style ?? ''), ...varsOf(cn?.style ?? ''), ...varsOf(iron?.style ?? '')]);
+    const written = new Set(['--sf-lv', ...varsOf(en?.style ?? ''), ...varsOf(cn?.style ?? ''), ...varsOf(iron?.style ?? ''), ...varsOf(shopLockArt(lockPack('规程')) ?? '')]);
     const used = new Set([...CSS.matchAll(/var\((--sf-[a-z0-9]+)[,)]/g)].map((x) => x[1]));
     assert.deepEqual([...used].sort(), [...written].sort());
   });
@@ -77,8 +97,11 @@ describe('the folded shop\'s official panel', () => {
     assert.ok(unit, 'the folded panel\'s --u');
     // [left edge from the screen's right, lower edge, upper edge]: 盟约's and 规程's boxes in one, the LEVEL box hanging out on
     // the left; 乌萨斯齐心团's panel with its funds plate, and its wider LEVEL box from where bg_lv is opaque (13 in: before it is
-    // its soft shadow, and the box takes no press)
-    const boxes = [[Math.max(182 - 1.2 + 7.5, 195 + 18.5), 0, 212], [189, 0, 211.5], [229 - 13, 49, 153]];
+    // its soft shadow, and the box takes no press); then the locked panels: 盟约's (规程's stands where its open one does) and
+    // 乌萨斯齐心团's; the LEVEL box in its picture stands where the open one does, only the tip of its knob (3 units) lies on the
+    // last boss tile's corner — nothing can be placed while the shop is shut, and it takes no press
+    const boxes = [[Math.max(182 - 1.2 + 7.5, 195 + 18.5), 0, 212], [189, 0, 211.5], [229 - 13, 49, 153],
+      [187.5, 5.8, 187.8], [184, 0, 207]];
     const rows = JSON.parse(read('data/stages.json')).act2autochess_m01.rows;
     let seen = 0;
     for (const [w, h] of [[1920, 1080], [2560, 1080], [1280, 720], [1680, 1050], [1024, 768], [960, 411], [844, 390], [740, 360]]) {

@@ -77,7 +77,10 @@ missing = stops(lambda: T.walk_part(o[1], o, book, 'shop/card', 'nope'))
 o2 = dict(o); go(o2, 4, 'fx', [5, 6]); mono(o2, 6, 123456789, {'_whatever': 1})
 inside = stops(lambda: T.walk_part(o2[1], o2, book, 'shop/card', 'fx'))
 clips = stops(lambda: T.part_clips({'name': 'fx', 'clips': ['loop'], 'children': []}, {}))
-print(json.dumps({'part': part, 'missing': missing, 'inside': inside, 'clips': clips}))`);
+tree = lambda *kids: {'name': 'root', 'children': [{'name': 'view', 'children': list(kids)}]}
+two = T.merge_part(tree({'name': 'fx'}), tree({'name': 'lock'}))
+print(json.dumps({'part': part, 'missing': missing, 'inside': inside, 'clips': clips, 'two': two}))`);
+    assert.deepEqual(r.two, { name: 'root', children: [{ name: 'view', children: [{ name: 'fx' }, { name: 'lock' }] }] }, 'two nodes of one prefab share their ancestors');
     assert.equal(r.part.name, 'root');
     assert.deepEqual(r.part.rect.sizeDelta, [10, 20], 'the ancestor keeps its box');
     assert.equal(r.part.scripts, undefined, 'and nothing else of it');

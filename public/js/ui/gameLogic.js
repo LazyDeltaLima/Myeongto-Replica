@@ -34,7 +34,7 @@ export { STATUS_META } from './gameLogic/format.js';
 export { sortedPlayers, isSoloMatch } from './gameLogic/shared.js';
 export { ownFieldId, homeFieldId, cycleField, watchTarget, switcherLabel, fieldLabel, activeBubbles } from './gameLogic/watch.js';
 export { sortBonds, bondTier, nextThreshold, bondRequireCount, grantedBonds, pieceBondIds, morphPairings, HARMONY_BOND, harmonyMembers, bondMembers, memberHeadCount, memberLit, bannedPerBond, disabledBondSets, bondOffTip, bondLineupNote, bondRoster, modeOffBonds, bandOffBonds, bandOffLine } from './gameLogic/bonds.js';
-export { priceTone, ownedCopies, completesMerge, mergeTarget, handFull, bagFull, zoneFull, overflowOf, offerHeader, shopBlockReason, readyFundsPrompt, readyOverflowPrompt, readyShopFold } from './gameLogic/shop.js';
+export { priceTone, ownedCopies, completesMerge, mergeTarget, handFull, bagFull, zoneFull, overflowOf, offerHeader, shopBlockReason, readyFundsPrompt, readyOverflowPrompt, shopShut } from './gameLogic/shop.js';
 export { stageOverrides, effectiveStage, indexPieces, placementContext, placementRecords, piecePosition, summonRange, summonExcluded, canPlace, equipReplaces, equipMerges, boardTargets, bandSkillTiles, dropIntent, dropFailureReason } from './gameLogic/placement.js';
 export { terrainInfo, deviceInfo, deviceTipAt, noteDeviceUnits, deviceUnitsForEntry } from './gameLogic/terrain.js';
 export { normalizeDraft, normalizeSp, normalizePersonalChoice, normalizePicksDone, ascensionStep, pickWait, diySlotTier, startStepCount, hasDiyChooseStep, diyChooseRows, toggleDiyChoice, settleDiyChoice } from './gameLogic/draft.js';

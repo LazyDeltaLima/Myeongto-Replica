@@ -1,10 +1,10 @@
 // Browser check of the shop bar's fold on 准备就绪 (GitHub #138; opt-in, ~10 s) on the in-match mock harness:
 //   SP_E2E=1 CHROME_PATH=… node --test test/ui/ready-fold.e2e.test.js
 //
-// In prep, 准备就绪 folds the shop bar (the 展开商店 tab, the screen's `is-collapsed`), 取消准备 unfolds it again; a fold made
-// by hand before the press is not undone by it going the other way round (the player folds, readies, cancels: unfolded
-// — the owner's wording is 「取消准备时再展开」); the bar can still be unfolded by hand while ready. The decision itself
-// (only a change inside one prep round counts) is unit-tested in test/ui/ready-fold.test.js.
+// In prep, 准备就绪 shuts the shop: the bar folds to its locked panel, and neither a press on it, the shop key nor the reward
+// pill unfolds it — a press only says 当前无法使用调度中心. 取消准备 opens it again as the player had it: unfolded, or folded when
+// they had folded it. The same before the prep's main step (回合开始, 机变阶段). The condition itself (gameLogic shopShut) is
+// unit-tested in test/ui/ready-fold.test.js.
 
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,7 +15,7 @@ const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Conte
 const ENABLED = process.env.SP_E2E === '1' && existsSync(CHROME);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-describe('the shop bar folds on 准备就绪', { skip: !ENABLED && 'set SP_E2E=1 (and have Chrome) to run' }, () => {
+describe('准备就绪 shuts the shop', { skip: !ENABLED && 'set SP_E2E=1 (and have Chrome) to run' }, () => {
   let srv;
   let browser;
   let base;
@@ -33,6 +33,7 @@ describe('the shop bar folds on 准备就绪', { skip: !ENABLED && 'set SP_E2E=1
 
   const state = (page) => page.evaluate(() => ({
     folded: !!document.querySelector('.shopbar-tab'),
+    shut: document.querySelector('.shopbar-tab')?.classList.contains('is-shut') ?? false,
     cls: document.querySelector('.gm')?.classList.contains('is-collapsed') ?? null,
     ready: document.querySelector('.readybtn')?.getAttribute('aria-pressed') === 'true',
     label: document.querySelector('.readybtn__label')?.textContent ?? null,
@@ -45,7 +46,7 @@ describe('the shop bar folds on 准备就绪', { skip: !ENABLED && 'set SP_E2E=1
     await page.evaluate(() => (document.querySelector('.bcd .bcd__btn.is-ok') || [...document.querySelectorAll('.modal button')].find((b) => /准备就绪/.test(b.textContent)))?.click());
   };
 
-  test('ready folds the shop bar, cancelling unfolds it; the tab still unfolds it by hand', async () => {
+  test('ready locks the folded shop until it is cancelled; the player\'s own fold outlives it', async () => {
     const page = await browser.newPage();
     await page.setViewport({ width: 1600, height: 900 });
     const problems = [];
@@ -62,29 +63,57 @@ describe('the shop bar folds on 准备就绪', { skip: !ENABLED && 'set SP_E2E=1
     s = await state(page);
     assert.deepEqual([s.folded, s.cls, s.ready, s.label], [true, true, true, '取消准备'], '准备就绪 folded the shop bar');
 
-    // the player unfolds by hand while ready: it stays as they left it
+    assert.equal(s.shut, true, 'and locked it');
+
+    // a press on the locked panel and the shop key only say so
+    const toasts = () => page.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => !e.children.length && e.textContent === '当前无法使用调度中心').length);
+    assert.equal(await toasts(), 0);
     await press(page, '.shopbar-tab__btn');
     await sleep(300);
     s = await state(page);
-    assert.deepEqual([s.folded, s.ready], [false, true]);
-
-    await ready(page);                                        // 取消准备 with the bar already open: it stays open
+    assert.deepEqual([s.folded, s.shut, s.ready], [true, true, true], 'a press does not unfold it');
+    assert.equal(await toasts(), 1, 'it says why');
+    const key = await page.evaluate(() => import('/js/ui/settings.js').then((m) => m.hotkeyLabelOf('shop')));
+    await page.keyboard.press(key.length === 1 ? key.toLowerCase() : key);
     await sleep(300);
     s = await state(page);
-    assert.deepEqual([s.folded, s.ready], [false, false]);
+    assert.deepEqual([s.folded, s.shut, s.ready], [true, true, true], `nor does the shop key (${key})`);
 
-    // fold by hand, ready, cancel: unfolded again (「取消准备时再展开」)
+    await ready(page);                                        // 取消准备: the shop opens as it was
+    await sleep(400);
+    s = await state(page);
+    assert.deepEqual([s.folded, s.shut, s.ready], [false, false, false], 'cancelling unfolds it');
+
+    // folded by hand before the press: the locked panel, then the folded shop again — which unfolds
     await press(page, '.funds__collapse');
     await page.waitForSelector('.shopbar-tab', { timeout: 5000 });
+    s = await state(page);
+    assert.equal(s.shut, false, 'a fold made by hand is not locked');
     await ready(page);
     await sleep(400);
     s = await state(page);
-    assert.deepEqual([s.folded, s.ready], [true, true], 'still folded after the press');
+    assert.deepEqual([s.folded, s.shut, s.ready], [true, true, true]);
     await ready(page);
     await sleep(400);
     s = await state(page);
-    assert.deepEqual([s.folded, s.ready], [false, false], 'cancelling unfolds it');
+    assert.deepEqual([s.folded, s.shut, s.ready], [true, false, false], 'still folded by hand, no longer locked');
+    await press(page, '.shopbar-tab__btn');
+    await sleep(300);
+    s = await state(page);
+    assert.deepEqual([s.folded, s.shut], [false, false]);
     assert.deepEqual(problems, []);
+    await page.close();
+  });
+
+  test('the shop is locked before the prep\'s main step', async () => {
+    const page = await browser.newPage();
+    await page.setViewport({ width: 1600, height: 900 });
+    for (const phase of ['ROUND_START', 'SP_DRAFT']) {
+      await page.goto(`${base}/dev/game-mock.html?phase=${phase}&render=fallback`, { waitUntil: 'networkidle0', timeout: 60000 });
+      await page.waitForSelector('.shopbar-tab', { timeout: 15000 });
+      const s = await state(page);
+      assert.deepEqual([s.folded, s.shut], [true, true], phase);
+    }
     await page.close();
   });
 });

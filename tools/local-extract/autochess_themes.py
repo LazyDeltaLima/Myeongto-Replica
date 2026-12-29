@@ -3,9 +3,9 @@
 
 Only 乌萨斯齐心团 (`ac_n_iron`, the 规程 season's reward theme) is read whole; the default theme `ac_n_initial` is the
 page's own hand-built HUD, and 可露希尔 (`ac_s_closur`) is not offered (maintainer decision 2026-11-15). Of the default
-theme only the shop effects are read (PARTS, export_part: the card's same-chess light and the upgrade box's level-up light,
-drawn after the official prefab — maintainer decision 2026-11-29): its themes/ac_n_initial/prefabs.json has `part` 1 and
-only those prefabs, each the root down to its effect node. 盟约's default look is read the same way from the EN client's
+theme only parts of the shop are read (PARTS, export_part: the card's same-chess light, the upgrade box's level-up light —
+maintainer decision 2026-11-29 — and the folded shop's locked panel): its themes/ac_n_initial/prefabs.json has `part` 1 and
+only those prefabs, each the root down to its part nodes. 盟约's default look is read the same way from the EN client's
 battle bundle (PARTS autochessbattle → themes/autochessbattle; --game-en, --cab-index-en). Ported by hand
 from upstream (sganggs/Stronghold-Protocol v0.4.0 tools/local-extract/autochess_themes.py and ui_components.py), cut to
 what the prefab renderer reads: no theme.json / layout.json packs, thumbnails, summary or canvas shop documents.
@@ -102,7 +102,7 @@ OTHER_THEMES = ('ac_n_initial', 'ac_s_closur')
 # are the official prefab's own nodes, clips and particles (maintainer decision 2026-11-29). theme id → its bundle, its
 # colour season (None: no skin colour row), the client it is read from (cn: SP_CLIENT_CN and --cab-index; en: SP_CLIENT
 # and --cab-index-en), the asset key prefix its prefabs are keyed under (None: Prefabs/, prefab_key) and {prefab key:
-# the effect node's path under the prefab root}: the node is walked whole, its ancestors only as the boxes it sits in
+# the paths of its nodes under the prefab root}: each node is walked whole, its ancestors only as the boxes it sits in
 # (part_shell). Written as themes/<id>/prefabs.json with `part` set and only those prefabs, with only the sprites,
 # materials and clips those nodes use (part_objects).
 PARTS = {
@@ -113,9 +113,10 @@ PARTS = {
         'root': None,
         'nodes': {
             # the shop card's same-chess light (AutoChessBattleShopCardView._repeatedFxNode)
-            'shop/autochess_shop_card_item': 'root/panel_main/btn_card/state_fx_triple',
-            # the upgrade box's level-up light (AutoChessBattleShopUpgradeView._upgradeAnim)
-            'shop/panel_shop_main': 'state_unfold/panel_unfold/root_layout/group_upgrade/fx_level_up',
+            'shop/autochess_shop_card_item': ('root/panel_main/btn_card/state_fx_triple',),
+            # the upgrade box's level-up light (AutoChessBattleShopUpgradeView._upgradeAnim), and the folded shop's locked
+            # panel (AutoChessBattleShopMainView._enableToggle): its bg_lock is another sprite than the button plate's
+            'shop/panel_shop_main': ('state_unfold/panel_unfold/root_layout/group_upgrade/fx_level_up', 'state_disable/btn_disable'),
         },
     },
     # 盟约's default look: the battle bundle of the EN client (the CN client has moved on to 规程) — the same effect nodes,
@@ -127,8 +128,9 @@ PARTS = {
         'client': 'en',
         'root': 'ui/autochess/[uc]autochessbattle/',
         'nodes': {
-            'shop/autochess_shop_card_item': 'root/panel_main/btn_card/state_fx_triple',
-            'shop/autochess_shop': 'main_view/state_unfold/panel_unfold/root_layout/group_upgrade/fx_level_up',
+            'shop/autochess_shop_card_item': ('root/panel_main/btn_card/state_fx_triple',),
+            'shop/autochess_shop': ('main_view/state_unfold/panel_unfold/root_layout/group_upgrade/fx_level_up',
+                                    'main_view/state_disable/btn_disable'),
         },
     },
 }
@@ -1485,6 +1487,25 @@ def walk_part(root, objects, book, key, path):
     return node
 
 
+def merge_part(into, node):
+    """Two walk_part trees of one prefab as one: the ancestors they share once (by name, in the order of the paths)."""
+    for child in node.get('children') or []:
+        same = next((c for c in into['children'] if c['name'] == child['name']), None)
+        if same is None:
+            into['children'].append(child)
+        else:
+            merge_part(same, child)
+    return into
+
+
+def walk_parts(root, objects, book, key, paths):
+    """A prefab root down to each of its part nodes (walk_part), in one tree."""
+    first, *rest = [walk_part(root, objects, book, key, path) for path in paths]
+    for node in rest:
+        merge_part(first, node)
+    return first
+
+
 def part_objects(root, objects, key, path):
     """{'Sprite': path ids, 'Material': path ids} of this bundle that a part's effect node (root's descendant at path) and
     the nodes under it point at from any component field: a part writes only those (盟约's battle bundle holds the whole
@@ -1570,13 +1591,14 @@ def export_part(theme_id, game, out_root, cab_index, log=print, table=None):
     sprites = tmp / 'sprites'
     roots = index_prefabs(env, objects, spec['root'])
     used = {'Sprite': set(), 'Material': set()}
-    for key, path in spec['nodes'].items():
+    for key, paths in spec['nodes'].items():
         if key not in roots:
             raise ThemeError(f'{theme_id}: no prefab {key}')
-        for kind, pids in part_objects(roots[key], objects, key, path).items():
-            used[kind] |= pids
+        for path in paths:
+            for kind, pids in part_objects(roots[key], objects, key, path).items():
+                used[kind] |= pids
     book = export_sprites(env, objects, sprites, used['Sprite'])
-    prefabs = {key: walk_part(roots[key], objects, book, key, path) for key, path in spec['nodes'].items()}
+    prefabs = {key: walk_parts(roots[key], objects, book, key, paths) for key, paths in spec['nodes'].items()}
     names = set()
     for node in prefabs.values():
         names |= part_clip_names(node)

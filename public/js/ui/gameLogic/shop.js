@@ -1,7 +1,7 @@
 // ui/gameLogic/shop.js — shop prices, merges, offers, the ready-funds prompt, the shop bar's fold on 准备. Re-exported from
 // ../gameLogic.js.
 
-import { GEO } from '../../../../shared/constants.js';
+import { GEO, PHASE } from '../../../../shared/constants.js';
 /** @import { Bag } from './shared.js' */
 import { isObj } from '../../../../shared/values.js';
 import { mergeTile, tileKey } from '../../../../shared/deploy.js';
@@ -196,16 +196,11 @@ export function readyOverflowPrompt(priv, { ready = true, autoplay = false } = {
 }
 
 /**
- * The shop bar follows the player's ready state (GitHub #138, the owner's decision of 2026-10-07): pressing 准备就绪 folds
- * the bar — the board is set, the fight is what to look at —, cancelling it unfolds the bar again. Read from the own CONFIRMED
- * state (m.private.ready — a refused 准备 folds nothing) and only a change inside one prep counts: the first state seen (a
- * reconnect in the middle of a prep, the prep's start), the new round's reset to not ready and anything outside a prep are
- * not a press. The player can still fold / unfold by hand in between.
- * @param {{ round: unknown, ready: boolean }|null|undefined} prev the own prep state seen last (null: none — outside a prep)
- * @param {{ round: unknown, ready: boolean }|null|undefined} cur the own prep state now (null outside a prep)
- * @returns {'fold'|'unfold'|null}
+ * Whether the shop is shut: it opens only in the prep's main step and while the player is not ready (the client's
+ * AutoChessGameStatus.shopValid, 공식 클라에서 확인). A shut shop shows folded with its locked panel and nothing unfolds it;
+ * the player's own fold (shopOpened) is a separate state, so cancelling the ready, or the next prep, shows the shop as it was.
+ * @param {string | null | undefined} phase @param {Bag | null | undefined} priv m.private
  */
-export function readyShopFold(prev, cur) {
-  if (!isObj(prev) || !isObj(cur) || prev.round !== cur.round || !!prev.ready === !!cur.ready) return null;
-  return cur.ready ? 'fold' : 'unfold';
+export function shopShut(phase, priv) {
+  return phase !== PHASE.PREP || !!priv?.ready;
 }

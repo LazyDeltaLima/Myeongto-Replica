@@ -125,7 +125,7 @@ import {
   terrainInfo, deviceInfo, deviceTipAt, noteDeviceUnits, deviceUnitsForEntry,
   shopBlockReason, stageOverrides, effectiveStage, watchTarget, dropFailureReason,
   previewEnemyKey, prepCamera, prepCameraFor, foldCamera, sideCamera, sideCameraOn, selectedTile, deployFoldsShop, deployFieldOf, fieldTile, panelSide, panelSlots, bondPopupPlace, unitLoadout, deployedRecord,
-  mergeTarget, modeOffBonds, readyFundsPrompt, readyOverflowPrompt, readyShopFold, ownerBandId, ownDiyRecord, ownStandIn, handFull, bagFull, isSoloMatch,
+  mergeTarget, modeOffBonds, readyFundsPrompt, readyOverflowPrompt, shopShut, ownerBandId, ownDiyRecord, ownStandIn, handFull, bagFull, isSoloMatch,
   normalizePicksDone,
 } from '../ui/gameLogic.js';
 import { toast } from '../ui/toasts.js';
@@ -543,7 +543,7 @@ function MatchScreen() {
 
   // latest values for event handlers bound once
   // (this render's values, `liveNow` below, and what is set after them on the way down)
-  /** @typedef {typeof liveNow & { penAvail: boolean, showShop: boolean, shopLocked: boolean, terrainStage: typeof ownStage | typeof baseStage,
+  /** @typedef {typeof liveNow & { penAvail: boolean, showShop: boolean, shopLocked: boolean, shut: boolean, terrainStage: typeof ownStage | typeof baseStage,
    *   terrainTile: (row: number, col: number) => number[], deviceBattle: boolean, showPrep: boolean }} LiveNow */
   const live = useRef(/** @type {LiveNow} */ ({}));
   // the field the own pieces are deployed on: the own board, or the player's half of the boss field in a boss round's
@@ -577,19 +577,6 @@ function MatchScreen() {
   const camRef = useRef(/** @type {{ kind: string, opts: Record<string, unknown> }} */ ({ kind: 'prep', opts: { rect: { ...GEO.NORMAL_RECT }, side: 'L' } }));
   // `over`: the board the pen was opened over — a watched field's id, null for the own prep board
   const penRef = useRef({ on: false, collapsed: false, over: /** @type {string | null} */ (null) });
-  // 准备就绪 folds the shop bar, cancelling it unfolds the bar again (GitHub #138; gameLogic readyShopFold): the board is set,
-  // the fight is what to look at — the board camera follows the fold like a hand-made one (the effect below). Inside the pen
-  // the bar is folded for itself: the state it returns to is the one that changes. The official 접기 상자 (shop art) is the
-  // same `collapsed` state, so it folds with it (maintainer decision 2026-10-09: the game folds the shop on ready too).
-  const readySeen = useRef(/** @type {{ round: unknown, ready: boolean } | null} */ (null));
-  useEffect(() => {
-    const cur = phase === PHASE.PREP && priv && alive && !watchingOther ? { round: pub?.round, ready: !!priv.ready } : null;
-    const change = readyShopFold(readySeen.current, cur);
-    readySeen.current = cur;
-    if (!change) return;
-    if (penRef.current.on) penRef.current.collapsed = change === 'fold';
-    else setCollapsed(change === 'fold');
-  }, [phase, pub?.round, priv?.ready, !!priv, alive, watchingOther]);
   const cancelFacingRef = useRef(() => {});
   /** `board`: the board this camera enters (as `penRef.over`), undefined for a camera move on the board already shown. */
   const setCam = useCallback((/** @type {string} */ kind, /** @type {Record<string, unknown> | undefined} */ opts, /** @type {string | null | undefined} */ board = undefined) => {
@@ -675,13 +662,19 @@ function MatchScreen() {
   // a selected piece folds the bar too, as in the official game, but the camera keeps the height of the shop state
   const selPiece = sel ? placeCtx.pieces.get(sel.uid) : null;
   const selNow = selectedTile({ tile: selPiece ? pieceTile(selPiece) : null, hold: selHold, editable, showPrep, pen, drag: !!drag, facing: !!facing });
-  const barCollapsed = collapsed || deployFold || !!selNow;
+  // the shop is shut outside the prep's main step and while the player is ready (gameLogic shopShut): the bar shows folded and
+  // locked, `collapsed` waits for it to open again (docs/rules/ui.md 「접힌 상점」)
+  const shut = showShop && shopShut(phase, priv);
+  live.current.shut = shut;
+  const barCollapsed = collapsed || shut || deployFold || !!selNow;
   // and as long as they last there is no way to unfold it: no 展开商店 button, no key (the official key sits on that button)
   const shopLocked = deployFold || !!selNow;
   live.current.shopLocked = shopLocked;
-  // the player's own 收起 or a held piece (the pen folds the bar for itself: the player's own state is the one it returns
+  /** A press on the locked shop only says so (the client's AutoChessBattleShopPanel.EventOnDisabledClick). */
+  const refuseShut = () => { matchToast(t('当前无法使用调度中心'), 'warn'); audio.sfx('error', { volume: 0.5 }); };
+  // the player's own 收起, the shut shop or a held piece (the pen folds the bar for itself: the player's own state is the one it returns
   // to) — the own prep board then takes the official shop-collapsed camera (public issue #5, gameLogic prepCameraFor)
-  const shopFolded = showShop && (pen ? penRef.current.collapsed : collapsed || deployFold);
+  const shopFolded = showShop && (shut || (pen ? penRef.current.collapsed : collapsed || deployFold));
 
   // own board (prep, or a battle field the player fights on) → the stage with the player's overrides; a teammate's
   // board → the plain stage (their overrides are not known here)
@@ -1795,7 +1788,8 @@ function MatchScreen() {
       if (act === 'shop') {
         if (!L.showShop || L.pen || L.shopLocked) return;
         e.preventDefault();
-        setCollapsed((c) => !c);
+        if (L.shut) refuseShut();
+        else setCollapsed((c) => !c);
         return;
       }
       if (L.pub?.phase !== PHASE.PREP || !L.priv) return;
@@ -2080,6 +2074,7 @@ function MatchScreen() {
       </div>` : null}
 
       ${showShop ? html`<${ShopBar} priv=${priv} editable=${editable} collapsed=${barCollapsed} canExpand=${!shopLocked} onCollapse=${setCollapsed}
+        locked=${shut} onLocked=${refuseShut}
         barRef=${barRef} offBonds=${offBonds} theme=${themePack} themeStill=${themeStill}
         onBuy=${buy} onLevel=${() => actions.levelUp()} onRefresh=${() => actions.refresh()} onFreeze=${() => actions.freeze()}
         onDetail=${(/** @type {string} */ id, /** @type {string} */ kind, /** @type {string | null | undefined} */ hint) => setDetail({ kind: kind === 'item' ? 'item' : 'chess', id, hint: hint || null })}
@@ -2089,7 +2084,7 @@ function MatchScreen() {
         onReward=${pickReward} onRewardLater=${() => setRewardMin(true)} onArm=${setArmedCard} />` : null}
 
       ${phase === PHASE.PREP && priv?.shop?.rewardOffer ? html`<${RewardOverlay} priv=${priv} minimized=${rewardMin || barCollapsed}
-        onMinimize=${(/** @type {boolean} */ m) => { setRewardMin(m); if (!m) setCollapsed(false); }} />` : null}
+        onMinimize=${(/** @type {boolean} */ m) => { if (!m && shut) { refuseShut(); return; } setRewardMin(m); if (!m) setCollapsed(false); }} />` : null}
 
       ${combat || mode === 'settle' ? html`<${CombatHud} pub=${pub} myId=${myId} watching=${watchingNow} myDone=${!!myDone && alive} waitBand=${tipType === 'WAIT_FINISH'}
         spectating=${!alive} spectator=${spectator} onWatch=${watchField}

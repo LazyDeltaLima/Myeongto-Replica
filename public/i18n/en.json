@@ -668,6 +668,7 @@
   "尚未就绪": "Not ready yet",
   "当前无法选择": "Cannot choose right now",
   "已准备就绪，取消准备后才能操作": "You are Ready; cancel Ready to make changes",
+  "当前无法使用调度中心": "Unable to use Dispatch Center",
   "该队友已被淘汰，无法查看其阵地": "This Teammate has been eliminated; their Field cannot be viewed",
   "自己": "Self",
   "联防（自己）": "Unite (Self)",

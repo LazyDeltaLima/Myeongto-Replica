@@ -18,6 +18,7 @@
 //
 //   shopArt(pack)        { cls, style } for the <section class="shopbar"> (ui/shopBar.js); pack: the match's theme or null
 //   shopFoldArt(pack)    { cls, style, theme } for the folded shop (.shopbar-tab): the prefabs' state_able, null without its art
+//   shopLockArt(pack)    the folded shop's locked panel (state_disable) as more variables, from the theme's or the default look's pack
 //   garrisonMarkUrl(c)   the card watermark: the type icon of the chess' 特质 (garrison eventTypeIcon — the prefab's
 //                        `garrison_icon`, 65×65 at 35 % alpha, its sprite set at run time through the card's
 //                        `_garrisonIcon`; matched against in-game screenshots 2026-10-06 — 刺玫 differs there, see the doc)
@@ -79,7 +80,7 @@ const THEME_NAME = Object.freeze({
 });
 /** The folded shop's sprites (state_able; css/shop-art.css 「the folded shop」): CSS variable → web key of autochess_shop,
  * and → the theme's sprite of panel_shop_main. The two prefabs share only the panel, the LEVEL box and the funds plate.
- * `state_disable`'s panel is not here: its sprite `bg_lock` shares its name with the grey button plate, the one extracted. */
+ * The locked panel (state_disable) comes from its prefab node (LOCK_NODES): its `bg_lock` shares its name with the grey button plate. */
 const FOLD = Object.freeze({
   '--sf-panel': 'shopPanel/bg_open_1', '--sf-level': 'shopPanel/level', '--sf-money': 'shopPanel/bg_money',
   '--sf-shadow': 'shopPanel/bg_open_shadow', '--sf-bubble': 'shopPanel/icon_dialog',
@@ -167,6 +168,12 @@ const IRON_FOLD_NODES = Object.freeze({
 /** CSS variable → [hub, sprite]: the LEVEL box's number is a white picture per level (img_text_num), in the node's colour. */
 const IRON_FOLD_HUBS = Object.freeze(Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`--sf-lv${n}`, ['shop_level_text_hub', `lv_${n}`]])));
 const IRON_FOLD_INK = Object.freeze({ '--sf-ink': ['shop/panel_shop_main', 'state_able/btn_open/root_level/root_level_num/img_text_num', 'image'] });
+/** The folded shop's locked panel (state_disable/btn_disable): where each prefab keeps it, and under it CSS variable → node.
+ * 规程's LEVEL box is its own sprite; 盟约's and 乌萨斯齐心团's is in the panel's picture. */
+const LOCK_ROOTS = Object.freeze([['shop/panel_shop_main', 'state_disable/btn_disable'], ['shop/autochess_shop', 'main_view/state_disable/btn_disable']]);
+const LOCK_NODES = Object.freeze({ '--sf-lock': 'bg', '--sf-locklevel': 'root_level/bg' });
+/** The number's colour: [node, which colour], the first the prefab has. */
+const LOCK_INK = Object.freeze([['root_level/level_num', 'text'], ['root_level/root_level_num/dynamic_text_num', 'text'], ['root_level/root_level_num/img_text_num', 'image']]);
 /** What the look cannot go without: the card frames, the upgrade box and the close plate. */
 const IRON_NEEDS = Object.freeze(['--sa-card-frame1', '--sa-up-normal', '--sa-close', '--sa-char', '--sa-refresh', '--sa-frozen']);
 
@@ -715,6 +722,20 @@ export function shopFoldArt(pack = null) {
     : null;
   foldCache = { m, p: pack, v };
   return v;
+}
+
+/**
+ * The locked panel's variables from the pack that holds the look's shop prefab: the match's theme (乌萨斯齐心团) or the
+ * default look's part extract (ui/shopBar.js defaultFxGroup). Null without it: css/shop-art.css greys the open panel.
+ * @param {import('./prefab/view.js').Pack | null | undefined} pack @returns {string | null}
+ */
+export function shopLockArt(pack) {
+  const at = LOCK_ROOTS.find(([prefab]) => pack?.doc?.prefabs?.[prefab]);
+  if (!pack || !at) return null;
+  const urls = packUrls(pack, Object.fromEntries(Object.entries(LOCK_NODES).map(([k, path]) => [k, [at[0], `${at[1]}/${path}`]])), {});
+  const ink = LOCK_INK.flatMap(([path, kind]) => packInks(pack, { '--sf-lockink': [at[0], `${at[1]}/${path}`, kind] }))[0];
+  if (!urls['--sf-lock'] || !ink) return null;
+  return [...Object.entries(urls).map(([k, u]) => `${k}:url("${u}")`), ink].join(';');
 }
 
 /**

@@ -124,7 +124,7 @@ describe('the key map: saved before the official defaults, and the actions added
   test('game.js: 调度中心 folds / unfolds the shop bar; the pause key alone pauses a solo battle (the ready key no more)', () => {
     const src = familySource('public/js/screens/game.js');
     assert.match(src, /live\.current\.showShop = showShop;/);
-    assert.match(src, /if \(act === 'shop'\) \{\n\s+if \(!L\.showShop \|\| L\.pen \|\| L\.shopLocked\) return;\n\s+e\.preventDefault\(\);\n\s+setCollapsed\(\(c\) => !c\);/);
+    assert.match(src, /if \(act === 'shop'\) \{\n\s+if \(!L\.showShop \|\| L\.pen \|\| L\.shopLocked\) return;\n\s+e\.preventDefault\(\);\n\s+if \(L\.shut\) refuseShut\(\);\n\s+else setCollapsed\(\(c\) => !c\);/);
     assert.match(src, /if \(act === 'pause'\) \{[\s\S]{0,400}togglePauseRef\.current\(!L\.paused\);/);
     assert.doesNotMatch(src, /act === 'ready' && \(L\.canPause/);
     assert.match(read('public/js/ui/hud.js'), /const key = hotkeyLabelOf\('pause'\);/);

@@ -33,7 +33,7 @@ import { priceTone, completesMerge, mergeTarget, shopBlockReason, chessLoadout, 
 import { chessPortraitUrl, itemIconUrl, profIconUrl, uiUrl, skillIconUrl, skillRecordIconUrl, moduleTypeIconUrl } from '../assetUrls.js';
 import { skinArt, skinPic } from './skins.js';
 import { data } from '../data.js';
-import { shopArt, shopFoldArt, garrisonMarkUrl, ironLevelUp, cardTriple, ironRoll } from './shopArt.js'; // local patch: the official shop look (css/shop-art.css)
+import { shopArt, shopFoldArt, shopLockArt, garrisonMarkUrl, ironLevelUp, cardTriple, ironRoll } from './shopArt.js'; // local patch: the official shop look (css/shop-art.css)
 import { RollFx } from './shopRollFx.js';
 import { ParticleHolder } from './prefab/particles.js';
 import { useGroupPack } from './prefab/view.js';
@@ -432,7 +432,8 @@ const SPECIAL_ROLL_MS = 1400; // card_whole_refresh_special's particle_ctrl stay
 /**
  * The bar.
  * `canExpand` false: the folded tab has no 展开商店 button (a piece is selected or held, the official game shows none).
- * @param {{ priv: ShopPriv | null | undefined, editable: boolean, collapsed: boolean, canExpand?: boolean,
+ * `locked`: the shop is shut (gameLogic shopShut) — folded, with the prefab's locked panel, and a press is `onLocked`.
+ * @param {{ priv: ShopPriv | null | undefined, editable: boolean, collapsed: boolean, canExpand?: boolean, locked?: boolean, onLocked?: () => void,
  *   onCollapse: (c: boolean) => void, onBuy: (i: number) => void, onLevel: () => void, onRefresh: () => void,
  *   onFreeze: () => void, onDetail: OnDetail, onDetailClose?: () => void, onRefuse?: (reason: string) => void,
  *   barRef: unknown, reward?: RewardOffer | null, onReward: (idx: number) => void, onRewardLater?: () => void,
@@ -442,7 +443,7 @@ const SPECIAL_ROLL_MS = 1400; // card_whole_refresh_special's particle_ctrl stay
  *   official UI theme (乌萨斯齐心团), whose shop sprites shopArt hands to css/shop-art.css; themeStill: that theme's motion
  *   is off (设置「主题动画」), so its level-up light does not play
  */
-export function ShopBar({ priv, editable, collapsed, canExpand = true, onCollapse, onBuy, onLevel, onRefresh, onFreeze, onDetail, onDetailClose, onRefuse, barRef,
+export function ShopBar({ priv, editable, collapsed, canExpand = true, locked = false, onLocked, onCollapse, onBuy, onLevel, onRefresh, onFreeze, onDetail, onDetailClose, onRefuse, barRef,
   reward = null, onReward, onRewardLater, onArm = null, offBonds = null, theme = null, themeStill = false }) {
   const shop = /** @type {ShopState} */ (priv?.shop || {});
   const slots = Array.isArray(shop.slots) ? shop.slots : [];
@@ -542,12 +543,14 @@ export function ShopBar({ priv, editable, collapsed, canExpand = true, onCollaps
   const remain = html`${t('剩余可放置角色：')}<b class=${cx('num', remaining === 0 && 't-orange')}>${remaining}</b>`;
   if (collapsed) {
     const fold = shopFoldArt(theme); // the official folded panel (css/shop-art.css 「the folded shop」), else upstream's CSS tab
+    const lock = locked && fold ? shopLockArt(fold.cls.includes('has-shop-iron') ? theme : defaultFx) : null;
     const name = t('展开商店');
     const face = !fold ? html`<${Icon} name="chevronLeft" />${name}` : fold.theme ? html`<span class="shopbar-tab__text">${name}</span>` : funds > 0 ? html`<i class="shopbar-tab__bubble"></i>` : null;
-    return html`<div class=${cx('shopbar-tab', fold?.cls)} style=${fold?.style} ref=${barRef}>
+    return html`<div class=${cx('shopbar-tab', fold?.cls, locked && 'is-shut', lock && 'has-lock-art')} style=${lock ? `${fold?.style};${lock}` : fold?.style} ref=${barRef}>
       ${fold ? html`<span class="shopbar-tab__remain">${remain}</span><div class="shopbar-tab__level" data-lv=${shop.level ?? 1}><b class="num">${shop.level ?? 1}</b></div>` : null}
       <div class="shopbar-tab__funds">${fold ? null : html`<${CoinGlyph} />`}<b class="num">${funds}</b></div>
-      ${canExpand ? html`<button type="button" class="shopbar-tab__btn" title=${t('展开商店（{key}）', { key: hotkeyLabelOf('shop') })} aria-label=${name} aria-keyshortcuts=${hotkeyLabelOf('shop')} onClick=${() => onCollapse(false)}>${face}</button>` : null}
+      ${locked ? html`<button type="button" class="shopbar-tab__btn" title=${t('当前无法使用调度中心')} aria-label=${name} aria-disabled="true" onClick=${() => onLocked?.()}>${face}</button>`
+        : canExpand ? html`<button type="button" class="shopbar-tab__btn" title=${t('展开商店（{key}）', { key: hotkeyLabelOf('shop') })} aria-label=${name} aria-keyshortcuts=${hotkeyLabelOf('shop')} onClick=${() => onCollapse(false)}>${face}</button>` : null}
     </div>`;
   }
 

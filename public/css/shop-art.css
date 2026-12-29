@@ -266,8 +266,8 @@
 
 /* ---- the folded shop (js/ui/shopArt.js shopFoldArt): the prefabs' state_able in the pose their fold clip ends in, in the
    screen's bottom-right corner — autochess_shop (盟约), panel_shop_main (规程, has-shop-theme; 乌萨斯齐心团's own, has-shop-iron). The box is the panel (bg);
-   every part's place is its prefab rect less the panel's. Not drawn: the Spine mascot with its matte (fold_mask_spine), and
-   state_disable — the client shows it once the player is ready, when our bar still unfolds. The bench ends left of the
+   every part's place is its prefab rect less the panel's. Not drawn: the Spine mascot with its matte (fold_mask_spine).
+   The locked panel (state_disable, `is-shut`) follows them. The bench ends left of the
    panel (test/ui/shop-fold.test.js), so the folded camera's band stays the corner's (ui/fieldHost.js hudBands). ---- */
 .shopbar-tab.has-fold-art {
   right: calc(var(--u) * -1.2); bottom: calc(var(--u) * -.6); width: calc(var(--u) * 182); height: calc(var(--u) * 195); padding: 0; border: 0; display: block;
@@ -345,6 +345,31 @@
 .shopbar-tab.has-shop-iron .shopbar-tab__text::before { left: calc(var(--u) * 12); top: calc(var(--u) * 6); width: calc(var(--u) * 6); height: calc(var(--u) * 13); transform: scaleX(-1); background: var(--sf-arrow) center / 100% 100% no-repeat; -webkit-mask: none; mask: none; }
 .shopbar-tab.has-shop-iron .shopbar-tab__btn:hover .shopbar-tab__text { color: #fff; filter: brightness(1.15); }
 .shopbar-tab.has-shop-iron .shopbar-tab__remain { right: calc(var(--u) * -3); }
+
+/* the shut shop's locked panel (state_disable/btn_disable, js/ui/shopArt.js shopLockArt) in place of the open one's picture; the
+   funds plate, the 展开 text, the hand bubble and the remaining count lie outside the two states and stay. 盟约: bg_lock 180×182
+   with the LEVEL box in it, its number 4.2 left of and 1.6 above the open panel's, hotspot 168×184, 3 in from both edges. 规程: bg_lock
+   and level_lock (no loop_bar) on the open panel's places. 乌萨斯齐心团: btn_big_disable 226×207, 2.9 in, LEVEL box and portrait
+   in it, hotspot 192×210 */
+.shopbar-tab.has-fold-art.has-lock-art { background: none; }
+.shopbar-tab.has-lock-art::before { content: ''; position: absolute; left: calc(var(--u) * -6.7); top: calc(var(--u) * 6.6); width: calc(var(--u) * 180); height: calc(var(--u) * 182); background: var(--sf-lock) center / 100% 100% no-repeat; pointer-events: none; }
+.shopbar-tab.has-lock-art .shopbar-tab__level { left: calc(var(--u) * -11.7); top: calc(var(--u) * 93.9); background: none; }
+.shopbar-tab.has-lock-art .shopbar-tab__level b { color: var(--sf-lockink); }
+.shopbar-tab.has-fold-art.has-lock-art .shopbar-tab__btn { left: calc(var(--u) * 9.8); top: calc(var(--u) * 7.4); width: calc(var(--u) * 168); height: calc(var(--u) * 184); }
+.shopbar-tab.has-lock-art .shopbar-tab__bubble { left: calc(var(--u) * 46.6); top: calc(var(--u) * 38.9); } /* where the open panel has it: the button moved */
+.shopbar-tab.has-lock-art.has-shop-theme::before { left: 0; top: 0; width: 100%; height: 100%; }
+.shopbar-tab.has-lock-art.has-shop-theme .shopbar-tab__level { left: calc(var(--u) * -18.5); top: calc(var(--u) * 55.5); background: var(--sf-locklevel) center / 100% 100% no-repeat; }
+.shopbar-tab.has-lock-art.has-shop-theme .shopbar-tab__level::before { display: none; }
+.shopbar-tab.has-fold-art.has-lock-art.has-shop-theme .shopbar-tab__btn { left: calc(var(--u) * 9); top: calc(var(--u) * 2); width: calc(var(--u) * 186); height: calc(var(--u) * 210); }
+.shopbar-tab.has-lock-art.has-shop-iron::before { left: calc(var(--u) * -39.9); width: calc(var(--u) * 226); }
+.shopbar-tab.has-lock-art.has-shop-iron .shopbar-tab__level { left: calc(var(--u) * -40); top: calc(var(--u) * 54); background: none; }
+.shopbar-tab.has-lock-art.has-shop-iron .shopbar-tab__level b { background: var(--sf-lockink); }
+.shopbar-tab.has-lock-art.has-shop-iron .shopbar-tab__level::after { display: none; }
+.shopbar-tab.has-fold-art.has-lock-art.has-shop-iron .shopbar-tab__btn { left: calc(var(--u) * -3); top: calc(var(--u) * -3); width: calc(var(--u) * 192); height: calc(var(--u) * 210); }
+.shopbar-tab.has-lock-art.has-shop-iron .shopbar-tab__text { left: calc(var(--u) * 100); }
+/* without the locked art (no local extract, or its pack still loading) the panel shown is only greyed */
+.shopbar-tab.is-shut:not(.has-lock-art) { filter: grayscale(1) brightness(.6); }
+.shopbar-tab.is-shut .shopbar-tab__btn { cursor: default; }
 
 /* ---- promotion reward / special refresh header: as tall as the cards ---- */
 .shopbar.has-shop-art .rwtag { width: calc(var(--u) * 84); height: calc(var(--u) * 176); gap: calc(var(--u) * 4); padding: calc(var(--u) * 6) calc(var(--u) * 4); overflow: hidden; }
