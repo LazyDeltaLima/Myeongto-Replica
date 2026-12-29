@@ -200,6 +200,10 @@ export const OUT_OF_REACH = {
     'ON_CUSTOM_TRIGGER.skchr_aphris_2_change_dir': 'only with a 中继器 on her path (AphrisAudioBehaviour): test/content/op_aphris.test.js 「the sounds of her path」',
     'ON_CUSTOM_TRIGGER.skchr_aphris_3_change_dir': 'only with a 中继器 on her path (AphrisAudioBehaviour): test/content/op_aphris.test.js 「the sounds of her path」',
   },
+  char_2012_typhon: {
+    'ON_SPINE_EVENT_TRIGGER.char_2012_typhon.draw_bow': SPINE,
+    'ON_SPINE_EVENT_TRIGGER.char_2012_typhon.skill_storage': SPINE,
+  },
   char_4080_lin: {
     'ON_BUFF_START.lin_t_1[audio]': `her 琉璃璧 breaks on a hit over 200, and ${NO_HIT}: test/content/op_lin.test.js sees its 'lin:burst' events`,
   },

@@ -6278,6 +6278,30 @@
    "reset": 0,
    "state": 1
   },
+  "skchr_typhon_2": {
+   "ability": null,
+   "buff": 1,
+   "cls": "cast",
+   "frames": 2,
+   "reset": 0,
+   "state": 1
+  },
+  "skchr_typhon_3": {
+   "ability": null,
+   "buff": 1,
+   "cls": "cast",
+   "frames": 2,
+   "reset": 0,
+   "state": 1,
+   "trig": {
+    "extend": 0,
+    "min": 1,
+    "motion": 3,
+    "post": 27,
+    "sel": "range",
+    "side": 2
+   }
+  },
   "skchr_udflow_1": {
    "ability": null,
    "buff": 1,

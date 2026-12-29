@@ -314,6 +314,7 @@ export const KEY_FX = Object.freeze(/** @type {Record<string, FxSpec | readonly 
   'skill:zuole:barrier3': keyedAll('zuole_s_3[shield]', 'zuole', OWN),
   // (2026-12-14, official client) 止颂 T2 痛楚砺刃: lessng_t2[add_atk] (LIMITED add_atk_duration, overrideEffectKey lessng_buff_01)
   // on him at each damage he takes — the sim's talent buff, refreshed as it is
+  'talent:typhon:fang': cite('typhon_t_1[def_penetrate]', ['typhon', 'typhon_buff_01', OWN]),   // 提丰 锐如兽牙 while it holds a stack
   'talent:lessng:pain': keyed('lessng_t2[add_atk]', 'lessng', OWN),
   // (2026-12-14, official client) 止颂 S1's ready hint: lessng_a[s1_eff] creates lessng_s1[eff] (INFINITY, lessng_skill_01_hint)
   // while his SP ratio is 1 (FilterByTargetSpRatio) and his next damage output finishes it — the sim's status (op-lessng.js)

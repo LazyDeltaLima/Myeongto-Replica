@@ -146,6 +146,7 @@ const KNOWN = {
 
 /** The template rows whose prefab nothing in render/ plays: 'key|prefab' → reason (test/helpers/fxBindings.js unplayed). */
 const UNPLAYED = {
+  'typhon_e_003_t_2[mark]|typhon_equipment_01': 'unconditional',
   // 国度 (自选), 赫德雷 and 机械师 (规程 pieces), 2026-11-08: kit events not wired to their template rows yet (bundle fx-V)
   // 奥尔佳 and 阿米娅's 医疗 form (规程 pieces), 2026-11-08: S2's debuff on her target, the trait heal's hit — kit events not wired yet (bundle fx-V)
   // 铸铁 (a 规程 piece), 2026-11-10: 佣兵之韧's ASPD buff once her kill count is done — the kit's buff not wired to its row yet (bundle fx-V)

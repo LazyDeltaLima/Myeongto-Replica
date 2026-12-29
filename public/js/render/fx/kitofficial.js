@@ -349,6 +349,8 @@ export const KIT_OFFICIAL = {
     // on the enemy (`_constDirection` UP: the prefab turns with nothing). Its GatherEffect ability's `_hitEffects` only lists it
     dminon: cite(['dminon_t_1[dmg]', 'char_4246_dminon/Others/Direction/CommonAbilities/GatherEffect'], (o) => (o.k === 'dminon_t_1[dmg]' ? { play: [once('dminon_talent_hit_01', 'id')] } : null)),
     // 林's 琉璃璧 breaking (op-lin.js burst): lin_t_1[damage]'s CreateEffect on each enemy it strikes
+    // 提丰 S3's arrows (op-typhon.js rain): tyohon_s_3[damage] ON_BUFF_FINISH, its AdvancedApplyDamage and CreateEffect on the enemy
+    typhon: cite('tyohon_s_3[damage]', (o) => (o.k === 'tyohon_s_3[damage]' ? { play: [once('typhon_skill_03_hit_02', 'id')] } : null)),
     lin: cite('lin_t_1[damage]', (o) => (o.k === 'lin_t_1[damage]' ? { play: [once('lin_passive_hit_01', 'id')] } : null)),
     // (2026-11-05) 矩 S2's extra damage: ju_s_2[damage] ON_BUFF_FINISH, its AdvancedApplyDamage and hit_02 on the enemy (its start: juExtra)
     ju: cite('ju_s_2[damage]', (o) => (o.k === 'ju_s_2[damage]' ? { play: [once('ju_skill_02_hit_02', 'id')] } : null)),
@@ -899,6 +901,10 @@ export const KIT_OFFICIAL = {
     // ON_BUFF_FINISH creates the closing one; aphris_sk3[on_finish] (aphris_skill_03_buff_01) is on her from then (op-aphris.js)
     aphris: cite(['aphris_sk3[charge-vfx]', 'aphris_sk3[on_finish]'], (o) => (o.k === 'aphris:s3charge' ? { play: [{ n: 'aphris_skill_03_charge_01', on: 'op', life: Math.max(0.05, Number(o.t) || 0) }] }
       : o.k === 'aphris:s3on' ? { play: [once('aphris_skill_03_charge_01_end'), { n: 'aphris_skill_03_buff_01', on: 'op', life: 'skill' }] } : null)),
+    // 提丰 S3 on the enemy `id`: projectile_chr_typhon_s3_aim's `_mainEffect` and `_effectsToTargetWhenStart` while she aims at it, and
+    // tyohon_s_3[damage]'s ON_BUFF_START as an arrow picks it
+    typhon: cite(['projectile_chr_typhon_s3_aim', 'tyohon_s_3[damage]'], (o) => (o.k === 'typhon:mark' ? { play: [{ n: 'typhon_skill_03_mark_02', on: 'id', life: 'skill' }, { n: 'typhon_skill_03_mark_01', on: 'id', life: 'skill' }] }
+      : o.k === 'typhon:arrow' ? { play: [once('typhon_skill_03_hit_01', 'id')] } : null)),
     // 林's 琉璃璧 breaking on its holder `id`: lin_t_1's CreateEffect, 流光乍裂's lin_t_1_s_3[common] / [refresh] the wider one
     lin: cite(['lin_t_1', 'lin_t_1_s_3[common]', 'lin_t_1_s_3[refresh]'], (o) => (o.k === 'lin:burst' ? { play: [once('lin_passive_range_01', 'id')] }
       : o.k === 'lin:burst3' ? { play: [once('lin_passive_range_02', 'id')] } : null)),

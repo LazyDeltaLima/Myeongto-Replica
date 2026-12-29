@@ -150,7 +150,7 @@ const LASTING = {
   heldFlights: 'filled anew every frame', tileInsts: 'filled anew every frame',
   perfBy: 'the perf HUD\'s, emptied as it is read', recent: 'the debug page\'s log, 24 long',
   occTiles: 'the occluders\' tiles, remade in teardown()',
-  SHARED_BUNDLES: 'constant', STAND_IN: 'constant', TPL_BUNDLES: 'constant', XI_HIT: 'constant', ROCK_HIT: 'constant', SHATTERS: 'constant', BLOCK_SRC: 'constant', KIT_OWNED: 'constant',
+  SHARED_BUNDLES: 'constant', STAND_IN: 'constant', TPL_BUNDLES: 'constant', XI_HIT: 'constant', ROCK_HIT: 'constant', SHATTERS: 'constant', BLOCK_SRC: 'constant', KIT_OWNED: 'constant', CLIP_OWNED: 'constant',
   NO_VIEWS: 'constant', AC_NO_BORN: 'constant', SWITCH_ONLY: 'constant', SOUL_KINDS: 'constant',
 };
 /**

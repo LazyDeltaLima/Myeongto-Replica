@@ -2213,3 +2213,17 @@
 - 이펙트·소리: 유리벽 `lin_buff_01`(상태 `lin:glass`), 막음 `lin_block_01`, 깨짐 `lin_passive_range_01`(S3 `_02`)·`lin_passive_hit_01`, 소리 `lin_t_1[audio]`. S3 공격 클립 셋의 시전 이펙트는 공격마다만 나온다. [화면 미확인]
 - golden: 새 선발의 줄은 새 전투에서 시작한다(`tools/golden.mjs DIY_OPENS_BATTLE`) — 자리가 남은 앞 전투에 섞이면 저장된 전투가 움직인다.
 - 시험: `test/content/op_lin.test.js`(실제 경기 경로 포함).
+
+## 선발 추가 티폰 (2026-12-29, 관리자 결정)
+
+- 결정·데이터: 티폰(`char_2012_typhon`, 6성 스나이퍼 — 공성사수)을 맹약 하반기와 규정의 선발에. 맹약은 협동(사미는 핵심 맹약이 없음). 소환물 없음. 한국어 문구는 KR 공식 표.
+- 키트(`server/sim/content/kits/ops/op-typhon.js`): upstream 키트를 가져와 공식 클라에서 확인한 값으로 고쳤다.
+  - 재능 1(`typhon_t_1`): 공격마다가 아니라 피해 계산(`ON_CALCULATE_DAMAGE`)마다 한 중첩 — S2의 두 화살이 하나씩. 그 피해부터 적용되고, 회피된 타격도 쌓는다. S3에서는 화살비가 떨어질 때만(`typhon_s_3[t_1_flag]` 0.03초).
+  - 재능 2(`typhon_t_2[first_damage]`): 피해 계산에서 표식·배율·정지를 함께 건다. 회피된 타격도 표식을 쓰고 정지를 건다. 시전 전에 쏜 화살이 스킬 중에 맞아도 쓴다.
+  - 모듈 SIE-X(`typhon_trait_e`)·SIE-Y(`typhon_e_003_tr`): 거르기가 없어 S3 화살비에도 곱한다(upstream은 일반 공격만). ISW-A는 통합 전략 전용이라 능력치만.
+  - S2: 기절은 피해보다 먼저(`_activeBuffs`). 배치 뒤 첫 사용은 20초, 그 뒤는 끝나지 않음.
+  - S3: 모드가 바뀌며 공격이 바로 준비되고(`_restartFSM`), 조준하는 1.05초 동안 공격하지 않는다(`typhon_s_3[Disarmed]`). 표식(반경 1.3)이 0.2초마다 적에게 `typhon_s_3[flag]`(0.21초)를 걸고, 공격 대상은 그 가운데 가장 무거운 적. 화살은 0.1초마다 무작위 적을 고르고(0.7초 안에서 4발까지) 0.23초 뒤 피해와 기절을 준다. 취소된 피해면 기절은 없다.
+- 데이터 도구: 시전 클립이 없는 능력(S2의 둘째 화살 `S2SecondShot`)의 투사체는 그 모드의 공격 클립에서 나간다(`tools/build-data.mjs throwClip`). 스킬 트리거 정렬 27(MASS_DES)을 `targeting.js trigFirst`가 안다.
+- 이펙트·소리: 표식 `typhon_skill_03_mark_01`·`_02`, 화살 `typhon_skill_03_hit_01`·`_02`, 재능 1 `typhon_buff_01`, 화살비 소리 `s3_hit_audio`. [화면 미확인]
+- 남은 것: S2 둘째 사용의 모드 `S2+` 클립(`Skill_2_2_*`)을 안 그린다(`test/render/clip-coverage-list.js`).
+- 시험: `test/content/op_typhon.test.js`(실제 경기 경로 포함).

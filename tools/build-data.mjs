@@ -4328,7 +4328,7 @@ function opShot(ctx, charId, charSkills) {
   };
   // a skill's own shot (`skills[prefabId]`: its prefab's ability fires it) for a skill with no mode and no table duration —
   // its next attack / its bullets (维什戴尔 S1, 号角 S1); a timed skill's projectile is an ability of its own (`throws`)
-  const ownShot = (sk, timed) => {
+  const ownShot = (sk, timed, m) => {
     const lv = ctx.skillTable?.[sk?.skillId]?.levels?.at?.(-1);
     const a = src.skills?.[lv?.prefabId ?? sk?.skillId];
     const d = Number(lv?.duration);
@@ -4336,18 +4336,18 @@ function opShot(ctx, charId, charSkills) {
     const shot = { key: a.key, ...(a.mount ? { mount: a.mount } : {}), ...proj(a.key), ...abilityFace(a),
       ...(a.combat ? { combat: 1 } : {}), ...drones(a.drone) };
     // `clip` / `at`: the clip and clip time it leaves at (throwClip; opMounts turns them into its `from`)
-    return fliesFromPoint(shot) ? { ...shot, ...throwClip(ctx, charId, sk) } : shot;
+    return fliesFromPoint(shot) ? { ...shot, ...throwClip(ctx, charId, sk, m) } : shot;
   };
   const base = rec(0);
   const skillMode = ctx.charModes[charId]?.skillMode ?? null;
   const skills = [];
   for (let i = 0; i < charSkills.length; i++) {
     const m = attackModeIndex(charId, t.modes, i, skillMode);
-    skills.push(m > 0 ? rec(m) : ownShot(charSkills[i], false));
+    skills.push(m > 0 ? rec(m) : ownShot(charSkills[i], false, m));
   }
   // (2026-12-09) a timed skill's own projectile, by skill index (null for the others): the one its prefab's ability throws
   // — the kit flies it at its `speed` (미스 크리스틴 S2's spirit, 截云 S2's disc) and the view on its arc (fxgame.js skillShotOut)
-  const throws = charSkills.map((sk) => ownShot(sk, true));
+  const throws = charSkills.map((sk, i) => ownShot(sk, true, attackModeIndex(charId, t.modes, i, skillMode)));
   const thrown = throws.some(Boolean) ? { throws } : {};
   // (2026-12-15) the projectiles a buff of hers shoots (op_projectiles.py buff_emits: 逻各斯 T1 logos_t_1, S1 logos_s_1[kill]),
   // by buff key — `points` [{ mount, mp, from?, skillFrom? }] where it may leave (a `group`: one of them per projectile, by `loop`;
@@ -4376,9 +4376,11 @@ function opShot(ctx, charId, charSkills) {
  * the skin's key table —, the begin clip of its ThreePartChannelingAnimation or the oneshot clip of its ThreePartAnimation
  * (雪猎 S2); `_preDelay`, or with `_waitForAttackEvent` the clip's OnAttack frame) → { clip, at }, the pose opMounts needs.
  * Where the prefab shoots with another ability than that row's, the clip is the shooting one's (op_projectiles.py `anim`:
- * 号角 S1 Skill_1_B; the row is her blocked melee blow's Skill_1_A). Throws on one it cannot time.
+ * 号角 S1 Skill_1_B; the row is her blocked melee blow's Skill_1_A). An ability that plays no clip (the row's is null) is cast
+ * by the skill's attack (提丰 S2's second arrow, S2SecondShot): it leaves in the attack clip of the skill's mode. Throws on one
+ * it cannot time.
  */
-function throwClip(ctx, charId, sk) {
+function throwClip(ctx, charId, sk, mode) {
   const prefab = ctx.skillTable?.[sk?.skillId]?.levels?.at?.(-1)?.prefabId ?? sk?.skillId;
   const row = ctx.skillCast.skills?.[prefab];
   if (!row) return null;
@@ -4388,6 +4390,11 @@ function throwClip(ctx, charId, sk) {
   const keys = shoots && shoots !== ab?.anim ? [shoots, `${shoots}_Loop`] : [ab?.clip, ab?.anim, ab?.anim && `${ab.anim}_Loop`, ab?.chan?.begin, ab?.three?.oneshot];
   const clip = keys.find((n) => n && sp?.animations?.[n] > 0);
   const at = ab?.wait === 0 ? ab.pre : sp?.hits?.[clip]?.[0];
+  if (row.ability === null && shoots === undefined) {
+    const own = mode > 0 ? ctx.attackTiming.ops?.[charId]?.attack?.[mode]?.anim : null;
+    const hit = own ? sp?.hits?.[own]?.[0] : undefined;
+    if (own && Number.isFinite(hit)) return { clip: own, at: Math.round(hit * 1000) / 1000 };
+  }
   if (!clip || !Number.isFinite(at)) throw new Error(`${charId} ${sk.skillId}: no clip and time for the projectile it throws (${JSON.stringify(ab)?.slice(0, 200)}) — tools/assets/local-skill-cast.json, docs/rules/sim.md 「투사체의 출발·도착 점」`);
   return { clip, at: Math.round(at * 1000) / 1000 };
 }

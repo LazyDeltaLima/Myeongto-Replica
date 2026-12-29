@@ -340,17 +340,17 @@ export function sortEnemyTargets(battle, attacker, cands, priority) {
 
 /**
  * The `_postFilter` sorts (FilterUtil.FilterType) trigFirst models: ALL 0 (no sort: the range query's first), HATRED_DES 4,
- * DIST_TO_SOURCE_DES 10, DIST_TO_SOURCE_ASC 11, HP_DES 15, HATRED_DES_BLOCKED_FIRST 33. tools/build-data.mjs stops on an
+ * DIST_TO_SOURCE_DES 10, DIST_TO_SOURCE_ASC 11, HP_DES 15, MASS_DES 27, HATRED_DES_BLOCKED_FIRST 33. tools/build-data.mjs stops on an
  * enemy skill trigger with another one (docs/rules/sim.md 「스킬 프리팹의 대상 트리거」).
  */
-export const TRIG_SORTS = new Set([0, 4, 10, 11, 15, 33]);
+export const TRIG_SORTS = new Set([0, 4, 10, 11, 15, 27, 33]);
 
 /**
  * The first of the enemies `cands` a skill trigger's selector (`_postFilter` `post`) takes — `SelectorTrigger.target` (the
  * first of `TargetSelector.FindTargets`, docs/rules/render.md 「공격 방향」). The client's `FilterUtil.Filter` keeps the
  * candidates of the smallest (prior weight, weight): `_Filter_HatredDes` −`Entity.get_hatred` (taunt level × a large
  * constant − the remaining route), `_Filter_DistToSourceAsc` / `Des` ± the squared distance of the map positions to the unit,
- * `_Filter_HpDes` −HP then −hatred, `_Filter_HatredDesBlockedFirst` an enemy that something blocks then −hatred (공식 클라에서
+ * `_Filter_HpDes` −HP then −hatred, `_Filter_MassDes` −MASS_LEVEL then −hatred, `_Filter_HatredDesBlockedFirst` an enemy that something blocks then −hatred (공식 클라에서
  * 확인). Ties go by the remaining route, then the spawn order. `post` 0 (ALL): the first candidate as found. null: none.
  * @param {Battle} battle @param {{ x: number, y: number }} src @param {Unit[]} cands @param {number} [post]
  * @returns {Unit | null}
@@ -365,8 +365,9 @@ export function trigFirst(battle, src, cands, post) {
   const cmp = post === 10 ? (x, y) => d2(y) - d2(x) || hatred(x, y)
     : post === 11 ? (x, y) => d2(x) - d2(y) || hatred(x, y)
       : post === 15 ? (x, y) => y.hp - x.hp || hatred(x, y)
-        : post === 33 ? (x, y) => (x.blockedBy ? 0 : 1) - (y.blockedBy ? 0 : 1) || hatred(x, y)
-          : hatred;
+        : post === 27 ? (x, y) => y.weight - x.weight || hatred(x, y)
+          : post === 33 ? (x, y) => (x.blockedBy ? 0 : 1) - (y.blockedBy ? 0 : 1) || hatred(x, y)
+            : hatred;
   let best = cands[0];
   for (let i = 1; i < cands.length; i++) if (cmp(cands[i], best) < 0) best = cands[i];
   return best;

@@ -1142,7 +1142,7 @@ function diyLayout(stageId, wanted) {
  * The picks that open a battle of their own, though the one before has room left: an operator added to the pool must not join (and
  * so change) a battle the golden already stores. A pick whose rows start a battle anyway needs no entry.
  */
-const DIY_OPENS_BATTLE = new Set(['char_4080_lin']);
+const DIY_OPENS_BATTLE = new Set(['char_4080_lin', 'char_2012_typhon']);
 
 /** The configurations of each diy battle: 12, or up to a pick of DIY_OPENS_BATTLE. @param {ReturnType<typeof diyConfigs>} configs */
 function diyChunks(configs) {

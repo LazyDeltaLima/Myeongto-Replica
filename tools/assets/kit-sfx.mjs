@@ -675,6 +675,11 @@ export const KIT_HIT_BANKS = Object.freeze({
   'aphris:turn3': 'battle.ON_CUSTOM_TRIGGER.skchr_aphris_3_change_dir',
   'aphris:s3on': 'battle.ON_ABILITY_START.skchr_aphris_3.2',
   // 林's 琉璃璧 breaking: the `audioSignal` of lin_t_1[disable], or of the lin_t_1[audio] a knock-out in 流光乍裂 makes instead
+  // 提丰: S3's arrows landing (typhon_s_3[t_1_flag]'s audioSignal, as tyohon_s_3[damage] ends), each S3 attack finishing, and the
+  // first arrow of an S2 attack (projectile_chr_typhon_s2_1) stopping
+  'typhon:rain': 'battle.ON_BUFF_START.s3_hit_audio',
+  'typhon:s3finish': 'battle.ON_ABILITY_ATTACK_FINISH.char_2012_typhon.attack.4',
+  'typhon:s2stop': 'battle.ON_PROJECTILE_STOP.projectile_chr_typhon_s2_1',
   'lin:burst': 'battle.ON_BUFF_START.lin_t_1[audio]',
   'lin:burst3': 'battle.ON_BUFF_START.lin_t_1[audio]',
 });

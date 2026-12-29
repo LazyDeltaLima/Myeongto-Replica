@@ -51,7 +51,9 @@ const PICKS = [...Object.values(CHAR), 'char_1052_kalts2', 'char_4231_clemnt', '
   // 谬因 (2026-12-29): a pick of both seasons
   'char_4229_aphris',
   // 林 (2026-12-29): a pick of both seasons
-  'char_4080_lin'];
+  'char_4080_lin',
+  // 提丰 (2026-12-29): a pick of both seasons
+  'char_2012_typhon'];
 /** The picks 盟约 offers: PICKS less its own chess (test/helpers/seasonPicks.js). */
 const HERE = seasonPicks(CHESS);
 const STONE = 'token_10064_wang_stone1';

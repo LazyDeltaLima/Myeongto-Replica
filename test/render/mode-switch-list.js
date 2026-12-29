@@ -10,6 +10,10 @@
 
 export const MODE_SWITCH_STATUS = Object.freeze({
   char_4041_chnut: { 'S2 S2(Down)': 'ok: modes.json downMode (chnut_s_2[switch_mode] CheckCharacterDefaultDirection DOWN): deployed facing down her S2 attacks are drawn in it — the same attack and effects; its Skill2_Down_* clips are render.md\'s' },
+  char_2012_typhon: {
+    'S2 S2+': 'ok: the second and later casts of a deployment (typhon_s_2[switch_mode] on typhon_s_2[switch_mode_inf]): the same attack and effects as S2; its Skill_2_2_* clips are clip-coverage-list.js\'s',
+    'S2 S2+[DOWN]': 'ok: the same, deployed facing down: the same attack and effects as S2',
+  },
   char_4230_mcnist: {
     'S2 S2_Down': 'ok: modes.json downMode (mcnist_s_2_mode CheckCharacterDefaultDirection DOWN → 3): deployed facing down her S2 attacks are drawn in it, its attack start mcnist_skill_02_start_01_down',
     'S3 S1': 'ok: not hers — mcnist_s_3_projectile_token\'s SwitchMode 1 is on its BUFF_OWNER, the 结构性原理 the charge moves (then InstantKill)',

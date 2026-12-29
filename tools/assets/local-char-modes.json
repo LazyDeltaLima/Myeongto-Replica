@@ -8522,6 +8522,202 @@
    }
   ]
  },
+ "char_2012_typhon": {
+  "modes": [
+   "Default",
+   "S2",
+   "S2+",
+   "S2+[DOWN]",
+   "S3"
+  ],
+  "proj": [
+   [
+    "projectile_chr_typhon"
+   ],
+   [
+    "projectile_chr_typhon_s2_1"
+   ],
+   [
+    "projectile_chr_typhon_s2_1"
+   ],
+   [
+    "projectile_chr_typhon_s2_1"
+   ],
+   [
+    "projectile_chr_typhon_s3",
+    "projectile_chr_typhon_s3_aim"
+   ]
+  ],
+  "cast": [
+   [
+    "typhon_attack_01_start"
+   ],
+   [
+    "typhon_skill_02_start"
+   ],
+   [
+    "typhon_skill_02_start"
+   ],
+   [
+    "typhon_skill_02_start"
+   ],
+   [
+    "typhon_skill_03_start_03",
+    "typhon_skill_03_start_04"
+   ]
+  ],
+  "hit": [
+   [
+    "typhon_attack_01_hit"
+   ],
+   [
+    "typhon_skill_02_hit"
+   ],
+   [
+    "typhon_skill_02_hit"
+   ],
+   [
+    "typhon_skill_02_hit"
+   ],
+   []
+  ],
+  "trail": [
+   [
+    "typhon_attack_01_trail"
+   ],
+   [
+    "typhon_skill_02_trail"
+   ],
+   [
+    "typhon_skill_02_trail"
+   ],
+   [
+    "typhon_skill_02_trail"
+   ],
+   []
+  ],
+  "attach": [
+   [],
+   [],
+   [],
+   [],
+   [
+    "typhon_skill_03_start_05"
+   ]
+  ],
+  "castOpt": [
+   {
+    "typhon_attack_01_start": {
+     "s": 4,
+     "e": 3,
+     "o": 0
+    }
+   },
+   {
+    "typhon_skill_02_start": {
+     "s": 4,
+     "e": 3,
+     "o": 0
+    }
+   },
+   {
+    "typhon_skill_02_start": {
+     "s": 4,
+     "e": 3,
+     "o": 0
+    }
+   },
+   {
+    "typhon_skill_02_start": {
+     "s": 4,
+     "e": 3,
+     "o": 0
+    }
+   },
+   {
+    "typhon_skill_03_start_03": {
+     "s": 2,
+     "e": 3,
+     "o": 0
+    },
+    "typhon_skill_03_start_04": {
+     "s": 2,
+     "e": 3,
+     "o": 0
+    }
+   }
+  ],
+  "start": "typhon_birth_01",
+  "skillMode": [
+   null,
+   1,
+   4
+  ],
+  "ammoEnd": {
+   "skchr_typhon_3": "cast"
+  },
+  "switchTo": [
+   [],
+   [
+    1,
+    2,
+    3
+   ],
+   [
+    4
+   ]
+  ],
+  "noRestart": [
+   [],
+   [
+    0,
+    1,
+    2,
+    3
+   ],
+   []
+  ],
+  "downMode": [
+   0,
+   1,
+   3,
+   3,
+   4
+  ],
+  "skills": [
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "common_ignite_attack"
+    ],
+    "target": [],
+    "targetBuff": []
+   },
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "typhon_skill_02_buff_02"
+    ],
+    "target": [
+     "typhon_skill_02_hit"
+    ],
+    "targetBuff": []
+   },
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "typhon_skill_03_buff_01",
+     "typhon_skill_03_buff_02",
+     "typhon_skill_03_start_01"
+    ],
+    "target": [],
+    "targetBuff": []
+   }
+  ]
+ },
  "char_2015_dusk": {
   "modes": [
    "Default",
