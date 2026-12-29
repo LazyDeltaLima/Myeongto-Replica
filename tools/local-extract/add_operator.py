@@ -12,12 +12,12 @@ each with its own flags; this runs them in order for the given operators only, s
                     from the client that has its charpack: the renderer finds a prefab by name in the operator's own bundle)
   3. mount points   char_points.py --id                 (same client)
   4. sound cues     char_audio.py --id                  (same client)
-  5. attack timing  attack_timing.py --id               (EN, then CN for what EN lacks)
-  6. projectiles    op_projectiles.py --id              (likewise)
-  7. skill casts    skill_cast.py --id                  (likewise)
-  8. skill HUD      skill_hud.py --id                   (likewise)
-  9. bindings       fx_bindings.py --cn <CN>            (every operator: without --cn the CN-only ones drop out)
- 10. clip keys      anim_keys.py --cn <CN>              (likewise)
+  5. clip keys      anim_keys.py --cn <CN>              (every operator: without --cn the CN-only ones drop out)
+  6. attack timing  attack_timing.py --id               (EN, then CN for what EN lacks; reads the clip keys)
+  7. projectiles    op_projectiles.py --id              (likewise)
+  8. skill casts    skill_cast.py --id                  (likewise)
+  9. skill HUD      skill_hud.py --id                   (likewise)
+ 10. bindings       fx_bindings.py --cn <CN>            (every operator, as the clip keys)
  11. card art       chararts_extract.py --game <client> --id
 
 The operators must be in the data first (data/chess.json, a season's data/seasons/<id>/chess.json or the 선발 picks of
@@ -55,7 +55,7 @@ TABLES = ['tools/assets/local-char-modes.json', 'tools/assets/local-char-points.
           'tools/assets/local-attack-timing.json', 'tools/assets/local-op-projectiles.json', 'tools/assets/local-skill-cast.json',
           'tools/assets/local-skill-hud.json', 'public/assets/local/fx/modes.json', 'public/assets/local/fx/bindings.json',
           '.cache/anim-keys.json', 'data/local-assets.json']
-STEPS = ('fx', 'modes', 'common', 'points', 'audio', 'timing', 'projectiles', 'cast', 'hud', 'bindings', 'keys', 'art')
+STEPS = ('fx', 'modes', 'common', 'points', 'audio', 'keys', 'timing', 'projectiles', 'cast', 'hud', 'bindings', 'art')
 # --finish, in this order: fx_bindings reads the templates; build-fx-plays reads the kit and the bindings; fetch-assets overlays the clip
 # keys and plans a hidden season's piece by its kit; build-data takes the attack clips from the manifest
 FINISH_ORDER = ('templates', 'bindings', 'plays', 'keys', 'assets', 'data', 'seasons', 'resources', 'report')
@@ -359,14 +359,15 @@ def main():
             step(name, [py, TOOL / tool, '--client', folder[n], *idargs])
     if 'common' not in skip and not a.dry_run:
         extract_common(ids, clients, py, step)
+    cnargs = ['--cn', cn] if len(clients) > 1 else []
+    # (before the tables below: attack_timing.py and skill_cast.py turn an ability's keys into clips by the skin's key table)
+    step('keys', [py, TOOL / 'anim_keys.py', *cnargs])
     idargs = [x for c in ids if pack[c] for x in ('--id', c)]
     if idargs:
         for name, tool in (('timing', 'attack_timing.py'), ('projectiles', 'op_projectiles.py'), ('cast', 'skill_cast.py'),
                            ('hud', 'skill_hud.py')):
             step(name, [py, TOOL / tool, *idargs])
-    cnargs = ['--cn', cn] if len(clients) > 1 else []
     step('bindings', [py, TOOL / 'fx_bindings.py', *cnargs])
-    step('keys', [py, TOOL / 'anim_keys.py', *cnargs])
     for n, cs in by({c: which_client(clients, f'chararts/{c}.ab') for c in ids}).items():
         if cs:   # without --id the tool would read every operator
             step('art', [py, TOOL / 'chararts_extract.py', '--game', folder[n], *[x for c in cs for x in ('--id', c)]])

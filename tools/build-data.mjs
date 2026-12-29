@@ -3312,6 +3312,15 @@ function enemyAttackAnim(manifest, spineId, timing = null, own = false, row = nu
   const speed = clip === named ? enemyKeySpeed(row, timing?.anim) : 1;
   const dur = speed === 1 ? len : r6(len / speed);
   const hit = at == null ? null : speed === 1 ? at : Math.min(dur, r6(at / (speed * speed)));
+  // a random group's children (attack_timing.py random_turns): each swing plays one of their clips, which the view chooses
+  // (render/spine.js _nextAlt) — the sim times them all by the first one's length and strike frame, so they must share both
+  const alts = clip === named && Array.isArray(timing?.alts) ? timing.alts : null;
+  for (const n of alts ?? []) {
+    if (sp.animations?.[n] !== len || (sp.hits?.[n]?.[0] ?? null) !== (h?.[0] ?? null) || Object.values(row?.animSpeed ?? {}).some((s) => s.clip === n)) {
+      throw new Error(`enemy ${spineId}: its random attack clip ${n || '(none)'} is not timed as ${clip} (length, OnAttack frame or key speed): `
+        + 'the sim has to choose the clip then, not the view (docs/rules/render.md 「적 공격 클립은 키 표로」)');
+    }
+  }
   // (`det` 1: `_interruptAbilityOnDetach` — ai.js updateAlly; an enemy's swing is gone with any mode switch, enemyMode)
   return {
     clip, dur, ...(hit != null ? { hit } : {}), ...(speed !== 1 ? { speed } : {}), ...abilityTiming(timing), ...(timing?.det === 1 ? { det: 1 } : {}),
@@ -3320,6 +3329,7 @@ function enemyAttackAnim(manifest, spineId, timing = null, own = false, row = nu
     ...abilityFace(timing),
     // (`empty` 1: an EmptyAnimatedAbility — the swing plays its clip and deals nothing, ai.js enemyStrike)
     ...(timing?.empty === 1 ? { empty: 1 } : {}),
+    ...(alts ? { alts, pick: timing.pick } : {}),
     // a MultiMeleeAttack / MultiRangedAttack, as skillCast's (enemySkillCast): `times` strikes after the first, `delta` s
     // apart (× the swing's scale), or each at the clip's next OnAttack event (`allEv`, its frames `hits`) — 假想敌：管's
     // three shots (content/bosses.js pipeCore)

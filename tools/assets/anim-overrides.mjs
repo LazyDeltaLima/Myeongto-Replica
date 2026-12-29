@@ -330,14 +330,15 @@ export function putCombat(anims, map, names = null) {
  * enemyClipName, the clips the sim times its swings by). The resolver (anim-roles.mjs) guesses them by name; this puts the
  * table's on the model's roles: the attack role's loop where it differs (the guess's begin / end and fallback mark `via`
  * dropped — the table names one clip), and the
- * blocked clip as the role's `combat` (render/spine.js _swingClip: the sim's enemy 'swing' 7th field) where it differs.
+ * blocked clip as the role's `combat` (render/spine.js _swingClip: the sim's enemy 'swing' 7th field) where it differs. An
+ * ability that is a random group (`alts` / `pick`, attack_timing.py random_turns) gives its clip those turns (putAlts').
  * `entry` = one model of the enemy (data/assets.json `enemies[id].spine` / `.spineLocal`, its `anims` / `animations`);
  * `rec` = { clip?, combat?, move?, roles? }. Returns the roles it changed ([] when none); a clip the skeleton lacks is left out.
- * @param {{ anims?: { attack?: { begin?: string | null, loop?: string | null, end?: string | null, combat?: { loop: string } } | null,
+ * @param {{ anims?: { attack?: { begin?: string | null, loop?: string | null, end?: string | null, alts?: string[], pick?: string, combat?: { loop: string, alts?: string[], pick?: string } } | null,
  *   idle?: string | null, deploy?: string | null, die?: string | null,
  *   move?: { begin?: string | null, loop?: string | null, end?: string | null, speed?: number } | null,
  *   [key: string]: unknown }, animations?: Record<string, number> }} entry
- * @param {{ clip?: string, combat?: { clip?: string } | null, move?: { clip: string, speed: number },
+ * @param {{ clip?: string, alts?: string[], pick?: string, combat?: { clip?: string, alts?: string[], pick?: string } | null, move?: { clip: string, speed: number },
  *   roles?: { idle?: string, move?: string, die?: string } } | null | undefined} rec
  * @returns {string[]}
  */
@@ -354,9 +355,19 @@ export function putEnemyAttackKeys(entry, rec) {
   }
   const c = rec.combat?.clip;
   if (a.attack && has(c)) {
-    if (c === a.attack.loop) { if (a.attack.combat) { delete a.attack.combat; done.push('combat (the attack clip)'); } }
+    if (c === a.attack.loop && !rec.combat.alts) { if (a.attack.combat) { delete a.attack.combat; done.push('combat (the attack clip)'); } }
     else if (a.attack.combat?.loop !== c) { a.attack.combat = { loop: c }; done.push(`combat ${c}`); }
   }
+  const turns = (role, src) => {
+    const alts = src?.alts?.filter(has) ?? [];
+    if (role?.loop !== src?.clip || (alts.length > 1 ? role.pick === src.pick && String(role.alts) === String(alts) : !role?.alts)) return;
+    delete role.alts;
+    delete role.pick;
+    if (alts.length > 1) Object.assign(role, { alts, pick: src.pick });
+    done.push(`${role === a.attack ? 'attack' : 'combat'} turns ${alts.join(' / ') || 'none'}`);
+  };
+  turns(a.attack, rec);
+  turns(a.attack?.combat, rec.combat);
   // the idle, the walk and the death: the clips the first mode's Idle / Move / Die keys play (`roles`,
   // tools/local-extract/attack_timing.py base_roles) in place of the names anim-roles.mjs guessed — 碎骨's first mode walks
   // Move_02, not the Ignite mode's Move_01 (the walk is its loop: render/spine.js _baseName). A deploy that fell back on

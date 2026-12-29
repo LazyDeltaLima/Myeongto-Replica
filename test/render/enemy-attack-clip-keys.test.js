@@ -11,6 +11,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { putEnemyAttackKeys } from '../../tools/assets/anim-overrides.mjs';
 import { FORMS } from '../../public/js/render/units.js';
+import { SpineActor } from '../../public/js/render/spine.js';
+import { installFakePixi } from './fakepixi.js';
 import { makeBattle, chessRec } from '../helpers/battleHarness.js';
 import * as enemiesMod from '../../server/sim/content/enemies.js';
 import * as bossesMod from '../../server/sim/content/bosses.js';
@@ -77,6 +79,30 @@ test('every enemy model plays its key table\'s attack clip and its blocked (_com
   for (const k of Object.keys(EXCEPT)) assert.ok([...ownModels()].some((x) => `${x.id} ${x.which}` === k), `EXCEPT ${k}: no such model`);
 });
 
+test('an enemy whose attack ability is a random group swings on each of its clips — every such enemy, both seasons', () => {
+  const fake = installFakePixi();
+  const seen = [];
+  try {
+    for (const { id, which, m, rec } of ownModels()) {
+      for (const [ab, r] of [['attack', rec], ['combat', rec.combat]]) {
+        if (!r?.alts) continue;
+        const a = new SpineActor({ animations: Object.keys(m.animations).map((name) => ({ name })) }, m);
+        a.combatHit = ab === 'combat';
+        const clips = [0.1, 0.9, 0.9, 0.1].map((x) => {
+          a.altRandom = () => x;
+          assert.ok(a.swing(m.hits[r.clip][0]), `${id} ${which} ${ab} swings`);
+          const clip = a.current;
+          for (let t = 0; t < 3; t += 1 / 60) a.update(1 / 60);
+          return clip;
+        });
+        assert.deepEqual(clips, [r.alts[0], r.alts[1], r.alts[1], r.alts[0]], `${id} ${which} ${ab}: ${WHY}`);
+        seen.push(`${id} ${ab}`);
+      }
+    }
+  } finally { fake.restore(); }
+  for (const k of ['enemy_2008_flking combat', 'enemy_1254_lypa_2 attack']) assert.ok(seen.includes(k), `${k} checked (${seen.join(', ')})`);
+});
+
 test('an enemy form named after its prefab mode (render/units.js FORMS) attacks with that mode\'s key table clip', () => {
   const bad = [], ok = [];
   for (const [, j] of DATA) {
@@ -104,6 +130,11 @@ test('putEnemyAttackKeys: the table\'s clip replaces a guess (its begin / end / 
   assert.deepEqual(c.anims.attack, { begin: null, loop: 'Attack_2', end: null, combat: { loop: 'Attack' } });
   assert.deepEqual(putEnemyAttackKeys(c, { clip: 'Attack_2', combat: { clip: 'Attack_2' } }), ['combat (the attack clip)']);
   assert.equal(c.anims.attack.combat, undefined);
+  const turns = { alts: ['Attack', 'Attack_2'], pick: 'random' };
+  assert.deepEqual(putEnemyAttackKeys(c, { clip: 'Attack_2', combat: { clip: 'Attack', ...turns } }), ['combat Attack', 'combat turns Attack / Attack_2']);
+  assert.deepEqual(c.anims.attack.combat, { loop: 'Attack', ...turns });
+  assert.deepEqual(putEnemyAttackKeys(c, { clip: 'Attack_2', combat: { clip: 'Attack', ...turns } }), [], 'the same turns again: nothing changes');
+  assert.deepEqual(putEnemyAttackKeys(c, { clip: 'Attack_2', combat: { clip: 'Attack' } }), ['combat turns none']);
   const d = entry({ begin: null, loop: 'Attack', end: null }, ['Attack']);
   assert.deepEqual(putEnemyAttackKeys(d, { clip: 'Attack2', combat: { clip: 'Combat_NoPre' } }), [], 'clips the skeleton lacks are left out');
 });

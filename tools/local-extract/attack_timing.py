@@ -31,7 +31,8 @@ its first mode used while blocked / unblocked — the abilities its UnitMode's `
 missing; `combat` null: no blocked swing of its own; `empty` 1: an EmptyAnimatedAbility, a swing that deals nothing) —, `emptyAttack` = the class of that mode's `_attack`
 when it plays no clip ('active' / 'passive', '?' unknown: empty_attack); `modes` =the same of each later mode of a prefab
 with several (`mode0` = the first one's name). An enemy ability's `anim` is a key: `clip` beside it is the clip the prefab
-animator's key table plays for it when that is another name ('' = the table lacks the key: no clip — anim_table).
+animator's key table plays for it when that is another name ('' = the table lacks the key: no clip — anim_table). An
+ability that is an AbilityRandomGroup has `alts` = its children's clips and `pick`, how each cast takes one (random_turns).
 `skills` = {skill name: its cast (enemy_skills)}, a record's `modeClips` = the clip another mode's hooker makes it play
 (hooked_skill).
 `die` (any row, only when the prefab's root unit has `_useSpecificDeadAnim`) = {mode name: the clip its 「Die」 key plays in
@@ -191,10 +192,29 @@ def put_traces(links, clients_):
 
 class Abilities(dict):
     """under(): {path relative to the mode: fields of the first animated ability on that GameObject}; `by_pid` = {PathID: fields}
-    of every one (缪尔赛思's 流形 holds its Melee mode's `_attack` and `_combat` on two GameObjects of one name)."""
+    of every one (缪尔赛思's 流形 holds its Melee mode's `_attack` and `_combat` on two GameObjects of one name); `random` =
+    {PathID: the MonoBehaviour} of the AbilityRandomGroups."""
     def __init__(self):
         super().__init__()
         self.by_pid = {}
+        self.random = {}
+
+
+def random_turns(cands, pid, where):
+    """{alts: [animKey, …], pick} of an enemy's AbilityRandomGroup `pid` (the client's `AbilityRandomGroup._GetAbilityInternal`:
+    every cast of the group casts one child), {} for any other ability: `pick` 'random' (`_selectMethod` 0), 'other' when it is
+    never the child just cast (`_diffFromLastOneIfNotFirst`) — the picks of tools/assets/anim-overrides.mjs putAlts. One record
+    stands for all the children, so a child that differs in more than its clip stops the run, and so does another way of choosing
+    (docs/rules/render.md 「적 공격 클립은 키 표로」 무작위 저지 공격)."""
+    g = cands.random.get(pid)
+    if g is None:
+        return {}
+    kids = [cands.by_pid.get((r or {}).get('m_PathID')) for r in g['_abilities']]
+    if g['_selectMethod'] != 0 or g.get('_selectAllAtLeastOnce') or g.get('_isConfigurableProb') or not kids or not all(k and k.get('anim') for k in kids):
+        raise SystemExit(f'{where}: an AbilityRandomGroup that is no plain random choice between animated abilities — read how it chooses first')
+    if any({**k, 'anim': ''} != {**kids[0], 'anim': ''} for k in kids):
+        raise SystemExit(f'{where}: the children of an AbilityRandomGroup differ in more than their clip — one record cannot stand for them')
+    return {'alts': [k['anim'] for k in kids], 'pick': 'other' if g.get('_diffFromLastOneIfNotFirst') else 'random'}
 
 
 def duo_fields(d, tree, where):
@@ -231,6 +251,8 @@ def under(tree, base, links=False, duo=False):
         if not gp.startswith(base + '/'):
             continue
         rel = gp[len(base) + 1:]
+        if '_selectMethod' in d and isinstance(d.get('_abilities'), list):
+            out.random[pid] = d
         a = ability(d)
         if a is not None:
             a['_esc'] = d.get('_escapeTime')
@@ -465,7 +487,8 @@ def mode_renamer(tree, p):
     as it was, the skin's key table turned it into the Default mode's Attack_1_A)."""
     rep = mode_hooker(tree, p).get('_replaceAnimPairs')
     ren = lambda k: next((r['toAnimKey'] for r in rep or [] if isinstance(r, dict) and r.get('fromAnimKey') == k and r.get('toAnimKey')), k)
-    return lambda ab: {**ab, 'anim': ren(ab['anim']), **({'turn': ren(ab['turn'])} if isinstance(ab.get('turn'), str) else {})} if ab and ab.get('anim') else ab
+    return lambda ab: {**ab, 'anim': ren(ab['anim']), **({'turn': ren(ab['turn'])} if isinstance(ab.get('turn'), str) else {}),
+                       **({'alts': [ren(k) for k in ab['alts']]} if ab.get('alts') else {})} if ab and ab.get('anim') else ab
 
 
 def mode_channels(sub, base):
@@ -560,6 +583,7 @@ def enemy_mode_abilities(cands, renamed=lambda ab: ab, chans=None, ptrs=None):
                 return None
             ch = (chans or {}).get(key)
             a = {**a, 'empty': 1} if p[2] else a
+            a = {**a, **random_turns(cands, p[1], p[0])}
             return renamed({**a, 'chan': ch[1], 'ab': ch[0].rsplit('/', 1)[-1]} if ch and ch[0] == p[0] else a)
         e = {}
         a = by_ptr('attack', att)
@@ -709,6 +733,9 @@ def with_clips(o, table):
         for k in ('down', 'up'):
             if isinstance(o.get(k), str) and o[k]:
                 out[k] = table.get(o[k], '')
+    # (a random group's children: their clips — random_turns)
+    if o.get('alts'):
+        out['alts'] = [table.get(k, '') for k in o['alts']]
     return out
 
 
@@ -1204,6 +1231,10 @@ def main():
     # The default model's table only: a skin model is display only and the battle is timed by the default model (the skin
     # models' own tables are anim_keys.py `skins`, for the view — docs/rules/render.md 「스킨 모델 소재」)
     table, speeds, mixes = skin_keys(), skin_speeds(), skin_mixes()
+    # (without its keys an operator's row would lack its clips, mixes and end clips in silence, and the next full run would move it)
+    keyless = sorted(c for c in read if c in ops and c not in table)
+    if keyless:
+        sys.exit(f'no row in .cache/anim-keys.json for {", ".join(keyless)}: run tools/local-extract/anim_keys.py first')
     for cid, row in ops.items():
         # the key table's playback speeds that are not 1 ({animKey: {clip, speed}} as an enemy's anim_speeds; tools/build-data.mjs
         # applies them to the attack abilities' keys and the skill casts' clips and stops on any other — docs/rules/render.md

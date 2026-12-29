@@ -3910,7 +3910,7 @@
       "hooks": [1,172,6176,525,525,571,556,0,46,171,32,32,0,4293,0,46,153,125,1,50,0,0,0],
       "events": {"atk":525,"deploy":19,"die":46,"dmg":556,"engage":12,"face":1,"fx":34,"leak":125,"skill":64,"spawn":165,"status":108,"swing":553,"voidHit":15},
       "fx": {"parry":15,"revive":4,"shieldBreak":15},
-      "snaps": "59793568 d2758bdd ef270ef7 3eac72cb db5c2842 60ba1a08 f4c7013a 14d1f8f5 7501905f 7aa9116f 8ca305f0 bb5be5fe 1b4913df 04d2cbda 50c668f7 7fd3042e ddae5e91 12287a9a 85769b31 96ac85de af3ebd5a"
+      "snaps": "59793568 d2758bdd cc591717 8438416b e8186ba1 6cf8458f 450a2ead b9b142d2 59c5d834 db43edb8 9b107f3b efbf4609 09c25284 52158c05 467e6fac ba0ef589 2b3ef79f 00bc00b0 cff3a787 e4fc1a64 f7b4d734"
     },
     "diy-086": {
       "about": "6_diy1_a=lessng/S1 6_diy2_a=lessng/S2 6_diy1_a=lessng/S3 6_diy2_b=lessng/S1 6_diy1_b=lessng/S2 6_diy2_b=lessng/S3 6_diy1_b=lessng/S1/002_lessng 6_diy2_b=lessng/S2/002_lessng 6_diy1_b=lessng/S3/002_lessng 6_diy2_b=lessng/S1/003_lessng 6_diy1_b=lessng/S2/003_lessng 6_diy2_b=lessng/S3/003_lessng",
@@ -3930,14 +3930,14 @@
       "bossHpLeft": null,
       "rngDraws": 0,
       "errors": {"count":0,"kinds":[]},
-      "players": {"p1":{"killed":11,"total":165,"perfect":false,"leaks":154,"leaksUncounted":0,"coins":0,"dmg":223759,"bossDmg":0,"heal":0,"deaths":17,"layerGains":{}}},
+      "players": {"p1":{"killed":11,"total":165,"perfect":false,"leaks":154,"leaksUncounted":0,"coins":0,"dmg":219841,"bossDmg":0,"heal":0,"deaths":17,"layerGains":{}}},
       "units": [
         ["p1",1,"op","chess_char_6_diy1_a",0,null,0,0,104,0,6758,6156,0,10,2],
         ["p1",2,"op","chess_char_6_diy2_a",1,null,0,0,124,1,23575,6156,0,18,2],
         ["p1",3,"op","chess_char_6_diy1_a",2,null,0,0,161,1,10159,6568,0,11,1],
         ["p1",4,"op","chess_char_6_diy2_b",0,"none",0,0,106,1,12333,7444,0,9,2],
         ["p1",5,"op","chess_char_6_diy1_b",1,"none",0,0,95,1,16178,7444,0,8,2],
-        ["p1",6,"op","chess_char_6_diy2_b",2,"none",0,0,13,1,25809,5182,0,18,1],
+        ["p1",6,"op","chess_char_6_diy2_b",2,"none",0,0,13,1,21891,5182,0,16,1],
         ["p1",7,"op","chess_char_6_diy1_b",0,"uniequip_002_lessng",0,0,89,1,13804,8324,0,10,1],
         ["p1",8,"op","chess_char_6_diy2_b",1,"uniequip_002_lessng",4162,1,178,1,16752,4162,0,8,2],
         ["p1",9,"op","chess_char_6_diy1_b",2,"uniequip_002_lessng",0,0,12,1,21499,4995,0,15,1],
@@ -3947,11 +3947,11 @@
         ["-","~1","device","trap_1105_accrate",null,null,100,1,1,0,0,0,0,0,null],
         ["-","~2","device","trap_1105_accrate",null,null,100,1,2,0,0,0,0,0,null]
       ],
-      "enemies": {"enemy_1249_lysdb_2":[60,4,56,26981,130802],"enemy_1251_lysyta":[51,7,44,11644,70146],"enemy_1254_lypa_2":[54,0,54,29066,22811]},
-      "hooks": [1,187,6331,304,304,322,305,0,28,182,21,21,0,6612,0,28,165,154,1,30,0,0,0],
-      "events": {"atk":304,"deploy":20,"die":28,"dmg":305,"engage":12,"face":19,"fx":36,"leak":154,"skill":42,"spawn":179,"status":86,"swing":320,"voidHit":17},
+      "enemies": {"enemy_1249_lysdb_2":[60,4,56,26380,126884],"enemy_1251_lysyta":[51,7,44,11960,70146],"enemy_1254_lypa_2":[54,0,54,29352,22811]},
+      "hooks": [1,187,6331,302,302,320,303,0,28,182,21,21,0,6612,0,28,165,154,1,30,0,0,0],
+      "events": {"atk":302,"deploy":20,"die":28,"dmg":303,"engage":12,"face":19,"fx":36,"leak":154,"skill":42,"spawn":179,"status":86,"swing":317,"voidHit":17},
       "fx": {"parry":17,"revive":2,"shieldBreak":17},
-      "snaps": "84c51a17 f856af9f 23fc86e0 a8abf8cf a1c02627 17f6bc01 166ff145 266fbeaf b4bd4daa 90857c84 e9ae22f7 2c7f1bd2 75e5e3fe d8b199b5 8dd004a9 dc3e7e2f 6e599d90 35ad03fb 152f4c5f a9d50c85 0e416468 651ea274"
+      "snaps": "84c51a17 f856af9f 96f7b8b9 8017c6a4 083ae6d0 30092992 5f6e11c1 5ef14470 1b32ea58 a00b7c6d 91e450f8 cac6b1d9 25a8c080 a75578c5 e75322d3 1fa61eb6 bbe07fe1 f102679c 96ba297e adaefed9 17faf216 247971b4"
     },
     "diy-087": {
       "about": "5_diy1_a=zuole/S1 5_diy2_a=zuole/S2 5_diy1_a=zuole/S3 5_diy2_b=zuole/S1 5_diy1_b=zuole/S2 5_diy2_b=zuole/S3 5_diy1_b=zuole/S1/002_zuole 5_diy2_b=zuole/S2/002_zuole 5_diy1_b=zuole/S3/002_zuole 5_diy2_b=zuole/S1/003_zuole 5_diy1_b=zuole/S2/003_zuole 5_diy2_b=zuole/S3/003_zuole",
