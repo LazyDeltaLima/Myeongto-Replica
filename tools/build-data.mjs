@@ -4700,9 +4700,9 @@ const TRIG_SELECTORS = new Set(['never', 'range', 'blocked', 'group', 'self', 's
  * `buffSrc` / `free` (skill_cast.py ally_filters; `noHeal` also for a Heal skill ability, skill_entry), `hasBuff` (the buffs the
  * owner must hold), `ownTile` (only an enemy whose root tile is the owner's), `tick` (its search period, when the prefab
  * sets one); a ConstBoxRange's own
- * `rangeId` becomes its `grid`.
+ * `rangeId` becomes its `grid`; `r` = the radius of a PhysicsRange's own circle, in place of a box (skill_cast.py range_shape).
  * Stops on a trigger or selector the extractor did not know (`sel` '?'), and on an enemy range selector whose `_postFilter`
- * the engine does not sort by (TRIG_SORTS) — a new shape is read before it is guessed. `countOnly`: a selector the engine
+ * the engine does not sort by (TRIG_SORTS), and on a circle of any other selector than an enemy 'range' one — a new shape is read before it is guessed. `countOnly`: a selector the engine
  * only counts (`cast.need`), whose order does not matter.
  */
 function skillTrig(ctx, s, t, countOnly = false) {
@@ -4711,9 +4711,12 @@ function skillTrig(ctx, s, t, countOnly = false) {
     throw new Error(`skill ${s.skillId}: its prefab's _trigger has a trigger or selector skill_cast.py does not know (sel ${JSON.stringify(t.sel)}) — read it (docs/rules/sim.md 「스킬 프리팹의 대상 트리거」)`);
   }
   const out = { sel: t.sel };
-  for (const k of ['min', 'side', 'motion', 'extend', 'filter', 'post', 'hpAtMost', 'cond', 'exclSelf', 'prof', 'noHeal', 'buffSrc', 'free', 'ownTile', 'notBurst', 'tick']) if (Number.isFinite(t[k])) out[k] = t[k];
+  for (const k of ['min', 'side', 'motion', 'extend', 'filter', 'post', 'hpAtMost', 'cond', 'exclSelf', 'prof', 'noHeal', 'buffSrc', 'free', 'ownTile', 'notBurst', 'tick', 'r']) if (Number.isFinite(t[k])) out[k] = t[k];
   if (!countOnly && (t.sel === 'range' || t.sel === 'blocked') && t.side === 2 && !t.filter && !TRIG_SORTS.has(t.post ?? 0)) {
     throw new Error(`skill ${s.skillId}: its prefab's trigger selector sorts by _postFilter ${t.post}, which server/sim/targeting.js trigFirst does not model — read FilterUtil's filter for it (docs/rules/render.md 「공격 방향」)`);
+  }
+  if (out.r != null && !(t.sel === 'range' && t.side === 2 && out.r > 0)) {
+    throw new Error(`skill ${s.skillId}: its prefab's trigger searches a circle (r ${t.r}) with a selector server/sim/skills.js trigEnemies does not search it for (sel ${t.sel}, side ${t.side}) — add it there (docs/rules/sim.md 「스킬 프리팹의 대상 트리거」)`);
   }
   if (Array.isArray(t.notBuff) && t.notBuff.length) out.notBuff = t.notBuff.slice();
   if (Array.isArray(t.hasBuff) && t.hasBuff.length) out.hasBuff = t.hasBuff.slice();

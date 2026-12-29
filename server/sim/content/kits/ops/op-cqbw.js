@@ -58,8 +58,9 @@
 //   此面向敌 (mineKit): no enemy selects it (the token prefab's `_category` 2 TRAP_OR_ITEM; selectors take `_targetCategory` 1 DEFAULT), blocks
 //   nothing, no attack, lasts its talent `duration` (120 s). PRTS 此面向敌 备注 "受害者启动模式的触发及爆炸的半径均为1.35，触发后延迟1.5s
 //   爆炸，不可对空", W 备注 "触发瞬间实时读取W的攻击力", 技能 备注 "该技能伤害会借用持有者的攻击力计算": a targetable ground
-//   enemy within 1.35 arms it (W's ATK read then; not while it is in its born state, the 0.5 s of its Start clip: the token
-//   skill is a CastSkill with its Skill state, `_canSwitchDuringBorn` off); 1.5 s later (the skill ability's `_preDelay`) every targetable ground enemy within 1.35 takes atk_scale ×
+//   enemy whose collider touches its 1.35 circle (the token skill's trigger, data `cast.trig`: a 2D physics overlap, searched
+//   every 3 ticks) arms it (W's ATK read then; not while it is in its born state, the 0.5 s of its Start clip: the token
+//   skill is a CastSkill with its Skill state, `_canSwitchDuringBorn` off); 1.5 s later (the skill ability's `_preDelay`) every targetable ground enemy touching that circle takes atk_scale ×
 //   that ATK physical (×its trait atk_scale on a blocked one: ART-X) and is stunned `stun` s; the mine is used up
 //   (sktok_cqbw_token's suicide buff). The token skill's blackboard is the S2 blackboard of the form.
 // - S3 D12 (MANUAL, data DEFAULT): a CastSkill with its Skill state, as S1, on `Skill_3`: the targets are taken and the ATK cached
@@ -92,8 +93,6 @@ export const MINE = 'token_10008_cqbw_box';
  *  (PRTS S1 备注 "榴弹爆炸范围半径为1.2") and S3's bomb (PRTS S3 备注 "爆炸半径为1.2"). */
 const SPLASH_SHOT = 'projectile_chr_cqbw', GRENADE_SHOT = 'projectile_chr_cqbw_s1', BOMB_SHOT = 'projectile_chr_cqbw_s3';
 const GRENADE_TAG = 'cqbw:grenade';
-/** PRTS 此面向敌 备注 "触发及爆炸的半径均为1.35，触发后延迟1.5s爆炸" (the delay: the token skill's cast record, mineKit). */
-const MINE_RADIUS = 1.35;
 /** 此面向敌's lifetime when its token record carries none (token talent `duration`: 120 s). */
 const MINE_LIFE = 120;
 /** PRTS S3 备注 "延迟3s引爆": it stops 3 s after it reached its target, the step after it was fired (projectiles.js). */
@@ -138,18 +137,18 @@ function mineKit(owner, def) {
       kind: 'passive',
       onTick({ battle, unit }) {
         const sk = unit.skill;
-        // its CastSkill is not cast in the born state (the skill record's `cast.bornWait`: the prefab's
-        // `_canSwitchDuringBorn` off — the mine's Start clip, data attackAnim `born`)
-        if (!unit.alive || unit.mem.armed || !sk || sk.bornHeld) return;
-        if (!battle.foesInRadius(unit.x, unit.y, MINE_RADIUS, true).some((e) => !e.isFlying)) return;
+        const trig = sk?.cast?.trig;
+        // its CastSkill's trigger: a ground enemy whose collider touches the prefab's circle (data `cast.trig.r`), searched
+        // every 3 ticks; not cast in the born state (`cast.bornWait`: the mine's Start clip, data attackAnim `born`)
+        if (!unit.alive || unit.mem.armed || !sk || !trig || !sk.trigDue()) return;
         unit.mem.armed = true;
         const atk = up(owner) ? owner.s.atk : 0; // 触发瞬间实时读取W的攻击力
         battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, src: owner.id, k: 'cqbw:mineArm' });
         // the skill ability strikes its `_preDelay` after the cast (the record's `cast`: `_timeMode` 2, no clip — skills.js castTiming)
         battle.after(sk.castTiming().strike, () => {
           if (!unit.alive) return; // withdrawn meanwhile (W left the field, its time ran out)
-          for (const e of battle.foesInRadius(unit.x, unit.y, MINE_RADIUS, true)) {
-            if (e.isFlying) continue; // 不可对空
+          // (the skill ability's `_selector` is the trigger's own; `_limitTargetNum` off: every one)
+          for (const e of sk.trigEnemies(trig)) {
             const mul = blocked !== 1 && e.blockedBy ? blocked : 1;
             if (stun > 0) battle.applyStatus(e, 'stun', { duration: stun, source: unit });
             battle.dealDamage(unit, e, { amount: atk * scale * mul, type: 'phys', isSkill: true, expect: { atk }, tags: ['summon', MINE_TAG] });

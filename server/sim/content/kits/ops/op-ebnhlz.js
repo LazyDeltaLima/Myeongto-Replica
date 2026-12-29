@@ -52,9 +52,9 @@
 //   energies spent; no free tile ⇒ no cast (备注 "攻击范围内不存在可部署位时，技能不会被触发"). After the cast: the tiles all
 //   taken before his attack starts, the cast is dropped with its SP (the prefab's `_cancelIfSearchTargetFailed`); taken
 //   during the swing, the ability ends at its strike and the SP comes back (`_recoverSpIfTargetDead`).
-// - 旧日残影 (its kit below): no normal attack; 闪回 — once a selectable ground enemy (备注 "不对空") is within 1.35 of it (not in
+// - 旧日残影 (its kit below): no normal attack; 闪回 — once the collider of a selectable ground enemy (备注 "不对空") touches its 1.35 circle (the token skill's trigger, data `cast.trig`: a 2D physics overlap, searched every 3 ticks; not in
 //   its born state, 1 s: the token skill is a CastSkill with its Skill state, `_canSwitchDuringBorn` off), after
-//   0.93 s (备注 "技能伤害与“拖拽”在激活0.93s后生效"; sktok_ebnhlz_token _preDelay) every selectable ground enemy within 1.35
+//   0.93 s (备注 "技能伤害与“拖拽”在激活0.93s后生效"; sktok_ebnhlz_token _preDelay) every selectable ground enemy touching that circle
 //   then (picked as it lands: the token attack's `_selectTargetTiming` BEFORE_SPELL_START) takes 黑键's ATK × atk_scale arts from the remnant (备注 "伤害来源为召唤物自身，
 //   伤害计算使用持有者的攻击力") and a 中力 (force 1) inward push towards it (备注 "此处的“拖拽”实际为反方向的推开"; template
 //   mint_s_2[pull], Battle.push inward), then it withdraws (suicide). It leaves after the token talent's 30 s or when 黑键
@@ -69,7 +69,6 @@
 //   operation (no automatic stop).
 
 import { num, talentBb, moduleBb, traitBb, skillRec, batMod, up, toggleBuff, betterEnemyTiles, summonTiles, namedRec, skillBbOf, skillOn } from '../shared/tier1.js';
-import { canTargetEnemy } from '../../../targeting.js';
 import { hasHp } from '../../../damage.js';
 import { COLS } from '../../../constants.js';
 /** @import { KitFns, KitSpec } from '../shared/tier1.js' */
@@ -91,8 +90,6 @@ const VOLLEY_KEYS = Object.freeze({
 });
 /** 旧日残影, his S2 summon. */
 export const REMNANT = 'token_10024_ebnhlz_rcube';
-/** 闪回: activation radius = effect radius (PRTS 旧日残影 备注 "激活范围与技能生效的半径为1.35"). */
-const REMNANT_RADIUS = 1.35;
 /** The remnant's life when its talent carries none (PRTS "部署30秒后…自身自动撤退"). */
 const REMNANT_LIFE = 30;
 /** 倚音's radius when the talent carries none (PRTS 备注 "判定范围半径1.1"). */
@@ -130,7 +127,7 @@ function remnantTiles(battle, unit, need) {
 }
 
 /**
- * 旧日残影's kit: no normal attack; 闪回 once (a selectable ground enemy within REMNANT_RADIUS, past its born state ⇒ its cast record's strike time later the
+ * 旧日残影's kit: no normal attack; 闪回 once (its skill's trigger holds a ground enemy, past its born state ⇒ its cast record's strike time later the
  * blast and the inward push, then it withdraws); its life; it leaves with 黑键 (content/tokens.js installOwnerExit).
  * @param {Unit} owner @returns {KitSpec}
  */
@@ -150,22 +147,22 @@ function remnantKit(owner) {
       }, { owner: t });
       battle.on('tick', () => {
         const sk = t.skill;
-        // its CastSkill is not cast in the born state (the skill record's `cast.bornWait`: the prefab's
-        // `_canSwitchDuringBorn` off — data attackAnim `born`)
-        if (!t.alive || t.mem.flashback || !sk || sk.bornHeld) return;
-        if (!battle.foesInRadius(t.x, t.y, REMNANT_RADIUS, true).some((e) => !e.isFlying && canTargetEnemy(t, e, GROUND))) return;
+        const trig = sk?.cast?.trig;
+        // its CastSkill's trigger: a ground enemy whose collider touches the prefab's circle (data `cast.trig.r`), searched
+        // every 3 ticks; not cast in the born state (`cast.bornWait`: data attackAnim `born`)
+        if (!t.alive || t.mem.flashback || !sk || !trig || !sk.trigDue()) return;
         t.mem.flashback = true;
         const seq = t.deploySeq;
         // the skill ability strikes its `_preDelay` after the cast (the record's `cast`: `_timeMode` 2, no clip — skills.js castTiming)
         const delay = sk.castTiming().strike;
-        battle.fx('aoe', { x: t.x, y: t.y, radius: REMNANT_RADIUS, id: t.id, src: owner.id, dmgType: 'arts', skill: 'ebnhlz:flashback', t: delay });
+        battle.fx('aoe', { x: t.x, y: t.y, radius: num(trig.r), id: t.id, src: owner.id, dmgType: 'arts', skill: 'ebnhlz:flashback', t: delay });
         battle.after(delay, () => {
           if (!t.alive || t.deploySeq !== seq) return;
           // 闪回's strike: sktok_ebnhlz_token's ON (after its _preDelay; public/js/audio.js)
           battle.fx('kitHit', { x: t.x, y: t.y, id: t.id, k: 'ebnhlz:flash' });
           const atk = owner && owner.s ? owner.s.atk : t.s.atk;
-          for (const e of battle.foesInRadius(t.x, t.y, REMNANT_RADIUS, true)) {
-            if (e.isFlying || !canTargetEnemy(t, e, GROUND)) continue;
+          // (the skill ability's `_selector` is the trigger's own; `_limitTargetNum` off: every one)
+          for (const e of sk.trigEnemies(trig)) {
             battle.dealDamage(t, e, { amount: atk * scale, type: 'arts', isSkill: true, tags: ['summon', 'ebnhlz:flashback'] });
             if (e.alive && battle.push(e, force, { from: t, inward: true })) battle.fx('pull', { x: e.x, y: e.y, id: e.id, src: t.id });
           }

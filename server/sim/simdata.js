@@ -288,8 +288,8 @@ function normClose(c) {
 
 /**
  * data skill `cast.trig` (tools/build-data.mjs skillTrig — a skill's `_trigger`, docs/rules/sim.md 「스킬 프리팹의 대상
- * 트리거」) → { sel, min, side, motion, extend, filter, post, grid, notBuff, hpAtMost, cond }, or null without one. `post`: the
- * selector's `_postFilter` (targeting.js trigFirst).
+ * 트리거」) → { sel, min, side, motion, extend, filter, post, grid, r, notBuff, hpAtMost, cond, … }, or null without one. `post`: the
+ * selector's `_postFilter` (targeting.js trigFirst); `r`: the radius of the circle it searches in place of a range box.
  * @param {DataRec | null | undefined} t
  */
 function normSkillTrig(t) {
@@ -304,6 +304,7 @@ function normSkillTrig(t) {
     filter: t.filter === 1,
     post: int(t.post, 0),
     grid: toArrayOfPairs(t.grid),
+    r: typeof t.r === 'number' && t.r > 0 ? t.r : null,
     notBuff: Array.isArray(t.notBuff) ? t.notBuff.filter((/** @type {unknown} */ k) => typeof k === 'string') : [],
     hpAtMost: Number.isFinite(t.hpAtMost) && t.hpAtMost > 0 ? t.hpAtMost : null,
     cond: t.cond === 1,

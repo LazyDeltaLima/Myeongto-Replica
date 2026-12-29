@@ -143,7 +143,7 @@ test('S1 红桃K: a grenade whose target fell in flight still goes off where it 
   done(h);
 });
 
-test('S2 惊吓盒子 (AUTO: full SP and one free deployable tile in her range, 11 / 10 SP): the next attack plants a 此面向敌 under the targetable ground enemy instead of hitting; 1.5 s after an enemy comes within 1.35, W\'s ATK × 220 % / 250 % to every ground enemy within 1.35 + stun 1.6 / 1.8 s; then it is gone', () => {
+test('S2 惊吓盒子 (AUTO: full SP and one free deployable tile in her range, 11 / 10 SP): the next attack plants a 此面向敌 under the targetable ground enemy instead of hitting; 1.5 s after an enemy touches its 1.35 circle, W\'s ATK × 220 % / 250 % to every ground enemy touching it + stun 1.6 / 1.8 s; then it is gone', () => {
   for (const [tier, elite] of [[5, false], [6, true]]) {
     const sk = skillOf(tier, elite, S2), mv = mineOf(tier, elite, null);
     assert.deepEqual([sk.skillType, sk.spCost, sk.initSp, sk.bb.atk_scale, sk.bb.stun, sk.overrideTokenKey], elite ? ['AUTO', 10, 0, 2.5, 1.8, MINE] : ['AUTO', 11, 0, 2.2, 1.6, MINE], `T${tier}`);
@@ -154,6 +154,7 @@ test('S2 惊吓盒子 (AUTO: full SP and one free deployable tile in her range, 
     h.b.addBuff(u, { key: 'test:disarm', flags: { disarm: true } });
     const e = h.spawn('enemy_dummy', { pos: [10, 7] });
     const g = h.spawn('enemy_dummy', { pos: [11, 7] });          // 1.0 from the mine
+    const edge = h.spawn('enemy_dummy', { pos: [11, 8] });       // √2: its 0.1 collider touches the 1.35 circle
     const fly = h.spawn('enemy_fly', { pos: [10, 8] });          // 1.0 from the mine, an air unit
     const far = h.spawn('enemy_dummy', { pos: [9, 8.3] });        // √(1 + 1.69) ≈ 1.64
     u.skill.gainSp(999);
@@ -164,14 +165,14 @@ test('S2 惊吓盒子 (AUTO: full SP and one free deployable tile in her range, 
     assert.equal(from(h, u).length, n0, `T${tier}: that attack made no hit`);
     const [m] = minesOf(h, u);
     assert.ok(m && m.alive, `T${tier}: a mine`);
-    assert.deepEqual([m.tileR, m.tileC], [10, 7], `T${tier}: under the targetable ground enemy (of the four, by her order)`);
+    assert.deepEqual([m.tileR, m.tileC], [10, 7], `T${tier}: under the targetable ground enemy (of the five, by her order)`);
     assert.deepEqual([!!m.s.flags.untargetable, m.profile.noAttack, m.s.blockCnt, m.base.maxHp], [true, true, 0, mv.stats.maxHp], `T${tier}: untargetable trap, no attack, blocks nothing`);
     const atk = u.s.atk;
     const t0 = h.b.time;
     assert.ok(h.runUntil(() => !m.alive, 3), `T${tier}: goes off`);
     assert.ok(Math.abs(h.b.time - t0 - 1.5) < 0.07, `T${tier}: 1.5 s after it was armed (at once: an enemy on it) — ${h.b.time - t0}`);
     const blast = from(h, m);
-    assert.deepEqual(new Set(blast.map((c) => c.target)), new Set([e, g]), `T${tier}: the ground enemies within 1.35`);
+    assert.deepEqual(new Set(blast.map((c) => c.target)), new Set([e, g, edge]), `T${tier}: the ground enemies touching the circle`);
     const t2 = u.def.raw.talents.find((t) => t.index === 1).bb.damage_scale;   // (stunned before the damage of the blast: 落井下石)
     for (const c of blast) {
       approx(c.amount, atk * sk.bb.atk_scale * t2, `T${tier}: W's ATK × ${sk.bb.atk_scale}, 落井下石 on it`);
@@ -179,7 +180,7 @@ test('S2 惊吓盒子 (AUTO: full SP and one free deployable tile in her range, 
     }
     assert.deepEqual([on(h, fly).filter((c) => c.source === m).length, on(h, far).filter((c) => c.source === m).length], [0, 0], `T${tier}: not the flyer, not 1.64 away`);
     const stuns = h.hooksOf('statusApplied').filter((c) => c.source === m && c.status === 'stun');
-    assert.deepEqual(new Set(stuns.map((c) => c.target)), new Set([e, g]), `T${tier}: stunned`);
+    assert.deepEqual(new Set(stuns.map((c) => c.target)), new Set([e, g, edge]), `T${tier}: stunned`);
     for (const c of stuns) approx(c.duration, sk.bb.stun, `T${tier}: ${sk.bb.stun} s`);
     assert.equal(h.hooksOf('death').find((c) => c.unit === m)?.reason, 'expired', `T${tier}: used up, no knock-out`);
     done(h);
@@ -199,11 +200,33 @@ test('此面向敌 is armed by its cast record: not in its born state (the 0.5 s
   const [m] = minesOf(h, u);
   const t0 = h.b.time;
   assert.ok(h.runUntil(() => !!m.mem.armed, 2), 'armed');
-  assert.ok(Math.abs(h.b.time - t0 - 0.5) < 0.07, `armed as its born state ends, not at once — ${h.b.time - t0} s (the kit must ask skill.bornHeld)`);
+  assert.ok(Math.abs(h.b.time - t0 - 0.5) < 0.07, `armed as its born state ends, not at once — ${h.b.time - t0} s (the kit must ask skill.trigDue)`);
   const t1 = h.b.time;
   assert.ok(h.runUntil(() => !m.alive, 3), 'goes off');
   assert.ok(Math.abs(h.b.time - t1 - m.skill.castTiming().strike) < 0.04 && Math.abs(h.b.time - t1 - 1.5) < 0.07, `the record's strike time after it was armed — ${h.b.time - t1} s`);
   done(h);
+});
+
+test('此面向敌 is armed by its trigger\'s circle: the radius of the data (`cast.trig.r`, the prefab\'s CircleCollider2D), an enemy whose 0.1 collider touches it, searched every 3 ticks', () => {
+  // docs/rules/sim.md 「스킬 프리팹의 대상 트리거」 원 트리거
+  const trig = mineOf(5, false, null).skill.cast?.trig;
+  assert.deepEqual([trig?.sel, trig?.side, trig?.motion, trig?.r], ['range', 2, 1, 1.35], 'the circle of the trigger (tools/local-extract/skill_cast.py range_shape → build-data skillTrig)');
+  for (const [d, armed] of [[1.44, true], [1.46, false]]) {
+    const { h, u } = field({ skill: 1 });
+    const fly = h.spawn('enemy_fly', { pos: [10, 7] });
+    u.skill.gainSp(999);
+    assert.ok(h.runUntil(() => minesOf(h, u).length > 0, 4), 'a mine');
+    h.b.kill(fly, null);
+    const [m] = minesOf(h, u);
+    h.run(1);
+    assert.ok(!m.mem.armed, 'no ground enemy: not armed');
+    h.spawn('enemy_dummy', { pos: [m.y + d, m.x] });
+    let ticks = 0;
+    while (!m.mem.armed && ticks < 30) { h.step(); ticks++; }
+    assert.equal(!!m.mem.armed, armed, `an enemy ${d} away`);
+    if (armed) assert.ok(ticks <= 4, `within the trigger's search period — ${ticks} ticks`);
+    done(h);
+  }
 });
 
 test('S2 惊吓盒子: no free deployable tile in her range ⇒ the skill does not fire (SP kept, she attacks); else the tile nearest to the enemy; flyers neither pick the tile nor arm it; 120 s life; her retreat withdraws every mine', () => {

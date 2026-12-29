@@ -1456,7 +1456,7 @@
   같은 날 다섯을 더 옮김: 에이야퍄들라(`char_180_amgoat`) S2 폭발(`projectile_amgoat_s2` 1.5), 블레이즈 디 이그나이팅 스파크
   (`char_1040_blaze2`) S3 스플래시(`projectile_chr_blaze2_s3` 1.7 — 절처중연 기절 반경 1.7은 탄이 아니라 재능 반경이라 그대로), 시빌라이트
   에테르나(`char_4134_cetsyr`) 微尘 충돌(`projectile_chr_cetsyr_talent` 0.4), W(`char_113_cqbw`) 일반 공격 스플래시·S1 유탄·S3 폭탄
-  (`projectile_chr_cqbw` 1.0·`_s1` 1.2·`_s3` 1.2; 이 면향적 지뢰 1.35는 토큰 반경이라 그대로), 골든글로우(`char_377_gdglow`) 信标的愤怒 폭발
+  (`projectile_chr_cqbw` 1.0·`_s1` 1.2·`_s3` 1.2; 적 방향의 1.35는 투사체가 아니라 소환물 스킬 트리거의 원 — sim.md 「원 트리거」), 골든글로우(`char_377_gdglow`) 信标的愤怒 폭발
   (`projectile_chr_gdglow_funnel_s12_3` / `_s3_4`, 여덟 기록 모두 1.1 — 2026-12-17부터 그 원은 블랙보드로 다시 재어 1.0, 「투사체 원의 반경」). 손 값 `IGNITE_RADIUS`·`BLAZE_S3_SPLASH`·`MOTE_HIT_RADIUS`·`SPLASH`·
   `GRENADE_RADIUS`·`BOMB_RADIUS`·`BLAST_RADIUS` 지움(`BLAST_RADIUS`는 내보내던 것, 시험이 기록에서 읽음), 값 같음(golden 그대로).
   재발 방지: 원인 제거 — 키트가 기록을 읽음(`test/content/op_gdglow.test.js`·`op_cqbw.test.js`·`op_amgoat.test.js`가 키트를 돌림).

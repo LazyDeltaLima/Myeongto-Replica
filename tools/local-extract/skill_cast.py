@@ -359,6 +359,25 @@ def trigger_condition(trig):
     return {'hasBuff': keys}
 
 
+def range_shape(rng):
+    """The range fields of a `trig` / `need` entry from the range component `rng` beside its selector (None: no range, no
+    field). A box range (AutoLoadBoxRange, ConstBoxRange) builds its boxes from a range id, so its prefab has no collider:
+    `extend` (`_extendable`) and a ConstBoxRange's own `rangeId`. One whose GameObject carries its colliders (`$cols`: a
+    PhysicsRange) finds by them: `r` = the radius of its one circle, round the owner. Stops on any other shape — a box, several
+    colliders, one off the centre, a circle that grows (`_extendable`) or is sized at run time (CircleRange `_scaleble`)."""
+    if rng is None:
+        return {}
+    cols = rng.get('$cols')
+    if cols:
+        if len(cols) > 1 or cols[0][0] != 'CircleCollider2D' or cols[0][2:] != (0, 0) or rng.get('_extendable') or '_scaleble' in rng:
+            raise SystemExit(f'a skill trigger searches colliders range_shape does not read ({cols}) — read its range class and add the shape (docs/rules/sim.md 「스킬 프리팹의 대상 트리거」)')
+        return {'extend': 0, 'r': cols[0][1]}
+    out = {'extend': int(bool(rng.get('_extendable')))}
+    if isinstance(rng.get('_rangeId'), str) and rng['_rangeId']:
+        out['rangeId'] = rng['_rangeId']
+    return out
+
+
 def trigger_entry(sk, comps3):
     """`trig` of a skill with a `_trigger` (a CastSkill's: the target trigger the automatic operations search before a cast,
     `CastSkill.get_canCastCheck` is false when its `Search(false)` is; a ReplacementSkill's: what casts it and what its waiting
@@ -377,7 +396,8 @@ def trigger_entry(sk, comps3):
     'group' (GroupSelector), 'self' (SelfSelector: no field — the owner), 'selfIf'
     (SelfSelectorInCertainCondition: the owner while `notBuff` keys are all absent / its HP ratio is ≤ `hpAtMost`; `cond` 1 =
     another condition). The range box (`_extendable`: `extend` 1 = the unit's 攻击距离 grows it; a ConstBoxRange's own
-    `rangeId`, else the skill ability's range — the skill's rangeId, or the unit's own without one, `BasicSkill.AssignData`).
+    `rangeId`, else the skill ability's range — the skill's rangeId, or the unit's own without one, `BasicSkill.AssignData`),
+    or the prefab's own circle: `r` (range_shape).
     `min` = `_minTargetNum`; `tick` = `_overrideSearchTargetTick` when it is set (>= 0: the frames between two searches in
     place of the client's SEARCH_TARGET_TICK 3 — server/sim/skills.js trigSearch); `hasBuff` (trigger_condition); `ownTile` 1 =
     only an enemy whose root tile is the owner's (AdvancedSelectorBaseOnOwnerTile.OnPostFilter); `notBurst` 1 = only one in no
@@ -407,10 +427,7 @@ def trigger_entry(sk, comps3):
         out['tick'] = int(trig['_overrideSearchTargetTick'])
     sibs = sorted((d for g, d, p in comps3 if g == gp and p != pid), key=lambda d: d.get('$comp', 1 << 30))
     rng = next((d for d in sibs if '_extendable' in d), None)
-    if rng is not None:
-        out['extend'] = int(bool(rng.get('_extendable')))
-        if isinstance(rng.get('_rangeId'), str) and rng['_rangeId']:
-            out['rangeId'] = rng['_rangeId']
+    out.update(range_shape(rng))
     for d in sibs:
         if d is rng or '_targetOptions' in d:   # the range, a validator (FilterBuffTargetValidator)
             continue
@@ -520,13 +537,8 @@ def need_entry(sid, comps3):
         if not ref or ref not in by_pid or int(d.get('_selectTargetSource') or 0) != 1:
             return [{'sel': '?'}]
         gp, sel = by_pid[ref]
-        out = {'min': 1}
         rng = next((x for g, x, p in comps3 if g == gp and p != ref and '_extendable' in x), None)
-        if rng is not None:
-            out['extend'] = int(bool(rng.get('_extendable')))
-            if isinstance(rng.get('_rangeId'), str) and rng['_rangeId']:
-                out['rangeId'] = rng['_rangeId']
-        return [selector_shape(sel, out, comps3)]
+        return [selector_shape(sel, {'min': 1, **range_shape(rng)}, comps3)]
 
     ab = next((d for d in root if '_selectTargetTiming' in d), None)
     if ab is not None:
@@ -1022,9 +1034,10 @@ def main():
     for client in clients(args.client):
         for k, v in buff_templates(client).items():
             templates.setdefault(k, v)
-        # (`$comp`: the component order, which `SelectorTrigger.Awake`'s GetComponent<TargetSelector> follows — trigger_entry)
+        # (`$comp`: the component order, which `SelectorTrigger.Awake`'s GetComponent<TargetSelector> follows — trigger_entry;
+        # `$cols`: the colliders of a trigger's PhysicsRange — range_shape)
         bundle = skill_bundle(client)
-        tree = load_tree(str(bundle), comp_index=True)[0] if bundle else []
+        tree = load_tree(str(bundle), comp_index=True, colliders=True)[0] if bundle else []
         if not tree:
             print(f'no skill bundle under {client}', file=sys.stderr)
             continue

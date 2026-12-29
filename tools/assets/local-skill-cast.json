@@ -7099,6 +7099,7 @@
     "min": 1,
     "motion": 1,
     "post": 0,
+    "r": 1.35,
     "sel": "range",
     "side": 2
    }
@@ -7125,6 +7126,7 @@
     "min": 1,
     "motion": 1,
     "post": 0,
+    "r": 1.35,
     "sel": "range",
     "side": 2
    }

@@ -73,7 +73,7 @@
 //   also carries `noAmmo` (set it to true: this attack spends no ammo). onEnd runs while the skill's mods / range are
 //   still applied (`active` is already false); they are removed right after it (unless onEnd re-activated the skill).
 
-import { absoluteRangeKeys, trigFirst, trigAllyFirst, trigAllyOrder, ALLY_TRIG_SORTS, elemTaken, professionTakes } from './targeting.js';
+import { absoluteRangeKeys, canTargetEnemy, trigFirst, trigAllyFirst, trigAllyOrder, ALLY_TRIG_SORTS, elemTaken, professionTakes } from './targeting.js';
 import { SEARCH_TARGET_TICKS, attackSearch, castFace, clipSide, noteAttackEnd, ownTileFoes, timesOut } from './ai.js';
 import { atRootTile } from './body.js';
 import { openBareCast, openClosingCast, openLinkCast } from './linkcast.js';
@@ -625,8 +625,15 @@ export class SkillRuntime {
    */
   _born() { return !!this.cast?.bornWait && this.battle.time < (this.unit.bornUntil ?? -Infinity) - 1e-9; }
 
-  /** `_born` for a kit that casts its summon's skill from its own tick (W's 此面向敌, 黑键's 旧日残影). */
-  get bornHeld() { return this._born(); }
+  /**
+   * Whether the client's `CastSkill.OnTick` casts this AUTO skill now, for a kit that casts its summon's from its own tick
+   * (W's 此面向敌, 黑键's 旧日残影), asked every tick: what tick() and _trigCast ask of the skills the engine casts — a unit able
+   * to act and not silenced, a search of its trigger that finds a target, then no born state. No `_trigger`: false.
+   */
+  trigDue() {
+    const u = this.unit, f = u.s.flags;
+    return !!this.cast?.trig && u.canAct && !f.silence && !f.skillLock && this.trigSearch() && !this._born();
+  }
 
   /**
    * One automatic-operation check of this unit's MANUAL skill (Battle._autoTriggerPass; the client's
@@ -700,7 +707,7 @@ export class SkillRuntime {
    * client's `CastSkill.get_canCastCheck` → `SelectorTrigger.Search`: fewer than `_minTargetNum` found → no cast; docs/rules/
    * sim.md 「스킬 프리팹의 대상 트리거」). No `_trigger`: true. 'never' (NeverTrigger): false. 'self': the unit itself. 'selfIf':
    * the unit while it holds none of `notBuff` and its HP ratio is ≤ `hpAtMost`. 'range' / 'blocked' with enemy side: the
-   * enemies whose collider overlaps the skill ability's range box — a ConstBoxRange's own grid, else the skill's rangeId, else
+   * enemies whose collider overlaps its circle `r`, else the skill ability's range box — a ConstBoxRange's own grid, else the skill's rangeId, else
    * the unit's own range, grown by its 攻击距离 only when the box is `_extendable` —, by the selector's motion (1 ground,
    * 2 air), plus the enemies it blocks for 'blocked' (BlockedOrAdvancedSelector), at least `min` of them and never fewer than one; with ally side the
    * allies of _trigAllies. The selectors the engine does not model say true (test/sim/skill-trigger.test.js lists them): a
@@ -734,12 +741,15 @@ export class SkillRuntime {
   }
 
   /**
-   * The enemies trigger `t`'s range box finds: by its motion, only those rooted on the unit's own tile for `ownTile`, none in
+   * The enemies trigger `t`'s range finds — its range box, or the circle `r` round the unit (a PhysicsRange with a
+   * CircleCollider2D: `Physics2D.OverlapCircleNonAlloc`, so an enemy whose collider touches it): by its motion, only those rooted on the unit's own tile for `ownTile`, none in
    * an element burst for `notBurst` (AdvancedSelectorWithElementBreak `_CheckNotInElementBreak`). @param {SkillTrig} t
    */
-  _trigEnemies(t) {
+  trigEnemies(t) {
     const u = this.unit;
-    const found = this.battle.enemiesInKeys(this._trigBoxKeys(t), u, trigProfile(t));
+    const prof = trigProfile(t);
+    const found = t.r != null ? this.battle.foesInColliderRadius(u.x, u.y, t.r).filter((/** @type {Unit} */ e) => canTargetEnemy(u, e, prof))
+      : this.battle.enemiesInKeys(this._trigBoxKeys(t), u, prof);
     if (!t.ownTile && !t.notBurst) return found;
     return found.filter((/** @type {Unit} */ e) => !(t.ownTile && !atRootTile(e, u.tileR, u.tileC)) && !(t.notBurst && e.s.flags.burstLock));
   }
@@ -758,7 +768,7 @@ export class SkillRuntime {
     if (!trigModelled(t)) return true;
     // (`SelectorTrigger.Search` is true only with a target in hand: a `_minTargetNum` 0 trigger still needs one found)
     const min = Math.max(1, t.min);
-    const found = this._trigEnemies(t);
+    const found = this.trigEnemies(t);
     if (found.length >= min) return true;
     if (t.sel !== 'blocked' || !u.blocking.length) return false;
     let n = found.length;
@@ -849,7 +859,7 @@ export class SkillRuntime {
     if (!trigModelled(t)) return undefined;
     const b = this.battle;
     const prof = trigProfile(t);
-    const found = this._trigEnemies(t);
+    const found = this.trigEnemies(t);
     const blocked = t.sel === 'blocked' && u.blocking.length ? b.blockedTargets(u, prof) : null;
     let n = found.length;
     if (blocked) for (const e of blocked) if (!found.includes(e)) n++;

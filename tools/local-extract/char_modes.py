@@ -484,13 +484,16 @@ PROJ_HIT_KEYS = ('_effectsWhenHit', '_effectsWhenReached')
 FUNNEL = re.compile(r'^(S\d)?Funnel_?\d*$')
 
 
-def load_tree(path, comp_index=False):
+def load_tree(path, comp_index=False, colliders=False):
     """[(GameObject path, MonoBehaviour typetree)] of a bundle (unreadable MonoBehaviours skipped). `comp_index`: each
-    typetree also gets `$comp`, its index in its GameObject's component list (the order `GetComponent<T>` searches)."""
+    typetree also gets `$comp`, its index in its GameObject's component list (the order `GetComponent<T>` searches). `colliders`: one whose GameObject has
+    enabled 2D colliders also gets `$cols`, [(type, radius (None but for a circle), x offset, y offset)], scaled by the local
+    scales up to the root (a circle by the larger of x / y, as Unity does)."""
     import aklz4  # noqa: F401  (registers the LZ4AK decoder)
     import UnityPy
     env = UnityPy.load(str(path))
     go_name, tr_of_go, parent, mb, comp_at = {}, {}, {}, [], {}
+    scale, cols = {}, []
     for o in env.objects:
         t = o.type.name
         if t == 'GameObject':
@@ -503,6 +506,13 @@ def load_tree(path, comp_index=False):
             d = o.read_typetree()
             tr_of_go[d['m_GameObject']['m_PathID']] = o.path_id
             parent[o.path_id] = (d['m_GameObject']['m_PathID'], d['m_Father']['m_PathID'])
+            if colliders:
+                sc = d.get('m_LocalScale') or {}
+                scale[o.path_id] = (abs(sc.get('x', 1)), abs(sc.get('y', 1)))
+        elif colliders and t.endswith('Collider2D'):
+            d = o.read_typetree()
+            if d.get('m_Enabled', 1):
+                cols.append((t, d))
         elif t == 'MonoBehaviour':
             try:
                 d = o.read_typetree()
@@ -525,6 +535,20 @@ def load_tree(path, comp_index=False):
         for pid, d in mb:
             if pid in comp_at:
                 d['$comp'] = comp_at[pid]
+    if cols:
+        cols_of = {}
+        for t, d in cols:
+            go = d['m_GameObject']['m_PathID']
+            sx, sy, tr = 1.0, 1.0, tr_of_go.get(go)
+            while tr in parent:
+                sx, sy, tr = sx * scale[tr][0], sy * scale[tr][1], parent[tr][1]
+            off = d.get('m_Offset') or {}
+            r = round(d['m_Radius'] * max(sx, sy), 3) if t == 'CircleCollider2D' else None
+            cols_of.setdefault(go, []).append((t, r, round(off.get('x', 0) * sx, 3), round(off.get('y', 0) * sy, 3)))
+        for _pid, d in mb:
+            go = d.get('m_GameObject', {}).get('m_PathID')
+            if go in cols_of:
+                d['$cols'] = cols_of[go]
     return [(go_path(d.get('m_GameObject', {}).get('m_PathID')), d, pid) for pid, d in mb], go_name
 
 

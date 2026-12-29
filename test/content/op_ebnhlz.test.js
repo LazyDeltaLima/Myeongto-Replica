@@ -377,7 +377,7 @@ test('S2 荒芜回响 (AUTO: full SP and one free placeable tile in his range, n
   }
 });
 
-test('旧日残影: a selectable ground enemy within 1.35 activates it; 0.93 s later every ground enemy within 1.35 takes 黑键\'s ATK × 170 % / 200 % arts from it and a 中力 inward push, then it withdraws; never flyers; 30 s life; it leaves with 黑键', () => {
+test('旧日残影: a selectable ground enemy touching its 1.35 circle activates it; 0.93 s later every ground enemy touching it takes 黑键\'s ATK × 170 % / 200 % arts from it and a 中力 inward push, then it withdraws; never flyers; 30 s life; it leaves with 黑键', () => {
   for (const [tier, elite] of [[5, false], [6, true]]) {
     const sk = skillOf(tier, elite, S2);
     const { h, u } = field({ tier, elite, skill: 1 });
@@ -388,15 +388,16 @@ test('旧日残影: a selectable ground enemy within 1.35 activates it; 0.93 s l
     const r = h.b.allyUnits.find((t) => t.kind === 'token' && t.defId === REMNANT && t.tileR === 10 && t.tileC === 7);
     assert.ok(r && r.alive, 'a remnant on the enemy');
     assert.ok(r.s.flags.untargetable, 'no enemy selects it (TRAP_OR_ITEM)');
-    const near = h.spawn('enemy_dummy', { pos: [11, 8] });   // 1.41 away: outside
+    const near = h.spawn('enemy_dummy', { pos: [11, 8] });   // 1.41 away: its 0.1 collider touches the circle
+    const far = h.spawn('enemy_dummy', { pos: [11, 8.12] });   // 1.50 away: outside
     const fly = h.spawn('enemy_fly', { pos: [10, 8] });
     const t0 = h.b.time;
     assert.ok(h.runUntil(() => h.hooksOf('damaged').some((c) => c.source === r), 3), 'it goes off');
     approx(h.b.time - t0, 0.93, 'about 0.93 s after the activation', 0.05);
     const hits = h.hooksOf('damaged').filter((c) => c.source === r && c.type === 'arts');
-    assert.deepEqual(hits.map((c) => c.target), [e], 'only the ground enemy within 1.35');
+    assert.deepEqual(hits.map((c) => c.target), [e, near], 'only the ground enemies touching the circle');
     approx(hits[0].amount, u.s.atk * sk.bb.atk_scale, `${sk.bb.atk_scale} × his ATK`, 1e-3);
-    assert.ok(!hits.some((c) => c.target === fly || c.target === near));
+    assert.ok(!hits.some((c) => c.target === fly || c.target === far));
     assert.ok(!r.alive, 'withdrawn once its skill went off');
     done(h);
   }
@@ -424,7 +425,7 @@ test('旧日残影: a selectable ground enemy within 1.35 activates it; 0.93 s l
     const e = h.spawn('enemy_dummy', { pos: [10, 7] });
     assert.ok(h.runUntil(() => u.skill.activations === 1, 5));
     assert.ok(castLanded(h), 'its Skill_2 hit');
-    const quiet = h.b.allyUnits.filter((t) => t.kind === 'token' && t.alive && Math.hypot(t.x - e.x, t.y - e.y) > 1.35);
+    const quiet = h.b.allyUnits.filter((t) => t.kind === 'token' && t.alive && Math.hypot(t.x - e.x, t.y - e.y) > 1.45);
     assert.ok(quiet.length >= 1, 'a remnant out of reach');
     assert.equal(h.b.tokenDef(REMNANT, u).talents[0].bb.duration, 30);
     h.b.kill(e, null);
@@ -553,6 +554,7 @@ test('旧日残影 is activated by its cast record: not in its born state (1 s),
   // prefab does not switch during the born state, and its skill ability strikes its `_preDelay` after the cast
   const cast = BACKUPS.tokens[REMNANT].variants[`${EBN}@${statusOf(5, false)}`].skill.cast;
   assert.deepEqual([cast?.mode, cast?.bornWait, cast?.time, cast?.cd, cast?.pre], ['state', 1, 2, 0.93, 0.93], 'the token skill\'s cast record (tools/build-data.mjs tokenVariant)');
+  assert.equal(cast.trig?.r, 1.35, 'its trigger\'s circle (tools/local-extract/skill_cast.py range_shape)');
   const { h, u } = field({ skill: 1, flags: { bornTime: 1 } });
   u.skill.gainSp(999);
   h.spawn('enemy_dummy', { pos: [10, 7] });
@@ -561,7 +563,7 @@ test('旧日残影 is activated by its cast record: not in its born state (1 s),
   assert.ok(r && r.alive, 'a remnant on the enemy');
   const t0 = h.b.time;
   assert.ok(h.runUntil(() => !!r.mem.flashback, 2), 'activated');
-  approx(h.b.time - t0, 1, 'activated as its born state ends, not at once (the kit must ask skill.bornHeld)', 0.07);
+  approx(h.b.time - t0, 1, 'activated as its born state ends, not at once (the kit must ask skill.trigDue)', 0.07);
   const t1 = h.b.time;
   assert.ok(h.runUntil(() => h.hooksOf('damaged').some((c) => c.source === r), 3), 'it goes off');
   approx(h.b.time - t1, r.skill.castTiming().strike, 'the record\'s strike time after the activation', 0.04);
