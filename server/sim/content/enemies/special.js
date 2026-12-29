@@ -7,7 +7,7 @@ import { colliderInCircle } from '../../body.js';
 import { periodicDamage, hitFx } from '../../damage.js';
 import {
   stOf, T, elem, hurt, shoot, targetsNear, allTargets, areaAllies, areaAlliesInTiles, byPriority,
-  stayRoute, spawnChildren, expose, auraBuff, watchDeaths, onTerrain, mode, setForm, atCastEvent, castLength, castClip, atMultiHits, NO_TARGET,
+  leaveDseed, expose, auraBuff, watchDeaths, onTerrain, mode, setForm, atCastEvent, castLength, castClip, atMultiHits, NO_TARGET,
   attachPulses,
 } from './helpers.js';
 import { lifeTurns } from '../../projectiles.js';
@@ -810,11 +810,7 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
   // 萨卡兹骸骨拷打者 · heals + ATK stack when a unit within Attack.range_radius is knocked out; leaves 2 血珀 on death — they
   // stay where it fell and bleed out (enemy_1367_dseed)
   enemy_1364_spnaxe_2: (ab) => [{
-    death(c, b, e) {
-      const key = ab.tS['Summon.enemy_key'], n = T(ab, 'Summon.cnt') ?? 0;
-      if (c.reason !== 'killed' || !key || !(n > 0)) return;
-      spawnChildren(b, e, key, n, { route: stayRoute(e), mods: null });
-    },
+    death: leaveDseed(ab),
   }, {
     spawn(b, e) { watchDeaths(b, e); },
     otherDeath(c, b, e) {

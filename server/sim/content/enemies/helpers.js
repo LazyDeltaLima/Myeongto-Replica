@@ -19,7 +19,7 @@ export { attachShot, attachPulses } from '../../projectiles.js';
 export { inCast };
 /** @import { Battle } from '../../Battle.js' */
 /** @import { Unit } from '../../units.js' */
-/** @import { AbState, AbSkill, AbList, AbHook, AbHookName, AbCastRec, DamageRec } from '../enemies.js' */
+/** @import { AbState, AbSkill, AbList, EnemyAbility, AbHook, AbHookName, AbCastRec, DamageRec } from '../enemies.js' */
 /** @import { Buff } from '../../battle/status.js' */
 /** @import { HitEv } from '../support/index.js' */
 /**
@@ -27,7 +27,7 @@ export { inCast };
  * fields content/enemies.js and the kits keep there (`installed`, 黑雾, the chalices …).
  * @typedef {{ [key: string]: unknown, lpLoss: number, freedAll: boolean, deathWatch: Set<Unit>, installed?: boolean,
  *   chalices?: number }} EnemyBattleState
- * A route a summon or a held enemy takes (remainingRoute, stayRoute): spawnEnemy's `route`.
+ * A route a summon takes (remainingRoute): spawnEnemy's `route`.
  * @typedef {{ motion: string, start: number[], end: number[], checkpoints?: unknown[], steps?: Record<string, unknown>[] }} ChildRoute
  * spawnChildren's options (see there).
  * @typedef {{ route?: ChildRoute | null, mods?: Record<string, unknown> | null, spot?: { bound?: number, walk?: boolean,
@@ -299,6 +299,24 @@ export function targetAndArea(t, area) {
 /** Engine priority (blocker → taunt → latest deployed) on a copy. @param {Unit} e @param {Unit[]} list */
 export function byPriority(e, list) { return sortAllyTargets(e, list.slice()); }
 
+/** The summon nodes' `_randomOffsetBound` where the blackboard has no `offset_bound` (spawnChildren `spot`): 子裔 / 掷骨者
+ *  (enemy_vampires[bloodsucker_summon], enemy_dthrow_summon[dzoms]), 血珀 (enemy_dfello_summon[dseed]) and the 变异 beasts'
+ *  split (deathrattle_sum[walk_only]) 0.1; 集养者's copy has its own (reborn.js); the others 0. */
+export const SUMMON_JITTER = 0.1;
+
+/**
+ * Knocked out (not a FALLDOWN), an enemy leaves `Summon.cnt` <血珀> on the rest of its route (enemy_dfello_summon[dseed],
+ * SummonEnemiesFollowMyRoute — the one template of 新生血裔, 萨卡兹骸骨卫士长 and 萨卡兹骸骨拷打者). They never walk it
+ * (special.js enemy_1367_dseed); the way left still orders them among targets of their 嘲讽 (−2).
+ * @param {AbState} ab @returns {NonNullable<EnemyAbility['death']>}
+ */
+export function leaveDseed(ab) {
+  const key = ab.tS['Summon.enemy_key'], n = T(ab, 'Summon.cnt') ?? 0;
+  return (c, b, e) => {
+    if (c.reason === 'killed' && key && n > 0) spawnChildren(b, e, key, n, { route: remainingRoute(e), spot: { bound: T(ab, 'Summon.offset_bound') ?? SUMMON_JITTER } });
+  };
+}
+
 /**
  * An HP-loss / damage zone. `tick(units)` runs every `iv` s for `life` s on the allies inside: `pick(x, y, r)` chooses
  * them — by default every ally in the circle (【污染秽蚀】 "无视无法选择"); the other zones (dmgZone, 烹泉's steam) pass
@@ -339,12 +357,6 @@ export function remainingRoute(e) {
   const route = { motion: e.motion === 'FLY' ? 'FLY' : 'WALK', start: here, end, checkpoints: [] };
   if (steps.length) route.steps = steps;
   return route;
-}
-
-/** A route that keeps an enemy in place (content moves it by hand). @param {Unit} e @param {number} [secs] @returns {ChildRoute} */
-export function stayRoute(e, secs = 99999) {
-  const p = [Math.round(e.y), Math.round(e.x)];
-  return { motion: e.motion === 'FLY' ? 'FLY' : 'WALK', start: p, end: p, steps: [{ t: 'wait', s: secs }] };
 }
 
 /**

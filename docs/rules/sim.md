@@ -4690,10 +4690,12 @@ hidden-boss_10-pair·unite-2·unite-3-wide, matches coop2-NORMAL-3·coop8-HARD-3
   (`enemies/special.js`). 처치가 아니라 처치 수·보상 없음, 총수에 안 셈, 공격 없음.
 - **제자리에 묶인다**(공식 클라에서 확인): 소환 템플릿 `enemy_dfello_summon[dseed]`(`SummonEnemiesFollowMyRoute`)는 쓰러진 적의 남은 경로를 주지만, 블러드 앰버 프리팹의 `Talents/Passive` 버프
   `enemy_dseed_hp_loss`가 `UNMOVABLE_PRIVATE`(22)와 `UNBALANCE_IMMUNE`(8)을 켠다. 그래서 묶는 것은 소환하는 쪽이 아니라 블러드 앰버의 키트다(`noMove`·`selfBound`·`noDisplace`).
+- **나오는 자리와 경로**: 셋 다 같은 템플릿이라 소환도 하나다(`enemies/helpers.js leaveDseed`) — 가까운 통행 칸의 중심 ± 0.1, 쓰러진 적의 남은 경로. 걷지는 않지만 남은 거리는 도발 등급이 같은(−2) 적끼리의
+  대상 순서와 도발을 안 보는 고르기에 쓰인다. 전에는 고문관만 쓰러진 자리에서 좌우 0.2 간격에 제자리 경로(남은 거리 0)였다.
 - **누가 남겼든 세지 않는다**(관리자 결정 2026-12-29): 시간이 다 되어 남아 있어도 LP가 깎이지 않고 완벽한 작전을 깨지 않는다. [ASSUMED·서버: 클라는 출구에 닿은 적만
   `AutoChessBattleStatusDataModel.OnSelfBattleEnemyReachExit`에서 서버에 알리고, 남은 소환물을 알리는 곳은 찾지 못했다 — LP 셈은 서버가 한다.] 걸어서 출구에 닿을 수 있는 다른 소환물(생귀나르의 손길 등)은 그대로 센다.
 - 근거: 적 표 `enemy_1367_dseed` 재능 `Passive` `hp_ratio` 0.1(제단이 없을 때의 생명 손실), upstream #720.
-- golden: 블러드 앰버가 나오는 전투가 움직였다 — roster 2, act3-roster 6, act3-matches 1과 전투 이펙트 사건 2개 전투.
+- golden: 블러드 앰버가 나오는 전투가 움직였다 — roster 2, act3-roster 6, act3-matches 1과 전투 이펙트 사건 2개 전투. 고문관의 소환을 합치며 고문관이 쓰러지는 roster-018과 그 이펙트 사건이 움직였다.
 - 테스트 「血珀: loses 10 % of its max HP every second…」. 재발 방지: `test/seasons-act3-enemies.test.js` 「血珀: whoever leaves it, it stays where it fell…」(규정 표에서 블러드 앰버를 남기는 적 모두, 제 속도로).
 
 ### 불안해하는 디자이너·동글이의 정면은 격자 열로 가린다

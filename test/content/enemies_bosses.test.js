@@ -2557,7 +2557,7 @@ test(`${nm('enemy_2010_csdcr')}: neural on hit; after ${tb('enemy_2010_csdcr', '
   assert.equal(o.s.aspd, 100 + tb('enemy_2010_csdcr', 'AttackSpeedUp.attack_speed'));
 });
 
-test(`${nm('enemy_1364_spnaxe_2')}: heals and stacks ATK when a unit within ${tb('enemy_1364_spnaxe_2', 'Attack.range_radius')} tile is knocked out; leaves 2 血珀 in place`, () => {
+test(`${nm('enemy_1364_spnaxe_2')}: heals and stacks ATK when a unit within ${tb('enemy_1364_spnaxe_2', 'Attack.range_radius')} tile is knocked out; leaves 2 血珀 on the centre of its tile ± 0.1`, () => {
   const h = arena();
   h.step();
   const e = put(h, 'enemy_1364_spnaxe_2', [10, 7]);
@@ -2571,13 +2571,19 @@ test(`${nm('enemy_1364_spnaxe_2')}: heals and stacks ATK when a unit within ${tb
   approx(e.hp - hp, e.s.maxHp * tb('enemy_1364_spnaxe_2', 'Attack.hp_ratio'));
   approx(e.s.atk, E.enemy_1364_spnaxe_2.stats.atk * (1 + tb('enemy_1364_spnaxe_2', 'Attack.atk')));
   const total = h.b.total;
-  const x = e.x, y = e.y;
+  e.x += 0.3; e.y -= 0.2;                                                       // off its tile's centre
+  const goal = e.route.legs.at(-1);
   killed(h, e, null);
   const seeds = alive(h, 'enemy_1367_dseed');
   assert.equal(seeds.length, tb('enemy_1364_spnaxe_2', 'Summon.cnt'));
   assert.equal(h.b.total, total, '血珀 are not counted (no altar in this mode)');
   h.run(5);                                                                     // (they bleed out within 10 s: 血珀 below)
-  for (const d of seeds) { assert.ok(d.alive); assert.ok(Math.hypot(d.x - x, d.y - y) < 0.5, 'stays where it fell'); }
+  for (const d of seeds) {
+    assert.ok(d.alive);
+    // enemy_dfello_summon[dseed]: the tile's centre ± `_randomOffsetBound` on each axis, on the rest of its route
+    assert.ok(Math.abs(d.x - 7) <= 0.1 && Math.abs(d.y - 10) <= 0.1, `${d.x}, ${d.y}`);
+    assert.deepEqual([d.route.legs.at(-1).r, d.route.legs.at(-1).c], [goal.r, goal.c], 'the goal of the one that left it');
+  }
   checkInvariants(h.b);
 });
 

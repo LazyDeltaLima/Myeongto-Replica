@@ -90,7 +90,7 @@ import { attackSearch, attackWindup, enemyAttackFrom, enemyCastStand, enemyMode,
 import { normalizeRoute } from '../simdata.js';
 import {
   ensureInstalled, abOf, attach, T, elem, hurt, targetsNear, allTargets, byPriority, areaAllies, areaAlliesInTiles, fieldAllies, auraAllies,
-  remainingRoute, stayRoute, stepToward, setHits, hitCount, setForm, lpLoss, blinkForward, canCast, unbalancedNow, absorbArts, shoot, attachShot,
+  remainingRoute, stepToward, setHits, hitCount, setForm, lpLoss, blinkForward, canCast, unbalancedNow, absorbArts, shoot, attachShot,
   castStrikeAt, castLength, castView, triggerEnemySkill, multiHitTimes, atMultiHits, strikeOver, NO_TARGET,
 } from './enemies.js';
 import { afterCast, attackMiss, castMiss, castMissed, inCast } from './enemies/helpers.js';

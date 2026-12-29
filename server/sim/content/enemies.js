@@ -140,7 +140,7 @@ import { SEARCH_TARGET_TICKS, enemyHasAttack, enemyCastStand, interruptEnemyCast
 export {
   EROSION, EROSION_BURST, HUSK_REBIRTH, nthOf, abOf, attach, T, silenced, canCast, unbalancedNow, elem, hurt, shoot, attachShot, alliesInTiles,
   targetsNear, allTargets, areaAllies, areaAlliesInTiles, fieldAllies, auraAllies, targetAndArea, byPriority, zone,
-  remainingRoute, stayRoute, spawnChildren, stepToward, setHits, hitCount, isHitCount, setForm, lpLoss, expose,
+  remainingRoute, spawnChildren, stepToward, setHits, hitCount, isHitCount, setForm, lpLoss, expose,
   expectedFinal, absorbArts,
   // a skill's cast length and the frame of its effect (kept beside atCastEvent, which the kits time their parts with)
   castLength, castStrikeAt, castView, multiHitTimes, multiHitsAt, atMultiHits, strikeOver, NO_TARGET,

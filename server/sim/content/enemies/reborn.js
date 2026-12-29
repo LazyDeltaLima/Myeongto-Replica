@@ -9,7 +9,7 @@
 // enemy_bloodsucker_mark, which the auras of the 补给车 and the 集恨者 look for.
 
 import { ALLY_COLLIDER_RADIUS } from '../../constants.js';
-import { T, elem, hurt, areaAllies, allTargets, remainingRoute, spawnChildren, auraBuff, watchDeaths, silenced, mode, setForm, atCastEvent, castMissed, inCast } from './helpers.js';
+import { T, elem, hurt, areaAllies, allTargets, remainingRoute, spawnChildren, leaveDseed, SUMMON_JITTER, auraBuff, watchDeaths, silenced, mode, setForm, atCastEvent, castMissed, inCast } from './helpers.js';
 import { interruptEnemyCast } from '../../ai.js';
 import { ep, afterMain, reborn, skill, spSkill } from './archetypes.js';
 import { hypot, powi } from '../../detmath.js';
@@ -34,10 +34,8 @@ const CONSTRUCTS = new Set(['enemy_1220_dzoms', 'enemy_1220_dzoms_2', 'enemy_122
 /** 萨卡兹子裔寄生者's aura validator (SingleIdTargetValidator `_targetId`, `_reverse`, not from the blackboard): this one id is left out. */
 const PARASITE_SKIPS = 'enemy_1220_dzoms';
 
-/** The summon nodes' `_randomOffsetBound` where the blackboard has no `offset_bound` (spawnChildren `spot`): 子裔 / 掷骨者
- *  (enemy_vampires[bloodsucker_summon], enemy_dthrow_summon[dzoms]), 血珀 (enemy_dfello_summon[dseed]) and the 变异 beasts'
- *  split (deathrattle_sum[walk_only]) 0.1; 集养者's copy (dsdivi_tr_1, …WithBuff) 1.2; the others 0. */
-const SUMMON_JITTER = 0.1, DSDIVI_JITTER = 1.2;
+/** 集养者's copy (dsdivi_tr_1, …WithBuff): its `_randomOffsetBound`, as helpers.js SUMMON_JITTER. */
+const DSDIVI_JITTER = 1.2;
 
 const isConstruct = (/** @type {Unit} */ u) => !!u && u.alive && !u.hidden && CONSTRUCTS.has(u.defId);
 
@@ -236,7 +234,6 @@ function kitPunisher(ab) {
  */
 function kitFello(ab) {
   const k = T(ab, 'DamageUp.scale_ratio') ?? 0, add = T(ab, 'DamageUp.add_on') ?? 1, heal = T(ab, 'vampire.heal_scale') ?? 0;
-  const key = ab.tS['Summon.enemy_key'], cnt = T(ab, 'Summon.cnt') ?? 0;
   return [{
     hitOut(c, b) {
       if (!c.dmg.isAttack || !c.target) return;
@@ -244,7 +241,7 @@ function kitFello(ab) {
       c.dmg.amount *= Math.abs(k * n + add);
     },
     dealt(c, b, e) { if (heal > 0 && c.amount > 0) b.heal(e, e, c.amount * heal, { self: true }); },
-    death(c, b, e) { if (c.reason === 'killed' && key && cnt > 0) spawnChildren(b, e, key, cnt, { route: remainingRoute(e), spot: { bound: T(ab, 'Summon.offset_bound') ?? SUMMON_JITTER } }); },
+    death: leaveDseed(ab),
   }];
 }
 
@@ -259,7 +256,6 @@ function kitFello(ab) {
  */
 function kitBoneGuard(ab) {
   const aspd = T(ab, 'Summon.attack_speed') ?? 0, dur = T(ab, 'Summon.duration') ?? 0;
-  const key = ab.tS['Summon.enemy_key'], cnt = T(ab, 'Summon.cnt') ?? 0;
   return [{
     taken(c, b) {
       const s = c.source;
@@ -267,7 +263,7 @@ function kitBoneGuard(ab) {
       // (`source`: the 领袖 — the status's applier, whose binding draws the buff's enemy_spnshd_debuff on the operator; display only)
       b.addBuff(s, { key: 'ab:spnshdSlow', duration: dur, refresh: 'keep', visible: true, mods: { aspd }, source: c.target, fxTag: 'buff:enemy_spnshd_atkspeed[d]' });
     },
-    death(c, b, e) { if (c.reason === 'killed' && key && cnt > 0) spawnChildren(b, e, key, cnt, { route: remainingRoute(e), spot: { bound: T(ab, 'Summon.offset_bound') ?? SUMMON_JITTER } }); },
+    death: leaveDseed(ab),
   }];
 }
 
