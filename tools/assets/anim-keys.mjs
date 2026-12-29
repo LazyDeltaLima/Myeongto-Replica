@@ -28,8 +28,8 @@ const END = /(^|\/)(\w*End\w*|FinalAttack)$/;
 // a restart of the operator, not the skill's cast (予愿安洁莉娜 S3 `RestoreAbility`: the flight home, a signal clip)
 const RESTORE = /(^|\/)Restore\w*$/;
 
-// the fields of a skill's roles that its facing-down mode replaces (keyRoles `downMode`)
-const DOWN_MODE_FIELDS = ['begin', 'loop', 'end', 'idle', 'firstAttackBegin', 'attackBegin', 'chanBegin', 'attackEnd', 'stance', 'down'];
+// the fields of a skill's roles that another mode its buff picks replaces (keyRoles modeOver)
+const MODE_FIELDS = ['begin', 'loop', 'end', 'idle', 'firstAttackBegin', 'attackBegin', 'chanBegin', 'attackEnd', 'stance', 'down'];
 
 // (2026-11-10, official client: UberAnimationEffectEmitter.OnCastStart plays its `_replaceGroup` pick's `anim` on the owner when its
 // `_sourceAnimKey` is the clip being cast — 赫德雷 S2's Attack becomes Skill_2_Loop_A / _B; elsewhere the key is the first of them)
@@ -375,6 +375,27 @@ export function keyRoles(op, durations, info = null) {
     if (c.modeAttack && (c.begin || c.stance || (c.idle && c.idle !== c.loop))) delete c.modeAttack;
     return { c, why: why.join(', ') || '-', m, held, respawn, loopAb: c.loop ? loopAb : null };
   };
+  // what mode `to` changes in the roles `c` skill `i` has in mode `m` (a mode the skill's buff picks by the facing or the cast), or
+  // null: nothing, no such mode, or a skeleton without the clips of its Idle pair
+  const modeOver = (s, i, m, c, to) => {
+    if (!Number.isInteger(to) || to <= 0 || to === m || !modes[to] || (pairs(to).Idle && !J('Idle', to))) return null;
+    const d = skillRole(s, i, to).c;
+    const o = {};
+    // (the skill prefab's begin does not depend on the mode: a mode without a begin of its own keeps it)
+    if (!d.begin) delete d.begin;
+    for (const f of MODE_FIELDS) if (Object.hasOwn(d, f) && JSON.stringify(d[f] ?? null) !== JSON.stringify(c[f] ?? null)) o[f] = d[f] ?? null;
+    // the mode's abilities replace the other's path by path: a clip the role does not name (号角 S3(D)'s ranged
+    // `Skill_Down_3_Loop` for S3's `Skill_3_B_Loop`, a 要塞 pair: render/units.js FORTRESS_CLIPS) swaps by name
+    const swap = {};
+    const from = m > 0 ? modes[m]?.abilities || {} : {};
+    for (const [p, ab] of Object.entries(modes[to].abilities || {})) {
+      const a = J(clipKeyOf(from[p]), m);
+      const b = J(clipKeyOf(ab), to);
+      if (a && b && a !== b) swap[a] = b;
+    }
+    if (Object.keys(swap).length) o.swap = swap;
+    return Object.values(o).some((v) => v != null) ? o : null;
+  };
   (op?.skills || []).forEach((s, i) => {
     const r = skillRole(s, i);
     const { c, m, held, respawn, loopAb } = r;
@@ -395,24 +416,15 @@ export function keyRoles(op, durations, info = null) {
     // the mode its buff switches to when the unit faces down (anim_keys.py down_modes: an IfElse on
     // CheckCharacterDefaultDirection / CheckFaceDirection DOWN before SwitchMode): that mode's roles, by `by`
     // — not on a skeleton without the Idle that mode pairs (the Back one)
-    if (Number.isInteger(s?.downMode) && s.downMode > 0 && s.downMode !== m && modes[s.downMode] && (!pairs(s.downMode).Idle || J('Idle', s.downMode))) {
-      const d = skillRole(s, i, s.downMode).c;
-      const dm = { by: s.downBy || 'deploy' };
-      // (the skill prefab's begin does not depend on the mode: a down mode without a begin of its own keeps it)
-      if (!d.begin) delete d.begin;
-      for (const f of DOWN_MODE_FIELDS) if (Object.hasOwn(d, f) && JSON.stringify(d[f] ?? null) !== JSON.stringify(c[f] ?? null)) dm[f] = d[f] ?? null;
-      // the down mode's abilities replace the mode's path by path: a clip the role does not name (号角 S3(D)'s ranged
-      // `Skill_Down_3_Loop` for S3's `Skill_3_B_Loop`, a 要塞 pair: render/units.js FORTRESS_CLIPS) swaps by name
-      const swap = {};
-      const from = m > 0 ? modes[m]?.abilities || {} : {};
-      for (const [p, ab] of Object.entries(modes[s.downMode].abilities || {})) {
-        const a = J(clipKeyOf(from[p]), m);
-        const b = J(clipKeyOf(ab), s.downMode);
-        if (a && b && a !== b) swap[a] = b;
-      }
-      if (Object.keys(swap).length) dm.swap = swap;
-      // (a skeleton without the down mode's clips — the Back one, drawn facing up — keeps the skill's own)
-      if (Object.entries(dm).some(([f, v]) => f !== 'by' && v != null)) { c.downMode = dm; why += `, down ${names[s.downMode]}`; }
+    const dm = modeOver(s, i, m, c, s?.downMode);
+    if (dm) { c.downMode = { by: s.downBy || 'deploy', ...dm }; why += `, down ${names[s.downMode]}`; }
+    // the mode its buff switches to from the second cast of a deployment on (anim_keys.py later_modes: 提丰 S2's S2+, facing
+    // down S2+[DOWN]): the cast variant `later` (a kit's `castVariant`), with a facing-down mode of its own
+    const lv = modeOver(s, i, m, c, s?.later?.mode);
+    if (lv) {
+      const ld = modeOver(s, i, s.later.mode, { ...c, ...lv }, s.later.downMode);
+      (c.variants ||= {}).later = { ...lv, downMode: ld ? { by: s.later.downBy || 'deploy', ...ld } : null };
+      why += `, later ${names[s.later.mode]}${ld ? ` / down ${names[s.later.downMode]}` : ''}`;
     }
     out.skills[i] = c;
     out.why[i] = why;

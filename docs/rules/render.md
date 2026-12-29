@@ -2229,3 +2229,20 @@ iOS에서 그 경합이 얼마인지는 이 로그로 못 가른다 — 그래�
 아래로 배치했을 때: S1·S3의 버프 틀 `aphris_sk3_switch_mode`는 모드 번호를 버프의 블랙보드(`mode_default`·`mode_down`)에서 고른다 → 모드 `Sk1_Down`·`Sk3_Down`(`anim_keys.py down_modes`). S1의 공격 클립은 이미터 둘이 번갈아 고른다: `Attack` → `Skill_1_Loop_A`·`_B`, `Attack_Down` → `Skill_Down_1_Loop_A`·`_B`(`turnsDown`). [화면 미확인]
 
 재발 방지: `test/render/aphris-clips.test.js`, 안 나오는 클립은 `test/render/clip-coverage.test.js`. 한 능력에 이미터가 더 있거나 짝이 안 맞으면 `anim_keys.py`·`anim-keys.mjs`가 멈춘다.
+
+## 둘째 시전부터 다른 모드 (2026-12-30)
+
+티폰(`char_2012_typhon`) S2는 배치 뒤 첫 시전과 둘째부터의 시전이 다른 모드다. 공식 클라에서 확인: 스킬 프리팹의 `ActiveOneOfBuffAbility`가 첫 시전에 `_buffs`(`typhon_s_2[switch_mode_limited]` → 모드 1 `S2`), 그 뒤에 `_extraBuffs`(`typhon_s_2[switch_mode_inf]`, 틀 `typhon_s_2[switch_mode]` → 아래로 배치했으면 모드 3 `S2+[DOWN]`, 아니면 2 `S2+`)를 건다.
+
+| 시전 | 시작 | 대기 | 공격 |
+|---|---|---|---|
+| 첫 시전 | `Skill_2_1_Begin` | `Idle` | `Skill_2_1_Loop` |
+| 첫 시전, 아래를 보고 공격 | `Skill_Down_2_1_Begin` | `Idle` | `Skill_Down_2_1_Loop` |
+| 둘째부터 | `Skill_2_2_Begin` | `Skill_2_2_Idle` | `Skill_2_2_Loop` |
+| 둘째부터, 아래로 배치 | `Skill_Down_2_2_Begin` | `Skill_Down_2_2_Idle` | `Skill_Down_2_2_Loop` |
+
+- 추출: `anim_keys.py later_modes`가 `_extraBuffs`의 모드가 `_buffs`와 다를 때만 스킬에 `later` { mode, downMode?, downBy? }를 적는다(지금 티폰 S2 하나. 지마 더 레이징 타이드 S2·쏜즈 S3·하루카 S2·폰사이러스 S2는 두 묶음이 같은 모드). `down_modes`는 `_extraBuffs`를 보지 않는다. 뒤 묶음끼리 모드가 다르면 멈춘다.
+- 역할: `anim-keys.mjs modeOver`가 그 모드에서 달라지는 클립을 `variants.later`로 적고, 아래쪽 모드는 그 안의 `downMode`다. 키트가 둘째 시전부터 `castVariant` `'later'`를 낸다(이벤트 칸만 — 골든 그대로).
+- `spine.js`는 변형의 `downMode`를 스킬의 것보다 먼저 본다. `units.js`는 도는 스킬의 변형을 기억해, 도중에 앞·뒤 모델이 바뀌어도 그 변형으로 그린다(비비아나 S3처럼 변형이 있는 다른 스킬도). [화면 미확인]
+
+재발 방지: `test/render/typhon-clips.test.js`, 안 나오는 클립은 `test/render/clip-coverage.test.js`.

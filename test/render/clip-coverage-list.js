@@ -173,11 +173,6 @@ export const UNPLAYED = {
     Skill_2_End: 'none: no client key names it; the skin mix table has only the facing-down row (Skill_Down_2_Idle → Idle)',
     Skill_3_End: 'none: no client key names it; the skin mix table has only the facing-down row (Skill_Down_3_Idle → Idle)',
   },
-  char_2012_typhon: {
-    Skill_2_2_Begin: "todo: D — S2's second and later casts of a deployment: mode S2+ (typhon_s_2[switch_mode] SwitchMode 2) by the skin's mix into Skill_2_2_Loop; the renderer draws every S2 in the mode S2",
-    Skill_2_2_Loop: 'todo: D — the attack `_animKey` of the mode S2+, as Skill_2_2_Begin',
-    Skill_2_2_Idle: 'todo: D — the Idle pair of the mode S2+, as Skill_2_2_Begin',
-  },
   char_4080_lin: {
     Skill_1_End: 'none: S1\'s `_endAnim` (ToggleSkillWithEndAnimation), played as the player switches it off: here it is switched on once a deployment and kept',
   },

@@ -13,6 +13,7 @@ The client plays a Spine clip by key only. Abilities, modes and skill prefabs na
   skills  [ { id, begin?, beginDown?, end? (the skill's `_beginAnim` when `_playSkillBeginAnim`, `_beginAnimDown`, `_endAnim`),
               defaultMode? (`_defaultModeIndex` ≥ 0), mode? (the switch_mode its buff names),
               downMode?, downBy? (the mode its buff template switches to when the owner faces down: down_modes),
+              later? { mode, downMode?, downBy? } (the same from its second cast of a deployment on, where that differs: later_modes),
               first? (the children of its root AbilityFirstSucceedGroup in `_abilities` order: the first that can cast plays),
               abilities: { <path under the prefab, '' = its root>: ability } } ]
   ability { key ('' = no clip), end, down, downEnd, up, upEnd, charge (AbstractAnimatedAbility `_animKey` …, the other
@@ -121,9 +122,47 @@ def down_modes(tpl, bb=None):
     return found[0] if found else None
 
 
+def buff_mode(tpl, bb):
+    """The mode a buff of template `tpl` with blackboard `bb` switches to as it starts when its owner does not face down: the
+    mode its SwitchMode nodes name beside the facing-down one, else the blackboard's `mode` for a template of the switch_mode
+    family (char_modes.skill_switch_modes) — or None."""
+    down = down_modes(tpl, bb)
+    own = [n for n in switch_modes(((tpl or {}).get('eventToActions') or {}).get('ON_BUFF_START')) if not down or n != down[0]]
+    if own:
+        return own[0]
+    fam = 'switch_mode' in str((tpl or {}).get('templateKey')) and isinstance(bb.get('mode'), (int, float))
+    return int(bb['mode']) if fam else None
+
+
+def later_modes(sid, comps, templates):
+    """{ mode, downMode?, downBy? } that skill `sid` switches to from its second cast of a deployment on, or None when that is
+    the first cast's: ActiveOneOfBuffAbility gives `_buffs` at its first cast and the `_extraBuffs` group of the cast's number
+    after it, the last group from then on (提丰 S2: S2, then S2+ — facing down S2+[DOWN]). Stops at a skill whose later groups
+    switch to different modes: a cast has only two sets of clips here."""
+    def modes(buffs):
+        for b in buffs or []:
+            tpl = templates.get(b.get('templateKey'))
+            bb = {x['key']: x.get('value', 0) for x in b.get('blackboard') or [] if s(x.get('key'))}
+            m = buff_mode(tpl, bb)
+            if m is not None:
+                dm = down_modes(tpl, bb)
+                return {'mode': m, **({'downMode': dm[0], 'downBy': dm[1]} if dm else {})}
+        return None
+
+    for _, d, _ in comps:
+        if not d.get('_extraBuffs'):
+            continue
+        first, groups = modes(d.get('_buffs')), [modes(g.get('buffDatas')) for g in d['_extraBuffs']]
+        if any(g != groups[0] for g in groups):
+            raise SystemExit(f'anim_keys: {sid}: its casts after the first switch to different modes ({groups})')
+        if groups[0] and groups[0] != first:
+            return groups[0]
+    return None
+
+
 def skill_templates(comps):
     """{ buff template key: the blackboard of the buff that names it ({ key: value }) } of a skill prefab's [(GameObject path,
-    MonoBehaviour, path id)], in order."""
+    MonoBehaviour, path id)], in order; the buffs of a later cast (`_extraBuffs`) are later_modes'."""
     out = {}
 
     def walk(o):
@@ -131,8 +170,9 @@ def skill_templates(comps):
             tk = o.get('templateKey')
             if isinstance(tk, str) and tk and tk not in out:
                 out[tk] = {x['key']: x.get('value', 0) for x in o.get('blackboard') or [] if isinstance(x, dict) and s(x.get('key'))}
-            for v in o.values():
-                walk(v)
+            for k, v in o.items():
+                if k != '_extraBuffs':
+                    walk(v)
         elif isinstance(o, list):
             for v in o:
                 walk(v)
@@ -544,6 +584,9 @@ def main():
                 dm = next(filter(None, (down_modes(templates.get(k), bb) for k, bb in skill_templates(comps.get(p, [])).items())), None)
                 if dm:
                     e['downMode'], e['downBy'] = dm
+                later = later_modes(p, comps.get(p, []), templates)
+                if later:
+                    e['later'] = later
                 out.append(e)
             ops[cid]['skills'] = out
     put_fin_lives(ops, games)

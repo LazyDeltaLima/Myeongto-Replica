@@ -2225,5 +2225,5 @@
   - S3: 모드가 바뀌며 공격이 바로 준비되고(`_restartFSM`), 조준하는 1.05초 동안 공격하지 않는다(`typhon_s_3[Disarmed]`). 표식(반경 1.3)이 0.2초마다 적에게 `typhon_s_3[flag]`(0.21초)를 걸고, 공격 대상은 그 가운데 가장 무거운 적. 화살은 0.1초마다 무작위 적을 고르고(0.7초 안에서 4발까지) 0.23초 뒤 피해와 기절을 준다. 취소된 피해면 기절은 없다.
 - 데이터 도구: 시전 클립이 없는 능력(S2의 둘째 화살 `S2SecondShot`)의 투사체는 그 모드의 공격 클립에서 나간다(`tools/build-data.mjs throwClip`). 스킬 트리거 정렬 27(MASS_DES)을 `targeting.js trigFirst`가 안다.
 - 이펙트·소리: 표식 `typhon_skill_03_mark_01`·`_02`, 화살 `typhon_skill_03_hit_01`·`_02`, 재능 1 `typhon_buff_01`, 화살비 소리 `s3_hit_audio`. [화면 미확인]
-- 남은 것: S2 둘째 사용의 모드 `S2+` 클립(`Skill_2_2_*`)을 안 그린다(`test/render/clip-coverage-list.js`).
+- S2 둘째 사용부터의 모드 `S2+` 클립: `render.md` 「둘째 시전부터 다른 모드」.
 - 시험: `test/content/op_typhon.test.js`(실제 경기 경로 포함).

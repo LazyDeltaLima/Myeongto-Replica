@@ -1390,6 +1390,8 @@ export class UnitView {
     this.deadLook = null;         // an enemy's / a summon's death in the client's DeadState (_deadLook), else null (the fade tail)
     /** @type {{ dur: number, t: number } | null} */
     this._chan = null;            // its channel running now (onChannel), `t` game s in
+    /** @type {string | null} */
+    this._skillVariant = null;    // the clip variant of the skill that runs (setSkill)
     this.remove = false;          // set when the death fade ended (owner removes the view)
     /** @type {DownState | null} */
     this.down = null;             // knocked out, waiting to redeploy: { until, total, state } (setDown) — no fade meanwhile
@@ -1653,7 +1655,7 @@ export class UnitView {
         const at = Math.min(d, this.dieT * (this.ctx.animRate?.() || 1));
         if (at > 0) this.actor.update(at);
       } else {
-        if (this.flags & UF.SKILL) this.actor.setSkill(true);
+        if (this.flags & UF.SKILL) this.actor.setSkill(true, this._skillVariant);
         if (this.enemyModel) this.actor.setWalkScale(this.walkScale);
         this.actor.setBase(this._baseFromAnim(), this._stunPose());
         if (deployed != null) { this.actor.deploy(this._deployKey); if (deployed > 0) this.actor.update(deployed); }
@@ -2681,6 +2683,8 @@ export class UnitView {
    */
   setSkill(on, variant = null, endScale = 1, cast = false) {
     if (on) this.statuses.add('skill'); else this.statuses.delete('skill');
+    // (kept for a model built while the skill runs — a Front ⇄ Back swap; the snapshot flag, after the event, names none)
+    if (!on) this._skillVariant = null; else if (variant) this._skillVariant = variant;
     if (this.actor) this.actor.setSkill(on, variant, endScale, cast);
     // (the Front model of FACE_FRONT_DEPLOYS stays past the skill's end: until the next deployment — Mon3tr's 【返回】 0.4 s later)
     // a skill's sub-mode (FORMS `endsWithSkill`) ends with it — its End clip was chosen in that mode just above

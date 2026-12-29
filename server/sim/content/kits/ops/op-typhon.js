@@ -137,6 +137,7 @@ export default {
               if (battle.rng.chance(num(b2['attack@prob']))) battle.applyStatus(target, 'stun', { duration: num(b2['attack@stun'], 1), source: unit });
             },
           },
+          castVariant: ({ unit }) => ((unit.mem.typhonS2Uses ?? 0) >= 1 ? 'later' : null),   // (mode S2+: its own clips)
           onStart({ unit, skill }) {
             unit.mem.typhonS2Uses = (unit.mem.typhonS2Uses ?? 0) + 1;
             ready(unit);

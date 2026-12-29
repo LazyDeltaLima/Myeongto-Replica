@@ -499,7 +499,9 @@ export class SpineActor {
     const sk = clip || anims.skill;
     let variant = this.skillVariant && sk?.variants?.[this.skillVariant] ? { ...sk, ...sk.variants[this.skillVariant] } : null;
     // the mode the skill's buff switched to as the unit faced down (setSkill: anims skill `downMode`)
-    if (this.skillDown && sk?.downMode) variant = { ...(variant || sk), ...sk.downMode };
+    // — the variant's own, when the cast's mode has another
+    const down = this.skillDown ? (variant || sk)?.downMode : null;
+    if (down) variant = { ...(variant || sk), ...down };
     const base = clip || run || equip || variant ? { ...anims, ...equip } : anims;
     if (clip) base.skill = clip;
     if (variant) base.skill = variant;   // this cast's clip variant (setSkill)
@@ -1335,6 +1337,7 @@ export class SpineActor {
     if (on && this.skillOn && variant && variant !== this.skillVariant && !this.dead) {
       // the 'skill' event's variant after the snapshot flag already turned the skill on (render/units.js sync): its clips
       this.skillVariant = variant;
+      this.skillDown = this._skillDownNow(variant);
       this._applyRoles();
       if (this.mode !== 'skillBegin') return;
       this.skillOn = false;   // the cast's opening clip anew, in the variant
@@ -1343,7 +1346,7 @@ export class SpineActor {
     if (on && this.skillOn && cast && this.roles.skill?.castClip && this.mode === 'base') this.skillOn = false;
     if (on === this.skillOn || this.dead) return;
     // the cast's mode: the skill's facing-down mode when the unit faces down by its `by` (anims skill `downMode`)
-    const down = on ? this._skillDownNow() : this.skillDown;
+    const down = on ? this._skillDownNow(variant) : this.skillDown;
     if (on && ((variant || null) !== this.skillVariant || down !== this.skillDown)) {
       this.skillVariant = variant || null;
       this.skillDown = down;
@@ -1482,11 +1485,16 @@ export class SpineActor {
     return this._dn(sk, this._castOf(sk, 'begin'));
   }
 
-  /** Whether a cast now switches the equipped skill to its facing-down mode (anims skill `downMode` { by, … }). */
-  _skillDownNow() {
+  /**
+   * Whether a cast now, of clip variant `variant`, switches the equipped skill to its facing-down mode (anims skill `downMode`
+   * { by, … }, a variant's own before the skill's).
+   * @param {string | null} [variant]
+   */
+  _skillDownNow(variant = null) {
     const anims = this.entry?.anims || {};
     const sk = (Number.isInteger(this.skillIndex) && anims.skills ? anims.skills[String(this.skillIndex)] : null) || anims.skill;
-    return !!(sk?.downMode && this._facesDown(sk.downMode.by));
+    const down = { ...sk, ...(variant ? sk?.variants?.[variant] : null) }.downMode;
+    return !!(down && this._facesDown(down.by));
   }
 
   /**
