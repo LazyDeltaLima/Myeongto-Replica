@@ -18,6 +18,7 @@ export const SILENT_SKILLS = {
   chess_char_6_04_b: 'silent none: 浊心斯卡蒂 S3 — no impact bank carries her code; the periodic damage sounds its p_skill_tidesurging',
   chess_char_6_05_b: 'other none: 异客 S3 — the sweep casts it before its dummies can be targeted, so the ability ends at its strike for want of a target (SkillRuntime.strikeNoTarget: no storm, the Skill state over) and the hits in the window are his normal attack\'s p_imp_thunder_n; the storm of a cast with a target sounds p_imp_thunder_d',
   'char_188_helage S3': 'silent none: 赫拉格 S3 — its strike is ON attack.2 p_skill_huirenzhan, a skill-group file, and it plays',
+  'stand-in char_608_acpion S3': 'other none: 郁金香 S3 — the sweep casts it before its dummies can be targeted, so the group casts its [Empty] ability: no slash, no HIT',
   'char_4072_ironmn S2': `silent none: 白铁 S2 — ${NO_BANK}`,
   // 伊芙利特 (自选, 2026-11-29; 澄闪 S3 sounds its drones since the same day)
   'char_134_ifrit S1': `silent none: 伊芙利特 S1 — ${NO_BANK}`,
@@ -29,9 +30,4 @@ export const SILENT_SKILLS = {
   // 2026-12-02 (docs/rules/audio.md 「공격 소리 신호」): a RangedAttack's HIT sounds as it shoots, not on the damage
   'act3autochess/chess_char_2_02_b': 'silent none: 蓝毒 S1 — its HIT p_atk_arrow_h (a Battle_P_SAtk file) sounds as it shoots, at each target; its projectile projectile_bluep has no impact bank',
   'act3autochess/chess_char_5_22_b': 'silent none: “暴躁铁皮” S1 — each hit sounds its mode\'s a_bat_lrgmhcn, a Battle_UI_Important file, so no impact group counts it',
-  // 2026-12-25: the 补位 stand-ins. No stand-in has a row in tools/assets/local-char-audio.json yet (char_modes.py pool_char_ids
-  // names them; char_audio.py has not run since), so their projectiles are unknown to tools/assets/plan.mjs, whose name guess is projectile_chr_<name>
-  'stand-in char_604_ccast S2': 'silent todo: 预备干员-术师 S2 — ON_PROJECTILE_HIT.projectile_char_ccast p_imp_nmag_n is not in the manifest',
-  'stand-in char_604_ccast S3': 'silent todo: 预备干员-术师 S3 — as S2',
-  'stand-in char_612_accast S3': 'silent todo: Pith S3 — ON_PROJECTILE_HIT.projectile_char_accast(_skill) and ON_CUSTOM_TRIGGER.accast_skill_aoe, p_imp_nmag_n, are not in the manifest',
 };

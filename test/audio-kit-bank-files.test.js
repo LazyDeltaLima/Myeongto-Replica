@@ -49,6 +49,18 @@ test('every kit key of a bank of several files lists them with their weights and
   assert.ok(seen.vol.includes('greyy2:s2on') && seen.vol.includes('judge:s2hit'), `the volumes were checked (${seen.vol.join(', ')})`);
 });
 
+test('a kit key of a bank with an empty entry sounds by its chance (sfx.kitP)', { skip: NO_DATA }, () => {
+  const audio = indexAudio(JSON.parse(readFileSync(OFFICIAL, 'utf8')));
+  const want = Object.fromEntries(Object.entries(KIT_HIT_BANKS).map(([key, bank]) => [key, audio.mixOf(audio.bank(bank))?.p]).filter(([, p]) => Number.isFinite(p)));
+  assert.deepEqual(sfx.kitP, want, 'tools/assets/kit-sfx.mjs kitHitChances');
+  assert.equal(want['acpion:s3on'], 0.1, '郁金香 S3\'s ON: 10 of 100');
+  for (const [r, n] of [[0.05, 1], [0.5, 0]]) {
+    const { a, played } = recorder(r);
+    a._kitSound('acpion:s3on');
+    assert.equal(played.length, n, `roll ${r}`);
+  }
+});
+
 /** An AudioManager on the committed manifest whose _play records the file and the volume it was handed. */
 function recorder(r) {
   const a = new AudioManager({ win: null, getManifest: () => man, random: () => r });

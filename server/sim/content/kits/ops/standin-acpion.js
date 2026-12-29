@@ -99,6 +99,7 @@ export default {
       };
       skills[S3] = {
         kind: 'instant',
+        castVariant: ({ battle, unit }) => (pick(battle, unit) ? null : 'Empty'),   // (the [Empty] ability's clip: anims skill `variants`)
         onStart({ battle, unit, skill }) {
           dp(battle, unit, num(b3.cost));
           const e = pick(battle, unit);
@@ -133,8 +134,8 @@ export default {
               }
             }
             if (over || !main) { battle.removeBuff(unit, FRAGRANCE_KEY); return; }
-            battle.fx('slash', { x: unit.x, y: unit.y, id: unit.id, n: 1, i });
-            battle.dealDamage(unit, main, { amount: unit.s.atk * scale, type: 'phys', defIgnorePct: pen, isSkill: true, tags: ['skill', 'slash'] });
+            battle.fx('slash', { x: unit.x, y: unit.y, id: unit.id, n: 1, i, ...(i < times - 1 ? { k: 'acpion:s3on' } : null) });
+            battle.dealDamage(unit, main, { amount: unit.s.atk * scale, type: 'phys', defIgnorePct: pen, isSkill: true, tags: ['skill', 'slash'], k: 'acpion:s3hit' });
           };
           slash(0);
           for (let i = 1; i < times; i++) battle.after(i * SLASH_GAP, () => slash(i), { owner: unit });

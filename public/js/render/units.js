@@ -2676,12 +2676,12 @@ export class UnitView {
 
   /**
    * The skill turned on / off (`variant`: the cast's clip variant, the sim's 'skill' event 4th field — anims skill `variants`;
-   * `endScale`: an off event's 4th field, the closing channel's clip scale — SpineActor.setSkill).
-   * @param {boolean} on @param {string | null} [variant] @param {number} [endScale]
+   * `endScale`: an off event's 4th field, the closing channel's clip scale; `cast`: an on event with a skill ability — SpineActor.setSkill).
+   * @param {boolean} on @param {string | null} [variant] @param {number} [endScale] @param {boolean} [cast]
    */
-  setSkill(on, variant = null, endScale = 1) {
+  setSkill(on, variant = null, endScale = 1, cast = false) {
     if (on) this.statuses.add('skill'); else this.statuses.delete('skill');
-    if (this.actor) this.actor.setSkill(on, variant, endScale);
+    if (this.actor) this.actor.setSkill(on, variant, endScale, cast);
     // (the Front model of FACE_FRONT_DEPLOYS stays past the skill's end: until the next deployment — Mon3tr's 【返回】 0.4 s later)
     // a skill's sub-mode (FORMS `endsWithSkill`) ends with it — its End clip was chosen in that mode just above
     if (!on && this._formSpec()?.endsWithSkill) {

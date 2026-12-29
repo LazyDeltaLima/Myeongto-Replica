@@ -78,7 +78,7 @@ export default {
           onStart({ battle, unit }) {
             const scale = num(b3.atk_scale_aoe, 1);
             for (const e of battle.enemiesInKeys(unit.rangeKeys, unit, unit.profile)) {
-              battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, tags: ['skill', 'accast:aoe'], moment: 'accast_s_3[AOE]', momentOnVoid: true });
+              battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, tags: ['skill', 'accast:aoe'], moment: 'accast_s_3[AOE]', momentOnVoid: true, k: 'accast:s3aoe' });
               battle.fx('aoe', { x: e.x, y: e.y, r: 0.5, id: unit.id, skill: 'accast' });
             }
           },

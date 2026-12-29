@@ -67,7 +67,7 @@
  *   plainAttack?: unknown, via?: string, modeAttack?: unknown, firstAttackBegin?: string | null, firstBegin?: unknown,
  *   attackBegin?: string | null, chanBegin?: unknown, attackEnd?: string | null, variants?: Record<string, SpineRole>,
  *   downMode?: SpineRole & { by?: string }, beginDown?: string | null, endDown?: string | null, endProj?: number, endAt?: number,
- *   endMix?: string | null, endHold?: readonly string[],
+ *   endMix?: string | null, endHold?: readonly string[], castClip?: boolean,
  *   stun?: string | null, die?: string | null, deploy?: string | null, deploys?: Record<string, string>, speed?: number,
  *   speeds?: Record<string, number>, [key: string]: unknown }} SpineRole
  * @typedef {{ idle?: string | readonly string[] | null, deploy?: string | null, die?: string | null, attack?: SpineRole | null,
@@ -1320,10 +1320,11 @@ export class SpineActor {
    * `variants` (tools/assets/anim-overrides.mjs SKILL_VARIANTS: 灵知's charged S2 Skill_3, 缄默德克萨斯's S3 recast Start_3_2) —
    * kept until the next cast. `endScale` (off): the sim's 'skill' off event's 4th field — the closing channel's begin / end
    * clips fit into the unit's attack time at this scale (server/sim/skills.js `endHolds`: 歌蕾蒂娅 S3's FinalAttack; `endClipScale`:
-   * 乌尔比安 / 贝洛内 S3's RespawnEnd — _skillEnd).
-   * @param {boolean | number | null | undefined} on @param {string | null} [variant] @param {number} [endScale]
+   * 乌尔比安 / 贝洛内 S3's RespawnEnd — _skillEnd). `cast` (on): the skill casts an ability of its own now (the event's 5th field:
+   * a CastSkill, not one that waits for the next attack) — an ability on the plain attack's clip plays it (anims skill `castClip`).
+   * @param {boolean | number | null | undefined} on @param {string | null} [variant] @param {number} [endScale] @param {boolean} [cast]
    */
-  setSkill(on, variant = null, endScale = 1) {
+  setSkill(on, variant = null, endScale = 1, cast = false) {
     on = !!on;
     if (!on) { this.endScale = endScale > 0 && endScale < 1 ? endScale : 1; this.endTailScale = 0; }
     if (on && this.skillOn && variant && variant !== this.skillVariant && !this.dead) {
@@ -1333,6 +1334,8 @@ export class SpineActor {
       if (this.mode !== 'skillBegin') return;
       this.skillOn = false;   // the cast's opening clip anew, in the variant
     }
+    // (the event after the snapshot flag already turned the skill on: the cast's clip still plays)
+    if (on && this.skillOn && cast && this.roles.skill?.castClip && this.mode === 'base') this.skillOn = false;
     if (on === this.skillOn || this.dead) return;
     // the cast's mode: the skill's facing-down mode when the unit faces down by its `by` (anims skill `downMode`)
     const down = on ? this._skillDownNow() : this.skillDown;
@@ -1372,7 +1375,8 @@ export class SpineActor {
         if (this.mode === 'base') this._play(this._baseName(), true);
       } else if (this.has(this._skillBegin(sk))) {
         this._openSkill(sk);
-      } else if (!this.has(sk.idle) && this.has(sk.loop) && sk.via !== 'attack' && !sk.modeAttack && sk.loop !== this.roles.attack?.loop && !this._skillIsBuffOnly()) {
+      } else if (!this.has(sk.idle) && this.has(sk.loop) && (cast && sk.castClip
+        || sk.via !== 'attack' && !sk.modeAttack && sk.loop !== this.roles.attack?.loop && !this._skillIsBuffOnly())) {
         // No Begin and no own Idle: the skill's clip IS its animation (德克萨斯 剑雨 — anims.skill {begin:null,
         // loop:'Skill', end:null}, the 2.17 s clip; 58 instant skills in all). Play it once for its own length. An
         // instant skill turns the flag off inside the same tick (sim skills.js fires 'skill' 1 and 0 together and only

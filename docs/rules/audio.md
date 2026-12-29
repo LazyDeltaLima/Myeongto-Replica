@@ -742,11 +742,11 @@
   - 위셔델 S1: 사격 `wisdel:s1`(`projectile_chr_wisdel_s1` HIT, 대상마다), 여진은 라운드마다 kitHit(대상 수 `n`) — 키는 「스킬·재능 투사체 소리」 위셔델 여진 불릿.
   - 쏜즈 더 로드스타 S2: 연금 유닛 착지 `thorn2:s2`(`projectile_chr_thorn2_s2` REACH, 첫 fx `zone`의 `reach`), 틱은 적마다 `thorn2:s2hit`(`thorn2_s2_damage` ON_BUFF_TRIGGER PlayAudio, 'dmg' 9번째 칸). 그 투사체의 STOP은 2026-12-08부터 영역이 끝날 때 → 「스킬·재능 투사체 소리」 쏜즈 더 로드스타 S1·S2.
   - 울피아누스 S3: 닻 착지 kitHit `ulpia:s3reach`(`projectile_chr_ulpia_s3` REACH, 적이 없어도).
-- 목록 지금 19건(`none` 16, `todo` 3). `none`의 근거는 뱅크 이름 대조이고 프리팹까지 읽지는 않았다.
+- 목록 지금 17건(모두 `none`). `none`의 근거는 뱅크 이름 대조이고 프리팹까지 읽지는 않았다.
 - 무엇을 도는가 (2026-12-25): 모든 시즌의 정예 기물이 **실제로 세우는** 오퍼레이터 × 스킬(기물의 `charId`·`skill.index`), 모든 선발 × 스킬, 예비 오퍼레이터(빈자리를 채우는 `char_6xx`) × 기물이 정한 스킬(`stand-in <charId> S<n>`, 27건).
   전에는 짝을 기물의 `backup`으로 셌는데, 3단계부터의 기물은 그것이 예비 오퍼레이터라 서로 다른 기물이 같은 짝이 됐다: 규정 기물 38개를 빠뜨렸고(그중 8개는 선발로도 안 돎) 예비 오퍼레이터는 돌았다고 세기만 하고 한 번도 세우지 않았다.
   선발에도 있는 오퍼레이터의 기물은 겹쳐도 돈다: 기물은 모듈을 달아 소리 나는 길이 다르다(유넥티스 S3는 모듈이 있어야 저지하지 않아도 SP가 차서, 선발 쪽에서는 시전된 적이 없었다).
-  예외 목록은 두 꼴을 선발 이름 한 줄로 받는다(`listedFor`). 새로 돈 것 가운데 무음은 예비 오퍼레이터의 스킬 셋(예비 오퍼레이터 - 캐스터 `char_604_ccast` S2·S3, Pith `char_612_accast` S3): 투사체 HIT 뱅크 `p_imp_nmag_n`이 매니페스트에 없다(목록에 `todo`).
+  예외 목록은 두 꼴을 선발 이름 한 줄로 받는다(`listedFor`). 새로 돈 것 가운데 무음이던 예비 오퍼레이터의 스킬 셋(예비 오퍼레이터 - 캐스터 `char_604_ccast` S2·S3, 피스 `char_612_accast` S3)은 2026-12-29에 소리가 난다 → 「예비 오퍼레이터의 소리」.
   재발 방지: `test/audio-impact-sweep.test.js` 「the sweep fields every season's chess operators, stand-ins and their skills」(짝을 `backup`으로 되돌리면 실패).
 - 확인: 지마·페페 수정을 각각 되돌리면 `char_1051_headb2 S3`·`chess_char_6_06_b`가 실패하고, 목록에 낡은 항목을 넣어도 실패한다.
 - 스노우헌터 장전음 (2026-11-05, 공식 클라에서 확인, `test/audio-kit-moments.test.js`): 공격 묶음의 셋째 자식 `Reload`의 START `p_atk_sncrbwrld`(`ON_ABILITY_START.char_4211_snhunt.attack.0.3`). `Reload`는 시전마다 탄을 더하므로(`snhunt_tr_add`, 클립 `Reload_Loop`) 탄마다 한 번 난다.
@@ -755,6 +755,16 @@
   이제 입장 때 쌓인 사건에서 유닛별 마지막 'skill'(`die`는 꺼짐)을 읽고(`resumeSkills`), 그 뒤 첫 스냅숏의 `UF.SKILL`로 나머지를 채운다(`syncRunningSkills`, 전장마다 한 번 — 'off' 직후 한 프레임은 표시가 남을 수 있음). 시작음·대사는 내지 않고 반복 뱅크만 잇는다.
   `passive` 스킬은 `UF.SKILL`이 없어 입장 때 알 수 없지만, 지금 넷(프로방스 S1·스와이어 디 엘리건트 위트 S2·호시구마 S2·유넥티스 S1) 모두 알든 모르든 소리가 같다 — 시험이 전수로 고정하므로, 전용 소리를 가진 패시브가 생기면 실패한다. 공식 게임에는 이 경로가 없어(이 포크의 관전·재접속) 공식 대조 대상이 아니다. [화면 미확인]
 - 탈룰라 S2 반격 (2026-11-05 확인, 코드 변경 없음, `test/audio-kit-moments.test.js`): `kd[1]` `p_imp_xtlfgbwfb_h`는 공식 뱅크 `ON_ABILITY_HIT.skchr_oxi_2`이고, 반격마다 한 번 난다 — 적이 여럿이어도(`SKILL_HIT_GAP_MS`), 자기 휘두름을 끊고 반격해도(그 휘두름의 착탄음은 안 남). 이 전수 시험은 적이 공격하지 않아 이 순간을 못 지나므로 따로 둔다. [화면 미확인]
+
+## 예비 오퍼레이터의 소리 (2026-12-29, 공식 클라에서 확인)
+
+- 예비 오퍼레이터 17명(`char_600_cpione`~`char_615_acspec`, `char_617_sharp2`)이 `tools/assets/local-char-audio.json`에 없거나(15명) 낡아 있어, `plan.mjs`가 투사체 이름을 `projectile_chr_<이름>`으로만 짐작했다. 이제 `char_audio.py`가 뽑은 줄이 있다(대상 목록은 `char_modes.py pool_char_ids` 하나).
+- 새로 나는 것: 예비 오퍼레이터 - 캐스터와 피스의 모든 공격의 착탄음 `p_imp_nmag_n`(투사체 `projectile_char_ccast`·`projectile_char_accast`·`_skill`), 튤립(`char_608_acpion`) S1·S3와 미저리(`char_615_acspec`) S3의 능력 HIT, 로드·샤프(`char_617_sharp2`)의 원거리 `p_atk_prfsvlr_*`·`p_imp_prfsvlr_n`과 저지 공격의 검 소리, 모드마다 다른 뱅크(7명).
+- 키트가 내는 것(`kit-sfx.mjs`):
+  - 피스 S3 시전의 범위 피해 `accast:s3aoe` — `accast_s_3[AOE]`의 `AOEDamage`가 맞은 적마다 `accast_s3_audio`를 걸고 그 ON_BUFF_START가 `accast_skill_aoe`를 낸다.
+  - 튤립 S3의 베기마다 HIT `acpion:s3hit`과 ON `acpion:s3on`(열에 한 번, 아래). 마지막 베기의 ON은 신호에 번호가 붙어(`_addSpellCntToLastSignalId`) 뱅크가 없다. 스킬 피해의 대신 소리(`_skillImpact`)로는 둘에 하나만 났다(`SKILL_HIT_GAP_MS`). 벨 적이 없는 시전은 둘 다 없다.
+- **빈 항목이 섞인 뱅크의 키트 키**: 뱅크 무게에 파일 없는 항목이 있으면 그만큼은 아무 소리도 안 난다. 유닛 소리는 `p`로 읽고 있었고, 키트 키는 이제 `sfx.kitP`(`kitHitChances` → `audio.js _kitSound`). 지금 쓰는 키는 `acpion:s3on` 하나.
+- 재발 방지: 원인 제거 — 대상 목록 하나를 추출 도구가 읽는다. 키트 쪽은 `test/audio-standin-sounds.test.js`, `kitP`는 `test/audio-kit-bank-files.test.js`. [실제로 들어 보지 않음]
 
 ## 선발 소리 뱅크 커버리지 (2026-11-01, 탈룰라 S3 簇火 무음)
 - 시험 `test/audio-bank-coverage.test.js`: 선발 오퍼레이터(`LOCAL_DIY_PICKS`)마다 공식 `audio_data.json`의 `battle.` 뱅크 중 이름에 코드네임이 단어로

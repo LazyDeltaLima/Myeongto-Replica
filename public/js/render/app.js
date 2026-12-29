@@ -2351,7 +2351,7 @@ export async function createFieldView(host, options = {}) {
 
   /** A 'skill' event on its view: the view's skill state and the procedural start (none over official effects). @param {AppView} v @param {BattleEvent} e */
   function skillEvent(v, e) {
-    v.setSkill?.(!!e[2], typeof e[3] === 'string' ? e[3] : null, !e[2] && typeof e[3] === 'number' ? e[3] : 1);
+    v.setSkill?.(!!e[2], typeof e[3] === 'string' ? e[3] : null, !e[2] && typeof e[3] === 'number' ? e[3] : 1, !!e[2] && Array.isArray(e[4]));
     fx.skill(v, !!e[2], { burst: !fxGame.ownsSkill(v) }); // local patch: no gold pillar over an operator with official effects
   }
 

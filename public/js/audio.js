@@ -2216,6 +2216,8 @@ export class AudioManager {
     const sfx = hk ? this.getManifest()?.audio?.sfx : null;
     const f = hk ? this._kitFile(sfx, hk, 'Battle_P_SImp') : null;
     if (!f) return false;
+    const p = sfx.kitP?.[/** @type {string} */ (hk)];
+    if (p != null && !unitSoundPlays({ p }, this.random())) return true;   // (its bank's empty entry was drawn)
     // 2026-11-28: its own bank's values where the file table holds another bank's (sfx.pl.kit: 포로 풀림 liberty:force, cap 2)
     const cancel = this._play(f.url, { volume: f.gain, limited: true, bank: `kit:${hk}`, pop: sfx.kitLimit?.[/** @type {string} */ (hk)] ?? null, delay, play: f.play });
     if (held && cancel) held.push(cancel); // `held`: the caller's list of sounds it may cancel before they start

@@ -175,6 +175,12 @@ export const KIT_HIT_BANKS = Object.freeze({
   'rockr:funnel': 'battle.ON_BUFF_START.rockr_s2_funnel_attack_hit',
   'rockr:funnelo': 'battle.ON_BUFF_START.rockr_s2_funnel_attack_hit_overload',
   'akkord:s2': 'battle.ON_CUSTOM_TRIGGER.akkord_aoe_audio',
+  // Pith S3's cast: accast_s_3[AOE]'s AOEDamage puts accast_s3_audio (ON_BUFF_START PlayAudio) on each enemy it hits
+  'accast:s3aoe': 'battle.ON_CUSTOM_TRIGGER.accast_skill_aoe',
+  // 郁金香 S3's slashes (MultiMeleeAttack): each one's ON — the last one's signal takes its number (`_addSpellCntToLastSignalId`: skchr_acpion_3.1.8,
+  // no bank) — and HIT
+  'acpion:s3on': 'battle.ON_ABILITY_ON.skchr_acpion_3.1',
+  'acpion:s3hit': 'battle.ON_ABILITY_HIT.skchr_acpion_3.1',
   'etlchi:s2': 'battle.ON_BUFF_START.etlchi_s_2[audio]',
   'tinman:s2': 'battle.ON_CUSTOM_TRIGGER.tinman_s_2[audio]',
   'lemuen:s3lock': 'battle.ON_BUFF_START.lemuen_s3_audio_triggered',
@@ -711,6 +717,19 @@ export function kitHitVolumes(audio) {
     const v = audio.mixOf(audio.bank(bank))?.vol;
     if (Number.isFinite(v) && v !== 1) out[key] = /** @type {number} */ (v);
   }
+  return out;
+}
+
+/**
+ * sfx.kitP: key → the chance that its bank sounds at all, for a bank with an empty entry among its weights (`mixOf` p: 郁金香 S3's ON,
+ * 10 of 100) — public/js/audio.js _kitSound rolls it, as a unit's cue does its `p`.
+ * @param {{ bank: (name: string) => string[], mixOf?: (paths: string[]) => ({ p?: number }|null) }} audio
+ */
+export function kitHitChances(audio) {
+  /** @type {Record<string, number>} */
+  const out = {};
+  if (typeof audio.mixOf !== 'function') return out;
+  for (const [key, bank] of Object.entries(KIT_HIT_BANKS)) { const p = audio.mixOf(audio.bank(bank))?.p; if (Number.isFinite(p)) out[key] = /** @type {number} */ (p); }
   return out;
 }
 

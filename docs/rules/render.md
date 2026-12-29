@@ -2185,6 +2185,14 @@ iOS에서 그 경합이 얼마인지는 이 로그로 못 가른다 — 그래�
   오류 제보의 기록(`diag.js recordError`, 출처 `render`)에 남긴다. 전에는 이펙트(`fxGame.onEvent`)와 방향(`faceEvent`)의 예외가 어디에도
   남지 않았다.
 
+## 공격 클립으로 시전하는 스킬 (2026-12-29, 공식 클라에서 확인)
+
+- **시전 능력의 클립이 평타 클립인 CastSkill**: 스킬 프리팹 뿌리 능력의 `_animKey`가 `Attack`이면 클라는 시전 순간 그 클립을 튼다. 역할이 평타 대체(`via: 'attack'`)라 우리는 아무것도 안 틀었다 — 튤립(`char_608_acpion`) S1, 메테오(`char_126_shotst`) S2, 와파린(`char_171_bldsk`) S2. 이제 그 역할에 `castClip`(`anim-keys.mjs keyRoles`)이 붙고, 'skill' 사건에 시전 시각 칸(5번째)이 있으면 한 번 튼다(`spine.js setSkill`의 `cast`). 같은 클립을 쓰는 ReplacementSkill(엑시아 S1 등)은 그 칸이 없어 전처럼 다음 공격이 튼다.
+- **묶음의 첫 능력**: `AbilityFirstSucceedGroup`은 `_abilities` 차례로 시전할 수 있는 첫 능력 하나를 시전한다. `anim_keys.py`가 그 차례를 스킬의 `first`로 적고, 첫 능력이 스킬의 클립, 클립이 다른 나머지는 능력 이름을 단 `variants`가 된다(키트의 `castVariant`가 그 이름을 댄다). 튤립 S3: 벨 적이 있으면 `Skill`, 없으면 `Empty`의 `Skill_2`. 전에는 이름 순이라 `Empty`가 먼저였다. 이네스 S3도 이런 묶음이지만 클립이 하나라 그대로.
+- **시전 능력의 `_endAnimKey`**가 `Idle`이 아니면 그 스킬 클립의 끝이다(튤립 S3 `Skill_End`, 지금은 이것 하나).
+- **예비 오퍼레이터의 스킬 클립**: `.cache/anim-keys.json`의 예비 오퍼레이터 17줄에 `skills`가 없어 이름 규칙으로 골랐었다 — 튤립 S1이 `Skill`, S2가 `Skill_2`를 틀었다(S2는 클라에 능력 클립이 없음). 나머지 16명은 표로 바꿔도 역할이 같다. `skcom_*`처럼 여럿이 쓰는 스킬 프리팹은 이제 가진 오퍼레이터 모두의 줄에 적힌다(전에는 마지막 한 명 — 예비 오퍼레이터 - 가드·캐스터가 빠졌다).
+- 재발 방지: `test/render/cast-clip.test.js`(두 시즌의 모든 스킬을 훑음). [화면 미확인]
+
 ## 함정 (2026-11-14, 관리자 결정 「회귀 방지」)
 
 유닛·HUD·보드를 그리는 코드(`public/js/render/`)를 고치기 전에 읽는 목록. 쓰는 법은 `fx.md` 「함정」과 같다.

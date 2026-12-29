@@ -13,6 +13,7 @@ The client plays a Spine clip by key only. Abilities, modes and skill prefabs na
   skills  [ { id, begin?, beginDown?, end? (the skill's `_beginAnim` when `_playSkillBeginAnim`, `_beginAnimDown`, `_endAnim`),
               defaultMode? (`_defaultModeIndex` ≥ 0), mode? (the switch_mode its buff names),
               downMode?, downBy? (the mode its buff template switches to when the owner faces down: down_modes),
+              first? (the children of its root AbilityFirstSucceedGroup in `_abilities` order: the first that can cast plays),
               abilities: { <path under the prefab, '' = its root>: ability } } ]
   ability { key ('' = no clip), end, down, downEnd, up, upEnd, charge (AbstractAnimatedAbility `_animKey` …, the other
             empty ones left out), dby (when down / downEnd play: down_by),
@@ -331,6 +332,9 @@ def skill_of(sid, comps):
                 e['end'] = d['_endAnim']
         if isinstance(d.get('_defaultModeIndex'), int) and d['_defaultModeIndex'] >= 0:
             e['defaultMode'] = d['_defaultModeIndex']
+        if '_fixAffectingAbilityParam' in d:   # AbilityFirstSucceedGroup (skill_cast.py group_kind)
+            gp_of = {pid: g for g, _, pid in comps}
+            e['first'] = [gp_of[r['m_PathID']][len(sid) + 1:] for r in d['_abilities']]
     e['abilities'] = abilities_under(comps, sid)
     return e
 
@@ -489,7 +493,9 @@ def main():
             templates.update(json.loads(f.read_text(encoding='utf-8')))
     trees_of = {game: skills_tree(game) for game, _cn in games}
     for game, cn in games:
-        want = {p: cid for cid, ps in prefabs.items() if cid in ops and bool(ops[cid].get('cn')) == cn for p in ps if p}
+        # (a `skcom_*` prefab is several operators' skill: every operator that carries it gets its row)
+        cids = [cid for cid, ps in prefabs.items() if cid in ops and bool(ops[cid].get('cn')) == cn and any(ps)]
+        want = {p for cid in cids for p in prefabs[cid] if p}
         if not want:
             continue
         tree = trees_of[game]
@@ -499,7 +505,7 @@ def main():
             r = gp.split('/')[0]
             if r in want:
                 comps.setdefault(r, []).append((gp, d, pid))
-        for cid in {want[p] for p in want}:
+        for cid in cids:
             out = []
             for p in prefabs[cid]:
                 e = skill_of(p, comps.get(p, [])) if p else {'id': None, 'abilities': {}}

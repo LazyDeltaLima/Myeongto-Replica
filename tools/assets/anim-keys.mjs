@@ -203,8 +203,11 @@ export function keyRoles(op, durations, info = null) {
     const endPath = Object.keys(abs).find((p) => p && END.test(p) && endKey(p));
     // … or a closing channel (歌蕾蒂娅 S3 `FinalAttack`: Skill_3_Begin / _Loop / _End played in a row as the skill ends)
     const endChanPath = endPath ? null : Object.keys(abs).find((p) => p && END.test(p) && abs[p]?.chan);
+    // — of an AbilityFirstSucceedGroup (`first`) its first child: a later one is cast only when those before it cannot
+    const turn = (p) => { const n = (s?.first || []).indexOf(p); return n < 0 ? Infinity : n; };
     const castPath = Object.hasOwn(abs, '') && withClip('') ? ''
-      : Object.keys(abs).filter((p) => withClip(p) && p !== endPath && p !== endChanPath).sort((x, y) => x.split('/').length - y.split('/').length || (x < y ? -1 : 1))[0];
+      : Object.keys(abs).filter((p) => withClip(p) && p !== endPath && p !== endChanPath)
+        .sort((x, y) => (turn(x) === turn(y) ? 0 : turn(x) - turn(y)) || x.split('/').length - y.split('/').length || (x < y ? -1 : 1))[0];
     const cast = castPath != null ? abClip(abs[castPath], m > 0 ? m : 0) : null;
     // a respawn mode beside the skill's own (乌尔比安 S3 `S3_Respawn_A`, Mon3tr S3 `S3_Reborn` — monstr_s_3[route] SwitchMode 4
     // as she lands —, which the skill's 【移动】 puts the unit in; no skill names it): the skill attacks and rests in it
@@ -299,7 +302,21 @@ export function keyRoles(op, durations, info = null) {
       const f = J(modes[m].abilities[firstPath].key, m);
       if (f && f !== c.loop) { c.signals = { [firstPath.split('/').pop()]: f }; why.push(`first ${firstPath}`); }
     }
-    if (cast?.loop && cast.loop === out.attack?.loop && !c.begin) { c.loop = null; loopAb = null; why.push('cast = attack'); }
+    if (cast?.loop && cast.loop === out.attack?.loop && !c.begin) {
+      // (a CastSkill's own ability on the attack clip plays it at the cast, a ReplacementSkill's in the attack it takes: render/spine.js
+      // setSkill knows which from the 'skill' event)
+      if (castPath === '' && c.loop === cast.loop) c.castClip = true;
+      c.loop = null; loopAb = null; why.push('cast = attack');
+    }
+    // the clip the cast ability closes on (`_endAnimKey`: AbstractAnimatedAbility.OnCastEnd) is the end of the skill's one clip
+    // (`Idle` is the rest it goes back to)
+    const closing = (ab) => (ab?.end && ab.end !== 'Idle' ? J(ab.end, m > 0 ? m : 0) : null);
+    if (c.loop && c.loop === cast?.loop) c.end ??= closing(abs[castPath]);
+    // the group's other children with a clip of their own: the cast's variants, by the child's name (a kit's `castVariant`)
+    for (const p of c.loop && castPath != null ? s?.first || [] : []) {
+      const alt = p !== castPath ? abClip(abs[p], m > 0 ? m : 0) : null;
+      if (alt?.loop && alt.loop !== c.loop) (c.variants ||= {})[p] = { loop: alt.loop, end: closing(abs[p]) };
+    }
     const endM = endModeOf(i);
     // no mode of its own, only the pair around it (司霆惊蛰 S1: S1_Landing, whose attack is the strike, and S1_TakeOff, the mode
     // the skill ends in — `skillEnd`): the name rule's pick attacks as the skill casts, so its attack clip also opens the skill
@@ -614,10 +631,11 @@ export function overlayKeyRoles(anims, kr, charId = '') {
       if (k.endMix && c.end === k.endMix) c.endMix = k.endMix;
       if (k.endProj && c.end === k.end) c.endProj = k.endProj;
       if (k.endAt && c.end === k.end) c.endAt = k.endAt;
+      if (k.castClip) c.castClip = true;
       if (k.down) c.down = { by: c.down?.by ?? k.down.by, map: { ...k.down.map, ...c.down?.map } };
     } else {
       c = { begin: k.begin, loop: k.loop, end: k.end, idle: k.idle, index: Number(i) };
-      for (const f of ['firstAttackBegin', 'attackBegin', 'chanBegin', 'attackEnd', 'down', 'signals', 'modeAttack', 'endProj', 'endAt', 'endMix']) if (k[f]) c[f] = k[f];
+      for (const f of ['firstAttackBegin', 'attackBegin', 'chanBegin', 'attackEnd', 'down', 'signals', 'modeAttack', 'endProj', 'endAt', 'endMix', 'variants']) if (k[f]) c[f] = k[f];
       // the mode attacks with no clip (anim-overrides.mjs applyModeAttacks reads the same from the attack timing file, which
       // has nothing where the mode's attack is not `Body/Attack`: 信仰搅拌机 Sk3, 小满 S2, 薄绿 S2)
       if (k.stance) c.stance = true;
