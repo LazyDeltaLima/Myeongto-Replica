@@ -274,8 +274,9 @@
   background: var(--sf-panel) center / 100% 100% no-repeat, var(--sf-shadow) calc(var(--u) * 1.5) 0 / calc(var(--u) * 167) calc(var(--u) * 183) no-repeat;
 }
 .shopbar-tab.has-fold-art > :not(button) { position: absolute; pointer-events: none; }
-/* entry_enable_hotspot */
-.shopbar-tab.has-fold-art .shopbar-tab__btn { position: absolute; left: calc(var(--u) * 14); top: calc(var(--u) * 11); width: calc(var(--u) * 168); height: calc(var(--u) * 184); padding: 0; background: none; }
+/* entry_enable_hotspot (168×184) as far as the screen's edge: the browser scrolls a focused or clicked button that hangs out of
+   the screen into view, and the whole match screen (.gm, overflow hidden) moved with it */
+.shopbar-tab.has-fold-art .shopbar-tab__btn { position: absolute; left: calc(var(--u) * 14); top: calc(var(--u) * 11); width: calc(var(--u) * 166.8); height: calc(var(--u) * 183.4); padding: 0; background: none; }
 /* root_bubble/icon: the mascot's hand bubble, only with funds left (_popTips) */
 .shopbar-tab__bubble { position: absolute; left: calc(var(--u) * 42.4); top: calc(var(--u) * 35.3); width: calc(var(--u) * 39.9); height: calc(var(--u) * 42.5); background: var(--sf-bubble) center / 100% 100% no-repeat; }
 .shopbar-tab__btn:hover .shopbar-tab__bubble { filter: brightness(1.15); }
