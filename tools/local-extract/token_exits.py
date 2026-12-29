@@ -77,6 +77,11 @@ def main():
     ap.add_argument('--id', action='append', default=[], help='only the summons of this operator (repeatable): every other row stays as the earlier run wrote it')
     args = ap.parse_args()
     owners = {t: c for t, c in token_records()[3].items() if t.startswith('token_') and (not args.id or c in args.id)}
+    if args.id:   # an operator being added: build-data stops on its summon until this table has the row, so no built record names its owner yet
+        chars = json.loads((Path(__file__).resolve().parents[2] / '.cache/gamedata/excel/character_table.json').read_text(encoding='utf-8'))
+        for c in args.id:
+            for t in (chars.get(c) or {}).get('displayTokenDict') or {}:
+                owners.setdefault(t, c)
     prefabs = char_skill_prefabs()
     by, read = {}, set()
     for client in clients(args.client):

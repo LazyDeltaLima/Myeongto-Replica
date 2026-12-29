@@ -214,6 +214,19 @@ def root_unit(tid, sub, externals, scripts):
     return {'cls': units[0], 'category': None}
 
 
+_MINUS_ONE = None
+
+
+def own_talent_keyed_minus_one(tid):
+    """Whether the summon's own talent has the prefab key -1 in character_table: `Talents/-1` is then that talent, not a skill's slot
+    (谬因's 中继器: its life buff)."""
+    global _MINUS_ONE
+    if _MINUS_ONE is None:
+        table = json.loads((ROOT / '.cache/gamedata/excel/character_table.json').read_text(encoding='utf-8'))
+        _MINUS_ONE = {k for k, c in table.items() if k.startswith('token_') and any(str(q.get('prefabKey')) == '-1' for t in (c.get('talents') or []) for q in (t.get('candidates') or []))}
+    return tid in _MINUS_ONE
+
+
 def entry(tid, tree, externals, scripts):
     sub = [x for x in tree if x[0] == tid or x[0].startswith(tid + '/')]
     modes = [p.rsplit('/', 1)[-1] for p in (mode_paths(sub) or [])]
@@ -227,7 +240,7 @@ def entry(tid, tree, externals, scripts):
         if shown:
             rel = gp[len(tid) + 1:]
             where = place(rel)
-            if held_by_owner(scripts.name(externals, d.get('m_Script') or {}), d) and where is not None and where.get('talent') != '-1':
+            if held_by_owner(scripts.name(externals, d.get('m_Script') or {}), d) and where is not None and (where.get('talent') != '-1' or own_talent_keyed_minus_one(tid)):
                 for b in shown:
                     sp_show.append({'at': rel, 'buff': b.get('buffKey'), 'template': b['templateKey'],
                                     'countDown': shows[b['templateKey']], **where})
