@@ -31,11 +31,11 @@ test('the table: ids, names and cells of the three picks', () => {
   assert.deepEqual(ASCENSION_PICKS.map((p) => [p.round, p.to]), [[4, 6], [7, 9], [10, 13]]);
   assert.deepEqual([3, 4, 7, 10, 13].map(ascensionPickOf), [0, 1, 2, 3, 0]);
   assert.equal(new Set(ENEMY_CARDS.map((c) => c.id)).size, ENEMY_CARDS.length, 'every id once');
-  // cards per cell, pick × grade (weakest first) × axis (formation, raid, grant): the maintainer's table of 2026-12-28
+  // cards per cell, pick × grade (weakest first) × axis (formation, raid, grant): the maintainer's table of 2026-12-29
   const cells = ASCENSION_PICKS.map((_, i) => ASCENSION_GRADES.map((g) => ENEMY_CARD_AXES.map((a) => ENEMY_CARDS.filter((c) => c.pick === i + 1 && c.grade === g && c.axis === a).length)));
   assert.deepEqual(cells, [
-    [[1, 2, 8], [3, 2, 1], [1, 2, 2]],
-    [[1, 3, 8], [1, 1, 2], [1, 2, 1]],
+    [[1, 2, 8], [3, 2, 1], [0, 2, 2]],
+    [[1, 3, 8], [2, 1, 2], [0, 2, 1]],
     [[2, 2, 7], [1, 1, 3], [1, 1, 1]],
   ]);
   const ko = JSON.parse(readFileSync(new URL('../../public/i18n/ko.json', import.meta.url), 'utf8'));
@@ -44,12 +44,11 @@ test('the table: ids, names and cells of the three picks', () => {
     assert.match(ko[c.name] ?? '', /^(구성|내습|부여): \S/, `${c.id}: a Korean name 「XX: XXX」`);
   }
   const rule = (id) => enemyCard(id).rule;
-  assert.deepEqual(rule('asc1_3_delay'), { kind: 'grant', grant: 'delay', who: 'elite', radius: 2.5, value: -0.45, rangeOf: 'enemy_1042_frostd' });
-  assert.deepEqual(rule('asc1_3_dodge_all'), { kind: 'grant', grant: 'dodge', who: 'normalElite', value: 0.4 });
+  assert.deepEqual(rule('asc1_3_delay'), { kind: 'grant', grant: 'delay', who: 'elite', radius: 2.5, value: -0.5, rangeOf: 'enemy_1042_frostd' });
+  assert.deepEqual(rule('asc1_3_dodge_all'), { kind: 'grant', grant: 'dodge', who: 'normalElite', value: 0.5 });
   assert.equal(rule('asc3_1_stealth').who, 'eliteGround');
   assert.deepEqual(rule('asc3_2_revenge_every'), { kind: 'grant', grant: 'revenge', who: 'all', value: 1, hpBelow: 0.5 });
   assert.deepEqual(rule('asc1_2_herald_add'), { kind: 'raid', mode: 'add', enemy: 'enemy_1080_sotidp', count: 2 });
-  assert.deepEqual(rule('asc1_2_upgrade_half'), { kind: 'elite', share: 0.5, keep: false, chain: true });
 });
 
 test('the draw over 3000 matches: always one card of every grade on three axes, and the filters', () => {
@@ -88,7 +87,8 @@ test('the draw over 3000 matches: always one card of every grade on three axes, 
   }
   assert.ok(noDelay > 1000 && typed > 1000 && hits > 1000, `the filters ran (${noDelay}, ${typed}, ${hits})`);
   assert.deepEqual(ENEMY_CARDS.filter((c) => !seen.has(c.id)).map((c) => c.id), [], 'every card can come up');
-  assert.equal(dealt.size, 6 * 3, 'every deal of the axes comes up in every pick');
+  // the first two picks have no strong 编成 card: four of the six deals each
+  assert.equal(dealt.size, 4 + 4 + 6, 'every deal of the axes the table allows comes up in every pick');
   assert.deepEqual([...pairs].sort(), ['asc3_3_breadwinner_add + asc3_2_revenge_every', 'asc3_3_breadwinner_add + asc3_2_upgrade', 'asc3_3_count + asc3_2_revenge_every', 'asc3_3_count + asc3_2_sentinel_swap'], 'over a 频次 round of the third pick');
 });
 

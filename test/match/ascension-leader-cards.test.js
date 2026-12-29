@@ -99,10 +99,10 @@ const near = (a, b) => assert.ok(Math.abs(a - b) <= 1, `${a} != ${b}`);
 const PLAIN = { type: 'SPECIAL', key: 'enemy_1045_hammer_2', normal: 'enemy_1045_hammer', elite: 'enemy_1045_hammer', fly: false };
 
 test('the leaders\' HP in a real match: each card by its grade, added up; in co-op the geometric mean of the players', () => {
-  assert.deepEqual(LEADER_HP, { solo: { 1: 0, 2: 0.025, 3: 0.1 }, coop: { 1: 0, 2: 0.05, 3: 0.15 }, delay: { 1: 0, 2: 0.05, 3: 0.15 } }, 'maintainer decision 2026-12-26');
-  const weak = ['asc1_1_bleed', 'asc2_1_bleed', 'asc3_1_bleed'], strong = ['asc1_3_count', 'asc2_3_upgrade', 'asc3_3_count'], mid = ['asc1_2_upgrade', 'asc2_2_dodge_all', 'asc3_2_upgrade'];
+  assert.deepEqual(LEADER_HP, { solo: { 1: 0, 2: 0.025, 3: 0.1 }, soloLast: { 1: 0, 2: 0, 3: 0.1 }, coop: { 1: 0, 2: 0.05, 3: 0.15 }, delay: { 1: 0, 2: 0.05, 3: 0.15 } }, 'maintainer decision 2026-12-26');
+  const weak = ['asc1_1_bleed', 'asc2_1_bleed', 'asc3_1_bleed'], strong = ['asc1_3_sentinel_add', 'asc2_3_sentinel_add', 'asc3_3_count'], mid = ['asc1_2_upgrade', 'asc2_2_dodge_all', 'asc3_2_upgrade'];
   for (const hidden of [false, true]) {
-    for (const [cards, mul] of [[weak, 1], [mid, 1.075], [strong, 1.3], [[weak[0], mid[1], strong[2]], 1.125]]) {
+    for (const [cards, mul] of [[weak, 1], [mid, 1.075], [strong, 1.4], [[weak[0], mid[1], strong[2]], 1.225], [[strong[0], strong[1], weak[2]], 1.2]]) {
       const { m } = leaderPrep([cards], { hidden, pick: PLAIN });
       m.startFinalAssault(hidden);
       near(pool(m), bossPoolHp(m.gd, hidden ? m.hiddenBossId : m.bossId, 1, mul));
@@ -114,13 +114,13 @@ test('the leaders\' HP in a real match: each card by its grade, added up; in co-
 });
 
 test('the prep of a leader round says what the cards make of the leaders\' HP, the very share the pool then has: relics are not in it, and it follows a player who leaves', () => {
-  const strong = ['asc1_3_count', 'asc2_3_upgrade', 'asc3_3_delay'], some = ['asc1_2_upgrade', 'asc2_1_bleed', 'asc3_3_count'], weak = ['asc1_1_bleed', 'asc2_1_bleed', 'asc3_1_bleed'];
+  const strong = ['asc1_3_sentinel_add', 'asc2_3_sentinel_add', 'asc3_3_delay'], some = ['asc1_2_upgrade', 'asc2_1_bleed', 'asc3_3_count'], weak = ['asc1_1_bleed', 'asc2_1_bleed', 'asc3_1_bleed'];
   const say = (m) => { const v = m.publicView(); return [v.leaderHp, ...v.players.map((p) => p.leaderHp)].map((x) => x && Math.round(x * 1e6) / 1e6); };
   const mean = (...muls) => Math.round(muls.reduce((a, b) => a * b) ** (1 / muls.length) * 1e6) / 1e6;
   for (const hidden of [false, true]) {
     const bossOf = (m) => (hidden ? m.hiddenBossId : m.bossId);
     const fight = (m, n, more = 1) => { const { leaderHp } = m.publicView(); m.startFinalAssault(hidden); near(pool(m), bossPoolHp(m.gd, bossOf(m), n, leaderHp * more)); assert.deepEqual(say(m).filter((x) => x !== undefined), [], 'in the prep alone'); };
-    for (const [cards, pick, mul] of [[weak, PLAIN, 1], [some, PLAIN, 1.125], [strong, PLAIN, 1.3], [strong, { ...PLAIN, type: 'TIMES' }, 1.45], [strong, { ...PLAIN, elite: FROST }, 1.45]]) {
+    for (const [cards, pick, mul] of [[weak, PLAIN, 1], [some, PLAIN, 1.225], [strong, PLAIN, 1.4], [strong, { ...PLAIN, type: 'TIMES' }, 1.55], [strong, { ...PLAIN, elite: FROST }, 1.55]]) {
       const { m, players } = leaderPrep([cards], { hidden, pick });
       assert.deepEqual(say(m), [mul, mul], `${cards} ${JSON.stringify(pick)}`);
       assert.equal(players[0].privateView().leaderHp, m.publicView().players[0].leaderHp);
@@ -144,7 +144,7 @@ test('a 迟滞 of the third pick gives nothing where the leader round is of the 
     const granted = m.nextEnemiesFor(players[0]).filter((e) => e.grant);
     assert.equal(granted.length > 0, !pick, `${id} ${JSON.stringify(pick)}`);
     m.startFinalAssault(false);
-    near(pool(m), bossPoolHp(m.gd, m.bossId, 1, 1.1 + LEADER_HP.solo[grade] + (pick ? LEADER_HP.delay[grade] : 0)));
+    near(pool(m), bossPoolHp(m.gd, m.bossId, 1, 1.1 + LEADER_HP.solo[grade] + LEADER_HP.soloLast[grade] + (pick ? LEADER_HP.delay[grade] : 0)));
   }
 });
 

@@ -113,7 +113,7 @@ test('a leader round\'s prep: the card\'s row and band say what the cards make o
     h.flushAll();
     return { h, priv: h.lastTo('p_0', 'm.private'), pub: h.bc.findLast((x) => x.t === 'm.public') };
   };
-  const weak = ['asc1_1_bleed', 'asc2_1_bleed', 'asc3_1_bleed'], some = ['asc1_2_upgrade', 'asc2_3_upgrade', 'asc3_2_upgrade'];
+  const weak = ['asc1_1_bleed', 'asc2_1_bleed', 'asc3_1_bleed'], some = ['asc1_2_upgrade', 'asc2_3_delay', 'asc3_2_upgrade'];
   const solo = prep({}, [some]);
   assert.equal(lines(heldPicks(solo.priv, solo.pub)), '当前领袖生命值+15%（3张卡合计）');
   const none = prep({}, [weak]);

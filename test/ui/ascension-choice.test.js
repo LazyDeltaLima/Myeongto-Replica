@@ -61,9 +61,10 @@ test('every enemy card and relic has a whole text, from its own record', () => {
   assert.equal(said('asc1_2_elite_half'), '特训敌人为折射、元素的回合数量按替换后的敌人调整。普通敌人与精英敌人相同的回合敌人增加1~3名。最终攻势与隐秘核心的领袖生命值+2.5%');
   assert.equal(said('asc1_1_elite_all'), '特训敌人为折射的回合仅替换半数。普通敌人与精英敌人相同的回合敌人增加1~3名');
   const { from, to } = enemyCard('asc3_3_count').rule.inType.TIMES;
-  assert.equal(said('asc3_3_count'), `特训敌人为频次的回合仅增加${from}~${to}名。最终攻势与隐秘核心中护卫仅增加${LEADER_COUNT.from}~${LEADER_COUNT.to}名。最终攻势与隐秘核心的领袖生命值+10%`);
-  assert.equal(said('asc1_3_count'), '最终攻势与隐秘核心的领袖生命值+10%');
-  for (const id of ['asc1_2_upgrade', 'asc1_2_upgrade_half']) assert.equal(said(id), '特训敌人为折射的回合仅替换精英敌人。最终攻势与隐秘核心的领袖生命值+2.5%');
+  assert.equal(said('asc3_3_count'), `特训敌人为频次的回合仅增加${from}~${to}名。最终攻势与隐秘核心中护卫仅增加${LEADER_COUNT.from}~${LEADER_COUNT.to}名。最终攻势与隐秘核心的领袖生命值+20%`);
+  assert.equal(said('asc1_2_count'), '最终攻势与隐秘核心的领袖生命值+2.5%');
+  assert.equal(said('asc1_3_delay'), '最终攻势与隐秘核心的领袖生命值+10%');
+  for (const id of ['asc1_2_upgrade', 'asc2_2_upgrade']) assert.equal(said(id), '特训敌人为折射的回合仅替换精英敌人。最终攻势与隐秘核心的领袖生命值+2.5%');
   // the leader rounds (docs/rules/sim.md 「리더 라운드의 카드」): the leaders' HP by the grade, the third pick's on the escorts
   assert.equal(said('asc1_1_bleed'), '', 'a weak card adds no leader HP');
   assert.equal(said('asc2_3_delay', false), '最终攻势与隐秘核心的领袖生命值+15%（按存活全队平均）');

@@ -350,17 +350,16 @@ named by its id without `asc<pick>_<grade>_`; what it does stands in the table o
 
 | pick 1 (4–6) | card | alone, average luck | alone, bad luck | A10 with relics | measured |
 |---|---|---|---|---|---|
-| 3 | `breadwinner_add` | +4.6 / −9.7 | +4.6 / −4.7 | +4.7 / −12.3 | 12-29 · 12-26 |
-| 3 | `delay` | +3.7 / −7.0 | +3.9 / −5.7 | +3.9 / −11.8 | 12-26 · 12-26 |
-| 3 | `sentinel_add` | +3.6 / −8.3 | +4.0 / −11.0 | +3.9 / −9.7 | 12-29 · 12-29 |
-| 3 | `count` | +3.5 / −7.0 | +3.6 / −4.8 | +3.8 / −14.0 | 12-26 · 12-26 |
-| 3 | `dodge_all` | +3.3 / −5.3 | +3.6 / −5.3 | +3.8 / −10.5 | 12-26 · 12-26 |
+| 3 | `breadwinner_add` | +5.5 / −12.0 | +5.8 / −14.3 | – | 12-29 · 12-29 |
+| 3 | `delay` | +4.7 / −10.1 | +4.9 / −10.5 | – | 12-29 · 12-29 |
+| 3 | `sentinel_add` | +5.1 / −12.0 | +5.2 / −12.7 | – | 12-29 · 12-29 |
+| 3 | `dodge_all` | +5.7 / −12.7 | +5.8 / −11.4 | – | 12-29 · 12-29 |
+| 2 | `count` | +2.6 / −4.4 | +2.9 / −4.0 | – | 12-29 · 12-29 |
 | 2 | `delay` | +2.9 / −5.7 | +3.1 / −3.9 | – | 12-26 · 12-26 |
 | 2 | `herald_add` | +2.8 / −5.0 | +3.0 / −4.0 | – | 12-26 · 12-26 |
 | 2 | `breadwinner_swap` | +2.6 / −6.0 | +2.6 / −10.0 | – | 12-28 · 12-28 |
 | 2 | `upgrade` | +2.1 / −4.3 | +2.3 / −3.7 | – | 12-26 · 12-26 |
 | 2 | `elite_half` | +2.0 / −3.0 | +2.1 / −2.3 | – | 12-26 · 12-26 |
-| 2 | `upgrade_half` | +1.7 / −4.3 | +1.9 / −3.3 | – | 12-26 · 12-26 |
 | 1 | `defUp` | +1.4 / −1.3 | – | – | 12-29 |
 | 1 | `dodge` | +1.3 / −2.0 | – | – | 12-29 |
 | 1 | `sentinel_add` | +1.3 / −3.3 | – | – | 12-29 |
@@ -378,11 +377,11 @@ named by its id without `asc<pick>_<grade>_`; what it does stands in the table o
 | 3 | `delay` | +6.6 / −15.4 | +6.8 / −14.5 | +3.7 / −14.5 | 12-29 · 12-29 |
 | 3 | `breadwinner_add` | +6.1 / −14.0 | +6.6 / −14.3 | +3.3 / −12.7 | 12-29 · 12-29 |
 | 3 | `sentinel_add` | +5.0 / −11.7 | +5.2 / −13.0 | +2.7 / −10.3 | 12-29 · 12-29 |
-| 3 | `upgrade` | +3.2 / −5.7 | +3.4 / −2.7 | +2.1 / −10.3 | 12-26 · 12-26 |
+| 2 | `upgrade` | +3.3 / −5.3 | +3.2 / −8.0 | – | 12-29 · 12-29 |
 | 2 | `elite_half` | +2.4 / −5.3 | +2.6 / −4.7 | – | 12-26 · 12-26 |
 | 2 | `dodge_all` | +2.4 / −4.4 | +2.8 / −4.4 | – | 12-26 · 12-26 |
 | 2 | `breadwinner_add` | +2.3 / −5.3 | +2.7 / −4.3 | – | 12-26 · 12-26 |
-| 2 | `delay` | +1.9 / −3.3 | +2.1 / −1.9 | – | 12-26 · 12-26 |
+| 2 | `delay` | +3.1 / −6.1 | +3.1 / −5.6 | – | 12-29 · 12-29 |
 | 1 | `dodge` | +1.2 / −1.3 | – | – | 12-29 |
 | 1 | `resUp` | +1.2 / −0.7 | – | – | 12-29 |
 | 1 | `breadwinner_swap` | +1.0 / −2.0 | – | – | 12-29 |
@@ -400,7 +399,7 @@ named by its id without `asc<pick>_<grade>_`; what it does stands in the table o
 |---|---|---|---|---|---|
 | 3 | `breadwinner_add` | +5.3 / −17.7 | +5.9 / −20.3 | +1.5 / −11.0 | 12-29 · 12-29 |
 | 3 | `count` | +4.1 / −15.7 | +4.7 / −18.7 | +1.9 / −10.3 | 12-29 · 12-29 |
-| 3 | `delay` | +2.9 / −8.5 | +3.0 / −4.8 | +1.2 / −11.6 | 12-26 · 12-26 |
+| 3 | `delay` | +4.0 / −13.2 | +4.5 / −15.9 | – | 12-29 · 12-29 |
 | 2 | `sentinel_swap` | +2.2 / −6.3 | +3.0 / −14.7 | – | 12-28 · 12-28 |
 | 2 | `delay` | +2.0 / −5.3 | +2.1 / −4.2 | – | 12-26 · 12-26 |
 | 2 | `upgrade` | +1.8 / −4.7 | +1.9 / −2.3 | – | 12-26 · 12-26 |
@@ -417,6 +416,29 @@ named by its id without `asc<pick>_<grade>_`; what it does stands in the table o
 | 1 | `regen` | +0.5 / −2.0 | – | – | 12-29 |
 | 1 | `defUp` | +0.3 / −3.3 | – | – | 12-29 |
 | 1 | `herald_swap` | +0.1 / 0.0 | – | – | 12-29 |
+
+**A gap between the grades** (maintainer decision 2026-12-29, the rows of that day in the table): a player with LP to spare took the
+strong card of pick 1 at no risk, where it cost the least of the three picks and its relic serves the longest. Pick 1's strong cards
+went up to those of pick 2 (LP +4.7 to +5.7 where they were +3.3 to +4.6: `sentinel_add` 3 + 2, `breadwinner_add` in the middle and at
+the end, `delay` −50 %, `dodge_all` 50 %), its `count` went to grade 2 with three quarters of the actions and `upgrade_half` left; pick
+2's `upgrade` went to grade 2 and its medium `delay` to −40 %; pick 3's strong `delay` to −60 %. The grades now stand apart: pick 1
+≤ +1.4 · +2.0 to +2.9 · +4.7 to +5.7, pick 2 ≤ +1.2 · +2.3 to +3.3 · +5.0 to +6.6. A third-pick `sentinel` added as 2 in the middle
+was tried for grade 2 and dropped: LP +1.4 but −15.0 / −20.0 %p, where the swap costs −6.7 / −14.3.
+The whole table before and after, solo, top player, average luck, 300 runs: at each pick the card of that grade the match offers and
+a relic of the grade (weak · medium · strong by pick), the Final Assault won in %, the same runs against each other:
+
+| grades by pick | A1 before → after | A10 before → after | A10 out before round 14 |
+|---|---|---|---|
+| weak · weak · weak | 84.3 → 85.0 (+0.7 ± 1.3) | 66.0 → 65.0 (−1.0 ± 1.5) | 17.0 → 17.7 |
+| medium · medium · medium | 82.3 → 81.7 (−0.7 ± 2.3) | 60.0 → 59.3 (−0.7 ± 3.1) | 19.3 → 22.7 |
+| strong · weak · strong | 79.0 → 76.3 (−2.7 ± 3.1) | 58.0 → 53.3 (−4.7 ± 3.2) | 22.0 → 27.7 |
+| strong · medium · strong | 80.0 → 75.0 (−5.0 ± 3.2) | 57.0 → 49.7 (−7.3 ± 3.8) | 22.3 → 31.3 |
+| strong · strong · strong | 78.3 → 73.0 (−5.3 ± 3.5) | 52.0 → 48.3 (−3.7 ± 3.6) | 28.3 → 34.3 |
+
+What the strong cards cost more is all lost before round 14 (rounds 4–6 lose LP 6.8 → 8.2 at A10); of the runs that reach the leaders
+72 to 77 % win at A10 whatever the grades. The strong card of pick 3 adds 20 % to the leaders' HP alone since the same day
+(`LEADER_HP.soloLast`), which these runs did not have: they had 5 · 5 · 20 % by pick, the same × 1.30 as before for three strong cards,
+and showed no difference in the leader rounds. Not measured: × 1.40, co-op, bad luck.
 
 **The strong 萨卡兹哨兵 and 搏命养家者 cards on 2026-12-29** (maintainer decision 2026-12-29: 哨兵 in the middle and at the end of the wave,
 2 + 2 in pick 1 and 3 + 3 in pick 2). The same units later in the wave cost less, because the alarm reaches only the enemies on the field.

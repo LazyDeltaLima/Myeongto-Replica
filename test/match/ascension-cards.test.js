@@ -60,7 +60,7 @@ function sweep(rule, check) {
 test('编成：增援: one unit more in the card\'s share of the placeholder actions below five', () => {
   // which of every four such actions grow, in the wave's order
   const grows = { 1: [1, 1, 1, 1], 0.75: [0, 1, 1, 1], 0.5: [0, 1, 0, 1], 0.25: [0, 0, 0, 1] };
-  assert.deepEqual(['asc1_3_count', 'asc3_3_count'].map((id) => enemyCard(id).rule.share), [1, 1], 'maintainer decision 2026-12-26');
+  assert.deepEqual(['asc1_2_count', 'asc3_3_count'].map((id) => enemyCard(id).rule.share), [0.75, 1], 'maintainer decisions 2026-12-26, 2026-12-29');
   // the card of the third pick gives half in a 频次 round
   const third = enemyCard('asc3_3_count').rule;
   assert.equal(third.inType.TIMES.share, 0.5);
@@ -200,7 +200,7 @@ test('来袭, added: the units stand among their host action\'s like a bounty\'s
 test('来袭, added at more than one time: each part joins the action that far through the wave in time, the last ones the last action', () => {
   const cards = ENEMY_CARDS.filter((c) => c.rule.kind === 'raid' && c.rule.spots);
   assert.deepEqual(cards.map((c) => [c.id, c.rule.enemy, c.rule.count, c.rule.spots]),
-    [['asc1_3_sentinel_add', SENTINEL, 4, [[0.5, 2], [1, 2]]], ['asc2_3_sentinel_add', SENTINEL, 6, [[0.5, 3], [1, 3]]]], 'maintainer decision 2026-12-29');
+    [['asc1_3_breadwinner_add', 'enemy_10196_ubba', 2, [[0.5, 1], [1, 1]]], ['asc1_3_sentinel_add', SENTINEL, 5, [[0.5, 3], [1, 2]]], ['asc2_3_sentinel_add', SENTINEL, 6, [[0.5, 3], [1, 3]]]], 'maintainer decision 2026-12-29');
   let ground = 0, flyers = 0;
   for (const { rule } of cards) for (const { r, wave, at } of waves(60)) {
     const before = structuredClone(wave);
@@ -347,7 +347,7 @@ test('赋予: the effect goes to the elites\' actions, 隐匿 to the ground ones
   }
   assert.deepEqual(Object.keys(seen).sort(), ['all E', 'all EF', 'all N', 'all NF', 'all S', 'all SF', 'elite E', 'elite EF', 'eliteGround E', 'normalElite E', 'normalElite EF', 'normalElite N', 'normalElite NF']);
   const { wave } = waves(1).next().value;
-  assert.ok(grantSpawns(null, wave.spawns) === wave.spawns && grantSpawns(enemyCard('asc1_3_count'), wave.spawns) === wave.spawns);
+  assert.ok(grantSpawns(null, wave.spawns) === wave.spawns && grantSpawns(enemyCard('asc1_2_count'), wave.spawns) === wave.spawns);
 });
 
 const near = (a, b) => Math.abs(a - b) < 1e-6;
@@ -380,7 +380,7 @@ test('赋予 in the holder\'s real battle: 迟滞, 坚固, 抗魔 are auras of t
     for (let i = 0; i < 40; i++) { atUnit(e, u); atUnit(other, u); b.step(); assert.ok(near(u.s.aspd, base * 0.6)); }
     const strong = b.spawnEnemy(e.defId, { pos: [u.y, u.x], mods: { ...e.mods, grant: 'asc1_3_delay' } });
     for (let i = 0; i < 20; i++) { atUnit(strong, u); b.step(); }
-    assert.ok(near(u.s.aspd, base * 0.55));
+    assert.ok(near(u.s.aspd, base * 0.5));
     for (const x of [e, other, strong]) b.dealDamage(null, x, { amount: 1e7, type: 'true' });
     steps(b, 30);
     assert.equal(u.s.aspd, base, 'gone with its givers');
@@ -402,7 +402,7 @@ test('赋予 in the holder\'s real battle: 隐匿, 闪避, 折射, 流血, 复�
     steps(b, 30 * 20);
     assert.ok(!e.alive || e.blockedBy || enemyStealthed(e), 'no time limit');
   });
-  for (const id of ['asc1_1_dodge', 'asc1_3_dodge_all']) granted(id, (b, e) => assert.ok(near(e.s.dodgePhys, 0.4) && near(e.s.dodgeArts, 0.4)));
+  for (const [id, v] of [['asc1_1_dodge', 0.4], ['asc1_3_dodge_all', 0.5]]) granted(id, (b, e) => assert.ok(near(e.s.dodgePhys, v) && near(e.s.dodgeArts, v)));
   granted('asc1_1_refraction', (b, e) => {
     steps(b, 2);
     assert.equal(e.s.res, Math.min(100, e.base.res + 70));
@@ -471,7 +471,7 @@ test('co-op: the enemies a holder leaks enter 联防 with the card\'s effect, th
   assert.equal(spec.kind, 'unite');
   const battle = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), new DataSource(DATA, null), { recordEvents: false, quiet: true });
   let met = 0;
-  battle.on('enemySpawn', ({ enemy: e }) => { if (e.mods.grant === card && near(e.s.dodgePhys, 0.4) && near(e.s.dodgeArts, 0.4)) met++; }, { priority: -1000 });
+  battle.on('enemySpawn', ({ enemy: e }) => { if (e.mods.grant === card && near(e.s.dodgePhys, 0.5) && near(e.s.dodgeArts, 0.5)) met++; }, { priority: -1000 });
   for (let i = 0; i < 30 * 120 && !battle.finished; i++) battle.step();
   assert.equal(met, carry.length);
 });
@@ -483,7 +483,7 @@ test('co-op: each player\'s card changes that player\'s preview and battle alone
   for (const p of [a, b]) { p.bounties = []; p.enemyCards = []; p.relics = []; }
   const plain = h.m.nextEnemiesFor(a);
   assert.deepEqual(h.m.nextEnemiesFor(b), plain, 'no card: the same wave');
-  a.enemyCards = [{ id: 'asc1_3_count', round: 4 }];
+  a.enemyCards = [{ id: 'asc1_2_count', round: 4 }];
   b.enemyCards = [{ id: 'asc1_1_elite_all', round: 4 }];
   const wave = structuredClone(h.m.wave);
   const seen = new Set([JSON.stringify(plain)]);
@@ -514,7 +514,7 @@ test('the AI playing a seat plans on that seat\'s own wave: its field model has 
   const count = (model) => model.routes.reduce((n, r) => n + r.n, 0);
   const plain = fieldModel(m, b);
   assert.equal(count(plain), total(m.wave.spawns));
-  for (const id of ['asc1_3_count', 'asc1_1_elite_all', raid.id]) {
+  for (const id of ['asc1_2_count', 'asc1_1_elite_all', raid.id]) {
     a.enemyCards = [{ id, round: 4 }];
     const model = fieldModel(m, a), coming = m._normalOpts(a).spawns;
     assert.equal(count(model), total(coming), `${id}: as many enemies as the battle spawns`);
@@ -534,7 +534,7 @@ test('solo: a card plays in the rounds of its pick, and the wave of a normal rou
   const h = makeMatch({ seed: 7, ...ASC });
   h.start().toPrep(4);
   const ps = h.m.alivePlayers()[0];
-  const card = enemyCard('asc1_3_count');
+  const card = enemyCard('asc1_2_count');
   const changed = (round) => {
     h.m.round = round;
     h.m.wave = buildNormalWave(h.m.gd, createRng(1), h.m.factions, round);

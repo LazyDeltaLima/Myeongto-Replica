@@ -149,13 +149,19 @@ export function escortRule(card, pick) {
  * What a card adds to the leaders' HP pool, by its grade (maintainer decision 2026-12-26), all measured (docs/BALANCE.md
  * section 4): `coop` weighs more than `solo` and stays so (maintainer decision 2026-12-27), `delay` is the more a third-pick
  * 迟滞 adds, alone or in co-op, in a leader round where it gives nothing (delayBarred). [ASSUMED·자료 없음: the cards are not the official game's]
- * @type {Readonly<Record<'solo' | 'coop' | 'delay', Readonly<Record<AscensionGrade, number>>>>}
+ * `soloLast`: the more the card of the third pick adds alone — the pick a finished board takes its strong card at without a
+ * cost in the normal rounds (maintainer decision 2026-12-29).
+ * @type {Readonly<Record<'solo' | 'soloLast' | 'coop' | 'delay', Readonly<Record<AscensionGrade, number>>>>}
  */
 export const LEADER_HP = Object.freeze({
   solo: Object.freeze({ 1: 0, 2: 0.025, 3: 0.1 }),
+  soloLast: Object.freeze({ 1: 0, 2: 0, 3: 0.1 }),
   coop: Object.freeze({ 1: 0, 2: 0.05, 3: 0.15 }),
   delay: Object.freeze({ 1: 0, 2: 0.05, 3: 0.15 }),
 });
+
+/** What one card adds to the leaders' HP pool. @param {{ pick: number, grade: AscensionGrade }} card @param {boolean} solo */
+export const leaderShare = ({ pick, grade }, solo) => (solo ? LEADER_HP.solo[grade] + (pickPlaysIn(pick, 0, true) ? LEADER_HP.soloLast[grade] : 0) : LEADER_HP.coop[grade]);
 
 /**
  * The leaders' HP × of the cards one player took: their shares added up.
@@ -164,7 +170,7 @@ export const LEADER_HP = Object.freeze({
 export const leaderHpOf = (held, { solo, pick }) => held.reduce((mul, { id }) => {
   const card = enemyCard(id);
   if (!card) return mul;
-  return mul + LEADER_HP[solo ? 'solo' : 'coop'][card.grade] + (pickPlaysIn(card.pick, 0, true) && delayBarred(card, pick) ? LEADER_HP.delay[card.grade] : 0);
+  return mul + leaderShare(card, solo) + (pickPlaysIn(card.pick, 0, true) && delayBarred(card, pick) ? LEADER_HP.delay[card.grade] : 0);
 }, 1);
 
 /**
@@ -212,9 +218,9 @@ const reinforce = (share, from, to, byHits) => ({ key: 'count', axis: 'formation
 /** Half of the normal actions with their count kept, or all of them by the formula. @param {boolean} all @returns {CardDraft} */
 const elites = (all) => ({ key: all ? 'elite_all' : 'elite_half', axis: 'formation', name: N_('编成：精英'),
   rule: { kind: 'elite', share: all ? 1 : 0.5, keep: !all, chain: false } });
-/** Every action one class up. @param {number} share @returns {CardDraft} */
-const upgrade = (share) => ({ key: share < 1 ? 'upgrade_half' : 'upgrade', axis: 'formation', name: N_('编成：升格'),
-  rule: { kind: 'elite', share, keep: false, chain: true } });
+/** Every action one class up. @returns {CardDraft} */
+const upgrade = () => ({ key: 'upgrade', axis: 'formation', name: N_('编成：升格'),
+  rule: { kind: 'elite', share: 1, keep: false, chain: true } });
 /** @param {keyof typeof RAIDERS} who @param {RaidRule} rule @returns {CardDraft} */
 const raidOf = (who, rule) => ({ key: `${who}_${rule.mode}`, axis: 'raid', name: RAIDERS[who].name, rule });
 /** @param {keyof typeof RAIDERS} who @param {'add' | 'swap'} mode @param {number} [count] @returns {CardDraft} */
@@ -235,25 +241,26 @@ const give = (grant, over = {}, notIn = []) => {
 const delay = (value) => give('delay', { value }, HIT_COUNT);
 const stealth = () => give('stealth', {}, HIT_COUNT);
 /** The dodge of the normal enemies too (every other grant is the elites' only, but the third pick's 复仇 of every enemy). */
-const dodgeAll = () => give('dodge', { who: 'normalElite' }, HIT_COUNT);
+/** @param {number} [value] */
+const dodgeAll = (value) => give('dodge', { who: 'normalElite', ...(value ? { value } : {}) }, HIT_COUNT);
 
 /** pick → grade → its cards. @type {Record<AscensionGrade, CardDraft[]>[]} */
 const TABLE = [
   { // rounds 4–6
-    3: [reinforce(1, 4, 6), raid('breadwinner', 'add'), raidAt('sentinel', [0.5, 2], [1, 2]), delay(-0.45), dodgeAll()],
-    2: [elites(false), upgrade(1), upgrade(0.5), raid('herald', 'add', 2), raid('breadwinner', 'swap'), delay(-0.4)],
+    3: [raidAt('breadwinner', [0.5, 1], [1, 1]), raidAt('sentinel', [0.5, 3], [1, 2]), delay(-0.5), dodgeAll(0.5)],
+    2: [elites(false), upgrade(), reinforce(0.75, 3, 4), raid('herald', 'add', 2), raid('breadwinner', 'swap'), delay(-0.4)],
     1: [elites(true), raid('herald', 'add'), raid('sentinel', 'add'),
       delay(-0.2), give('resUp'), give('defUp'), stealth(), give('revenge'), give('dodge'), give('bleed'), give('refraction')],
   },
   { // rounds 7–9
-    3: [upgrade(1), raid('breadwinner', 'add', 2), raidAt('sentinel', [0.5, 3], [1, 3]), delay(-0.6)],
-    2: [elites(false), raid('breadwinner', 'add'), delay(-0.3), dodgeAll()],
+    3: [raid('breadwinner', 'add', 2), raidAt('sentinel', [0.5, 3], [1, 3]), delay(-0.6)],
+    2: [elites(false), upgrade(), raid('breadwinner', 'add'), delay(-0.4), dodgeAll()],
     1: [elites(true), raid('breadwinner', 'swap'), raid('sentinel', 'add'), raid('herald', 'swap'),
       stealth(), give('dodge'), give('resUp'), give('regen'), give('revenge'), give('defUp'), give('bleed'), give('refraction')],
   },
   { // rounds 10–13
-    3: [reinforce(1, 8, 13, { share: 0.5, from: 4, to: 6 }), raid('breadwinner', 'add', 4), delay(-0.5)],
-    2: [upgrade(1), raid('sentinel', 'swap'), delay(-0.4), dodgeAll(), give('revenge', { who: 'all' })],
+    3: [reinforce(1, 8, 13, { share: 0.5, from: 4, to: 6 }), raid('breadwinner', 'add', 4), delay(-0.6)],
+    2: [upgrade(), raid('sentinel', 'swap'), delay(-0.4), dodgeAll(), give('revenge', { who: 'all' })],
     1: [elites(false), elites(true), raid('sentinel', 'add'), raid('herald', 'swap'),
       delay(-0.2), stealth(), give('dodge'), give('bleed'), give('defUp'), give('refraction'), give('regen')],
   },

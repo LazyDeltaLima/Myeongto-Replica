@@ -47,14 +47,14 @@ test('the preview list of the real match marks what the card did; no card, no ma
   assert.ok(plain.length > 0, 'round 4 has a wave');
   assert.ok(plain.every((e) => !('added' in e) && !('swapped' in e) && !('grant' in e)), 'no card: the entries are as they were');
 
-  const count = previewWith('asc1_3_count').list;
+  const count = previewWith('asc1_2_count').list;
   assert.equal(sum(count, (e) => e.count) - sum(plain, (e) => e.count), sum(count, (e) => e.added), '增援: the marked units are the ones added');
   assert.ok(sum(count, (e) => e.added) > 0);
-  assert.ok(count.every((e) => !e.added || e.added === enemyCard('asc1_3_count').rule.add), 'one unit a group');
+  assert.ok(count.every((e) => !e.added || e.added === enemyCard('asc1_2_count').rule.add), 'one unit a group');
 
   const raid = previewWith('asc1_3_breadwinner_add').list;
   const raiders = raid.filter((e) => e.enemyKey === enemyCard('asc1_3_breadwinner_add').rule.enemy);
-  assert.equal(sum(raiders, (e) => e.count), 1);
+  assert.equal(sum(raiders, (e) => e.count), 2);
   assert.ok(raiders.every((e) => e.added === e.count), 'a 来袭 card\'s own units are all added');
   assert.ok(raid.every((e) => raiders.includes(e) || !e.added));
 
@@ -99,7 +99,7 @@ test('the list and the detail card name the 赋予 card; the band names the card
   const g = grantText('asc1_1_defUp');
   assert.equal(g.name, enemyCard('asc1_1_defUp').name);
   assert.match(g.text, /300/);
-  assert.equal(grantText('asc1_3_count'), null, 'only a 赋予 card');
+  assert.equal(grantText('asc1_2_count'), null, 'only a 赋予 card');
   assert.equal(grantText(undefined), null);
   assert.equal(resolveDetail({ kind: 'enemy', id: 'enemy_1042_frostd', grant: 'asc1_1_defUp' }, [], {}).grant, 'asc1_1_defUp');
   assert.equal(resolveDetail({ kind: 'unit', unit: { side: 'enemy', defId: 'enemy_1042_frostd', id: 5, grant: 'asc1_1_defUp' } }, [], {}).grant, 'asc1_1_defUp');

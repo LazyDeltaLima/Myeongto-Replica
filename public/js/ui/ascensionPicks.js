@@ -13,7 +13,7 @@ import { enemyIconUrl, uiUrl } from '../assetUrls.js';
 import { enemyTypeName, isSoloMatch } from './gameLogic.js';
 import { data, artUrls } from '../data.js';
 import { N_, t } from '../../../shared/i18n.js';
-import { ASCENSION_GRADES, ASCENSION_PICKS, FROST_ELITE, LEADER_COUNT, LEADER_HP, ONE_KIND_COUNT, eliteRuleTypes, enemyCard, pickPlaysIn } from '../../../shared/ascensionCards.js';
+import { ASCENSION_GRADES, ASCENSION_PICKS, FROST_ELITE, LEADER_COUNT, LEADER_HP, ONE_KIND_COUNT, eliteRuleTypes, enemyCard, leaderShare, pickPlaysIn } from '../../../shared/ascensionCards.js';
 import { ENEMY_RELIC_COOP_NOTE, ascensionRelic, relicDescParams } from '../../../shared/ascensionRelics.js';
 
 /** @import { EliteRule, EnemyCard, GrantRule } from '../../../shared/ascensionCards.js' */
@@ -73,7 +73,7 @@ const andSo = (text, more) => t('{text}。{more}', { text, more });
  * @param {EnemyCard} card @param {string} text @param {boolean} solo
  */
 function withLeaderRounds({ pick, grade, rule, notIn }, text, solo) {
-  const hp = LEADER_HP[solo ? 'solo' : 'coop'][grade];
+  const hp = leaderShare({ pick, grade }, solo);
   let out = text;
   if (pickPlaysIn(pick, 0, true)) {
     if (rule.kind === 'elite' && !rule.chain) out = andSo(out, t('最终攻势与隐秘核心中改为增加1名精英护卫'));

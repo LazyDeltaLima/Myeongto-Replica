@@ -30,7 +30,7 @@ const { data } = await import('../../public/js/data.js');
 await data.loadAll('bands', 'assets', 'enemies');
 
 const OUT = { victory: false, hiddenReached: false, hiddenCleared: false, reason: 'defeat' };
-const CARD1 = 'asc1_3_count', CARD2 = 'asc2_1_sentinel_add', RELIC1 = 'rogue_1_relic_a20', RELIC2 = 'rogue_3_relic_fight_29';
+const CARD1 = 'asc1_2_count', CARD2 = 'asc2_1_sentinel_add', RELIC1 = 'rogue_1_relic_a20', RELIC2 = 'rogue_3_relic_fight_29';
 
 function* walk(v) {
   if (Array.isArray(v)) { for (const x of v) yield* walk(x); return; }
