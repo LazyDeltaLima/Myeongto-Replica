@@ -96,6 +96,7 @@ test('the derived bonds of the data: each pick its core bonds or 协防 — 望 
     char_1043_leizi2: ['yanShip'],        // 司霆惊蛰 炎
     char_4011_lessng: ['emptyShip'],      // 止颂 协防 (莱塔尼亚 is in no core bond)
     char_4121_zuole: ['yanShip'],         // 左乐 炎
+    char_4229_aphris: ['emptyShip'],      // 谬因 协防 (哥伦比亚 is in no core bond)
   });
   assert.deepEqual(DATA.backups.diy.prototypes, { 5: [], 6: [] });
 });

@@ -123,12 +123,14 @@ export class BattleQueries {
    * Targetable enemies in the RANGE of tile `keys` (absolute tile keys — an operator's attack range, a skill's attack
    * range or the area it selects in): those whose collider overlaps one of them (body.js colliderKeys; the client's
    * target search is a 2D physics overlap of the range's tile boxes with the enemy's 0.1 circle), each listed once. The
-   * auto-trigger check of a skill's range tiles and the tile rules use enemiesOnTiles.
+   * auto-trigger check of a skill's range tiles and the tile rules use enemiesOnTiles, and so does an attacker whose range
+   * lists the entities of its tiles instead of a physics overlap (profile `rangeTiles`: 谬因's AphrisRange).
    * @this {Battle}
    * @param {readonly number[] | null | undefined} keys @param {Unit | null} attacker @param {object | null} [profile]
    * @returns {Unit[]}
    */
   enemiesInKeys(keys, attacker, profile) {
+    if (profile && /** @type {{ rangeTiles?: boolean }} */ (profile).rangeTiles) return this.enemiesOnTiles(keys, attacker, profile);
     /** @type {Unit[]} */
     const out = [];
     if (!keys) return out;

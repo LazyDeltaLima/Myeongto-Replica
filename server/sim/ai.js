@@ -215,6 +215,8 @@ function tickAlly(b, u, dt) {
     if (u.atkCd > 0) u.atkCd = attackCountdown(u.atkCd, dt);
     if (u.atkCdAlt > 0) u.atkCdAlt = attackCountdown(u.atkCdAlt, dt);
     if (u.castLeft > 0) u.castLeft = attackCountdown(u.castLeft, dt);
+    // the last bullet's cast is over (played out or cut): the skill ends, the next tick attacks in the mode it leaves
+    if (!(u.castLeft > 0) && u.skill?.ammoSpent) { u.skill.end('ammo'); return; }
   }
   if (u.blocking.length) enforceBlockCapacity(b, u);
   // (a stun / freeze / sleep also ends a Skill state — the client's `SkillState.OnTick`: no `canUseAbility` → IDLE)
@@ -1558,7 +1560,13 @@ function strikeAll(b, u, prof, targets, opts) {
       const fired = { ...prof };
       attachShot(b, u, t, modeShot(u)?.melee, (x, y) => resolveHit(b, u, fired, t.alive && !t.hidden ? t : null, { ...info, spot: true }, x, y));
     } else {
-      resolveHit(b, u, prof, t, info, t.x, t.y);
+      // a blow that lands on this target later than the strike (谬因: `_hitInterval` per turn of her path): a later spell of the
+      // same attack, on the target if it still stands
+      const late = foe && prof.hitLater ? prof.hitLater(b, u, t) : 0;
+      if (late > 0) {
+        const fired = { ...prof };
+        laterSpell(b, u, late, () => { if (t.alive && !t.hidden) resolveHit(b, u, fired, t, info, t.x, t.y); });
+      } else resolveHit(b, u, prof, t, info, t.x, t.y);
     }
     if (foe && prof.funnelMul) droneShots(b, u, prof, t, info);
   }

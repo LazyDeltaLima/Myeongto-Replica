@@ -32,6 +32,7 @@ const INVINCIBLE = {
   token_10066_closur_ourbase: 'off — its Recharge mode only: op-closur.js 战术点形态 is off the field',
   token_10068_kalts2_mtship: 'persist — op-kalts2.js ANCHOR_KEY (talent 1, every variant)',
   token_10069_mcnist_mcgraf: 'off — its Rush_Begin mode only: op-mcnist.js chargeGraf retreats it for the charge',
+  token_10070_aphris_pc: 'kit — op-aphris.js relayDeployed (aphris_pc[invincible], for life)',
   token_10071_aglna2_agairp: 'persist — op-aglna2.js trait:aglna2:marker',
 };
 

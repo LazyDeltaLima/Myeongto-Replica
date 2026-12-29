@@ -195,6 +195,11 @@ export const OUT_OF_REACH = {
     'ON_PROJECTILE_REACH.projectile_chr_reed2_aoe_effect': 'S3\'s spread goes off when an enemy holding its mark falls while S3 runs, and the runs kill the dummies after the skill\'s end',
   },
   // 止颂 (2026-12-14)
+  char_4229_aphris: {
+    'ON_CUSTOM_TRIGGER.aphris_atk_change_dir': 'only with a 中继器 on her path (AphrisAudioBehaviour): test/content/op_aphris.test.js 「the sounds of her path」',
+    'ON_CUSTOM_TRIGGER.skchr_aphris_2_change_dir': 'only with a 中继器 on her path (AphrisAudioBehaviour): test/content/op_aphris.test.js 「the sounds of her path」',
+    'ON_CUSTOM_TRIGGER.skchr_aphris_3_change_dir': 'only with a 中继器 on her path (AphrisAudioBehaviour): test/content/op_aphris.test.js 「the sounds of her path」',
+  },
   char_4011_lessng: {
     'ON_BUFF_START.lessng_s3_special_audio': 'S3 cast under an 异常状态 (lessng_s3[anti]\'s damaging branch, op-lessng.js startK): the dummies inflict none — test/content/op_lessng.test.js casts it so',
   },

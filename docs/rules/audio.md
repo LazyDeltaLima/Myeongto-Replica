@@ -1799,3 +1799,9 @@
 - 타격은 들어가는데 타격음이 없는 스킬 → 「스킬 타격음 전수」. 재발 방지: `test/audio-skill-silence.test.js`(연결하거나 `test/audio-skill-silence-list.js`에 근거를 적을 때까지 실패).
 - `test/audio-bank-coverage.test.js`의 `played`는 그 뱅크의 파일이 매니페스트에 있다는 뜻일 뿐이다. 일반 공격이 없는 스킬은 그 모드의 소리를 한 번도 내지 않는다 → 「선발 소리 뱅크 커버리지」. 다른 유닛의 항목에만 파일이 있는 뱅크는 `test/audio-pick-reach.test.js`가 잡는다(같은 절 「도달 시험」).
 - 자식에 조건이 있는 공격 묶음(`_abilityConfigs`)은 공식 클라의 조건을 읽어 정한다. 이름이나 기본값으로 고르지 않는다. 재발 방지: `test/audio-cond-group.test.js`(새 묶음은 `test/audio-cond-group-list.js`에 적을 때까지 실패; 작업표 `link_sheet.py`).
+
+## 선발 아프리사 소리 (2026-12-30)
+
+- `AphrisMeleeAttack`의 HIT은 `OnCastOnTarget`에서 대상마다 난다(`char_audio.py HIT_STRIKE`). `_onlyTrigAudioSignalForFirstSpell`은 ON에만 걸린다: 꺾인 뒤 타격은 ON 없이 HIT만.
+- 꺾이는 칸(`AphrisAudioBehaviour`): 평타·S3은 둘째 타격부터 하나씩 그 칸에서(`_progressiveDraw`), S2는 타격 때 길의 꺾이는 칸마다 한 시전에 한 번. 키트의 `kitHit` 사건 `aphris:turn`·`turn2`·`turn3`.
+- S2 반복음 `skchr_aphris_2_loop`은 스킬 반복음(`skillLoops`의 `_loop` 이름), S3 충전이 끝날 때 `aphris:s3on`(묶음의 둘째 능력 START).

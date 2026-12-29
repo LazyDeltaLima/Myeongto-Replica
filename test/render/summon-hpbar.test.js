@@ -36,7 +36,7 @@ const hpShown = (v) => v.lpBars.root.visible && v.lpBars.hp.visible;
 const spShown = (v) => v.lpBars.root.visible && !!v.lpBars.sp?.visible;
 
 test('every summon: at full HP its bar shows only with the record\'s `showHp`, once hurt unless `hideHp`', () => {
-  assert.equal(SUMMONS.length, 43);
+  assert.equal(SUMMONS.length, 44);
   assert.deepEqual(SUMMONS.filter((k) => RECORDS[k].showHp).sort(), [
     'token_10003_cgbird_bird', 'token_10009_weedy_cannon', 'token_10011_beewax_oblisk', 'token_10012_rosmon_shield',
     'token_10017_skadi2_dedant', 'token_10019_nearl2_sword', 'token_10022_kazema_shadow', 'token_10026_bgsnow_subbow',

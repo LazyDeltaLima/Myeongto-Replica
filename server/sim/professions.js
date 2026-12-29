@@ -11,6 +11,8 @@
 //   canHitFly bool            maxTargets n (≥1)          hitAllBlocked bool ("同时攻击阻挡的所有敌人": up to the block count of
 //                             targets, blocked ones first — ai.js targetCount)
 //   allInRange bool (every enemy on the range at once)   splashRadius tiles (around the struck target)
+//   rangeTiles bool (its range lists the units standing on its tiles, not those whose collider overlaps them — Battle.enemiesInKeys)
+//   hitLater (battle, unit, target) => seconds (this target is struck that long after the strike, as a later spell — ai.js strikeAll)
 //   rangeAoe bool (a 锁定攻击范围 AoE without a projectile — SUB table or kit trait, applied by resolveProfile after
 //                  every override: allInRange + instant 'beam' hits on a ranged profile; only selectable enemies are
 //                  struck — a stealthed one is not, unless revealed or blocked; PRTS 作战机制 §AOE伤害判定)

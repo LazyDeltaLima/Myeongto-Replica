@@ -142,7 +142,7 @@ HIT_NONE = frozenset({
     'Sbell2AttachListenerToTileAbility', 'SpawnTokenOnTileAbility', 'SpawnTokenOnTileByIDAbility', 'EbnhlzS2SpawnTokenAbility',
     'WangVisualStoneCtrlAbility', 'WangVisualStoneMarkAbility', 'CastOnProjectileAbility', 'EliminateProjectileAbility'})
 HIT_STRIKE = frozenset({
-    'MeleeAttack', 'MultiMeleeAttack', 'ChannelingMeleeAttack', 'MeleeAttackWithSplashDmg', 'MultiMeleeAttackWithSplashDmg',
+    'MeleeAttack', 'AphrisMeleeAttack', 'MultiMeleeAttack', 'ChannelingMeleeAttack', 'MeleeAttackWithSplashDmg', 'MultiMeleeAttackWithSplashDmg',
     'Heal', 'MultiMeleeHeal', 'AbilityChargeableGroup', 'AbilityExChargeGroup', 'AbilityFirstSucceedGroup',
     'AbilityParallelGroup', 'AbilityRandomGroup', 'AbilitySelectableGroup', 'AbilitySequenceGroup', 'BurstAttackGroup',
     'ToggleablePassiveAbilityGroup', 'ActiveAbilityWrapper', 'ActiveBuffAbility', 'ActiveOneOfBuffAbility',

@@ -912,6 +912,36 @@
     "category": 1
    }
   },
+  "token_10070_aphris_pc": {
+   "modes": [
+    "Default"
+   ],
+   "held": [
+    {
+     "at": "Others/Direction/CommonAbilities/Ability0",
+     "buff": "aphris_pc[invincible]",
+     "flags": [
+      5,
+      7,
+      15
+     ]
+    }
+   ],
+   "other": [],
+   "spShow": [
+    {
+     "at": "Others/Direction/Talents/-1",
+     "buff": "aphris_pc_t[with-draw]",
+     "template": "aphris_pc_t[with-draw]",
+     "countDown": false,
+     "talent": "-1"
+    }
+   ],
+   "root": {
+    "cls": "Token",
+    "category": 2
+   }
+  },
   "token_10071_aglna2_agairp": {
    "modes": [
     "Default"

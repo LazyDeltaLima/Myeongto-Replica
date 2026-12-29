@@ -411,6 +411,17 @@
    "exit": "dead",
    "owner": "char_4230_mcnist"
   },
+  "token_10070_aphris_pc": {
+   "by": [
+    {
+     "at": "Others/Direction/Talents/1",
+     "prefab": "char_4229_aphris",
+     "template": "die_to_kill_token"
+    }
+   ],
+   "exit": "dead",
+   "owner": "char_4229_aphris"
+  },
   "token_10071_aglna2_agairp": {
    "by": [],
    "exit": null,

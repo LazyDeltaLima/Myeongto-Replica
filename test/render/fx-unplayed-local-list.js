@@ -13,6 +13,18 @@ export const UNPLAYED_LOCAL = Object.freeze({
     .map(([p, n]) => [`projectile_chr_horn_s2_${p}|horn_skill_02_${n}`, "ok: 号角 S2's Full Burst shot (rules/fx.md 「투사체 정지 이펙트·스킬 투사체 명중」): never in the auto battle"]))),
   // 司霆惊蛰 (自选 pick, 2026-12-13)
   'projectile_char_leizi2_t_1[start]|leizi2_talent_02_hit_02': "ok: 司霆惊蛰's thunder ability fires `_projectileKeyList`[projectile_index], and only leizi2_t_1[switch_projectile] sets index 1 — no buff template, her charpack or her three skill prefabs create that buff (official client): never fired here (rules/fx.md 「선발 레이즈 더 썬더브링어·레싱·좌락」)",
+  'char_4229_aphris/Modes/Default/Body/Attack|aphris_attack_01_line_01': "todo: AphrisEffectEmitter's bent line is not drawn yet (docs/rules/diy.md 「선발 추가 아프리사」)",
+  'char_4229_aphris/Modes/Default/Body/Attack|aphris_attack_line_point_01': "todo: AphrisEffectEmitter's bent line is not drawn yet (docs/rules/diy.md 「선발 추가 아프리사」)",
+  'char_4229_aphris/Modes/Sk1_Down/Body/Attack|aphris_attack_01_line_01': "todo: AphrisEffectEmitter's bent line is not drawn yet (docs/rules/diy.md 「선발 추가 아프리사」)",
+  'char_4229_aphris/Modes/Sk1_Down/Body/Attack|aphris_attack_line_point_01': "todo: AphrisEffectEmitter's bent line is not drawn yet (docs/rules/diy.md 「선발 추가 아프리사」)",
+  'char_4229_aphris/Modes/Sk1/Body/Attack|aphris_attack_01_line_01': "todo: AphrisEffectEmitter's bent line is not drawn yet (docs/rules/diy.md 「선발 추가 아프리사」)",
+  'char_4229_aphris/Modes/Sk1/Body/Attack|aphris_attack_line_point_01': "todo: AphrisEffectEmitter's bent line is not drawn yet (docs/rules/diy.md 「선발 추가 아프리사」)",
+  'char_4229_aphris/Modes/Sk3_Down/Body/Attack|aphris_skill_03_line_01': "todo: AphrisEffectEmitter's bent line is not drawn yet (docs/rules/diy.md 「선발 추가 아프리사」)",
+  'char_4229_aphris/Modes/Sk3_Down/Body/Attack|aphris_skill_03_line_point_01': "todo: AphrisEffectEmitter's bent line is not drawn yet (docs/rules/diy.md 「선발 추가 아프리사」)",
+  'char_4229_aphris/Modes/Sk3/Body/Attack|aphris_skill_03_line_01': "todo: AphrisEffectEmitter's bent line is not drawn yet (docs/rules/diy.md 「선발 추가 아프리사」)",
+  'char_4229_aphris/Modes/Sk3/Body/Attack|aphris_skill_03_line_point_01': "todo: AphrisEffectEmitter's bent line is not drawn yet (docs/rules/diy.md 「선발 추가 아프리사」)",
+  'skchr_aphris_2|aphris_skill_02_line_01': "todo: AphrisEffectEmitter's bent line is not drawn yet (docs/rules/diy.md 「선발 추가 아프리사」)",
+  'skchr_aphris_2|aphris_skill_02_line_point_01': "todo: AphrisEffectEmitter's bent line is not drawn yet (docs/rules/diy.md 「선발 추가 아프리사」)",
 });
 
 // The client-only rows whose prefab is extracted nowhere (tools/fx-wiring-report.mjs `foreign`: it sits in another bundle or a

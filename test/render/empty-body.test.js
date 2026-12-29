@@ -73,9 +73,9 @@ test('予愿安洁莉娜\'s S3 marker: no model, no diamond, no shadow, no HP ba
 test('a summon\'s prefab that hides its HP bar: the record\'s hideHp, read by the view — no hand list (tools/build-data.mjs tokenBars)', () => {
   const all = { ...json('data/tokens.json'), ...json('data/backups.json').tokens, ...TOKENS };
   const hidden = Object.keys(all).filter((k) => all[k].hideHp).sort();
-  // the prefabs' root Token `_alwaysHideHp` 1 (official client, 2026-12-16 — all 43 summon prefabs read)
+  // the prefabs' root Token `_alwaysHideHp` 1 (official client, 2026-12-16 — all 44 summon prefabs read)
   assert.deepEqual(hidden, ['token_10029_slent2_protrb', 'token_10031_swire2_gdtrap', 'token_10054_phatm2_encdool', 'token_10056_angel2_target',
-    'token_10057_svash2_eagle1', 'token_10057_svash2_eagle2', 'token_10057_svash2_eagle3', 'token_10068_kalts2_mtship', 'token_10071_aglna2_agairp']);
+    'token_10057_svash2_eagle1', 'token_10057_svash2_eagle2', 'token_10057_svash2_eagle3', 'token_10068_kalts2_mtship', 'token_10070_aphris_pc', 'token_10071_aglna2_agairp']);
   const v = new UnitView(fakeViewCtx(fake.P, { assets: store(), cam, lookupDef: (info) => all[info.defId] ?? null }),
     { id: 3, side: 'ally', kind: 'token', defId: 'token_10031_swire2_gdtrap', spine: 'token_10031_swire2_gdtrap', tier: 1, x: 5, y: 10, maxHp: 1000, dir: 'RIGHT' });
   assert.ok(v.noHp && !v.noSp, '香槟炸弹: no HP bar, its SP kept');

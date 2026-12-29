@@ -176,4 +176,11 @@ export const UNPLAYED = {
   char_4165_ctrail: {
     Attack_Down: "none: her Default attack has no `_downAnimKey`; in S1 / S2 the `_downAnimKey` Attack_Down goes through the mode's pair to Skill_Down_Loop / Skill_Down_2_Loop, which the renderer plays",
   },
+  char_4229_aphris: {
+    Skill_3_Charge_Loop: "todo: her effect pass (docs/rules/diy.md 「선발 추가 아프리사」): the 3 s charge holds this clip before the mode attacks; the roles play only its begin",
+    Skill_3_Charge_End: "todo: her effect pass (docs/rules/diy.md 「선발 추가 아프리사」): the charge's closing clip",
+    Skill_Down_1_Idle: "todo: her effect pass (docs/rules/diy.md 「선발 추가 아프리사」): the mode Sk1_Down's Idle pair",
+    Skill_Down_1_Loop_A: "todo: her effect pass (docs/rules/diy.md 「선발 추가 아프리사」): the attack's turns while S1 runs facing down",
+    Skill_Down_1_Loop_B: "todo: her effect pass (docs/rules/diy.md 「선발 추가 아프리사」): the attack's turns while S1 runs facing down",
+  },
 };

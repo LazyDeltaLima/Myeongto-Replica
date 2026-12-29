@@ -93,6 +93,8 @@ describe('enemy and summon hit points in data/', () => {
       if (existsSync(new URL(`${d}/backups.json`, ROOT))) recs.push(...Object.entries(read(`${d}/backups.json`).tokens || {}));
       for (const [k, t] of recs) {
         tokens++;
+        // (谬因's 中继器: 无敌 for life and never aimed at, its hit point follows a bone — build-data alwaysInvincible)
+        if (k === 'token_10070_aphris_pc') { assert.equal(t.hitAt, undefined); continue; }
         if (!pair(t.hitAt?.F)) bad.push(`${d} token ${k}: no hitAt`);
       }
     }

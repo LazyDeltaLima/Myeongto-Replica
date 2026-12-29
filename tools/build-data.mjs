@@ -1937,6 +1937,7 @@ const UNLISTED_HAND_SUMMONS = Object.freeze({
   token_10064_wang_stone1: '望 棋子: the hand stones (docs/rules/diy.md)',
   token_10066_closur_ourbase: '可露希尔 指挥中心: placed by hand (docs/rules/diy.md 선발 추가 W·오올헤약·클로저)',
   token_10069_mcnist_mcgraf: '机械师 结构性原理: placed by hand (docs/rules/diy.md)',
+  token_10070_aphris_pc: '谬因 中继器: her range bends at the piece the player places with a facing (docs/rules/diy.md)',
 });
 
 /**
@@ -2111,8 +2112,9 @@ function summonRecord(ctx, tokenId, char, variants, produced, ownerTexts = []) {
     ...withAttackAnim(attackAnim),
     // how long after its death it leaves the battle's unit list, per prefab mode (recycleDelays; battle/deploy.js recycleDelay)
     ...withRecycle(recycleDelays(ctx.attackTiming.tokens?.[tokenId], tokenSpine(ctx, tokenId), `token ${tokenId}`)),
-    // where the enemies' shots at it end (its prefab's hit point, as an operator's)
-    ...withHitAt(opHitAt(ctx, tokenId)),
+    // where the enemies' shots at it end (its prefab's hit point, as an operator's); a summon 无敌 for life may have one
+    // that follows a bone (谬因's 中继器, "不会受到攻击"), and needs none
+    ...withHitAt(alwaysInvincible(ctx, tokenId) && followsBone(ctx, tokenId) ? null : opHitAt(ctx, tokenId)),
     // the projectiles its skills' own abilities fire, by skill id (tokenSkillShots: 铁钳号·原型机's)
     ...tokenSkillShots(ctx, tokenId, variants),
     // the projectiles of its normal attacks and its talents' abilities (tokenShot: 打字机's, 工程蓄水炮's, 流形's split)
@@ -4467,6 +4469,17 @@ function poseFrom(ctx, spine, point, row) {
   const m = modelPoint(`${spine} ${point}`, pt, F, B);
   // (a posed Back point that lands where the Front one does is still written: the pose table's rows as they were)
   return B && !m.B ? { ...m, B } : m;
+}
+
+/** Whether a summon's own passive buffs hold abnormal flag 5 (无敌), as its prefab says: the KR build of build-ko-diy.mjs has no Chinese text to ask. */
+function alwaysInvincible(ctx, tokenId) {
+  return (ctx.tokenAbnormal.tokens?.[tokenId]?.held ?? []).some((b) => b.flags.includes(5));
+}
+
+/** Whether a unit's hit point follows a bone (opHitAt has no spot for it). */
+function followsBone(ctx, spine) {
+  const h = ctx.charPoints[spine]?.hit;
+  return !!(h?.F?.bone || h?.B?.bone);
 }
 
 /**

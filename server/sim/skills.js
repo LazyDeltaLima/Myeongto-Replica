@@ -1806,7 +1806,8 @@ export class SkillRuntime {
 
   /**
    * Called after each attack/heal performed by the unit. `noAmmo` (Battle.forceAttack opts, or `ctx.noAmmo = true`
-   * set by the spec's onAttack) = this attack spends no ammo of a running ammo skill (no `ammoUsed`).
+   * set by the spec's onAttack) = this attack spends no ammo of a running ammo skill (no `ammoUsed`). The last bullet ends
+   * the skill, with the spec's `ammoCast` only as its attack's cast ends (ammoSpent).
    * @param {Unit[]} targets @param {unknown} usedOverride @param {boolean} [noAmmo]
    */
   onAttackPerformed(targets, usedOverride, noAmmo = false) {
@@ -1826,13 +1827,20 @@ export class SkillRuntime {
     } else if (this.active && this.kind === 'ammo') {
       this.ammoLeft--;
       if (b._hooks.ammoUsed) b.emit('ammoUsed', { unit: this.unit, left: this.ammoLeft, skill: this });
-      if (this.ammoLeft <= 0) this.end('ammo');
+      if (this.ammoLeft <= 0 && !(this.spec.ammoCast && this.unit.castLeft > 0)) this.end('ammo');
     } else if (usedOverride && this.pending && !this.isTimed) {
       this.pending = false;
       this.end('instant');
     }
     if (this.spType === 'attack' && !skillAttack && !this.running) this.gainSp(1, 'attack');
   }
+
+  /**
+   * Whether the running ammo skill has shot its last bullet and waits for that attack's cast to end (ai.js tickAlly ends it
+   * then): the client's `AbilityEventCounter` with `_resetAfterEnd` alone is ready to reset at ON_CAST_END, and
+   * `CastSkillWithLimitTimes.OnTick` finishes the skill once it is — the last attack's later spells still land in the skill.
+   */
+  get ammoSpent() { return this.active && this.kind === 'ammo' && !!this.spec.ammoCast && this.ammoLeft <= 0; }
 
   /**
    * End the active skill. onEnd runs while the skill's mods / range are still applied (end-of-skill effects — finishers,

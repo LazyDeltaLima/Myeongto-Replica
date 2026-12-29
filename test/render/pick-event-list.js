@@ -80,4 +80,6 @@ export const PICK_EVENTS = Object.freeze({
   // 司霆惊蛰, 止颂 and 左乐 (2026-12-13 picks; wired 2026-12-14)
   'lessng|revive': "official: nothing: DRE-Y's lessng_e_003_trait creates only lessng_e_003[reborn_buff] (HealViaMaxHpRatio, no effect), so no revive mark either (KIT_NO_STAND_IN)",
   'zuole|shield': "official: S2's barrier is the sim's 'skill:zuole:barrier2', zuole_s_2[shield_core]'s zuole_shield_front_01 / zuole_shield_02 held by the status path (fxstatus.js KEY_FX), so no barrier look either (KIT_NO_STAND_IN)",
+  // 谬因 (bundled effects of her path: not drawn yet)
+  'aphris|beam': "todo: S2's beam — AphrisEffectEmitter's line aphris_skill_02_line_01 through the turns of her path is not drawn yet (docs/rules/diy.md 「선발 추가 아프리사」)",
 });

@@ -33,6 +33,7 @@ const REPEATED = Object.freeze({
   // christ:s2tick, ON_PROJECTILE_BEHAVIOUR_TRIGGER — then hits every enemy it finds, and Projectile.OnHitTarget sounds each hit's
   // ON_PROJECTILE_HIT: two banks a tick in the official client too, the hits of one tick one sound here (SKILL_HIT_GAP_MS))
   'act3autochess/chess_char_2_09_b': [12, 'strikes: each 1 s tick of 克里斯汀 S2\'s orb hitting, kd[1] p_imp_blkcrstn_h (ON_PROJECTILE_HIT.projectile_chr_christ_s2)'],
+  'char_4229_aphris S2': [16, 'strikes: each 0.5 s spell of the beam sounds its HIT (ChannelingMeleeAttack, ON_ABILITY_HIT.skchr_aphris_2)'],
   // (水灯心 S2, act3autochess/chess_char_3_15_b, was listed at 13: her mode's impact sounded on top of each cut's brigid:cut. The cuts
   // are buff damage with no HIT — the kit puts `k: []` on them: none now)
 });

@@ -532,6 +532,55 @@
    "reset": 0,
    "state": 1
   },
+  "skchr_aphris_1": {
+   "ability": null,
+   "begin": "Skill_1_Begin",
+   "beginDown": "Skill_Down_1_Begin",
+   "buff": 1,
+   "cls": "cast",
+   "frames": 1,
+   "reset": 0,
+   "state": 1
+  },
+  "skchr_aphris_2": {
+   "ability": {
+    "anim": "Skill_2_Loop",
+    "cd": 0,
+    "cdKey": "duration",
+    "face": 1,
+    "max": 1,
+    "noT": 1,
+    "pre": 0.167,
+    "sel": 1,
+    "time": 3,
+    "wait": 0
+   },
+   "aim": 0,
+   "cls": "cast",
+   "reset": 0,
+   "state": 1
+  },
+  "skchr_aphris_3": {
+   "ability": null,
+   "born": 0,
+   "buff": 1,
+   "carry": 1,
+   "cls": "cast",
+   "group": "seq",
+   "next": 1,
+   "reset": 0,
+   "state": 0,
+   "subs": [
+    {
+     "anim": 0,
+     "wait": 0
+    },
+    {
+     "anim": 0,
+     "wait": 0
+    }
+   ]
+  },
   "skchr_archet_1": {
    "ability": {
     "anim": "Skill_1",

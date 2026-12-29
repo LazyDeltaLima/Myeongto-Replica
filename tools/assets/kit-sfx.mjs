@@ -668,6 +668,12 @@ export const KIT_HIT_BANKS = Object.freeze({
   // skill's start, whose ON_BUFF_FINISH plays `river`
   'cammou:s2': 'battle.ON_PROJECTILE_HIT.projectile_chr_cammou_funnel_s2',
   'aroma:river': 'battle.ON_CUSTOM_TRIGGER.river',
+  // 谬因 (docs/rules/audio.md 「선발 아프리사 소리」): the turns of her path as the attack / the beam reaches them (AphrisAudioBehaviour
+  // `_waypointAudioSignals`), and S3's second ability as its charge ends
+  'aphris:turn': 'battle.ON_CUSTOM_TRIGGER.aphris_atk_change_dir',
+  'aphris:turn2': 'battle.ON_CUSTOM_TRIGGER.skchr_aphris_2_change_dir',
+  'aphris:turn3': 'battle.ON_CUSTOM_TRIGGER.skchr_aphris_3_change_dir',
+  'aphris:s3on': 'battle.ON_ABILITY_START.skchr_aphris_3.2',
 });
 
 /**

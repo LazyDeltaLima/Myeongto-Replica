@@ -257,6 +257,9 @@ export function keyRoles(op, durations, info = null) {
       // a channel that holds the mode's Idle pair is the stance; the other ability's clip is the attack
       c.begin ??= cast.begin; c.end ??= cast.end; c.idle = cast.loop; c.loop = abClip(abs[other], m > 0 ? m : 0)?.loop ?? null; loopAb = abs[other];
       why.push(`chan ${castPath || 'root'} stance, attack ${other}`);
+    } else if (cast?.chan && sIdle && castPath && ma?.loop && !ma.stance && ma.loop !== out.attack?.loop && ma.loop !== cast.loop) {
+      // a charge before a mode that rests and attacks on clips of its own (谬因 S3 `Charge`): it opens the skill, the mode attacks
+      c.begin ??= cast.begin; why.push(`chan ${castPath} = begin`);
     } else if (cast?.chan) {
       c.begin ??= cast.begin; c.loop = cast.loop; c.end ??= cast.end; loopAb = abs[castPath]; why.push(`chan ${castPath || 'root'}`);
     } else if (cast?.loop) {

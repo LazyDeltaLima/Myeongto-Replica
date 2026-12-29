@@ -249,7 +249,7 @@ export function skillLoops(audio, charId, skills, soundLeaf, startPaths = {}) {
   for (const s of Array.isArray(skills) ? skills : []) {
     if (!s || !Number.isInteger(s.index)) continue;
     const res = [];
-    if (s.skillId) res.push(new RegExp(`^battle\\.(${LOOP_EVENTS})\\.${esc(s.skillId)}(\\.\\d+)?(\\[.*\\])?$`));
+    if (s.skillId) res.push(new RegExp(`^battle\\.(${LOOP_EVENTS})\\.${esc(s.skillId)}(_loop|\\.\\d+)?(\\[.*\\])?$`));
     res.push(new RegExp(`^battle\\.ON_BUFF_START\\.${esc(short)}_s_${s.index + 1}(\\[.*\\])?$`));
     const b = banks.find((x) => res.some((re) => re.test(x.name)));
     if (!b) continue;

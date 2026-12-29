@@ -25698,6 +25698,118 @@
    }
   ]
  },
+ "char_4229_aphris": {
+  "modes": [
+   "Default",
+   "Sk1",
+   "Sk3",
+   "Sk3_Down",
+   "Sk2",
+   "Sk1_Down"
+  ],
+  "proj": [
+   [],
+   [],
+   [],
+   [],
+   [],
+   []
+  ],
+  "cast": [
+   [],
+   [],
+   [],
+   [],
+   [],
+   []
+  ],
+  "hit": [
+   [
+    "aphris_attack_01_hit_01"
+   ],
+   [
+    "aphris_attack_01_hit_01"
+   ],
+   [
+    "aphris_skill_03_hit_01"
+   ],
+   [
+    "aphris_skill_03_hit_01"
+   ],
+   [],
+   [
+    "aphris_attack_01_hit_01"
+   ]
+  ],
+  "trail": [
+   [],
+   [],
+   [],
+   [],
+   [],
+   []
+  ],
+  "attach": [
+   [],
+   [],
+   [],
+   [],
+   [],
+   []
+  ],
+  "start": "common_char_birth_01_delay_01",
+  "skillMode": [
+   null,
+   4,
+   null
+  ],
+  "switchTo": [
+   [],
+   [
+    4
+   ],
+   []
+  ],
+  "noRestart": [
+   [],
+   [
+    0,
+    4
+   ],
+   []
+  ],
+  "skills": [
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "aphris_skill_01_buff_01"
+    ],
+    "target": [],
+    "targetBuff": []
+   },
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [],
+    "target": [
+     "aphris_skill_02_hit_01"
+    ],
+    "targetBuff": []
+   },
+   {
+    "cast": [],
+    "castLoop": [],
+    "buff": [
+     "aphris_skill_03_buff_01",
+     "aphris_skill_03_buff_02_front",
+     "aphris_skill_03_charge_01"
+    ],
+    "target": [],
+    "targetBuff": []
+   }
+  ]
+ },
  "char_422_aurora": {
   "modes": [
    "Default",
