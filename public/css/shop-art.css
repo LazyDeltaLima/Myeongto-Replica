@@ -265,7 +265,7 @@
 .shopbar.has-shop-art .funds__collapse:hover { color: #7ff5e2; }
 
 /* ---- the folded shop (js/ui/shopArt.js shopFoldArt): the prefabs' state_able in the pose their fold clip ends in, in the
-   screen's bottom-right corner — autochess_shop (盟约), panel_shop_main (规程, has-shop-theme). The box is the panel (bg);
+   screen's bottom-right corner — autochess_shop (盟约), panel_shop_main (规程, has-shop-theme; 乌萨斯齐心团's own, has-shop-iron). The box is the panel (bg);
    every part's place is its prefab rect less the panel's. Not drawn: the Spine mascot with its matte (fold_mask_spine), and
    state_disable — the client shows it once the player is ready, when our bar still unfolds. The bench ends left of the
    panel (test/ui/shop-fold.test.js), so the folded camera's band stays the corner's (ui/fieldHost.js hudBands). ---- */
@@ -317,6 +317,33 @@
 .shopbar-tab.has-fold-art.has-shop-theme .shopbar-tab__funds { left: calc(var(--u) * 42); top: calc(var(--u) * .5); width: calc(var(--u) * 120); height: calc(var(--u) * 47); padding-left: calc(var(--u) * 40); }
 .shopbar-tab.has-shop-theme .shopbar-tab__funds b { transform: translateY(calc(var(--u) * -3)); }
 .shopbar-tab.has-shop-theme .shopbar-tab__remain { right: 0; bottom: calc(var(--u) * 236.5); padding: 0 calc(var(--u) * 14) 0 calc(var(--u) * 17); font-size: calc(var(--u) * 18); background: rgba(0, 0, 0, .7); }
+
+/* 乌萨斯齐心团: panel btn_big_close 186×207, 3 off the right edge; on its left bg_lv 136×104 with the level as a picture
+   (img_text_num 71×39, lv_N in the node's colour), the portrait char_2 over both, the funds plate over the portrait; 展开 is
+   the open box's pill (bg_close, arrow_close mirrored) centred 92 left / 61 up, padding 12 | 20; hotspot 194×210 */
+.shopbar-tab.has-fold-art.has-shop-iron { right: calc(var(--u) * 3); width: calc(var(--u) * 186); height: calc(var(--u) * 207); background: var(--sf-panel) center / 100% 100% no-repeat; }
+.shopbar-tab.has-fold-art.has-shop-iron .shopbar-tab__btn { left: calc(var(--u) * -5); top: calc(var(--u) * -3); width: calc(var(--u) * 194); height: calc(var(--u) * 210); }
+.shopbar-tab.has-shop-iron .shopbar-tab__level { left: calc(var(--u) * -40); top: calc(var(--u) * 54); width: calc(var(--u) * 136); height: calc(var(--u) * 104); }
+.shopbar-tab.has-shop-iron .shopbar-tab__level::before { display: none; }
+.shopbar-tab.has-shop-iron .shopbar-tab__level b {
+  position: absolute; left: calc(var(--u) * 38.5); top: calc(var(--u) * 20.5); width: calc(var(--u) * 71); height: calc(var(--u) * 39); transform: none;
+  font-size: 0; color: transparent; background: var(--sf-ink); -webkit-mask: var(--sf-lv, none) center / 100% 100% no-repeat; mask: var(--sf-lv, none) center / 100% 100% no-repeat;
+}
+.shopbar-tab.has-shop-iron .shopbar-tab__level[data-lv="1"] { --sf-lv: var(--sf-lv1); }
+.shopbar-tab.has-shop-iron .shopbar-tab__level[data-lv="2"] { --sf-lv: var(--sf-lv2); }
+.shopbar-tab.has-shop-iron .shopbar-tab__level[data-lv="3"] { --sf-lv: var(--sf-lv3); }
+.shopbar-tab.has-shop-iron .shopbar-tab__level[data-lv="4"] { --sf-lv: var(--sf-lv4); }
+.shopbar-tab.has-shop-iron .shopbar-tab__level[data-lv="5"] { --sf-lv: var(--sf-lv5); }
+.shopbar-tab.has-shop-iron .shopbar-tab__level[data-lv="6"] { --sf-lv: var(--sf-lv6); }
+.shopbar-tab.has-shop-iron .shopbar-tab__level::after { content: ''; position: absolute; left: calc(var(--u) * 88); top: calc(var(--u) * -46); width: calc(var(--u) * 127); height: calc(var(--u) * 157); background: var(--sf-char) center / 100% 100% no-repeat; }
+.shopbar-tab.has-fold-art.has-shop-iron .shopbar-tab__funds { left: calc(var(--u) * 36); top: calc(var(--u) * -4.5); }
+.shopbar-tab.has-shop-iron .shopbar-tab__text {
+  left: calc(var(--u) * 102); top: calc(var(--u) * 149); padding: 0 calc(var(--u) * 20) 0 calc(var(--u) * 22); font-size: calc(var(--u) * 18); line-height: calc(var(--u) * 25); color: #fff;
+  background: none; border-style: solid; border-width: 0; border-image: var(--sf-text) 0 15 fill / 0 calc(var(--u) * 15) / 0 stretch;
+}
+.shopbar-tab.has-shop-iron .shopbar-tab__text::before { left: calc(var(--u) * 12); top: calc(var(--u) * 6); width: calc(var(--u) * 6); height: calc(var(--u) * 13); transform: scaleX(-1); background: var(--sf-arrow) center / 100% 100% no-repeat; -webkit-mask: none; mask: none; }
+.shopbar-tab.has-shop-iron .shopbar-tab__btn:hover .shopbar-tab__text { color: #fff; filter: brightness(1.15); }
+.shopbar-tab.has-shop-iron .shopbar-tab__remain { right: calc(var(--u) * -3); }
 
 /* ---- promotion reward / special refresh header: as tall as the cards ---- */
 .shopbar.has-shop-art .rwtag { width: calc(var(--u) * 84); height: calc(var(--u) * 176); gap: calc(var(--u) * 4); padding: calc(var(--u) * 6) calc(var(--u) * 4); overflow: hidden; }

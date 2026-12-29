@@ -155,8 +155,57 @@ const IRON_NODE_COLORS = Object.freeze({
   '--sa-dcx-bar-color': ['shop/autochess_shop_card_item', 'root/panel_main/btn_double_check/group_disable/bottom', 'image'],
   '--sa-dcx-text': ['shop/autochess_shop_card_item', 'root/panel_main/btn_double_check/group_disable/text', 'text'],
 });
+/** The 乌萨斯齐心团 folded shop (its panel_shop_main state_able, css/shop-art.css 「the folded shop」) over the default theme's
+ * variables, whose funds plate stays: panel_shop_main holds an empty box there (root_main_money), as in the open shop. */
+const IRON_FOLD_NODES = Object.freeze({
+  '--sf-panel': ['shop/panel_shop_main', 'state_able/btn_open/bg'],
+  '--sf-level': ['shop/panel_shop_main', 'state_able/btn_open/root_level/bg'],
+  '--sf-char': ['shop/panel_shop_main', 'state_able/btn_open/char'],
+  '--sf-text': ['shop/panel_shop_main', 'root_text_unfold/tip_bg'],
+  '--sf-arrow': ['shop/panel_shop_main', 'root_text_unfold/open_arrow'],
+});
+/** CSS variable → [hub, sprite]: the LEVEL box's number is a white picture per level (img_text_num), in the node's colour. */
+const IRON_FOLD_HUBS = Object.freeze(Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`--sf-lv${n}`, ['shop_level_text_hub', `lv_${n}`]])));
+const IRON_FOLD_INK = Object.freeze({ '--sf-ink': ['shop/panel_shop_main', 'state_able/btn_open/root_level/root_level_num/img_text_num', 'image'] });
 /** What the look cannot go without: the card frames, the upgrade box and the close plate. */
 const IRON_NEEDS = Object.freeze(['--sa-card-frame1', '--sa-up-normal', '--sa-close', '--sa-char', '--sa-refresh', '--sa-frozen']);
+
+/**
+ * The URLs of a pack's sprites: those its prefab nodes show, and those of its sprite hubs. A missing one is left out.
+ * @param {import('./prefab/view.js').Pack} pack @param {Readonly<Record<string, string[]>>} nodes variable → [prefab, path]
+ * @param {Readonly<Record<string, string[]>>} fromHubs variable → [hub, sprite]
+ */
+function packUrls(pack, nodes, fromHubs) {
+  /** @type {Record<string, string>} */
+  const urls = {};
+  for (const [k, [prefab, path]] of Object.entries(nodes)) {
+    const img = findPath(pack.doc.prefabs?.[prefab], path)?.image;
+    const u = img ? pack.sprite(img.sprite, img.file || null) : '';
+    if (u) urls[k] = u;
+  }
+  const hubs = /** @type {Record<string, [string, string][]> | undefined} */ (/** @type {{ hubs?: unknown }} */ (pack.doc).hubs);
+  for (const [k, [hub, name]] of Object.entries(fromHubs)) {
+    const hit = Array.isArray(hubs?.[hub]) ? hubs[hub].find((e) => e?.[0] === name) : null;
+    const u = hit ? pack.sprite(name, hit[1]) : '';
+    if (u) urls[k] = u;
+  }
+  return urls;
+}
+
+/**
+ * `variable:colour` of the colours a pack's prefab nodes hold.
+ * @param {import('./prefab/view.js').Pack} pack @param {Readonly<Record<string, string[]>>} nodes variable → [prefab, path, 'image' | 'text']
+ */
+function packInks(pack, nodes) {
+  /** @type {string[]} */
+  const vars = [];
+  for (const [k, [prefab, path, kind]] of Object.entries(nodes)) {
+    const n = /** @type {{ image?: { color?: unknown }, text?: { color?: unknown } } | undefined} */ (findPath(pack.doc.prefabs?.[prefab], path));
+    const c = kind === 'text' ? n?.text?.color : n?.image?.color;
+    if (typeof c === 'string' && /^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/.test(c)) vars.push(`${k}:${c}`);
+  }
+  return vars;
+}
 
 /**
  * The 乌萨斯齐心团 shop variables of a theme pack, or null when the pack lacks a sprite the look needs.
@@ -166,23 +215,11 @@ const IRON_NEEDS = Object.freeze(['--sa-card-frame1', '--sa-up-normal', '--sa-cl
 export function ironShopVars(pack) {
   const doc = pack?.doc;
   if (!doc?.prefabs) return null;
-  /** @type {Record<string, string>} */
-  const urls = {};
-  for (const [k, [prefab, path]] of Object.entries(IRON_NODES)) {
-    const img = findPath(doc.prefabs[prefab], path)?.image;
-    const u = img ? pack.sprite(img.sprite, img.file || null) : '';
-    if (u) urls[k] = u;
-  }
+  const urls = packUrls(pack, IRON_NODES, IRON_HUBS);
   // the portrait's soft mask (root_char SoftMask: mask_char, red channel)
   const softMask = /** @type {{ softMask?: { sprite?: string } } | undefined} */ (findPath(doc.prefabs['shop/autochess_shop_card_item'], 'root/panel_main/btn_card/group_char/root_char'))?.softMask;
   const maskUrl = typeof softMask?.sprite === 'string' ? pack.sprite(softMask.sprite.replace(/^.*\/|\.webp$/g, ''), softMask.sprite) : '';
   if (maskUrl) urls['--sa-card-mask'] = maskUrl;
-  const hubs = /** @type {Record<string, [string, string][]> | undefined} */ (/** @type {{ hubs?: unknown }} */ (doc).hubs);
-  for (const [k, [hub, name]] of Object.entries(IRON_HUBS)) {
-    const hit = Array.isArray(hubs?.[hub]) ? hubs[hub].find((e) => e?.[0] === name) : null;
-    const u = hit ? pack.sprite(name, hit[1]) : '';
-    if (u) urls[k] = u;
-  }
   if (IRON_NEEDS.some((k) => !urls[k])) return null;
   const vars = Object.entries(urls).map(([k, u]) => `${k}:url("${u}")`);
   const colors = /** @type {Record<string, unknown> | undefined} */ (/** @type {{ colors?: unknown }} */ (doc).colors);
@@ -193,11 +230,7 @@ export function ironShopVars(pack) {
   // the bond glyph is a white sprite: the filter that paints it bondColor (ui/prefab/color.js), as the disc's glyph is
   const bondFilter = tintFilter(typeof colors?.bondColor === 'string' ? colors.bondColor : null);
   if (bondFilter) vars.push(`--sa-bond-f:${bondFilter}`);
-  for (const [k, [prefab, path, kind]] of Object.entries(IRON_NODE_COLORS)) {
-    const n = /** @type {{ image?: { color?: unknown }, text?: { color?: unknown } } | undefined} */ (findPath(doc.prefabs[prefab], path));
-    const c = kind === 'text' ? n?.text?.color : n?.image?.color;
-    if (typeof c === 'string' && /^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/.test(c)) vars.push(`${k}:${c}`);
-  }
+  vars.push(...packInks(pack, IRON_NODE_COLORS));
   return vars;
 }
 
@@ -653,25 +686,34 @@ export function shopArt(pack = null) {
   return v;
 }
 
-/** @type {{ m: unknown, v: { cls: string, style: string, theme: boolean } | null }} */
-let foldCache = { m: null, v: null };
+/** The folded shop's variables from the 乌萨斯齐心团 pack, null when it lacks one. @param {import('./prefab/view.js').Pack} pack */
+function ironFoldVars(pack) {
+  if (!pack.doc?.prefabs) return null;
+  const urls = packUrls(pack, IRON_FOLD_NODES, IRON_FOLD_HUBS);
+  const ink = packInks(pack, IRON_FOLD_INK);
+  if (!ink.length || [IRON_FOLD_NODES, IRON_FOLD_HUBS].some((t) => Object.keys(t).some((k) => !urls[k]))) return null;
+  return [...Object.entries(urls).map(([k, u]) => `${k}:url("${u}")`), ...ink];
+}
+
+/** @type {{ m: unknown, p: unknown, v: { cls: string, style: string, theme: boolean } | null }} */
+let foldCache = { m: null, p: null, v: null };
 
 /**
- * The folded shop's official look: its class and sprite variables, `theme` = 规程's default theme (panel_shop_main, whose
- * panel carries the 展开 text; autochess_shop's has the hand bubble instead). Null — upstream's CSS tab — when a sprite is
- * missing, and under a picked theme, whose own folded panel is not drawn yet.
+ * The folded shop's official look: its class and sprite variables, `theme` = 规程's prefab (panel_shop_main, which carries
+ * the 展开 text; autochess_shop has the hand bubble instead), and 乌萨斯齐心团's own over it under that theme. Null —
+ * upstream's CSS tab — when a sprite of the default look is missing.
  * @param {import('./prefab/view.js').Pack | null} [pack] the match's official UI theme (乌萨斯齐心团), or null
  */
 export function shopFoldArt(pack = null) {
-  if (pack) return null;
   const m = data.get('assets');
-  if (foldCache.m === m) return foldCache.v;
+  if (foldCache.m === m && foldCache.p === pack) return foldCache.v;
   const theme = !!uiUrl(m, 'seasonSkin/chess_frame_normal');
   const urls = Object.entries(theme ? FOLD_THEME : FOLD).map(([k, key]) => ({ k, u: uiUrl(m, key) }));
+  const iron = theme && pack ? ironFoldVars(pack) : null;
   const v = urls.every(({ u }) => u)
-    ? { cls: `has-fold-art${theme ? ' has-shop-theme' : ''}`, style: urls.map(({ k, u }) => `${k}:url("${u}")`).join(';'), theme }
+    ? { cls: `has-fold-art${theme ? ' has-shop-theme' : ''}${iron ? ' has-shop-iron' : ''}`, style: [...urls.map(({ k, u }) => `${k}:url("${u}")`), ...(iron || [])].join(';'), theme }
     : null;
-  foldCache = { m, v };
+  foldCache = { m, p: pack, v };
   return v;
 }
 

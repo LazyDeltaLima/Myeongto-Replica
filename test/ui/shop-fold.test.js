@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { GEO } from '../../shared/constants.js';
 import { data } from '../../public/js/data.js';
 import { shopFoldArt } from '../../public/js/ui/shopArt.js';
+import { makePack } from '../../public/js/ui/prefab/view.js';
 import { presetCamera } from '../../public/js/render/projection.js';
 import { HUD_REM } from '../../public/js/ui/fieldHost.js';
 import { tileQuad } from '../helpers/tileQuad.js';
@@ -16,6 +17,25 @@ const CSS = read('public/css/shop-art.css');
 const NAMES = ['shopPanel/bg_open_1', 'shopPanel/level', 'shopPanel/bg_money', 'shopPanel/bg_open_shadow', 'shopPanel/icon_dialog'];
 const THEME = ['seasonSkin/chess_frame_normal', 'seasonSkin/bg_open', 'seasonSkin/level', 'seasonSkin/bg_money', 'seasonSkin/close_text_shadow', 'seasonSkin/open_arrow'];
 
+/** A 乌萨斯齐心团 pack of the folded panel's nodes, each named after its place: the extract is not in the repository.
+ * @param {string} [without] a sprite left out */
+function ironPack(without = '') {
+  const img = (/** @type {string} */ sprite, color = '#FFFFFF') => ({ type: 'simple', color, sprite, file: `sprites/${sprite}.webp`, w: 1, h: 1 });
+  const node = (/** @type {string} */ name, /** @type {unknown[]} */ children = [], /** @type {unknown} */ image = undefined) => ({ name, image, children });
+  const root = node('panel_shop_main', [
+    node('state_able', [node('btn_open', [
+      node('bg', [], img('panel')),
+      node('root_level', [node('bg', [], img('level')), node('root_level_num', [node('img_text_num', [], { type: 'simple', color: '#B9E2D6', sprite: null })])]),
+      node('char', [], img('char_2')),
+    ])]),
+    node('root_text_unfold', [node('tip_bg', [], img('pill')), node('open_arrow', [], img('arrow'))]),
+  ]);
+  const lv = [1, 2, 3, 4, 5, 6].map((n) => [`lv_${n}`, `sprites/lv_${n}.webp`]);
+  const files = ['panel', 'level', 'char_2', 'pill', 'arrow', ...lv.map(([n]) => n)].filter((n) => n !== without);
+  const groups = { 'themes/t': Object.fromEntries(files.map((n) => [`sprites/${n}.webp`, { path: `/assets/local/themes/t/sprites/${n}.webp` }])) };
+  return makePack(groups, 'themes/t', /** @type {import('../../public/js/ui/prefab/view.js').Pack['doc']} */ (/** @type {unknown} */ ({ spPrefabs: 1, prefabs: { 'shop/panel_shop_main': root }, hubs: { shop_level_text_hub: lv }, clips: {} })));
+}
+
 /** shopFoldArt over a manifest with these ui keys. @param {string[]} keys @param {unknown} [pack] */
 function foldOf(keys, pack = null) {
   const get = data.get;
@@ -23,10 +43,10 @@ function foldOf(keys, pack = null) {
   data.get = (/** @type {string} */ k) => (k === 'assets' ? m : get.call(data, k));
   try { return shopFoldArt(/** @type {import('../../public/js/ui/prefab/view.js').Pack | null} */ (pack)); } finally { data.get = get; }
 }
-const varsOf = (/** @type {string} */ style) => [...style.matchAll(/(--sf-[a-z]+):url\("([^"]+)"\)/g)].map((x) => x[1]);
+const varsOf = (/** @type {string} */ style) => [...style.matchAll(/(--sf-[a-z0-9]+):/g)].map((x) => x[1]);
 
 describe('the folded shop\'s official panel', () => {
-  test('盟约 draws autochess_shop\'s parts, 规程 its theme\'s; a missing sprite or a picked theme keeps the CSS tab', () => {
+  test('盟约 draws autochess_shop\'s parts, 规程 its theme\'s; 乌萨斯齐心团 lays its own over them; a missing sprite keeps the CSS tab', () => {
     const en = foldOf(NAMES);
     assert.equal(en?.cls, 'has-fold-art');
     assert.equal(en?.theme, false);
@@ -36,10 +56,18 @@ describe('the folded shop\'s official panel', () => {
     assert.doesNotMatch(cn?.style ?? 'shopPanel', /shopPanel/, 'the theme mixes in no default sprite');
     for (const k of NAMES) assert.equal(foldOf(NAMES.filter((n) => n !== k)), null, `without ${k}`);
     for (const k of THEME.slice(1)) assert.equal(foldOf([...NAMES, ...THEME.filter((n) => n !== k)]), null, `without ${k}`);
-    assert.equal(foldOf(NAMES, {}), null, 'a picked theme');
-    // every variable the stylesheet reads is one of the two sets, and the other way round
-    const written = new Set([...varsOf(en?.style ?? ''), ...varsOf(cn?.style ?? '')]);
-    const used = new Set([...CSS.matchAll(/var\((--sf-[a-z]+)\)/g)].map((x) => x[1]));
+    const iron = foldOf([...NAMES, ...THEME], ironPack());
+    assert.equal(iron?.cls, 'has-fold-art has-shop-theme has-shop-iron');
+    const last = Object.fromEntries((iron?.style ?? '').split(';').map((d) => [d.slice(0, d.indexOf(':')), d.slice(d.indexOf(':') + 1)]));
+    const own = (/** @type {string} */ n) => `url("/assets/local/themes/t/sprites/${n}.webp")`;
+    assert.deepEqual([last['--sf-panel'], last['--sf-level'], last['--sf-char'], last['--sf-text'], last['--sf-arrow'], last['--sf-lv4'], last['--sf-ink']],
+      [own('panel'), own('level'), own('char_2'), own('pill'), own('arrow'), own('lv_4'), '#B9E2D6'], 'each the sprite its state_able node shows');
+    assert.match(last['--sf-money'], /seasonSkin\/bg_money/, 'the funds plate is the season\'s: the theme\'s prefab leaves its box empty');
+    for (const n of ['panel', 'level', 'char_2', 'pill', 'arrow', 'lv_6']) assert.equal(foldOf([...NAMES, ...THEME], ironPack(n))?.cls, cn?.cls, `a pack without ${n}: the default panel, not a half-drawn one`);
+    assert.equal(foldOf([...NAMES, ...THEME])?.cls, cn?.cls, 'taken off again');
+    // every variable the stylesheet reads is one of the sets (--sf-lv: the level's own, set by data-lv), and the other way round
+    const written = new Set(['--sf-lv', ...varsOf(en?.style ?? ''), ...varsOf(cn?.style ?? ''), ...varsOf(iron?.style ?? '')]);
+    const used = new Set([...CSS.matchAll(/var\((--sf-[a-z0-9]+)[,)]/g)].map((x) => x[1]));
     assert.deepEqual([...used].sort(), [...written].sort());
   });
 
@@ -47,7 +75,10 @@ describe('the folded shop\'s official panel', () => {
     // the panel's unit is the bar's (css/shop-art.css --u): the cap keeps it off the last bench pad of the right boss half
     const unit = CSS.match(/\.shopbar-tab\.has-fold-art \{ --u: min\(var\(--ui-u, \.015rem\), calc\(\(100vw - 4\.75rem\) \/ (\d+)\)\); \}/);
     assert.ok(unit, 'the folded panel\'s --u');
-    const left = Math.max(182 - 1.2 + 7.5, 195 + 18.5); // the LEVEL box hangs out on the left
+    // [left edge from the screen's right, lower edge, upper edge]: 盟约's and 规程's boxes in one, the LEVEL box hanging out on
+    // the left; 乌萨斯齐心团's panel with its funds plate, and its wider LEVEL box from where bg_lv is opaque (13 in: before it is
+    // its soft shadow, and the box takes no press)
+    const boxes = [[Math.max(182 - 1.2 + 7.5, 195 + 18.5), 0, 212], [189, 0, 211.5], [229 - 13, 49, 153]];
     const rows = JSON.parse(read('data/stages.json')).act2autochess_m01.rows;
     let seen = 0;
     for (const [w, h] of [[1920, 1080], [2560, 1080], [1280, 720], [1680, 1050], [1024, 768], [960, 411], [844, 390], [740, 360]]) {
@@ -59,7 +90,8 @@ describe('the folded shop\'s official panel', () => {
         for (let r = from; r <= to; r++) for (let c = side === 'L' ? 0 : 11; c <= (side === 'L' ? 9 : 20); c++) {
           if (!/[aAf]/.test(rows[r][c])) continue;
           const q = tileQuad(cam, r, c, 0.39);
-          const covered = Math.max(...q.map((p) => p.x)) > w - left * u && Math.max(...q.map((p) => p.y)) > h - 212 * u;
+          const [right, top, bottom] = [Math.max(...q.map((p) => p.x)), Math.min(...q.map((p) => p.y)), Math.max(...q.map((p) => p.y))];
+          const covered = boxes.some(([left, lo, hi]) => right > w - left * u && bottom > h - hi * u && top < h - lo * u);
           assert.ok(!covered, `${kind}${side} ${w}×${h}: the folded shop covers tile ${r},${c} (docs/rules/ui.md 「접힌 상점」)`);
           seen++;
         }

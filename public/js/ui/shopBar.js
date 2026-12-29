@@ -545,7 +545,7 @@ export function ShopBar({ priv, editable, collapsed, canExpand = true, onCollaps
     const name = t('展开商店');
     const face = !fold ? html`<${Icon} name="chevronLeft" />${name}` : fold.theme ? html`<span class="shopbar-tab__text">${name}</span>` : funds > 0 ? html`<i class="shopbar-tab__bubble"></i>` : null;
     return html`<div class=${cx('shopbar-tab', fold?.cls)} style=${fold?.style} ref=${barRef}>
-      ${fold ? html`<span class="shopbar-tab__remain">${remain}</span><div class="shopbar-tab__level"><b class="num">${shop.level ?? 1}</b></div>` : null}
+      ${fold ? html`<span class="shopbar-tab__remain">${remain}</span><div class="shopbar-tab__level" data-lv=${shop.level ?? 1}><b class="num">${shop.level ?? 1}</b></div>` : null}
       <div class="shopbar-tab__funds">${fold ? null : html`<${CoinGlyph} />`}<b class="num">${funds}</b></div>
       ${canExpand ? html`<button type="button" class="shopbar-tab__btn" title=${t('展开商店（{key}）', { key: hotkeyLabelOf('shop') })} aria-label=${name} aria-keyshortcuts=${hotkeyLabelOf('shop')} onClick=${() => onCollapse(false)}>${face}</button>` : null}
     </div>`;
