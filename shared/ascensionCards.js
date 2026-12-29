@@ -149,19 +149,20 @@ export function escortRule(card, pick) {
  * What a card adds to the leaders' HP pool, by its grade (maintainer decision 2026-12-26), all measured (docs/BALANCE.md
  * section 4): `coop` weighs more than `solo` and stays so (maintainer decision 2026-12-27), `delay` is the more a third-pick
  * 迟滞 adds, alone or in co-op, in a leader round where it gives nothing (delayBarred). [ASSUMED·자료 없음: the cards are not the official game's]
- * `soloLast`: the more the card of the third pick adds alone — the pick a finished board takes its strong card at without a
- * cost in the normal rounds (maintainer decision 2026-12-29).
- * @type {Readonly<Record<'solo' | 'soloLast' | 'coop' | 'delay', Readonly<Record<AscensionGrade, number>>>>}
+ * `soloLast` / `coopLast`: the more the card of the third pick adds — the pick a finished board takes its strong card at
+ * without a cost in the normal rounds; 20 % in all, alone and in co-op (maintainer decision 2026-12-29).
+ * @type {Readonly<Record<'solo' | 'soloLast' | 'coop' | 'coopLast' | 'delay', Readonly<Record<AscensionGrade, number>>>>}
  */
 export const LEADER_HP = Object.freeze({
   solo: Object.freeze({ 1: 0, 2: 0.025, 3: 0.1 }),
   soloLast: Object.freeze({ 1: 0, 2: 0, 3: 0.1 }),
   coop: Object.freeze({ 1: 0, 2: 0.05, 3: 0.15 }),
+  coopLast: Object.freeze({ 1: 0, 2: 0, 3: 0.05 }),
   delay: Object.freeze({ 1: 0, 2: 0.05, 3: 0.15 }),
 });
 
 /** What one card adds to the leaders' HP pool. @param {{ pick: number, grade: AscensionGrade }} card @param {boolean} solo */
-export const leaderShare = ({ pick, grade }, solo) => (solo ? LEADER_HP.solo[grade] + (pickPlaysIn(pick, 0, true) ? LEADER_HP.soloLast[grade] : 0) : LEADER_HP.coop[grade]);
+export const leaderShare = ({ pick, grade }, solo) => LEADER_HP[solo ? 'solo' : 'coop'][grade] + (pickPlaysIn(pick, 0, true) ? LEADER_HP[solo ? 'soloLast' : 'coopLast'][grade] : 0);
 
 /**
  * The leaders' HP × of the cards one player took: their shares added up.

@@ -73,7 +73,7 @@ test('every enemy card and relic has a whole text, from its own record', () => {
   const frost = `其中特训敌人为频次或精英敌人为${data.lookup('enemies', 'enemy_1042_frostd').name}时，对护卫无效`;
   assert.equal(said('asc3_1_delay'), `最终攻势与隐秘核心的护卫同样适用。${frost}`);
   assert.equal(said('asc3_2_delay'), `最终攻势与隐秘核心的护卫同样适用。最终攻势与隐秘核心的领袖生命值+2.5%。${frost}，领袖生命值改为+7.5%`);
-  assert.equal(said('asc3_3_delay', false), `最终攻势与隐秘核心的护卫同样适用。最终攻势与隐秘核心的领袖生命值+15%（按存活全队平均）。${frost}，领袖生命值改为+30%`);
+  assert.equal(said('asc3_3_delay', false), `最终攻势与隐秘核心的护卫同样适用。最终攻势与隐秘核心的领袖生命值+20%（按存活全队平均）。${frost}，领袖生命值改为+35%`);
   for (const relic of ASCENSION_RELICS) {
     assert.ok(!/[{}]|undefined|NaN/.test(relicText(relic, { solo: true }).text), relic.id);
     assert.equal(relicText(relic, { solo: true }).note, null);

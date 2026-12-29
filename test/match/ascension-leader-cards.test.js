@@ -99,7 +99,7 @@ const near = (a, b) => assert.ok(Math.abs(a - b) <= 1, `${a} != ${b}`);
 const PLAIN = { type: 'SPECIAL', key: 'enemy_1045_hammer_2', normal: 'enemy_1045_hammer', elite: 'enemy_1045_hammer', fly: false };
 
 test('the leaders\' HP in a real match: each card by its grade, added up; in co-op the geometric mean of the players', () => {
-  assert.deepEqual(LEADER_HP, { solo: { 1: 0, 2: 0.025, 3: 0.1 }, soloLast: { 1: 0, 2: 0, 3: 0.1 }, coop: { 1: 0, 2: 0.05, 3: 0.15 }, delay: { 1: 0, 2: 0.05, 3: 0.15 } }, 'maintainer decision 2026-12-26');
+  assert.deepEqual(LEADER_HP, { solo: { 1: 0, 2: 0.025, 3: 0.1 }, soloLast: { 1: 0, 2: 0, 3: 0.1 }, coop: { 1: 0, 2: 0.05, 3: 0.15 }, coopLast: { 1: 0, 2: 0, 3: 0.05 }, delay: { 1: 0, 2: 0.05, 3: 0.15 } }, 'maintainer decision 2026-12-26');
   const weak = ['asc1_1_bleed', 'asc2_1_bleed', 'asc3_1_bleed'], strong = ['asc1_3_sentinel_add', 'asc2_3_sentinel_add', 'asc3_3_count'], mid = ['asc1_2_upgrade', 'asc2_2_dodge_all', 'asc3_2_upgrade'];
   for (const hidden of [false, true]) {
     for (const [cards, mul] of [[weak, 1], [mid, 1.075], [strong, 1.4], [[weak[0], mid[1], strong[2]], 1.225], [[strong[0], strong[1], weak[2]], 1.2]]) {
@@ -109,7 +109,7 @@ test('the leaders\' HP in a real match: each card by its grade, added up; in co-
     }
     const { m } = leaderPrep([strong, weak], { hidden, pick: PLAIN });
     m.startFinalAssault(hidden);
-    near(pool(m), bossPoolHp(m.gd, hidden ? m.hiddenBossId : m.bossId, 2, Math.sqrt(1.45)));
+    near(pool(m), bossPoolHp(m.gd, hidden ? m.hiddenBossId : m.bossId, 2, Math.sqrt(1.5)));
   }
 });
 
@@ -128,9 +128,9 @@ test('the prep of a leader round says what the cards make of the leaders\' HP, t
     }
     const relic = 'rogue_1_relic_a08', { m, players } = leaderPrep([strong, some, weak], { hidden, pick: { ...PLAIN, type: 'TIMES' } });
     players[0].relics = [{ id: relic, round: 4 }];
-    assert.deepEqual(say(m).slice(0, 4), [mean(1.6, 1.2, 1), 1.6, 1.2, 1], 'co-op: the geometric mean, the relic not in it');
+    assert.deepEqual(say(m).slice(0, 4), [mean(1.65, 1.25, 1), 1.65, 1.25, 1], 'co-op: the geometric mean, the relic not in it');
     m._quit(players[1]);
-    assert.deepEqual(say(m).slice(0, 4), [mean(1.6, 1), 1.6, undefined, 1], 'without the one who left');
+    assert.deepEqual(say(m).slice(0, 4), [mean(1.65, 1), 1.65, undefined, 1], 'without the one who left');
     fight(m, 2, (1 - ascensionRelic(relic).values.hp) ** (1 / 2));
   }
   const { m } = leaderPrep([strong]);

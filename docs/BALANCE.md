@@ -436,9 +436,9 @@ a relic of the grade (weak · medium · strong by pick), the Final Assault won i
 | strong · strong · strong | 78.3 → 73.0 (−5.3 ± 3.5) | 52.0 → 48.3 (−3.7 ± 3.6) | 28.3 → 34.3 |
 
 What the strong cards cost more is all lost before round 14 (rounds 4–6 lose LP 6.8 → 8.2 at A10); of the runs that reach the leaders
-72 to 77 % win at A10 whatever the grades. The strong card of pick 3 adds 20 % to the leaders' HP alone since the same day
-(`LEADER_HP.soloLast`), which these runs did not have: they had 5 · 5 · 20 % by pick, the same × 1.30 as before for three strong cards,
-and showed no difference in the leader rounds. Not measured: × 1.40, co-op, bad luck.
+72 to 77 % win at A10 whatever the grades. The strong card of pick 3 adds 20 % to the leaders' HP since the same day, alone and in co-op
+(`LEADER_HP.soloLast`, `coopLast`), which these runs did not have: they had 5 · 5 · 20 % by pick, the same × 1.30 as before for three strong cards,
+and showed no difference in the leader rounds. Not measured: × 1.40 alone, × 1.50 in co-op, bad luck.
 
 **The strong 萨卡兹哨兵 and 搏命养家者 cards on 2026-12-29** (maintainer decision 2026-12-29: 哨兵 in the middle and at the end of the wave,
 2 + 2 in pick 1 and 3 + 3 in pick 2). The same units later in the wave cost less, because the alarm reaches only the enemies on the field.
