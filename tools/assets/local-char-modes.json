@@ -545,6 +545,9 @@
    null,
    null
   ],
+  "ammoEnd": {
+   "skchr_aglna2_3": "cast"
+  },
   "skillEnd": [
    6,
    7,
@@ -2255,6 +2258,11 @@
     ]
    }
   ],
+  "ammoEnd": {
+   "skchr_excu2_1": "cast",
+   "skchr_excu2_2": "cast",
+   "skchr_excu2_3": "cast"
+  },
   "skillEnd": [
    null,
    null,
@@ -2761,6 +2769,9 @@
    2,
    null
   ],
+  "ammoEnd": {
+   "skchr_jesca2_3": "cast"
+  },
   "switchTo": [
    [
     1
@@ -3025,6 +3036,9 @@
    null,
    3
   ],
+  "ammoEnd": {
+   "skchr_wisdel_3": "cast"
+  },
   "switchTo": [
    [],
    [],
@@ -4033,6 +4047,9 @@
    2,
    3
   ],
+  "ammoEnd": {
+   "skchr_blaze2_3": "cast"
+  },
   "switchTo": [
    [],
    [
@@ -4470,6 +4487,11 @@
    null,
    2
   ],
+  "ammoEnd": {
+   "skchr_angel2_1": "cast",
+   "skchr_angel2_2": "cast",
+   "skchr_angel2_3": "cast"
+  },
   "switchTo": [
    [
     5
@@ -5956,6 +5978,9 @@
    }
   ],
   "start": "common_empty",
+  "ammoEnd": {
+   "skchr_kalts2_2": "cast"
+  },
   "switchTo": [
    [
     3
@@ -8999,6 +9024,9 @@
    null,
    2
   ],
+  "ammoEnd": {
+   "skchr_wang_3": "own"
+  },
   "switchTo": [
    [],
    [],
@@ -15732,6 +15760,9 @@
    1,
    null
   ],
+  "ammoEnd": {
+   "skchr_horn_2": "cast"
+  },
   "switchTo": [
    [],
    [
@@ -16179,6 +16210,9 @@
    null,
    1
   ],
+  "ammoEnd": {
+   "skchr_lumen_3": "cast"
+  },
   "switchTo": [
    [],
    [],
@@ -23225,6 +23259,11 @@
    2,
    null
   ],
+  "ammoEnd": {
+   "skchr_lemuen_1": "shot",
+   "skchr_lemuen_2": "now",
+   "skchr_lemuen_3": "now"
+  },
   "skillEnd": [
    null,
    null,
@@ -23409,6 +23448,10 @@
    1,
    null
   ],
+  "ammoEnd": {
+   "skchr_rmixer_2": "shot",
+   "skchr_rmixer_3": "cast"
+  },
   "switchTo": [
    [],
    [
@@ -25461,6 +25504,9 @@
    2,
    3
   ],
+  "ammoEnd": {
+   "skchr_veen_3": "cast"
+  },
   "switchTo": [
    [
     1
@@ -25763,6 +25809,9 @@
    4,
    null
   ],
+  "ammoEnd": {
+   "skchr_aphris_3": "cast"
+  },
   "switchTo": [
    [],
    [
@@ -25880,6 +25929,9 @@
    1,
    2
   ],
+  "ammoEnd": {
+   "skchr_aurora_2": "cast"
+  },
   "switchTo": [
    [
     1
@@ -26151,6 +26203,10 @@
    null,
    4
   ],
+  "ammoEnd": {
+   "skchr_mcnist_1": "cast",
+   "skchr_mcnist_2": "now"
+  },
   "switchTo": [
    [
     1
@@ -26380,6 +26436,9 @@
     ]
    }
   ],
+  "ammoEnd": {
+   "skchr_clemnt_3": "own"
+  },
   "switchTo": [
    [],
    [
@@ -29762,6 +29821,10 @@
    1,
    2
   ],
+  "ammoEnd": {
+   "skchr_inside_1": "cast",
+   "skchr_inside_2": "cast"
+  },
   "switchTo": [
    [
     1

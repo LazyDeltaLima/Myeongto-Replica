@@ -14,7 +14,7 @@ keys each mode's attack fires (`_projectileKey` under Modes/<name>/: a ranged mo
   { "char_1035_wisdel": { "modes": ["Default", "S2", "S2_Overload", "S3"],
                           "proj": [["projectile_chr_wisdel_default"], ["projectile_chr_wisdel_s2"], …] }, … }
 `height` = the graphic-holder height moves (height_moves, and a skill prefab's chant-end ones: skill_lift_moves), `heightHigh` a
-skill's high-ground height (skill_heights) and `defaultMode` [mode | null per skill] a skill prefab's default mode
+skill's high-ground height (skill_heights), `ammoEnd` when an ammo skill ends once its last bullet is shot (skill_ammo_ends) and `defaultMode` [mode | null per skill] a skill prefab's default mode
 (skill_lift_moves), which tools/build-data.mjs opLift turns into the records' `lift` (docs/rules/render.md 「이륙 높이」).
 
 Usage (from the repo root; --client = the EN client's Arknights_Data folder):
@@ -443,6 +443,57 @@ def range_skill_modes(tree):
         if n == d.get('_rangeIdModeIndex') or n in (d.get('_extraRangeIdModeIndices') or []):
             out[gp] = n
     return out
+
+
+def ammo_end(comps):
+    """When the bullet counter among a GameObject's components `comps` (AbilityEventCounter) lets its skill end once the last
+    bullet is shot — it is ready to reset, and CastSkillWithLimitTimes.OnTick finishes the skill then — or None without one:
+      'now'   `_resetImmediatelyWhenProgressEnd`: its next tick
+      'shot'  `_resetWhenAttackFinished` beside an ability that sends ON_ATTACK_FINISH itself as its projectiles are gone
+              (`_waitForProjectileInvalid`, `_fireAttackFinishWhenProjectileInvalid`); the other sender is a Spine event
+              `OnAttackFinished`, which no operator's clip has, so without such an ability it is 'cast'
+      'cast'  `_resetAfterEnd`: ON_CAST_END, played out or cut (Ability.FinishIfNot → AbilityStandard.OnCastEnd)
+    A counter with none of the three stops the run: its skill would never end."""
+    d = next((x for x in comps if '_resetAfterEnd' in x), None)
+    if d is None:
+        return None
+    if d.get('_resetImmediatelyWhenProgressEnd') == 1:
+        return 'now'
+    if d.get('_resetWhenAttackFinished') == 1 and any(x.get('_waitForProjectileInvalid') == 1 and x.get('_fireAttackFinishWhenProjectileInvalid') == 1 for x in comps):
+        return 'shot'
+    if d.get('_resetAfterEnd') == 1:
+        return 'cast'
+    raise SystemExit('char_modes: a bullet counter that never resets (no `_resetAfterEnd` / `_resetImmediatelyWhenProgressEnd`) — '
+                     'docs/rules/sim.md 「탄약 스킬의 끝」')
+
+
+def counters_in(tree, inside):
+    """ammo_end of the first counter of `tree` whose GameObject path `inside` accepts, or None."""
+    by_go = {}
+    for gp, d, _pid in tree:
+        if inside(gp):
+            by_go.setdefault(gp, []).append(d)
+    return next((e for comps in by_go.values() if (e := ammo_end(comps))), None)
+
+
+def skill_ammo_ends(cid, modes, mode_ends, prefabs, stree, switch, attack):
+    """{skill prefabId: ammo_end | 'own'} of the ammo skills (CastSkillWithLimitTimes): the counter of the skill's attack mode
+    (`mode_ends`, modes_of), the mode its attacks read (skill_attack_modes), else the one its switch_mode loads, else the one named
+    S<n>. 'own' = a counter in the skill prefab itself, on an ability apart from the attack (望 S3's BuildStone, 克莱门蒂 S3's
+    rocket: a SPECIFIED time over at its spell, so the kit ends the skill there). An ammo skill without a counter stops the run."""
+    limit = {gp for gp, d, _pid in stree if '/' not in gp and d.get('_finishSkillWithProgress') == 1}
+    res = {}
+    for i, pid in enumerate(prefabs):
+        if pid not in limit:
+            continue
+        own = counters_in(stree, lambda gp: gp == pid or gp.startswith(pid + '/'))
+        named = next((k for k, n in enumerate(modes) if n == f'S{i + 1}'), None)
+        n = next((x for x in (attack.get(pid), switch.get(pid), named) if isinstance(x, int) and 0 < x < len(modes)), None)
+        end = ('now' if own == 'now' else 'own') if own else mode_ends[n] if n is not None else None
+        if end is None:
+            raise SystemExit(f'char_modes: {cid}: ammo skill {pid} has no bullet counter in mode {n} — docs/rules/sim.md 「탄약 스킬의 끝」')
+        res[pid] = end
+    return res
 
 
 def skill_modes_of(modes, prefabs, switch, attack=None):
@@ -1689,7 +1740,10 @@ def modes_of(path, projectiles=None, tree=None, templates=None):
         for k, v in part_timing[i].items():
             cast_opt[i].setdefault(k, v)
     shot_from = [shot_mp.get((i, proj[i][0])) if proj[i] else None for i in range(n)]
+    ammo = [counters_in(tree, lambda gp, mp=mp: bool(mp) and (gp == mp or gp.startswith(mp + '/'))) for mp in mode_paths]
     res = {'modes': modes, 'proj': proj, 'cast': cast, 'hit': hit, 'trail': trail, 'attach': attach}
+    if any(ammo):
+        res['ammoMode'] = ammo   # (main turns it into the skills' `ammoEnd`: skill_ammo_ends)
     if any(cast_opt):
         res['castOpt'] = cast_opt
     # 2026-10-16: a chain shot's line through its targets (Projectiles: the chain graphic), per mode
@@ -2248,6 +2302,9 @@ def main():
             sm = skill_modes_of(m['modes'], prefabs.get(cid) or [], switch, attack_modes)
             if sm:
                 m['skillMode'] = sm
+            ae = skill_ammo_ends(cid, m['modes'], m.pop('ammoMode', None) or [None] * len(m['modes']), prefabs.get(cid) or [], stree, switch, attack_modes)
+            if ae:
+                m['ammoEnd'] = ae
             se = [end.get(pid) if isinstance(end.get(pid), int) and end[pid] < len(m['modes']) else None for pid in prefabs.get(cid) or []]
             if any(x is not None for x in se):
                 m['skillEnd'] = se

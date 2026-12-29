@@ -38,7 +38,7 @@
 //   extra_sluggish × n s and n hits of extra_atk_scale × ATK arts, n = the 中继器 of the path up to the enemy's tile, the piece's
 //   own tile included (`extendTimes`), at most max_times (1). An attack is one bullet however
 //   many turns its path has (AbilityEventCounter without `_ignoreTriggerOnce`), and the last one's cast plays out before the
-//   skill ends (`_resetAfterEnd` alone: `ammoCast`). The buff's end withdraws every 中继器
+//   skill ends (skills.js ammoSpent). The buff's end withdraws every 中继器
 //   and clears their redeploy time again. [ASSUMED] the two extra pieces it hands out (token_recharge_cnt) stay unused: the
 //   auto battle only redeploys what the player placed (server-side rule: no source shows a second piece placed there).
 
@@ -266,7 +266,7 @@ export default {
           },
         },
         [S3]: {
-          kind: 'ammo', ammo: num(b3['attack@trigger_time'], 20), ammoCast: true,
+          kind: 'ammo', ammo: num(b3['attack@trigger_time'], 20),
           attack: {
             atkScale: num(b3['attack@atk_scale'], 1),
             onEachHit({ battle, unit, target }) { // aphris_sk3 on every enemy the attack hits

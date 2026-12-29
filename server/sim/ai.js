@@ -216,7 +216,7 @@ function tickAlly(b, u, dt) {
     if (u.atkCdAlt > 0) u.atkCdAlt = attackCountdown(u.atkCdAlt, dt);
     if (u.castLeft > 0) u.castLeft = attackCountdown(u.castLeft, dt);
     // the last bullet's cast is over (played out or cut): the skill ends, the next tick attacks in the mode it leaves
-    if (!(u.castLeft > 0) && u.skill?.ammoSpent) { u.skill.end('ammo'); return; }
+    if (u.skill?.ammoSpent) { u.skill.end('ammo'); return; }
   }
   if (u.blocking.length) enforceBlockCapacity(b, u);
   // (a stun / freeze / sleep also ends a Skill state — the client's `SkillState.OnTick`: no `canUseAbility` → IDLE)

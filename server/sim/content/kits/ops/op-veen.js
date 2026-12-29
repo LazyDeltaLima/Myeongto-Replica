@@ -243,11 +243,11 @@ export default {
             const v = stateOf(unit);
             const n = v.use;
             v.use = 0;
-            for (let i = 0; i < n && skill.active; i++) {
+            for (let i = 0; i < n && skill.ammoLeft > 0; i++) {
               skill.ammoLeft--;
               battle.emit('ammoUsed', { unit, left: skill.ammoLeft, skill });
-              if (skill.ammoLeft <= 0) skill.end('ammo');
             }
+            skill.ammoOut();
           },
         },
       },

@@ -1194,6 +1194,8 @@ function buildChess(ctx) {
       if (cast) s.cast = cast;
       const bullets = skillBulletMode(ctx, s);
       if (bullets != null) s.bulletMode = bullets;
+      const ammoEnd = skillAmmoEnd(ctx, body, s);
+      if (ammoEnd) s.ammoEnd = ammoEnd;
       if (skillOverload(ctx, s)) s.overload = 1;
       if (skillSilent(ctx, s)) s.charWord = false;
       if (skillRangeHidden(ctx, s)) s.showRange = false;
@@ -1414,6 +1416,8 @@ function buildUnitForm(ctx, charId, status, { chessId = null, skillIndex = null 
     if (cast) s.cast = cast;
     const bullets = skillBulletMode(ctx, s);
     if (bullets != null) s.bulletMode = bullets;
+    const ammoEnd = skillAmmoEnd(ctx, charId, s);
+    if (ammoEnd) s.ammoEnd = ammoEnd;
     if (skillOverload(ctx, s)) s.overload = 1;
     if (skillSilent(ctx, s)) s.charWord = false;
     if (skillRangeHidden(ctx, s)) s.showRange = false;
@@ -4965,6 +4969,13 @@ function skillDeployRange(ctx, charId, s) {
   const keys = ctx.charModes[charId]?.rangeSkills;
   return !!(s.rangeId && Array.isArray(keys) && keys.includes(s.prefabId));
 }
+
+/**
+ * When an ammo skill ends once its last bullet is shot (the skill record's `ammoEnd`, server/sim/skills.js ammoSpent): 'cast' as that
+ * attack's cast ends, 'shot' as its projectiles are gone, 'now' / 'own' where its kit spends it
+ * (tools/assets/local-char-modes.json `ammoEnd`, tools/local-extract/char_modes.py ammo_end); undefined for any other skill.
+ */
+const skillAmmoEnd = (ctx, charId, s) => ctx.charModes[charId]?.ammoEnd?.[s.prefabId];
 
 /** The handbook's 「不停止移动」 attack (“十字路口”量产型's 四向攻击) → enemies.json `attackMoves`: it never stops to attack. */
 const attacksOnTheMove = (abilities) => abilities.some((a) => a.text.includes('不停止移动'));

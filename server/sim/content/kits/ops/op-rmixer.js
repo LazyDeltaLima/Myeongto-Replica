@@ -158,6 +158,8 @@ export default withDefaults({
           if (i > 0) { list.splice(i, 1); list.unshift(/** @type {Unit} */ (c.source)); }
           const targets = blocked.concat(list).slice(0, counterMax);
           unit.mem.counterReady = battle.time + unit.s.interval * counterRatio;
+          // the counter's cast (S3Attack: no clip, `_timeMode` 0) lasts its attack time, as long as its cooldown
+          /** @type {SkillRuntime} */ (unit.skill).ammoCastUntil = unit.mem.counterReady;
           unit.mem.inCounter = true;
           try {
             if (targets.length) battle.forceAttack(unit, targets, { face: 'D' });   // S3Attack `_faceToDefault`

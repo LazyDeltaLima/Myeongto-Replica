@@ -46,7 +46,7 @@
 //   cast checks `opCooling`; a cast made by activate() directly is not held back (it still starts the block). While a cast
 //   "next attack" waits for its attack, no further charge is cast; a swing of it that ends without its attack (cut, a
 //   whiff) spends it (ai.js dropNextAttack).
-// Kinds: duration (mods for `duration` s), ammo (mods until `ammo` attacks were made; optional duration cap),
+// Kinds: duration (mods for `duration` s), ammo (mods until `ammo` attacks were made and the last one's cast is over: ammoSpent; optional duration cap),
 //   instant (onStart + optional one-shot attack override for the next attack), charges (= instant with charges),
 //   passive (always on from deployment, no SP; `affecting`: the client's skill is cast as the operator appears and its
 //   effect never ends, `BasicSkill.isAffecting` — a PassiveSkill has none), toggle (stays on until death once activated).
@@ -193,6 +193,7 @@ export class SkillRuntime {
     this.ammoLeft = 0;
     this.ammoMax = 0;             // ammo kind: the most bullets this activation held (snapshot's draining bar)
     this.ammoRecovered = 0;       // ammo kind: the bullets recoverAmmo gave back this activation
+    this.ammoCastUntil = -Infinity;   // ammo kind: the end of a bullet-spending cast its kit makes itself (信仰搅拌机 S3's counter), battle time
     this.pending = false;         // instant/charges: next attack uses spec.attack
     // the charges stored as the last cast went out, before it spent any (_spend): a 蓄力 kit's "cast with every charge
     // stored" (castCharges >= maxCharges — the client's `*_enhance_judge` CompareCharSkillAvailableCnt), which a
@@ -1807,7 +1808,7 @@ export class SkillRuntime {
   /**
    * Called after each attack/heal performed by the unit. `noAmmo` (Battle.forceAttack opts, or `ctx.noAmmo = true`
    * set by the spec's onAttack) = this attack spends no ammo of a running ammo skill (no `ammoUsed`). The last bullet ends
-   * the skill, with the spec's `ammoCast` only as its attack's cast ends (ammoSpent).
+   * the skill as its attack's cast ends (ammoSpent); an attack made with none left (another cast than the last) spends nothing.
    * @param {Unit[]} targets @param {unknown} usedOverride @param {boolean} [noAmmo]
    */
   onAttackPerformed(targets, usedOverride, noAmmo = false) {
@@ -1825,9 +1826,11 @@ export class SkillRuntime {
     if (this.active && this.kind === 'ammo' && noAmmo) {
       // an extra attack that spends no bullet
     } else if (this.active && this.kind === 'ammo') {
-      this.ammoLeft--;
-      if (b._hooks.ammoUsed) b.emit('ammoUsed', { unit: this.unit, left: this.ammoLeft, skill: this });
-      if (this.ammoLeft <= 0 && !(this.spec.ammoCast && this.unit.castLeft > 0)) this.end('ammo');
+      if (this.ammoLeft > 0) {
+        this.ammoLeft--;
+        if (b._hooks.ammoUsed) b.emit('ammoUsed', { unit: this.unit, left: this.ammoLeft, skill: this });
+      }
+      this.ammoOut();
     } else if (usedOverride && this.pending && !this.isTimed) {
       this.pending = false;
       this.end('instant');
@@ -1836,11 +1839,27 @@ export class SkillRuntime {
   }
 
   /**
-   * Whether the running ammo skill has shot its last bullet and waits for that attack's cast to end (ai.js tickAlly ends it
-   * then): the client's `AbilityEventCounter` with `_resetAfterEnd` alone is ready to reset at ON_CAST_END, and
-   * `CastSkillWithLimitTimes.OnTick` finishes the skill once it is — the last attack's later spells still land in the skill.
+   * Whether the running ammo skill is over for want of bullets: the last one is shot and the cast that shot it has ended, played
+   * out or cut (ai.js tickAlly asks each tick). The client's `AbilityEventCounter` is ready to reset at ON_CAST_END
+   * (`_resetAfterEnd`), and `CastSkillWithLimitTimes.OnTick` finishes the skill once it is — so the last attack's later spells
+   * still land in the skill, and bullets given back before its cast ends (recoverAmmo) keep it running. The data's `ammoEnd`
+   * 'shot': already as that cast's projectiles are gone (linkcast.js holds `castLeft` until then), its end clip not waited for;
+   * 'now' / 'own': the counter is not the attack's, the kit ends the skill where it spends the bullet
+   * (docs/rules/sim.md 「탄약 스킬의 끝」).
    */
-  get ammoSpent() { return this.active && this.kind === 'ammo' && !!this.spec.ammoCast && this.ammoLeft <= 0; }
+  get ammoSpent() {
+    if (!this.active || this.kind !== 'ammo' || this.ammoLeft > 0) return false;
+    const u = this.unit, end = this.def.ammoEnd;
+    if (end === 'now' || end === 'own') return false;
+    if (end === 'shot') return u.castLeft !== Infinity;
+    return !(u.castLeft > 0) && !(this.ammoCastUntil > this.battle.time + 1e-9 && u.canAct);
+  }
+
+  /** A bullet was spent: the skill ends here when it was the last and no cast of its attack plays on (ammoSpent). */
+  ammoOut() {
+    const end = this.def.ammoEnd;
+    if (this.ammoSpent || (this.ammoLeft <= 0 && (end === 'now' || end === 'own'))) this.end('ammo');
+  }
 
   /**
    * End the active skill. onEnd runs while the skill's mods / range are still applied (end-of-skill effects — finishers,

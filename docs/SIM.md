@@ -1115,7 +1115,7 @@ instance) and skip `'counter'` / `'reflect'` damage. When the guard trips, the l
   cast. Its first cast comes as soon as it is ready (#124). `gainSp` is ignored while a duration/ammo/toggle skill
   runs (its bar shows the skill), whatever the reason, and — any reason but `'init'` — while the unit has the `noSp`
   flag (阻回: "停止并阻止任意形式的技力回复"; the operators' 凋亡 burst, §3).
-- Kinds: `duration` (mods for `duration` s), `ammo` (mods until `ammo` attacks were made, optional duration cap),
+- Kinds: `duration` (mods for `duration` s), `ammo` (mods until `ammo` attacks were made and the last one's cast has ended — the data's `ammoEnd` —, optional duration cap),
   `instant` (onStart + optional one-shot attack override applied to the next attack), `charges` (instant with charges),
   `passive` (always on from deployment, no SP), `toggle` (stays on until death once activated).
 - Timed deployment skills use `duration`, `activateOnDeploy: true`, `spCost: 0`, `spType: 'none'`, `trigger: 'NEVER'`.

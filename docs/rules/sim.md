@@ -5432,6 +5432,26 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
 - 따로 넣지 않음, 결과가 같음(2026-11-07, 공식 클라에서 확인): 인사이더 `inside_t_1[active]`·이그제큐터 재능·엑시아 S2의 `_restoreMaxCount`는 버프가 끝날 때 그 버프 몫을 0으로 적는다(`SetMaxAdditionCount`). `CastSkillWithLimitTimes`는 스킬이 효과 중이면 바뀐 몫을 바로 쓰지 않으므로 도는 스킬의 탄은 줄지 않고, 다음 시전에는 그 몫이 없다. 우리 `addAmmo`는 시전 때 주는 쪽이 있을 때만 더하고 시전마다 새로 시작하니 같다.
 - 테스트 `test/ammo-recover.test.js`.
 
+## 탄약 스킬의 끝 (2026-12-30, 관리자 결정)
+
+탄약 스킬은 마지막 탄을 쏜 순간이 아니라 **그 탄을 쏜 공격의 시전이 끝날 때** 끝난다(전: 타격 순간). 공식 클라에서 확인:
+
+- 탄 계수기 `AbilityEventCounter`는 탄이 0이 된 뒤 되돌릴 준비가 되어야 하고, `CastSkillWithLimitTimes.OnTick`이 그것을 보고 스킬을 끝낸다. 준비가 되는 때는 프리팹 표지로 갈린다. 추출기 `char_modes.py ammo_end`가 읽어 스킬 기록 `ammoEnd`에 적는다(계수기가 없거나 아무 표지도 없으면 추출이 멈춘다).
+
+| `ammoEnd` | 표지 | 스킬이 끝나는 때 | 스킬 |
+|---|---|---|---|
+| `cast` | `_resetAfterEnd` | 시전 끝(`ON_CAST_END` — `Ability.FinishIfNot`이 내므로 끊겨도 나온다) | 이그제큐터 디 엑스 포에데레 S1·S2·S3, 제시카 더 리버레이티드 S3, 위셔델 S3, 블레이즈 디 이그나이팅 스파크 S3, 엑시아 더 뉴 커버넌트 S1·S2·S3, 켈시 에스페란타 S2, 혼 S2, 루멘 S3, 산크타 믹사파라토 S3, 비이 S3, 아프리사 S3, 오로라 S2, 메커니스트 S1, 인사이더 S1·S2, 안젤리나 더 멜로우 위시 S3 |
+| `shot` | `_resetWhenAttackFinished` + 투사체를 기다리는 능력(`_waitForProjectileInvalid`·`_fireAttackFinishWhenProjectileInvalid`) | 그 시전의 투사체가 사라질 때(`ON_ATTACK_FINISH`), 남은 동작은 안 기다림 | 르무엔 S1, 산크타 믹사파라토 S2 |
+| `now` | `_resetImmediatelyWhenProgressEnd` | 바로 다음 틱 | 르무엔 S2·S3, 메커니스트 S2 |
+| `own` | 계수기가 공격이 아니라 스킬 프리팹의 능력에 있음(시간이 발사와 함께 끝나는 능력) | 키트가 탄을 쓰는 자리 | 왕 S3, 클레멘티아 S3 |
+
+- `_resetWhenAttackFinished`만 켜지고 투사체를 기다리지 않는 능력(위셔델 S3, 켈시 에스페란타 S2, 산크타 믹사파라토 S3, 메커니스트 S1)은 `cast`다. 그 사건을 내는 다른 길인 Spine 사건 `OnAttackFinished`를 가진 오퍼레이터 클립이 없다.
+- 그래서 마지막 공격의 뒤 타격·투사체도 스킬 안에서 들어가고, 스킬의 능력치·모드가 그 시전 동안 남는다. 시전이 끝나기 전에 탄을 돌려받으면(`recoverAmmo`) 스킬이 이어진다.
+- 공격 밖에서 탄이 없어지면(`AbilityEventCounter.ConsumeEventCount`가 그 자리에서 준비를 세움) 바로 끝난다: 산크타 믹사파라토 S2의 치명 피해 막기, 탄을 뺏는 적(`content/enemies/fly.js kitSteal`).
+- 산크타 믹사파라토 S3의 반격은 클립 없는 능력이라 시전이 그 공격 시간(반격 최소 간격)만큼이다: 키트가 `SkillRuntime.ammoCastUntil`에 적는다.
+- 코드: `skills.js ammoSpent`·`ammoOut`, `ai.js tickAlly`.
+- 재발 방지: `test/sim/ammo-skill-end.test.js`(데이터의 모든 탄약 스킬).
+
 ## 치료 금지와 孤立 — 공식 플래그는 하나씩 (2026-11-07, 공식 클라에서 확인)
 
 공식 이상 상태에 「치료 금지」는 `HEAL_FREE`(7) 하나다. 에스텔 S2의 「다른 오퍼레이터의 치료 대상이 되지 않는다」(`skchr_estell_2`의 `estell_s_1`, `abnormalFlags` 7)도 같은 플래그다. 그래서 엔진 `noHeal` 깃발을 둘로 나누지 않고 이렇게 맞췄다.
