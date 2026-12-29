@@ -3,7 +3,7 @@
 // UI marks it (screens/bandDraft.js teammateBands). Automatic assignments (a turn that runs out, a departing seat) give
 // the official default 「华法琳」 only while no teammate holds it, else the first free strategy (match/phases.js defaultBand; the
 // UI names it: bandDraft.js timeoutBand) — a timed-out turn takes the highlighted band first (g.bandFocus, match/phases.js
-// timeoutBand; user playtest #4 item 4: one countdown, BAND_TURN_SECONDS per turn, no separate step cap).
+// timeoutBand; user playtest #4 item 4: one countdown, config timers.bandDraft per turn, no separate step cap).
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,10 +11,10 @@ import { ERR, PHASE } from '../../shared/constants.js';
 import { normalizeDraft } from '../../public/js/ui/gameLogic.js';
 import { makeMatch, DATA } from '../match/harness.js';
 import { draftCanPass, teammateBands, timeoutBand, allowedBands, autoPickBand, draftClock, draftTip, draftSelection, presetChoiceTags, presetOptions, draftArt, cutSkipArrow } from '../../public/js/screens/bandDraft.js';
-import { BAND_TURN_SECONDS } from '../../server/match/Match.js';
 import { bandEffectHead, withoutNameHead } from '../../public/js/ui/gameComponents.js';
 
-const TURN_MS = BAND_TURN_SECONDS * 1000;
+const TURN_S = DATA.config.timers.bandDraft;
+const TURN_MS = TURN_S * 1000;
 
 function draftOf(o) {
   const h = makeMatch({ mode: 'coop', ...o }).start();
@@ -155,7 +155,7 @@ describe('server: automatic assignments never duplicate a teammate\'s strategy',
     assert.deepEqual(m.handle(first, { t: 'g.band', bandId: 'band_bldsk' }), { ok: true });
     assert.equal(m.defaultBand(second), 'band_amiya', 'the next free strategy by sortId');
     h.sched.advance(TURN_MS - 1);
-    assert.equal(m.draft.picks[second], undefined, `the whole ${BAND_TURN_SECONDS} s`);
+    assert.equal(m.draft.picks[second], undefined, `the whole ${TURN_S} s`);
     h.sched.advance(2);
     assert.equal(m.draft.picks[second], 'band_amiya', 'timeout never assigns 队友已选 华法琳');
     assert.equal(h.ps(second).lp, DATA.bands.band_amiya.totalHp, 'the LP of the assigned strategy');
@@ -319,9 +319,9 @@ describe('UI: one countdown and the highlighted band (user playtest #4 item 4)',
     assert.ok(turn && !turn.startsWith('ai_'), `a human's turn after the AI seats picked at once (${m.draft.order})`);
     const pub = m.publicView();
     assert.equal(pub.deadline, pub.draft.turnDeadline, 'one countdown');
-    assert.equal(pub.draft.turnSeconds, BAND_TURN_SECONDS);
+    assert.equal(pub.draft.turnSeconds, TURN_S);
     assert.ok(Math.abs(pub.deadline - h.sched.now() - TURN_MS) <= 2, 'a whole turn left');
-    assert.deepEqual(draftClock(pub), { deadline: pub.deadline, total: BAND_TURN_SECONDS });
+    assert.deepEqual(draftClock(pub), { deadline: pub.deadline, total: TURN_S });
     m.dispose();
   });
 

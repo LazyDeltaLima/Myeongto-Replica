@@ -143,7 +143,7 @@
 // result — _uniteLeft) and pendingLp = min(lpCapPerRound, uniteLeft): the counter falls as the helpers kill them (and
 // rises when one of them splits or summons — the children are billed to the same leaker).
 // User playtest #4: a match with a single human (独立模拟, or a 同盟 room started alone / with AI teammates) times no
-// phase outside its battles (soloUntimed); the co-op strategy draft has ONE countdown — BAND_TURN_SECONDS per turn,
+// phase outside its battles (soloUntimed); the co-op strategy draft has ONE countdown — config timers.bandDraft per turn,
 // published as m.public.deadline — AI seats pick at once and a turn that runs out takes the highlighted strategy
 // (g.bandFocus → timeoutBand); g.unitStats answers m.unitStats: the stats the board's units start their next battle with.
 //   opts.clientCombat  default true (env SP_COMBAT=server → false: the legacy server-run + snapshot streaming mode)
@@ -206,7 +206,7 @@
 //   settle.js        SETTLE and RESULT
 //   restart.js       the in-match 重新开始 vote and the match's end for a new one
 //   bandSkill.js     规程's active 指令: g.bandSkill (gate, target, cost, use limits) and m.private bandSkill
-//   common.js        what the modules share (FLOW_TICKER_PRIORITY, DELAYS, BAND_TURN_SECONDS — re-exported here, OK,
+//   common.js        what the modules share (FLOW_TICKER_PRIORITY, DELAYS — re-exported here, OK,
 //                    fail, BOSS_CLOCK_MS)
 
 import { PHASE, isAscensionStep, modeIdFor, seatsOf } from '../../shared/constants.js';
@@ -247,7 +247,7 @@ import { borrowedData } from './borrow.js';
 import { noopLog } from '../log.js';
 import { DEFAULT_SEASON, seasonFeature, seasonOf } from '../../shared/seasons.js';
 
-export { FLOW_TICKER_PRIORITY, DELAYS, BAND_TURN_SECONDS } from './match/common.js';
+export { FLOW_TICKER_PRIORITY, DELAYS } from './match/common.js';
 
 const BOT_REHEARSAL_DEFAULT = 3;
 /** Wall-clock ms of bot layout rehearsal per scheduler callback (real time; virtual time runs it in one go). */

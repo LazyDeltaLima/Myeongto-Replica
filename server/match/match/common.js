@@ -1,5 +1,5 @@
 // server/match/match/common.js — constants and small helpers shared by the Match method modules
-// (server/match/match/*.js); server/match/Match.js re-exports FLOW_TICKER_PRIORITY, DELAYS and BAND_TURN_SECONDS.
+// (server/match/match/*.js); server/match/Match.js re-exports FLOW_TICKER_PRIORITY and DELAYS.
 
 /**
  * Ticker priority of the remake's match-flow notices (隐秘核心已解锁, 联防阶段, a player out or gone): the official lines
@@ -43,16 +43,6 @@ export const DELAYS = Object.freeze({
   BOT_STAGGER: 350,
   PUBLIC_THROTTLE: 100,
 });
-
-/**
- * Seconds of one turn of the co-op strategy draft (user playtest #4 item 4: the old 12 s per turn — research 06 §724,
- * itself [ASSUMED] — inside the 50 s step was far too little and counted apart from the header's 50 s; then 30 s,
- * [ASSUMED]). 50 s per turn: upstream's owner played the official co-op draft (report of 2026-10-10, upstream 708caf7d);
- * the official data gives the BAND_CHECK step 50 s, hint 15 s (autoChessData.enterStepList), the client's bar draws that,
- * and the turn deadline itself is the server's. It is also the step's only countdown (m.public.deadline =
- * draft.turnDeadline). × timerScale.
- */
-export const BAND_TURN_SECONDS = 50;
 
 /**
  * Seconds of the co-op briefing (INFO_CHECK) before a seat that has not voted counts as ready. The official step is 25 s

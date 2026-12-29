@@ -35,7 +35,7 @@
 //   result        each title ≤ once, ≤ 1 title per player, onlyOnWin titles only on a win, roundsPassed per player,
 //                 Σ alive players' LP = the merged team LP after the Final Assault
 //   deadlines     every timed phase's m.public deadline equals its configured duration × timerScale; the co-op
-//                 strategy draft has one countdown: the deadline is the current turn's (Match.BAND_TURN_SECONDS). A match
+//                 strategy draft has one countdown: the deadline is the current turn's (config timers.bandDraft). A match
 //                 with a single human (solo, or a 同盟 room with AI teammates only: Match.soloUntimed) times nothing
 //                 outside its battles — no INFO_CHECK / draft / 机变 / prep deadline, BATTLE_CHECK / ROUND_START / SETTLE
 //                 silent (deadline 0)
@@ -48,7 +48,6 @@ import { collectViolations } from './invariants.js';
 import { mergeTile, pieceDir, canPlace, placeClass } from '../../server/match/board.js';
 import { bossPoolHp, leaderHpMul, hiddenEligible } from '../../server/match/finalAssault.js';
 import { helperOrder } from '../../server/match/unite.js';
-import { BAND_TURN_SECONDS } from '../../server/match/Match.js';
 import { INFO_CHECK_SECONDS } from '../../server/match/match/common.js';
 
 const LEVEL_RELIC = 'rogue_1_relic_r33';
@@ -324,10 +323,10 @@ export function attachAudit(m, { invariants = true, limit = 200 } = {}) {
       const d = /** @type {NonNullable<typeof m.draft>} */ (m.draft); // set for the whole BAND_DRAFT
       const ids = m.order.map((p) => p.playerId).sort();
       if (JSON.stringify(d.order.slice().sort()) !== JSON.stringify(ids)) fail(`draft order ${d.order} != seats ${ids}`);
-      // one countdown (user playtest #4 item 4): the step's deadline IS the current turn's, BAND_TURN_SECONDS long
+      // one countdown (user playtest #4 item 4): the step's deadline IS the current turn's, config timers.bandDraft long
       if (m.soloUntimed) { if (m.deadline || d.turnDeadline) fail('untimed band draft is timed'); } else {
         if (m.deadline !== d.turnDeadline) fail(`BAND_DRAFT: deadline ${m.deadline} is not the turn's ${d.turnDeadline}`);
-        expectDeadline(BAND_TURN_SECONDS, 'BAND_DRAFT turn');
+        expectDeadline(m.gd.timer('bandDraft'), 'BAND_DRAFT turn');
       }
     });
     return r;

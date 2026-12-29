@@ -7,7 +7,7 @@
 // 「允许重复选择策略」, where a taken band keeps only the avatar); right = the detail pane,
 // always shown on the highlighted band (art, 初始生命值, name, 【effect】 description) with 跳过 (co-op,
 // once) beside 确认选择. The step header stays this fork's (maintainer decision 2026-11-07: the briefing shares it).
-// One countdown (user playtest #4 item 4): every turn has the same clock (Match BAND_TURN_SECONDS, m.public.draft
+// One countdown (user playtest #4 item 4): every turn has the same clock (config timers.bandDraft, m.public.draft
 // turnSeconds) and the step header counts it down — m.public.deadline IS the turn's end (the order rows carry no
 // seconds of their own). The highlighted band (the detail pane's) is what a turn that runs out takes: every change of it
 // is reported (g.bandFocus) and the server assigns it while it is free, else 「华法琳」, else the first free strategy

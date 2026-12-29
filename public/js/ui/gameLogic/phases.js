@@ -285,8 +285,8 @@ export function phaseTotalSeconds(pub, config, myId = null) {
   switch (pub.phase) {
     // the co-op briefing's guard (m.public.infoSeconds = INFO_CHECK_SECONDS, 45 s; the official step is 25 s)
     case PHASE.INFO_CHECK: return num(pub.infoSeconds) ?? 45;
-    // one countdown: the current turn's (m.public.draft.turnSeconds = Match.BAND_TURN_SECONDS; user playtest #4 item 4)
-    case PHASE.BAND_DRAFT: return num(pub.draft?.turnSeconds) ?? num(timers.bandTurn) ?? 50;
+    // one countdown: the current turn's (m.public.draft.turnSeconds = timers.bandDraft × timerScale; user playtest #4 item 4)
+    case PHASE.BAND_DRAFT: return num(pub.draft?.turnSeconds) ?? num(timers.bandDraft) ?? 50;
     case PHASE.DIY_CHOOSE: return num(pub.diyChoose?.seconds) ?? 30;
     case PHASE.BATTLE_CHECK: return num(timers.battleCheck) ?? 3;
     case PHASE.SP_DRAFT: {

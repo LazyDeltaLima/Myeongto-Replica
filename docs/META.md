@@ -11,7 +11,7 @@ server/match/
                    — the class: constructor + method install
   match/           Match's methods by concern: platform, infra, messaging, views, watch, intents, pause, phases,
                    spDraft (机变), prep, combat, clientCombat, reports, unitePhase (联防), bossRounds (Final Assault /
-                   Hidden Core), settle; common.js (FLOW_TICKER_PRIORITY, DELAYS, BAND_TURN_SECONDS, re-exported by Match.js)
+                   Hidden Core), settle; common.js (FLOW_TICKER_PRIORITY, DELAYS, re-exported by Match.js)
   PlayerState.js   per-player economy / shop / hand / board / items / bonds / LP + every prep intent handler — the class:
                    constructor + method install
   player/          PlayerState's methods by concern: basics, pieces, acquire (gains, merges), economy (funds, layers,
@@ -83,7 +83,7 @@ legal from R14 into R15. The client mirrors it
 | Timer (real s, × `opts.timerScale`) | Value |
 |---|---|
 | INFO_CHECK | `INFO_CHECK_SECONDS` 45 (the remake's, maintainer decision 2026-10-12; the official step `config.timers.infoCheck` is 25) (co-op; solo / single human untimed) |
-| band draft turn | `Match.BAND_TURN_SECONDS` 50 (upstream owner's official-play report 2026-10-10) (= `timers.bandTurn`), the step's only countdown: `m.public.deadline` = the current turn's end, no step cap (`timers.bandDraft` 50 = the official whole step, informational) (co-op; solo / single human untimed) |
+| band draft turn | `timers.bandDraft` 50 (规程 70), the season's official BAND_CHECK step time (盟约's turn: upstream owner's official-play report 2026-10-10), the step's only countdown: `m.public.deadline` = the current turn's end, no step cap (co-op; solo / single human untimed) |
 | BATTLE_CHECK | `battleCheck` 3 |
 | 机变 first / other pickers | `spFirst` 30 / `spTurn` 16 (co-op; solo / single human untimed) |
 | 临界 picks | `ASCENSION_PICK_SECONDS` 30 for the card, 20 for the relic, each player's own clock (`personalChoice.deadline`; `m.public.deadline` = the latest end) (co-op; solo / single human untimed) |
@@ -102,7 +102,7 @@ band draft / 机变 / 临界 picks / PREP deadline, and BATTLE_CHECK / ROUND_STA
 `m.public.overtimeAt` = when the overtime drain starts — the same moment, 120 real s; both on the field clock).
 
 ### 1.1 Band draft
-Co-op: random order (all seats, bots included), one pick per turn, ONE countdown: `BAND_TURN_SECONDS` 50 s per turn,
+Co-op: random order (all seats, bots included), one pick per turn, ONE countdown: `timers.bandDraft` 50 s (规程 70 s) per turn,
 published as `m.public.deadline` (= `draft.turnDeadline`; `draft.turnSeconds` its length) — no step cap; AI seats pick
 at once. A turn that runs out takes the strategy the player highlights in the draft screen (`g.bandFocus {bandId?}`,
 `Match.timeoutBand`) while it is allowed and no teammate holds it, else `bandDraft.timeoutBandId` 华法琳, else the first

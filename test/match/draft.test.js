@@ -3,11 +3,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ERR, PHASE } from '../../shared/constants.js';
+import { getData } from '../../server/data.js';
 import { DATA, makeMatch, checkInvariants } from './harness.js';
-import { BAND_TURN_SECONDS } from '../../server/match/Match.js';
 import { INFO_CHECK_SECONDS } from '../../server/match/match/common.js';
 
-const TURN_MS = BAND_TURN_SECONDS * 1000;
+const TURN_S = DATA.config.timers.bandDraft;
+const TURN_MS = TURN_S * 1000;
 const INFO_MS = INFO_CHECK_SECONDS * 1000;
 
 test('INFO_CHECK: ends when every human confirmed (bots/departed count as ready) or at the 45 s deadline', () => {
@@ -68,26 +69,26 @@ test('band draft (co-op): random order, one pick per turn, NOT_YOUR_TURN, one sk
   m.dispose();
 });
 
-test('band draft timers (user playtest #4 item 4): one countdown of BAND_TURN_SECONDS per turn → the highlighted band or 华法琳; AI seats pick at once; no step cap', () => {
+test('band draft timers (user playtest #4 item 4): one countdown of timers.bandDraft per turn → the highlighted band or 华法琳; AI seats pick at once; no step cap', () => {
   const h = makeMatch({ mode: 'coop', humans: 2, bots: 2, seed: 9 }).start();
   const m = h.m;
   m.handle('p_0', { t: 'g.infoReady' });
   m.handle('p_1', { t: 'g.infoReady' });
   h.sched.advance(1);
   assert.equal(m.phase, PHASE.BAND_DRAFT);
-  // humans never act: each human turn times out after BAND_TURN_SECONDS; bots pick at once (no bot turn is timed out)
+  // humans never act: each human turn times out after TURN_S; bots pick at once (no bot turn is timed out)
   const t0 = h.sched.now();
   const seen = [];
   h.onBroadcast.push((msg) => { if (msg.t === 'm.public' && msg.phase === PHASE.BAND_DRAFT && msg.draft) seen.push(msg); });
   h.run(() => m.phase !== PHASE.BAND_DRAFT, { maxTime: 10 * TURN_MS });
   assert.equal(m.phase, PHASE.DIY_CHOOSE);
   const took = h.sched.now() - t0;
-  assert.ok(took >= 2 * TURN_MS - 5 && took <= 2 * TURN_MS + 50, `two human turns of ${BAND_TURN_SECONDS} s each (${took} ms)`);
+  assert.ok(took >= 2 * TURN_MS - 5 && took <= 2 * TURN_MS + 50, `two human turns of ${TURN_S} s each (${took} ms)`);
   // every published draft view: the step's deadline IS the current turn's
   assert.ok(seen.length > 0);
   for (const pub of seen) {
     assert.equal(pub.deadline, pub.draft.turnDeadline, 'one countdown');
-    assert.equal(pub.draft.turnSeconds, BAND_TURN_SECONDS);
+    assert.equal(pub.draft.turnSeconds, TURN_S);
   }
   // a timeout gives 华法琳 while no teammate holds it, else the first free strategy by sortId — never 队友已选
   // (Match.defaultBand): replay the assignments in draft order
@@ -115,8 +116,20 @@ test('band draft timers (user playtest #4 item 4): one countdown of BAND_TURN_SE
   assert.equal(h2.ps(h2.m.draft.order[1]).bandId, 'band_bldsk', 'the next one the official default');
   assert.equal(new Set([...h2.m.players.values()].map((ps) => ps.bandId)).size, 4, 'the rest get distinct free strategies');
   h2.m.dispose();
-  // data and code say the same: data/config.json timers.bandTurn (tools/build-data.mjs) = Match.BAND_TURN_SECONDS
-  assert.equal(DATA.config.timers.bandTurn, BAND_TURN_SECONDS);
+});
+
+test('a strategy-draft turn lasts the season\'s own BAND_CHECK step time (autoChessData.enterStepList): 盟约 50 s, 规程 70 s (docs/rules/sim.md 「전략(분대장) 선택 차례」)', () => {
+  for (const [season, seconds] of [['act2autochess', 50], ['act3autochess', 70]]) {
+    const h = makeMatch({ mode: 'coop', humans: 2, seed: 9, season, data: getData({ log: { warn() {}, error() {}, info() {}, debug() {} }, season }) }).start();
+    for (const ps of h.m.players.values()) h.m.handle(ps.playerId, { t: 'g.infoReady' });
+    h.sched.advance(1);
+    assert.equal(h.m.phase, PHASE.BAND_DRAFT, season);
+    assert.equal(h.m.gd.config.timers.enterSteps.find((s) => s.step === 'BAND_CHECK').time, seconds, season);
+    const pub = h.m.publicView();
+    assert.equal(pub.draft.turnSeconds, seconds, season);
+    assert.ok(Math.abs(pub.deadline - h.sched.now() - seconds * 1000) <= 2, `${season}: a whole turn left`);
+    h.m.dispose();
+  }
 });
 
 test('band draft (solo): free pick, no timer, no skip; mode-restricted bands rejected', () => {

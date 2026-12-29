@@ -55,6 +55,7 @@ const CONFIG_RULES = [
   ['unite.maxHelpers', posInt],
   ['unite.templates.1', id],
   ['unite.templates.2', id],
+  ['timers.bandDraft', pos],
   ['timers.battleCheck', pos],
   ['timers.spFirst', pos],
   ['timers.spTurn', pos],

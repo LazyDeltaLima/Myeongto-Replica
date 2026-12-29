@@ -1,6 +1,6 @@
 // server/match/match/phases.js — Match methods: the round flow up to the prep — INFO_CHECK (with its reroll vote), the
 // strategy draft
-// (BAND_DRAFT: one countdown of BAND_TURN_SECONDS per turn, 队友已选, the highlighted strategy on a timeout, skips),
+// (BAND_DRAFT: one countdown of config timers.bandDraft per turn, 队友已选, the highlighted strategy on a timeout, skips),
 // (规程: then 确定自选编队, match/diyChoose.js) BATTLE_CHECK and ROUND_START (the round's enemies — a normal wave or the boss pairing — planned before the players'
 // round start).
 // Installed on Match.prototype by server/match/Match.js (a method container: never instantiated; `this` is the match).
@@ -11,7 +11,7 @@ import { PHASE, ERR } from '../../../shared/constants.js';
 import { buildNormalWave, buildBossWave, escortWave } from '../waves.js';
 import { pairPlayers } from '../finalAssault.js';
 import { botPickBand } from '../bot.js';
-import { OK, fail, DELAYS, BAND_TURN_SECONDS, INFO_CHECK_SECONDS } from './common.js';
+import { OK, fail, DELAYS, INFO_CHECK_SECONDS } from './common.js';
 import { SharedPool, bannedChessFor } from '../pool.js';
 import { startRecord } from '../roundLog.js';
 import { seasonFeature } from '../../../shared/seasons.js';
@@ -164,7 +164,7 @@ export class MatchPhases {
   }
 
   /**
-   * The strategy draft (user playtest #4 item 4): ONE countdown — every turn has the same clock, BAND_TURN_SECONDS, and
+   * The strategy draft (user playtest #4 item 4): ONE countdown — every turn has the same clock, bandTurnMs, and
    * m.public.deadline is the current turn's end (= draft.turnDeadline; the step header and the turn indicator show the
    * same number). No separate step cap: the turns bound the step (≤ (seats + skips) × turn). AI seats pick at once. A
    * turn that runs out takes the strategy the player has highlighted (g.bandFocus) while it is free, else the default
@@ -214,10 +214,11 @@ export class MatchPhases {
   }
 
   /**
-   * Real ms of one strategy-draft turn (BAND_TURN_SECONDS × timerScale).
+   * Real ms of one strategy-draft turn: the season's official BAND_CHECK step time (autoChessData.enterStepList, config
+   * timers.bandDraft: 盟约 50 s, 规程 70 s) × timerScale. Evidence: docs/rules/sim.md 「전략(분대장) 선택 차례」.
    * @this {Match}
    */
-  bandTurnMs() { return this.scaled(BAND_TURN_SECONDS * 1000); }
+  bandTurnMs() { return this.scaled(this.gd.timer('bandDraft') * 1000); }
 
   /** @this {Match} */
   startDraftTurn() {

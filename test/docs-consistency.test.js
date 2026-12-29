@@ -44,7 +44,6 @@ import * as BOARD from '../server/match/board.js';
 import * as DAMAGE from '../server/sim/damage.js';
 import { SUB } from '../server/sim/professions.js';
 import { ENEMY_REACH } from '../public/js/render/pick.js';
-import { BAND_TURN_SECONDS } from '../server/match/Match.js';
 import { SPINE_EVICT_DELAY_MS, SPINE_QUIET_DELAY_MS } from '../public/js/assets.js';
 import { RETRY_DELAYS_MS } from '../public/js/data.js';
 import { DATA, makeMatch, clearPieces } from './match/harness.js';
@@ -325,13 +324,12 @@ test('user playtest #4 (DESIGN §18): picking by tile, timers, 机变 two taps, 
   assert.match(DESIGN, /solo and any single-human match untimed/);
   assert.match(META, /solo \/ single human untimed/);
   assert.match(PLAYING, /只有你一名玩家/);
-  // #4 one countdown: BAND_TURN_SECONDS per turn (code = data = docs)
-  assert.equal(BAND_TURN_SECONDS, 50);
-  assert.equal(DATA.config.timers.bandTurn, BAND_TURN_SECONDS);
-  assert.match(DESIGN, /`BAND_TURN_SECONDS` 50 s per turn = m\.public\.deadline/);
-  assert.match(META, /`Match\.BAND_TURN_SECONDS` 50/);
+  // #4 one countdown: timers.bandDraft per turn (data = docs)
+  assert.equal(DATA.config.timers.bandDraft, 50);
+  assert.match(DESIGN, /`timers\.bandDraft` 50 s \(规程 70 s\) per turn = m\.public\.deadline/);
+  assert.match(META, /`timers\.bandDraft` 50 \(规程 70\)/);
   assert.match(PLAYING, /\*\*每人 50 秒\*\*/);
-  assert.ok(!/12 s\/turn/.test(DESIGN) && !/`bandTurn` 12/.test(META) && !/每人 12 秒/.test(PLAYING), 'the old 12 s turn is gone');
+  assert.ok(!/12 s\/turn/.test(DESIGN) && !/每人 12 秒/.test(PLAYING), 'the old 12 s turn is gone');
   assert.match(META, /`ev\.preview` true/, 'META: onBattleStart handlers must not change the match for the stats preview');
   // #2 机变 two taps
   assert.match(PLAYING, /选卡要\*\*点两次\*\*/);

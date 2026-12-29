@@ -6640,7 +6640,11 @@ function soloReconnectTime(constData) {
   return 86400;
 }
 
-/** Mode difficulties whose enemy multipliers no source gives: ×1, marked `assumed`. */
+/**
+ * Mode difficulties whose enemy multipliers no source gives: ×1, marked `assumed`. 规程's FAST (极速模拟, `mode_single_funny`)
+ * [ASSUMED·서버]: no table names a multiplier or a round effect for it, and the client applies the effect ids the server sends
+ * with the scene (`AutoChessBattleSceneStatus.specialEffects`). docs/rules/sim.md 「규정 적·보스」 라운드 적 효과.
+ */
 const NO_ENEMY_MULTIPLIERS = new Set(['TRAINING', 'FAST']);
 
 function enemyScaleFor(table, type, difficulty, round, isHidden, steps) {
@@ -6904,10 +6908,11 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
     },
     timers: {
       infoCheck: step('INFO_CHECK', 'time'), infoCheckHint: step('INFO_CHECK', 'hintTime'),
-      // bandTurn: one turn of the co-op strategy draft = its only countdown (server/match/Match.js BAND_TURN_SECONDS):
-      // 50 s per turn — upstream owner's official-play report 2026-10-10 (upstream 708caf7d), the same as the official
-      // whole step's 50 s (bandDraft, kept for reference)
-      bandDraft: step('BAND_CHECK', 'time'), bandDraftHint: step('BAND_CHECK', 'hintTime'), bandTurn: 50,
+      // bandDraft: one turn of the co-op strategy draft, its only countdown (server/match/match/phases.js bandTurnMs).
+      // The turn's deadline is the server's, but the client draws its bar over the step's time, and 盟约's official turn
+      // is the step's 50 s (upstream owner's official-play report 2026-10-10, upstream 708caf7d). 规程: 70 s [ASSUMED·서버: no
+      // official 规程 turn timed]
+      bandDraft: step('BAND_CHECK', 'time'), bandDraftHint: step('BAND_CHECK', 'hintTime'),
       battleCheck: step('BATTLE_CHECK', 'time'),
       spFirst: 30, spTurn: required(act.modeDataDict.mode_multi_normal, 'specialPhaseTime', 'modeDataDict.mode_multi_normal'),
       chatCd: constant('chatCD'), chatBubble: constant('chatTime'),

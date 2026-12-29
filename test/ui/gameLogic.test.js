@@ -220,7 +220,7 @@ describe('countdown', () => {
     assert.equal(phaseTotalSeconds(null, config), null);
     // the strategy draft: one countdown, the turn's (m.public.draft.turnSeconds; user playtest #4 item 4)
     assert.equal(phaseTotalSeconds({ phase: PHASE.BAND_DRAFT, draft: { turnSeconds: 30 } }, config), 30);
-    assert.equal(phaseTotalSeconds({ phase: PHASE.BAND_DRAFT }, config), config.timers.bandTurn);
+    assert.equal(phaseTotalSeconds({ phase: PHASE.BAND_DRAFT }, config), config.timers.bandDraft);
   });
 });
 

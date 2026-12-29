@@ -739,7 +739,7 @@ export class GameData {
     return { seconds: /** @type {number} */ (step.time), perTier };
   }
 
-  /** @param {'battleCheck' | 'spFirst' | 'spTurn'} key (configCheck.js lists the timers read here) */
+  /** @param {'bandDraft' | 'battleCheck' | 'spFirst' | 'spTurn'} key (configCheck.js lists the timers read here) */
   timer(key) { return this.config.timers[key]; }
 
   /** The most LP a player loses in one round (config 10); Infinity under the custom 「解除上限」 (co-op only). */

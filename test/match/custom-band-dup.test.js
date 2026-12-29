@@ -7,7 +7,6 @@ import assert from 'node:assert/strict';
 import { ERR, PHASE } from '../../shared/constants.js';
 import { sanitizeCustom, customDiffs, CUSTOM_OFFICIAL } from '../../shared/ruleset.js';
 import { customSummary } from '../../public/js/ui/customSummary.js';
-import { BAND_TURN_SECONDS } from '../../server/match/Match.js';
 import { makeMatch, checkInvariants } from './harness.js';
 
 const DUP = { preset: 'custom', custom: { flow: { bandDup: true } } };
@@ -37,7 +36,7 @@ test('real match: with bandDup a teammate\'s strategy can be picked again, the t
   assert.equal(h.ps(second).bandId, 'band_bldsk');
   assert.equal(h.ps(second).lp, h.ps(first).lp, 'its starting LP');
   // the third lets its turn run out without a highlight: the official default although both teammates hold it
-  h.sched.advance(BAND_TURN_SECONDS * 1000 + 1);
+  h.sched.advance(m.gd.timer('bandDraft') * 1000 + 1);
   assert.equal(h.ps(third).bandId, 'band_bldsk');
   h.sched.advance(1);
   assert.equal(m.phase, PHASE.DIY_CHOOSE, 'the draft ended with the last pick');
