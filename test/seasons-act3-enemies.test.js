@@ -1321,6 +1321,31 @@ test('新生血裔: arts × (0.2 × enemies its target blocks + 1), heals 2.2 ×
   assert.equal(alive(h, 'enemy_1367_dseed').length, 1, 'a 血珀');
 });
 
+// each enemy whose tables leave 血珀, walking at its own speed: a parent put with speedMul 0 hands that to its children, so
+// a 血珀 that walks would stand still there
+test('血珀: whoever leaves it, it stays where it fell and cannot be pushed; one left at the time limit is no counted leak', () => {
+  const key = 'enemy_1367_dseed';
+  const parents = Object.keys(E3).filter((k) => E3[k].talents?.bbStr?.['Summon.enemy_key'] === key);
+  assert.ok(parents.includes('enemy_1360_dfello') && parents.includes(SPNSHD2), parents.join());
+  const why = 'docs/rules/sim.md 「블러드 앰버는 1초마다 최대 HP 10 %를 잃는다」';
+  for (const parent of parents) {
+    const { h } = waveField([parent, key], []);
+    const e = put(h, parent, [10, 7], { tag: null, move: true });
+    h.step();
+    killNow(h, e);
+    const seeds = alive(h, key);
+    assert.equal(seeds.length, E3[parent].talents.bb['Summon.cnt'], parent);
+    const at = seeds.map((d) => [d.x, d.y]);
+    runFor(h, 5);
+    assert.deepEqual(seeds.map((d) => [d.x, d.y]), at, `${parent}: a 血珀 walked — ${why}`);
+    assert.ok(seeds.every((d) => d.alive && d.s.flags.noDisplace && d.s.flags.selfBound), parent);
+    h.b.forceEnd('timeout');
+    const [p] = Object.values(h.b.result().perPlayer);
+    assert.deepEqual(p.leaked.map((l) => [l.enemyKey, l.counted]), seeds.map(() => [key, false]), `${parent}: a 血珀 left at the time limit cost LP — ${why}`);
+    assert.equal(p.perfect, true, parent);
+  }
+});
+
 test('萨卡兹子裔寄生者: an enemy knocked out within 1.5 summons a 大君之赐 at once — not a 大君之赐 or 大君之触, not while it is silenced', () => {
   const key = 'enemy_9030_acpara';
   assert.equal(E3[key].talents.bb['Aura.range_radius'], 1.5);
@@ -2488,7 +2513,7 @@ test('雪怪小队: its attack on a 冻结 target × 1.5 (e2c_frozen_atkscale); 
   assert.ok(h.unit(1).s.flags.cold && !h.unit(2).s.flags.cold, 'cold on the unit hit');
 });
 
-test('萨卡兹骸骨卫士长: damage taken → its operator source ASPD −40 for 5 s, not refreshed while held; knocked out, 2 血珀 on its route', () => {
+test('萨卡兹骸骨卫士长: damage taken → its operator source ASPD −40 for 5 s, not refreshed while held; knocked out, 2 血珀', () => {
   const bb = E3[SPNSHD2].talents.bb;
   assert.deepEqual([bb['Summon.attack_speed'], bb['Summon.duration'], bb['Summon.cnt'], E3[SPNSHD2].talents.bbStr['Summon.enemy_key']], [-40, 5, 2, 'enemy_1367_dseed']);
   assert.equal(E3[SPNSHD2].stats.tauntLevel, 2);

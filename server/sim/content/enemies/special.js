@@ -808,12 +808,12 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
     return [a];
   },
   // 萨卡兹骸骨拷打者 · heals + ATK stack when a unit within Attack.range_radius is knocked out; leaves 2 血珀 on death — they
-  // stay where it fell, not counted, and bleed out (enemy_1367_dseed)
+  // stay where it fell and bleed out (enemy_1367_dseed)
   enemy_1364_spnaxe_2: (ab) => [{
     death(c, b, e) {
       const key = ab.tS['Summon.enemy_key'], n = T(ab, 'Summon.cnt') ?? 0;
       if (c.reason !== 'killed' || !key || !(n > 0)) return;
-      spawnChildren(b, e, key, n, { route: stayRoute(e), countInTotal: false, mods: null });
+      spawnChildren(b, e, key, n, { route: stayRoute(e), mods: null });
     },
   }, {
     spawn(b, e) { watchDeaths(b, e); },
@@ -826,10 +826,16 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
     hitOut(c, b, e) { if (c.dmg.isAttack && c.target !== e.blockedBy) c.dmg.amount *= T(ab, 'Attack.attack@ranged_atk_scale') ?? 1; },
   }],
   // 血珀 · no 唤血祭坛 in this mode to pulse it (its handbook line): it loses Passive.hp_ratio of its max HP every 1 s
-  // (the enemy table's talent Passive, `hp_ratio` 0.1 — until 2026-10-29 it stayed inert for good); a loss, not a kill:
-  // no credit, no reward
+  // (the enemy table's talent Passive, `hp_ratio` 0.1); a loss, not a kill: no credit, no reward. The same buff
+  // (enemy_dseed_hp_loss) holds it where it fell for good, whatever route it was summoned on: UNMOVABLE_PRIVATE +
+  // UNBALANCE_IMMUNE. It never counts, whoever left it: it cannot reach a goal, and one still bleeding at the time limit
+  // costs no LP [ASSUMED: server-side rule — the client reports only the enemies that reach the exit]
   enemy_1367_dseed: (ab) => [{
     iv: 1,
+    spawn(b, e) {
+      e.counted = false;
+      b.addBuff(e, { key: 'ab:dseedHeld', persist: true, flags: { noMove: true, selfBound: true, noDisplace: true } });
+    },
     tick(b, e) {
       const r = T(ab, 'Passive.hp_ratio') ?? 0;
       // (silent: enemy_dseed_hp_loss's DamageViaMaxHpRatio creates no effect; the buff's own enemy_dseed_idle_02 lasts —

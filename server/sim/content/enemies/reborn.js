@@ -230,7 +230,7 @@ function kitPunisher(ab) {
 /**
  * 新生血裔: arts; its damage × |`DamageUp.scale_ratio` × (enemies its target blocks now) + `DamageUp.add_on`|
  * (enemy_dfello_damge_up, ON_CALCULATE_DAMAGE); heals itself the damage dealt × `vampire.heal_scale` (enemy_dslime_vampire
- * HealViaDamage DAMAGE_SCALE); knocked out, it leaves `Summon.cnt` <血珀> on its route (enemy_dfello_summon[dseed]). Its
+ * HealViaDamage DAMAGE_SCALE); knocked out, it leaves `Summon.cnt` <血珀> (enemy_dfello_summon[dseed]; they never walk: special.js). Its
  * ranged `Attack` picks only units holding enemy_bmbcar1_passive (none in this mode): it fights only what blocks it.
  * @type {AbKit}
  */
@@ -252,8 +252,8 @@ function kitFello(ab) {
  * 萨卡兹骸骨卫士长 (规程's 萨卡兹子裔寄生者 escort; EN client prefab enemy_1363_spnshd_2): 嘲讽 2 (its table's taunt level);
  * every damage it takes (enemy_spnshd_atk_speed: ON_TAKE_DAMAGE, VertifyTarget — the source on the other side, any
  * motion) puts enemy_spnshd_atkspeed[d] on the source: ATTACK_SPEED `Summon.attack_speed` (−40) for `Summon.duration` (5) s,
- * UNIQUE — while a unit holds it, a new one adds nothing (no refresh). Knocked out (not a FALLDOWN), `Summon.cnt` <血珀> on
- * its route (enemy_dfello_summon[dseed], 新生血裔's). Its BmbcarBuff aura stops only units holding
+ * UNIQUE — while a unit holds it, a new one adds nothing (no refresh). Knocked out (not a FALLDOWN), `Summon.cnt` <血珀>
+ * (enemy_dfello_summon[dseed], 新生血裔's). Its BmbcarBuff aura stops only units holding
  * enemy_bmbcar1_passive (反巫术变位炸弹) — none in this mode.
  * @type {AbKit}
  */

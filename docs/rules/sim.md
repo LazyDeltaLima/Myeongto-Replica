@@ -4686,10 +4686,15 @@ hidden-boss_10-pair·unite-2·unite-3-wide, matches coop2-NORMAL-3·coop8-HARD-3
 
 ### 블러드 앰버는 1초마다 최대 HP 10 %를 잃는다 (upstream `5f3a7492`, upstream #720)
 
-- 규칙: 살카즈 본가드 고문관(적)이 남기는 블러드 앰버(`enemy_1367_dseed`)는 1초마다 최대 HP × `Passive.hp_ratio`(0.1)를 무출처 손실로 잃어 10초 안에 사라진다
-  (`enemies/special.js`). 처치가 아니라 처치 수·보상 없음, 총수에 안 셈, 제자리·무공격은 그대로. 전에는 피의 부름 제단이 없는 이 모드에서 끝까지 남았다(`STATS_ONLY`에서 뺌).
+- 규칙: 블러드 앰버(`enemy_1367_dseed` — 살카즈 본가드 고문관, 규정의 신생 혈족·살카즈 본가드 리더가 남김)는 1초마다 최대 HP × `Passive.hp_ratio`(0.1)를 무출처 손실로 잃어 10초 안에 사라진다
+  (`enemies/special.js`). 처치가 아니라 처치 수·보상 없음, 총수에 안 셈, 공격 없음.
+- **제자리에 묶인다**(공식 클라에서 확인): 소환 템플릿 `enemy_dfello_summon[dseed]`(`SummonEnemiesFollowMyRoute`)는 쓰러진 적의 남은 경로를 주지만, 블러드 앰버 프리팹의 `Talents/Passive` 버프
+  `enemy_dseed_hp_loss`가 `UNMOVABLE_PRIVATE`(22)와 `UNBALANCE_IMMUNE`(8)을 켠다. 그래서 묶는 것은 소환하는 쪽이 아니라 블러드 앰버의 키트다(`noMove`·`selfBound`·`noDisplace`).
+- **누가 남겼든 세지 않는다**(관리자 결정 2026-12-29): 시간이 다 되어 남아 있어도 LP가 깎이지 않고 완벽한 작전을 깨지 않는다. [ASSUMED·서버: 클라는 출구에 닿은 적만
+  `AutoChessBattleStatusDataModel.OnSelfBattleEnemyReachExit`에서 서버에 알리고, 남은 소환물을 알리는 곳은 찾지 못했다 — LP 셈은 서버가 한다.] 걸어서 출구에 닿을 수 있는 다른 소환물(생귀나르의 손길 등)은 그대로 센다.
 - 근거: 적 표 `enemy_1367_dseed` 재능 `Passive` `hp_ratio` 0.1(제단이 없을 때의 생명 손실), upstream #720.
-- 테스트 「血珀: loses 10 % of its max HP every second…」, 고문관 시험은 5초 뒤 제자리만 봄.
+- golden: 블러드 앰버가 나오는 전투가 움직였다 — roster 2, act3-roster 6, act3-matches 1과 전투 이펙트 사건 2개 전투.
+- 테스트 「血珀: loses 10 % of its max HP every second…」. 재발 방지: `test/seasons-act3-enemies.test.js` 「血珀: whoever leaves it, it stays where it fell…」(규정 표에서 블러드 앰버를 남기는 적 모두, 제 속도로).
 
 ### 불안해하는 디자이너·동글이의 정면은 격자 열로 가린다
 
