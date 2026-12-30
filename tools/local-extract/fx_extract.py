@@ -346,9 +346,15 @@ def build_cab_index(game, out):
 
 # ---------------------------------------------------------------- value normalizers
 
+def tangent(v):
+    """A curve key's tangent; an infinite one (a stepped key: the curve holds the key before it) is null, as JSON has no
+    Infinity and r4's 0 would read as a flat tangent, a slow ease to the next key."""
+    return r4(v) if math.isfinite(v) else None
+
+
 def curve_keys(c):
-    """AnimationCurve -> [[t, v, inSlope, outSlope], ...]."""
-    return [[r4(k['time']), r4(k['value']), r4(k['inSlope']), r4(k['outSlope'])] for k in (c or {}).get('m_Curve', [])]
+    """AnimationCurve -> [[t, v, inSlope, outSlope], ...], a stepped key's tangent null (tangent)."""
+    return [[r4(k['time']), r4(k['value']), tangent(k['inSlope']), tangent(k['outSlope'])] for k in (c or {}).get('m_Curve') or []]
 
 
 def minmax(mm):
@@ -3853,14 +3859,12 @@ class Extractor:
             out['animBuff'] = [{'sm': own, 'pairs': pairs, 'def': bkey.get('_defaultVal') or ''}]
         if fin:
             out['animFin'] = fin
-        # a curve key's infinite tangent (a stepped key) as null: JSON has no Infinity
-        slope = lambda v: r4(v) if isinstance(v, (int, float)) and math.isfinite(v) else None
         for t, k in src:
             s = sources[0] if len(sources) == 1 else None   # the root's one source: what `_source` points at [추정 when more]
             if s is None:
                 self.cov.clip('SetAnimatorFloatByCondition without one BuffProgressFloatSource')
                 continue
-            curve = [[r4(x['time']), r4(x['value']), slope(x['inSlope']), slope(x['outSlope'])] for x in (s.get('_curve') or {}).get('m_Curve') or []]
+            curve = curve_keys(s.get('_curve'))
             out.setdefault('animSrc', []).append({'sm': k, 'p': t.get('_paramName') or '', 'int': bool(t.get('_isInt')),
                                                   'buff': s.get('_buffKey') or '', 'max': s.get('_maxKey') or '',
                                                   'prog': s.get('_progressKey') or '', 'def': r4(s.get('_defaultVal') or 0),
