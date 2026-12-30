@@ -197,6 +197,11 @@ test('the sim sorts dealt damage by type: physical, arts, true, elemental; 流�
     assert.deepEqual(a.stats.byType.map((v, i) => Math.round(v - was[i])), [0, 1, 2, 3].map((i) => (i === slot ? 10 : 0)),
       `a ${type} hit passed on counts as itself (damage.js typeSlot; docs/rules/ui.md 「결산 대미지 · 연합 방어 탭」)`);
   }
+  // the part of a loss the damage dealt already holds is not added again
+  const dmg0 = a.stats.dmg, byType0 = [...a.stats.byType];
+  b.loseHp(e, 10, { source: a, from: { type: 'phys' }, sourceless: true, counted: 4 });
+  b.loseHp(e, 10, { source: a, from: { type: 'phys' }, sourceless: true, counted: 15 });
+  assert.deepEqual([a.stats.dmg - dmg0, ...a.stats.byType.map((v, i) => v - byType0[i])].map(Math.round), [6, 6, 0, 0, 0]);
   // own side: no damage dealt, so no type either
   const before = [...a.stats.byType];
   b.loseHp(a, 5, { source: a });

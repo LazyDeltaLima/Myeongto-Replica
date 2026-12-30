@@ -44,7 +44,7 @@ import { ownValue, parseNum as num } from '../../../../shared/values.js';
  * @typedef {{ dt: number }} TickEv
  * @typedef {{ source: Unit | null, target: Unit, element: string }} BurstEv
  * @typedef {{ source: Unit | null, target: Unit, dmg: Record<string, any>, credit?: Unit | null }} HitEv
- * @typedef {{ source: Unit | null, target: Unit, amount: number, type: string, dmg: Record<string, any> | null,
+ * @typedef {{ source: Unit | null, target: Unit, amount: number, dealt?: number, type: string, dmg: Record<string, any> | null,
  *   credit?: Unit | null }} DamagedEv
  * @typedef {{ playerId: string, bondId: string, n: number, reason: string, source: Unit | null, temp: boolean,
  *   tile: readonly number[] | null }} LayerGainEv

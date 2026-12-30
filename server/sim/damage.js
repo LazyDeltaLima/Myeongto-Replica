@@ -20,6 +20,7 @@
 //   → 'damaged' hook → SP-on-hurt / TAKE_DAMAGE trigger → fatal/kill.
 // Damage-dealt stats (the source's `stats.dmg`, the player's `damageDealt`) count only HP removed from the other side:
 // self and friendly damage (a 源石溶剂 drain, an operator's own 流失) is the target's `taken` and keeps the kill credit.
+// What a leader's part took and passed on (Battle.loseHp `counted`) is one damage: the leader's loss adds only what exceeds it.
 // Phys: max(A − max(0, D×(1−defIgnorePct) − defIgnoreFlat), 5 %·A); Arts: max(A×(1 − R′/100), 5 %·A) with
 // R′ = max(0, R×(1−resIgnorePct) − resIgnoreFlat); True: A; Elemental (元素伤害): max(A×(1 − 元素抗性/100), 5 %·A)
 // (PRTS 游戏数据基础 DMG_e; 元素抗性 = the target's data `epDamageResistance`: 0 on every enemy in data/enemies.json).
@@ -980,10 +981,11 @@ export function applyHpLoss(battle, source, target, amount, dmg, voidSent = fals
   // damage dealt (unit stats, the results screen's 造成伤害) never counts a unit's own side — its own drain or 流失 (源石溶剂,
   // 史尔特尔 S3 …), friendly damage; `taken` and the kill credit do
   if (source && source.side !== target.side) {
-    source.stats.dmg += dealt;
+    const own = Math.max(0, dealt - (Number(/** @type {{ counted?: number } | null} */ (dmg)?.counted) || 0));
+    source.stats.dmg += own;
     const byType = source.stats.byType; // a Unit's; a stand-in source may have none, and a tally must never cost a hit
-    if (byType) byType[typeSlot(dmg)] += dealt;
-    if (source.side === 'ally' && source.ownerId != null) { const pp = battle._pp(source.ownerId); if (pp) pp.damageDealt += dealt; }
+    if (byType) byType[typeSlot(dmg)] += own;
+    if (source.side === 'ally' && source.ownerId != null) { const pp = battle._pp(source.ownerId); if (pp) pp.damageDealt += own; }
   }
   target.stats.taken += dealt;
   target.lastHitAt = battle.time;
@@ -994,7 +996,8 @@ export function applyHpLoss(battle, source, target, amount, dmg, voidSent = fals
     battle._ev(ev);
     target._dmgEv = ev; // hitFx
   } else if (!voidSent && target._dmgEv) target._dmgEv = null;
-  if (battle._hooks.damaged) battle.emit('damaged', { source: hs, target, amount, type: dmg ? dmg.type : 'true', dmg, credit: source });
+  // `dealt`: the HP removed (`amount` less the overkill)
+  if (battle._hooks.damaged) battle.emit('damaged', { source: hs, target, amount, dealt, type: dmg ? dmg.type : 'true', dmg, credit: source });
   // BuffContainer.OnTakeDamage: the buffs' ON_TAKE_DAMAGE, then its buff check (battle/status.js _checkFinishedBuffs)
   if (target._finishedBuffs) battle._checkFinishedBuffs(target);
   battle._buffCheck(hs);   // the source's OnAfterOutputDamage

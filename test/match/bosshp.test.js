@@ -219,11 +219,23 @@ test('绝境 Hidden Core vs 假想敌：铳 (隐秘核心): a 碎铳之簧 passe
   assert.ok(seen.length === 1 && seen[0].source === null && seen[0].credit === op, '无来源, credited to the operator');
   // the settlement counts the share as the type the operator dealt, not as true damage; the pool loses the same
   for (const [slot, type] of [[0, 'phys'], [1, 'arts'], [3, 'elemental']]) {
-    const was = [...op.stats.bossByType], before = pool.hp;
+    const was = [...op.stats.bossByType], before = pool.hp, dmg0 = op.stats.dmg, all0 = b._pp(op.ownerId).damageDealt, types0 = [...op.stats.byType];
     const took = b.dealDamage(op, sp, { amount: 50000, type, canDodge: false });
     assert.ok(took > 0 && Math.abs((before - pool.hp) - took) < 1e-6, `${type}: passed on in full`);
     op.stats.bossByType.forEach((v, i) => assert.ok(Math.abs(v - was[i] - (i === slot ? took : 0)) < 1e-6,
       `${type}: slot ${i} (damage.js typeSlot; docs/rules/ui.md 「결산 대미지 · 연합 방어 탭」)`));
+    // the spring's loss and the share it passes on are one hit: once in the operator's and the player's damage dealt
+    const once = `${type}: counted once (Battle.loseHp \`counted\`; docs/rules/ui.md 「결산 대미지 · 연합 방어 탭」)`;
+    assert.ok(Math.abs(op.stats.dmg - dmg0 - took) < 1e-6, once);
+    assert.ok(Math.abs(b._pp(op.ownerId).damageDealt - all0 - took) < 1e-6, once);
+    op.stats.byType.forEach((v, i) => assert.ok(Math.abs(v - types0[i] - (i === slot ? took : 0)) < 1e-6, once));
   }
+  // the killing blow: the spring had 100 HP left, the pool loses the whole hit — the damage dealt is the larger of the two
+  sp.hp = 100;
+  const dmg1 = op.stats.dmg, boss1 = op.stats.boss, hp1 = pool.hp;
+  b.dealDamage(op, sp, { amount: 50000, type: 'elemental', canDodge: false });
+  assert.ok(!sp.alive && hp1 - pool.hp > 100, 'the spring fell, the pool lost the whole hit');
+  assert.ok(Math.abs((op.stats.dmg - dmg1) - (hp1 - pool.hp)) < 1e-6 && Math.abs((op.stats.boss - boss1) - (hp1 - pool.hp)) < 1e-6,
+    'never less than the leader damage it holds');
   m.dispose();
 });

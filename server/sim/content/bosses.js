@@ -867,7 +867,7 @@ function kitBlade(ab, e, b, tpl) {
           const L = leader(b2);
           const src = c.source || c.credit;                                    // a 无来源 burst still passes on (credited)
           // (silent: acstma_hp_trans's FixedValueDamage creates no effect — docs/rules/fx.md 「효과 없는 주기적 유실」)
-          if (L) b2.loseHp(L, c.amount * BLADE_TRANSFER, { silent: true, source: src && src.side === 'ally' ? src : null, from: c.dmg, sourceless: true });
+          if (L) b2.loseHp(L, c.amount * BLADE_TRANSFER, { silent: true, source: src && src.side === 'ally' ? src : null, from: c.dmg, sourceless: true, counted: c.dealt });
         }
         if (P.state === 'dive' && e2.alive && ++P.hits >= (bb.max_hit_cnt ?? Infinity)) shotDown(b2, e2); // 仅1次
       },
@@ -1177,13 +1177,13 @@ function kitSpring(ab, e) {
   };
   const drop = (/** @type {Battle} */ b) => { P.up = false; P.downAt = b.time; b.removeBuff(e, 'boss:springShield'); b.fx('shieldBreak', { x: e.x, y: e.y, id: e.id }); };
   /** 【盲信之誓】: the gun loses `c.amount` (taken / healed / gauge below), credited to the ally that caused it. */
-  const pass = (/** @type {Battle} */ b, /** @type {{ amount: number, source: Unit | null, credit?: Unit | null, dmg?: Record<string, unknown> | null }} */ c) => {
+  const pass = (/** @type {Battle} */ b, /** @type {{ amount: number, dealt?: number, source: Unit | null, credit?: Unit | null, dmg?: Record<string, unknown> | null }} */ c) => {
     if (!(c.amount > 0)) return;
     const s0 = c.source || c.credit;                                       // a 无来源 burst still passes on (credited)
     const src = s0 && s0.side === 'ally' ? s0 : null;
     const g = gun(b);
     // (silent: actrpa_hp_trans's FixedValueDamage creates no effect — docs/rules/fx.md 「효과 없는 주기적 유실」)
-    if (g) b.loseHp(g, c.amount * PART_TRANSFER, { silent: true, source: src, from: c.dmg, sourceless: true });
+    if (g) b.loseHp(g, c.amount * PART_TRANSFER, { silent: true, source: src, from: c.dmg, sourceless: true, counted: c.dealt });
   };
   // the shield's skill (enemy_database spData INCREASE_WHEN_ATTACK: +1 per normal attack, max = spCost): an EnemySkill of
   // the attack slot (`_familyMask` 3) — `CheckAvailable` asks SP ≥ `spCost`, so with full SP the next attack slot casts

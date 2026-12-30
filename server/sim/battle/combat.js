@@ -36,13 +36,15 @@ export class BattleCombat {
    * On a leader in a boss / hidden battle a loss of ≥ BOSS_HIT_LIMIT is cancelled like a hit (damage.js leaderHitLimit; 休闲:
    * it lands as BOSS_HIT_LIMIT)
    * — except with `noHitLimit: true`: a share of the leader's pool that is no hit (胄's 死亡集群 drone link, content/bosses.js).
+   * `counted`: how much of the loss the source's damage dealt already holds — a leader's part passing on the damage it took:
+   * one hit, counted once in the source's and the player's totals (maintainer decision 2026-12-30); the leader damage keeps it all.
    * `moment`: a kit's official effect moment for the loss (the 'dmg' event's 9th field, damage.js fxField).
    * @param {Unit} target @param {number} amount
    * @param {{ source?: Unit | null, silent?: boolean, tags?: string[] | null, from?: Record<string, unknown> | null,
-   *   sourceless?: boolean, noHitLimit?: boolean, moment?: string | null }} [opts]
+   *   sourceless?: boolean, noHitLimit?: boolean, moment?: string | null, counted?: number }} [opts]
    * @this {Battle}
    */
-  loseHp(target, amount, { source = null, silent = false, tags = null, from = null, sourceless = false, noHitLimit = false, moment = null } = {}) {
+  loseHp(target, amount, { source = null, silent = false, tags = null, from = null, sourceless = false, noHitLimit = false, moment = null, counted = 0 } = {}) {
     if (!target || !target.alive || !(amount > 0)) return 0;
     if (outOfCategory(source, target)) return 0;   // entity category TRAP_OR_ITEM: no 流失 but its own side's
     // 限伤 (shared/constants.js BOSS_HIT_LIMIT): a loss passed on to a leader (the parts' 传递) is one hit too
@@ -52,7 +54,7 @@ export class BattleCombat {
     }
     const t = ['hpLoss'];
     for (const list of [from && from.tags, tags]) if (Array.isArray(list)) for (const x of list) if (!t.includes(x)) t.push(x);
-    return applyHpLoss(this, source, target, amount, { type: 'true', tags: t, noSp: true, silent, origin: from ?? null, sourceless: !!sourceless || !!(from && from.sourceless), moment });
+    return applyHpLoss(this, source, target, amount, { type: 'true', tags: t, noSp: true, silent, origin: from ?? null, sourceless: !!sourceless || !!(from && from.sourceless), moment, counted });
   }
 
   /**

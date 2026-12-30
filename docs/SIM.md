@@ -531,7 +531,8 @@ recorded for the player whose half contains the goal it reached, with `sourcePla
   自定义 ruleset — `layerCapOf`) from its starting layers; `bossDamage` / `damageDealt` never include a leader hit cancelled by 限伤 (§4).
 - `damageDealt` and `unitStats[].dmg` count only HP removed from the other side: a unit's own drain or 流失 (源石溶剂,
   史尔特尔 S3 …) and friendly damage (the drain on 炎佑) count as the target's `taken`, never as damage dealt; the kill
-  credit is unchanged (`damage.js applyHpLoss`).
+  credit is unchanged (`damage.js applyHpLoss`). A hit on a leader's part (碎铳之簧, 斩胄之剑 / 破胄之锤) that passes on to the
+  leader counts once: the leader's loss adds only what exceeds the part's own (`Battle.loseHp` `counted`), so a unit's `dmg` is never below its `boss`.
 - `unitStats[].boss` is the unit's share of `bossDamage` (the same spot of `applyHpLoss`); `assist` counts, by the leaker, the
   联防 knock-outs of enemies another player let through (`sourcePlayerId`, the field's own `inTotal` enemies only — never a split
   or a summon they leave); `ownerUid` names the nearest summoner with a board uid of a unit the battle created. They feed the
