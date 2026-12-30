@@ -98,8 +98,8 @@ describe('buff / custom-trigger sounds (2026-11-03)', () => {
     assert.ok(heard([['skill', 6, 1, null, null, 'mlyss:s3range']]).includes('p_skill_wtrlimesplit.mp3'));
   });
 
-  // (2026-12-03) the kit counts the returns: since its last 'motes' of the same cap and look (a new deployment starts over —
-  // op-cetsyr.js announce), the running skill's projectile (S2 ready2, the talent's otherwise; S3's never leave)
+  // (2026-12-03) the kit counts the returns: since its last 'motes' of the same projectiles (a new deployment and a skill's
+  // start or end start over — op-cetsyr.js announce), the running skill's projectile (S2 ready2, the talent's otherwise; S3's never leave)
   test('a battle: 魔王\'s \'motes\' carry `kn` / `kc` exactly when some came back, the key of the running skill', () => {
     const { h, u } = sweepBattle({ label: 'cetsyr', unit: { uid: 1, chessId: 'chess_char_4_25_a', row: 10, col: 4, skillIndex: 1 },
       extra: [{ uid: 2, chessId: 'chess_char_4_17_a', row: 10, col: 5 }] }, manifest());

@@ -71,13 +71,13 @@ test("魔王 (tier 4): the motes there ('motes' n of cap, the skill's look and o
   const u = h.unit(id);
   h.run(1);
   const mo = () => fxOf(h, 'motes', (o) => o.id === u.id);
-  assert.deepEqual(mo()[0], { id: u.id, n: t0.cnt, cap: t0.cnt, sk: 0, r: t0.range_radius, spd: t0.dynamic_spd });
+  assert.deepEqual(mo()[0], { id: u.id, n: t0.cnt, cap: t0.cnt, on: 7, sk: 0, r: t0.range_radius, spd: t0.dynamic_spd, ang: 211 });   // (210° + one tick)
   assert.equal(mo()[1]?.n, t0.cnt - 1, 'one touched the neighbour');
   assert.ok(castNow(u.skill, 'test', { free: true }));
   h.run(0.3);
   const s2 = mo().find((o) => o.sk === 2);
   assert.equal(s2.cap, t0.cnt + 3);
-  assert.equal(s2.r, ds.getChess(id, { skillIndex: 1 }).skill.bb.outside_radius);
+  assert.equal(s2.r1, ds.getChess(id, { skillIndex: 1 }).skill.bb.outside_radius, 'widening to');
 });
 
 test("魔王 (tier 5): the motes there ('motes'), all of them under her skill", () => {
@@ -86,7 +86,7 @@ test("魔王 (tier 5): the motes there ('motes'), all of them under her skill", 
   h.step();
   const u = h.unit(id);
   assert.ok(h.runUntil(() => fxOf(h, 'motes', (o) => o.id === u.id && o.n === t0.cnt - 1).length > 0, 15), 'a mote used');
-  assert.deepEqual(fxOf(h, 'motes', (o) => o.id === u.id)[0], { id: u.id, n: t0.cnt, cap: t0.cnt, sk: 0, r: t0.range_radius, spd: t0.dynamic_spd });
+  assert.deepEqual(fxOf(h, 'motes', (o) => o.id === u.id)[0], { id: u.id, n: t0.cnt, cap: t0.cnt, on: 7, sk: 0, r: t0.range_radius, spd: t0.dynamic_spd, ang: 211 });
   assert.ok(castNow(u.skill, 'test', { free: true }));
   h.run(0.5);
   assert.deepEqual(fxOf(h, 'motes', (o) => o.id === u.id && o.sk === 3).map((o) => o.n), [t0.cnt]);

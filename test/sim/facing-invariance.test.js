@@ -31,8 +31,10 @@ const helpers = Object.fromEntries(HELP.map((_, i) => [`t_help${i}`, chessRec({ 
 // 缪尔赛思's 流形 copies the board operator of the lowest client priority by board row / column from its tile
 // (content/tokens.js manifoldCopyTarget, `_GetMlyssTokenToGridPosPriority`); the units tick in deploySeq order, which is
 // the board's deployment order (battle/lifecycle.js _tickUnits): 纯烬艾雅法拉's heals race her helpers' own ticks, so
-// turning the field reorders them
-const BOARD_POSITION_RULES = new Set(['chess_char_4_11_a', 'chess_char_4_11_b', 'chess_char_6_11_a', 'chess_char_6_11_b', 'chess_char_6_20_a']);
+// turning the field reorders them;
+// 魔王's motes start from the field's "up" whatever way she faces (her talent's prefab leaves `_useCharacterDirectionAsForward`
+// off; docs/rules/sim.md 「시빌라이트 에테르나의 '먼지'」)
+const BOARD_POSITION_RULES = new Set(['chess_char_4_11_a', 'chess_char_4_11_b', 'chess_char_4_25_a', 'chess_char_4_25_b', 'chess_char_5_09_a', 'chess_char_5_09_b', 'chess_char_6_11_a', 'chess_char_6_11_b', 'chess_char_6_20_a']);
 const walkRoute = (pos) => ({ motion: 'WALK', start: pos, checkpoints: [{ type: 'WAIT', time: 1e4 }], end: pos });
 // a shot's ends — its muzzle and the target's hit point (data `shot.*.from`, `hitAt`) — are points on the units' models, which
 // face the camera, not the unit's direction: a model point dv up stands dv·cos 30° rows back whatever way the unit faces, and

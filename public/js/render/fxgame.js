@@ -5121,18 +5121,19 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   const orbitAt = { x: 0, y: 0, z: 0 };   // an orbiter's centre (bodyPoint), read at once
   /**
    * A point circling unit `v` (a projectile's `_projectileAroundRadius` `r` tiles at `_aroundSpeed` `spd` °/s) at its body
-   * height, alive while it is. With `phase` (°) the circle is the unit's own, shared by its orbiters: one of several
-   * projectiles spread around it (魔王's motes).
+   * height, alive while it is. With `phase` (°) the circle is the unit's own, shared by its orbiters; `ang` (°): where it is
+   * now, `dr` the tiles/s its radius moves from `r` to `r1` (the sim's circle: 魔王's motes).
    * @param {View} v
-   * @param {{ r: number, spd: number, phase?: number | null }} orbit
+   * @param {{ r: number, spd: number, phase?: number | null, ang?: number, r1?: number, dr?: number }} orbit
    */
-  function orbiter(v, { r, spd, phase }) {
-    const t0 = phase != null ? (v._fxOrbitT0 ??= clockS) : clockS, w = (spd * Math.PI) / 180, p0 = ((Number(phase) || 0) * Math.PI) / 180;
+  function orbiter(v, { r: r0, spd, phase, ang: a0, r1, dr }) {
+    const t0 = phase != null ? (v._fxOrbitT0 ??= clockS) : clockS, w = (spd * Math.PI) / 180, p0 = ((Number(a0 ?? phase) || 0) * Math.PI) / 180;
     const ang = () => w * (clockS - t0) + p0;
+    const rad = () => (!dr || r1 == null ? r0 : dr > 0 ? Math.min(r1, r0 + dr * (clockS - t0)) : Math.max(r1, r0 + dr * (clockS - t0)));
     return {
       // round its middle drawn on the model (fx/camera.js liftX)
-      get x() { return (camRef ? bodyPoint(camRef, v, SPAWN_FRAC[2], v.x, orbitAt).x : v.x) + r * Math.cos(ang()); },
-      get y() { return v.y + r * Math.sin(ang()); },
+      get x() { return (camRef ? bodyPoint(camRef, v, SPAWN_FRAC[2], v.x, orbitAt).x : v.x) + rad() * Math.cos(ang()); },
+      get y() { return v.y + rad() * Math.sin(ang()); },
       get z() { return camRef ? bodyZ(camRef, v, SPAWN_FRAC[2]) : (v.z || 0) + 0.5; }, get alive() { return v.alive !== false && !v.remove; },
     };
   }

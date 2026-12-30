@@ -1377,16 +1377,16 @@ test('魔王 S1 往昔萦绕身旁: SP_FULL toggle — trait ratio raised for go
     assert.ok(u.skill.active && u.skill.kind === 'toggle');
     assert.equal(u.profile.auraRatio, bb['attack@atk_to_hp_recovery_ratio']);
     hs.hp = hs.s.maxHp * 0.5;
-    h.run(0.5);
+    assert.ok(u.mem.motes.every((x) => x === -Infinity), 'the cast puts new motes in the places of the old ones');
+    assert.ok(h.runUntil(() => u.mem.motes.some((x) => Number.isFinite(x)), 9), 'a mote touched the operator');
     const t = Math.max(...u.mem.motes.filter((x) => Number.isFinite(x)));
-    assert.ok(Number.isFinite(t), 'a mote touched the operator');
-    assert.ok(t - h.b.time <= bb.talent_cool_down + 1e-6, `${id}: faster mote respawn`);
+    assert.ok(Math.abs(t - h.b.time - bb.talent_cool_down - 1 / 30) < 0.034, `${id}: faster mote respawn (${t - h.b.time})`);
     h.run(40);
     assert.ok(u.skill.active, 'duration unlimited');
   }
 });
 
-test('魔王 S2 明日渺远不及: 6 motes that hit enemies within 2 tiles (true damage + bind), not operators; 鼓舞 ATK to allies in range', () => {
+test('魔王 S2 明日渺远不及: 6 motes that hit the enemies they touch (true damage + bind), not operators; 鼓舞 ATK to allies in range', () => {
   for (const id of pair('chess_char_4_25_a')) {
     const bb = D(id, 1).skill.bb;
     const h = battle([U(id, 10, 4, 1), U('chess_char_4_17_a', 10, 5)]);
@@ -1395,12 +1395,17 @@ test('魔王 S2 明日渺远不及: 6 motes that hit enemies within 2 tiles (tru
     const es = [h.spawn('enemy_dummy', { pos: [10, 6] }), h.spawn('enemy_dummy', { pos: [11, 5] })];
     assert.ok(castNow(u.skill, 'test', { free: true }));
     assert.equal(u.mem.motes.length, D(id, 1).talents[0].bb.cnt + 3, '上限+3');
-    h.run(1);
-    const hits = dmgBy(h, u, tagged('mote'));
-    assert.ok(es.every((e) => hits.some((c) => c.target === e)), `${id}: both enemies hit`);
-    for (const c of hits) { assert.equal(c.type, 'true'); approx(c.amount, u.s.atk * bb.atk_scale, 1e-6); }
-    for (const e of es) assert.ok(e.s.flags.bind, 'bound');
-    assert.ok(!hs.findBuff(`cetsyr:mote:${u.id}`), 'motes no longer touch operators');
+    const inner = h.spawn('enemy_dummy', { pos: [10, 4] });   // on her tile: inside every circle of the motes
+    const mark = hs.findBuff(`cetsyr:mote:${u.id}`)?.timeLeft ?? 0;
+    const hits = () => dmgBy(h, u, tagged('mote'));
+    for (const e of es) {
+      assert.ok(h.runUntil(() => hits().some((c) => c.target === e), 8), `${id}: enemy at ${e.x},${e.y} hit`);
+      assert.ok(e.s.flags.bind, 'bound');
+    }
+    h.run(3);
+    for (const c of hits()) { assert.equal(c.type, 'true'); approx(c.amount, u.s.atk * bb.atk_scale, 1e-6); }
+    assert.ok(!hits().some((c) => c.target === inner), 'no mote passes over her own tile');
+    assert.ok((hs.findBuff(`cetsyr:mote:${u.id}`)?.timeLeft ?? 0) <= mark, 'motes no longer touch operators');
     const insp = hs.findBuff('inspire');
     assert.ok(insp, '鼓舞');
     approx(insp.data.val, u.s.atk * bb['attack@atk'], 1e-6);
@@ -1413,6 +1418,46 @@ test('魔王 S2 明日渺远不及: 6 motes that hit enemies within 2 tiles (tru
     h.b.removeBuff(hs, 'test:atkUp');
     h.runUntil(() => !u.skill.active, 40);
     assert.equal(u.mem.motes.length, D(id, 1).talents[0].bb.cnt, 'cap back to normal');
+  }
+});
+
+// The circle of the client's RotateAroundMovement (docs/rules/sim.md 「시빌라이트 에테르나의 '먼지'」): S2 `cetsyr_s_2`.
+test('魔王\'s motes: S2 widens from 1 to 2 tiles at 0.9 rad/s and hits where a mote is; after it 3 motes close in to 1 tile at 1 rad/s; angles are the field\'s', () => {
+  const [id] = pair('chess_char_4_25_a');
+  const h = battle([U(id, 10, 4, 1)]);
+  h.run(0.1);
+  const u = h.unit(id), motes = () => h.eventsOf('fx').filter((x) => x[1] === 'motes' && x[4].id === u.id).map((x) => x[4]);
+  const deg = 180 / Math.PI, turn = (a, b) => Math.abs((((a - b) % 360) + 540) % 360 - 180);
+  const first = motes()[0];
+  assert.deepEqual([first.n, first.cap, first.on, first.r, first.spd, first.r1], [3, 3, 7, 1.15, 30, undefined]);
+  assert.ok(turn(first.ang, 210) < 3.1, `up + 120°, whatever she faces: ${first.ang}`);
+  const far = h.spawn('enemy_dummy', { pos: [10, 6] });   // 2 tiles off: touched (0.4 + 0.1) once the circle is 1.5 wide
+  assert.ok(castNow(u.skill, 'test', { free: true }));
+  const start = h.b.time, hits = () => dmgBy(h, u, tagged('mote'));
+  h.step();
+  const s2 = motes().at(-1);
+  assert.deepEqual([s2.n, s2.cap, s2.on, s2.sk, s2.r1, s2.dr, s2.back], [6, 6, 63, 2, 2, 0.3, undefined]);
+  assert.ok(Math.abs(s2.r - 1) < 0.021 && Math.abs(s2.spd - 0.9 * deg) < 0.01 && turn(s2.ang, 150) < 4, JSON.stringify(s2));
+  assert.ok(h.runUntil(() => hits().length, 8), 'hit');
+  const t = h.b.time - start, r = Math.min(2, 1 + 0.3 * t);
+  assert.ok(t > 1.6, `not before the circle reaches it: ${t}`);
+  assert.ok(Array.from({ length: 6 }, (_, k) => (150 + 60 * k) / deg + 0.9 * t).some((a) => Math.hypot(4 + r * Math.cos(a) - far.x, 10 + r * Math.sin(a) - far.y) < 0.5 + 0.09), 'a mote is there');
+  assert.equal(u.mem.motes.filter(Number.isFinite).length, 1, 'one mote used by one hit');
+  h.runUntil(() => !u.skill.active, 40);
+  h.step();
+  const after = motes().at(-1);
+  assert.deepEqual([after.n, after.cap, after.on, after.sk, after.r1, after.dr], [3, 3, 7, 0, 1, -0.3]);
+  assert.ok(Math.abs(after.spd - deg) < 0.01 && Math.abs(after.r - 2) < 0.021 && turn(after.ang, 210) < 4.5, JSON.stringify(after));
+});
+
+test('魔王\'s motes skip a 孤立 operator (their target options have no ignoreAllyTargetFree)', () => {
+  const [id] = pair('chess_char_4_25_a');
+  for (const isolated of [false, true]) {
+    const h = battle([U(id, 10, 4, 1), U('chess_char_4_17_a', 11, 5)]);
+    h.step();
+    const u = h.unit(id), hs = h.unit('chess_char_4_17_a');
+    if (isolated) h.b.addBuff(hs, { key: 'test:isolated', flags: { isolated: true }, persist: true });
+    assert.equal(!!h.runUntil(() => hs.findBuff(`cetsyr:mote:${u.id}`), 13), !isolated, `isolated ${isolated}`);
   }
 });
 

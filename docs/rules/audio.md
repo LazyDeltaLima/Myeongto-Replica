@@ -538,7 +538,7 @@
   장판이 닿을 때(`seaArea`의 `[키, delay]`), 予愿安洁莉娜 S2 활공 복귀(`dash`의 `[aglna2:s2begin, aglGlideBack(…)]`, 아래 「안젤리나 더 멜로우 위시」), 本能的召唤 떠남(`aoe`
   phatm2:call — Boom·boom_start `k`, boom_hit `kn`), 澄闪·耶拉 드론 뒤 0.6 초 소리(`drone`의 `[…end, 0.6]`). `haloLinkCount`는
   `audio.js`에서 없어졌다.
-  다섯째 묶음(2026-12-03): 魔王 微尘 돌아옴(`op-cetsyr.js announce` — 같은 `cap`·`sk`의 지난 `motes`보다 늘어난 수를 `kc`, 그때 스킬의
+  다섯째 묶음(2026-12-03): 魔王 微尘 돌아옴(`op-cetsyr.js announce` — 같은 투사체들의 지난 `motes`에 없던 수를 `kc`(스킬의 시작·끝에 새로 생긴 것은 세지 않음), 그때 스킬의
   투사체 `cetsyr:ready`/`ready1`/`ready2`를 `kn`; 배치마다 새로 — 예전 audio 기록과 같음), 结城理 교체·총공격·S3 오르페우스 교체·치료
   (`op-makoto.js SWITCH_SOUNDS`·`ALLOUT_SOUNDS`·`ORPHEUS_SOUNDS`, `kitHit` `['makoto:heal', ['makoto:s3heal', 0.5]]` — 렌더러는 목록의 첫 칸을
   순간으로 읽음; 교체 사건은 `professions.js`가 내므로 `dollSwap` 훅이 그 사건의 payload `fx`를 넘기고 키트가 `k`·`kcut`을 얹음),

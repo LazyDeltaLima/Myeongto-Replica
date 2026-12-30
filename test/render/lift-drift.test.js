@@ -59,7 +59,7 @@ test('fxgame: body / head effects, status effects, shot ends, orbits and line en
   // a model point's fallback, the status effects (fxstatus.js frac), the orbiters
   assert.match(FXGAME, /specialPoint\(v, p, key\) \|\| \(camRef \? onModel\(v, bodyPoint\(camRef, v, 0\.5, mx\(v\)\)\) : v\)/);
   assert.match(FXGAME, /get x\(\) \{ return frac > 0 && camRef \? bodyPoint\(camRef, view, frac, view\.x, statusAt\)\.x : view\.x; \}/);
-  assert.match(FXGAME, /get x\(\) \{ return \(camRef \? bodyPoint\(camRef, v, SPAWN_FRAC\[2\], v\.x, orbitAt\)\.x : v\.x\) \+ r \* Math\.cos\(ang\(\)\); \}/);
+  assert.match(FXGAME, /get x\(\) \{ return \(camRef \? bodyPoint\(camRef, v, SPAWN_FRAC\[2\], v\.x, orbitAt\)\.x : v\.x\) \+ rad\(\) \* Math\.cos\(ang\(\)\); \}/);
   // shots: from the drawn model (no muzzle point), to its hit point or its middle — the whole point, not its z only
   // (2026-10-31: both ends then moved onto the model's plane, the same spot on screen — fxpoints.js onModelPlane)
   assert.equal((FXGAME.match(/onModel\(src, p \|\| bodyPoint\(camRef, src, SHOT_HEIGHT\.launch, mx\(src\)\)\);/g) || []).length, 3);

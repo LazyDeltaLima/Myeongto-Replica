@@ -667,20 +667,19 @@ export const KIT_OFFICIAL = {
   // 魔王 T1 微尘 always on: her motes are projectiles circling her (projectile_chr_cetsyr_talent `_mainEffect` cetsyr_trail_01;
   // S1 the same; S2 _talent_s2 cetsyr_skill_02_trail_01; S3 _talent_s3 cetsyr_skill_03_trail_01), one effect each while it is
   // there; one coming back plays `_coolDownReadyEffectOnProjectilePos` cetsyr_trail_start (S2 cetsyr_skill_02_trail_start)
-  // where it is. `n` of `cap` and the orbit (`r` tiles, `spd` °/s: the blackboards' range_radius / dynamic_spd, S2's
-  // outside_radius / dynamic_spd — the prefabs' `_projectileAroundRadius` 1 / `_aroundSpeed` 150 (S2 0.01) without them)
-  // from the sim [추정: the blackboard values replace the prefab's; evenly spread, the sense of the turn; which mote goes
-  // when one is used]
+  // where it is (new projectiles — a deployment, a skill's start or end — do not). Which of `cap` are there (`on`) and came
+  // back (`back`), and the circle — radius `r` moving `dr` tiles/s to `r1`, speed `spd` °/s, `ang` ° of mote 0 at the event —
+  // are the sim's (op-cetsyr.js announce)
   motes: {
     cetsyr: cite(['projectile_chr_cetsyr_talent', 'projectile_chr_cetsyr_talent_s2', 'projectile_chr_cetsyr_talent_s3'], (o) => {
-      const cap = Math.max(0, Math.min(12, Number(o.cap) || 0)), k = Number(o.n) || 0, sk = Number(o.sk) || 0;
-      const r = Number(o.r) > 0 ? Number(o.r) : 1, spd = o.spd != null && Number.isFinite(Number(o.spd)) ? Number(o.spd) : sk === 2 ? 0.01 : 150;
+      const cap = Math.max(0, Math.min(12, Number(o.cap) || 0)), there = Number(o.on) || 0, back = Number(o.back) || 0, sk = Number(o.sk) || 0;
+      const circle = { r: Number(o.r) || 0, spd: Number(o.spd) || 0, ...(o.dr ? { r1: Number(o.r1), dr: Number(o.dr) } : null) };
       const trail = sk === 2 ? 'cetsyr_skill_02_trail_01' : sk === 3 ? 'cetsyr_skill_03_trail_01' : 'cetsyr_trail_01';
       const ready = sk === 2 ? 'cetsyr_skill_02_trail_start' : sk === 3 ? null : 'cetsyr_trail_start';
       const play = [];
       for (let i = 0; i < 12; i++) {
-        play.push(i < k && i < cap
-          ? { n: trail, on: 'op', slot: `mote${i}`, ready, orbit: { r, spd, phase: (360 * i) / cap } }
+        play.push(i < cap && (there >> i) & 1
+          ? { n: trail, on: 'op', slot: `mote${i}`, ready: (back >> i) & 1 ? ready : null, orbit: { ...circle, ang: (Number(o.ang) || 0) + (360 * i) / cap } }
           : { slot: `mote${i}`, off: true });
       }
       return { play };

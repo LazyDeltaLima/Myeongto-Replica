@@ -63,7 +63,7 @@ const VERDICT = {
   meltdown: { blaze2: ['standIn', "sent on the enemy (the burn burst's own effect; blaze2_t_1 creates none)"] },
   overclock: { cathy: ['skill', 2], hsguma: ['skill', 3] },
   overload: { rmixer: ['skill', 2], gvial2: ['skill', 2], oxi: ['none', 'S3 过载: the client only sounds oxi_s_3_overload (an AudioOnEventBehaviour on event 8)'] },
-  reweave: { cetsyr: ['skill', 3, "the name rules' S3 buffs (charpack S3 AuraHeal / skchr_cetsyr_3 Encourage passives); S2: each refilled mote's cetsyr_skill_02_trail_start (kitofficial.js motes `ready`)"] },
+  reweave: { cetsyr: ['skill', 3, "the name rules' S3 buffs (charpack S3 AuraHeal / skchr_cetsyr_3 Encourage passives); S2: each returned mote's cetsyr_skill_02_trail_start (kitofficial.js motes `ready`)"] },
   ripple: { mostma: ['skill', 3], mizuki: ['skill', 3] },
   rockslide: { mudrok: ['skill', 2] },
   saltWard: { rosesa: ['skill', 2] },
@@ -335,14 +335,14 @@ test('kitOfficialPlan: the moments and lifetimes of the templates', () => {
   // 魔王's motes always on: one orbiting projectile effect per mote there, spread over the cap; the cool-down ready
   // effect where one comes back; S2 / S3 their own projectiles
   const mo = (o) => kitOfficialPlan('motes', { id: 1, ...o }, 'cetsyr').play.filter((x) => !x.off);
-  assert.deepEqual(mo({ n: 2, cap: 3, sk: 0, r: 1.15, spd: 30 }).map((x) => [x.slot, x.n, x.ready, x.orbit]), [
-    ['mote0', 'cetsyr_trail_01', 'cetsyr_trail_start', { r: 1.15, spd: 30, phase: 0 }],
-    ['mote1', 'cetsyr_trail_01', 'cetsyr_trail_start', { r: 1.15, spd: 30, phase: 120 }],
+  assert.deepEqual(mo({ n: 2, cap: 3, on: 0b101, back: 0b100, sk: 0, r: 1.15, spd: 30, ang: 200 }).map((x) => [x.slot, x.n, x.ready, x.orbit]), [
+    ['mote0', 'cetsyr_trail_01', null, { r: 1.15, spd: 30, ang: 200 }],
+    ['mote2', 'cetsyr_trail_01', 'cetsyr_trail_start', { r: 1.15, spd: 30, ang: 440 }],
   ]);
-  assert.equal(kitOfficialPlan('motes', { id: 1, n: 2, cap: 3 }, 'cetsyr').play.filter((x) => x.off).length, 10);
-  assert.deepEqual(mo({ n: 6, cap: 6, sk: 2, r: 2, spd: 0.9 }).map((x) => [x.n, x.ready, x.orbit.r, x.orbit.spd]).at(-1), ['cetsyr_skill_02_trail_01', 'cetsyr_skill_02_trail_start', 2, 0.9]);
-  assert.deepEqual(mo({ n: 1, cap: 3 })[0].orbit, { r: 1, spd: 150, phase: 0 }, "without the sim's orbit: the prefab's");
-  assert.deepEqual(mo({ n: 3, cap: 3, sk: 3 }).map((x) => [x.n, x.ready]).at(0), ['cetsyr_skill_03_trail_01', null]);
+  assert.equal(kitOfficialPlan('motes', { id: 1, n: 2, cap: 3, on: 3 }, 'cetsyr').play.filter((x) => x.off).length, 10);
+  assert.deepEqual(mo({ n: 6, cap: 6, on: 63, back: 32, sk: 2, r: 1, r1: 2, dr: 0.3, spd: 51.566, ang: 150 }).map((x) => [x.n, x.ready, x.orbit]).at(-1),
+    ['cetsyr_skill_02_trail_01', 'cetsyr_skill_02_trail_start', { r: 1, r1: 2, dr: 0.3, spd: 51.566, ang: 450 }]);
+  assert.deepEqual(mo({ n: 3, cap: 3, on: 7, sk: 3 }).map((x) => [x.n, x.ready]).at(0), ['cetsyr_skill_03_trail_01', null]);
   // 缇缇 S3: the waking enemy's hit, a line from it to each enemy it puts to sleep for the line's own duration
   assert.deepEqual(kitOfficialPlan('wake', { id: 5, src: 1, to: [6, 7] }, 'titi').play, [
     { n: 'titi_skill_03_hit_02', on: 'id', life: 'once' }, { n: 'titi_skill_03_line_01', line: ['id', 'to'], life: 'once' },
@@ -431,7 +431,7 @@ test('the kits send what the rules read', () => {
   assert.match(src('op-billro.js'), /battle\.fx\('charges', \{ x: unit\.x, y: unit\.y, id: unit\.id, n, /);
   assert.match(src('op-billro.js'), /battle\.fx\('stacks', \{ x: e\.x, y: e\.y, id: e\.id, src: unit\.id, buff: BILLRO_MARK, n \}\)/);
   // (its returns' sound: `kn` / `kc`, docs/rules/audio.md 「키트가 사건에 싣는 소리 키」)
-  for (const f of ['op-cetsyr.js']) assert.match(src(f), /battle\.fx\('motes', \{ x: unit\.x, y: unit\.y, id: unit\.id, n, cap(: cnt)?, sk, r(: orbit)?, spd(: [^}]+)?(, \.\.\.\(back [^?]+\? \{ kn: .+?, kc: back \} : null\))? \}\)/, f);
+  for (const f of ['op-cetsyr.js']) assert.match(src(f), /battle\.fx\('motes', \{ x: unit\.x, y: unit\.y, id: unit\.id, n, cap, on, sk: [^}]+, r: [^}]+, spd: [^}]+, ang: [^}]+\{ r1: [^}]+, dr: [^}]+\} : null\),\s+\.\.\.\(back \? \{ back, kn: .+?, kc \} : null\) \}\)/, f);
   assert.match(src('op-billro.js'), /battle\.fx\('shell', \{[^}]*charged: /);
   assert.match(src('op-billro.js'), /battle\.fx\('devour', \{[^}]*charged: /);
   assert.match(src('op-titi.js'), /battle\.fx\('wake', \{[^}]*, to, k: 'titi:awake', kn: 'titi:spread' \}\);\n\s*sleepOthers\(e, to\);\n\s*if \(to\.length\) ex\.n = to\.length;/);
@@ -636,14 +636,14 @@ test('fxgame.js: slots on and around a unit, 泥岩\'s and “自在”\'s block
     const ev = (name, o) => layer.onEvent(fxEvent(name, { x: 0, y: 0, ...o }), views);
     const got = () => plays.splice(0).filter((p) => p.kind === 'spawn').map((p) => p.names[0]).sort();
     // (sent without awaiting: node has no WebP, the first spawn's check fails the layer for later events)
-    ev('motes', { id: 1, n: 3, cap: 3, sk: 0 });
-    assert.deepEqual(got(), ['cetsyr_trail_01', 'cetsyr_trail_01', 'cetsyr_trail_01', 'cetsyr_trail_start', 'cetsyr_trail_start', 'cetsyr_trail_start']);
-    ev('motes', { id: 1, n: 2, cap: 3, sk: 0 });
+    ev('motes', { id: 1, n: 3, cap: 3, on: 7, sk: 0 });
+    assert.deepEqual(got(), ['cetsyr_trail_01', 'cetsyr_trail_01', 'cetsyr_trail_01'], 'new ones: no cooldown_ready');
+    ev('motes', { id: 1, n: 2, cap: 3, on: 5, sk: 0 });
     assert.deepEqual(got(), [], 'the two left keep running');
-    ev('motes', { id: 1, n: 3, cap: 3, sk: 0 });
+    ev('motes', { id: 1, n: 3, cap: 3, on: 7, back: 2, sk: 0 });
     assert.deepEqual(got(), ['cetsyr_trail_01', 'cetsyr_trail_start'], 'one comes back');
-    ev('motes', { id: 1, n: 6, cap: 6, sk: 2 });
-    assert.deepEqual(got(), [...Array(6).fill('cetsyr_skill_02_trail_01'), ...Array(3).fill('cetsyr_skill_02_trail_start')], 'S2: six, three new');
+    ev('motes', { id: 1, n: 6, cap: 6, on: 63, sk: 2 });
+    assert.deepEqual(got(), Array(6).fill('cetsyr_skill_02_trail_01'), 'S2: six new ones');
     ev('charges', { id: 2, n: 1 });
     assert.deepEqual(got(), ['billro_skill_01_buff_01']);
     ev('charges', { id: 2, n: 2 });

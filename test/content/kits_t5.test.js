@@ -610,12 +610,12 @@ test('魔王 S3: inspire +65 % of her max HP to others in range, HP equalised ev
   h.step();
   a.hp = 2000; b.hp = 8000; c.hp = 2000;
   h.run(1.05);
-  // the 3 motes orbit at range_radius 1.15 (dynamic_spd 30°/s, 120° apart): none sits on the left neighbour at t = 1 s
-  assert.ok(!a.hasBuff(`cetsyr:mote:${u.id}`), 'motes orbit: not on the left neighbour yet');
-  approx(trait(a), aura(), 1e-6, 'plain trait before the mote arrives');
+  // the 3 motes orbit at range_radius 1.15 (dynamic_spd 30°/s, 120° apart from 210°): the first starts beside the left
+  // neighbour (0.575 tiles: its 0.4 circle touches the operator's 0.25), none is at the diagonal one yet
+  assert.ok(a.hasBuff(`cetsyr:mote:${u.id}`), 'a mote touches the left neighbour');
+  assert.ok(!c.hasBuff(`cetsyr:mote:${u.id}`), 'none on the diagonal neighbour yet');
   approx(trait(b), aura(), 1e-6, 'plain trait (2 tiles away)');
   assert.ok(a.hp > 2000 && b.hp > 8000, 'regenerating');
-  assert.ok(h.runUntil(() => a.hasBuff(`cetsyr:mote:${u.id}`), 2), 'an orbiting mote reaches the adjacent operator');
   h.run(0.3);
   approx(trait(a), aura() * t0['attack@trait_mul'], 1e-6, 'mote ×1.5');
   const hpA = a.hp;

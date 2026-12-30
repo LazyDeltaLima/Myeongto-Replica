@@ -2614,11 +2614,10 @@
     전에는 `_buff`·`_range` 이름 규칙이 넷(루멘 둘)을 순간 시전 동안 고리로 틀었음 → `fxgame.js KIT_OWNED`.
   - `'motes'` {id, n, cap, sk, r, spd}: 魔王 微尘 상시 — 클라에서 微尘은 그녀 둘레를 도는 투사체(`projectile_chr_cetsyr_talent` `_mainEffect`
     `cetsyr_trail_01`, S1 `_talent_s1` 같음, S2 `_talent_s2` `cetsyr_skill_02_trail_01`, S3 `_talent_s3` `cetsyr_skill_03_trail_01`), 돌아올 때
-    `_coolDownReadyEffectOnProjectilePos` `cetsyr_trail_start`(S2 `cetsyr_skill_02_trail_start`). 키트(4·5티어 둘 다)가 남은 수 `n`·상한 `cap`·스킬 모양
-    `sk`(2·3, 0 재능)·궤도 반지름 `r`·속도 `spd`(°/초, 재능 블랙보드 range_radius 1.15·dynamic_spd 30, S2 outside_radius 2·dynamic_spd 0.9)를 바뀔 때
-    냄(S3는 사라지지 않아 `n` = `cap`) → 렌더가 微尘마다 `slot` 하나를 그녀 둘레로 돌림(`orbit` `phase` = 360°·i/cap, 같은 유닛의 궤도는 시작
-    시각을 나눠 씀), 빈 슬롯이 다시 차면 `ready` 한 번. [추정: 블랙보드 값이 프리팹의 `_projectileAroundRadius` 1·`_aroundSpeed` 150(S2 0.01)을
-    대신함, 고르게 퍼짐·도는 방향, 쓰일 때 사라지는 微尘이 어느 것인지, 배치 때도 `ready`]
+    `_coolDownReadyEffectOnProjectilePos` `cetsyr_trail_start`(S2 `cetsyr_skill_02_trail_start`). 키트가 남은 수 `n`·상한 `cap`·있는 것(`on` 비트)·스킬
+    모양 `sk`(2·3, 0 재능)와 그 순간의 궤도 — 반지름 `r`(`dr` 칸/초로 `r1`까지)·속도 `spd`(°/초)·0번의 각도 `ang` — 를 바뀔 때 냄 → 렌더가 微尘마다
+    `slot` 하나를 시뮬과 같은 자리로 돌림(`fxgame.js orbiter`). 돌아온 것(`back` 비트)만 `ready` 한 번이고, 배치와 스킬의 시작·끝에 새로 생긴 것은
+    내지 않음(2026-12-30, 공식 클라에서 확인 — 식은 sim.md 「시빌라이트 에테르나의 '먼지'」).
   - 锏 S2 「베기 횟수」(`blkkgt_s_2[add_cnt]`·`[shield]` → `blkkgt_skill_02_shield_01/02`)는 판정 「없음」: 그 버프를 만드는 템플릿·charpack·스킬
     프리팹이 없고(이 모드 S2 블랙보드에 `shield_max`도 없음 — 본편 S2의 것) 이펙트 번들에도 그 둘이 없다. S2 대상 버프 `[blocked]`·`[not_blocked]`
     (`blkkgt_s_2[dot]`, 0.01초 간격 2·3번)의 `blkkgt_skill_02_hit_2`는 `_delayToFinish` 0이라 클라에서 거의 바로 끝남 — 2026-10-24부터 첫 베기에 한 번 그림(아래 여섯째 묶음). 대신 锏 S1·S2의
