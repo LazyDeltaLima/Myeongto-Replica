@@ -147,8 +147,9 @@ def normal_matrix(m):
 
 
 def to_board(p, anchor=ANCHOR):
-    """Unity world → board space (x = col, y = row, z = up). A level prefab (规程) has its tile (0,0) at its root: anchor 0."""
-    return (p[0] - anchor[0], p[1] - anchor[1], -p[2])
+    """Unity world → board space (x = col, y = row, z = up). `anchor`: Unity position of tile (0,0) at height 0 (a level
+    prefab's: holder_anchor)."""
+    return (p[0] - anchor[0], p[1] - anchor[1], anchor[2] - p[2])
 
 
 # ---- scene walk ------------------------------------------------------------------------------------------------
@@ -478,7 +479,8 @@ INF = 1e9
 # and one renderer; what the battle draws is three level prefabs, one per sub-level (battle/prefabs/levelprefabs/
 # activities/act3autochess/level_<stage>/level_<stage>_sub_0N): the meshes of the theme, their own lightmap and
 # shadowmask (PrefabLightmapData: per renderer its lightmap index and scale / offset), the main light. A prefab's space
-# is its sub-level's tiles: tile (r, c) at (x = c, y = r, z = −height) from the prefab root, so board = (x, y, −z).
+# is its sub-level's tiles: tile (r, c) at (x = c, y = r, z = −height) from the prefab root, which hangs under the stage
+# scene's GraphicHolder (holder_anchor), so board = (x, y, −z) + the holder's place.
 # They are put together the way tools/level-fields.mjs STAGE_PIECES puts the sub-levels' tiles into the 19×21 frame the
 # sim reads, each piece with the island around it: (sub index, [x0, x1, y0, y1] of the prefab's board space — tile
 # edges at ±½, INF = open — and the rows it moves up). sub_03 rows ≤ 6 (the boss field and everything below it) stay;
@@ -490,7 +492,7 @@ INF = 1e9
 # own field — its enemy area, which the official game shows there while one field is on screen (level-fields.mjs
 # SOLO_SIDE) — is cut for the same place as 'solo'. The groups of a side carry the hidden key `side:<side>` and scene.json
 # `hidden` lists it ({ side }), so the board draws one of the two (official.js setSide); None = always drawn.
-PREFAB_ANCHOR = (0.0, 0.0, 0.0)
+GRAPHIC_HOLDER = 'Map/Anchor/StaticObjects/GraphicHolder'
 FRAME_PIECES = (
     (2, (-INF, INF, -INF, 6.5), 0, None),
     (2, (-INF, INF, 6.5, INF), 7, None),
@@ -499,6 +501,19 @@ FRAME_PIECES = (
     (0, (10.5, INF, -0.5, 6.5), 7, 'solo'),
 )
 SIDES = ('pair', 'solo')
+
+
+def holder_anchor(sc):
+    """Where tile (0,0) at height 0 lies in the space of a level prefab: the stage scene's GraphicHolder (the Map's
+    `_graphicContainer`) holds the map graphics 0.02 under Map/Anchor, which the tiles and the units are placed from
+    (Character._BuildAtInternal: the tile's height), so the drawn ground lies 0.02 under the units' points. The 盟约 scenes
+    have the same offset in their baked meshes (ground at −0.02). Stops on a scene without the node."""
+    tid = next((t for t in sc.tf if sc.path(t).endswith(GRAPHIC_HOLDER)), None)
+    if tid is None:
+        raise SystemExit(f'the stage scene has no {GRAPHIC_HOLDER}: where its level prefabs hang is unknown — nothing written')
+    top = sc.parent(sc.parent(tid))   # Map/Anchor
+    h, a = sc.world(tid), sc.world(top)
+    return tuple(a[i][3] - h[i][3] for i in range(3))
 
 
 def piece_paths(roots, stage):
@@ -549,7 +564,7 @@ def bake_renderers(sc, ctx, lm_of=None, lm_base=0, pieces=None, anchor=ANCHOR):
     by `lm_base`; else the renderer's own m_LightmapIndex / m_LightmapTilingOffset (a scene). `pieces`: [(rect, dy, side)]
     — only the parts of the triangles inside each rect (prefab board space), moved up dy rows, into the groups of that
     side (FRAME_PIECES); None = all.
-    `anchor`: Unity position of tile (0,0) (the scenes' Map/Anchor; a level prefab's root, PREFAB_ANCHOR)."""
+    `anchor`: Unity position of tile (0,0) (the scenes' Map/Anchor; a level prefab's holder_anchor)."""
     from UnityPy.helpers.MeshHelper import MeshHandler
     meshes, groups, materials, skipped = ctx['meshes'], ctx['groups'], ctx['materials'], ctx['skipped']
     pieces = pieces or [(None, 0.0, None)]
@@ -775,6 +790,7 @@ def export_stage_pieces(roots, index, stage, out_root, manifest, written, loaded
     """A 规程 stage (FRAME_PIECES): the stage scene for the render settings and the reflection, the three level prefabs
     for the meshes, lightmaps and lights."""
     env, scene_file, deps, missing = loaded
+    anchor = holder_anchor(Scene(env, scene_file))
     out = out_root / 'scene' / stage
     out.mkdir(parents=True, exist_ok=True)
     settings = {}
@@ -824,11 +840,11 @@ def export_stage_pieces(roots, index, stage, out_root, manifest, written, loaded
         for o in sc.objects:
             if o.type.name == 'Light':
                 dy = rects[0][1] if rects else 0.0
-                e = light_entry(sc, o.read(), dy, PREFAB_ANCHOR)
+                e = light_entry(sc, o.read(), dy, anchor)
                 if e:
                     e['piece'] = si + 1
                     lights.append(e)
-        bake_renderers(sc, ctx, lm_of=lm_of, lm_base=base, pieces=rects, anchor=PREFAB_ANCHOR)
+        bake_renderers(sc, ctx, lm_of=lm_of, lm_base=base, pieces=rects, anchor=anchor)
     write_scene(out, stage, ctx, {
         'source': sources[0], 'pieces': [{'source': s, 'rects': [[None if abs(v) >= INF else v for v in rect] + [dy] + ([side] if side else [])
                                                                   for sub, rect, dy, side in FRAME_PIECES if sub == i]}

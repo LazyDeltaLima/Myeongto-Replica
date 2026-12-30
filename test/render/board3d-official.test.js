@@ -45,6 +45,30 @@ describe('scene_extract.py', { skip: (!HAS_PIL && 'no python3 + Pillow') }, () =
     assert.ok(tilt[0] === 230 && tilt[2] < flat[2], `tilted ${tilt}`);
   });
 
+  test('holder_anchor: a level prefab hangs at the stage scene\'s GraphicHolder (0.02 under the tiles\' heights); a scene without it stops the extraction', () => {
+    const src = [
+      'import sys, json', `sys.path.insert(0, ${JSON.stringify(TOOL)})`, 'from scene_extract import Scene, holder_anchor, to_board, trs, mul',
+      'def scene(names, places):',
+      '    sc = Scene.__new__(Scene)   # a chain of nodes, each the child of the one before',
+      '    sc.tf = {i + 1: p for i, p in enumerate(places)}',
+      "    sc.parent = lambda t: t - 1; sc.path = lambda t: '/'.join(names[:t])",
+      '    sc.world = lambda t: mul(sc.world(t - 1), trs(sc.tf[t], (0, 0, 0, 1), (1, 1, 1))) if t else trs((0, 0, 0), (0, 0, 0, 1), (1, 1, 1))',
+      '    return sc',
+      "names = ['BATTLE', 'GAME', 'Map', 'Anchor', 'StaticObjects', 'GraphicHolder']",
+      'places = [(0, 0, 0), (0, 0, 0), (0, 0, 0), (-20, -13.5, 0), (0, 0, 0), (0, 0, 0.02)]',
+      'a = holder_anchor(scene(names, places))',
+      'try:', "    holder_anchor(scene(names[:5] + ['Other'], places)); stop = None",
+      'except SystemExit as e:', '    stop = str(e)',
+      "print(json.dumps({'ground': to_board((3, 4, 0), a), 'high': to_board((3, 4, -0.4), a), 'stop': stop}))",
+    ].join('\n');
+    const r = spawnSync(PY, ['-c', src], { encoding: 'utf8', env: ENV });
+    assert.equal(r.status, 0, r.stderr);
+    const { ground, high, stop } = JSON.parse(r.stdout);
+    assert.deepEqual(ground.map((v) => Math.round(v * 1e4) / 1e4), [3, 4, -0.02]);
+    assert.deepEqual(high.map((v) => Math.round(v * 1e4) / 1e4), [3, 4, 0.38]);
+    assert.match(stop, /GraphicHolder/);
+  });
+
   test('clip_rect: the part of a triangle inside a cut, attributes interpolated, winding kept; FRAME_PIECES = level-fields STAGE_PIECES', () => {
     const src = [
       'import sys, json', `sys.path.insert(0, ${JSON.stringify(TOOL)})`, 'from scene_extract import clip_rect, FRAME_PIECES, INF',
@@ -361,7 +385,7 @@ describe('extracted 规程 scenes (three level prefabs per stage)', { skip: !ext
           assert.ok(manifest.groups['scene/tex']?.[tx.file.replace(/\.png$/, '')], `${tx.file} listed`);
         }
       }
-      // the island covers the frame (the boss field from row 0, the enemy preview area up to row 18), ground at z ≈ 0
+      // the island covers the frame (the boss field from row 0, the enemy preview area up to row 18)
       const lo = [Infinity, Infinity], hi = [-Infinity, -Infinity];
       for (const gr of doc.groups) for (let i = 0; i < 2; i++) { lo[i] = Math.min(lo[i], gr.bounds[0][i]); hi[i] = Math.max(hi[i], gr.bounds[1][i]); }
       assert.ok(lo[0] <= 0 && hi[0] >= 20 && lo[1] <= 0 && hi[1] >= 18, `bounds ${lo} ${hi}`);

@@ -33,7 +33,7 @@ board's atlas, the first-season look): act1 m01–m07, act2 m02 and m04 use `map
   prefabs, one per sub-level: `battle/prefabs/levelprefabs/activities/act3autochess/level_<stage>/level_<stage>_sub_0N`
   — the theme's meshes, the prefab's own `Lightmap-0_comp_light` / `_comp_shadowmask` (`PrefabLightmapData`: per
   renderer its lightmap index and scale / offset), its main light, a `MapGraphic` (theme, `highlandHeight` 0.4). A
-  prefab's space is its sub-level's tiles: tile (r, c) at (c, r, −height) from the root (anchor 0). `export_stage`
+  prefab's space is its sub-level's tiles: tile (r, c) at (c, r, −height) from the root, which hangs under the stage scene's `GraphicHolder`, 0.02 below the tiles' heights (`holder_anchor`: the drawn ground lies at −0.02, as in the 盟约 scenes). `export_stage`
   takes this path when the three prefabs exist (`export_stage_pieces`): the render settings and reflection come from the
   stage scene, and the pieces are cut and moved the way `tools/level-fields.mjs` `STAGE_PIECES` puts the sub-levels'
   tiles into the sim's 19×21 frame (`FRAME_PIECES`: sub_03 rows ≤ 6 stay, rows ≥ 7 up 7; sub_01 cols ≤ 10 up 7; sub_02
