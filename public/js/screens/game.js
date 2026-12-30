@@ -112,7 +112,7 @@ import { actions } from '../ui/gameActions.js';
 import { FacingWheel, holdPiece, setPieceDir, syncPieceDirs, showRange, useTileScreen } from '../ui/facingWheel.js';
 import { Underframe, underframeRect, TempRowNotice } from '../ui/underframe.js';
 import { StandInTags } from './game/standInTags.js';
-import { needsFacing, facingIntent, placementLanded, previewGrid, previewHeal, pieceDir, underframeActions, retreatSlot, itemDestroyable } from '../ui/gameLogic/facing.js';
+import { needsFacing, facingIntent, placementLanded, previewGrid, previewHeal, pieceDir, underframeActions, menuClickGuard, retreatSlot, itemDestroyable } from '../ui/gameLogic/facing.js';
 import { EquipReplaceDialog, replaceRequest, replaceIntent } from '../ui/equipReplace.js';
 import { EquipHoverPanel, equipHoverState } from '../ui/equipHover.js'; // local patch: the official equip-slot popup
 import { pauseAvailable, isPaused, frozenNow } from '../ui/gameLogic/matchStatus.js';
@@ -364,7 +364,7 @@ function MatchScreen() {
   const [sel, setSel] = useState(/** @type {{ uid: number } | null} */ (null));                  // tapped own piece: { uid }
   const [selHold, setSelHold] = useState(/** @type {{ row: number, col: number } | null} */ (null));          // its tile while the press that let go of it lasts (selectedTile)
   const [skillRangeOf, setSkillRangeOf] = useState(/** @type {{ uid: number } | null} */ (null)); // the `sel` whose menu's skill range toggle is on (a new selection: off)
-  const [selBusy, setSelBusy] = useState(false);
+  const [selBusy, setSelBusy] = useState(/** @type {ReadonlySet<number>} */ (new Set())); // pieces whose 撤退 / 出售 / 销毁 awaits the server
   const [holdSeq, setHoldSeq] = useState(0);             // bumped when a held piece is released (re-apply the prep state)
   // the battle HUD numbers live in their own store (ui/hud.js battleHud): the top bar's capsule and the DP counter
   // redraw with them; the match screen only while a detail card is open (its HP, range and a device's close read the
@@ -1640,24 +1640,34 @@ function MatchScreen() {
   // the gold tile of an armed merge card (mergeAt): the detail card the first tap opened docks away from it (QA 6b — at
   // 1920×1080 the left card covered half of a target tile in the leftmost legal column)
   const mergeGeo = useTileScreen(view, mergeAt ? mergeAt.row : null, mergeAt ? mergeAt.col : null);
+  // the menu's 撤退 / 出售 / 销毁, from its buttons and their keys: one shared quick-press guard, and only the piece whose
+  // action is on its way to the server is locked — the client closes its menu at once and takes the next piece's press
+  const menuClick = useMemo(menuClickGuard, []);
+  const lockPiece = useCallback((/** @type {number} */ uid, /** @type {boolean} */ on) => setSelBusy((s) => {
+    const next = new Set(s);
+    if (on) next.add(uid); else next.delete(uid);
+    return next;
+  }), []);
   const retreatSel = useCallback(async () => {
+    if (!menuClick(performance.now())) return;
     const L = live.current;
     const uid = L.sel?.uid;
     const to = uid != null ? retreatSlot(L.placeCtx, uid) : null;
     if (uid == null || !to) { matchToast(t('整备区已满'), 'warn'); audio.sfx('error', { volume: 0.5 }); return; }
-    setSelBusy(true);
+    lockPiece(uid, true);
     if (await actions.move(uid, to)) {
-      setSel(null);
+      setSel((x) => (x?.uid === uid ? null : x));
       setDetail((d) => (d?.kind === 'piece' && d.uid === uid ? null : d)); // its card would cover the bench
     }
-    setSelBusy(false);
+    lockPiece(uid, false);
   }, []);
   const sellSel = useCallback(async () => {
+    if (!menuClick(performance.now())) return;
     const e = live.current.sel ? live.current.placeCtx.pieces.get(live.current.sel.uid) : null;
     if (!e) return;
-    setSelBusy(true);
+    lockPiece(e.piece.uid, true);
     await sellPiece(e.piece);
-    setSelBusy(false);
+    lockPiece(e.piece.uid, false);
   }, []);
 
   // unit clicks from the engine may only carry an id: resolve through m.field / spawn infos
@@ -1805,7 +1815,7 @@ function MatchScreen() {
       }
       if (!L.editable) return;
       if (act === 'retreat' || act === 'sell') {
-        if (!L.showPrep || L.drag || L.facing || L.selBusy || !L.sel) return;
+        if (!L.showPrep || L.drag || L.facing || !L.sel || L.selBusy.has(L.sel.uid)) return;
         const selected = L.placeCtx.pieces.get(L.sel.uid);
         if (selected?.piece.kind !== 'chess') return;
         const available = underframeActions(L.placeCtx, L.sel.uid);
@@ -2117,7 +2127,7 @@ function MatchScreen() {
         <${DetailPanel} detail=${placingDetail(drag || facing, placeCtx.pieces, { priv, backups: gd.backups })} bonds=${detailBonds} offBonds=${offBonds} loadout=${detailLoadout} ops=${priv?.ops ?? null} /></div>` : null /* local patch: the card while placing (ui/detailArt.js) */}
 
       ${selEntry && editable && !facing && !drag && showPrep ? html`<${Underframe} key=${/** @type {{ uid: number }} */ (sel).uid} view=${view} uid=${/** @type {{ uid: number }} */ (sel).uid}
-        row=${pieceTile(selEntry)?.row} col=${pieceTile(selEntry)?.col} actions=${underframeActions(placeCtx, /** @type {{ uid: number }} */ (sel).uid)} busy=${selBusy}
+        row=${pieceTile(selEntry)?.row} col=${pieceTile(selEntry)?.col} actions=${underframeActions(placeCtx, /** @type {{ uid: number }} */ (sel).uid)} busy=${selBusy.has(/** @type {{ uid: number }} */ (sel).uid)}
         name=${(selEntry.piece.kind === 'item' ? gd.item(selEntry.piece.id) : selEntry.piece.kind === 'token' ? gd.token(selEntry.piece.id) : ownShown(selEntry.piece.id))?.name || ''}
         onRetreat=${retreatSel} onSell=${sellSel} onDestroy=${sellSel}
         skill=${ufSkill} skillRange=${skillRangeOn} onSkillRange=${(/** @type {boolean} */ on) => setSkillRangeOf(on ? sel : null)} />` : null}

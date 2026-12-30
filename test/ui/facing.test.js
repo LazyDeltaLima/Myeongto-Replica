@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   DIRS, normDir, rotateOffset, rangeTiles, dirFromDelta, dirFromKey, pieceDir, previewGrid, hasFacing, needsFacing,
-  facingIntent, placementLanded, underframeActions, retreatSlot, DEAD_ZONE_TILES,
+  facingIntent, placementLanded, underframeActions, menuClickGuard, retreatSlot, DEAD_ZONE_TILES,
 } from '../../public/js/ui/gameLogic/facing.js';
 import { placementContext, canPlace, dropIntent } from '../../public/js/ui/gameLogic.js';
 import { resolveDrop, createDragController, pieceSlot } from '../../public/js/render/drag.js';
@@ -154,6 +154,27 @@ describe('underframe (research 09 §5): 撤退 / 出售 +N / 销毁', () => {
     assert.deepEqual(underframeActions(ctx, bt.uid), { retreat: true, sell: null, destroy: false }, 'board summon: 撤退 only');
     assert.equal(underframeActions(ctx, ht.uid), null, 'bench summon: nothing');
     assert.equal(underframeActions(ctx, 999999), null);
+  });
+
+  test('the menu buttons swallow a press within 0.15 s of the last accepted one; a swallowed press does not extend it', () => {
+    const accept = menuClickGuard();
+    assert.equal(accept(0), true, 'the first press, also right after the page opened');
+    assert.equal(accept(100), false);
+    assert.equal(accept(149), false);
+    assert.equal(accept(150), true, 'counted from the accepted press, not from the swallowed ones');
+    assert.equal(accept(299), false);
+    assert.equal(menuClickGuard()(299), true, 'another screen has its own guard');
+  });
+
+  test('game.js: 撤退 and 出售 / 销毁 (buttons and keys) ask the one guard first and lock only the piece they act on', () => {
+    const src = readFileSync(path.join(ROOT, 'public/js/screens/game.js'), 'utf8');
+    assert.equal(src.split('menuClickGuard').length - 1, 2, 'imported and made once');
+    for (const fn of ['retreatSel', 'sellSel']) {
+      assert.match(src, new RegExp(`const ${fn} = useCallback\\(async \\(\\) => \\{\\s*if \\(!menuClick\\(performance\\.now\\(\\)\\)\\) return;`), fn);
+    }
+    assert.match(src, /onRetreat=\$\{retreatSel\} onSell=\$\{sellSel\} onDestroy=\$\{sellSel\}/);
+    assert.match(src, /L\.selBusy\.has\(L\.sel\.uid\)/, 'the keys');
+    assert.match(src, /busy=\$\{selBusy\.has\(/, 'the buttons');
   });
 
   test('retreatSlot: the first free bench slot from the right of the map shown; a full bench → null (for every piece)', () => {

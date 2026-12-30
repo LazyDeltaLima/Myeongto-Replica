@@ -277,6 +277,27 @@ export function underframeActions(ctx, uid) {
 }
 
 /**
+ * How long the underframe's 撤退 / 出售 / 销毁 swallow a further press (official AutoChessCharacterMenuPanel
+ * FAST_CLICK_SWALLOW_TIME). The buttons' own click guard (0.5 s in the prefab) is switched off there.
+ */
+export const MENU_CLICK_SWALLOW_MS = 150;
+
+/**
+ * The guard those three buttons and their keys share, one per match screen: whichever was pressed last, on whichever
+ * piece, a press less than MENU_CLICK_SWALLOW_MS after the last accepted one does nothing. An accepted press counts even
+ * when its action is then refused (a full bench); a swallowed one does not extend the time.
+ * @returns {(now: number) => boolean} whether the press at `now` (ms) is accepted
+ */
+export function menuClickGuard() {
+  let last = -Infinity;
+  return (now) => {
+    if (now - last < MENU_CLICK_SWALLOW_MS) return false;
+    last = now;
+    return true;
+  };
+}
+
+/**
  * Where 撤退 puts a board piece: the first free bench slot, the one a drop onto a taken slot falls back to (shared/drop.js
  * freeSlot; a summon goes back onto its stack). Null when the bench is
  * full — for every piece, as the server refuses it (docs/rules/ui.md 「준비 단계의 놓기와 맞바꾸기」).

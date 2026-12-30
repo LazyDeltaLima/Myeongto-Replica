@@ -849,6 +849,15 @@ UI를 만들거나 고치는 사람이 모두 같은 기준으로 만들게 하�
   최종 공세(最终攻势) 정비의 거울 반쪽에서도 퇴각은 왼쪽(뒤집지 않음). 상세 카드·맹약 팝업 자리 계산(`underframeRect`)은 마름모가 아니라 버튼들의 범위를
   쓴다(마름모는 카드 밑 층, 버튼은 위 층 — 예전과 같음).
 - 버튼 색 반응은 프리팹 `Button` 전환값: 올림 .96, 누름 .78, 비활성 .78 · 반투명.
+- **빠른 연타 막기**(2026-12-30): 퇴각·판매·파기는 시계 하나를 같이 쓴다 — 마지막으로 받아들인 누름에서 0.15초 안의 다음 누름은 어느 버튼이든,
+  어느 기물이든 말없이 버린다. 버린 누름은 시간을 늘리지 않고, 받아들인 누름은 그 뒤에 거절돼도(정비 구역이 꽉 참) 센다. 단축키도 같은 길이다. 공식 클라에서
+  확인: `AutoChessCharacterMenuPanel._CheckUtilFastClicked`(`FAST_CLICK_SWALLOW_TIME` 0.15)를 `_OnWithdrawClicked`·`_OnSellClicked`·`_OnDestroyClicked`가
+  맨 먼저 같은 키 `"common"`으로 부른다. 프리팹에 있는 단추 자체의 막기 `UIButton._clickGuard.seconds` 0.5초는 **쓰이지 않는다**: 켜는 값 `cooldown`이 퇴각·판매·
+  대기석 메뉴 단추 모두 0(EN·CN 클라)이고, 꺼져 있으면 `ClickGuardModule.IsInCooldown`이 늘 거짓이다(0.5는 그 필드의 기본값). 스킬 범위 토글에는 막기가 없다.
+  우리: `ui/gameLogic/facing.js menuClickGuard`를 `screens/game.js retreatSel`·`sellSel`이 맨 먼저 부른다. 전에는 막기가 없고 서버 답을 기다리는 동안 메뉴 전체를
+  잠가서, 답이 0.15초보다 빠르면 공식이 버리는 누름을 받았고 느리면 다른 기물의 누름까지 버렸다 — 공식은 누르자마자 메뉴를 닫고 다음 기물을 받는다. 이제
+  답을 기다리는 그 기물만 잠그고(`selBusy`), 그사이 고른 다른 기물의 선택도 풀지 않는다. 도구 파기의 확인 창은 우리 것이라 막지 않는다(여는 누름만 센다).
+  규정은 클라 본문을 읽을 수 없어 같은 값으로 둔다 [추정·CN]. 시험: `test/ui/facing.test.js`.
 - 추출: `tools/local-extract/extract.py` battlecommon 줄에 `sprite_character_menu_frame`·`btn_escape`, 스킬 버튼의 `sprite_skill_notready`·
   `sprite_skill_range_off`·`sprite_skill_range_on`·`sprite_mask` 추가(`--game <…>/PersistentData/Bundles --only ui/battlecommon`; StreamingAssets
   판에는 없다; 스킬 버튼 그림이 없는 예전 추출이면 스킬 버튼만 빠진다). 나머지 판 그림은 이미 `ui/battle`에 있었다.
