@@ -1,10 +1,13 @@
 // The effect of a bond layer gain in 盟约 (docs/rules/fx.md 「특질 발동 이펙트」): the sim's ['tplfx', unit, common_067_trail_01],
-// once per trigger that added layers, on the unit the client's AutoChessTriggerGarrisonAbility names — a 特质's holder, the
-// operator 阿戈尔 devours, the operator knocked out under 克莱门莎's strategy.
+// once per trigger that added layers, on the unit the template's node names — a 特质's holder, the operator 阿戈尔 devours,
+// the operator knocked out under 克莱门莎's strategy; 规程's chain link on the 乌萨斯 member that knocks a unit out and on the
+// wearer of 多功能补剂. The last test keeps every gain on the two entry points that show it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { makeBattle, chessRec, enemyRec } from '../helpers/battleHarness.js';
+import { ACT3 } from '../helpers/seasonPieces.js';
+import { DataSource, getDefaultSource } from '../../server/sim/simdata.js';
 
 const read = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
 const TRAIL = 'common_067_trail_01';
@@ -53,4 +56,72 @@ test('克莱门莎 崇高牺牲: a light on the operator knocked out, only while
   const [seen, id] = run({ egirShip: on() });
   assert.deepEqual(seen, [id]);
   assert.deepEqual(run({})[0], []);
+});
+
+/** A battle on 规程's data with enemies that stand still at `foes` ([r, c]). */
+function regulation({ chess, units, bonds, foes }) {
+  const data = new DataSource({ ...ACT3, chess: { ...ACT3.chess, ...chess }, enemies: { ...ACT3.enemies, foe: enemyRec({ key: 'foe', hp: 1e7, speed: 0, atk: 0 }) } }, getDefaultSource());
+  const h = makeBattle({ data, units, bonds, enemies: foes.map((pos) => ({ key: 'foe', pos })), timeLimit: 999, autoFinish: false });
+  h.step(2);
+  return h;
+}
+const links = (h) => h.eventsOf('tplfx').filter((e) => e[2] === 'map_v079_buff01').map((e) => e[1]);
+
+test('规程 乌萨斯: the chain link over the member that knocks a unit out — one for a crowd at once, none without a gain', () => {
+  const chess = { u_a: op('u_a', { bonds: ['ursusShip'] }), v_a: op('v_a', { bonds: ['ursusShip'] }), n_a: op('n_a') };
+  const units = [{ chessId: 'u_a', row: 10, col: 3 }, { chessId: 'v_a', row: 10, col: 4 }, { chessId: 'n_a', row: 11, col: 3 }];
+  const fight = (layers, active = true) => regulation({ chess, units, bonds: { ursusShip: { ...on(layers), active } }, foes: [[12, 9], [12, 9], [12, 9], [12, 9]] });
+  const kill = (h, by) => h.b.dealDamage(by, h.b.enemies.find((e) => e.alive), { amount: 1e9, type: 'true' });
+
+  const h = fight(0), u = h.unit('u_a'), v = h.unit('v_a');
+  assert.deepEqual(links(h), [], 'premise: none before a knock-out');
+  kill(h, u); kill(h, u); kill(h, v);
+  assert.equal(h.eventsOf('layer').length, 3, 'every knock-out gains');
+  assert.deepEqual(links(h), [u.id, v.id], 'one each at that moment');
+  h.step(2);
+  kill(h, u);
+  assert.deepEqual(links(h), [u.id, v.id, u.id], 'a later one again');
+
+  const other = fight(0);
+  kill(other, other.unit('n_a'));
+  assert.deepEqual(links(other), [], 'not a member');
+  const full = fight(999);
+  kill(full, full.unit('u_a'));
+  assert.deepEqual([links(full), full.eventsOf('layer').length], [[], 0], 'the cap leaves no gain');
+  const off = fight(0, false);
+  kill(off, off.unit('u_a'));
+  assert.deepEqual(links(off), [], 'the bond is off');
+});
+
+test('规程 多功能补剂: the chain link over its wearer, one per gain however many bonds rose, none past its limit', () => {
+  const h = regulation({
+    chess: { t_a: op('t_a', { bonds: ['ursusShip', 'kazimierzShip'], stats: { atk: 0 } }) },
+    units: [{ chessId: 't_a', row: 10, col: 4, items: ['chess_item_3_13_e_a'] }], bonds: { ursusShip: on(), kazimierzShip: on() }, foes: [[12, 9]],
+  });
+  const u = h.unit('t_a'), hit = () => h.b.dealDamage(u, h.b.enemies[0], { amount: 100, type: 'true' });
+  hit();
+  assert.equal(h.eventsOf('layer').length, 2, 'two bonds rose');
+  assert.deepEqual(links(h), [u.id]);
+  for (let i = 0; i < 20; i++) { h.step(1); hit(); }
+  assert.equal(h.b.tempLayerGainsOf('p1').ursusShip, 12, 'premise: its limit in a battle');
+  assert.equal(links(h).length, 12);
+});
+
+test('every gain goes through the entry points that show the effect: S.gainLayers in a battle, ctx.addLayers with `over` in the prep', () => {
+  const root = new URL('../../server/', import.meta.url);
+  const files = readdirSync(root, { recursive: true }).map((f) => String(f).replaceAll('\\', '/')).filter((f) => f.endsWith('.js'));
+  const battle = [], prep = [], bare = [];
+  for (const f of files) {
+    readFileSync(new URL(f, root), 'utf8').split('\n').forEach((line, i) => {
+      if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
+      if (/\bbattle\.addLayers\(/.test(line)) battle.push(f);
+      if (!/\bctx\.addLayers\(/.test(line)) return;
+      prep.push(f);
+      // a 特质's own piece shows its 特质's effect (EffectDispatcher._traitFx)
+      if (!f.startsWith('sim/content/garrisons/prep/') && !/\bover: /.test(line)) bare.push(`${f}:${i + 1}`);
+    });
+  }
+  assert.deepEqual(battle, ['sim/content/support/index.js'], 'a battle gain calls S.gainLayers, which shows the effect (docs/rules/fx.md 「특질 발동 이펙트」)');
+  assert.ok(prep.length >= 10, 'the scan found the prep gains');
+  assert.deepEqual(bare, [], 'a prep gain names the piece it comes from (`over: uid`), or `over: null` when it is of no one piece (docs/rules/fx.md 「특질 발동 이펙트」)');
 });

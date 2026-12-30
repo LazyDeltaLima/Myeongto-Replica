@@ -46,7 +46,7 @@
 // Prep-only bands (economy / shop / grants / layers at prep end or round start) live in bands/meta.js.
 
 import {
-  num, buffsOf, bandRecord, isOp, onField, isElite, tierOf, isMember, activeBondIds, playerOps, passiveBuff, fxOn, tplFx, layerHint,
+  num, buffsOf, bandRecord, isOp, onField, isElite, tierOf, isMember, activeBondIds, playerOps, passiveBuff, fxOn, tplFx,
   matchBands, gainLayers, baseChessId, isGroundOp, directMods, effectRecord, battleStore, tileKey,
 } from '../support/index.js';
 import { COLS } from '../../constants.js';
@@ -199,7 +199,6 @@ const BY_KEY = {
       const n = byLevel ? tierOf(u) : Math.max(1, Math.floor(num(p.value, 1)));
       if (gainLayers(battle, { playerId: ps.playerId, bonds: bond, n, requireActive: true, source: u, reason: 'band' }) > 0) {
         fxOn(battle, 'layer', u, keyOf(bandId), bandId, { bond, n });
-        layerHint(battle, u, bond); // the template's AutoChessTriggerGarrisonAbility on BUFF_OWNER, the operator knocked out
       }
     });
   },

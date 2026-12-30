@@ -158,7 +158,7 @@ function devour(battle, pid, bb, members) {
     if (!layered.has(t)) {
       layered.add(t);
       // [eat_mark] ON_BUFF_LATE_ENABLE: AutoChessTriggerGarrisonAbility on BUFF_OWNER, the marked unit
-      if (S.gainLayers(battle, { playerId: pid, bonds: 'egirShip', n: S.tierOf(t), source: m, reason: 'bond' }) > 0) S.layerHint(battle, t, 'egirShip');
+      S.gainLayers(battle, { playerId: pid, bonds: 'egirShip', n: S.tierOf(t), source: m, over: t, reason: 'bond' });
     }
   }
 }

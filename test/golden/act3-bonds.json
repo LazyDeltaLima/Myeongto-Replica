@@ -89,7 +89,7 @@
       ],
       "enemies": {"enemy_1006_shield_3":[3,1,2,13288,268485],"enemy_1043_zomsbr":[23,20,3,2926,307013],"enemy_1402_tgshd_2":[4,3,1,1683,253218]},
       "hooks": [1,48,2460,154,154,1196,1208,4116,30,43,11,11,10,7603,52,13,30,6,1,33,14,1,0],
-      "events": {"atk":177,"castHit":2,"deploy":15,"die":37,"dmg":1208,"engage":8,"face":19,"fx":272,"heal":18,"layer":14,"leak":6,"skill":22,"spawn":48,"status":151,"swing":165,"tplfx":1},
+      "events": {"atk":177,"castHit":2,"deploy":15,"die":37,"dmg":1208,"engage":8,"face":19,"fx":272,"heal":18,"layer":14,"leak":6,"skill":22,"spawn":48,"status":151,"swing":165,"tplfx":14},
       "fx": {"aoe":6,"burst":1,"drone":21,"ebnhlzVolley":1,"expose":128,"frostNova":2,"garrison":1,"haul":30,"kitHit":30,"mysticHeld":2,"mysticStore":21,"pull":2,"summon":6,"veenBounce":10,"veenVolley":8,"zone":3},
       "snaps": "68c92592 bb615551 edaf038f c84d27f9 89e4a986 64022f42 a1c1adb8 b5fb73d1 e833bd0c"
     },
@@ -2083,7 +2083,7 @@
       ],
       "enemies": {"enemy_1166_dusbr":[15,15,0,218,55987],"enemy_1169_duphlx":[5,5,0,335,24883],"enemy_1170_dushld":[2,2,0,1649,17418]},
       "hooks": [1,33,1789,202,202,358,370,287,22,22,10,6,0,8511,86,22,22,0,1,22,12,0,0],
-      "events": {"atk":229,"castHit":5,"deploy":8,"die":22,"dmg":370,"engage":6,"face":23,"fx":23,"heal":6,"layer":12,"skill":16,"spawn":33,"status":255,"swing":215,"tplfx":4,"voidHit":1},
+      "events": {"atk":229,"castHit":5,"deploy":8,"die":22,"dmg":370,"engage":6,"face":23,"fx":23,"heal":6,"layer":12,"skill":16,"spawn":33,"status":255,"swing":215,"tplfx":14,"voidHit":1},
       "fx": {"charges":12,"firewall":1,"frostNova":5,"garrison":2,"kitHit":1,"substitute":1,"swap":1},
       "snaps": "6561c09c f503c838 f54a9cec f7e87480 36e036c0 0bf1cc1f"
     },

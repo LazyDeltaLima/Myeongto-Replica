@@ -5063,10 +5063,13 @@ ParticleSystem`(`orderRows`·`trailTex`·`ghost`·`ghostTrails`, 정점 셰이�
 - 클라의 전투 중 중첩 증가는 모두 `AutoChessGarrisonManager._TriggerGarrisonStatusRefresh`를 지난다. 한 번 불릴 때 맹약이 몇 개 오르든, 하나라도 올랐으면 사건 하나를 그 유닛의 칸과 함께 낸다. `AutoChessEffectManager`가 받아 그 칸에 이 이펙트를 만들고 소리를 낸다(audio.md 「맹약 층 효과음」). 글자나 맹약 아이콘은 없다. 전에 화면 위쪽 가운데에 띄우던 맹약 아이콘과 「+N」은 우리가 만든 것이라 없앴다(관리자 결정 2026-12-28).
 - 유닛은 버프 템플릿의 `AutoChessTriggerGarrisonAbility` `_target`이다: 특질은 그 보유자, 에기르 맹약은 삼켜진 유닛(`act1autochess_bond_eff_egir[eat_mark]`), 전략 클레멘티아는 쓰러진 오퍼레이터(`act1autochess_band13_buff`).
 - 맹약의 빛은 0–0.2초 기다렸다가(`_delayToPlay`) 0.5초 동안 배속과 무관하게 `AUTOCHESS_BOUND_BAR`로 날아가 끝난다(`FlyToPredefinedLocation`, InQuad — 「RandomEmitter · FlyToPredefinedLocation」). 그 자리는 전투 HUD 프리팹의 `BoundBarAnchor`: 1280×720 캔버스에서 가로 가운데, 위에서 35. 우리 라운드 표시줄의 가운데(위에서 34)와 같은 자리라 `fxgame.js FLY_PLACE`가 `.gtop__center`를 쓴다. 맹약 줄 바로 위이고, 맹약 줄을 접어도 같다.
-- 자료: `tools/build-data.mjs`가 그 표의 값을 맹약 특질의 `eventEffect`(garrisons.json)와 맹약의 `gainEffect`(bonds.json)에 적는다. 특질은 앞의 것을(`shared/traitFx.js`), 특질이 아닌 증가는 뒤의 것을 읽는다(`content/support/index.js layerHint`: 에기르, 클레멘티아 — 규정도 같은 템플릿이라 ∞).
-- [ASSUMED·CN: 두 함수가 CN에만 있어 사건을 내는지 못 읽음] 규정에만 있는 증가 둘(우르수스 맹약의 처치, 장비 다기능 보충제)에도 ∞이 뜨는지는 모른다. 지금은 안 튼다. 둘은 버프 템플릿 노드 `AutoChessAddBondStackCount`(`_isTemp`, 대상 BUFF_OWNER)로 중첩을 올리고, ∞을 내는 특질·에기르·클레멘티아는 다른 노드 `AutoChessTriggerGarrisonAbility`를 쓴다. 둘은 같은 노드라 하나가 공식 화면에서 확인되면 다른 하나도 따른다.
-- 전략 스즈란의 액티브(「획득 시」 특질을 다시 돌림)가 띄우는 ∞은 그 둘의 근거가 아니다: 정비에서 특질을 다시 돌리는 길이라 전투의 버프 노드를 안 지난다.
-- 정비에서 특질이 아닌 증가(전략·아이템·임기응변)는 서버 방송(`AutoChessBroadcastParser.BondEffect`)이 칸을 실어 보낼 때만 뜬다 [ASSUMED·서버: 서버가 언제 보내는지는 클라에 없음]. 지금은 안 튼다.
+- 자료: `tools/build-data.mjs`가 그 표의 값을 맹약 특질의 `eventEffect`(garrisons.json)와 맹약의 `gainEffect`(bonds.json)에 적는다. 전투의 증가와 정비에서 특질이 아닌 증가는 뒤의 것을, 정비의 특질은 앞의 것을 읽는다(`shared/traitFx.js`).
+- **규정에만 있는 증가 둘**(우르수스 맹약의 처치, 장비 다기능 보충제)도 같은 이펙트다. 둘은 버프 템플릿의 같은 노드 `AutoChessAddBondStackCount`(대상 BUFF_OWNER)로 중첩을 올린다. 공식 규정 화면에서 우르수스 오퍼레이터 헬라그가 적을 처치해 우르수스 중첩이 오르는 순간 그의 머리 위에 ∞이 뜬다(관리자 확인 2026-12-30). 다기능 보충제는 같은 노드라 따른다.
+- **전투의 구현**: 중첩을 올리는 길은 `content/support/index.js gainLayers` 하나이고, 층이 실제로 올랐으면 그 안에서 이펙트를 낸다. 맹약이 몇 개 오르든 한 번이고, 유닛은 `over`(기본은 `source`)다. 특질 밖의 증가는 한 유닛에 한 틱 한 번만 낸다: 한 번에 여럿을 쓰러뜨리면 같은 그림이 같은 자리에 적 수만큼 겹치기 때문이다(우리 규칙, 공식이 겹쳐 그리는지는 안 봄).
+- **정비에서 특질이 아닌 증가**: 공식은 서버 방송(`AutoChessBroadcastParser.BondEffect`)이 칸을 실어 보낼 때만 뜬다. 기물에서 나온 증가에는 모두 띄운다 [ASSUMED·서버: 서버가 언제 보내는지는 클라에 없음 — 관리자 결정 2026-12-30, 잠정]. `ctx.addLayers`의 `over`에 그 기물을 적으면 처리기가 끝난 뒤 기물마다 `m.trait` 하나를 보낸다(`server/match/effectsMeta.js _withGainFx`).
+  - 띄우는 것: 장비 신분인식표(맹약, 쓴 오퍼레이터)·위수 추천서(규정, 착용자), 전략 와파린(두 시즌, 뽑힌 오퍼레이터)·프로바이조의 액티브(규정, 고른 오퍼레이터).
+  - 안 띄우는 것(설 기물이 없음, `over: null`): 임기응변 카드, 조력 맹약의 정비 끝 증가, 라운드 시작에 켜진 맹약을 모두 올리는 전략 위(맹약), 고른 오퍼레이터를 팔고 켜진 맹약을 모두 올리는 전략 미후네 코헤이의 액티브(규정). 전투 뒤 결산의 합산은 새 증가가 아니다.
+  - 정비가 끝나는 순간의 증가(와파린, 위수 추천서, 정비 끝 특질)는 전투 화면이 먼저 뜨면 안 보인다(`render/fxtrait.js`가 정비 화면에서만 틂).
 
 **규정의 그 밖의 특질**: 규정 특질 표(`garrisonDataDict`)의 새 필드 `eventEffect`는 특질이 발동할 때 그 오퍼레이터 머리 위에 뜨는 이펙트다. CN `battle/prefabs/effects/map.ab`의 `map_v079_buff01`–`04`는 모두 같은 꼴(아이콘 두 장 + 빛, 0.6초, `_spawnLocation` 4 머리)이고, 아이콘만 특질 종류 아이콘(`eventTypeIcon`)과 하나씩 맞는다.
 
@@ -5083,7 +5086,7 @@ ParticleSystem`(`orderRows`·`trailTex`·`ghost`·`ghostTrails`, 정점 셰이�
 - **정비**: 서버 디스패처가 특질 처리기를 돌린 뒤(`server/match/effectsMeta.js _traitFx`) 그 기물의 주인에게만 실시간 `m.trait { uid, fx }`를 보낸다(재접속 때 다시 보내지 않음, `m.layer`와 같음). 가격(`onPrice`, 「구매 가격 N」)은 사건이 아니라 안 보낸다. 투자자의 반복은 한 번으로 보낸다. 처리기가 아무것도 바꾸지 않으면(조건이 안 맞음 — 같은 줄 3명 미만, 꺼진 맹약 등) 보내지 않는다: 그 방의 플레이어 상태를 돌리기 앞뒤로 비교한다(`traitState`, 사람 자리만 — 서버 부하 측정·추정과 대안은 그 함수 주석) — 관리자 결정 2026-11-12, 잠정 [추정·화면: 공식 화면에서 조건이 안 맞은 특질을 아직 못 봄]. 브라우저는 `render/fxtrait.js` 대기열에 넣고, 정비 화면이 그 기물의 보기(`p:<uid>`)가 생기면 한 번 튼다(`fxgame templateOnce`, 2초 안에 안 생기면 버림 — 산 기물의 `m.private`보다 먼저 옴).
 - 추출: `fx_extract.py --bundle common --prefab common_067_trail_01`(EN), `fx_extract.py --client cn --bundle map --match '^map_v079_buff0[1-4]$'`(색인 `sources`에 `client: 'cn'`).
 - 확인: `test/content/garrisons_act3_fx.test.js`(표의 아이콘 ↔ 프리팹, 파피루스 스킬마다 교차한 칼, 층수 특질의 ∞, 비이·꺼진 맹약은 없음), `test/match/trait-fx.test.js`(실제 `g.buy`로 산 스노우헌터, 「획득 시」 다시 돌리기, 투자자 반복, 같은 줄 3명 조건이 안 맞으면 없음·맞으면 있음, 맹약의 마터호른은 빛 하나), `test/render/trait-event-fx.test.js`(대기열·보기 기다림·전투 중 안 틂, 이펙트 층의 `statusOnce`·`tplfx`, 추출물 넷의 아이콘·머리 자리). 시뮬·서버 연결을 되돌리면 각 둘이 실패한다.
-- 재발 방지: `test/content/layer_hint_fx.test.js`(두 시즌의 모든 맹약·맹약 특질이 이름을 가짐, 특질·에기르·클레멘티아가 한 번씩 맞는 유닛에), `test/render/layer-trail-fx.test.js`(빛이 유닛에서 표시줄까지 날아가 끝남, 정비·전투).
+- 재발 방지: 전투는 원인 제거 — `gainLayers`가 이펙트까지 낸다. `test/content/layer_hint_fx.test.js`(두 시즌의 모든 맹약·맹약 특질이 이름을 가짐, 특질·에기르·클레멘티아·우르수스·다기능 보충제가 한 번씩 맞는 유닛에, 전투의 다른 증가 길과 `over`를 안 적은 정비 증가가 없음), `test/render/layer-trail-fx.test.js`(빛이 유닛에서 표시줄까지 날아가 끝남, 정비·전투).
 
 ## 규정 특수 적 항목·호위 (2026-11-12, 공식 클라에서 확인)
 

@@ -106,7 +106,7 @@ const ITEM_HANDLERS = {
   use_equip_reward_char_chess_bond_layer: {
     onEquip(ctx, ev) {
       const n = int(paramsOf(ctx, ev.item).layer, 3);
-      for (const b of ctx.pieceBonds(ev.target.uid)) ctx.addLayers(b, n, { requireActive: false, reason: 'item' });
+      for (const b of ctx.pieceBonds(ev.target.uid)) ctx.addLayers(b, n, { requireActive: false, reason: 'item', over: ev.target.uid });
     },
   },
   use_equip_reward_random_char_chess_in_shop: {

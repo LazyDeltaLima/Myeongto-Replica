@@ -354,7 +354,7 @@ PREP.push(
       const { piece, holder } = ctx.source;
       if (!piece || !holder) return;
       const n = int((buffP(ctx, piece.id, 'prep_end_act_bond') || {}).count, 1);
-      for (const b of ctx.pieceBonds(holder.uid)) if (ctx.bondActive(b)) ctx.addLayers(b, n, { requireActive: true, reason: 'item' });
+      for (const b of ctx.pieceBonds(holder.uid)) if (ctx.bondActive(b)) ctx.addLayers(b, n, { requireActive: true, reason: 'item', over: holder.uid });
     },
   })],
 );

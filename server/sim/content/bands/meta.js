@@ -173,7 +173,7 @@ K.prep_finish_char_bond_add_layer = (ps, bandId, stage) => ({
     }
     for (const t of [...byTier.keys()].sort((a, b) => a - b)) {
       const p = ctx.rng.pick(byTier.get(t));
-      for (const b of metaBonds(ctx, p)) ctx.addLayers(b, n, { requireActive, reason: 'band' });
+      for (const b of metaBonds(ctx, p)) ctx.addLayers(b, n, { requireActive, reason: 'band', over: p.uid });
     }
   },
 });
@@ -352,9 +352,9 @@ K.round_start_bond_check_gain_layer = (ps) => ({
     if (ctx.round !== int(p.round, -1)) return;
     const active = Object.entries(ctx.bonds()).filter(([, b]) => b && b.active).map(([id]) => id);
     if (active.length === int(p.factioncount, 1)) {
-      for (const b of active) ctx.addLayers(b, int(p.count1, 0), { requireActive: true, reason: 'band' });
+      for (const b of active) ctx.addLayers(b, int(p.count1, 0), { requireActive: true, reason: 'band', over: null });
     } else {
-      for (const b of active) ctx.addLayers(b, int(p.count2, 0), { requireActive: true, reason: 'band' });
+      for (const b of active) ctx.addLayers(b, int(p.count2, 0), { requireActive: true, reason: 'band', over: null });
     }
   },
 });
@@ -908,7 +908,7 @@ K.skill_act_bond_grow_garr_cnt = (ps) => ({
     const step = Math.floor(uses / Math.max(1, int(p.n, 1))) * int(p.delta_count, 0);
     const max = int(p.max_count, Infinity);
     const n = Math.min(Number.isFinite(max) && max > 0 ? max : Infinity, int(p.initial_count, 0) + step);
-    for (const b of bonds) ctx.addLayers(b, n, { requireActive: true, reason: 'band' });
+    for (const b of bonds) ctx.addLayers(b, n, { requireActive: true, reason: 'band', over: v.uid });
     ctx.incCounter(BOND_USES, 1);
     ev.handled = true;
   },
@@ -997,7 +997,7 @@ K.skill_sell_char_bond_layer = () => ({
     if (!v) return nothing(ev, 'no operator');
     const tier = Math.max(1, v.tier ?? 1);
     if (!ctx.sell(v.uid)) return nothing(ev, 'not sold');
-    for (const [b, st] of Object.entries(ctx.bonds())) if (st && st.active) ctx.addLayers(b, tier, { requireActive: true, reason: 'band' });
+    for (const [b, st] of Object.entries(ctx.bonds())) if (st && st.active) ctx.addLayers(b, tier, { requireActive: true, reason: 'band', over: null });
     ev.handled = true;
   },
 });

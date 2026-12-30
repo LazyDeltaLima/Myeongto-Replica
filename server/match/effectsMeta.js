@@ -247,6 +247,29 @@ export class EffectDispatcher {
     this._errKeys = new Set();
     /** `${key}.${hook}: message` → { count, stack } (diagnostics, tools/matchrun.mjs --errors) */
     this.errorsByKey = new Map();
+    /** The pieces the running handler's layer gains show on (ctx.addLayers `over`): uid → prefab. @type {Map<number, string> | null} */
+    this._gainFx = null;
+  }
+
+  /**
+   * A layer gain of the running handler shows the season's gain effect (bonds.json `gainEffect`) over the piece `uid`:
+   * one m.trait per piece when the handler is done, however many bonds rose (_withGainFx).
+   * @param {number} uid @param {string | null | undefined} fx
+   */
+  noteGainFx(uid, fx) {
+    if (fx && this._gainFx && !this._gainFx.has(uid)) this._gainFx.set(uid, fx);
+  }
+
+  /**
+   * Run a handler and then send the gain effects its ctx.addLayers named (noteGainFx). A 特质 shows its own effect
+   * instead (_traitFx), a preview none. The gains dispatch onLayers: the handlers that runs collect their own.
+   * @param {PlayerState} ps @param {MetaSource} source @param {() => void} run
+   */
+  _withGainFx(ps, source, run) {
+    const outer = this._gainFx;
+    const gains = this._gainFx = source.kind !== 'garrison' && !this.preview && this._showsFx(ps) ? new Map() : null;
+    try { run(); } finally { this._gainFx = outer; }
+    if (gains) for (const [uid, fx] of gains) this.m.sendTo(ps.playerId, { t: 'm.trait', uid, fx });
   }
 
   /** @param {string} key @param {string} hook @param {unknown} e what the handler threw */
@@ -278,9 +301,11 @@ export class EffectDispatcher {
     } else ctx = makeCtx(this.m, ps, source, hook, ev);
     const fx = source.kind === 'garrison' && !this.preview ? this._traitFx(ps, hook, source) : null;
     const before = fx ? traitState(this.m) : null;
-    for (let i = 0; i < repeat; i++) {
-      try { fn.call(handler, ctx, ev); } catch (e) { this._report(key, hook, e); }
-    }
+    this._withGainFx(ps, source, () => {
+      for (let i = 0; i < repeat; i++) {
+        try { fn.call(handler, ctx, ev); } catch (e) { this._report(key, hook, e); }
+      }
+    });
     // fx: _traitFx answers only for a source piece with a uid
     if (fx && traitState(this.m) !== before) this.m.sendTo(ps.playerId, { t: 'm.trait', uid: /** @type {Piece} */ (source.piece).uid, fx });
   }
@@ -296,9 +321,13 @@ export class EffectDispatcher {
    */
   /** @param {PlayerState} ps @param {string} hook @param {MetaSource} source */
   _traitFx(ps, hook, source) {
-    if (hook === 'onPrice' || !Number.isInteger(source.piece?.uid) || typeof this.m.sendTo !== 'function') return null;
-    if (!ps || ps.isBot || ps.left || !ps.connected) return null;
+    if (hook === 'onPrice' || !Number.isInteger(source.piece?.uid) || !this._showsFx(ps)) return null;
     return traitEventFx(source.garrison);
+  }
+
+  /** Whether the player is there to see an effect: a connected human seat. @param {PlayerState} ps */
+  _showsFx(ps) {
+    return typeof this.m.sendTo === 'function' && !!ps && !ps.isBot && !ps.left && !!ps.connected;
   }
 
   /** 获得时 multiplier from 投资人 (investShip): ×2 while active, ×3 at ≥ 100 layers (research 02 §3.17). */
@@ -563,7 +592,7 @@ export class EffectDispatcher {
     this.depth++;
     try {
       const ctx = makeCtx(this.m, ps, { ...source, key }, hook, ev);
-      try { fn.call(h, ctx, ev); } catch (e) { this._report(key, hook, e); }
+      this._withGainFx(ps, source, () => { try { fn.call(h, ctx, ev); } catch (e) { this._report(key, hook, e); } });
     } finally {
       this.depth--;
     }
@@ -846,7 +875,17 @@ export function makeCtx(m, ps, source, hook, ev = null, preview = null) {
     setPrice: (/** @type {number} */ v) => { if (hook === 'onPrice' && priced && Number.isFinite(v)) priced.price = Math.max(0, v); return priced ? priced.price : null; },
 
     // ---- layers
-    addLayers: (/** @type {string} */ bondId, /** @type {number} */ n, /** @type {{ requireActive?: boolean, reason?: string }} */ opts = {}) => ps.addLayers(bondId, n, { requireActive: !!opts.requireActive, reason: opts.reason || source.key || '' }),
+    /**
+     * `over`: the uid of the player's piece the gain comes from, where the season's gain effect shows (a 特质's own piece
+     * shows its 特质's effect: _traitFx). null: a gain of no one piece — a round's settlement, a strategy or a card for every
+     * active bond. [ASSUMED·CN·server: when the server names a tile for such a gain is not in the client] every gain of a piece
+     * shows it — provisional, maintainer decision 2026-12-30 (docs/rules/fx.md 「특질 발동 이펙트」).
+     */
+    addLayers: (/** @type {string} */ bondId, /** @type {number} */ n, /** @type {{ requireActive?: boolean, reason?: string, over?: number | null }} */ opts = {}) => {
+      const add = ps.addLayers(bondId, n, { requireActive: !!opts.requireActive, reason: opts.reason || source.key || '' });
+      if (add > 0 && opts.over != null) m.dispatcher?.noteGainFx(opts.over, gd.bond(bondId)?.gainEffect);
+      return add;
+    },
     /** Turn up to `n` of those 临时层数 into fixed layers (SERVER_CONVERT_TEMP_BOND*); returns the layers converted. */
     convertTempLayers: (/** @type {string} */ bondId, /** @type {number} */ n) => {
       const left = Math.max(0, Math.floor(Number(ps.tempLayers && ps.tempLayers[bondId]) || 0));

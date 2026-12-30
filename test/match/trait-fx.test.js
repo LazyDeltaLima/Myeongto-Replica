@@ -3,11 +3,11 @@
 // its 「获得时」 runs again (铃兰's 指令: the dispatcher's triggerGarrisons); 投资人's repeat is one; a 特质 whose condition
 // fails (「若同一行有3名干员」 short of three) sends nothing (a maintainer decision, provisional); a shop price (onPrice)
 // sends nothing; the default season sends its bond 特质 (the light that flies
-// to the bond bar) and no other.
+// to the bond bar) and no other. A gain of a piece that is no 特质's (its equipment, a strategy that picks it) sends one too.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ACT3_ON_BASE_FIELD } from '../helpers/seasonPieces.js';
-import { makeMatch, give } from './harness.js';
+import { makeMatch, give, giveItem, legalTileFor } from './harness.js';
 import { tileKey } from '../../server/match/board.js';
 import { registryFor } from '../../server/match/effectsMeta.js';
 import { S2C } from '../../shared/protocol.js';
@@ -96,4 +96,50 @@ test('the default season: 角峰\'s 获得时 raises two bonds and sends one m.t
   assert.equal(h.sent.filter(([, msg]) => msg.t === 'm.layer').length, 2);
   const piece = [...p.hand, ...p.board.values()].find((x) => x && x.id === 'chess_char_1_02_a');
   assert.deepEqual(traits(h), [['p_0', { t: 'm.trait', uid: piece.uid, fx: 'common_067_trail_01' }]]);
+});
+
+test('规程: a gain of one piece that is no 特质\'s — 但书\'s 指令, 卫戍推荐信, 华法琳 — sends one m.trait per piece, whatever the bonds; none for a gain that added nothing', (t) => {
+  const { h, m, ps } = act3(t);
+  const LINK = 'map_v079_buff01';
+  for (const l of [...ps.board.keys()]) ps.board.delete(l);
+  const p = give(m, ps, SNOW, 'board', legalTileFor(m, ps, SNOW));
+  for (const b of ['kjeragShip', 'preciShip']) ps.bondCountBonus[b] = 12;
+  ps.recompute();
+  assert.ok(ps.bonds.kjeragShip.active && ps.bonds.preciShip.active, 'premise: two active bonds');
+  const mine = () => traits(h).map(([to, msg]) => [to, msg.uid, msg.fx]);
+
+  m.round = 4; // its stage unlocks
+  ps.bandId = 'band_jenga'; ps.counters = {};
+  h.sent.length = 0;
+  assert.deepEqual(m.handle(ps.playerId, { t: 'g.bandSkill', uid: p.uid }), { ok: true });
+  assert.ok(h.sent.filter(([, msg]) => msg.t === 'm.layer').length >= 2, 'the bonds rose');
+  assert.deepEqual(mine(), [[ps.playerId, p.uid, LINK]]);
+
+  ps.bandId = 'band_amiya';
+  p.items.push(giveItem(m, ps, 'chess_item_2_08_e_a'));
+  h.sent.length = 0;
+  m.dispatch(ps, 'onPrepEnd', {});
+  assert.deepEqual(mine(), [[ps.playerId, p.uid, LINK]], '卫戍推荐信: its wearer');
+  p.items.length = 0;
+
+  ps.bandId = 'band_takecare';
+  h.sent.length = 0;
+  m.dispatch(ps, 'onPrepEnd', {});
+  assert.deepEqual(mine(), [[ps.playerId, p.uid, LINK]], '华法琳: the operator picked');
+
+  for (const b of Object.keys(ps.layers)) ps.layers[b] = 999;
+  h.sent.length = 0;
+  m.dispatch(ps, 'onPrepEnd', {});
+  assert.deepEqual(mine(), [], 'at the cap nothing rises');
+});
+
+test('the default season: 随身身份牌 sends the light over the operator it was used on', (t) => {
+  const h = makeMatch({ mode: 'coop', humans: 2, fake: true }).start().toPrep(1);
+  t.after(() => h.m.dispose());
+  const ps = h.ps('p_0'), p = give(h.m, ps, 'chess_char_1_02_a', 'board', legalTileFor(h.m, ps, 'chess_char_1_02_a'));
+  const tag = giveItem(h.m, ps, 'chess_item_1_04_e_a');
+  h.sent.length = 0;
+  assert.ok(h.m.handle('p_0', { t: 'g.equip', itemUid: tag.uid, targetUid: p.uid }).ok);
+  assert.ok(h.sent.some(([, msg]) => msg.t === 'm.layer'), 'the bonds rose');
+  assert.deepEqual(traits(h), [['p_0', { t: 'm.trait', uid: p.uid, fx: 'common_067_trail_01' }]]);
 });

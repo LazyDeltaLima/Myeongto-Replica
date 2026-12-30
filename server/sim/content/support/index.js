@@ -492,11 +492,17 @@ export function tplFx(battle, target, effectKey, source = null) {
 }
 
 /**
- * The season's effect for a gain of `bondId`'s layers that comes from no 特质 (bonds.json `gainEffect`, shared/traitFx.js) on
- * `unit`: the unit the client's AutoChessTriggerGarrisonAbility names, once per trigger that added layers. Display only.
- * @param {Battle} battle @param {Unit} unit @param {string} bondId
+ * The season's effect for a gain of `bondId`'s layers (bonds.json `gainEffect`, shared/traitFx.js) on `unit`. Display only.
+ * `once`: at most one per unit and tick — an operator's splash that knocks out a crowd would draw the same picture on
+ * itself once per enemy.
+ * @param {Battle} battle @param {Unit} unit @param {string} bondId @param {boolean} once
  */
-export function layerHint(battle, unit, bondId) {
+function layerHint(battle, unit, bondId, once) {
+  if (once) {
+    const at = battleStore(battle, 'support:layerHintAt', () => new Map());
+    if (at.get(unit) === battle.time) return;
+    at.set(unit, battle.time);
+  }
   tplFx(battle, unit, bondRecord(bondId, battle)?.gainEffect);
 }
 
@@ -527,18 +533,24 @@ export function battleStore(battle, ns, init = () => ({})) {
  *   reason         'garrison' for 特质 gains (魔王 only boosts those), else 'bond' / 'item' / 'band' / 'choice'
  *   cap, capKey    per-battle cap per (capKey, bond) — "每场战斗至多N层"; hook extras (魔王) don't count toward it
  *   temp           临时层数 (卫戍协议：规程): layers for this battle only (Battle.addLayers `temp`)
+ *   over           the unit the season's gain effect shows on (default `source`), once per call that added layers, however
+ *                  many bonds rose: the template node's `_target` — AutoChessTriggerGarrisonAbility (a 特质's holder, the
+ *                  unit 阿戈尔 devours, the operator knocked out under 克莱门莎) and 规程's AutoChessAddBondStackCount (乌萨斯's
+ *                  knock-out, 多功能补剂: BUFF_OWNER; official 规程 screen, 赫拉格's knock-out, confirmed by the maintainer
+ *                  2026-12-30). docs/rules/fx.md 「특질 발동 이펙트」
  * Returns the layers actually added (sum over bonds).
  * @param {Battle | null | undefined} battle
  * @param {{ playerId?: string | null, bonds?: string|readonly string[], n?: number, requireActive?: boolean, source?: Unit|null,
- *   reason?: string, cap?: number, capKey?: string|null, temp?: boolean }} [opts]
+ *   reason?: string, cap?: number, capKey?: string|null, temp?: boolean, over?: Unit|null }} [opts]
  */
-export function gainLayers(battle, { playerId, bonds, n, requireActive = true, source = null, reason = 'content', cap = Infinity, capKey = null, temp = false } = {}) {
+export function gainLayers(battle, { playerId, bonds, n, requireActive = true, source = null, reason = 'content', cap = Infinity, capKey = null, temp = false, over = source } = {}) {
   if (!battle || !battle.flags || !battle.flags.layerGainsEnabled || playerId == null) return 0;
   const k0 = Math.floor(num(n, 0));
   if (!(k0 > 0)) return 0;
   const list = Array.isArray(bonds) ? bonds : [bonds];
   const caps = capKey != null && Number.isFinite(cap) ? battleStore(battle, 'support:layerCaps', () => new Map()) : null;
   let total = 0;
+  let rose = '';
   for (const b of list) {
     if (typeof b !== 'string' || !b) continue;
     if (requireActive && !bondActive(battle, playerId, b)) continue;
@@ -553,9 +565,11 @@ export function gainLayers(battle, { playerId, bonds, n, requireActive = true, s
     const added = battle.addLayers(playerId, b, k, reason, { source, temp });
     if (added > 0) {
       total += added;
+      rose ||= b;
       if (ck) caps.set(ck, (caps.get(ck) ?? 0) + k);
     }
   }
+  if (rose && over) layerHint(battle, over, rose, reason !== 'garrison');
   return total;
 }
 

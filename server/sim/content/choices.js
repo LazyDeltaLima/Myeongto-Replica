@@ -264,7 +264,7 @@ function applyTactic(ctx, ev) {
       }
       case KEY.addLayer: {
         const bonds = String(p.bond_list ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-        for (const bondId of bonds) ctx.addLayers(bondId, count, { requireActive: false, reason: 'choice' });
+        for (const bondId of bonds) ctx.addLayers(bondId, count, { requireActive: false, reason: 'choice', over: null });
         break;
       }
       case KEY.gainCoin:

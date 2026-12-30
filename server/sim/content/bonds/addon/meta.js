@@ -24,7 +24,7 @@ const deputPart = () => ({
     const add = me.tier >= 2 ? n(p.more_layer, n(p.layer)) : n(p.layer);
     if (!(add > 0)) return;
     const active = Object.entries(ctx.bonds()).filter(([, b]) => b && b.active).map(([id]) => id);
-    for (const id of active) ctx.addLayers(id, add, { requireActive: true, reason: 'bond:deputShip' });
+    for (const id of active) ctx.addLayers(id, add, { requireActive: true, reason: 'bond:deputShip', over: null });
   },
 });
 
