@@ -361,7 +361,9 @@ function kitLeaderMisc(key, ab, e) {
       // its client shield: enemy_mdrock_s_2[shield][refresh] creates the layers [shield_a] / [shield_b] / [shield_c], each
       // with the whole `dynamic` (CreateBuff copies the buff's blackboard) — 3 × 5500 = PRTS 「可吸收16500法术伤害的屏障」
       // (docs/rules/sim.md 「리더 방벽 층 셋」); the HP / ASPD bonus ([shield][buff]) ends with the last layer
-      const bar = artsBarrier(s ? s.bb.dynamic ?? 0 : T(ab, 'shield.dynamic') ?? 0, { key: 'ab:rockPower',
+      // `later`: the passive that creates the first layers does it at ON_BUFF_START, which a buff of `OnInit` runs at the first
+      // tick (`BuffContainer.NewBuff` starts a buff at once only on an inited owner)
+      const bar = artsBarrier(s ? s.bb.dynamic ?? 0 : T(ab, 'shield.dynamic') ?? 0, { key: 'ab:rockPower', later: true,
         layers: ['enemy_mdrock_s_2[shield_a]', 'enemy_mdrock_s_2[shield_b]', 'enemy_mdrock_s_2[shield_c]'], blockFx: true,
         whileUp: { hpPct: (s ? s.bb.max_hp : null) ?? T(ab, 'shield.max_hp') ?? 0, aspd: (s ? s.bb.attack_speed : null) ?? T(ab, 'shield.attack_speed') ?? 0 } });
       return [bar, {

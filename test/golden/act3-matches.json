@@ -213,7 +213,7 @@
         },
         {
           "round": 12,
-          "ai_0": [0,0,12,0,0,5,0,"811c9dc5",0,"arcaneShip 0/28, deputShip 0/15, indomShip 0/16, lethaniaShip 0/30, miraShip 0/25, siracusaShip 0/84, skillfulShip 0/32, soloShip 0/12, suntShip 0/10",20,55,35,104],
+          "ai_0": [0,0,12,0,0,5,0,"811c9dc5",0,"arcaneShip 0/28, deputShip 0/15, indomShip 0/16, lethaniaShip 0/30, miraShip 0/25, siracusaShip 0/84, skillfulShip 0/32, soloShip 0/12, suntShip 0/10",21,55,34,104],
           "ai_1": [0,0,0,0,0,4,0,"811c9dc5",0,"docShip 0/21, siracusaShip 0/27, skillfulShip 0/26, soloShip 0/1, swiftShip 0/32",null,null,null,76]
         }
       ],
@@ -228,7 +228,7 @@
           "title": {"id":"comment_4","name":"救火队长","picId":"comment_icon_2_0","text":"晋升精锐次数最多"},
           "trophies": 2,
           "reward": 0,
-          "stats": {"activatedLayers":0,"bossDamage":0,"dmgDealt":3556968,"gold":104,"itemsEquipped":16,"kills":158,"leaks":82,"lpLost":49,"merges":4,"perfectRounds":6,"refreshes":10},
+          "stats": {"activatedLayers":0,"bossDamage":0,"dmgDealt":3542578,"gold":104,"itemsEquipped":16,"kills":159,"leaks":81,"lpLost":49,"merges":4,"perfectRounds":6,"refreshes":10},
           "lineup": [],
           "bonds": ["arcaneShip 0/28","deputShip 0/15","indomShip 0/16","lethaniaShip 0/30","miraShip 0/25","siracusaShip 0/84","skillfulShip 0/32","soloShip 0/12","suntShip 0/10"]
         },

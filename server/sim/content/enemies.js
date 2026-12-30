@@ -189,7 +189,7 @@ export { HOVER_KEYS, blinkForward } from './enemies/archetypes.js';
  *   hold?: boolean, fin?: boolean, live?: boolean }} AbCast
  * An enemy's ability state `e.mem.ab` (enemies/helpers.js abOf), plus the fields its kit keeps there.
  * @typedef {{ [key: string]: unknown, key: string, t: Record<string, number>, tS: Record<string, string>,
- *   sk: Record<string, AbSkill>, list: EnemyAbility[], hitShield: number, atkType: string | null,
+ *   sk: Record<string, AbSkill>, list: EnemyAbility[], hitShield: number, bornShield: number, atkType: string | null,
  *   immune: Set<string> | null, casting?: AbCast | null, ownAttack?: boolean }} AbState
  * An ability (the header's methods; the kit's own fields beside them).
  * @typedef {{ [key: string]: unknown, name?: string | null, cd?: number, icd?: number, left?: number, iv?: number, sil?: boolean,
@@ -353,11 +353,13 @@ function onHitIn(b, c) {
   dispatch(b, t, 'hitIn', c);
   if (c.dmg.cancel) return;
   const ty = c.dmg.type;
-  if (ab.hitShield > 0 && (ty === 'phys' || ty === 'arts')) {
+  const born = ab.bornShield > 0;   // (its own talent's comes before one an aura gave it later)
+  if ((born || ab.hitShield > 0) && (ty === 'phys' || ty === 'arts')) {
     // "可以抵挡一次物理或法术伤害" / 再生's aura shield: the whole instance is negated
     blockHit(b, t, c.dmg, 'ab:hitShield');   // enemy_lysdb[damage_block_once], enemy_acpupp[aura][interval]: BlockDamage
-    ab.hitShield--;
-    if (ab.hitShield <= 0) b.fx('shieldBreak', { x: t.x, y: t.y, id: t.id });
+    if (born) ab.bornShield--;
+    else { ab.hitShield--; c.dmg.cancelLater = true; }
+    if (!(ab.bornShield > 0) && ab.hitShield <= 0) b.fx('shieldBreak', { x: t.x, y: t.y, id: t.id });
   }
 }
 

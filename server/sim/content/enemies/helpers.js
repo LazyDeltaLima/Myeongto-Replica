@@ -140,7 +140,7 @@ export function abOf(b, e) {
     const cast = (casts && casts[String(s.prefabKey).toLowerCase()]) || null;
     sk[s.prefabKey] = { name: s.prefabKey, cd: num(s.cooldown, 0), icd: num(s.initCooldown, 0), sp: num(s.spCost, 0), pri: num(s.priority, 0), bb: s.bb || {}, bs: s.bbStr || {}, proj, cast };
   }
-  e.mem.ab = { key, t, tS, sk, list: [], times: null, hitShield: 0, atkType: null, immune: null, origMaxHp: e.base.maxHp };
+  e.mem.ab = { key, t, tS, sk, list: [], times: null, hitShield: 0, bornShield: 0, atkType: null, immune: null, origMaxHp: e.base.maxHp };
   return e.mem.ab;
 }
 

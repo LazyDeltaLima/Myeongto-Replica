@@ -1244,6 +1244,7 @@ function kitSpring(ab, e) {
         if (kind === 'arts') {                           // 法术屏障: absorbs arts (after RES, like a shield); phys ×0.1 + counter
           if (ty === 'arts') {
             P.barrier -= absorbArts(c, P.barrier);
+            if (c.dmg.cancel && P.downAt != null) c.dmg.cancelLater = true;   // ([regenerate]'s; the first is the talent's own buff)
             if (P.barrier <= 1e-6) { P.barrier = 0; drop(b); }
           } else if (ty === 'phys' && isNormalDamage(c.dmg)) {
             // actrpa_t_1 ON_TAKE_DAMAGE filters SourceAttackType NORMAL + PHYSICAL — the FilterDamageModifer the bonds'
@@ -1270,6 +1271,7 @@ function kitSpring(ab, e) {
           // PHYSICAL_AND_MAGICAL mask is never read (BlockDamage.Execute: any isDamage modifier): 元素伤害 too (until
           // 2026-10-17 it passed). [ASSUMED] an element gauge hit (元素损伤) is no damage modifier — it never reaches 'hit'
           blockHit(b, e2, c.dmg, 'actrpc_t_1');
+          if (P.downAt != null) c.dmg.cancelLater = true;
           if (--P.hits <= 0) drop(b);
         }
       },
@@ -1939,8 +1941,10 @@ function lucienCore(ab, e) {
       tick(b, e2, a) { // 未被阻挡时有几率闪避物理与法术攻击
         const on = !e2.blockedBy && prob > 0;
         if (on === a.on) return;
+        // (ToggleablePassiveBuffAbility: on at its attach, before the birth; each later switch adds the buff anew)
+        const later = a.on !== undefined;
         a.on = on;
-        if (on) b.addBuff(e2, { key: 'boss:evade', persist: true, mods: { dodgePhys: prob, dodgeArts: prob } });
+        if (on) b.addBuff(e2, { key: 'boss:evade', persist: true, mods: { dodgePhys: prob, dodgeArts: prob }, data: { later } });
         else b.removeBuff(e2, 'boss:evade');
       },
       struck(c, b, e2) { elem(b, e2, c.target, 'neural', e2.s.atk * epr); },
@@ -2881,7 +2885,7 @@ function kitSpider(ab, e) {
   const evadeCheck = (/** @type {Battle} */ b2, /** @type {Unit} */ e2) => { // acspider[evade-ticker]: one step per check (the next one waits for the next check)
     if (!(step > 0) || !(P.evadeAt > 1e-9) || !(e2.hpRatio < P.evadeAt - 1e-9)) return;
     P.evadeAt = Math.max(0, P.evadeAt - step);
-    b2.addBuff(e2, { key: 'boss:acspiderEvade', duration: evadeDur, refresh: 'replace', visible: true, mods: { dodgePhys: prob, dodgeArts: prob }, fxTag: 'buff:acspdier[evade]' });
+    b2.addBuff(e2, { key: 'boss:acspiderEvade', duration: evadeDur, refresh: 'replace', visible: true, mods: { dodgePhys: prob, dodgeArts: prob }, fxTag: 'buff:acspdier[evade]', data: { later: true } });
     b2.fx('phase', { x: e2.x, y: e2.y, id: e2.id, kind: 'acspiderEvade', dur: evadeDur });
   };
   const netTargets = (/** @type {Battle} */ b2, /** @type {Unit} */ e2) => { // RANDOM per field, `max_target` each, `batch_max_target` in all

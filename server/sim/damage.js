@@ -94,6 +94,8 @@ import { damageNumberFlag, blockedEvent } from './local-hud.js'; // local patch
 
 /**
  * A DamageInfo descriptor as content passes it (makeDamageInfo reads it field by field, a kit adds fields of its own).
+ * `cancelLater`, set with `cancel`: what cancelled the hit is a buff its target gained after its birth, so the battle's global
+ * buffs on the target ran ON_TAKE_DAMAGE before it (content/bonds/general/arcane.js; an evasion's: buff `data.later`).
  * @typedef {Record<string, any>} DamageIn — any: a kit adds fields of its own, read field by field across the kits
  */
 /**

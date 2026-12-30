@@ -645,8 +645,9 @@ function hitsWall(onWall) {
  *  `brokeForm` (2026-10-23): the form its whole break puts the enemy in (`brokeMode`: its prefab mode, ai.js enemyMode), carried by the 'shieldBreak' fx — 鼠王's last layer
  *  mousek_shield[c] (template mousek_shield_end) switches it to its prefab mode NoShield as it ends (render/fxgame.js
  *  FORM_MODES: that mode's buff effects).
- * @param {number} amount @param {{ key?: string, whileUp?: Record<string, number> | null, fxTag?: string | null, layers?: string[] | null, blockFx?: boolean, brokeForm?: string | null, brokeMode?: string | null }} [opts] @returns {EnemyAbility} */
-function artsBarrier(amount, { key = 'ab:artsBarrier', whileUp = null, fxTag = null, layers = null, blockFx = false, brokeForm = null, brokeMode = null } = {}) {
+ *  `later`: its client buffs come after the enemy's birth (`DamageIn.cancelLater`).
+ * @param {number} amount @param {{ later?: boolean, key?: string, whileUp?: Record<string, number> | null, fxTag?: string | null, layers?: string[] | null, blockFx?: boolean, brokeForm?: string | null, brokeMode?: string | null }} [opts] @returns {EnemyAbility} */
+function artsBarrier(amount, { key = 'ab:artsBarrier', whileUp = null, fxTag = null, layers = null, blockFx = false, brokeForm = null, brokeMode = null, later = false } = {}) {
   const n = layers ? layers.length : 1;
   /** @param {number} i */
   const layerKey = (i) => `${key}[${i + 1}]`;
@@ -677,6 +678,7 @@ function artsBarrier(amount, { key = 'ab:artsBarrier', whileUp = null, fxTag = n
           if (a.layers[i] <= 1e-6 && /** @type {number} */ (a.left) > 1e-6) { a.layers[i] = 0; b.removeBuff(e, layerKey(i)); }
         }
       }
+      if (c.dmg.cancel && later) c.dmg.cancelLater = true;
       if (c.dmg.cancel) blockedEvent(b, e, lpF, damageNumberFlag(c.dmg, 1, 0), key); // (0: what it left of the hit, damage.js numberLeft)
       if (/** @type {number} */ (a.left) > 1e-6) return;
       a.left = 0;

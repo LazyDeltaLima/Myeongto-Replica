@@ -12,6 +12,7 @@ import { makeMatch, legalTileFor, clearPieces } from '../match/harness.js';
 import { PHASE } from '../../shared/constants.js';
 import { COLS } from '../../server/sim/constants.js';
 import { itemGrants } from '../../server/sim/content/items/battle.js';
+import { abOf } from '../../server/sim/content/enemies.js';
 import { SAND_SLOW_FX, SAND_BIND_FX } from '../../server/sim/content/bonds/nation/sargon.js';
 import { SK1_TAG } from '../../server/sim/content/bonds/nation/lethania.js';
 import { bondEffectReplacements } from '../../server/sim/content/bonds/dispatch.js';
@@ -688,6 +689,66 @@ test('规程 奥术: each non-附加 damage adds ATK × (0.2 + 0.004L) arts; 3: 
   close(e.s.res, 100 + floor, 1e-6, `RES floor ${floor}`);
   assert.equal(tagged(h, 'bond:arcane').length, 1, 'no rider on 附加 damage');
   assert.deepEqual(h.b.errors, []);
+});
+
+test('规程 奥术 at 3: the RES cut and what cancels a hit — the enemy\'s own passive comes before it, a later barrier or evasion and the 限伤 after', () => {
+  const at3 = (key, kind = undefined) => {
+    const h = fight(ids('a', 3).map((id) => [id, ['arcaneShip']]), { arcaneShip: bondOn(3, 0, [2, 3]) }, { enemies: [{ key }], ...(kind ? { kind } : {}) });
+    const e = h.enemies()[0], cut = () => -(e.findBuff('bond:arcane:res')?.mods.resFlat ?? 0);
+    const hit = (amount = 1, type = 'arts') => { const n = cut(); h.b.dealDamage(h.unit('a0_a'), e, { amount, type, tags: ['addition'] }); return cut() - n; };
+    return { h, e, hit };
+  };
+  {
+    const { h, e, hit } = at3('enemy_1007_slime');
+    assert.equal(hit(), 1, 'a landed hit');
+    h.b.addBuff(e, { key: 'test:shield', shield: 1e6 });
+    assert.equal(hit(), 1, 'a shield it gained later takes it whole');
+    abOf(h.b, e).hitShield = 1;   // 假想敌：再生's aura
+    assert.equal(hit(), 1, 'a hit shield an aura gave it');
+    assert.equal(e.mem.ab.hitShield, 0);
+    h.b.addBuff(e, { key: 'test:evade', mods: { dodgePhys: 1, dodgeArts: 1 } });
+    assert.equal(hit(), 0, 'its own evasion');
+    h.b.addBuff(e, { key: 'test:evade2', mods: { dodgePhys: 1 }, data: { later: true } });
+    assert.equal(hit(), 0, 'a later evasion of the other damage type');
+    assert.equal(hit(1, 'phys'), 1, 'a later evasion');
+    h.b.addBuff(e, { key: 'test:inv', flags: { invulnerable: true } });
+    assert.equal(hit(), 0, '无敌: cancelled before its buffs');
+    assert.deepEqual(h.b.errors, []);
+  }
+  {
+    const { e, hit } = at3('enemy_1249_lysdb_2');
+    assert.ok(e.mem.ab.bornShield > 0);
+    assert.equal(hit(), 0, 'its talent\'s own block');
+    assert.equal(hit(), 1, 'spent');
+  }
+  { const { hit } = at3('enemy_1509_mousek'); assert.equal(hit(), 0, 'the barrier it is born with'); }
+  { const { hit } = at3('enemy_1511_mdrock'); assert.equal(hit(), 1, 'the barrier its passive creates at the first tick'); }
+  {
+    const { h, e, hit } = at3('enemy_9020_actrpc');
+    for (let i = 0; !e.findBuff('boss:springShield') && i < 5; i++) h.step();
+    let n = 0;
+    while (e.findBuff('boss:springShield') && n < 100) { assert.equal(hit(), 0, 'its first shield'); n++; }
+    assert.ok(n > 0);
+    for (let i = 0; !e.findBuff('boss:springShield') && i < 30 * 120; i++) h.step();
+    assert.equal(hit(), 1, 'the shield it regenerated');
+    assert.deepEqual(h.b.errors, []);
+  }
+  {
+    const { h, e, hit } = at3('e_dummy', 'boss');
+    e.isBoss = true;
+    const hp = e.hp;
+    assert.equal(hit(1e6, 'true'), 1, 'a hit the 限伤 cancels');
+    assert.equal(e.hp, hp);
+    assert.deepEqual(h.b.errors, []);
+  }
+});
+
+test('规程 奥术 at 3: the rider of a hit meets the RES the hit left', () => {
+  const res = enemyRec({ key: 'e_res', hp: 1e9, speed: 0, def: 0, res: 50 });
+  const h = fight(ids('a', 3).map((id) => [id, ['arcaneShip']]), { arcaneShip: bondOn(3, 0, [2, 3]) }, { enemies: [{ key: 'e_res' }], defs: { enemies: { e_res: res } } });
+  const a0 = h.unit('a0_a');
+  h.b.dealDamage(a0, h.enemies()[0], { amount: 1, type: 'phys' });
+  close(tagged(h, 'bond:arcane')[0].amount, a0.s.atk * bbOf('arcaneShip').atk_base * (1 - 0.49), 1e-6);
 });
 
 test('规程 奥术 3: the 隐匿 of enemies in a member\'s attack range is off (not at 2, not out of range)', () => {

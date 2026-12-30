@@ -1942,7 +1942,7 @@ test(`${nm('enemy_1430_lrrook')}: nearby ground enemies keep ${tb('enemy_1430_lr
   // event priority LOWEST (enemy_lrook[dmgCtrl]'s CreateBuff, the chalice prefab): the hurt enemy's own hit shield comes
   // first, and the chalice's DamageScale refuses the cancelled damage — docs/rules/sim.md 「후회하는 영혼의 성배」
   const s = put(h, 'enemy_1249_lysdb_2', [10, 8]);
-  assert.ok(s.mem.ab.hitShield > 0, 'a hit shield of its own');
+  assert.ok(s.mem.ab.bornShield > 0, 'a hit shield of its own');
   const c3 = c.hp, s3 = s.hp;
   h.b.dealDamage(null, s, { amount: 100, type: 'arts' });
   assert.ok(c.hp === c3 && s.hp === s3, 'its own hit shield takes it: the chalice takes nothing');

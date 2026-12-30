@@ -722,7 +722,7 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
   enemy_1302_ymtro_2: (ab) => kitBus(ab, { camel: false }),         // “越长尘” · block ≥4 (data); carries up to 4 passengers (no slow)
   enemy_1329_cbshld: kitDefDecay,                                    // 弧光镜卫 · DEF/RES drop with every damage instance
   enemy_1329_cbshld_2: kitDefDecay,                                  // 弧光镜卫长 · same
-  enemy_1249_lysdb_2: (ab) => [{ spawn(b, e, a, ab2) { ab2.hitShield = T(ab, 'Shield.max_block_damage_cnt') ?? 0; } }], // 莱茵生命防卫科高级成员 · blocks one phys/arts hit
+  enemy_1249_lysdb_2: (ab) => [{ spawn(b, e, a, ab2) { ab2.bornShield = T(ab, 'Shield.max_block_damage_cnt') ?? 0; } }], // 莱茵生命防卫科高级成员 · blocks one phys/arts hit
   enemy_1402_tgshd_2: kitExposeOnHit,                                // 重装侦察兵 · exposes its attackers 5 s
   enemy_1081_sotisd: (ab) => [taunt(T(ab, 'taunt.taunt_level') ?? 0)], // 游击队盾卫 · taunt +1
   enemy_1427_lrnazg: kitNazg,                                        // “灵幛” · attack hits everyone around it (+ on infection tiles)
@@ -900,7 +900,7 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
           for (const o of b.enemiesInRadius(x, y, BARREL_RADIUS)) {
             if (o.isFlying) continue;
             b.addBuff(o, { key: 'ab:barrelZone', duration: 0.6, refresh: 'replace', mods: { aspd: s.attack_speed ?? 0, dodgePhys: s.prob ?? 0 },
-              visible: true, source: e, fxTag: 'buff:wintun_t[attack_speed]' });
+              visible: true, source: e, fxTag: 'buff:wintun_t[attack_speed]', data: { later: true } });
           }
           left -= 0.5;
           if (left <= 0) h.cancel();
