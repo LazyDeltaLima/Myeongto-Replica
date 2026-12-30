@@ -514,7 +514,7 @@ button.bpop__harmony:hover { border-style: solid; color: #fff; }
 .spcard--enemyCard .spcard__sub { font-style: italic; }
 /* 重新抽取 under the relics (choiceOverlay.js RerollButton): the plate of 收起; as wide armed as not */
 .spov__reroll { grid-column: 1 / 4; grid-row: 2; justify-self: center; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: .6em;
-  min-width: 14.5em; height: max(.52rem, 44px); padding: 0 1.2em; border: 1px solid rgba(255, 255, 255, .35); border-radius: .03rem; font: inherit; font-size: max(.18rem, 13px); font-weight: 700;
+  min-width: 17.5em; height: max(.52rem, 44px); padding: 0 1.2em; border: 1px solid rgba(255, 255, 255, .35); border-radius: .03rem; font: inherit; font-size: max(.18rem, 13px); font-weight: 700;
   white-space: nowrap; color: #fff; background: rgba(20, 24, 24, .88); cursor: pointer; }
 .spov__reroll:not(:disabled):is(:hover, .is-armed) { border-color: var(--mint-400); }
 .spov__reroll.is-armed { color: var(--mint-400); }

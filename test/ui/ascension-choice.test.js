@@ -136,9 +136,9 @@ test('a real match: the enemy card, then the relic of its grade, each on its own
   assert.ok(find(tree, 'spcard--relic').every((c) => find(c, 'gmark')[0].props['data-grade'] === enemyCard(taken).grade));
   assert.equal(text(ChoicePill({ sp, myId: 'p_0', solo: false, personal: true, onExpand() {} })).startsWith('藏品'), true);
 
-  // 重新抽取 under the relics: what is left, the second tap, used up
+  // 重新抽取 under the relics: once a match, the second tap, used up
   const button = (o = {}) => find(ChoiceView({ pub, sp, myId: 'p_0', solo: false, personal: true, ...o }), 'spov__reroll')[0];
-  assert.deepEqual([text(button()), button().props.disabled], ['重新抽取剩余1次', false]);
+  assert.deepEqual([text(button()), button().props.disabled], ['重新抽取每局1次', false]);
   assert.equal(text(button({ rerollArmed: true })), '再次点击确认');
   assert.equal(button({ busyIdx: -1 }).props.disabled, true, 'the request is on its way');
   assert.equal(find(ChoiceView({ pub, sp, myId: 'p_0', solo: false, personal: true, busyIdx: -1 }), 'is-pickable').length, 0);
@@ -147,7 +147,7 @@ test('a real match: the enemy card, then the relic of its grade, each on its own
   ({ priv, pub } = view());
   sp = normalizePersonalChoice(pub, priv, 'p_0');
   assert.ok(sp.cards.length === 3 && sp.cards.every((c) => !refused.includes(c.id)));
-  assert.deepEqual([text(button()), button().props.disabled], ['重新抽取剩余0次', true]);
+  assert.deepEqual([text(button()), button().props.disabled], ['重新抽取本局已使用', true]);
 
   assert.deepEqual(m.handle('p_0', { t: 'g.choice', idx: 0, choiceId: sp.id }), { ok: true });
   ({ priv, pub } = view());

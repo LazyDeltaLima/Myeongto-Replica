@@ -35,7 +35,7 @@ import { bandSkillText } from './bandSkill.js';
 import { richTextPlain } from './richText.js';
 import { ascensionStep, sortedPlayers } from './gameLogic.js';
 import { GradeMark, PickArt, enemyCardRounds, enemyCardText, relicText } from './ascensionPicks.js';
-import { enemyCard } from '../../../shared/ascensionCards.js';
+import { ASCENSION_RELIC_REROLLS, enemyCard } from '../../../shared/ascensionCards.js';
 import { ascensionRelic } from '../../../shared/ascensionRelics.js';
 import { data, localAsset } from '../data.js';
 import { phaseArt, useTurnFlash, YourTurn } from './phaseArt.js'; // local patch: the official look (css/phase-art.css)
@@ -378,17 +378,18 @@ const collapseButton = (onCollapse) => html`<button type="button" class="spov__c
 export const canReroll = (sp, busyIdx = null) => Number(sp?.rerolls) > 0 && busyIdx == null;
 
 /**
- * 重新抽取 under the relics of a 临界 pick: the plate of 收起 with the shop's 刷新 icon and what is left of it; the first tap
- * arms it, the second draws. Used up it stays, off, so a later pick says so too.
+ * 重新抽取 under the relics of a 临界 pick: the plate of 收起 with the shop's 刷新 icon and how often a match allows it: a
+ * count of what is left reads as this pick's own, and a touch screen has no tooltip to say otherwise. The first tap arms it, the
+ * second draws. Used up it stays, off, so a later pick says so too.
  * @param {{ sp: SpView, busyIdx?: number | null, armed?: boolean, onTap?: () => void }} props
  */
 function RerollButton({ sp, busyIdx = null, armed = false, onTap }) {
   const icon = localAsset('ui/battle', 'refresh_icon');
-  const about = t('重新抽取三件藏品，每局限一次。现在的三件不会再次出现');
+  const about = t('重新抽取三件藏品，每局限一次。现在的三件在本次选择中不会再次出现');
   return html`<button type="button" class=${cx('spov__reroll', armed && 'is-armed')} data-testid="relic-reroll" disabled=${!canReroll(sp, busyIdx)} aria-pressed=${String(armed)}
       title=${about} onClick=${onTap}>
     ${icon ? html`<i class="spov__rricon" style=${{ '--rr-icon': `url("${icon}")` }} aria-hidden="true"></i>` : html`<${Icon} name="refresh" />`}
-    ${armed ? html`<span>${t('再次点击确认')}</span>` : html`<span>${t('重新抽取')}</span><span class="spov__rrleft">${t('剩余{n}次', { n: sp.rerolls })}</span>`}
+    ${armed ? html`<span>${t('再次点击确认')}</span>` : html`<span>${t('重新抽取')}</span><span class="spov__rrleft">${Number(sp.rerolls) > 0 ? t('每局{n}次', { n: ASCENSION_RELIC_REROLLS }) : t('本局已使用')}</span>`}
   </button>`;
 }
 
