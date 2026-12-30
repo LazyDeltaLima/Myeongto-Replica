@@ -18,16 +18,16 @@ import { DataSource } from '../../server/sim/simdata.js';
 import { DATA, makeMatch, give, chessOfTier, legalTileFor } from './harness.js';
 
 const ASC = { mode: 'solo', difficulty: 'ABYSS', ruleset: 'ascension', ascension: 1 };
-const gd = new GameData(DATA, 'mode_single_abyss');
+const gd = new GameData(DATA, 'mode_single_abyss'), coopGd = new GameData(DATA, 'mode_multi_abyss');
 /** The enemies of the 来袭 cards, all walkers; FLIER: the rule for one that flies. */
 const RAIDERS = [...new Set(ENEMY_CARDS.flatMap((c) => (c.rule.kind === 'raid' ? [c.rule.enemy] : [])))], FLIER = 'enemy_1042_frostd';
 const [UBBA, SENTINEL, HERALD] = ['enemy_10196_ubba', 'enemy_1073_dscout', 'enemy_1080_sotidp'];
 const total = (spawns) => spawns.reduce((n, s) => n + s.count, 0);
-/** Every normal wave of `seeds` drawn matches in rounds 4–13. */
-function* waves(seeds) {
+/** Every normal wave of `seeds` drawn matches (`of`: solo ones, or co-op's game data) in rounds 4–13. */
+function* waves(seeds, of = gd) {
   for (let seed = 1; seed <= seeds; seed++) {
-    const { factions } = setupMatchWaves(gd, createRng(deriveSeed(seed, 'setup')));
-    for (let r = 4; r <= 13; r++) yield { r, factions, wave: buildNormalWave(gd, createRng(seed), factions, r), at: `seed ${seed} R${r}` };
+    const { factions } = setupMatchWaves(of, createRng(deriveSeed(seed, 'setup')));
+    for (let r = 4; r <= 13; r++) yield { r, factions, wave: buildNormalWave(of, createRng(seed), factions, r), at: `seed ${seed} R${r}` };
   }
 }
 const act = (wave, s) => wave.actions.find((a) => a.index === s.actionIndex);
@@ -58,21 +58,21 @@ function sweep(rule, check) {
 }
 
 test('编成：增援: one unit more in the card\'s share of the placeholder actions below five', () => {
-  // which of every four such actions grow, in the wave's order
-  const grows = { 1: [1, 1, 1, 1], 0.75: [0, 1, 1, 1], 0.5: [0, 1, 0, 1], 0.25: [0, 0, 0, 1] };
-  assert.deepEqual(['asc1_2_count', 'asc3_3_count'].map((id) => enemyCard(id).rule.share), [0.75, 1], 'maintainer decisions 2026-12-26, 2026-12-29');
+  // which such actions grow, in the wave's order, over and over
+  const grows = { 1: [1], 0.75: [0, 1, 1, 1], [2 / 3]: [0, 1, 1], 0.5: [0, 1] };
+  assert.deepEqual(['asc1_2_count', 'asc1_2_count_coop', 'asc3_3_count'].map((id) => enemyCard(id).rule.share), [0.75, 2 / 3, 1], 'maintainer decisions 2026-12-26, 2026-12-29, 2026-12-30');
   // the card of the third pick gives half in a 频次 round
   const third = enemyCard('asc3_3_count').rule;
   assert.equal(third.inType.TIMES.share, 0.5);
   let byHits = 0;
-  for (const rule of [1, 0.75, 0.5, third].map((r) => (typeof r === 'number' ? { kind: 'count', add: 1, share: r } : r))) sweep(rule, (wave, out, at) => {
+  for (const rule of [1, 0.75, 2 / 3, 0.5, third].map((r) => (typeof r === 'number' ? { kind: 'count', add: 1, share: r } : r))) sweep(rule, (wave, out, at) => {
     const hits = !!rule.inType && wave.pick?.type === 'TIMES', share = hits ? 0.5 : rule.share;
     if (hits) byHits++;
     let open = 0;
     out.spawns.forEach((s, i) => {
       const was = wave.spawns[i];
       assert.equal(s.enemyKey, was.enemyKey);
-      assert.equal(s.count, cls(wave, s) && was.count < 5 ? was.count + grows[share][open++ % 4] : was.count, `${at} share ${share}`);
+      assert.equal(s.count, cls(wave, s) && was.count < 5 ? was.count + grows[share][open++ % grows[share].length] : was.count, `${at} share ${share}`);
     });
   });
   assert.ok(byHits > 50, `频次 rounds ${byHits}`);
@@ -81,11 +81,17 @@ test('编成：增援: one unit more in the card\'s share of the placeholder act
 test('编成：增援: the card says how many enemies a round of its pick gains', () => {
   const cards = ENEMY_CARDS.filter((c) => c.rule.kind === 'count');
   assert.ok(cards.length > 0);
+  /** The waves of the matches of the card's room (a card of both: solo ones) that may offer it, in its own rounds. @param {typeof cards[number]} c */
+  function* wavesOf(c) {
+    const { round, to } = ASCENSION_PICKS[c.pick - 1], solo = c.room !== 'coop', of = solo ? gd : coopGd;
+    for (const { r, wave, factions } of waves(300, of)) {
+      if (r >= round && r <= to && enemyCardPool(c.pick, { solo, types: factions, ...factions.schedule }).includes(c)) yield { wave, n: total(cardWave(of, wave, c.rule).spawns) - total(wave.spawns) };
+    }
+  }
   // the fewest and the most any round gains, a type's rounds included
   for (const c of cards) {
-    const { round, to } = ASCENSION_PICKS[c.pick - 1];
     let least = Infinity, most = 0;
-    for (const { r, wave, factions } of waves(300)) if (r >= round && r <= to && enemyCardPool(c.pick, { types: factions, ...factions.schedule }).includes(c)) { const n = total(cardWave(gd, wave, c.rule).spawns) - total(wave.spawns); least = Math.min(least, n); most = Math.max(most, n); }
+    for (const { n } of wavesOf(c)) { least = Math.min(least, n); most = Math.max(most, n); }
     assert.deepEqual([c.rule.least, c.rule.most], [least, most], `${c.id}: set \`least\` and \`most\` of shared/ascensionCards.js reinforce (docs/rules/ui.md 「임계 고르기 화면」)`);
   }
   // a type with a share of its own has its own range in the text
@@ -93,8 +99,7 @@ test('编成：增援: the card says how many enemies a round of its pick gains'
     const { round, to } = ASCENSION_PICKS[c.pick - 1], says = only ? c.rule.inType[only] : c.rule;
     /** @type {number[]} rounds by the units they gained */
     const gains = [];
-    // the waves of the matches that may offer it
-    for (const { r, wave, factions } of waves(300)) if (r >= round && r <= to && (only ? wave.pick?.type === only : !c.rule.inType?.[wave.pick?.type]) && enemyCardPool(c.pick, { types: factions, ...factions.schedule }).includes(c)) { const n = total(cardWave(gd, wave, c.rule).spawns) - total(wave.spawns); gains[n] = (gains[n] || 0) + 1; }
+    for (const { wave, n } of wavesOf(c)) if (only ? wave.pick?.type === only : !c.rule.inType?.[wave.pick?.type]) gains[n] = (gains[n] || 0) + 1;
     const rounds = gains.reduce((a, n) => a + n, 0);
     assert.ok(rounds > 100);
     // the narrowest range of gains that holds three quarters of the rounds (of equally narrow ones, the fullest)
@@ -115,18 +120,21 @@ test('编成：增援: the card says how many enemies a round of its pick gains'
 test('编成：精英 and 编成：升格: which actions change, into what, and how many units', () => {
   /** @type {Record<string, number>} changed actions by the round's type */
   const changed = {};
-  for (const [all, keepUnits, chain] of [[false, true, false], [true, false, false], [true, false, true], [false, false, true]]) {
-    sweep({ kind: 'elite', share: all ? 1 : 0.5, keep: keepUnits, chain }, (wave, out, at) => {
+  /** which normal actions change, in the wave's order, over and over: by the share */
+  const takes = { 0: [0], 0.5: [0, 1], 0.75: [0, 1, 1, 1], 1: [1] };
+  assert.equal(enemyCard('asc1_2_upgrade_coop').rule.share, 0.75);
+  for (const [cardShare, keepUnits, chain] of [[0.5, true, false], [1, false, false], [1, false, true], [0.75, false, true]]) {
+    sweep({ kind: 'elite', share: cardShare, keep: keepUnits, chain }, (wave, out, at) => {
       // a round of the 折射 / 元素 type plays less (maintainer decision 2026-12-25; docs/rules/sim.md 「임계 세 회차의 카드」)
       const type = wave.pick?.type, refracted = type === 'REFLECTION';
-      const share = refracted ? (chain ? 0 : 0.5) : all ? 1 : 0.5;
+      const share = refracted ? (chain ? 0 : 0.5) : cardShare;
       const keep = keepUnits && !refracted && type !== 'ELEMENT';
       let normals = 0;
       // nothing to replace: a card without the chain adds units there (its own test)
       if (!chain && wave.pick?.normal === wave.pick?.elite) return;
       out.spawns.forEach((s, i) => {
         const was = wave.spawns[i], a = act(wave, was), c = cls(wave, was);
-        const to = c === 'normal' ? (share === 1 || (share && ++normals % 2 === 0) ? wave.pick.elite : null) : c === 'elite' && chain ? wave.pick.key : null;
+        const to = c === 'normal' ? (takes[share][normals++ % takes[share].length] ? wave.pick.elite : null) : c === 'elite' && chain ? wave.pick.key : null;
         if (!to || isFlyKey(gd, to) !== isFlyKey(gd, was.enemyKey)) { assert.ok(s === was, `${at}: an action the card leaves`); return; }
         assert.equal(s.enemyKey, to, at);
         const n = replacedCount(gd, a.tplKey, a.tplCount, to);
@@ -207,7 +215,9 @@ test('来袭, added: the units stand among their host action\'s like a bounty\'s
 test('来袭, added at more than one time: each part joins the action that far through the wave in time, the last ones the last action', () => {
   const cards = ENEMY_CARDS.filter((c) => c.rule.kind === 'raid' && c.rule.spots);
   assert.deepEqual(cards.map((c) => [c.id, c.rule.enemy, c.rule.count, c.rule.spots]),
-    [['asc1_3_breadwinner_add', 'enemy_10196_ubba', 2, [[0.5, 1], [1, 1]]], ['asc1_3_sentinel_add', SENTINEL, 6, [[0.5, 3], [1, 3]]], ['asc2_3_sentinel_add', SENTINEL, 8, [[0.5, 4], [1, 4]]]], 'maintainer decision 2026-12-29');
+    [['asc1_3_breadwinner_add', 'enemy_10196_ubba', 2, [[0.5, 1], [1, 1]]], ['asc1_3_sentinel_add', SENTINEL, 6, [[0.5, 3], [1, 3]]], ['asc1_3_sentinel_add_coop', SENTINEL, 5, [[0.5, 2], [1, 3]]],
+      ['asc2_2_breadwinner_add_coop', UBBA, 1, [[0.5, 1]]], ['asc2_3_breadwinner_add_coop', UBBA, 2, [[0.5, 1], [1, 1]]],
+      ['asc2_3_sentinel_add', SENTINEL, 8, [[0.5, 4], [1, 4]]], ['asc2_3_sentinel_add_coop', SENTINEL, 6, [[0.5, 3], [1, 3]]]], 'maintainer decisions 2026-12-29, 2026-12-30');
   let ground = 0, flyers = 0;
   for (const { rule } of cards) for (const { r, wave, at } of waves(60)) {
     const before = structuredClone(wave);

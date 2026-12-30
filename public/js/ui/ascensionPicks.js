@@ -118,7 +118,7 @@ function ruleText({ rule }) {
       const all = rule.share >= 1;
       if (rule.chain) {
         return { text: withTypeRounds(all ? t('敌人替换为高一阶的敌人，最高阶为特训敌人（数量相应调整，高一阶为同种敌人时不变）')
-          : t('半数最低阶的敌人替换为高一阶的敌人，中间阶的敌人替换为特训敌人（数量相应调整，高一阶为同种敌人时不变）'), rule), enemy: null };
+          : t('四分之三最低阶的敌人替换为高一阶的敌人，中间阶的敌人替换为特训敌人（数量相应调整，高一阶为同种敌人时不变）'), rule), enemy: null };
       }
       const shrinks = eliteRuleTypes(rule).filter((x) => x.rule.share === rule.share).map((x) => x.type);
       const text = withTypeRounds(all ? t('所有最低阶的敌人替换为高一阶的敌人（数量相应调整）')

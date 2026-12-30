@@ -173,15 +173,18 @@ export function ascensionRuleLine({ rule: r }, coop, config = getConfig()) {
   return line;
 }
 
+/** What a step without a rule of its own adds: co-op's first (shared/ruleset.js ASCENSION_LADDER `soloOnly`) has the picks alone. */
+const picksLine = () => t('选择敌人强化卡和藏品');
+
 /**
  * What 临界 step `step` adds (the step list's row, ascensionRuleLine), '' for no step.
  * @param {number} step @param {boolean} coop @param {unknown} [config] config.json
  */
 export function ascensionStepLine(step, coop, config = getConfig()) {
-  const stack = ascensionStack(step);
-  const row = stack ? stack[stack.length - 1] : null;
-  if (!row || row.step !== step) return '';
-  return ascensionRuleLine(row, coop, config);
+  const stack = ascensionStack(step, !coop);
+  if (!stack) return '';
+  const row = stack.find((r) => r.step === step);
+  return row ? ascensionRuleLine(row, coop, config) : picksLine();
 }
 
 /**
@@ -190,7 +193,7 @@ export function ascensionStepLine(step, coop, config = getConfig()) {
  * @param {number} step @param {boolean} coop @param {unknown} [config] config.json @returns {{ step: number, text: string }[]}
  */
 export function ascensionStackRows(step, coop, config = getConfig()) {
-  return (ascensionStack(step) ?? []).map((row) => ({ step: row.step, text: ascensionRuleLine(row, coop, config) }));
+  return (ascensionStack(step, !coop) ?? []).map((row) => ({ step: row.step, text: ascensionRuleLine(row, coop, config) }));
 }
 
 /**
@@ -209,9 +212,12 @@ export function ascensionCommonLines() {
 }
 
 /**
- * The rules in force at 临界 step `step` (ascensionStackRows), a line each 「{n}阶：…」.
+ * The rules in force at 临界 step `step` (ascensionStackRows), a line each 「{n}阶：…」, the first step's even without a rule
+ * (picksLine).
  * @param {number} step @param {boolean} coop @param {unknown} [config] config.json @returns {string[]}
  */
 export function ascensionStackLines(step, coop, config = getConfig()) {
-  return ascensionStackRows(step, coop, config).map((row) => t('{n}阶：{rule}', { n: row.step, rule: row.text }));
+  const rows = ascensionStackRows(step, coop, config);
+  if (ascensionStack(step, !coop) && rows[0]?.step !== 1) rows.unshift({ step: 1, text: picksLine() });
+  return rows.map((row) => t('{n}阶：{rule}', { n: row.step, rule: row.text }));
 }

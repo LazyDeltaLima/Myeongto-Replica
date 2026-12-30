@@ -68,6 +68,7 @@ test('every enemy card and relic has a whole text, from its own record', () => {
   assert.equal(said('asc1_2_count'), '领袖生命值+2.5%');
   assert.equal(said('asc1_3_delay'), '领袖生命值+10%');
   for (const id of ['asc1_2_upgrade', 'asc2_2_upgrade']) assert.equal(said(id), '特训敌人为折射时最低阶的敌人不变。领袖生命值+2.5%');
+  assert.ok(enemyCardText(enemyCard('asc1_2_upgrade_coop'), { solo: false }).text.startsWith('四分之三最低阶的敌人替换为高一阶的敌人'), 'co-op\'s 升格 (maintainer decision 2026-12-30)');
   // the leader rounds (docs/rules/sim.md 「리더 라운드의 카드」): the leaders' HP by the grade, the third pick's on the escorts
   assert.equal(said('asc1_1_bleed'), '', 'a weak card adds no leader HP');
   assert.equal(said('asc2_3_delay', false), '领袖生命值+15%（全队平均）');

@@ -49,9 +49,11 @@ test('the briefing\'s 临界 box: the rules in force at the step, the co-op or s
   const coop = model(PUB).ascension;
   assert.ok(coop, `a 临界 match has the box (${RULE})`);
   assert.equal(coop.step, 4);
-  assert.deepEqual(coop.rows.map((r) => r.step), [1, 3, 4], `A2's leader HP gives way to A4's (maintainer decision 2026-12-21, ${RULE})`);
+  const solo = model({ ...PUB, modeId: 'mode_single_abyss' }).ascension;
+  assert.deepEqual(solo.rows.map((r) => r.step), [1, 3, 4], `A2's leader HP gives way to A4's (maintainer decision 2026-12-21, ${RULE})`);
+  assert.deepEqual(coop.rows.map((r) => r.step), [3, 4], `co-op's A1 strengthens no enemy (maintainer decision 2026-12-30, ${RULE})`);
   assert.equal(coop.rows.at(-1).text, '领袖生命值 ×1.4');
-  assert.equal(model({ ...PUB, modeId: 'mode_single_abyss' }).ascension.rows.at(-1).text, '领袖生命值 ×1.2', 'a solo match: the solo leader HP');
+  assert.equal(solo.rows.at(-1).text, '领袖生命值 ×1.2', 'a solo match: the solo leader HP');
   assert.equal(model({ ...PUB, ascension: undefined, ruleset: null }).ascension, null);
   assert.equal(model({ ...PUB, ascension: 11 }).ascension, null, 'no step past the ladder');
 
@@ -62,7 +64,7 @@ test('the briefing\'s 临界 box: the rules in force at the step, the co-op or s
   assert.deepEqual(all.slice(0, 2).map(textOf), ['共通第4、7、10回合的休整期前各选择一张敌人强化卡和一件藏品', '共通领袖限伤放宽：单次造成 300,000 以上的伤害按 300,000 计算'],
     `the two rules every step has, first (maintainer decision 2026-12-24, ${RULE})`);
   const items = all.slice(2);
-  assert.deepEqual(items.map(textOf), ['1阶敌方攻击力 +10%、生命值 +8%（领袖除外）', '3阶敌方攻击力 +5%', '4阶领袖生命值 ×1.4']);
+  assert.deepEqual(items.map(textOf), ['3阶敌方攻击力 +5%', '4阶领袖生命值 ×1.4'], 'the picks of co-op\'s A1 are among the common rows');
   const drawn = [...walk(MatchInfo({ model: model(PUB) }))].filter((n) => n.type === AscensionRulesInfo);
   assert.equal(drawn.length, 1, 'MatchInfo draws the box where a 自定义 match has its custom rules');
   const en = JSON.parse(read('public/i18n/en.json')), ko = JSON.parse(read('public/i18n/ko.json'));

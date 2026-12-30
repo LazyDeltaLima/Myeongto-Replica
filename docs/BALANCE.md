@@ -331,8 +331,55 @@ top-player variant for solo, the co-op model for 4 players) against 终极 [ASSU
 Every step's effects reach every enemy from round 1 (escorts and 特训 enemies included); their HP buffs skip the 器物
 hit-count keys as 补给线's do. The A9 and A10 rows were measured with 攻坚装备XXXIX (ATK +10 %) in place of XLVII, ×1.10 where
 the two XLVII give ×1.1025 (maintainer decision 2026-12-28; not measured again). The co-op column was measured before the
-three card / relic picks moved to rounds 4 / 7 / 10 and before A1's effect; the solo column with both. A step's row counts
+three card / relic picks moved to rounds 4 / 7 / 10 and before A1's effect, which co-op has not since 2026-12-30 (below); the solo column with both. A step's row counts
 the three picks too (its yardstick cards, not the table below).
+
+**Co-op's own numbers** (maintainer decision 2026-12-30: co-op was said to be too hard and its cards out of balance). Four seats against
+solo on the same seeds, step A1, top-player variant, average luck, no relic, every seat the same card, LP 9999 so that nobody drops out;
+72 co-op and 144 solo runs, ±1.96 SE, LP lost per seat [ASSUMED·관리자 플레이 모델]. Without a card rounds 7–9 already cost co-op 9.2 LP where solo
+loses 2.5: the official HP scale of those rounds is 2.07 to 2.49 times the solo one.
+
+The ladder, no card: what each step adds, LP / out before round 14 in %p.
+
+| step | co-op | solo |
+|---|---|---|
+| 终极 → A1 (ATK +10 %, HP +8 %) | **+4.6 ± 1.1 / +12.2** | +1.4 ± 0.5 / +2.1 |
+| A1 → A3 | +1.2 ± 0.6 / +3.1 | +0.6 ± 0.4 / +1.4 |
+| A3 → A5 | +1.1 ± 0.7 / +2.4 | +1.0 ± 0.5 / +1.4 |
+| A5 → A7 | +1.5 ± 0.8 / +1.7 | +1.0 ± 0.5 / +2.1 |
+| A7 → A9 | +1.5 ± 0.6 / +1.4 | +1.0 ± 0.5 / +3.5 |
+
+Whole runs of four seats to the leader, medium cards and medium relics, 144 runs a row, clear rate (against 终极's 95.8):
+
+| co-op | A1 | A10 |
+|---|---|---|
+| before | 83.3 (−12.5 ± 5.4) | 45.8 (−50.0 ± 8.2) |
+| the cards below | 86.8 | 50.0 |
+| the cards and A1 at ATK +5 % | 88.2 (−7.6 ± 4.4) | 64.6 (−31.3 ± 7.6) |
+| **the cards and no enemy effect at A1** | 91.7 (−4.2 ± 3.8) | 69.4 (−26.4 ± 7.2) |
+
+The cards with a co-op record (`_coop`): LP lost more in the card's own rounds, in co-op, with the solo numbers and with its own.
+
+| card | solo numbers | co-op numbers |
+|---|---|---|
+| pick 1, grade 3 `breadwinner_add` | +8.5 ± 0.8 | +6.2 ± 1.0 |
+| pick 1, grade 3 `sentinel_add` | +8.3 ± 1.2 | +6.4 ± 1.1 |
+| pick 1, grade 3 `dodge_all` | +7.7 ± 1.3 | +6.2 ± 1.1 |
+| pick 1, grade 3 `delay` | +6.1 ± 1.0 | +5.0 ± 0.9 |
+| pick 1, grade 2 `count` | +4.0 | +3.0 ± 0.7 |
+| pick 1, grade 2 `delay` | +4.0 | +3.4 ± 0.8 |
+| pick 1, grade 2 `upgrade` | +3.1 | +2.7 ± 0.8 |
+| pick 2, grade 3 `breadwinner_add` | +11.8 ± 1.1 | +6.5 ± 0.9 |
+| pick 2, grade 3 `delay` | +10.7 ± 1.3 | +8.7 ± 1.4 |
+| pick 2, grade 3 `sentinel_add` | +9.7 ± 1.1 | +7.9 ± 1.0 |
+| pick 2, grade 2 `delay` | +6.4 ± 1.0 | +4.2 ± 0.9 |
+| pick 2, grade 2 `dodge_all` | +6.3 ± 1.1 | +4.2 ± 0.9 |
+| pick 2, grade 2 `breadwinner_add` | +5.4 ± 1.0 | +4.1 ± 0.6 |
+| pick 3, grade 3 `breadwinner_add` | +8.8 ± 1.4 | +4.8 ± 1.2 |
+
+Several of these steps are within the error: the same card with a smaller number, so only the direction is sure. Pick 1's `breadwinner_add` was
+two at the end (+7.5) in the whole runs, which played medium cards only. Not measured: rooms of 2, 3 and 8, bad luck, one seat alone taking a
+strong card, steps between A1 and A10 on whole runs.
 
 **临界's enemy cards** (`shared/ascensionCards.js ENEMY_CARDS`, `docs/rules/sim.md` 「임계 세 회차의 카드」): what one card costs a
 player, solo, in the maintainer's play model [ASSUMED·관리자 플레이 모델]. Every cell is LP / clear rate: the LP lost more in the card's

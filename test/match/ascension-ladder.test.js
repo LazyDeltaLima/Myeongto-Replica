@@ -21,19 +21,23 @@ const SOLO = 'mode_single_abyss', COOP = 'mode_multi_abyss';
 
 test('the ladder: ten steps, the rules of steps 1..n, 攻坚装备XLVII a second time from A9', () => {
   assert.equal(ASCENSION_LADDER.length, MAX_ASCENSION);
-  assert.equal(ascensionRules(0), null);
-  assert.equal(ascensionRules(MAX_ASCENSION + 1), null);
-  assert.equal(ascensionRules('3'), null);
-  assert.deepEqual(ascensionRules(1), { effects: [{ id: 'aceffect_enemy_19', leaders: false }], aspdAdd: 0, leaderHp: { solo: 1, coop: 1 } });
-  assert.deepEqual(ascensionRules(4).effects.map((e) => e.id), ['aceffect_enemy_19', 'aceffect_enemy_26']);
-  assert.deepEqual(ascensionRules(4).leaderHp, { solo: 1.2, coop: 1.4 });
-  assert.equal(ascensionRules(4).aspdAdd, 0);
-  assert.equal(ascensionRules(5).aspdAdd, 10);
-  const a9 = ascensionRules(9);
+  for (const solo of [true, false]) for (const none of [0, MAX_ASCENSION + 1, '3']) assert.equal(ascensionRules(none, solo), null);
+  assert.deepEqual(ascensionRules(1, true), { effects: [{ id: 'aceffect_enemy_19', leaders: false }], aspdAdd: 0, leaderHp: { solo: 1, coop: 1 } });
+  assert.deepEqual(ascensionRules(4, true).effects.map((e) => e.id), ['aceffect_enemy_19', 'aceffect_enemy_26']);
+  assert.deepEqual(ascensionRules(4, true).leaderHp, { solo: 1.2, coop: 1.4 });
+  assert.equal(ascensionRules(4, true).aspdAdd, 0);
+  assert.equal(ascensionRules(5, true).aspdAdd, 10);
+  // co-op: A1 strengthens no enemy, at any step (maintainer decision 2026-12-30); every other rule is the solo ladder's
+  assert.deepEqual(ascensionRules(1, false), { effects: [], aspdAdd: 0, leaderHp: { solo: 1, coop: 1 } });
+  for (let step = 1; step <= MAX_ASCENSION; step++) {
+    const solo = ascensionRules(step, true);
+    assert.deepEqual(ascensionRules(step, false), { ...solo, effects: solo.effects.filter((e) => e.id !== 'aceffect_enemy_19') }, `A${step} in co-op`);
+  }
+  const a9 = ascensionRules(9, true);
   assert.deepEqual(a9.effects, [{ id: 'aceffect_enemy_19', leaders: false }, { id: 'aceffect_enemy_26', leaders: true }, { id: 'aceffect_enemy_15', leaders: true }, { id: 'aceffect_enemy_26', leaders: true }]);
   assert.deepEqual(a9.leaderHp, { solo: 1.4, coop: 1.8 });
-  assert.deepEqual(ascensionRules(10).leaderHp, { solo: 1.5, coop: 2.0 });
-  const hp = [2, 4, 6, 8, 10].map((s) => ascensionRules(s).leaderHp);
+  assert.deepEqual(ascensionRules(10, true).leaderHp, { solo: 1.5, coop: 2.0 });
+  const hp = [2, 4, 6, 8, 10].map((s) => ascensionRules(s, false).leaderHp);
   assert.deepEqual(hp.map((h) => h.solo), [1.1, 1.2, 1.3, 1.4, 1.5]);
   assert.deepEqual(hp.map((h) => h.coop), [1.2, 1.4, 1.6, 1.8, 2.0]);
 });
@@ -64,18 +68,19 @@ test('no step: every multiplier and pool as an official match has them', () => {
   }
 });
 
-test('every step: the enemies take the step\'s effects and attack speed on the round\'s, the leaders all but A1\'s, the pool the step\'s HP', () => {
+test('every step: the enemies take the step\'s effects and attack speed on the round\'s, the leaders all but A1\'s, which co-op plays without, the pool the step\'s HP', () => {
   const off = { [SOLO]: new GameData(DATA, SOLO), [COOP]: new GameData(DATA, COOP) };
-  for (let step = 1; step <= MAX_ASCENSION; step++) {
-    const rules = ascensionRules(step);
+  for (const modeId of [SOLO, COOP]) for (let step = 1; step <= MAX_ASCENSION; step++) {
+    const rules = ascensionRules(step, modeId === SOLO);
     const times = (id) => rules.effects.filter((e) => e.id === id).length;
     const has = (id) => times(id) > 0;
     // the expected folds from the effects' numbers (攻坚装备XL ATK ×1.1 / HP ×1.08, XLVII ATK ×1.05 each time, XXXV HP ×1.04 + 5)
+    assert.equal(has('aceffect_enemy_19'), modeId === SOLO);
     const atk = (has('aceffect_enemy_19') ? 1.1 : 1) * 1.05 ** (step >= 9 ? 2 : step >= 3 ? 1 : 0);
     assert.equal(times('aceffect_enemy_26'), step >= 9 ? 2 : step >= 3 ? 1 : 0);
     const hp = (has('aceffect_enemy_19') ? 1.08 : 1) * (has('aceffect_enemy_15') ? 1.04 : 1);
     const aspd = rules.aspdAdd + (has('aceffect_enemy_15') ? 5 : 0);
-    for (const modeId of [SOLO, COOP]) {
+    {
       const gd = new GameData(DATA, modeId, null, { ascension: step });
       for (let r = 1; r <= 15; r++) {
         const o = off[modeId].enemyScale(r), e = gd.enemyScale(r), l = gd.leaderScale(r);
@@ -106,27 +111,28 @@ test('data without the ladder\'s effects stops a 临界 match (no silent officia
   assert.throws(() => gd.enemyScale(1), /ascension\.effects has no ENEMY effect aceffect_enemy_19/);
 });
 
-test('the boss wave of A3: the leader without 攻坚装备XL, its escorts with it', () => {
-  const off = new GameData(DATA, COOP), gd = new GameData(DATA, COOP, null, { ascension: 3 });
+for (const solo of [true, false]) test(`the boss wave of A3, ${solo ? 'solo: the leader without 攻坚装备XL, its escorts with it' : 'co-op: neither has it'}`, () => {
+  const mode = solo ? SOLO : COOP, off = new GameData(DATA, mode), gd = new GameData(DATA, mode, null, { ascension: 3 }), [atk, hp] = solo ? [1.1, 1.08] : [1, 1];
   const setup = setupMatchWaves(gd, createRng(3));
   for (const [bossId, round] of [['boss_1', 14], ['boss_8', 15]]) {
-    const a = buildBossWave(off, createRng(1), setup.factions, round, { bossId, solo: false });
-    const b = buildBossWave(gd, createRng(1), setup.factions, round, { bossId, solo: false });
+    const a = buildBossWave(off, createRng(1), setup.factions, round, { bossId, solo });
+    const b = buildBossWave(gd, createRng(1), setup.factions, round, { bossId, solo });
     assert.equal(b.spawns.length, a.spawns.length, `${bossId}: the same wave`);
     let leaders = 0, others = 0;
     b.spawns.forEach((s, i) => {
       const o = a.spawns[i];
       assert.equal(s.enemyKey, o.enemyKey);
       if (s.tag === 'boss') { leaders++; close(s.mods.atkMul, o.mods.atkMul * 1.05, `${bossId} leader atk`); assert.ok(!('hpMul' in s.mods), 'the pool is its HP'); }
-      else { others++; close(s.mods.atkMul, o.mods.atkMul * 1.1 * 1.05, `${bossId} ${s.enemyKey} atk`); close(s.mods.hpMul, o.mods.hpMul * 1.08, `${bossId} ${s.enemyKey} hp`); }
+      else { others++; close(s.mods.atkMul, o.mods.atkMul * atk * 1.05, `${bossId} ${s.enemyKey} atk`); close(s.mods.hpMul, o.mods.hpMul * hp, `${bossId} ${s.enemyKey} hp`); }
     });
     assert.ok(leaders && others, `${bossId}: a leader and other enemies`);
   }
 });
 
-test('real match path: a 临界 match\'s normal field spawns its enemies with the step\'s multipliers; a classic one as before', () => {
+for (const mode of ['solo', 'coop']) test(`real match path, ${mode}: a 临界 match's normal field spawns its enemies with the step's multipliers; a classic one as before`, () => {
+  const [atk, hp, pool] = mode === 'solo' ? [1.1, 1.08, 1.2] : [1, 1, 1.4];
   const run = (ruleset, ascension) => {
-    const h = makeMatch({ mode: 'solo', difficulty: 'ABYSS', seed: 5, ruleset, ascension }).start();
+    const h = makeMatch({ mode, ...(mode === 'coop' ? { humans: 2 } : {}), difficulty: 'ABYSS', seed: 5, ruleset, ascension }).start();
     h.toPrep(2);
     const spec = buildBattleSpec({ battleId: 'asc.normal', ...h.m._normalOpts(h.ps('p_0')) });
     const b = createBattleFromSpec(spec, undefined, { recordEvents: false, quiet: true });
@@ -141,14 +147,14 @@ test('real match path: a 临界 match\'s normal field spawns its enemies with th
   const asc = run('ascension', 5);
   assert.equal(off.step, null, 'a step outside 临界 is ignored');
   assert.equal(asc.step, 5);
-  close(asc.pool / off.pool, 1.2, 'A5 solo leader pool');
+  close(asc.pool / off.pool, pool, `A5 ${mode} leader pool`);
   let compared = 0;
   for (const [key, o] of off.seen) {
     const x = asc.seen.get(key);
     if (!x) continue;
     compared++;
-    assert.ok(Math.abs(x.base.atk - o.base.atk * 1.1 * 1.05) <= 1, `${key} atk ${x.base.atk} vs ${o.base.atk}`);
-    assert.ok(Math.abs(x.base.maxHp - o.base.maxHp * 1.08) <= 1, `${key} hp ${x.base.maxHp} vs ${o.base.maxHp}`);
+    assert.ok(Math.abs(x.base.atk - o.base.atk * atk * 1.05) <= 1, `${key} atk ${x.base.atk} vs ${o.base.atk}`);
+    assert.ok(Math.abs(x.base.maxHp - o.base.maxHp * hp) <= 1, `${key} hp ${x.base.maxHp} vs ${o.base.maxHp}`);
   }
   assert.ok(compared > 0, 'the same enemies on both fields');
 });

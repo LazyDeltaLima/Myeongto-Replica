@@ -21,7 +21,7 @@
 /** @import { Rng } from '../pool.js' */
 /** @import { EnemyCard, EnemyCardAxis, AscensionGrade } from '../../../shared/ascensionCards.js' */
 /** @import { AscensionRelic } from '../../../shared/ascensionRelics.js' */
-import { ASCENSION_GRADES, ASCENSION_PICKS, ASCENSION_PICK_SECONDS, ENEMY_CARDS, ENEMY_CARD_AXES, FROST_ELITE, ascensionPickOf, enemyCard, leaderHpOf, pickPlaysIn } from '../../../shared/ascensionCards.js';
+import { ASCENSION_GRADES, ASCENSION_PICKS, ASCENSION_PICK_SECONDS, ENEMY_CARDS, ENEMY_CARD_AXES, FROST_ELITE, ascensionPickOf, cardOfRoom, enemyCard, leaderHpOf, pickPlaysIn } from '../../../shared/ascensionCards.js';
 import { ASCENSION_RELICS, ascensionRelic } from '../../../shared/ascensionRelics.js';
 import { PHASE } from '../../../shared/constants.js';
 import { createRng, deriveSeed } from '../../sim/rng.js';
@@ -42,19 +42,20 @@ const RELIC_OFFER_SIZE = 3;
 const GRANT_TYPE = Object.freeze(/** @type {Record<string, string>} */ ({ stealth: 'INVISIBLE', refraction: 'REFLECTION', bleed: 'DOT' }));
 
 /**
- * The cards a pick may offer in a match: the table's without the grants of the match's own 特训敌人 types, without a card
+ * The cards a pick may offer in a match: the table's of its room (solo or co-op, cardOfRoom) without the grants of the match's own 特训敌人 types, without a card
  * any round it would play in is of a type of its `notIn`, and without 迟滞 when any has 寒霜 as its elite (maintainer
  * decisions 2026-12-23, 2026-12-25).
  * @param {number} pick 1–3
- * @param {{ types: readonly string[], typeSlots?: readonly string[], picks?: readonly ({ elite?: string | null } | null)[] }} waves
+ * @param {{ solo: boolean, types: readonly string[], typeSlots?: readonly string[], picks?: readonly ({ elite?: string | null } | null)[] }} waves
  *   the match's three types and its schedule (waves.js setupMatchWaves: `typeSlots[r - 1]`, `picks[r]`)
  * @returns {EnemyCard[]}
  */
-export function enemyCardPool(pick, { types, typeSlots = [], picks = [] }) {
+export function enemyCardPool(pick, { solo, types, typeSlots = [], picks = [] }) {
+  if (typeof solo !== 'boolean') throw new Error('enemyCardPool: `solo` says which room\'s cards');
   const span = ASCENSION_PICKS[pick - 1];
   const played = typeSlots.slice(span.round - 1, span.to);
   const frost = picks.slice(span.round, span.to + 1).some((p) => p?.elite === FROST_ELITE);
-  return ENEMY_CARDS.filter((c) => c.pick === pick && !c.notIn.some((type) => played.includes(type))
+  return ENEMY_CARDS.filter((c) => c.pick === pick && cardOfRoom(c, solo) && !c.notIn.some((type) => played.includes(type))
     && !(c.rule.kind === 'grant' && (types.includes(GRANT_TYPE[c.rule.grant]) || (c.rule.grant === 'delay' && frost))));
 }
 
@@ -84,7 +85,7 @@ export class MatchAscension {
   /** The three cards the player is offered at pick 1–3, weakest first. @param {PlayerState} ps @param {number} pick @this {Match} */
   enemyCardOffer(ps, pick) {
     const schedule = /** @type {import('../waves.js').WaveFactions} */ (this.factions).schedule;
-    return drawEnemyCards(this._ascensionRng(ps, `cards:${pick}`), enemyCardPool(pick, { types: this.factions, ...schedule }));
+    return drawEnemyCards(this._ascensionRng(ps, `cards:${pick}`), enemyCardPool(pick, { solo: this.isSolo, types: this.factions, ...schedule }));
   }
 
   /** The way into a round's prep, after ROUND_START and the 机变 draft: through the picks when the round has them. @this {Match} */

@@ -5,7 +5,7 @@
 // its end and of the AI playing the seat, a player who leaves, the views, and nothing of it in any other match.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ASCENSION_GRADES, ASCENSION_PICKS, ASCENSION_PICK_SECONDS, ENEMY_CARDS, ENEMY_CARD_AXES, ascensionPickOf, enemyCard } from '../../shared/ascensionCards.js';
+import { ASCENSION_GRADES, ASCENSION_PICKS, ASCENSION_PICK_SECONDS, ENEMY_CARDS, ENEMY_CARD_AXES, ascensionPickOf, cardOfRoom, enemyCard } from '../../shared/ascensionCards.js';
 import { drawEnemyCards, enemyCardPool } from '../../server/match/match/ascension.js';
 import { setupMatchWaves } from '../../server/match/waves.js';
 import { GameData } from '../../server/match/gamedata.js';
@@ -32,12 +32,29 @@ test('the table: ids, names and cells of the three picks', () => {
   assert.deepEqual([3, 4, 7, 10, 13].map(ascensionPickOf), [0, 1, 2, 3, 0]);
   assert.equal(new Set(ENEMY_CARDS.map((c) => c.id)).size, ENEMY_CARDS.length, 'every id once');
   // cards per cell, pick × grade (weakest first) × axis (formation, raid, grant): the maintainer's table of 2026-12-29
-  const cells = ASCENSION_PICKS.map((_, i) => ASCENSION_GRADES.map((g) => ENEMY_CARD_AXES.map((a) => ENEMY_CARDS.filter((c) => c.pick === i + 1 && c.grade === g && c.axis === a).length)));
-  assert.deepEqual(cells, [
+  for (const solo of [true, false]) assert.deepEqual(ASCENSION_PICKS.map((_, i) => ASCENSION_GRADES.map((g) => ENEMY_CARD_AXES.map((a) => ENEMY_CARDS.filter((c) => cardOfRoom(c, solo) && c.pick === i + 1 && c.grade === g && c.axis === a).length))), [
     [[1, 2, 8], [3, 2, 1], [0, 2, 2]],
     [[1, 3, 8], [2, 1, 2], [0, 2, 1]],
     [[2, 2, 7], [1, 1, 3], [1, 1, 1]],
-  ]);
+  ], solo ? 'solo' : 'co-op');
+  // the cards with other numbers in co-op: a solo record and right after it the co-op one, the same card but for its rule
+  const pairs = ENEMY_CARDS.flatMap((c, i) => (c.room === 'solo' ? [[c, ENEMY_CARDS[i + 1]]] : []));
+  assert.equal(pairs.length, ENEMY_CARDS.filter((c) => c.room === 'coop').length);
+  for (const [solo, coop] of pairs) {
+    const { id, room, rule, ...same } = solo, { id: coopId, room: coopRoom, rule: coopRule, ...coopSame } = coop;
+    assert.deepEqual([coopId, room, coopRoom, coopSame], [`${id}_coop`, 'solo', 'coop', same]);
+    assert.notDeepEqual(coopRule, rule, `${id}: the same numbers need no second record`);
+  }
+  assert.ok(ENEMY_CARDS.every((c) => c.id.endsWith('_coop') === (c.room === 'coop')));
+  const [UBBA, SENTINEL] = ['enemy_10196_ubba', 'enemy_1073_dscout'];
+  const said = ({ rule: r }) => (r.kind === 'raid' ? [r.enemy, r.spots ?? r.count] : r.kind === 'grant' ? [r.grant, r.value] : [r.kind, r.share]);
+  assert.deepEqual(Object.fromEntries(pairs.map(([solo, coop]) => [solo.id, said(coop)])), {
+    asc1_2_upgrade: ['elite', 0.75], asc1_2_count: ['count', 2 / 3], asc1_2_delay: ['delay', -0.35],
+    asc1_3_breadwinner_add: [UBBA, 1], asc1_3_sentinel_add: [SENTINEL, [[0.5, 2], [1, 3]]], asc1_3_delay: ['delay', -0.45], asc1_3_dodge_all: ['dodge', 0.45],
+    asc2_2_breadwinner_add: [UBBA, [[0.5, 1]]], asc2_2_delay: ['delay', -0.3], asc2_2_dodge_all: ['dodge', 0.3],
+    asc2_3_breadwinner_add: [UBBA, [[0.5, 1], [1, 1]]], asc2_3_sentinel_add: [SENTINEL, [[0.5, 3], [1, 3]]], asc2_3_delay: ['delay', -0.5],
+    asc3_3_breadwinner_add: [UBBA, 3],
+  }, 'the co-op numbers: maintainer decision 2026-12-30 (docs/BALANCE.md section 4)');
   const ko = JSON.parse(readFileSync(new URL('../../public/i18n/ko.json', import.meta.url), 'utf8'));
   for (const c of ENEMY_CARDS) {
     assert.ok(enemyCard(c.id) === c && Object.isFrozen(c.rule));
@@ -51,18 +68,19 @@ test('the table: ids, names and cells of the three picks', () => {
   assert.deepEqual(rule('asc1_2_herald_add'), { kind: 'raid', mode: 'add', enemy: 'enemy_1080_sotidp', count: 2 });
 });
 
-test('the draw over 3000 matches: always one card of every grade on three axes, and the filters', () => {
-  const gd = new GameData(DATA, 'mode_single_abyss');
+for (const solo of [true, false]) test(`the draw over 3000 ${solo ? 'solo' : 'co-op'} matches: always one card of every grade on three axes, and the filters`, () => {
+  const gd = new GameData(DATA, solo ? 'mode_single_abyss' : 'mode_multi_abyss');
+  const mine = ENEMY_CARDS.filter((c) => cardOfRoom(c, solo)), bare = (id) => id.replace(/_coop$/, '');
   const seen = new Set(), dealt = new Set();
   let noDelay = 0, typed = 0, hits = 0;
   /** the grade 3 and the grade 2 card dealt together over a 频次 round of the third pick */
   const pairs = new Set();
   // over a 频次 round: 增援 (the third pick's plays a smaller share there instead, maintainer decision 2026-12-26), the dodge of the normal enemies too, 隐匿 (maintainer decision 2026-12-25) and 迟滞
-  const notOverHits = ENEMY_CARDS.filter((c) => /_(count|dodge_all|stealth|delay)$/.test(c.id) && c.id !== 'asc3_3_count');
+  const notOverHits = mine.filter((c) => /_(count|dodge_all|stealth|delay)$/.test(bare(c.id)) && c.id !== 'asc3_3_count');
   assert.equal(notOverHits.length, 15);
   for (let seed = 1; seed <= 3000; seed++) {
     const setup = setupMatchWaves(gd, createRng(deriveSeed(seed, 'setup')));
-    const waves = { types: setup.factions, typeSlots: setup.typeSlots, picks: setup.picks };
+    const waves = { solo, types: setup.factions, typeSlots: setup.typeSlots, picks: setup.picks };
     for (const pick of [1, 2, 3]) {
       const span = ASCENSION_PICKS[pick - 1];
       const pool = enemyCardPool(pick, waves);
@@ -70,7 +88,7 @@ test('the draw over 3000 matches: always one card of every grade on three axes, 
       assert.ok(cards, `seed ${seed} pick ${pick}: three cards`);
       assert.deepEqual(cards.map((c) => c.grade), [1, 2, 3]);
       assert.equal(new Set(cards.map((c) => c.axis)).size, 3, `seed ${seed} pick ${pick}: ${cards.map((c) => c.id)}`);
-      for (const c of cards) { assert.equal(c.pick, pick); seen.add(c.id); }
+      for (const c of cards) { assert.ok(c.pick === pick && mine.includes(c), c.id); seen.add(c.id); }
       dealt.add(`${pick}:${cards.map((c) => c.axis)}`);
       const grants = pool.map((c) => c.rule.grant);
       for (const [grant, type] of [['stealth', 'INVISIBLE'], ['refraction', 'REFLECTION'], ['bleed', 'DOT']]) {
@@ -78,18 +96,33 @@ test('the draw over 3000 matches: always one card of every grade on three axes, 
       }
       const rounds = Array.from({ length: span.to - span.round + 1 }, (_, i) => span.round + i);
       const byHits = rounds.some((r) => setup.typeSlots[r - 1] === 'TIMES');
-      if (byHits) { hits++; assert.ok(!pool.some((c) => notOverHits.includes(c)), `seed ${seed} pick ${pick}: a 频次 round`); if (pick === 3) pairs.add(`${cards[2].id} + ${cards[1].id}`); }
-      else assert.ok(pool.some((c) => c.id.endsWith('_dodge_all')), `seed ${seed} pick ${pick}: no 频次 round`);
+      if (byHits) { hits++; assert.ok(!pool.some((c) => notOverHits.includes(c)), `seed ${seed} pick ${pick}: a 频次 round`); if (pick === 3) pairs.add(`${bare(cards[2].id)} + ${bare(cards[1].id)}`); }
+      else assert.ok(pool.some((c) => bare(c.id).endsWith('_dodge_all')), `seed ${seed} pick ${pick}: no 频次 round`);
       const slow = !rounds.some((r) => setup.typeSlots[r - 1] === 'TIMES' || setup.picks[r]?.elite === 'enemy_1042_frostd');
       if (!slow) noDelay++;
       assert.equal(grants.includes('delay'), slow, `seed ${seed} pick ${pick}: 迟滞`);
     }
   }
   assert.ok(noDelay > 1000 && typed > 1000 && hits > 1000, `the filters ran (${noDelay}, ${typed}, ${hits})`);
-  assert.deepEqual(ENEMY_CARDS.filter((c) => !seen.has(c.id)).map((c) => c.id), [], 'every card can come up');
+  assert.deepEqual(mine.filter((c) => !seen.has(c.id)).map((c) => c.id), [], 'every card of the room can come up');
   // the first two picks have no strong 编成 card: four of the six deals each
   assert.equal(dealt.size, 4 + 4 + 6, 'every deal of the axes the table allows comes up in every pick');
   assert.deepEqual([...pairs].sort(), ['asc3_3_breadwinner_add + asc3_2_revenge_every', 'asc3_3_breadwinner_add + asc3_2_upgrade', 'asc3_3_count + asc3_2_revenge_every', 'asc3_3_count + asc3_2_sentinel_swap'], 'over a 频次 round of the third pick');
+});
+
+test('a real match offers the cards of its room: the solo numbers alone, the co-op ones in co-op', () => {
+  for (const solo of [true, false]) {
+    const other = solo ? 'coop' : 'solo', own = new Set();
+    for (let seed = 1; seed <= 40; seed++) {
+      const h = makeMatch({ ...(solo ? ASC : COOP), seed });
+      for (const pick of [1, 2, 3]) for (const ps of h.m.order) for (const c of h.m.enemyCardOffer(ps, pick)) {
+        assert.notEqual(c.room, other, `seed ${seed}: ${c.id} in a ${solo ? 'solo' : 'co-op'} match (server/match/match/ascension.js enemyCardPool)`);
+        if (c.room) own.add(c.id);
+      }
+      h.m.dispose();
+    }
+    assert.ok(own.size > 8, `cards with numbers of their own came up: ${own.size}`);
+  }
 });
 
 test('solo: the picks come before the prep of round 4 — the card, then the relics of its grade, untimed, nothing else to do meanwhile', () => {
@@ -170,7 +203,7 @@ test('co-op: every seat draws its own cards and relics over 300 matches, by the 
         const cards = offer();
         assert.deepEqual(cards.map((c) => c.grade), [1, 2, 3]);
         assert.equal(new Set(cards.map((c) => c.axis)).size, 3, `three axes: ${ids(cards)}`);
-        const pool = enemyCardPool(ascensionPickOf(round), { types: m.factions, ...m.factions.schedule });
+        const pool = enemyCardPool(ascensionPickOf(round), { solo: false, types: m.factions, ...m.factions.schedule });
         assert.ok(cards.every((c) => pool.includes(c)), `the match's filters: ${ids(cards)}`);
         out[seat].push(ids(cards));
         ps.personalChoice = null;

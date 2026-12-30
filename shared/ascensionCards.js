@@ -75,9 +75,13 @@ export const pickPlaysIn = (pick, round, leaders = false) => {
  *   radius?: number, duration?: number, hpBelow?: number, rangeOf?: string }} GrantRule
  * `notIn`: the 特训敌人 types of a round the card is not offered over — one such round in its pick is enough
  * (server/match/match/ascension.js enemyCardPool)
+ * `room`: the matches a card is offered in — 'solo' or 'coop' for a card whose numbers differ in co-op (inRooms), null for both
  * @typedef {{ id: string, pick: number, grade: AscensionGrade, axis: EnemyCardAxis, name: string,
- *   rule: CountRule | EliteRule | RaidRule | GrantRule, notIn: readonly string[] }} EnemyCard
+ *   rule: CountRule | EliteRule | RaidRule | GrantRule, notIn: readonly string[], room: 'solo' | 'coop' | null }} EnemyCard
  */
+
+/** Is `card` one of a solo match (`solo`) or of a co-op one? @param {Pick<EnemyCard, 'room'>} card @param {boolean} solo */
+export const cardOfRoom = ({ room }, solo) => room === null || room === (solo ? 'solo' : 'coop');
 
 /**
  * The 频次 type, whose enemies die by hits taken: more of them, enemies that dodge or hide and slower operators cost the
@@ -207,7 +211,7 @@ const RAIDERS = Object.freeze({
   herald: Object.freeze({ enemy: 'enemy_1080_sotidp', name: N_('来袭：游击队传令兵') }),
 });
 
-/** @typedef {{ key: string, axis: EnemyCardAxis, name: string, rule: EnemyCard['rule'], notIn?: readonly string[] }} CardDraft */
+/** @typedef {{ key: string, axis: EnemyCardAxis, name: string, rule: EnemyCard['rule'], notIn?: readonly string[], room?: EnemyCard['room'] }} CardDraft */
 
 /**
  * `share` of the actions +1 unit. @param {number} share @param {number} from @param {number} to the units most rounds of the pick gain
@@ -220,9 +224,9 @@ const reinforce = (share, from, to, least, most, byHits) => ({ key: 'count', axi
 /** Half of the normal actions with their count kept, or all of them by the formula. @param {boolean} all @returns {CardDraft} */
 const elites = (all) => ({ key: all ? 'elite_all' : 'elite_half', axis: 'formation', name: N_('编成：精英'),
   rule: { kind: 'elite', share: all ? 1 : 0.5, keep: !all, chain: false } });
-/** Every action one class up. @returns {CardDraft} */
-const upgrade = () => ({ key: 'upgrade', axis: 'formation', name: N_('编成：升格'),
-  rule: { kind: 'elite', share: 1, keep: false, chain: true } });
+/** Every action one class up, or `share` of the normal ones and every elite one. @param {number} [share] @returns {CardDraft} */
+const upgrade = (share = 1) => ({ key: 'upgrade', axis: 'formation', name: N_('编成：升格'),
+  rule: { kind: 'elite', share, keep: false, chain: true } });
 /** @param {keyof typeof RAIDERS} who @param {RaidRule} rule @returns {CardDraft} */
 const raidOf = (who, rule) => ({ key: `${who}_${rule.mode}`, axis: 'raid', name: RAIDERS[who].name, rule });
 /** @param {keyof typeof RAIDERS} who @param {'add' | 'swap'} mode @param {number} [count] @returns {CardDraft} */
@@ -246,31 +250,45 @@ const stealth = () => give('stealth', {}, HIT_COUNT);
 /** @param {number} [value] */
 const dodgeAll = (value) => give('dodge', { who: 'normalElite', ...(value ? { value } : {}) }, HIT_COUNT);
 
+/**
+ * A card with other numbers in co-op, where the official HP scale of rounds 7–12 is twice the solo one and more, so the same
+ * card costs a player up to three times as much (maintainer decision 2026-12-30, measured: docs/BALANCE.md section 4). Two
+ * records, so whatever reads a card by its id has the numbers that play: the co-op one's id ends in `_coop`. The two stand
+ * side by side, which keeps the places of a pool, and with them the draw, the same in both rooms.
+ * @param {CardDraft} solo @param {CardDraft} coop @returns {CardDraft[]}
+ */
+const inRooms = (solo, coop) => [{ ...solo, room: 'solo' }, { ...coop, key: `${solo.key}_coop`, room: 'coop' }];
+
 /** pick → grade → its cards. @type {Record<AscensionGrade, CardDraft[]>[]} */
 const TABLE = [
   { // rounds 4–6
-    3: [raidAt('breadwinner', [0.5, 1], [1, 1]), raidAt('sentinel', [0.5, 3], [1, 3]), delay(-0.5), dodgeAll(0.5)],
-    2: [elites(false), upgrade(), reinforce(0.75, 3, 4, 0, 4), raid('herald', 'add', 2), raid('breadwinner', 'swap'), delay(-0.4)],
+    3: [...inRooms(raidAt('breadwinner', [0.5, 1], [1, 1]), raid('breadwinner', 'add')),
+      ...inRooms(raidAt('sentinel', [0.5, 3], [1, 3]), raidAt('sentinel', [0.5, 2], [1, 3])),
+      ...inRooms(delay(-0.5), delay(-0.45)), ...inRooms(dodgeAll(0.5), dodgeAll(0.45))],
+    2: [elites(false), ...inRooms(upgrade(), upgrade(0.75)), ...inRooms(reinforce(0.75, 3, 4, 0, 4), reinforce(2 / 3, 2, 4, 0, 4)),
+      raid('herald', 'add', 2), raid('breadwinner', 'swap'), ...inRooms(delay(-0.4), delay(-0.35))],
     1: [elites(true), raid('herald', 'add'), raid('sentinel', 'add'),
       delay(-0.2), give('resUp'), give('defUp'), stealth(), give('revenge'), give('dodge'), give('bleed'), give('refraction')],
   },
   { // rounds 7–9
-    3: [raid('breadwinner', 'add', 2), raidAt('sentinel', [0.5, 4], [1, 4]), delay(-0.6)],
-    2: [elites(false), upgrade(), raid('breadwinner', 'add'), delay(-0.4), dodgeAll()],
+    3: [...inRooms(raid('breadwinner', 'add', 2), raidAt('breadwinner', [0.5, 1], [1, 1])),
+      ...inRooms(raidAt('sentinel', [0.5, 4], [1, 4]), raidAt('sentinel', [0.5, 3], [1, 3])), ...inRooms(delay(-0.6), delay(-0.5))],
+    2: [elites(false), upgrade(), ...inRooms(raid('breadwinner', 'add'), raidAt('breadwinner', [0.5, 1])),
+      ...inRooms(delay(-0.4), delay(-0.3)), ...inRooms(dodgeAll(), dodgeAll(0.3))],
     1: [elites(true), raid('breadwinner', 'swap'), raid('sentinel', 'add'), raid('herald', 'swap'),
       stealth(), give('dodge'), give('resUp'), give('regen'), give('revenge'), give('defUp'), give('bleed'), give('refraction')],
   },
   { // rounds 10–13
-    3: [reinforce(1, 8, 13, 4, 14, { share: 0.5, from: 4, to: 6 }), raid('breadwinner', 'add', 4), delay(-0.6)],
+    3: [reinforce(1, 8, 13, 4, 14, { share: 0.5, from: 4, to: 6 }), ...inRooms(raid('breadwinner', 'add', 4), raid('breadwinner', 'add', 3)), delay(-0.6)],
     2: [upgrade(), raid('sentinel', 'swap'), delay(-0.4), dodgeAll(), give('revenge', { who: 'all' })],
     1: [elites(false), elites(true), raid('sentinel', 'add'), raid('herald', 'swap'),
       delay(-0.2), stealth(), give('dodge'), give('bleed'), give('defUp'), give('refraction'), give('regen')],
   },
 ];
 
-/** Every card, by pick and grade. Its id names its pick, grade and effect. @type {readonly EnemyCard[]} */
+/** Every card of both rooms, by pick and grade. Its id names its pick, grade and effect. @type {readonly EnemyCard[]} */
 export const ENEMY_CARDS = Object.freeze(TABLE.flatMap((grades, i) => ASCENSION_GRADES.flatMap((grade) => grades[grade]
-  .map(({ key, axis, name, rule, notIn = [] }) => Object.freeze({ id: `asc${i + 1}_${grade}_${key}`, pick: i + 1, grade, axis, name, rule: Object.freeze(rule), notIn })))));
+  .map(({ key, axis, name, rule, notIn = [], room = null }) => Object.freeze({ id: `asc${i + 1}_${grade}_${key}`, pick: i + 1, grade, axis, name, rule: Object.freeze(rule), notIn, room })))));
 
 const BY_ID = new Map(ENEMY_CARDS.map((c) => [c.id, c]));
 /** The card of an id, null for none. @param {unknown} id @returns {EnemyCard | null} */
