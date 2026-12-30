@@ -81,6 +81,13 @@ test('编成：增援: one unit more in the card\'s share of the placeholder act
 test('编成：增援: the card says how many enemies a round of its pick gains', () => {
   const cards = ENEMY_CARDS.filter((c) => c.rule.kind === 'count');
   assert.ok(cards.length > 0);
+  // the fewest and the most any round gains, a type's rounds included
+  for (const c of cards) {
+    const { round, to } = ASCENSION_PICKS[c.pick - 1];
+    let least = Infinity, most = 0;
+    for (const { r, wave, factions } of waves(300)) if (r >= round && r <= to && enemyCardPool(c.pick, { types: factions, ...factions.schedule }).includes(c)) { const n = total(cardWave(gd, wave, c.rule).spawns) - total(wave.spawns); least = Math.min(least, n); most = Math.max(most, n); }
+    assert.deepEqual([c.rule.least, c.rule.most], [least, most], `${c.id}: set \`least\` and \`most\` of shared/ascensionCards.js reinforce (docs/rules/ui.md 「임계 고르기 화면」)`);
+  }
   // a type with a share of its own has its own range in the text
   for (const [c, only] of cards.flatMap((c) => [null, ...Object.keys(c.rule.inType ?? {})].map((type) => /** @type {const} */ ([c, type])))) {
     const { round, to } = ASCENSION_PICKS[c.pick - 1], says = only ? c.rule.inType[only] : c.rule;

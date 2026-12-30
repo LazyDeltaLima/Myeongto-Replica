@@ -25,19 +25,23 @@ const EMBLEM = 'buffIcon/icon_enemy_debuff';
 /** A ratio in percent, without its sign (the text says which way it goes). @param {number} v */
 const pct = (v) => Math.round(Math.abs(v) * 1000) / 10;
 
-/** Who a 赋予 card's effect goes to. @type {Readonly<Record<GrantRule['who'], string>>} */
-const WHO = Object.freeze({ elite: N_('精英敌人'), eliteGround: N_('地面精英敌人'), normalElite: N_('普通敌人与精英敌人'), all: N_('所有敌人') });
+/**
+ * Who a 赋予 card's effect goes to. The cards go by the wave's three classes of actions (server/match/waves.js GRANT_SLOTS), not by
+ * the 精英 mark of an enemy's own record, so no text here says 精英 (docs/rules/ui.md 「임계 고르기 화면」).
+ * @type {Readonly<Record<GrantRule['who'], string>>}
+ */
+const WHO = Object.freeze({ elite: N_('部分敌人'), eliteGround: N_('部分地面敌人'), normalElite: N_('特训敌人以外的敌人'), all: N_('所有敌人（被替换为鸭爵等的敌人除外）') });
 
 /** A 赋予 card's effect in words. @type {Readonly<Record<GrantRule['grant'], (r: GrantRule) => string>>} */
 const GRANT_TEXT = Object.freeze({
-  delay: ({ radius = 0, value = 0 }) => t('周围{radius}格内的干员攻击速度-{value}%', { radius, value: pct(value) }),
+  delay: ({ radius = 0, value = 0 }) => t('周围{radius}格内的干员攻击速度-{value}%（持有者被沉默时解除）', { radius, value: pct(value) }),
   stealth: () => t('未被阻挡时隐匿'),
   regen: ({ value = 0 }) => t('每秒回复{value}生命值', { value }),
-  defUp: ({ radius = 0, value = 0 }) => t('周围{radius}格内的其他敌人防御力+{value}', { radius, value }),
-  resUp: ({ radius = 0, value = 0 }) => t('周围{radius}格内的其他敌人法术抗性+{value}', { radius, value }),
+  defUp: ({ radius = 0, value = 0 }) => t('周围{radius}格内的其他敌人防御力+{value}（持有者被沉默时解除）', { radius, value }),
+  resUp: ({ radius = 0, value = 0 }) => t('周围{radius}格内的其他敌人法术抗性+{value}（持有者被沉默时解除）', { radius, value }),
   dodge: ({ value = 0 }) => t('物理和法术闪避+{value}%', { value: pct(value) }),
   refraction: ({ value = 0 }) => t('法术抗性+{value}（被沉默时解除）', { value }),
-  bleed: ({ value = 0, duration = 0 }) => t('攻击命中的目标在{duration}秒内每秒受到{value}法术伤害（受到治疗时解除）', { value, duration }),
+  bleed: ({ value = 0, duration = 0 }) => t('攻击的目标在{duration}秒内每秒受到{value}法术伤害（闪避时同样生效，受到治疗时解除）', { value, duration }),
   revenge: ({ value = 0, hpBelow = 0 }) => t('生命值不高于{hp}%时攻击力+{value}%', { hp: pct(hpBelow), value: pct(value) }),
 });
 
@@ -50,7 +54,7 @@ function withTypeRounds(text, rule) {
   /** @type {Map<string, string[]>} */
   const byChange = new Map();
   for (const { type, rule: there } of eliteRuleTypes(rule)) {
-    const change = !there.share ? t('仅替换精英敌人') : there.share < rule.share ? t('仅替换半数') : t('数量按替换后的敌人调整');
+    const change = !there.share ? t('最低阶的敌人不变') : there.share < rule.share ? t('仅替换半数') : t('数量按替换后的敌人调整');
     byChange.set(change, [...(byChange.get(change) ?? []), type]);
   }
   return [...byChange].reduce((s, [change, types]) => inTypeRounds(s, types, change), text);
@@ -76,16 +80,16 @@ function withLeaderRounds({ pick, grade, rule, notIn }, text, solo) {
   const hp = leaderShare({ pick, grade }, solo);
   let out = text;
   if (pickPlaysIn(pick, 0, true)) {
-    if (rule.kind === 'elite' && !rule.chain) out = andSo(out, t('最终攻势与隐秘核心中改为增加1名精英护卫'));
+    if (rule.kind === 'elite' && !rule.chain) out = andSo(out, t('最终攻势与隐秘核心中改为增加1名护卫'));
     else if (rule.kind === 'raid' && rule.mode === 'swap') out = andSo(out, t('最终攻势与隐秘核心中改为额外出现1名{name}', { name: data.lookup('enemies', rule.enemy)?.name || rule.enemy }));
     else if (rule.kind === 'count') out = andSo(out, t('最终攻势与隐秘核心中护卫仅增加{from}~{to}名', LEADER_COUNT));
-    else out = andSo(out, t('最终攻势与隐秘核心的护卫同样适用'));
+    else out = andSo(out, solo || rule.kind === 'raid' ? t('最终攻势与隐秘核心的护卫同样适用') : t('最终攻势与隐秘核心中仅适用于先经过选卡博士半场的护卫'));
   }
   if (hp) out = andSo(out, solo ? t('最终攻势与隐秘核心的领袖生命值+{value}%', { value: pct(hp) }) : t('最终攻势与隐秘核心的领袖生命值+{value}%（按存活全队平均）', { value: pct(hp) }));
   if (pickPlaysIn(pick, 0, true) && rule.kind === 'grant' && rule.grant === 'delay') {
     const at = { types: typeNames([...notIn]), enemy: data.lookup('enemies', FROST_ELITE)?.name || FROST_ELITE };
     const more = LEADER_HP.delay[grade];
-    out = andSo(out, more ? t('其中特训敌人为{types}或精英敌人为{enemy}时，对护卫无效，领袖生命值改为+{value}%', { ...at, value: pct(hp + more) }) : t('其中特训敌人为{types}或精英敌人为{enemy}时，对护卫无效', at));
+    out = andSo(out, more ? t('其中特训敌人为{types}或护卫中有{enemy}时，对护卫无效，领袖生命值改为+{value}%', { ...at, value: pct(hp + more) }) : t('其中特训敌人为{types}或护卫中有{enemy}时，对护卫无效', at));
   }
   return out;
 }
@@ -103,23 +107,26 @@ export function enemyCardText(card, { solo }) {
 /** What a card does in its own rounds. @param {EnemyCard} card @returns {{ text: string, enemy: string | null }} */
 function ruleText({ rule }) {
   switch (rule.kind) {
-    case 'count': return { text: Object.entries(rule.inType ?? {}).reduce((s, [type, there]) => inTypeRounds(s, [type], t('仅增加{from}~{to}名', { from: there.from, to: there.to })),
-      t('每回合敌人增加{from}~{to}名（增加的敌人在预览中标为「追加」）', { from: rule.from, to: rule.to })), enemy: null };
+    case 'count': return { text: Object.entries(rule.inType ?? {}).reduce((s, [type, there]) => inTypeRounds(s, [type], t('通常仅增加{from}~{to}名', { from: there.from, to: there.to })),
+      t('每回合敌人通常增加{from}~{to}名（视回合为{least}~{most}名，增加的敌人在预览中标为「追加」）', { from: rule.from, to: rule.to, least: rule.least, most: rule.most })), enemy: null };
     case 'elite': {
       const all = rule.share >= 1;
       if (rule.chain) {
-        return { text: withTypeRounds(all ? t('普通敌人替换为精英敌人，精英敌人替换为特训敌人（数量按替换后的敌人调整）')
-          : t('半数普通敌人替换为精英敌人，精英敌人替换为特训敌人（数量按替换后的敌人调整）'), rule), enemy: null };
+        return { text: withTypeRounds(all ? t('敌人替换为高一阶的敌人，最高阶为特训敌人（高一阶为同种敌人时不变，数量按替换后的敌人调整）')
+          : t('半数最低阶的敌人替换为高一阶的敌人，中间阶的敌人替换为特训敌人（高一阶为同种敌人时不变，数量按替换后的敌人调整）'), rule), enemy: null };
       }
-      const text = withTypeRounds(all ? t('所有普通敌人替换为精英敌人（数量按替换后的敌人调整）') : t('半数普通敌人替换为精英敌人（数量不减少）'), rule);
-      return { text: t('{text}。普通敌人与精英敌人相同的回合敌人增加{from}~{to}名', { text, from: ONE_KIND_COUNT.from, to: ONE_KIND_COUNT.to }), enemy: null };
+      const text = withTypeRounds(all ? t('所有最低阶的敌人替换为高一阶的敌人（数量按替换后的敌人调整）') : t('半数最低阶的敌人替换为高一阶的敌人（数量不减少）'), rule);
+      return { text: t('{text}。没有可替换敌人的回合敌人增加{from}~{to}名', { text, from: ONE_KIND_COUNT.from, to: ONE_KIND_COUNT.to }), enemy: null };
     }
     case 'raid': {
       const rec = data.lookup('enemies', rule.enemy);
       const name = rec?.name || rule.enemy;
       return { text: rule.mode === 'add' ? t('额外出现{count}名{name}', { count: rule.count, name }) : t('部分普通敌人替换为{name}（替换的敌人在预览中标为「换入」）', { name }), enemy: rec?.desc || null };
     }
-    default: return { text: t('赋予{who}：{effect}', { who: t(WHO[rule.who]), effect: GRANT_TEXT[rule.grant](rule) }), enemy: null };
+    default: {
+      const text = t('赋予{who}：{effect}', { who: t(WHO[rule.who]), effect: GRANT_TEXT[rule.grant](rule) });
+      return { text: rule.who === 'all' ? text : andSo(text, t('获得赋予的敌人在预览中标为「赋予」')), enemy: null };
+    }
   }
 }
 
