@@ -77,3 +77,32 @@ test('a stun ends in the idle state: the unit turns back at once', () => {
   assert.equal(u.faced, false, 'docs/rules/render.md 「공격 방향」');
   assert.ok(u.atkCd > 0, 'its attack still cools down');
 });
+
+/** Seconds skill `index` of `id` is on, and from its start to the turn back of a unit its cast turned. */
+function turnBack(id, index) {
+  const h = makeBattle({ defs: { enemies: { dummy } }, units: [{ chessId: id, row: 10, col: 4, skillIndex: index }], enemies: [{ key: 'dummy', pos: [10, 6] }], autoFinish: false, timeLimit: 90, captureNoisy: true });
+  const u = h.unit(id);
+  h.run(0.5);
+  u.skill.gainSp(999, 'test');
+  if (!u.skill.active && !u.skill._begin) u.skill.activate('test');
+  h.runUntil(() => u.skill._begin || u.skill.active, 10);
+  u.faced = true;
+  h.runUntil(() => u.skill.active, 10);
+  assert.ok(u.skill.active && u.skill.spec.attack.noAttack && u.skill.cast.mode === 'state', `${id}: a Skill-state cast that stops the attacks`);
+  const start = h.b.time;
+  let end = null, back = null;
+  h.runUntil(() => {
+    if (!u.skill.active) end ??= h.b.time;
+    if (!u.faced) back ??= h.b.time;
+    return end != null && back != null;
+  }, 60);
+  return { len: end - start, back: back - start };
+}
+
+test('the Skill state ends in the idle state also when the skill stops the attacks: a cast of buffs at once, a channel as it ends', () => {
+  const FACE = 'docs/rules/render.md 「공격 방향」';
+  const buff = turnBack('chess_char_4_11_a', 1);   // 凯瑟琳 S2
+  assert.ok(buff.len > 20 && buff.back < 0.5, `turned back ${buff.back.toFixed(2)} s into a skill of ${buff.len.toFixed(1)} s — ${FACE}`);
+  const channel = turnBack('chess_char_4_02_a', 1);   // 莫斯提马 S2
+  assert.ok(channel.len > 4 && Math.abs(channel.back - channel.len) < 0.1, `turned back ${channel.back.toFixed(2)} s into a channel of ${channel.len.toFixed(1)} s — ${FACE}`);
+});

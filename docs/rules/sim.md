@@ -1767,6 +1767,9 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
     치거나(`EasyToStartAbility._OnReceiveEvent`는 어느 클립의 것인지 안 가린다) 그것도 없으면 휘두름이 끝날 때(`m_cachedDuration`) 친다. 텍사스 디 오메르토사(`char_1028_texas2`) S2·S3의 폭발 능력이
     시전 끝에 `Idle`을 튼다: BORN은 배치 1초에, 폭발 시전은 두 프레임 + 1초에 끝나므로 배치되자마자 시작한 첫 공격은 늘 끊겨 휘두름 끝(약 0.9초)에 친다. 재시전 뒤에는 그 순간 휘두르던
     공격이 그렇고, 이때 저지 중인 적이 없으면 배치 방향으로도 돌아선다(`faceToIdleDirection`). 구현: `ai.js cutSwingClip`, 키트 `op-texas2.js burstCast`(fx `castStepEnd`), 화면 `spine.js castStepEnd`.
+    같은 behaviour로 클립을 트는 다른 둘은 공격을 끊지 않는다(공식 클라에서 확인): 실버애쉬 더 레인프로스트(`char_1045_svash2`) S3의 `BirdAura`·`BirdAura_Self`·`IdleAnim`은 셋 다
+    `checkCannotUseWhenNotIdle`이 켜져 있어 IDLE일 때만 틀고, Mon3tr(`char_4179_monstr`) S3의 `RespawnEnd`는 시전 시작(ON_CAST_START)에 `monstr_respawn_end`의 FORCE_DISARMED가 붙어 하던 공격이
+    먼저 끊긴 뒤 0.05초에 `Skill_3_End`를 튼다(키트 `op-monstr.js`가 그 순간 휘두름을 지움).
     재발 방지: `test/sim/swing-clip-cut.test.js`, `test/render/skill-mode-clips.test.js`.
   - **스킨 믹스 클립: 쉬다가 하는 휘두름은 믹스 클립만큼 늦게 친다** (2026-12-12, 공식 클라에서 확인): `SpineAnimator.PlayAnimation` → `TryApplyCustomMixAnimSettings`는 지금 트랙의 클립이
     스킨 `_mixSettings` 줄의 원천이고 새 클립이 그 대상이면 줄의 믹스 클립을 틀고(`SetAnimation`) 공격 클립을 그 뒤에 잇는다(`AddAnimation`, 지연 0 — 스켈레톤의 기본 믹스가 0이라 믹스 클립이

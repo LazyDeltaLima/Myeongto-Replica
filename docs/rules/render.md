@@ -1058,7 +1058,7 @@ upstream v0.2.0 이후 렌더 수정(비공개 비교 기록). 근거는 upstrea
     아니면 x가 ±0.2(`TOLERANCE_L_OR_R_DIRECTION`)를 넘는 쪽, 아니면 그대로. 앞/뒤 모델은 fourDir = `ParseDirection(방향, 0.25)`(좌우에 +0.25,
     `ADDON_TO_L_OR_R_DIRECTION`)로 `_TryUpdateDirection`: 위면 Back, 공격이 아래면 Front, 좌우면 그대로(돌아갈 때 idle은 위가 아니면 Front).
   - 공격 상태는 공격이 다시 준비됐을 때 대상을 찾아 없으면 IDLE로 간다(`AttackState.OnTick` → `_NextAttackOrExit`) — 쿨다운 중에 대상을 잃어도 아직 돌아서지 않는다. 저지 공격 상태는 저지한 적이
-    없어지고 시전이 끝나면 바로(`CombatState.OnTick`), 공격할 수 없게 되면(무장 해제) 바로, 기절과 스킬 상태는 끝날 때 IDLE로 간다(2026-12-30, 공식 클라에서 확인). `IdleState.OnEnter` → `Character.TryFaceToIdleDirection`: **저지 중인 적이 없을 때만**
+    없어지고 시전이 끝나면 바로(`CombatState.OnTick`), 공격할 수 없게 되면(무장 해제) 바로, 기절과 스킬 상태는 끝날 때 IDLE로 간다(2026-12-30, 공식 클라에서 확인) — 스킬이 공격을 멈추는 것이어도, 버프만 거는 시전의 곧 끝나는 스킬 상태여도 같고, 시작 클립이 도는 동안은 아직 스킬 상태다. `IdleState.OnEnter` → `Character.TryFaceToIdleDirection`: **저지 중인 적이 없을 때만**
     `FaceToDirection(idle)`로 배치 방향. 저지 중이면 돈 채로 둔다.
   - 이펙트가 쓰는 4방향 = `Entity.faceDirection` = `ParseDirection(faceTo, 0)`.
   - 도는 모습(2차, 같은 날 관리자 요청 「즉시 도는 것·스킬 능력 플래그·공격 대신 스킬의 도는 시점도 공식대로」): `FaceSwitcher._DoSwitchFaceInternal` — 모델을
@@ -1077,7 +1077,7 @@ upstream v0.2.0 이후 렌더 수정(비공개 비교 기록). 근거는 upstrea
   锏 S1·S2 등), 첫 시전 대상(4) 1개(归溟幽灵鲨 S1).
 - 구현:
   - sim `ai.js updateAlly`: 'swing'에 여섯째 값 — 주 대상 id(`face` 1·4, 값이 없는 능력도 [추정] 대상), `'D'`(2), `'F'`(3), 없음(0). 다섯째 값은 기본 클립
-    플래그(0/1). IDLE에 들어설 때(위) 저지 중이 아니면 `['face', id]`(`faceIdle`, 기절·스킬 상태의 끝은 `idleNext`). 재발 방지: `test/sim/swing-clip-cut.test.js`. 전투 결과에는 영향 없음(골든은 이벤트 수만 바뀜).
+    플래그(0/1). IDLE에 들어설 때(위) 저지 중이 아니면 `['face', id]`(`faceIdle`, 기절·스킬 상태의 끝은 `idleNext`). 스킬 내내 공격을 멈추고 제 클립으로 도는 'state' 시전(채널·연속 타격: 모스티마 S2, 아이린 S3 등 9개)은 스킬이 끝날 때까지 스킬 상태로 본다(`castGoesOn`). 재발 방지: `test/sim/swing-clip-cut.test.js`. 대상 고르기에는 영향 없음 — 다만 보는 쪽이 탄이 떠나는 자리와 도착 시각을 정하므로(sim.md 「투사체의 출발·도착 점」) 돌아서는 때가 바뀌면 원거리 공격이 닿는 틱이 바뀐다.
     스킬 능력(`ai.js castFace`): 'replace' 시전의 공격이 시작될 때(`startReplacement`, 공격 덮어쓰기 키트는 `swingFace`가 스킬 능력 플래그를 씀)와
     `CastSkill`이 능력을 시전할 때(`skills.js activate`, 능력 없는 버프 시전은 안 돎) `['face', id, 돌 곳]`(값은 'swing'의 여섯째와 같음).
     `_faceToTarget`(1)이 보는 곳은 능력의 입력 대상 `m_inputTarget`이다(2026-11-17, 공식 클라에서 확인): `CastSkill.DoCast`는 스킬 프리팹의 `_trigger`가

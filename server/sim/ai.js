@@ -219,21 +219,26 @@ function tickAlly(b, u, dt) {
   }
   if (u.blocking.length) enforceBlockCapacity(b, u);
   // (a stun / freeze / sleep also ends a Skill state — the client's `SkillState.OnTick`: no `canUseAbility` → IDLE)
-  if (!u.canAct || !u.profile) { cutAllySwing(u); u.skillStateUntil = 0; u.atkSpell = 0; u.atkIdleAt ??= b.time; u.idleNext = true; return; }
+  if (!u.canAct || !u.profile) { cutAllySwing(u); u.skillStateUntil = 0; u.atkSpell = 0; u.atkIdleAt ??= b.time; u.idleNext = true; u.stateCut = u.skill?.activations ?? -1; return; }
   // a rangeExtend change (buff added / expired) rebuilds the range — also for units that never attack (auras)
   if (b.rangeChanged(u)) b._refreshRange(u);
   const sk = u.skill;
   let prof = effectiveProfile(u);
+  // the Skill state of a skill cast (skills.js _paceInstant, 'state'): its time, then a stage of the cast still to come or a begin
+  // clip's last tick (they come in the coroutine turn after this — skills.js resumeCast)
+  const timed = /** @type {number} */ (u.skillStateUntil) > b.time + 1e-9 || castGoesOn(u);
+  const inSkill = timed || !!(sk?._castStage && !sk._castStage.cut && !(sk._castStage.loose && sk.cast?.mode !== 'state')) || !!sk?._begin;
+  // its end and a stun's (`StunState.OnTick`) lead to IDLE, whether the unit may attack then or not (a skill that stops its attacks)
+  if (timed) u.idleNext = true;
+  else if (u.idleNext && !inSkill) { u.idleNext = false; faceIdle(b, u); }
   if (prof.noAttack || (prof.noAttackUnlessSkill && !(sk && sk.active)) || u.s.flags.disarm) {
     cutAllySwing(u);
     // (the attack / combat state leaves for IDLE at once: `AttackState.OnTick`, `CombatState.OnTick`)
-    if (u.atkSpell && !(/** @type {number} */ (u.skillStateUntil) > b.time + 1e-9)) faceIdle(b, u);
+    if (u.atkSpell && !inSkill) faceIdle(b, u);
     u.atkSpell = 0;
     u.atkIdleAt ??= b.time;
     return;
   }
-  // the stun's (`StunState.OnTick`) and the Skill state's end lead to IDLE
-  if (u.idleNext && !(/** @type {number} */ (u.skillStateUntil) > b.time + 1e-9)) { u.idleNext = false; faceIdle(b, u); }
   syncAllyCombat(b, u);
   if (u.swing) {
     // (its strike was due and did not come: the mode it was cast in was gone — allyStrikeTurn)
@@ -247,11 +252,9 @@ function tickAlly(b, u, dt) {
   // the born state of a deployment (constants.js BORN_TIME): the client's `BornState` goes to IDLE only when it ends, so
   // no attack starts before — the attack cooldown runs meanwhile
   if (b.time < (u.bornUntil ?? -Infinity) - 1e-9) { u.atkSpell = 0; u.atkIdleAt ??= b.time; return; }
-  // the Skill state of a skill cast (skills.js _paceInstant, 'state'): no attack until its skill ability ends — the
-  // attack cooldown keeps running meanwhile (and the unit has left its attack state)
-  // (a stage of the cast still to come, or a begin clip's last tick: they come in the coroutine turn after this — skills.js resumeCast)
-  if (/** @type {number} */ (u.skillStateUntil) > b.time + 1e-9) u.idleNext = true;
-  if (u.idleNext || (sk?._castStage && !sk._castStage.cut && !(sk._castStage.loose && sk.cast?.mode !== 'state')) || sk?._begin) { u.atkSpell = 0; u.atkIdleAt ??= b.time; return; }
+  // in the Skill state no attack until its skill ability ends — the attack cooldown keeps running meanwhile (and the unit has
+  // left its attack state)
+  if (inSkill) { u.atkSpell = 0; u.atkIdleAt ??= b.time; return; }
   // entering the COMBAT state (from ATTACK, IDLE, or back from a state that left it: a stun, a skill, the born state)
   // casts a first attack only when the combat ability is ready right then (`Character.States.CombatState.OnEnter`: its
   // `get_combat.isReady` → `_NextCombatOrExit(true)`, else nothing — the swing waits for `OnTick`'s
@@ -579,6 +582,18 @@ export function castFace(b, u, cast, skill = null) {
   b._ev(['face', u.id, turn]);
   u.faced = true;
   u.faceTgt = t ?? null;
+}
+
+/**
+ * Whether the skill ability of a 'state' cast still runs past what `skillStateUntil` times (its first clip, or nothing): a skill that
+ * stops the unit's attacks for its whole time by a cast with clips of its own — a channel, a sequence of strikes (莫斯提马 S2,
+ * 艾丽妮 S3) — keeps it in the Skill state until it ends, unless a stun ended the state (`stateCut`). A cast that only puts buffs
+ * on (`cast.frames`) is over at once.
+ * @param {Unit} u
+ */
+function castGoesOn(u) {
+  const sk = u.skill;
+  return !!(sk?.active && sk.spec?.attack?.noAttack && sk.cast?.mode === 'state' && sk.cast.frames == null && u.stateCut !== sk.activations);
 }
 
 /**

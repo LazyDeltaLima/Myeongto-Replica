@@ -1713,7 +1713,7 @@
       ],
       "enemies": {"enemy_1428_lrsoul":[14,14,0,0,124519],"enemy_1429_lrwzrd":[4,4,0,11768,174939],"enemy_1431_lrmzrd":[2,2,0,606,164005]},
       "hooks": [1,34,2868,558,558,1576,1716,4198,23,23,19,18,0,9651,448,0,20,0,1,28,0,0,5],
-      "events": {"atk":708,"deploy":12,"die":23,"dmg":1570,"engage":6,"face":30,"fx":131,"heal":3,"skill":37,"spawn":32,"status":225,"swing":571,"voidHit":5},
+      "events": {"atk":708,"deploy":12,"die":23,"dmg":1570,"engage":6,"face":31,"fx":131,"heal":3,"skill":37,"spawn":32,"status":225,"swing":571,"voidHit":5},
       "fx": {"capture":9,"crit":5,"dodge":5,"drone":83,"enemySkill":7,"haul":4,"laser":5,"laserEnd":5,"orbit":2,"orbitEnd":2,"undying":1,"weightless":3},
       "snaps": "e26c6bac c7912fb9 ad502572 1d0b60c9 276cdb33 d0baae37 9d301ad1 85718d0c 9d3b82a6 4dbabf0b"
     },

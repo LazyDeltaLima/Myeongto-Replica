@@ -176,6 +176,7 @@ export class Unit {
     this.faceTgt = /** @type {Unit | null} */ (null);        // the main target its latest swing or cast turned it to (ai.js)
     this.faced = false;         // a swing turned it from its deploy direction; 'face' turns it back (ai.js faceIdle)
     this.idleNext = false;      // its stun or Skill state leads to IDLE as it ends (ai.js tickAlly → faceIdle)
+    this.stateCut = -1;         // the activation of its skill whose Skill state a stun ended (ai.js castGoesOn)
     // an operator's / summon's model side — mirror `lr`, Back / Front `ud` — as the battle's turning events left it (ai.js
     // turnByEvent, the view's own the same way: shared/faceTurn.js allyTurn); the side its shots leave (shared/shotFlight.js
     // shotEnds). null for a unit with no such model (an enemy, a device)

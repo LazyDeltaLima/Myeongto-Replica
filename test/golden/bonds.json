@@ -1353,7 +1353,7 @@
         "enemy_1208_msfji": [3,3,0,0,189]
       },
       "hooks": [1,79,2664,201,201,626,623,710,69,69,28,27,0,9413,118,15,67,0,1,78,0,0,3],
-      "events": {"atk":298,"castHit":15,"deploy":9,"die":69,"dmg":623,"engage":8,"face":40,"fx":201,"num":80,"skill":55,"spawn":78,"status":395,"swing":231,"text":8,"tplfx":4,"voidHit":4},
+      "events": {"atk":298,"castHit":15,"deploy":9,"die":69,"dmg":623,"engage":8,"face":41,"fx":201,"num":80,"skill":55,"spawn":78,"status":395,"swing":231,"text":8,"tplfx":4,"voidHit":4},
       "fx": {"aoe":14,"crit":9,"dodge":3,"kitHit":1,"roadTiles":1,"stacks":45,"substitute":2,"summon":46,"swap":1,"swordRain":10,"weightless":2,"zone":67},
       "snaps": "c6096646 7b1e9d1a 9e998e78 e1c1d00c 468d1a40 3ecbd6cc 90ec58ad 8ab1bbfc 86fb0b07"
     },

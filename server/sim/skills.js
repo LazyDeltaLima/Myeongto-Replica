@@ -1620,6 +1620,7 @@ export class SkillRuntime {
     u.castCuts++;
     noteAttackEnd(b, u);   // (the cut attack's ON_AFTER_ATTACK, now)
     u.skillStateUntil = b.time + t.action;
+    u.idleNext = true;   // (it hands over to IDLE as it ends, one that ends at once too: ai.js tickAlly)
     if (t.action > SKILL_ANIM_WINDOW) u.skillAnimUntil = b.time + t.action;
   }
 
