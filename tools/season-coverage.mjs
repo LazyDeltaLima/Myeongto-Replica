@@ -3,7 +3,8 @@
 // (server/sim/content/coverage.js): per bond template, item buff key, 特质 effect key, strategy buff key, stage level rune
 // and table code a handler reads (content/codes.js), `ok` / `partial` / `none`,
 // the handlers that run on a record without the buff they ask for (`wrong`), and a renamed item buff key read as the
-// default season's (`= key`, server/sim/content/items/aliases.js).
+// default season's (`= key`, server/sim/content/items/aliases.js). `none 0 · partial 0` does not mean everything is
+// implemented: coverage.js's header lists what the report does not check.
 //
 //   node tools/season-coverage.mjs                       every season: the totals
 //   node tools/season-coverage.mjs act3autochess         one season: the totals and every row that is not ok

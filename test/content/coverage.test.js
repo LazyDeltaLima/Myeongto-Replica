@@ -111,6 +111,16 @@ test('another season\'s data: new templates, buff keys and option values show up
   assert.ok(rep.totals.items.none >= 2 && rep.totals.bonds.none >= 2 && rep.totals.garrisons.partial >= 1, JSON.stringify(rep.totals));
 });
 
+test('a stat buff with a number statMods does not read is partial', () => {
+  const rec = BASE.items.chess_item_1_01_e_a;
+  const buff = rec.buffs.find((b) => b.bbStr?.key === 'attr_common_global_buff');
+  assert.ok(buff, 'a stat buff to copy');
+  const items = { ...BASE.items, chess_item_1_01_e_a: { ...rec, buffs: [{ ...buff, bb: { ...buff.bb, act9_stat: 0.5 } }] } };
+  const r = reportOf(Object.freeze({ ...BASE, items })).items.find((x) => x.id === 'chess_item_1_01_e' && x.key === 'attr_common_global_buff');
+  assert.equal(r?.status, 'partial');
+  assert.deepEqual(r.missing, ['stat act9_stat is not read']);
+});
+
 test('the hidden season 规程: the report runs and finds its content still being built', () => {
   const rep = coverageOf('act3autochess');
   for (const d of ['bonds', 'items', 'garrisons']) assert.ok(rep[d].length > 20, `${d}: ${rep[d].length} rows`);

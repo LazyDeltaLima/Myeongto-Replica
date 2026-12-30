@@ -750,13 +750,22 @@ export function itemGrants(battle, u) {
   return g ? [...g.values()].map((x) => ({ id: x.id, key: x.key, lent: x.lent, until: x.until })) : [];
 }
 
+/** The blackboard numbers statMods reads: asked from statMods itself, so no second list has to follow it. */
+const STAT_PARAMS = (() => {
+  /** @type {Set<string>} */
+  const read = new Set();
+  statMods(new Proxy({}, { get: (_, k) => { read.add(String(k)); return 1; } }));
+  return Object.freeze([...read]);
+})();
+
 /**
- * What this file acts on, by the record's data (content/coverage.js, the season coverage report): the stat buff keys,
- * the buff-key behaviours, the item-keyed behaviours with the buffs each reads from its record, and the hammer of an
+ * What this file acts on, by the record's data (content/coverage.js, the season coverage report): the stat buff keys and
+ * the numbers they read, the buff-key behaviours, the item-keyed behaviours with the buffs each reads from its record, and the hammer of an
  * item key.
  */
 export const HANDLED = Object.freeze({
   statBuffs: STAT_BUFFS,
+  statParams: STAT_PARAMS,
   byBuff: Object.freeze(Object.keys(BY_BUFF)),
   byItem: BY_ITEM_ASKS,
   hammerOf: hammerInfo,

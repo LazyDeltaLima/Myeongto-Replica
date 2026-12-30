@@ -14,7 +14,8 @@
 //              the bond files (bonds/dispatch.js) and the match engine handle, for which bonds
 //   items      battle runes (env_gbuff_new*, char_dynamic_ability_new) by bbStr.key: items/battle.js stat buffs, the
 //              buff-key behaviours (items/effects/*.js), the hammers, or an item-keyed behaviour that reads that key
-//              (items/battle.js HANDLED.byItem lists what each reads); the other buffs (prep) by key, a key
+//              (items/battle.js HANDLED.byItem lists what each reads); a stat buff is `partial` when it carries a number
+//              statMods does not read (HANDLED.statParams); the other buffs (prep) by key, a key
 //              another season renamed read as the default season's (items/aliases.js): a built-in buff-key handler
 //              (server/match/builtinMeta.js) or a content one (items/meta.js PREP_BUFF_KEYS), registered on the item
 //   garrisons  IN_BATTLE: garrisons/battle.js BATTLE_GARRISON_KEYS, and the option values it reads (GARRISON_OPTIONS:
@@ -32,6 +33,16 @@
 //   codes      every code a handler reads through a table of its own (codes.js TABLE_CODES: check_ab_flag, ep_type,
 //              add_method, dir, unlockType …): `partial` names each value of the season's records the handler does not
 //              know (it does nothing on it), with the records; `values` lists what the season's records carry
+//
+// What the report does not check — `none 0 · partial 0` does not mean everything is implemented:
+//   bonds      the template only, not its numbers: an installer that finds a number missing or under another name does
+//              nothing, and the row stays `ok`
+//   items      battle: the numbers of a buff-key, item-keyed or hammer behaviour (stat buffs' are checked). Prep: only
+//              that a handler is registered for the buff key, not that it reads the record's blackboard — 教鞭 offers the
+//              战术特训 cards and “神秘顾客” a band bounty whatever their `choice_event` says, and the two, which share
+//              `trap_create_self_choice`, are told apart by the item's other key (trap_disney_special)
+//   garrisons  numbers and ids (bond, chess, pool); the prep handlers' enumerated values are the `codes` rows
+//   bands      the buff key only, not its numbers
 
 import { buffsOf, itemKeyOf } from './support/index.js';
 import { HANDLED as ITEM_BATTLE } from './items/battle.js';
@@ -114,16 +125,20 @@ function itemRows(data, { registry, builtinItemBuffKeys }) {
   const rows = [];
   const items = data?.items ?? {};
   const builtin = new Set(builtinItemBuffKeys ?? []);
-  /** item key → { ids, battle: Map(bbKey → true), prep: Set(key) } */
+  /** item key → { ids, battle: Map(bbKey → the numbers its buffs carry), prep: Set(key) } */
   const byKey = new Map();
   for (const [id, rec] of Object.entries(items)) {
     if (!rec) continue;
     const key = itemKeyOf(id, data);
     let e = byKey.get(key);
-    if (!e) { e = { ids: [], battle: new Set(), prep: new Set() }; byKey.set(key, e); }
+    if (!e) { e = { ids: [], battle: new Map(), prep: new Set() }; byKey.set(key, e); }
     e.ids.push(id);
     for (const b of buffsOf(rec)) {
-      if (RUNE_KEYS.has(b.key)) { if (b.bbKey) e.battle.add(b.bbKey); } else if (b.key) e.prep.add(b.key);
+      if (!RUNE_KEYS.has(b.key)) { if (b.key) e.prep.add(b.key); } else if (b.bbKey) {
+        let nums = e.battle.get(b.bbKey);
+        if (!nums) { nums = new Set(); e.battle.set(b.bbKey, nums); }
+        for (const [p, v] of Object.entries(b.p)) if (typeof v === 'number') nums.add(p);
+      }
     }
   }
   for (const [key, e] of byKey) {
@@ -134,12 +149,14 @@ function itemRows(data, { registry, builtinItemBuffKeys }) {
     const wrongBattle = byItem && battleAsked.size && ![...battleAsked].some((k) => e.battle.has(k))
       ? [`items/battle.js ${key} asks for ${[...battleAsked].join(', ')}`] : [];
     const ids = e.ids.slice().sort();
-    for (const bb of [...e.battle].sort()) {
+    for (const bb of [...e.battle.keys()].sort()) {
       // an item-keyed behaviour that asks for no buff (双模机械臂: an empty blackboard) is the item's own: it handles what
       // the buff tables do not
       const ok = ITEM_BATTLE.statBuffs.has(bb) || ITEM_BATTLE.byBuff.includes(bb) || battleAsked.has(bb) || hammer?.bbKey === bb
         || (!!byItem && !battleAsked.size);
-      rows.push(row('items', { id: key, key: bb, side: 'battle', ids, status: ok ? 'ok' : 'none', wrong: wrongBattle }));
+      const missing = ITEM_BATTLE.statBuffs.has(bb)
+        ? [...(e.battle.get(bb) ?? [])].filter((p) => !ITEM_BATTLE.statParams.includes(p)).sort().map((p) => `stat ${p} is not read`) : [];
+      rows.push(row('items', { id: key, key: bb, side: 'battle', ids, status: !ok ? 'none' : missing.length ? 'partial' : 'ok', missing, wrong: wrongBattle }));
     }
     for (const k of [...e.prep].sort()) {
       const c = canonicalBuffKey(k);

@@ -155,7 +155,8 @@ public/assets/ ─────────▶ public/js/render/, public/js/audio
   own queues, and the loadout settings and statistics are kept per season. How much of a season's bond templates, item
   buff keys, 特质 effect keys and played stages' level runes the content code acts on — `ok` / `partial` / `none`, and
   handlers that run on a record without the buff they ask for — is `server/sim/content/coverage.js` (`node tools/season-coverage.mjs [season] [--all]`;
-  the default season stays at none 0 · partial 0, and every season's runes too, `test/content/coverage.test.js`).
+  the default season stays at none 0 · partial 0, and every season's runes too, `test/content/coverage.test.js`; most
+  numbers a handler reads are not checked — `coverage.js`'s header lists what is not).
 - **On the server**, `server/data.js` loads the files once; the match reads them through `server/match/gamedata.js`,
   the sim through `server/sim/simdata.js`, which turns every record into a frozen engine def.
 - **In the browser**, `public/js/data.js` fetches the same files once per page for the UI, and the battle runner takes
