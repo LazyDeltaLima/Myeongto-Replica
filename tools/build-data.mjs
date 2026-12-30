@@ -6498,7 +6498,7 @@ function seasonEnemyMultipliers(base, season) {
  * [ASSUMED·서버] 规程's single grades 1–19 (the co-op modes and 规程等级20 fold their known orders: SEASON_ENEMY_ROUND_EFFECTS) take the
  * 盟约 per-round step counts (research 01 A3, by modeType × modeDifficulty; the
  * single rows moved to official play, SEASON_ENEMY_MULTIPLIERS) with these steps: which enemy effects a round carries
- * is the server's, and 规程's 34 new ENEMY effects (攻坚装备XIII–LVII,
+ * is the server's, and 规程's 49 new ENEMY effects (攻坚装备XIII–LXXII,
  * 补给线VI–VIII, some with attack speed +5 / +10) are named by no client table (modeDataDict has eventIds and the
  * 模拟强度 text only), so the stack table leaves them out (docs/rules/sim.md 「규정 적·보스」 라운드 적 효과).
  */

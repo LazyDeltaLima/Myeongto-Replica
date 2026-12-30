@@ -43,12 +43,11 @@ export const TRANSLATED_CACHE = `.cache/gamedata-${TRANSLATED_GAMEDATA.slice(0, 
  * that cannot be downloaded (`made` says where it comes from): the build reads the cache and stops when a file is missing.
  */
 export const SEASON_GAMEDATA = Object.freeze({
-  // Client 2.8.01, resources 26-11-27-15-06-12: the 规程 update of 2026-12-02 (version V3_1_1 beside V3_1 in the same
-  // section), the first fexli/ArknightsResource dump after 26-11-13. Until it came (2026-12-03) the cache was the CN
-  // client's own tables decoded with the MooncellWiki/OpenArknightsFBS schemas of that client; the build from this dump
-  // is the same data/seasons/act3autochess. Before: fexli 62363543 (client 2.7.91, resources 26-11-06, the first with
-  // 卫戍协议：规程).
-  act3autochess: Object.freeze({ base: 'https://raw.githubusercontent.com/fexli/ArknightsResource/344f8aea8fe5054168352c5b41032df73a2bb736/gamedata/', flat: true }),
+  // Client 2.8.01, resources 26-12-17-13-52-54. The season's section holds version V3_1_1 (the 规程 update of 2026-12-02)
+  // beside V3_1; the build differs from the one of fexli 344f8aea (resources 26-11-27, the first dump with V3_1_1) by
+  // twelve ENEMY effects only, aceffect_enemy_40 – 51. The first dump with 卫戍协议：规程 is fexli 62363543 (client
+  // 2.7.91, resources 26-11-06).
+  act3autochess: Object.freeze({ base: 'https://raw.githubusercontent.com/fexli/ArknightsResource/d414c94f2fa2de1506901760ff9ccd823b864050/gamedata/', flat: true }),
 });
 
 /**

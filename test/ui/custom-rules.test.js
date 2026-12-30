@@ -246,7 +246,7 @@ test('the 回合 tab: the 随机 weights as whole percents summing to 100, the e
   assert.deepEqual(H.weightPct({ bounty: 1, supply: 1, shop: 1, tactic: 0 }), { bounty: 34, supply: 33, shop: 33, tactic: 0 });
   const fx = H.fxInfos(JSON.parse(read('data/seasons/act3autochess/effects.json')));
   const fams = fx.reduce((a, f) => ({ ...a, [f.fam]: (a[f.fam] ?? 0) + 1 }), {});
-  assert.deepEqual(fams, { march: 1, sup: 5, tac: 37 }, '规程: 43 ENEMY effects — 攻坚装备 37 · 补给线 5 · 急行军 1');
+  assert.deepEqual(fams, { march: 1, sup: 5, tac: 49 }, '规程: 55 ENEMY effects — 攻坚装备 49 · 补给线 5 · 急行军 1');
   const by = Object.fromEntries(fx.map((f) => [f.id, f]));
   assert.equal(by.aceffect_enemy_8.roman, 'XVII');
   assert.deepEqual([by.aceffect_enemy_8.atk, by.aceffect_enemy_8.hp, by.aceffect_enemy_8.aspdAdd], [1.1, 1.2, 10]);
