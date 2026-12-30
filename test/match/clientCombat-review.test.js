@@ -443,7 +443,7 @@ test('HeadlessJob: sliced run = one-shot run (result digest, timeline); a budget
 test('HeadlessPacer: a takeover fast-forward is spread over the pacing intervals (≤ budget + pacing per interval), then paces normally', () => {
   const sched = new VirtualScheduler({ instantCombat: false });
   const errs = [];
-  const m = { sched, gameSpeed: 2, guard: (fn) => fn(), reportError: (l, e) => errs.push(`${l}: ${e && e.message}`) };
+  const m = { sched, gameSpeed: 2, guard: (fn) => fn(), guardTimed: (kind, fn) => fn(), reportError: (l, e) => errs.push(`${l}: ${e && e.message}`) };
   FakeBattle.reset();
   const battle = new FakeBattle({ kind: 'boss', fieldId: 'b1', players: [], timeLimit: Infinity });
   const pacer = new HeadlessPacer(m);

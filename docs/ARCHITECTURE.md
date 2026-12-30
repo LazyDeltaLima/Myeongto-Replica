@@ -84,6 +84,7 @@ so old imports keep working: `public/js/ui/gameLogic.js` (`public/js/ui/gameLogi
 | `server/lobby.js` | rooms (`Room`: its settings, and `normalizeMode`, which difficulty, grade and step a room plays), seats, AI seats, spectators; starts a `Match`; the per-network limits are `lobbyLimits.js` |
 | `server/data.js` | loads `data/*.json` once (frozen) |
 | `server/reply.js`, `server/text.js`, `server/log.js` | what the server modules share: a handler's answer (`OK`, `fail`), the cleaning of names, chat and feedback text, the silent logger and reading a caught error |
+| `server/loop-lag.js` | the `[lag]` log line: when the event loop was late, for how long, and which rooms' work (`Match.later`'s `kind`) filled that time |
 | `server/packs.js` | the content packs (PACKS.md): finds the language packs of `public/i18n/` and the pack folders of `packs/`, validates them, answers `/packs/index.json` and which pack files may be served; re-reads the folders when they change |
 | `server/match/Match.js` | one match: the phase machine, timers, the round loop, co-op, the views; its methods are in `server/match/match/` (`phases.js`, `prep.js`, `combat.js`, `clientCombat.js`, `reports.js`, `unitePhase.js`, `bossRounds.js`, `settle.js`, `views.js`, `intents.js`, `bandSkill.js` …) |
 | `server/match/PlayerState.js` | one player's shop, hand, board, items, bonds and LP, and every prep intent; its methods are in `server/match/player/` (`economy.js`, `acquire.js`, `placement.js`, `items.js`, `pieces.js`, `prep.js`, `round.js`, `diy.js`, `views.js` …) |

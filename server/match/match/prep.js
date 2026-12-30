@@ -68,7 +68,7 @@ export class MatchPrep {
         return;
       }
       if (r.done) { then(r.value); return; }
-      this.later(0, () => { if (valid()) drive(gen, label, then); });
+      this.later(0, () => { if (valid()) drive(gen, label, then); }, 'bot-plan');
     };
     const ready = () => {
       if (!ps.ready) {
@@ -91,14 +91,14 @@ export class MatchPrep {
           if (!valid()) return;
           let done = true;
           try { done = job.run(this.botSliceMs); } catch (e) { this.reportError(`bot ${ps.playerId} rehearsal`, e); }
-          if (done) { if (bounded) this.later(0, () => { if (valid()) end(job); }); else end(job); }
-          else this.later(0, slice);
+          if (done) { if (bounded) this.later(0, () => { if (valid()) end(job); }, 'bot-plan'); else end(job); }
+          else this.later(0, slice, 'bot-rehearsal');
         };
         // bounded slices start in a callback of their own (the economy + default layout above already used this one)
-        if (bounded) this.later(0, slice);
+        if (bounded) this.later(0, slice, 'bot-rehearsal');
         else slice();
       });
-    });
+    }, 'bot-plan');
   }
 
   /** @param {PlayerState} ps @this {Match} */

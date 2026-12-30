@@ -33,6 +33,7 @@ import { answerClientError } from './http/common.js';
 import { lanUrls, isProcessEntry, runMain } from './http/boot.js';
 import { RestartNotice } from './local-restart.js';
 import { Generation } from './local-generation.js';
+import { LagMonitor } from './loop-lag.js';
 
 // The public API of this module (tests and tools import it from here); the code lives in ./http/.
 export {
@@ -99,6 +100,8 @@ export async function startServer(opts = {}) {
     throw e;
   }
   server.on('error', (e) => log.error('[http] server error', e));
+  const lag = new LagMonitor({ log }); // `[lag]` lines: the event loop stood still, and for which rooms' work
+  lag.start();
 
   const addr = server.address();
   const actualPort = typeof addr === 'object' && addr ? addr.port : port;
@@ -110,6 +113,7 @@ export async function startServer(opts = {}) {
     if (closing) return closing;
     closing = (async () => {
       restart.close();
+      lag.stop();
       generation.close();
       try { lobby.shutdown('shutdown'); } catch (e) { log.error('[shutdown] lobby', e); }
       network.close();

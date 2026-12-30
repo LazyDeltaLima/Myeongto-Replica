@@ -127,7 +127,7 @@ export class FieldRunner {
       return;
     }
     this.last = this.m.sched.now();
-    this.interval = this.m.sched.setInterval(() => this.m.guard(() => this._pump()), INTERVAL_MS);
+    this.interval = this.m.sched.setInterval(() => this.m.guardTimed('boss-battle', () => this._pump()), INTERVAL_MS);
   }
 
   stop() {
@@ -441,7 +441,7 @@ export class HeadlessPacer {
     if (!this.interval) {
       this.last = this.m.sched.now();
       this.acc = 0;
-      this.interval = this.m.sched.setInterval(() => this.m.guard(() => this._pump()), INTERVAL_MS);
+      this.interval = this.m.sched.setInterval(() => this.m.guardTimed('boss-battle', () => this._pump()), INTERVAL_MS);
     }
     return entry;
   }

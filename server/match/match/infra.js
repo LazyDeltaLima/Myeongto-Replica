@@ -8,6 +8,7 @@
 /** @import { PlayerState } from '../PlayerState.js' */
 /** @import { Piece } from '../player/pieces.js' */
 /** @import { buildBossWave } from '../waves.js' */
+import { timeWork } from '../../loop-lag.js';
 import { buildDeployMap, tileKey } from '../board.js';
 
 export class MatchInfra {
@@ -20,6 +21,12 @@ export class MatchInfra {
     if (this.disposed) return;
     try { fn(); } catch (e) { this.reportError('guard', e); }
     try { this.flush(); } catch (e) { this.reportError('flush', e); }
+  }
+
+  /** guard for a timer's callback: its time counts as `kind` of this room in the lag log. @param {string} kind @param {() => void} fn @this {Match} */
+  guardTimed(kind, fn) {
+    if (this.sched.virtual) this.guard(fn);
+    else timeWork(kind, this.roomCode, () => this.guard(fn));
   }
 
   /** @param {string} label @param {any} e what was thrown (any value) @this {Match} */
@@ -43,17 +50,18 @@ export class MatchInfra {
   /**
    * Schedule a guarded callback (tracked for dispose).
    * @param {number} ms @param {() => void} fn
+   * @param {string} [kind] what it computes, for the event loop's lag log (loop-lag.js): heavy work names itself
    * @returns {unknown} the scheduler's handle (null when disposed)
    * @this {Match}
    */
-  later(ms, fn) {
+  later(ms, fn, kind = 'match') {
     if (this.disposed) return null;
     /** @type {unknown} */
     let h = null;
     h = this.sched.setTimeout(() => {
       this._timers.delete(h);
       if (this.disposed) return;
-      this.guard(fn);
+      this.guardTimed(kind, fn);
     }, ms);
     if (h) this._timers.add(h);
     return h;

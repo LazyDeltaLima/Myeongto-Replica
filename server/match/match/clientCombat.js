@@ -283,13 +283,14 @@ export class MatchClientCombat {
     } else {
       // a real host: wall-clock-bounded slices in callbacks of their own (3 bot fields at combat start would otherwise
       // block the event loop for ~0.2–0.5 s here, seconds on a low-power mini PC)
+      const kind = reason === 'no-human' ? 'bot-battle' : 'takeover';
       const slice = () => {
         f.sliceTimer = null;
         if (f.job !== job || f.done) return;
         if (job.run(this.headlessSliceMs)) complete();
-        else f.sliceTimer = this.later(0, slice);
+        else f.sliceTimer = this.later(0, slice, kind);
       };
-      f.sliceTimer = this.later(0, slice);
+      f.sliceTimer = this.later(0, slice, kind);
     }
     this._armProgressTicker();
   }

@@ -128,7 +128,7 @@ export class MatchSurrender {
         const until = performance.now() + (Number.isFinite(this.headlessSliceMs) ? this.headlessSliceMs : Infinity);
         while (!wasLiveServer && !battle.finished && battle.time < elapsed) {
           battle.step();
-          if (performance.now() >= until) { f.sliceTimer = this.later(0, slice); return; }
+          if (performance.now() >= until) { f.sliceTimer = this.later(0, slice, 'surrender'); return; }
         }
         finish();
       } catch (e) {
@@ -141,6 +141,6 @@ export class MatchSurrender {
       }
     };
     if (wasLiveServer) slice();
-    else f.sliceTimer = this.later(0, slice);
+    else f.sliceTimer = this.later(0, slice, 'surrender');
   }
 }
