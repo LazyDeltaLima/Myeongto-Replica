@@ -60,24 +60,25 @@ test('every enemy card and relic has a whole text, from its own record', () => {
   // an 编成 card says what it does instead in the rounds of a type that weakens it (shared/ascensionCards.js ruleInType)
   const said = (id, solo = true) => enemyCardText(enemyCard(id), { solo }).text.split('。').slice(1).join('。');
   // the 精英 cards also say what they do in a round whose normal and elite enemies are one (ONE_KIND_COUNT)
-  assert.equal(said('asc1_2_elite_half'), '特训敌人为折射、元素的回合数量按替换后的敌人调整。没有可替换敌人的回合敌人增加1~3名。最终攻势与隐秘核心的领袖生命值+2.5%');
-  assert.equal(said('asc1_1_elite_all'), '特训敌人为折射的回合仅替换半数。没有可替换敌人的回合敌人增加1~3名');
+  assert.equal(said('asc1_2_elite_half'), '没有可替换的敌人时增加1~3名。领袖生命值+2.5%');
+  assert.ok(enemyCardText(enemyCard('asc1_2_elite_half'), { solo: true }).text.includes('特训敌人为折射、元素时相应调整'));
+  assert.equal(said('asc1_1_elite_all'), '特训敌人为折射时仅替换半数。没有可替换的敌人时增加1~3名');
   const { from, to } = enemyCard('asc3_3_count').rule.inType.TIMES;
-  assert.equal(said('asc3_3_count'), `特训敌人为频次的回合通常仅增加${from}~${to}名。最终攻势与隐秘核心中护卫仅增加${LEADER_COUNT.from}~${LEADER_COUNT.to}名。最终攻势与隐秘核心的领袖生命值+20%`);
-  assert.equal(said('asc1_2_count'), '最终攻势与隐秘核心的领袖生命值+2.5%');
-  assert.equal(said('asc1_3_delay'), '获得赋予的敌人在预览中标为「赋予」。最终攻势与隐秘核心的领袖生命值+10%');
-  for (const id of ['asc1_2_upgrade', 'asc2_2_upgrade']) assert.equal(said(id), '特训敌人为折射的回合最低阶的敌人不变。最终攻势与隐秘核心的领袖生命值+2.5%');
+  assert.equal(said('asc3_3_count'), `特训敌人为频次时通常增加${from}~${to}名。首领回合：护卫增加${LEADER_COUNT.from}~${LEADER_COUNT.to}名，领袖生命值+20%`);
+  assert.equal(said('asc1_2_count'), '领袖生命值+2.5%');
+  assert.equal(said('asc1_3_delay'), '领袖生命值+10%');
+  for (const id of ['asc1_2_upgrade', 'asc2_2_upgrade']) assert.equal(said(id), '特训敌人为折射时最低阶的敌人不变。领袖生命值+2.5%');
   // the leader rounds (docs/rules/sim.md 「리더 라운드의 카드」): the leaders' HP by the grade, the third pick's on the escorts
-  assert.equal(said('asc1_1_bleed'), '获得赋予的敌人在预览中标为「赋予」', 'a weak card adds no leader HP');
-  assert.equal(said('asc2_3_delay', false), '获得赋予的敌人在预览中标为「赋予」。最终攻势与隐秘核心的领袖生命值+15%（按存活全队平均）');
-  assert.ok(said('asc3_1_elite_all').endsWith('最终攻势与隐秘核心中改为增加1名护卫'));
+  assert.equal(said('asc1_1_bleed'), '', 'a weak card adds no leader HP');
+  assert.equal(said('asc2_3_delay', false), '领袖生命值+15%（全队平均）');
+  assert.ok(said('asc3_1_elite_all').endsWith('首领回合：改为增加1名护卫'));
   // an added raider is no escort of a half: only the cards that change the escorts name the holder's half in co-op
-  assert.ok(said('asc3_1_sentinel_add', false).startsWith('最终攻势与隐秘核心的护卫同样适用') && said('asc3_1_dodge', false).includes('先经过选卡博士半场的护卫'));
-  assert.equal(said('asc3_1_herald_swap'), `最终攻势与隐秘核心中改为额外出现1名${data.lookup('enemies', 'enemy_1080_sotidp').name}`);
-  const frost = `其中特训敌人为频次或护卫中有${data.lookup('enemies', 'enemy_1042_frostd').name}时，对护卫无效`;
-  assert.equal(said('asc3_1_delay'), `获得赋予的敌人在预览中标为「赋予」。最终攻势与隐秘核心的护卫同样适用。${frost}`);
-  assert.equal(said('asc3_2_delay'), `获得赋予的敌人在预览中标为「赋予」。最终攻势与隐秘核心的护卫同样适用。最终攻势与隐秘核心的领袖生命值+2.5%。${frost}，领袖生命值改为+7.5%`);
-  assert.equal(said('asc3_3_delay', false), `获得赋予的敌人在预览中标为「赋予」。最终攻势与隐秘核心中仅适用于先经过选卡博士半场的护卫。最终攻势与隐秘核心的领袖生命值+20%（按存活全队平均）。${frost}，领袖生命值改为+35%`);
+  assert.ok(said('asc3_1_sentinel_add', false).startsWith('首领回合：对护卫同样适用') && said('asc3_1_dodge', false).includes('先经过自己半场的护卫'));
+  assert.equal(said('asc3_1_herald_swap'), `首领回合：改为增加1名${data.lookup('enemies', 'enemy_1080_sotidp').name}`);
+  const frost = `特训敌人为频次或护卫中有${data.lookup('enemies', 'enemy_1042_frostd').name}时，对护卫无效`;
+  assert.equal(said('asc3_1_delay'), `首领回合：对护卫同样适用。${frost}`);
+  assert.equal(said('asc3_2_delay'), `首领回合：对护卫同样适用，领袖生命值+2.5%。${frost}，领袖生命值+7.5%`);
+  assert.equal(said('asc3_3_delay', false), `首领回合：仅适用于先经过自己半场的护卫，领袖生命值+20%（全队平均）。${frost}，领袖生命值+35%`);
   for (const relic of ASCENSION_RELICS) {
     assert.ok(!/[{}]|undefined|NaN/.test(relicText(relic, { solo: true }).text), relic.id);
     assert.equal(relicText(relic, { solo: true }).note, null);

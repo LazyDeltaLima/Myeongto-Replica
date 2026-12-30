@@ -153,7 +153,7 @@ test('the list row: the picture cell and bars of the grade, what it is, what it 
   assert.equal(nodes.find((n) => hasClass(n, 'pickart'))?.props['data-grade'], card.grade);
   assert.equal(nodes.filter((n) => hasClass(n, 'gmark')).length, 1);
   assert.equal(textOf(nodes.find((n) => hasClass(n, 'buffs__kind'))), '敌人强化卡 / 第10-13回合');
-  assert.ok(textOf(nodes.find((n) => hasClass(n, 'buffs__desc'))).startsWith('赋予部分敌人'));
+  assert.ok(textOf(nodes.find((n) => hasClass(n, 'buffs__desc'))).startsWith('赋予部分敌人（预览中标为「赋予」）'));
   assert.ok(!nodes.some((n) => hasClass(n, 'buffs__now')));
 
   const relic = [...walk(PickRow({ kind: 'relic', id: FRISTON, now: { stat: 'aspd', value: 45, n: 3, max: 5 } }))];
