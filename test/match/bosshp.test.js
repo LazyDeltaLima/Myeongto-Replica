@@ -217,5 +217,13 @@ test('绝境 Hidden Core vs 假想敌：铳 (隐秘核心): a 碎铳之簧 passe
   assert.ok(dealt > 0, 'the spring took damage');
   assert.ok(Math.abs((pool0 - pool.hp) - dealt) < 1e-6, `the pool lost exactly what the spring took (${pool0 - pool.hp} vs ${dealt})`);
   assert.ok(seen.length === 1 && seen[0].source === null && seen[0].credit === op, '无来源, credited to the operator');
+  // the settlement counts the share as the type the operator dealt, not as true damage; the pool loses the same
+  for (const [slot, type] of [[0, 'phys'], [1, 'arts'], [3, 'elemental']]) {
+    const was = [...op.stats.bossByType], before = pool.hp;
+    const took = b.dealDamage(op, sp, { amount: 50000, type, canDodge: false });
+    assert.ok(took > 0 && Math.abs((before - pool.hp) - took) < 1e-6, `${type}: passed on in full`);
+    op.stats.bossByType.forEach((v, i) => assert.ok(Math.abs(v - was[i] - (i === slot ? took : 0)) < 1e-6,
+      `${type}: slot ${i} (damage.js typeSlot; docs/rules/ui.md 「결산 대미지 · 연합 방어 탭」)`));
+  }
   m.dispose();
 });

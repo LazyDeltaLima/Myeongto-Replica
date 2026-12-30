@@ -189,6 +189,14 @@ test('the sim sorts dealt damage by type: physical, arts, true, elemental; 流�
   const [p, ar, tr, el] = a.stats.byType.map((v, i) => v - start[i]);
   assert.ok(p > 0 && ar > 0 && tr >= 40 && el > 0, `${a.stats.byType}`);
   assert.ok(Math.abs(a.stats.byType.reduce((x, v) => x + v, 0) - a.stats.dmg) < 1e-6, 'the types sum to the unit\'s damage dealt');
+  // a loss derived from another damage (`from`: a leader's part passing on what it took) counts as that damage's type
+  const slots = { phys: 0, arts: 1, true: 2, elemental: 3, element: 3 };
+  for (const [type, slot] of Object.entries(slots)) {
+    const was = [...a.stats.byType];
+    b.loseHp(e, 10, { source: a, from: { type }, sourceless: true });
+    assert.deepEqual(a.stats.byType.map((v, i) => Math.round(v - was[i])), [0, 1, 2, 3].map((i) => (i === slot ? 10 : 0)),
+      `a ${type} hit passed on counts as itself (damage.js typeSlot; docs/rules/ui.md 「결산 대미지 · 연합 방어 탭」)`);
+  }
   // own side: no damage dealt, so no type either
   const before = [...a.stats.byType];
   b.loseHp(a, 5, { source: a });

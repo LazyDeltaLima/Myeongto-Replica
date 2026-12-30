@@ -928,8 +928,18 @@ function resolveDamage(battle, source, target, dmg) {
  * @type {Readonly<Record<string, number>>}
  */
 const TYPE_SLOT = Object.freeze({ phys: 0, arts: 1, true: 2, elemental: 3 });
-/** @param {DamageIn | null} dmg none (流失) = true damage */
-const typeSlot = (dmg) => (dmg && TYPE_SLOT[dmg.type]) ?? TYPE_SLOT.true;
+/**
+ * A loss a leader's part passed on (Battle.loseHp `from`: 碎铳之簧, 斩胄之剑 / 破胄之锤) counts as the type of the damage the
+ * part took, an element gauge hit as elemental: the operator dealt that type, and the tally is what the player reads
+ * (maintainer decision 2026-12-30). The loss itself stays 'true' to every rule.
+ * @param {DamageIn | null} dmg none, or a 流失 of its own = true damage
+ * @returns {number}
+ */
+const typeSlot = (dmg) => {
+  const origin = /** @type {{ origin?: DamageIn | null } | null} */ (dmg)?.origin;
+  if (origin) return origin.type === 'element' ? TYPE_SLOT.elemental : typeSlot(origin);
+  return (dmg && TYPE_SLOT[dmg.type]) ?? TYPE_SLOT.true;
+};
 
 /**
  * Remove HP (after mitigation) and run damaged/fatal/kill bookkeeping. Also used by `battle.loseHp` (流失).
