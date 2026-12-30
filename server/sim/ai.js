@@ -1454,8 +1454,9 @@ export function modelLr(e) {
 
 /**
  * Perform an attack/heal with profile `prof` against `targets` (none: the whiff of an ability that allows it, allyStrike — the
- * attack counts, its SP, its bullet and the 'attack' hook with it, and hits nobody). opts: { noAmmo, signal, k } (Battle.forceAttack), spell (a kit's later spell).
- * @param {{ noAmmo?: boolean, signal?: string | null, k?: import('./damage.js').SoundKeys | null, spell?: number } | null} [opts]
+ * attack counts, its SP, its bullet and the 'attack' hook with it, and hits nobody). opts: { noAmmo, signal, k } (Battle.forceAttack), spell (a kit's later spell),
+ * shot (the record of the projectile it fires in place of the mode's: 蕾缪安 S2's Aim).
+ * @param {{ noAmmo?: boolean, signal?: string | null, k?: import('./damage.js').SoundKeys | null, spell?: number, shot?: ReturnType<typeof opShot> } | null} [opts]
  * @param {Battle} b @param {Unit} u @param {AttackProfile} prof @param {Unit[]} targets
  */
 export function performAttack(b, u, prof, targets, opts = null) {
@@ -1507,7 +1508,7 @@ function strikeAll(b, u, prof, targets, opts) {
     // hit is of (docs/rules/audio.md 「공격 소리 신호」 「나는 중인 공격」)
     b._ev(['atk', u.id, t.id, vis, opts?.signal || null, null, null, spell, k ?? null, tokenShotMode(u) || null, null, attackId]);
     // the official shot of this attack (opShot): its flight time, or none (the hit at the strike)
-    const shot = ranged ? opShot(u, t) : undefined;
+    const shot = ranged ? opts?.shot ?? opShot(u, t) : undefined;
     if (isHeal) {
       // a heal shot heals as it reaches its ally (赫默's projectile_silent); one that died meanwhile is not healed
       const on = !!(u.skill && u.skill.active);
@@ -1517,7 +1518,7 @@ function strikeAll(b, u, prof, targets, opts) {
       continue;
     }
     const info = { isSkill, index: i, attackId, energy: i === 0 ? energy : 0, ...(opts?.signal ? { signal: opts.signal } : {}),
-      ...(firesCached(u, t) ? { cachedAtk: { atk: u.s.atk, atkScaleMul: u.s.atkScaleMul } } : {}) };
+      ...((opts?.shot ? opts.shot.cached : firesCached(u, t)) ? { cachedAtk: { atk: u.s.atk, atkScaleMul: u.s.atkScaleMul } } : {}) };
     const foe = t.side === 'enemy' || b.isAllyTarget(t);
     if (foe && prof.passShot) {
       throwPassShot(b, u, prof, t, info);

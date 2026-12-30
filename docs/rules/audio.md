@@ -235,9 +235,9 @@
     `ON_ABILITY_START.char_4193_lemuen.attack.4`(S3_End 모드, 첫 'bombardShell' i 0), `lemuen:shell` = `ON_PROJECTILE_REACH.projectile_chr_lemuen_s3_attack`('bombard'마다),
     `audio.js kitHitKey` 3줄. `lemuen_s3_audio_triggered`(p_atk_lmwlcrstr_s)는 시점이 불확실해 뺐다.
   - **르무엔 S2** (2026-11-01, 공식 클라 프리팹): S2 모드의 `M2Attack`은 FirstSucceed 묶음(Aim·Normal, 아래 「공격 소리 신호」) — 평타는 Normal(`attack.2.2`),
-    Aim은 키트가 평타 밖에서 따로 내는 조준 채널이라 키트 소리로 잇는다: 조준 시작(fx `lemuenAim` `on` 1) `lemuen:aim` = START `attack.2.1`
-    `p_atk_lmwlcrstrcg_h`, 저격(fx `crit`, `src` 그녀) `lemuen:snipe` = ON `attack.2.1` `p_atk_lmwlcrstrcgst_h`와 `lemuen:s2hit` = `projectile_chr_lemuen_s2`
-    HIT `p_imp_lmwlcrstr_d`(키트의 저격은 투사체 없이 바로 맞아 착탄음도 같은 순간; 키트 사건의 `k`). 그 전에는 평타가 Aim·Normal 소리를 번갈아 냈다.
+    Aim은 키트가 이름 `Aim`을 단 휘두름·타격으로 낸다: 조준 시작('swing') START `attack.2.1` `p_atk_lmwlcrstrcg_h`, 발사('atk') ON `attack.2.1`
+    `p_atk_lmwlcrstrcgst_h`, 탄이 닿을 때('dmg') `projectile_chr_lemuen_s2` HIT `p_imp_lmwlcrstr_d`(2026-12-30, 키트 소리 키 셋을 없앰). 발사 뒤 탄이 남아
+    있으면 1초 뒤 `lemuen:atkend`(`lemuen_attack_end_audio_s`가 그 버프를 1초로 검; 평타는 0.76초).
   - **kit 소리 동시 재생 = 공식 popOldest**: kit 뱅크 22개는 공식에서 모두 `popOldest true`, 상한(`maxSoundAllowed`) 1–3. plan이 `kit-sfx.mjs kitHitLimits`로
     `audio.sfx.kitLimit[key] = { max, pop }`에 싣고(`audio.mjs indexAudio limitOf`), 상한에 차면 가장 오래된 것을 끊고 새 소리를 낸다(르무엔 착탄 5발 모두 —
     예전엔 셋째부터 빠짐). 2026-10-10부터 모든 소리가 같은 규칙(위 「효과음 재생: 피치·동시 재생 상한」, `sfx.bank`; `kitLimit`은 표에 없을 때의 대체).

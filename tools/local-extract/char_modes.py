@@ -1100,6 +1100,8 @@ def mode_parts(tree, mode_paths, projectiles=None, signals=None):
         casts first only while its own validator holds (`SelfConditionalValidator` in its subtree, under the attack's
         AbilityFirstSucceedGroup): 冻河's T2Attack (her mark tocka_t2[aoe_mark] — projectile_chr_tocka_t2 and its
         tocka_attack_02_range_01); the sim marks such a swing and its 'atk' events with the child's name.
+      And every child but the last of an AbilityFirstSucceedGroup of the mode (蕾缪安 S2's Aim, 黍 S3's Attack): the mode's lists
+        are the last child's.
       side[mode] = { ally: { cast, trail, hit }, foe: { … } } — the children of the mode's attack (`Body/Attack/<child>`) whose
         own Trigger picks one side (`_targetSide` 1 allies / 2 enemies), when both sides are there: 凯尔希·思衡托 S2 HealAlly /
         AttackEnemy (projectile_chr_kalts2_s2_heal / _dmg, start_heal / start_damage) — the attack takes the one of its target.
@@ -1185,6 +1187,21 @@ def mode_parts(tree, mode_paths, projectiles=None, signals=None):
                 # its name — 维伊's AttackWithMergeBall while she holds veen_charge_ball_merged, the sim's 'AttackWithMergeBall')
                 if configs and any(x.get('_checkContainBuffs') == 1 and x.get('_buffKeys') for x in by_go.get(gp + '/Selector', [])):
                     tal[parts[2]] = gp
+        # the children of an AbilityFirstSucceedGroup (`_abilities` in order: the first that can cast does; `_fixAffectingAbilityParam`
+        # is its field — anim_keys.py): each but the last, the plain attack the group falls back to, casts its own lists on the swing
+        # the sim names after it (蕾缪安 S2's Aim before Normal, 黍 S3's Attack before Heal), wherever the group sits in the mode
+        first = set()
+        for gp, comps in by_go.items():
+            if not gp.startswith(mp + '/Body/'):
+                continue
+            for x in comps:
+                if '_fixAffectingAbilityParam' in x and isinstance(x.get('_abilities'), list):
+                    kids = [by_pid.get((r or {}).get('m_PathID')) for r in x['_abilities']]
+                    for ap in kids[:-1]:
+                        name = ap.rpartition('/')[2] if ap and ap.startswith(gp + '/') else None
+                        if name and name not in tal:
+                            tal[name] = ap
+                            first.add(name)
         # 2026-12-14: a child the sim names on its swing (signals) casts its own lists, empty ones too — the mode's are the
         # plain child's (遥 S1–S3 ShieldOnly: no `_castEffects`, its S3 `_replaceGroup` empty, so the bubble casts nothing).
         # One that is a side (sideFx, 遥 Default) keeps that
@@ -1193,6 +1210,7 @@ def mode_parts(tree, mode_paths, projectiles=None, signals=None):
             if gp in by_go and name not in tal and not (len(sides) == 2 and gp in sides.values()):
                 tal[name] = gp
         parts = {k: collect(i, ap) for k, ap in sorted(tal.items())}
+        parts = {k: v for k, v in parts.items() if k not in first or any(v.values())}   # (a group's child that shows nothing: 死芒's TrySpawnToken)
         # 2026-11-10: a ContinuouslyRangedHeal's `_secondProjectileKey` — the shot of a heal on the same ally as the attack before
         # it (褐果 S2: projectile_chr_chnut_3, its chnut_skill_02_hit_02); the same ability casts it, so its cast list is the
         # mode's own (empty here), and the sim names that attack 'Second'

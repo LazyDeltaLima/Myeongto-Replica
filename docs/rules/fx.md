@@ -5610,6 +5610,22 @@ CN 11-08 갱신으로 바뀐 이펙트 번들 중 우리 추출물(EN)이 있는
 - 구현: `fxmap.js attackEffects`가 한 모드의 공격이 트는 이펙트를 `modes.json`의 모든 자리(`cast`·`hit`·`trail`·`input`·`tgtStart`·`altFx`·`clipFx`·`sideFx`)에서 모으고, `activationEffects`가 그것을 뺀다. 폼이 붙잡는 모드(`FORM_HELD_MODES`)의 것은 `fxgame.js activation`이 뺀다.
 - 재발 방지: `test/render/attack-group-fx.test.js`(모든 오퍼레이터 × 스킬, 그리고 위 스킬이 공격 때는 그대로 트는지). [화면 미확인]
 
+## 첫 성공 묶음의 자식별 이펙트 (2026-12-30, 공식 클라에서 확인)
+
+공격이 `AbilityFirstSucceedGroup`(차례대로 시전할 수 있는 첫 자식 하나를 시전)이면 시전·꼬리·타격 이펙트는 자식마다 자기 것이다. 전에는 추출이 자식들을 모드 하나로 합쳐 모든 공격이 섞인 목록을 틀었다.
+
+| 오퍼레이터·모드 | 자식 | 시전 | 꼬리 | 타격 |
+|---|---|---|---|---|
+| 르무엔 S2 `M2Attack` | `Aim`(저격, `projectile_chr_lemuen_s2`) | `lemuen_skill_02_start_01`(조준 시작 ~ 발사), `_start_02`(발사) | `lemuen_skill_02_trail_02` | `lemuen_skill_02_hit_01` |
+| 〃 | `Normal`(`projectile_chr_lemuen`) | `lemuen_attack_start_01` | `lemuen_attack_trail_01` | `lemuen_attack_hit_02` |
+| 슈 S3 `Attack` | `Attack` | `shu_skill_03_attack_start` | — | `shu_skill_03_attack_hit` |
+| 〃 | `Heal` | `shu_skill_03_start` | — | `shu_skill_03_hit` |
+| 토카 기본 `Attack` | `T2Attack` / `NormalAttack` | 전부터 갈려 있음(자기 검증기로) | | |
+
+- 추출: `char_modes.py mode_parts`가 마지막 자식을 뺀 자식을 모드의 `talentAtk[<자식 이름>]`에 적고, 모드의 목록은 마지막 자식(평타) 것이다. 아무것도 안 트는 자식(네크라스의 `TrySpawnToken`)은 안 적는다.
+- 재생: 시뮬의 'swing' 9번째 칸·'atk' 5번째 칸의 이름으로 고른다(`fxmap.js modePart`). 르무엔의 조준은 키트가 `Aim` 휘두름을 조준 시작에 보내고, 조준이 끝나면(fx `lemuenAim` `on` 0) 그 시전의 반복 이펙트가 멈춘다.
+- 재발 방지: `test/render/first-succeed-fx.test.js`(추출된 모든 첫 성공 묶음). [화면 미확인]
+
 ## 함정 (2026-11-14, 관리자 결정 「회귀 방지」)
 
 이펙트 코드(`public/js/render/fxgame.js`·`fxplayer.js`·`fx/`)를 고치기 전에 읽는 목록. 한 번 값을 치른 원인만 적고, 시험이 지키는 것은 그 시험을 적는다(시험이 실패하면 메시지가 원인을 말한다). 새 줄은 시험·린트로 못 잡는 것만 더한다(`CONTRIBUTING.md` 2절 「Regression guards」).

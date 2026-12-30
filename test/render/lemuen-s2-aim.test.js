@@ -106,7 +106,7 @@ test('the kit (a real battle): one aim = fx lemuenAim on as it locks, off with t
     units: [{ chessId: id, row: 10, col: 4, skillIndex, carryState: { sp: 999 } }], enemies: [{ key: 'el', pos: [10, 6] }],
     setup(b) {
       const fx = b.fx.bind(b);
-      b.fx = (kind, o) => { if (kind === 'lemuenAim' || kind === 'crit') log.push([kind, o?.on, o?.id, b.time]); return fx(kind, o); };
+      b.fx = (kind, o) => { if (kind === 'lemuenAim') log.push([kind, o?.on, o?.id, b.time]); return fx(kind, o); };
     },
   });
   const u = h.unit(id);
@@ -114,6 +114,5 @@ test('the kit (a real battle): one aim = fx lemuenAim on as it locks, off with t
   assert.ok(h.runUntil(() => !u.mem.lemAim, 10), 'and shoots');
   const aim = log.filter(([k]) => k === 'lemuenAim');
   assert.deepEqual(aim.map(([, on, who]) => [on, who]), [[1, u.id], [0, u.id]]);
-  const crit = log.find(([k]) => k === 'crit');
-  assert.ok(crit && Math.abs(crit[3] - aim[1][3]) < 1e-9, 'off at the shot');
+  assert.equal(h.eventsOf('atk').filter((e) => e[1] === u.id && e[4] === 'Aim').length, 1, 'off at the shot');
 });

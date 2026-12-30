@@ -3,7 +3,7 @@
 // gives child i the signal '{parent}.{i + 1}' (DoSetData). tools/local-extract/char_audio.py names the group by its
 // MonoScript (`g: 'first'`), tools/assets/skill-mode-sfx.mjs soundSet → sel { how: 'first', def, sig }, public/js/audio.js picks
 // the child the sim's swing names (9th field) — 冻河's T2Attack — else the plain attack. 蕾缪安 S2's M2Attack is one too: its
-// Aim child is the kit's own channel (sfx.kit lemuen:aim / snipe / s2hit), her normal attacks are its Normal child.
+// Aim child is the kit's own channel, whose swing and strike it names 'Aim'; her normal attacks are its Normal child.
 
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,10 +11,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { AudioManager, kitHitKey } from '../public/js/audio.js';
+import { AudioManager } from '../public/js/audio.js';
 import { pickVariant } from '../public/js/audioOfficial.js';
 import { loadCharAudio, soundSet } from '../tools/assets/skill-mode-sfx.mjs';
-import { KIT_HIT_BANKS } from '../tools/assets/kit-sfx.mjs';
 import { indexAudio } from '../tools/assets/audio.mjs';
 import { makeBattle, enemyRec } from './helpers/battleHarness.js';
 import { fxEvent } from './helpers/fxEvent.js';
@@ -87,12 +86,12 @@ describe('playing them (audio.js)', () => {
     field(a, LEMUEN, 1);
     a.handleBattleEvents([['skill', 1, 1]]);
     for (let i = 0; i < 2; i++) assert.deepEqual(heard(a, [['swing', 1, 0.3, 'arrow']]), ['p_atk_lmwlcrstr_h.mp3'], `Normal ${i + 1}`);
-    assert.deepEqual(heard(a, [fxEvent('lemuenAim', { x: 0, y: 0, id: 1, signal: 'aim', on: 1, k: 'lemuen:aim' })]), ['p_atk_lmwlcrstrcg_h.mp3']);
-    assert.deepEqual(heard(a, [fxEvent('lemuenAim', { x: 0, y: 0, id: 1, signal: 'aim', on: 0 })]), [], 'the aim ending');
-    assert.deepEqual(heard(a, [fxEvent('crit', { x: 0, y: 0, id: 2, src: 1, k: ['lemuen:s2hit', 'lemuen:snipe'] })]).sort(), ['p_atk_lmwlcrstrcgst_h.mp3', 'p_imp_lmwlcrstr_d.mp3']);
-    const unitOf = (id) => (id === 1 ? { def: 'char_1_05_vigna', skillIndex: 1 } : { side: 'enemy' });
-    assert.equal(kitHitKey('crit', { id: 2, src: 1 }, unitOf), null, 'another operator\'s crit');
-    assert.equal(KIT_HIT_BANKS['lemuen:aim'], 'battle.ON_ABILITY_START.char_4193_lemuen.attack.2.1');
+    const aim = (on) => fxEvent('lemuenAim', { x: 0, y: 0, id: 1, signal: 'aim', on });
+    assert.deepEqual(heard(a, [aim(1), ['swing', 1, 2.533, 'arrow', 0, 2, 0, 0, 'Aim']]), ['p_atk_lmwlcrstrcg_h.mp3']);
+    a.ctx.currentTime = 2.5;
+    assert.deepEqual(heard(a, [['atk', 1, 2, 'arrow', 'Aim', null, null, null, null, null, null, 7], aim(0)]), ['p_atk_lmwlcrstrcgst_h.mp3'], 'the shot');
+    a.ctx.currentTime = 2.7;
+    assert.deepEqual(heard(a, [['dmg', 2, 100, 'phys', 0, 1, 0, 0, null, null, 7]]), ['p_imp_lmwlcrstr_d.mp3'], 'its hit');
   });
 
   test('冻河 in the sim: the attack that spends T2\'s mark swings T2Attack, and the audio manager plays its sounds', () => {

@@ -10749,6 +10749,8 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
           if (e[1] === 'copy' && e[4]?.id != null) copyMode(views.get(e[4].id), e[4], views);   // 2026-11-07: 缪尔赛思's 流形
           if (e[1] === 'tokenMode' && e[4]?.id != null) copyMode(views.get(e[4].id), { mode: e[4].mode, by: e[4].src }, views);
           if (e[1] === 'channel' && e[4]?.id != null) castChannel(views.get(e[4].id), e[4]);
+          // 蕾缪安 S2's aim is over, shot or cut: her Aim cast's loops end (lemuen_skill_02_start_01, `_endEvent` ON_SPELL_END)
+          if (e[1] === 'lemuenAim' && e[4]?.id != null && !Number(e[4].on)) { const v = views.get(e[4].id); if (v?._fxCast?.sig === 'Aim') endCast(v); }
           // 2026-11-14: its split copy is born in its origin's mode (mlyss_wtrman_range[mark] → mlyss_wtrman_switch_range)
           if (e[1] === 'split' && e[4]?.id != null && views.get(e[4].src)?._fxTmode) copyMode(views.get(e[4].id), { mode: /** @type {View} */ (views.get(e[4].src))._fxTmode, by: e[4].by }, views);
           // 2026-12-08: when it stands out of Recharge (its skill buff, summonFx)

@@ -8917,8 +8917,7 @@
     "shu_skill_02_start"
    ],
    [
-    "shu_skill_03_start",
-    "shu_skill_03_attack_start"
+    "shu_skill_03_start"
    ]
   ],
   "hit": [
@@ -8929,8 +8928,7 @@
     "shu_skill_02_hit"
    ],
    [
-    "shu_skill_03_hit",
-    "shu_skill_03_attack_hit"
+    "shu_skill_03_hit"
    ]
   ],
   "trail": [
@@ -8970,6 +8968,21 @@
      "s": 2,
      "e": 3,
      "o": 0
+    }
+   }
+  ],
+  "talentAtk": [
+   null,
+   null,
+   {
+    "Attack": {
+     "cast": [
+      "shu_skill_03_attack_start"
+     ],
+     "trail": [],
+     "hit": [
+      "shu_skill_03_attack_hit"
+     ]
     }
    }
   ],
@@ -23486,9 +23499,7 @@
     "lemuen_skill_01_start_01"
    ],
    [
-    "lemuen_attack_start_01",
-    "lemuen_skill_02_start_02",
-    "lemuen_skill_02_start_01"
+    "lemuen_attack_start_01"
    ],
    [],
    []
@@ -23501,7 +23512,7 @@
     "lemuen_skill_01_hit_01"
    ],
    [
-    "lemuen_skill_02_hit_01"
+    "lemuen_attack_hit_02"
    ],
    [],
    []
@@ -23514,7 +23525,7 @@
     "lemuen_skill_01_trail_01"
    ],
    [
-    "lemuen_skill_02_trail_02"
+    "lemuen_attack_trail_01"
    ],
    [
     "lemuen_skill_03_crosshair_range"
@@ -23601,6 +23612,26 @@
     "lemuen_skill_03_trail_01"
    ],
    []
+  ],
+  "talentAtk": [
+   null,
+   null,
+   {
+    "Aim": {
+     "cast": [
+      "lemuen_skill_02_start_02",
+      "lemuen_skill_02_start_01"
+     ],
+     "trail": [
+      "lemuen_skill_02_trail_02"
+     ],
+     "hit": [
+      "lemuen_skill_02_hit_01"
+     ]
+    }
+   },
+   null,
+   null
   ],
   "dirs": [
    {

@@ -116,17 +116,26 @@ test('6_01 蕾缪安 S2 归乡邀约: ASPD/ATK +; a wanted enemy is aimed at for
     assert.equal(u.skill.ammoLeft, ammo, 'neither her attacks nor the aim spend a bullet');
     assert.ok(h.runUntil(() => !u.mem.lemAim, 10));
     approx(h.b.time - t0, bb['attack@aim_duration'], 'aims the full time (1e7 HP)', 0.04);
-    const snipe = dealt(h, u, tagged('snipe'));
-    assert.equal(h.hooksOf('attack').filter((c) => c.attacker === u && c.t < snipe[0].t).length, atks0, 'no normal attack while aiming');
+    const shotAt = h.b.time;
+    assert.equal(h.hooksOf('attack').filter((c) => c.attacker === u && c.t < shotAt - 0.05).length, atks0, 'no normal attack while aiming');
     assert.equal(u.skill.ammoLeft, ammo - 1, 'the shot spends the bullet (docs/rules/sim.md 「탄약 스킬의 끝」)');
+    // projectile_chr_lemuen_s2 flies the 2 tiles at its `_speed` 12: the hit comes after the shot
+    const swing = h.eventsOf('swing').filter((e) => e[1] === u.id && e[8] === 'Aim'), atk = h.eventsOf('atk').filter((e) => e[1] === u.id && e[4] === 'Aim');
+    assert.deepEqual([swing.length, atk.length, swing[0]?.[5]], [1, 1, h.enemies()[0].id], 'the Aim child\'s swing and strike, named for the view and the sounds');
+    assert.equal(dealt(h, u, tagged('snipe')).length, 0, 'the shot is in the air');
+    assert.ok(h.runUntil(() => dealt(h, u, tagged('snipe')).length > 0, 1));
+    const snipe = dealt(h, u, tagged('snipe'));
     assert.equal(snipe.length, 1);
+    assert.ok(snipe[0].t - shotAt > 0.06 && snipe[0].t - shotAt < 0.24, `the flight (${snipe[0].t - shotAt})`);
+    assert.equal(snipe[0].dmg.signal, 'Aim');
     assert.equal(snipe[0].dmg.canDodge, true, 'projectile_chr_lemuen_s2: a plain FixedValueDamage');
     const wanted = u.def.raw.powers.includes('laterano') ? tal(id).damage_scale : 1;
     approx(snipe[0].amount, aimingAtk * bb['attack@fin_atk_scale'] * wanted, `${id} fin × wanted`);
     // the next aim starts as the shot's end clip is over, no attack between; the sixth shot ends the skill
     assert.ok(h.runUntil(() => !!u.mem.lemAim, 5));
-    approx(h.b.time - snipe[0].t, CLIPS.Skill_2_End, 'the next aim after Skill_2_End', 0.07);
+    approx(h.b.time - shotAt, CLIPS.Skill_2_End, 'the next aim after Skill_2_End', 0.07);
     assert.ok(h.runUntil(() => !u.skill.active, 60));
+    h.run(0.3);
     assert.equal(dealt(h, u, tagged('snipe')).length, ammo, 'one snipe per bullet');
     done(h);
   }
@@ -144,7 +153,7 @@ test('6_01 蕾缪安 S2: a low-HP wanted target is sniped at once (ATK × scale 
   assert.ok(h.runUntil(() => dealt(h, u, tagged('snipe')).length > 0, 10));
   const sn = dealt(h, u, tagged('snipe'))[0];
   const aimed = CLIPS.Skill_2_Begin;
-  assert.ok(sn.t - t0 > aimed - 0.04 && sn.t - t0 < aimed + 0.07, `fired as Skill_2_Begin is over (${sn.t - t0})`);
+  assert.ok(sn.t - t0 > aimed - 0.04 && sn.t - t0 < aimed + 0.07 + 3 / 12, `fired as Skill_2_Begin is over, 3 tiles of flight after it (${sn.t - t0})`);
   assert.ok(isKey(sn.target, 'el'));
   assert.ok(sn.amount >= u.s.atk * bb['attack@main_atk_scale'] - 1e-6);
   done(h);

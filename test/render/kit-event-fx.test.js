@@ -466,7 +466,7 @@ test('the kits send what the rules read', () => {
     ['op-lumen.js', /chargeStageKey\(unit, 'lumen', n\)/], ['op-haruka.js', /k: 'haruka:lev'/], ['op-mantra.js', /k: 'mantra:s3'/],
     ['op-logos.js', /k: 'logos:s1kill'/], ['op-lmlee.js', /kind: 'lmlee', k: 'lmlee:t2'/], ['op-jesca2.js', /kind: 'turn', shield: t\.id, k: 'jesca2:turn'/],
     ['op-swire2.js', /k: 'swire2:heal'/], ['op-swire2.js', /k: 'swire2:healhit'/], ['op-swire2.js', /k: 'swire2:throw'/], ['op-vendla.js', /k: 'vendla:s2'/],
-    ['op-lemuen.js', /signal: 'aim', on: 1, k: 'lemuen:aim'/], ['op-lemuen.js', /k: \['lemuen:s2hit', 'lemuen:snipe'\]/], ['op-rockr.js', /k: 'rockr:ovs'/],
+    ['op-rockr.js', /k: 'rockr:ovs'/],
     ['op-titi.js', /k: 'titi:awake'/], ['op-philae.js', /kn: 'philae:aoehit'/], ['op-svash2.js', /kn: 'svash2:s2redhit'/],
     ['op-phatm2.js', /k: boom \? \['phatm2:boom', 'phatm2:boomstart'\] : 'phatm2:boomstart', kn: 'phatm2:boomhit' \}\)/],
   ]) assert.match(src(f), re, f);
