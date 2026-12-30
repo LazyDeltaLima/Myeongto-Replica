@@ -1,7 +1,8 @@
 // server/sim/content/bonds/nation/iberia.js — 伊比利亚 (iberiaShip, 卫戍协议：规程).
 //
 //   act3autochess_bond_eff_iberia   (bondeffect_iberia; the record's one buff is its [enemy] part) every damage a member
-//                                   deals to an enemy but an 附加 one (≤ 1 per 0.2 s per member and enemy) stacks a
+//                                   deals to an enemy but an 附加 one (≤ 1 per 0.2 s per member and enemy; of the
+//                                   cancelled ones some: shared.js notCancelledYet) stacks a
 //                                   持续法术伤害 on it (per member, ≤ 10, 10 s from the first, refreshed at 10): each second
 //                                   ATK × (base + per·L) × stacks arts; 6: twice that, −4 % move speed per hit (≤ 20,
 //                                   10 s), and p = prob_base + per·L that the damage bounces to one random other enemy
@@ -11,11 +12,10 @@
 
 import * as S from '../../support/index.js';
 import { isHpLoss } from '../../../damage.js';
-import { num, reached, isFoe, isAddition } from '../shared.js';
+import { num, reached, onTakeDamage, isFoe, isAddition } from '../shared.js';
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
-/** @import { BondInstaller, BondTemplate, BondBb, BuffRec } from '../shared.js' */
-/** @import { DamagedEv } from '../../support/index.js' */
+/** @import { BondInstaller, BondTemplate, BondBb, BuffRec, TakenEv } from '../shared.js' */
 /**
  * The field's 伊比利亚 state (one for every player's members): each member's owner and numbers, the running [dot] per
  * (enemy, member), the [speed] stacks per enemy, the [enemy_cd] per (enemy, member).
@@ -33,11 +33,15 @@ function installIberia(battle, pid, bb, members) {
   if (st.hooked) return;
   st.hooked = true;
   const L = (/** @type {IberiaOwner} */ o) => S.bondLayers(battle, o.pid, 'iberiaShip');
-  battle.on('damaged', (/** @type {DamagedEv} */ c) => {
-    const u = c.source, t = c.target, dmg = c.dmg;
+  onTakeDamage(battle, (/** @type {TakenEv} */ c) => {
+    const t = c.target, dmg = c.dmg;
+    // CheckUnitAlive: the damage's source, or else — a 无来源 one that keeps it (旅骨's thrown units) — its original source; a
+    // member that has fallen or left since stacks nothing [ASSUMED·CN: MODIFIER_ORIGINAL_SOURCE is read by its name and the
+    // nodes that set it]
+    const u = c.source?.alive ? c.source : dmg.originalSource && c.credit?.alive ? c.credit : null;
     const o = u ? st.owners.get(u) : null;
     // (ON_TAKE_DAMAGE asks for no damage type: 元素伤害 counts, an element's 损伤 is no damage)
-    if (!o || !isFoe(t) || !dmg || c.type === 'element' || isAddition(dmg) || isHpLoss(dmg) || dmg.tags?.includes('bond:iberia:dot')) return;
+    if (!o || !isFoe(t) || dmg.type === 'element' || isAddition(dmg) || isHpLoss(dmg) || dmg.tags?.includes('bond:iberia:dot')) return;
     // [enemy_cd]: 0.2 s per enemy and member
     // (a member's damage: o is found only for a source)
     const cdKey = `${t.id}|${/** @type {Unit} */ (u).id}`;

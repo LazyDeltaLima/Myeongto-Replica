@@ -5,8 +5,10 @@
 import { num, onField, unitBonds, alliesAround, passiveBuff, tplFx, contentInfo, directMods, battleStore, gainLayers, activeBondIds } from '../../support/index.js';
 import { isHpLoss, isNormalDamage } from '../../../damage.js';
 import { early, late, partnerOf, isProc, procTags, chance, isAddition, memberOf, carries, ORIGIN_ATK_PRIORITY } from '../shared.js';
+import { TAKE_PRIORITY, notCancelledYet } from '../../bonds/shared.js';
 
 /** @import { HitEv, DamagedEv } from '../../support/index.js' */
+/** @import { VoidHitEv } from '../shared.js' */
 
 /** chess_item_5_09_e, chess_item_6_01_e, chess_item_6_02_e, chess_item_6_03_e, chess_item_6_04_e, chess_item_6_06_e, chess_item_6_07_e, chess_item_6_11_e, act2autochess_equip_acarm121_ability (early) */
 export const BUFFS = {
@@ -106,21 +108,23 @@ export const BUFFS = {
   }),
   // 海沟实验体 (阿戈尔): hit taken ⇒ atk_scale × ATK arts to the source (lock_duration CD); + 阿戈尔重刃 ⇒ one more hit.
   //   Client buff graph act2autochess_equip_acarm078_global_buff: ON_BUFF_START AutoChessFilterCharacterBondIds egirShip
-  //   without `_considerManiShip` (own bonds only — no 调和 member); ON_TAKE_DAMAGE (any damage, not a cancelled one) takes
-  //   the [lock] before the damage nodes, so damage with no source to hit back still uses the 0.5 s
+  //   without `_considerManiShip` (own bonds only — no 调和 member); ON_TAKE_DAMAGE (any damage, not one cancelled before it:
+  //   bonds/shared.js notCancelledYet) takes the [lock] before the damage nodes, so damage with no source to hit back still uses the 0.5 s
   act2autochess_equip_acarm078_global_buff: late(function chess_item_6_04_e(battle, u, p, S) {
     const partner = partnerOf(p, battle);
     const cd = num(p.lock_duration, 0.5), sc = num(p.atk_scale);
     let ready = -Infinity;
-    S.on('damaged', (c) => {
-      if (c.target !== u || battle.time < ready || isProc(c.dmg) || isHpLoss(c.dmg)) return;
+    const taken = (/** @type {DamagedEv | VoidHitEv} */ c) => {
+      if (c.target !== u || battle.time < ready || isProc(c.dmg) || isHpLoss(c.dmg) || !notCancelledYet(c)) return;
       if (!u.alive || !unitBonds(u, battle).includes('egirShip')) return;
       ready = battle.time + cd;
       const src = c.source;
       if (!src || src.side !== 'enemy' || !src.alive) return;
       const hits = partner && carries(battle, u, partner) ? 2 : 1;
       for (let i = 0; i < hits && src.alive; i++) battle.dealDamage(u, src, { amount: u.s.atk * sc, type: 'arts', tags: procTags('trench') });
-    });
+    };
+    S.on('damaged', taken, TAKE_PRIORITY);
+    S.on('voidHit', taken);
   }),
   // 耶拉冈德之泪 (谢拉格): cold/frozen enemies in range take atk_scale (+不融冰: atk_scale_ex) × ATK arts every interval s.
   //   Client ability act2autochess_equip_acarm102_ability on each enemy in range: while it is 寒冷 / 冻结 a [buff] ticks

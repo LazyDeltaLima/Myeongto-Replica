@@ -85,7 +85,7 @@ function leave(battle, z, e, st) {
 
 /** @param {Battle} battle @param {Unit} unit @param {Unit} e @param {number} amount @param {string} moment @param {string | null} k its PlayAudio */
 function arts(battle, unit, e, amount, moment, k) {
-  battle.dealDamage(unit, e, { amount, type: 'arts', isSkill: true, sourceless: true, showSource: true, ignoreSelect: true, tags: ['dot', 'zone'], moment, k, voidK: null });
+  battle.dealDamage(unit, e, { amount, type: 'arts', isSkill: true, sourceless: true, originalSource: true, showSource: true, ignoreSelect: true, tags: ['dot', 'zone'], moment, k, voidK: null });
 }
 
 /** An enemy's step inside a landed unit. @param {Battle} battle @param {Unit} unit @param {HbZone} z @param {Unit} e @param {HbZoneIn} st */

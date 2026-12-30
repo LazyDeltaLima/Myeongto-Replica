@@ -10,6 +10,7 @@ import { lendItemEffects, itemGrants } from '../../server/sim/content/items/batt
 import { unitBonds } from '../../server/sim/content/support/index.js';
 import { DataSource, getDefaultSource } from '../../server/sim/simdata.js';
 import { ACT3 } from '../helpers/seasonPieces.js';
+import { BUFF_PRIO } from '../../server/sim/constants.js';
 
 const QUIET = { warn() {}, error() {}, info() {} };
 const REG = createRegistry({ log: QUIET });
@@ -733,6 +734,26 @@ test('海沟实验体: −180 / −300 per damage instance; (阿戈尔) hit take
   close(c.third, 2 * c.first, 'after the CD');
   c = counter([A('6_04'), A('3_07')]);
   close(c.first, 2 * 0.5 * c.atk, 'two hits with 阿戈尔重刃');
+  // ON_TAKE_DAMAGE for a damage not cancelled before it (bonds/shared.js notCancelledYet): what the carrier gained later comes after
+  {
+    const h = fight({ ops: { t_op: op('t_op', { bonds: ['egirShip'] }) }, units: [{ chessId: 't_op', row: 10, col: 3, items: [A('6_04')] }], foes: [[10, 9]] });
+    h.step(1);
+    const u = h.unit('t_op'), e = foe(h);
+    const counters = (buff, what, want) => {
+      const b = h.b.addBuff(u, { key: 'test:guard', ...buff }), hp = e.hp;
+      h.b.dealDamage(e, u, { amount: 500, type: 'phys' });
+      assert.equal(e.hp < hp, want, what);
+      h.b.removeBuff(u, b);
+      h.run(0.6);
+    };
+    counters({ shieldHits: 1 }, 'a shield it gained takes the hit', true);
+    counters({ shieldHits: 1, prio: BUFF_PRIO.HIGH }, 'one of a higher event priority', false);
+    counters({ shieldHits: 1, data: { born: true } }, 'its talent\'s own', false);
+    counters({ mods: { dodgePhys: 1 } }, 'an evasion of a skill or an aura', true);
+    counters({ mods: { dodgePhys: 1 }, persist: true }, 'its talent\'s own evasion', false);
+    counters({ flags: { invulnerable: true } }, '无敌', false);
+    assert.deepEqual(h.b.errors, []);
+  }
   const other = fight({ units: [{ chessId: 't_op', row: 10, col: 3, items: [A('6_04')] }], foes: [[10, 9]] });
   other.step(1);
   const e = foe(other), hp0 = e.hp;

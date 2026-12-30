@@ -244,6 +244,7 @@ export default {
             const have = layers();
             if (!(have > 0)) return;
             blockHit(battle, unit, c.dmg, SHIELD_KEY);   // vvana_t_2[block_melee]
+            c.dmg.cancelLater = true;
             setLayers(have - 1);
             battle.fx('shieldBreak', { x: unit.x, y: unit.y, id: unit.id });
           }, { owner: unit, priority: SHIELD_PRIORITY });

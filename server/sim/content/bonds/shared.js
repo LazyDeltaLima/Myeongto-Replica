@@ -12,7 +12,11 @@ import { ORIGIN_ATK_PRIORITY } from '../items/shared.js';
 /** @import { Battle } from '../../Battle.js' */
 /** @import { Unit } from '../../units.js' */
 /** @import { HitEv, DamagedEv, LayerGainEv } from '../support/index.js' */
+/** @import { DamageInfo } from '../../damage.js' */
+/** @import { Buff } from '../../battle/status.js' */
 /**
+ * A damage its target takes (onTakeDamage); `source` null: 无来源, `credit` the unit that gets the stats and the kill.
+ * @typedef {{ source: Unit | null, credit: Unit | null, target: Unit, dmg: DamageInfo, type?: string }} TakenEv
  * A bond (or effect, strategy) record of the data, read field by field.
  * @typedef {Record<string, any> | null | undefined} BondRec
  * A template's numbers: the blackboards of its buffs together (templateBb, recordBb), read by key.
@@ -127,6 +131,43 @@ export const isAddition = (/** @type {Record<string, any> | null | undefined} */
 /** 持续伤害 (the IS_CONTINUOUS shared flag / attack type BUFF). */
 export const isDot = (/** @type {Record<string, any> | null | undefined} */ dmg) => !!dmg && Array.isArray(dmg.tags) && (dmg.tags.includes('dot') || dmg.tags.includes('periodic'));
 export const isElement = (/** @type {{ type?: string, dmg?: Record<string, any> | null }} */ c) => c.type === 'element' || c.dmg?.type === 'element' || c.dmg?.type === 'elemental';
+
+// =====================================================================================================================
+// ON_TAKE_DAMAGE of a global buff (docs/rules/sim.md 「아케인의 저항 깎기와 취소된 피해」)
+
+/** Above the other `damaged` handlers — content/enemies.js's (50), the riders of the hit's source (0: ON_AFTER_OUTPUT_DAMAGE). */
+export const TAKE_PRIORITY = 60;
+
+/**
+ * Does a global buff's ON_TAKE_DAMAGE with a FilterDamageModifer `_filterModifierCancelled` run for this `damaged` / 'voidHit'
+ * event — was the damage not cancelled before it? A unit runs its buffs in the order of their event priority, equal ones as
+ * they were gained, and a global buff comes as the unit is registered (`Unit.OnBorn` → `RegisterUnit`), after its own passives
+ * (`Unit.OnInit`, `Enemy.OnInit`): a passive that cancels the hit leaves nothing to count, a barrier, a block or an evasion
+ * gained later comes after — a hit it takes whole counts. So does one the 限伤 cancels: it comes after them all. 无敌 and a miss
+ * come before every buff.
+ * @param {{ target: Unit, dmg?: DamagedEv['dmg'] | null, why?: string }} c
+ */
+export function notCancelledYet({ target, dmg, why }) {
+  if (why === undefined) return !dmg?.cancelFirst;
+  return why === 'limit' || !!dmg?.cancelLater || (why === 'dodge' && evadesLater(target, dmg?.type));
+}
+
+/**
+ * Does an evasion `u` gained after its birth evade this damage type? An enemy's says so (buff `data.later`); an ally's is its own
+ * talent's when it stays through a retreat (`persist`: kits' statBuff), any other came later (a skill, an aura).
+ * @param {Unit} u @param {string} type
+ */
+const evadesLater = (u, type) => /** @type {Buff[]} */ (u.buffs).some((b) => (b.data?.later || (u.side === 'ally' && !b.persist))
+  && num(b.mods?.[type === 'phys' ? 'dodgePhys' : 'dodgeArts']) > 0);
+
+/**
+ * That event of every unit: `fn` runs for each damage its target takes that is not cancelled yet.
+ * @param {Battle} battle @param {(c: TakenEv) => void} fn
+ */
+export function onTakeDamage(battle, fn) {
+  battle.on('damaged', (/** @type {DamagedEv} */ c) => { if (c.dmg && notCancelledYet(c)) fn(/** @type {TakenEv} */ (/** @type {unknown} */ (c))); }, { priority: TAKE_PRIORITY });
+  battle.on('voidHit', (/** @type {TakenEv & { why: string }} */ c) => { if (notCancelledYet(c)) fn(c); });
+}
 
 // =====================================================================================================================
 // the core bonds' plumbing: layer refreshers, one hit / output dispatch per battle

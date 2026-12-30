@@ -351,7 +351,11 @@ export default {
           before.set(c.dmg, barrierLeft(h, unit));
         }, { owner: unit, priority: -1000 });
         // S2's break effect is running: the holder takes nothing meanwhile ("冷却期间强制格挡受到的所有伤害")
-        battle.on('hit', (c) => { if (holds(c.target) && c.target.mem.mcnistLock && c.dmg) blockHit(battle, c.target, c.dmg, null); }, { owner: unit, priority: 1000 });
+        battle.on('hit', (c) => {
+          if (!holds(c.target) || !c.target.mem.mcnistLock || !c.dmg || c.dmg.cancel) return;
+          blockHit(battle, c.target, c.dmg, null);
+          c.dmg.cancelLater = true;
+        }, { owner: unit, priority: 1000 });
         battle.on('hpDamage', (c) => {
           if (!holds(c.target) || !(before.get(c.dmg) > 0)) return;
           if (barrierLeft(c.target, unit) > 1e-9) return;

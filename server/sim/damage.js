@@ -95,7 +95,10 @@ import { damageNumberFlag, blockedEvent } from './local-hud.js'; // local patch
 /**
  * A DamageInfo descriptor as content passes it (makeDamageInfo reads it field by field, a kit adds fields of its own).
  * `cancelLater`, set with `cancel`: what cancelled the hit is a buff its target gained after its birth, so the battle's global
- * buffs on the target ran ON_TAKE_DAMAGE before it (content/bonds/general/arcane.js; an evasion's: buff `data.later`).
+ * buffs on the target ran ON_TAKE_DAMAGE before it (content/bonds/shared.js notCancelledYet; an evasion's: buff `data.later`).
+ * `cancelFirst`, set here: a shield that comes before those buffs took all of it (absorbShields `info.first`).
+ * `originalSource`: a 无来源 damage whose client node keeps its credited unit as the modifier's original source
+ * (NoSourceDamage `_setOriginalSource`); the 伊比利亚 bond asks for it.
  * @typedef {Record<string, any>} DamageIn — any: a kit adds fields of its own, read field by field across the kits
  */
 /**
@@ -281,6 +284,7 @@ export function makeDamageInfo(d = {}) {
     // { cached } = the ATK its projectile was fired with (`_useCachedAtkOnly`); { atk } = the ATK of the unit that deals it in
     // the client, where our source's is another (a summon that hits with its owner's ATK)
     expect: d.expect ?? null,
+    originalSource: !!d.originalSource,
     showSource: !!d.showSource, // 无来源 damage that still names its credited unit in the 'dmg' event (attackerId)
     attackId: d.attackId ?? 0,
     // display only: the attack whose shot this damage is, where it is no instance of that attack for the rules above (a 轰击术师's
@@ -574,6 +578,12 @@ export function leaderHitLimit(battle, target, amount) {
   return 0;
 }
 
+/** absorbShields' `info` of the buff that absorbs. @param {{ key?: string, first?: boolean }} info @param {Buff} b */
+function told(info, b) {
+  info.key = b.key;
+  info.first = b.prio > 0 || !!b.data?.born;
+}
+
 /**
  * Absorb damage with shields on `target`. Returns the remaining amount. `type` = the damage type: a shield buff with a
  * `shieldType` absorbs only that type (夜莺 S2 "屏障能吸收…法术伤害") — or, a list of types, only those (“自在”'s barrier
@@ -590,7 +600,8 @@ export function leaderHitLimit(battle, target, amount) {
  * InterruptEnemyAbility, 机械师's S2 burst) — runs here, once the walk is done (docs/rules/sim.md 「버프 끝 표시와 다음
  * 버프 검사」).
  * @param {Battle} battle @param {Unit} target @param {number} amount @param {string | null} [type]
- * @param {{ key?: string } | null} [info]
+ * @param {{ key?: string, first?: boolean } | null} [info] `first`: that buff comes before the global buffs on the unit — a higher
+ * event priority, or a talent's own passive gained before them (`data.born`)
  */
 export function absorbShields(battle, target, amount, type = null, info = null) { // local patch: `info` gets the absorbing buff's key
   if (amount <= 0) return 0;
@@ -604,7 +615,7 @@ export function absorbShields(battle, target, amount, type = null, info = null) 
   const blockFixed = (/** @type {Buff} */ b) => {
     if (rest > b.blockFixed && b.onBreak) (broken ??= []).push(b);
     rest = Math.max(0, rest - b.blockFixed);
-    if (info) info.key = b.key;
+    if (info) told(info, b);
     if (!(rest > 0)) battle.fx('parry', { x: target.x, y: target.y, id: target.id, buff: b.key, whole: 1 });
   };
   // (a layer above the default priority comes before the counted ones too)
@@ -614,7 +625,7 @@ export function absorbShields(battle, target, amount, type = null, info = null) 
     if (b.shieldHits > 0 && absorbs(b)) {
       b.shieldHits--;
       rest = 0;
-      if (info) info.key = b.key; // local patch
+      if (info) told(info, b);
       // the client's block effect: BlockDamage.Execute cancels the hit, then plays the blackboard `effect`
       // (_specifyBlockEffect) or else common_buff_parry_01 on the holder (render/fxgame.js 'parry')
       battle.fx('parry', { x: target.x, y: target.y, id: target.id, buff: b.key });
@@ -631,7 +642,7 @@ export function absorbShields(battle, target, amount, type = null, info = null) 
     if (b.blockFixed > 0 && !(b.prio > 0) && absorbs(b)) { blockFixed(b); continue; }
     if (b.shield > 0 && absorbs(b)) {
       const take = Math.min(b.shield, rest);
-      if (info) info.key = b.key; // local patch
+      if (info) told(info, b);
       b.shield -= take;
       rest -= take;
       changed = true;
@@ -898,11 +909,14 @@ function resolveDamage(battle, source, target, dmg) {
     if (!target.alive || !target.deployed) return 0;
     final = Number.isFinite(tctx.amount) && tctx.amount > 0 ? tctx.amount : 0;
   }
-  /** @type {{ key?: string }} */
+  /** @type {{ key?: string, first?: boolean }} */
   const lpShield = {}, lpBefore = final; // local patch: a forced number stopped by a shield → blue / BLOCK (local-hud.js)
   final = absorbShields(battle, target, final, type, lpShield);
   if (final !== value) numberLeft(dmg, final);
-  if (lpBefore > 0 && !(final > 0)) blockedEvent(battle, target, lpBefore, dmg.lpNum, lpShield.key ?? null); // local patch
+  if (lpBefore > 0 && !(final > 0)) {
+    if (lpShield.first) dmg.cancelFirst = true;
+    blockedEvent(battle, target, lpBefore, dmg.lpNum, lpShield.key ?? null);
+  }
   // 伤判效果 after the barriers (header): a handler may lower what reaches the HP — never raise it (a 流失 skips this)
   if (final > 0 && battle._hooks.hpDamage) {
     const hctx = { source: hs, target, amount: final, dmg, credit: source, mul: 1 };

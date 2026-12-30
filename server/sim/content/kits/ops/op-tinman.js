@@ -53,7 +53,7 @@ function alchemyUnit(battle, unit, { at, skill, area, radius, dur, dmg, wither, 
         if (hold) hold(e);
         if (f * battle.dt < st.next - EPS) return;
         st.next += 1;
-        if (dmg > 0) battle.dealDamage(unit, e, { amount: dmg, type: 'arts', isSkill: true, sourceless: true, showSource: true, tags: ['dot', 'zone'], k: TICK_SOUND });
+        if (dmg > 0) battle.dealDamage(unit, e, { amount: dmg, type: 'arts', isSkill: true, sourceless: true, originalSource: true, showSource: true, tags: ['dot', 'zone'], k: TICK_SOUND });
       },
       leave(e, st) { if (st.wither) battle.removeBuff(e, st.wither); },
       stop() { unit.mem.tinZones = Math.max(0, (unit.mem.tinZones ?? 1) - 1); },

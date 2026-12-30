@@ -13,6 +13,7 @@ import { PHASE } from '../../shared/constants.js';
 import { COLS } from '../../server/sim/constants.js';
 import { itemGrants } from '../../server/sim/content/items/battle.js';
 import { abOf } from '../../server/sim/content/enemies.js';
+import { battleStore } from '../../server/sim/content/support/index.js';
 import { SAND_SLOW_FX, SAND_BIND_FX } from '../../server/sim/content/bonds/nation/sargon.js';
 import { SK1_TAG } from '../../server/sim/content/bonds/nation/lethania.js';
 import { bondEffectReplacements } from '../../server/sim/content/bonds/dispatch.js';
@@ -739,6 +740,45 @@ test('规程 奥术 at 3: the RES cut and what cancels a hit — the enemy\'s ow
     const hp = e.hp;
     assert.equal(hit(1e6, 'true'), 1, 'a hit the 限伤 cancels');
     assert.equal(e.hp, hp);
+    assert.deepEqual(h.b.errors, []);
+  }
+});
+
+test('规程 伊比利亚: the hits its target cancels, and whose damage it is — a later barrier or evasion and the 限伤 stack the dot; a 无来源 one only with its original source; a fallen member nothing', () => {
+  const at = (key, kind = undefined) => {
+    const h = fight(ids('i', 3).map((id) => [id, ['iberiaShip']]), { iberiaShip: bondOn(3, 0) }, { enemies: [{ key }], ...(kind ? { kind } : {}) });
+    const e = h.enemies()[0], u = h.unit('i0_a');
+    // did this hit stack it: the [enemy_cd] and the stacks are the store's
+    const st = battleStore(h.b, 'bond:iberia');
+    const stacks = () => st.dots.get(`${e.id}|${u.id}`)?.stacks ?? 0;
+    const hit = (o = {}) => { const n = stacks(); st.cd.clear(); h.b.dealDamage(u, e, { amount: 1, type: 'arts', ...o }); return stacks() - n; };
+    return { h, e, u, hit };
+  };
+  {
+    const { h, e, u, hit } = at('enemy_1007_slime');
+    assert.equal(hit(), 1, 'a landed hit');
+    h.b.addBuff(e, { key: 'test:shield', shield: 1e6 });
+    assert.equal(hit(), 1, 'a shield it gained later takes it whole');
+    abOf(h.b, e).hitShield = 1;
+    assert.equal(hit(), 1, 'a hit shield an aura gave it');
+    h.b.addBuff(e, { key: 'test:evade', mods: { dodgePhys: 1, dodgeArts: 1 } });
+    assert.equal(hit(), 0, 'its own evasion');
+    h.b.addBuff(e, { key: 'test:evade2', mods: { dodgeArts: 1 }, data: { later: true } });
+    assert.equal(hit(), 1, 'a later evasion');
+    const inv = h.b.addBuff(e, { key: 'test:inv', flags: { invulnerable: true } });
+    assert.equal(hit(), 0, '无敌: cancelled before its buffs');
+    h.b.removeBuff(e, inv);
+    assert.equal(hit({ sourceless: true, canDodge: false }), 0, '无来源');
+    assert.equal(hit({ sourceless: true, canDodge: false, originalSource: true }), 1, '无来源 that keeps its original source');
+    h.b.retreat(u, { reason: 'retreat' });
+    assert.equal(hit({ canDodge: false }), 0, 'its member gone');
+    assert.deepEqual(h.b.errors, []);
+  }
+  { const { hit } = at('enemy_1249_lysdb_2'); assert.equal(hit(), 0, 'its talent\'s own block'); assert.equal(hit(), 1, 'spent'); }
+  {
+    const { h, e, hit } = at('e_dummy', 'boss');
+    e.isBoss = true;
+    assert.equal(hit({ amount: 1e6, type: 'true' }), 1, 'a hit the 限伤 cancels');
     assert.deepEqual(h.b.errors, []);
   }
 });

@@ -163,7 +163,7 @@ export default {
           battle.on('deploy', (ctx) => {
             if (ctx.unit !== unit) return;
             battle.addBuff(unit, {
-              key: 'talent:archet_shield', shieldHits: 1, visible: true,
+              key: 'talent:archet_shield', shieldHits: 1, visible: true, data: { born: true },   // (archet_t_2 is the talent's own passive)
               onRemove: ({ unit: u, buff }) => {
                 if (buff.shieldHits > 0 || !u.alive) return;
                 giveSp(u, num(t1.sp), 'talent');

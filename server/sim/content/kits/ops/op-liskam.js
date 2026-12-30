@@ -57,6 +57,7 @@ export default {
         battle.on('hit', (ctx) => {
           if (ctx.target !== unit || ctx.dmg.cancel || !(ctx.dmg.amount > 0) || !unit.findBuff(blockKey)) return;
           blockHit(battle, unit, ctx.dmg, blockKey);   // liskam_s_1[b]: damage_block_once
+          ctx.dmg.cancelLater = true;
           battle.removeBuff(unit, blockKey);
           battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id });
         }, { owner: unit, priority: 50 });
