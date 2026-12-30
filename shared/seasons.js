@@ -24,6 +24,9 @@ const SEASON_FEATURES = Object.freeze({
   /** No side camera (Placeholders/SideBy) while a piece is held or selected: the season's official client has none
    * (docs/rules/ui.md 「기물을 고르고 집을 때의 측면 카메라」); settings → 画面 can still turn it on or off. */
   noSideCamera: false,
+  /** A selected operator moves the BATTLE camera over its tile (the 盟约 battle camera stands still; docs/rules/ui.md
+   * 「전투 중 고른 오퍼레이터 위로 가는 카메라」). */
+  selectMovesBattleCamera: false,
   /** The bond strip's phase mark Ⅰ·Ⅱ·Ⅲ over an active bond's disc (the HUD bond item's img_level, bond_level_N): the
    * thresholds reached, on bonds with two or more (docs/rules/ui.md 「규정 HUD 새 요소」). */
   bondPhase: false,
@@ -147,7 +150,7 @@ export const SEASONS = {
   // 卫戍协议：规程 (CN from 2026-11-08): built from its own tables (tools/build-data.mjs --season act3autochess); public
   // from 2.0.0
   act3autochess: Object.freeze({ id: 'act3autochess', public: true, name: N_('规程'), mark: 'REGULATION',
-    features: Object.freeze({ ...SEASON_FEATURES, noSideCamera: true, bondPhase: true, soloGrades: true, benchInBattle: true, stagePreview: true, bossLayerGains: true, coreBondBan: true, equipReport: true,
+    features: Object.freeze({ ...SEASON_FEATURES, noSideCamera: true, selectMovesBattleCamera: true, bondPhase: true, soloGrades: true, benchInBattle: true, stagePreview: true, bossLayerGains: true, coreBondBan: true, equipReport: true,
       uniteKeepsRedeploy: true, uniteResetsCost: true, soloBondGroups: true, avatarBubbles: true, pickBondPerPower: true }) }),
 };
 

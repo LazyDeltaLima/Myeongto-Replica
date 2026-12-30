@@ -136,6 +136,34 @@ export function sideCamera(o) {
 }
 
 /**
+ * The tile of the unit a battle shows selected (its card is open), or null (docs/rules/ui.md 「전투 중 고른 오퍼레이터 위로
+ * 가는 카메라」): an operator or a summon of either Doctor, while it stands on the field — never an enemy (or
+ * an ally that walks as one, `walks`): the official battle selects the operator of a tile only. The tile is the snapshot's, so a unit knocked out, withdrawn or of another field has none.
+ * @param {{ unit?: { side?: unknown, kind?: unknown, walks?: unknown }|null, snap?: ArrayLike<unknown>|null }|null|undefined} o
+ *   `snap`: the unit's snapshot tuple [id, col, row, hp, …] (server/sim/snapshot.js)
+ * @returns {{ row: number, col: number }|null}
+ */
+export function battleSelectedTile(o) {
+  const { unit, snap } = o || {};
+  if (!unit || unit.side !== 'ally' || unit.walks || unit.kind === 'device' || !snap || !(Number(snap[3]) > 0)) return null;
+  const col = Math.round(Number(snap[1])), row = Math.round(Number(snap[2]));
+  return Number.isFinite(row) && Number.isFinite(col) ? { row, col } : null;
+}
+
+/**
+ * The battle camera's request for the selected unit's tile `at` (null: none selected): the camera in use (`current`: the
+ * whole field or a half) moved over that tile at its own height, or back; null when it stands right already.
+ * @param {{ kind: string, opts?: { at?: { row: number, col: number }|null, [key: string]: unknown } }} current
+ * @param {{ row: number, col: number }|null} at
+ * @returns {{ kind: string, opts: Record<string, unknown> }|null}
+ */
+export function battleCamera(current, at) {
+  const { at: cur, ...opts } = current.opts || {};
+  if (cur?.row === at?.row && cur?.col === at?.col) return null;
+  return { kind: current.kind, opts: at ? { ...opts, at: { row: at.row, col: at.col } } : opts };
+}
+
+/**
  * Whether a held or selected piece turns the board with the side camera (settings → 画面 「拿起棋子时侧面镜头」,
  * docs/rules/ui.md 「기물을 고르고 집을 때의 측면 카메라」): 'on' / 'off' as set; 'auto' as the season's official client does —
  * on in 盟约, off where the season has `noSideCamera` (规程).

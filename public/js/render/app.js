@@ -879,9 +879,11 @@ export async function createFieldView(host, options = {}) {
     // shop's HUD band (re-evaluated on resize: camOpts keep the flag)
     const vk = viewKind(kind, o); // (a 'prep' camera on the boss rows = the Final Assault prep)
     // `sideBy` / `at`: the official side camera of a held or selected piece; `at` is a board tile, the camera's a shown one
+    // (a battle's unit stands on the field's own tiles: `prepXf` is still the last prep's there)
+    const at = o.at && (vk === 'prep' || vk === 'bossPrep') ? prepXf.toDisp(o.at.row, o.at.col) : o.at || null;
     return presetCamera(k, { width: sz.width, height: sz.height, padding: o.padding || defaultPadding(k, sz) }, {
       rect, side: o.side, half: !!o.half, halfOffset: o.halfOffset, shop: o.shop, fit: !!o.fit, config: stageCameraConfig(stageRec), pen: sidePen(),
-      sideBy: !!o.sideBy, at: o.at ? prepXf.toDisp(o.at.row, o.at.col) : null,
+      sideBy: !!o.sideBy, at,
       hud: hudBands(vk, sz, { shop: o.shop !== false && !o.at }), // a selected piece folds the bar, not the camera's height
       benchTop: tileTop('bench', stageRec), // (the official scene's pads stand higher than ours)
     });

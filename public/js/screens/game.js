@@ -42,7 +42,8 @@
 // PR #646 by @Euqorab): picking one up on the own prep board, and a legal drop's direction wheel, fold the shop bar for
 // as long as they last and fly to that framing with the official side camera at once, and the player's own state comes
 // back after; a selected piece folds the bar too and takes the side camera over its tile at the height of the shop state
-// (gameLogic deployFoldsShop / selectedTile / sideCamera, render/projection.js SIDE_BY).
+// (gameLogic deployFoldsShop / selectedTile / sideCamera, render/projection.js SIDE_BY). In a battle of 规程 a selected
+// operator moves the camera over its tile (gameLogic battleSelectedTile / battleCamera); the 盟约 one stands still.
 // Equipment dropped on an operator whose two slots are used opens the equip-replace dialog (ui/equipReplace.js): the
 // player picks the equipped item to destroy → g.equip {itemUid, targetUid, replaceUid}; 取消 sends nothing. 销毁 is only
 // offered for loose items (equipped ones are locked, ui/gameLogic/facing.js itemDestroyable).
@@ -124,7 +125,7 @@ import {
   snapHud, activeBubbles, shortcutFor, shortcutBlocked, closesOnFieldPress, closesOnOutsidePress, drawerClosesOnPress, openedFromWindow, windowCardGone, phaseTotalSeconds, homeFieldId, ownFieldId, normalizeSp, normalizePersonalChoice, pickWait, sortedPlayers,
   terrainInfo, deviceInfo, deviceTipAt, noteDeviceUnits, deviceUnitsForEntry,
   shopBlockReason, stageOverrides, effectiveStage, watchTarget, dropFailureReason,
-  previewEnemyKey, prepCamera, prepCameraFor, foldCamera, sideCamera, sideCameraOn, selectedTile, deployFoldsShop, deployFieldOf, fieldTile, panelSide, panelSlots, bondPopupPlace, unitLoadout, deployedRecord,
+  previewEnemyKey, prepCamera, prepCameraFor, foldCamera, battleCamera, battleSelectedTile, sideCamera, sideCameraOn, selectedTile, deployFoldsShop, deployFieldOf, fieldTile, panelSide, panelSlots, bondPopupPlace, unitLoadout, deployedRecord,
   mergeTarget, modeOffBonds, readyFundsPrompt, readyOverflowPrompt, shopShut, ownerBandId, ownDiyRecord, ownStandIn, handFull, bagFull, isSoloMatch,
   normalizePicksDone,
 } from '../ui/gameLogic.js';
@@ -958,6 +959,13 @@ function MatchScreen() {
     if (next) setCam(next.kind, { ...next.opts, ms: SIDE_BY.moveMs, turnMs: SIDE_BY.turnMs });
   }, [view, shopFolded, deployFold, showPrep, pen, !!drag, !!facing, prepCamKey, side.sideBy, side.at?.row, side.at?.col]);
 
+  // unit clicks from the engine may only carry an id: resolve through m.field / spawn infos
+  const detailTarget = useMemo(() => {
+    if (detail?.kind !== 'unit' || detail.unit) return detail;
+    const u = (Array.isArray(field?.units) ? field.units : []).find((/** @type {Fields} */ x) => x && x.id === detail.unitId);
+    return u ? { ...detail, unit: u } : detail;
+  }, [detail, field]);
+
   // 联防 / 最终攻势: the ‹ › pill moves the camera between the field's halves and 全景 (research 09 §3.1)
   useEffect(() => {
     if (!view || !field || !field.local || !isCombatPhase(phase)) return;
@@ -982,6 +990,20 @@ function MatchScreen() {
     // the camera directly too: when the layer state already equals k the [layer] effect would not run
     setCam(field.kind === 'hidden' ? 'boss' : field.kind, layerCamera(field, k, sidesOf(field)[myId] || 'L'));
   }, [view, watchWho, field, phase]);
+
+  // a unit selected in a battle (its card is open) moves the camera over its tile and letting go of it moves it back, in
+  // the season whose official client does so (docs/rules/ui.md 「전투 중 고른 오퍼레이터 위로 가는 카메라」). After the ‹ ›
+  // effects above: a half or 全景 chosen meanwhile is the camera it stands at and returns to. `hud` re-renders this screen
+  // with every snapshot while a card is open, so the tile goes with the unit's last one.
+  const selectMoves = useStore((s) => seasonFeature(s.room?.season, 'selectMovesBattleCamera'));
+  const battleSel = selectMoves && !showPrep && !field?.prep && detailTarget?.kind === 'unit'
+    ? battleSelectedTile({ unit: detailTarget.unit, snap: snapUnitsRef.current.get(detailTarget.unitId) }) : null;
+  useEffect(() => {
+    if (!view || viewModeRef.current !== 'battle' || showPrep || field?.prep) return;
+    const next = battleCamera(camRef.current, battleSel);
+    // (`turnMs`: the official rig's flight, OutQuart, render/app.js stepCamera — there is no turn here)
+    if (next) setCam(next.kind, { ...next.opts, ms: SIDE_BY.moveMs, turnMs: SIDE_BY.turnMs });
+  }, [view, showPrep, field, layer, watchWho, battleSel?.row, battleSel?.col]);
 
   // graceful degradation: without WebGL / the render engine the DOM view takes over — say so once per match (not while
   // a late engine is still on its way to replace it: ui/fieldHost.js useFieldView `upgrading`)
@@ -1670,12 +1692,6 @@ function MatchScreen() {
     lockPiece(e.piece.uid, false);
   }, []);
 
-  // unit clicks from the engine may only carry an id: resolve through m.field / spawn infos
-  const detailTarget = useMemo(() => {
-    if (detail?.kind !== 'unit' || detail.unit) return detail;
-    const u = (Array.isArray(field?.units) ? field.units : []).find((/** @type {Fields} */ x) => x && x.id === detail.unitId);
-    return u ? { ...detail, unit: u } : detail;
-  }, [detail, field]);
   const resolved = useMemo(() => resolveDetail(detailTarget, placeCtx.pieces, { priv, backups: gd.backups }), [detailTarget, placeCtx, gd.ready, data.locale()]);
   useEffect(() => { if (detail && !resolved && detail.kind === 'piece') setDetail(null); }, [resolved]);
   const snapHp = (() => {
