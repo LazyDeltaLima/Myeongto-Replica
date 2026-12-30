@@ -16620,7 +16620,6 @@
    "token_10015_dusk_drgn spawn:tokAura token_dusk_buff_02_start → self"
   ],
   "roster-045": [
-   "- spawn angel2_buff_01_trail_01 → enemy",
    "- spawn common_enemy_hit_01 → ally",
    "- spawn common_magic_hit_01_m → ally",
    "- spawn enemy_divman_2_attack_01_hit → ally",
@@ -16715,7 +16714,6 @@
    "char_391_rosmon status rosmon_buff_01_start",
    "char_4058_pepe spawn:born pepe_birth_01 → self",
    "char_4193_lemuen attackHit lemuen_attack_hit_02 → foe",
-   "char_4193_lemuen attackHit lemuen_skill_02_hit_01 → foe",
    "char_4193_lemuen attackStart lemuen_attack_start_01",
    "char_4193_lemuen attackStart lemuen_skill_02_start_01",
    "char_4193_lemuen attackStart lemuen_skill_02_start_02",

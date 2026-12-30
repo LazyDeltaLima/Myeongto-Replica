@@ -7,10 +7,13 @@ import { bodyDist, bodyKeys, bodyInRange } from '../../../body.js';
 import { num, tbb, live, isElite, hasPower, ANY, bstate } from '../shared/tier6.js';
 import { hypot } from '../../../detmath.js';
 import { TICK } from '../../../constants.js';
+import { attackSearch } from '../../../ai.js';
 import { attachShot, lifeTurns } from '../../../projectiles.js';
 /** @import { KitFns, KitFn, KitSkill } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
+/** @import { AttackTurn, Swing } from '../../../units.js' */
+/** @typedef {{ e: Unit, t: number, n: number, atk: number | null, swing: Swing | null }} LemuenAim an S2 aim: its enemy, its time, its `ex` steps, the ATK of its shot once it is let go, the swing it holds */
 /** @typedef {{ e: Unit, x: number, y: number, gone?: boolean }} LemuenLock an S3 lock: its enemy and the mark's spot */
 
 // ------------------------------------------------------------------------------------------------------------------
@@ -30,6 +33,10 @@ const LEMUEN_SHELL_INTERVAL = 0.3;
 const LEMUEN_SHELL_WINDOW = 10;
 /** The shell projectile_chr_lemuen_s3_attack does not move: it hits at the end of its `_lifeTime` (`_alwaysReachInTheEnd`). */
 const LEMUEN_SHELL_LIFE = 0.25;
+/** S2's Aim: the channel's Skill_2_Begin plays out before the shot, which leaves on Skill_2_End's first frame (its OnAttack); the
+ * cast is over with that clip (the clips' lengths, data/assets.json; at speed 1: `_timeMode` 2, aim_duration, is longer than both). */
+const LEMUEN_AIM_BEGIN = 0.267;
+const LEMUEN_AIM_END = 1.2;
 const LEMUEN = 'char_4193_lemuen';
 
 /** @param {Battle} battle */
@@ -156,8 +163,12 @@ function lemuen(bb, chess, def) {
       battle.after(at * TICK, () => fire(i));
     }
   };
-  // S2 归乡邀约: aimed snipe at a wanted enemy — ATK scale ramps main → fin by ex every interval (at most trig_cnt
-  // steps, aim_duration s), fired early once ATK × scale > the target's HP + DEF; one bullet per aim
+  // S2 归乡邀约: her attack group (charpack Modes/S2/Body/M2Attack, an AbilityFirstSucceedGroup) casts Aim when a wanted enemy is on
+  // the field, else Normal. Only Aim carries the bullet counter (AbilityEventCounter `_countEvent` ON_SPELL_END): Normal spends
+  // none, the snipe spends its bullet as it is shot, and an aim cut before that (its enemy gone, a stun) spends none.
+  // The aim buff (lemuen_s2_aim_attack) triggers every `interval` s from its start, trig_cnt times: ATK × scale − DEF ≥ the
+  // target's HP lets the shot go, else the scale gains ex; aim_duration lets it go too. As the buff ends, let go or cut, the
+  // group's cooldown is cleared (UpdateAbilityCoolDown)
   const aimS = {
     main: num(bb['attack@main_atk_scale'], 1), ex: num(bb['attack@ex_atk_scale']), fin: num(bb['attack@fin_atk_scale'], 1),
     iv: Math.max(0.05, num(bb['attack@interval'], 0.25)), steps: Math.floor(num(bb['attack@trig_cnt'], 10)), dur: num(bb['attack@aim_duration'], 2.5),
@@ -168,7 +179,40 @@ function lemuen(bb, chess, def) {
   const endAim = (battle, unit) => {
     if (unit.mem.lemAim) battle.fx('lemuenAim', { x: unit.x, y: unit.y, id: unit.id, signal: 'aim', on: 0 });
     unit.mem.lemAim = null;
-    battle.removeBuff(unit, 'lemuen:aim');
+  };
+  /** The aim as her attack's turn (ai.js startTurn): its strike comes when onTick lets the shot go. @param {Battle} battle @param {Unit} unit @returns {AttackTurn | null} */
+  const aimTurn = (battle, unit) => {
+    const skill = unit.skill;
+    if (!skill?.active || skill.id !== 'skchr_lemuen_2' || !(skill.ammoLeft > 0) || battle.tickCount < unit.atkSearchAt) return null;
+    const cands = battle.enemies.filter((e) => e.alive && !e.hidden && e.findBuff('lemuen:wanted') && canTargetEnemy(unit, e, ANY));
+    if (!cands.length) return null;
+    attackSearch(battle, unit);
+    sortEnemyTargets(battle, unit, cands, 'lowDef');
+    /** @type {LemuenAim} */
+    const A = { e: cands[0], t: 0, n: 0, atk: null, swing: null };
+    return {
+      time: { strike: Infinity, action: Infinity },
+      start() {
+        unit.mem.lemAim = A;
+        battle._ev(['face', unit.id, A.e.id]);   // Aim `_faceToTarget`
+        battle.fx('lock', { x: A.e.x, y: A.e.y, id: A.e.id, src: unit.id });
+        battle.fx('lemuenAim', { x: unit.x, y: unit.y, id: unit.id, signal: 'aim', on: 1, k: 'lemuen:aim' }); // the Aim's START
+      },
+      strike() {
+        const e = A.e;
+        endAim(battle, unit);
+        if (!e.alive || e.hidden) return false;   // (no target at the spell: the cast ends before it, no bullet)
+        unit.castLeft = LEMUEN_AIM_END;
+        unit.atkSpellExit = battle.time + LEMUEN_AIM_END;
+        battle.fx('crit', { x: e.x, y: e.y, id: e.id, src: unit.id, k: ['lemuen:s2hit', 'lemuen:snipe'] }); // its Aim's projectile_chr_lemuen_s2 HIT, the Aim's ON
+        battle.dealDamage(unit, e, { amount: /** @type {number} */ (A.atk), type: 'phys', isSkill: true, tags: ['skill', 'snipe'], k: [] });
+        if (!skill.active || !(skill.ammoLeft > 0)) return true;
+        skill.ammoLeft--;
+        battle.emit('ammoUsed', { unit, left: skill.ammoLeft, skill });
+        if (skill.active) skill.ammoOut();
+        return true;
+      },
+    };
   };
   /** @type {Record<string, KitSkill>} */
   const skills = {
@@ -184,30 +228,30 @@ function lemuen(bb, chess, def) {
       ammo: Math.max(1, Math.floor(num(bb['attack@trigger_time'], 6))),
       mods: { aspd: num(bb.attack_speed), atkPct: num(bb.atk) },
       onStart({ battle, unit }) { endAim(battle, unit); },
-      onTick({ battle, unit, skill, dt }) {
-        const m = unit.mem;
-        let A = m.lemAim;
-        if (A && (!A.e.alive || A.e.hidden || !A.e.findBuff('lemuen:wanted'))) { endAim(battle, unit); A = null; }
-        if (!unit.canAct) return;
-        if (!A) {
-          const cands = battle.enemies.filter((e) => e.alive && !e.hidden && e.findBuff('lemuen:wanted') && canTargetEnemy(unit, e, ANY));
-          if (!cands.length || skill.ammoLeft <= 0) return;
-          sortEnemyTargets(battle, unit, cands, 'lowDef');
-          A = m.lemAim = { e: cands[0], t: 0 };
-          battle.addBuff(unit, { key: 'lemuen:aim', flags: { disarm: true } }); // aiming: no normal attack meanwhile
-          skill.ammoLeft--;                                                      // "消耗子弹对其瞄准"
-          battle.emit('ammoUsed', { unit, left: skill.ammoLeft, skill });
-          battle.fx('lock', { x: A.e.x, y: A.e.y, id: A.e.id, src: unit.id });
-          battle.fx('lemuenAim', { x: unit.x, y: unit.y, id: unit.id, signal: 'aim', on: 1, k: 'lemuen:aim' }); // the Aim's START
-        }
-        A.t += dt;
-        const scale = Math.min(aimS.fin, aimS.main + aimS.ex * Math.min(aimS.steps, Math.floor((A.t + 1e-9) / aimS.iv)));
-        const e = A.e;
-        if (A.t + 1e-9 < aimS.dur && !(unit.s.atk * scale > e.hp + e.s.def)) return;
-        endAim(battle, unit);
-        battle.fx('crit', { x: e.x, y: e.y, id: e.id, src: unit.id, k: ['lemuen:s2hit', 'lemuen:snipe'] }); // its Aim's projectile_chr_lemuen_s2 HIT, the Aim's ON
-        battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', isSkill: true, tags: ['skill', 'snipe'], k: [] });
-        if (skill.active && skill.ammoLeft <= 0) skill.end('ammo');
+      onAttack(ctx) { ctx.noAmmo = true; },
+      onTick({ battle, unit, dt }) {
+        const A = /** @type {LemuenAim | null | undefined} */ (unit.mem.lemAim);
+        if (!A) return;
+        A.swing ??= unit.swing;
+        if (!unit.swing || unit.swing !== A.swing) { endAim(battle, unit); unit.atkCd = 0; return; }   // cut (a stun, 缴械 …)
+        if (A.atk == null) {
+          if (!A.e.alive || A.e.hidden) {   // (its enemy fell or left: InterruptCharacterAttack)
+            endAim(battle, unit);
+            unit.swing = null; unit.castLeft = 0; unit.atkCd = 0;
+            return;
+          }
+          let go = false;
+          while (!go && A.n < aimS.steps && A.t + 1e-9 >= A.n * aimS.iv) {
+            go = unit.s.atk * (aimS.main + aimS.ex * A.n) - A.e.s.def >= A.e.hp;
+            if (!go) A.n++;
+          }
+          A.t += dt;
+          if (!go && A.t + 1e-9 < aimS.dur) return;
+          A.atk = unit.s.atk * Math.min(aimS.fin, aimS.main + aimS.ex * A.n);
+          unit.atkCd = 0;
+        } else A.t += dt;
+        // its strike on the next tick (Skill_2_End's first frame), once Skill_2_Begin has played out
+        if (A.t + 1e-9 >= LEMUEN_AIM_BEGIN) { A.swing.event = true; A.swing.left = 0; }
       },
       onEnd({ battle, unit }) { endAim(battle, unit); },
     },
@@ -259,6 +303,7 @@ function lemuen(bb, chess, def) {
     // elite module DEA-Y `uniequip_002_lemuen`: "攻击的敌人未被击倒时自身额外获得1点技力"
     trait: {
       strikeK: ATTACK_END,
+      attackTurn: aimTurn,
       ...(num(tb.sp) > 0 ? {
         /** @param {Battle} battle @param {Unit} unit @param {Unit} target */
         afterHit(battle, unit, target) { if (target && target.alive && unit.skill && !unit.skill.active) unit.skill.gainSp(num(tb.sp), 'trait'); },

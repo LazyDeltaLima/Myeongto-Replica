@@ -4,6 +4,7 @@
 // and the elite's non-default module choices (Y / RA modules, or 'none') change what the kit does.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { makeBattle, enemyRec, chessRec, castNow, spellNow } from '../helpers/battleHarness.js';
 import { getDefaultSource } from '../../server/sim/simdata.js';
 import { KITS, skillSpecSource } from '../../server/sim/content/index.js';
@@ -71,6 +72,9 @@ test('kit coverage: every selectable skill of every visible tier-6 chess is hand
 // =================================================================================================================
 // 6_01 蕾缪安
 
+/** Her clips' lengths, s: the kit's LEMUEN_AIM_BEGIN / LEMUEN_AIM_END are Skill_2_Begin's and Skill_2_End's. */
+const CLIPS = JSON.parse(readFileSync(new URL('../../data/assets.json', import.meta.url), 'utf8')).chars.char_4193_lemuen.spine.front.animations;
+
 test('6_01 蕾缪安 S1 重逢问候: 5 bullets, each attack hits 2 enemies at attack@atk_scale × ATK', () => {
   for (const id of both('chess_char_6_01')) {
     const sid = 'skchr_lemuen_1', bb = bbOf(id, sid);
@@ -106,17 +110,24 @@ test('6_01 蕾缪安 S2 归乡邀约: ASPD/ATK +; a wanted enemy is aimed at for
     approx(skillBuff(u).mods.atkPct, bb.atk, 'ATK +');
     assert.ok(h.runUntil(() => !!h.enemies()[0]?.findBuff('lemuen:wanted'), 10), 'real detection marks the enemy');
     assert.ok(h.runUntil(() => !!u.mem.lemAim, 5), 'aims at the wanted enemy');
-    const ammo = u.skill.ammoLeft, t0 = h.b.time, aimingAtk = u.s.atk;
+    const ammo = bb['attack@trigger_time'], t0 = h.b.time, aimingAtk = u.s.atk;
     const atks0 = h.hooksOf('attack').filter((c) => c.attacker === u).length;
+    assert.ok(atks0 > 0, 'she attacked before the mark');
+    assert.equal(u.skill.ammoLeft, ammo, 'neither her attacks nor the aim spend a bullet');
     assert.ok(h.runUntil(() => !u.mem.lemAim, 10));
-    approx(h.b.time - t0, bb['attack@aim_duration'], 'aims the full time (1e7 HP)', 0.03);
+    approx(h.b.time - t0, bb['attack@aim_duration'], 'aims the full time (1e7 HP)', 0.04);
     const snipe = dealt(h, u, tagged('snipe'));
     assert.equal(h.hooksOf('attack').filter((c) => c.attacker === u && c.t < snipe[0].t).length, atks0, 'no normal attack while aiming');
-    assert.ok(u.skill.ammoLeft <= ammo, 'the aim spent its bullet when it began');
+    assert.equal(u.skill.ammoLeft, ammo - 1, 'the shot spends the bullet (docs/rules/sim.md 「탄약 스킬의 끝」)');
     assert.equal(snipe.length, 1);
     assert.equal(snipe[0].dmg.canDodge, true, 'projectile_chr_lemuen_s2: a plain FixedValueDamage');
     const wanted = u.def.raw.powers.includes('laterano') ? tal(id).damage_scale : 1;
     approx(snipe[0].amount, aimingAtk * bb['attack@fin_atk_scale'] * wanted, `${id} fin × wanted`);
+    // the next aim starts as the shot's end clip is over, no attack between; the sixth shot ends the skill
+    assert.ok(h.runUntil(() => !!u.mem.lemAim, 5));
+    approx(h.b.time - snipe[0].t, CLIPS.Skill_2_End, 'the next aim after Skill_2_End', 0.07);
+    assert.ok(h.runUntil(() => !u.skill.active, 60));
+    assert.equal(dealt(h, u, tagged('snipe')).length, ammo, 'one snipe per bullet');
     done(h);
   }
 });
@@ -126,15 +137,40 @@ test('6_01 蕾缪安 S2: a low-HP wanted target is sniped at once (ATK × scale 
   const h = run({
     defs: { enemies: { el: dummy('el', { rank: 'ELITE', hp: 800 }), big: dummy('big') } },
     units: [U(id, sid, 10, 4, { carryState: READY })], enemies: [{ key: 'big', pos: [10, 5] }, { key: 'el', pos: [10, 7], time: 2 }],
-    setup(b) { b.on('enemySpawn', ({ enemy }) => { if (isKey(enemy, 'el')) b.addBuff(enemy, { key: 'lemuen:wanted' }); }); },
   });
   const u = h.unit(id);
+  assert.ok(h.runUntil(() => !!u.mem.lemAim, 30), 'marked, and her attack ready: she aims');
+  const t0 = h.b.time;
   assert.ok(h.runUntil(() => dealt(h, u, tagged('snipe')).length > 0, 10));
   const sn = dealt(h, u, tagged('snipe'))[0];
-  assert.ok(sn.t - 2 < 0.2, `fired at once (${sn.t})`);
+  const aimed = CLIPS.Skill_2_Begin;
+  assert.ok(sn.t - t0 > aimed - 0.04 && sn.t - t0 < aimed + 0.07, `fired as Skill_2_Begin is over (${sn.t - t0})`);
   assert.ok(isKey(sn.target, 'el'));
   assert.ok(sn.amount >= u.s.atk * bb['attack@main_atk_scale'] - 1e-6);
   done(h);
+});
+
+test('6_01 蕾缪安 S2: an aim cut before its shot — its enemy gone, a stun — spends no bullet; the next aim or attack comes at once', () => {
+  const id = 'chess_char_6_01_a', sid = 'skchr_lemuen_2', bb = bbOf(id, sid);
+  for (const cut of ['fall', 'stun']) {
+    const h = run({
+      defs: { enemies: { el: dummy('el', { rank: 'ELITE' }), big: dummy('big') } },
+      units: [U(id, sid, 10, 4, { carryState: READY })], enemies: [{ key: 'big', pos: [10, 5] }, { key: 'el', pos: [10, 7], time: 2 }],
+    });
+    const u = h.unit(id);
+    assert.ok(h.runUntil(() => !!u.mem.lemAim, 30));
+    h.run(1);
+    if (cut === 'fall') h.b.dealDamage(null, u.mem.lemAim.e, { amount: 1e9, type: 'true' });
+    else h.b.applyStatus(u, 'stun', { duration: 0.5 });
+    h.run(0.1);
+    assert.equal(u.mem.lemAim, null, `${cut}: the aim is over`);
+    assert.equal(u.skill.ammoLeft, bb['attack@trigger_time'], `${cut}: no bullet`);
+    assert.equal(dealt(h, u, tagged('snipe')).length, 0);
+    const t0 = h.b.time;
+    assert.ok(h.runUntil(() => (cut === 'fall' ? !!u.swing : !!u.mem.lemAim), 3));
+    assert.ok(h.b.time - t0 < (cut === 'fall' ? 0.2 : 0.7), `${cut}: her cooldown is cleared (${h.b.time - t0})`);
+    done(h);
+  }
 });
 
 // =================================================================================================================

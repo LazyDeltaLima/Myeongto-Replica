@@ -13,6 +13,7 @@ const RULE = 'docs/rules/sim.md 「탄약 스킬의 끝」';
 // skills whose bullets this field does not make them spend: another test of theirs does
 const NOT_HERE = {
   skchr_lumen_3: 'a heal on an ally with an abnormal state only (kits_alt_t6)',
+  skchr_lemuen_2: 'the snipe at a wanted enemy only (kits_alt_t6)',
   skchr_wang_3: "the player's stones (op_wang)",
   skchr_veen_3: 'stored energy (op_veen)',
   skchr_mcnist_2: "her barrier's bursts (op_mcnist)",

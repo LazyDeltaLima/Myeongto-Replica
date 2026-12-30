@@ -5448,6 +5448,12 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
 - `_resetWhenAttackFinished`만 켜지고 투사체를 기다리지 않는 능력(위셔델 S3, 켈시 에스페란타 S2, 산크타 믹사파라토 S3, 메커니스트 S1)은 `cast`다. 그 사건을 내는 다른 길인 Spine 사건 `OnAttackFinished`를 가진 오퍼레이터 클립이 없다.
 - 그래서 마지막 공격의 뒤 타격·투사체도 스킬 안에서 들어가고, 스킬의 능력치·모드가 그 시전 동안 남는다. 시전이 끝나기 전에 탄을 돌려받으면(`recoverAmmo`) 스킬이 이어진다.
 - 공격 밖에서 탄이 없어지면(`AbilityEventCounter.ConsumeEventCount`가 그 자리에서 준비를 세움) 바로 끝난다: 산크타 믹사파라토 S2의 치명 피해 막기, 탄을 뺏는 적(`content/enemies/fly.js kitSteal`).
+- **르무엔 S2의 탄은 저격만 쓴다**(공식 클라에서 확인 — 캐릭터 팩 `Modes/S2/Body/M2Attack`, 버프 템플릿 `lemuen_s2_aim_attack`·`[effect]`, `UpdateAbilityCoolDown`·`CheckAbilityDamageDeadly`): 공격 묶음(`AbilityFirstSucceedGroup`)이 전장에
+  수배된 적이 있으면 조준 `Aim`, 없으면 일반 공격 `Normal`을 시전하고, 계수기는 `Aim`에만 있다(`_countEvent` ON_SPELL_END). 그래서 수배된 적이 없으면 스킬이 끝나지 않는다. 시뮬은 조준을 공격 차례(프로필 `attackTurn`)로 시전한다.
+  - 시작: 일반 공격의 쿨다운과 시전이 끝난 뒤. 배율은 시작 순간부터 `interval`마다 `trig_cnt`번 오르고, 그때마다 공격력 × 배율 − 방어력 ≥ 남은 HP면 바로 놓는다. 아니면 `aim_duration`에 놓는다.
+  - 발사: 놓은 뒤 `Skill_2_End`의 첫 프레임(`OnAttack`) — 시작 클립 `Skill_2_Begin`(0.267초)은 끝까지 돈다. 탄은 이때 쓴다. 시전은 `Skill_2_End`(1.2초)가 끝날 때까지고, 쿨다운은 놓을 때 비워져 바로 다음 조준이 이어진다.
+  - 끊김: 노린 적이 쓰러지거나 나가면, 또는 그녀가 기절하면 탄을 안 쓰고 쿨다운이 비워진다.
+  - 재발 방지: `test/content/kits_alt_t6.test.js`의 6_01 S2 시험 셋.
 - 산크타 믹사파라토 S3의 반격은 클립 없는 능력이라 시전이 그 공격 시간(반격 최소 간격)만큼이다: 키트가 `SkillRuntime.ammoCastUntil`에 적는다.
 - 코드: `skills.js ammoSpent`·`ammoOut`, `ai.js tickAlly`.
 - 재발 방지: `test/sim/ammo-skill-end.test.js`(데이터의 모든 탄약 스킬).
