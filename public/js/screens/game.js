@@ -42,8 +42,9 @@
 // PR #646 by @Euqorab): picking one up on the own prep board, and a legal drop's direction wheel, fold the shop bar for
 // as long as they last and fly to that framing with the official side camera at once, and the player's own state comes
 // back after; a selected piece folds the bar too and takes the side camera over its tile at the height of the shop state
-// (gameLogic deployFoldsShop / selectedTile / sideCamera, render/projection.js SIDE_BY). In a battle of 规程 a selected
-// operator moves the camera over its tile (gameLogic battleSelectedTile / battleCamera); the 盟约 one stands still.
+// (gameLogic deployFoldsShop / selectedTile / sideCamera, render/projection.js SIDE_BY). In a battle a selected
+// operator turns the board with the side camera (盟约) or moves the camera over its tile (规程): gameLogic
+// battleSelectedTile / battleCamera.
 // Equipment dropped on an operator whose two slots are used opens the equip-replace dialog (ui/equipReplace.js): the
 // player picks the equipped item to destroy → g.equip {itemUid, targetUid, replaceUid}; 取消 sends nothing. 销毁 is only
 // offered for loose items (equipped ones are locked, ui/gameLogic/facing.js itemDestroyable).
@@ -991,19 +992,20 @@ function MatchScreen() {
     setCam(field.kind === 'hidden' ? 'boss' : field.kind, layerCamera(field, k, sidesOf(field)[myId] || 'L'));
   }, [view, watchWho, field, phase]);
 
-  // a unit selected in a battle (its card is open) moves the camera over its tile and letting go of it moves it back, in
-  // the season whose official client does so (docs/rules/ui.md 「전투 중 고른 오퍼레이터 위로 가는 카메라」). After the ‹ ›
+  // a unit selected in a battle (its card is open) takes the season's official camera, and letting go of it gives it back:
+  // 盟约 the side camera, 规程 a move over its tile (docs/rules/ui.md 「전투 중 고른 오퍼레이터의 카메라」). After the ‹ ›
   // effects above: a half or 全景 chosen meanwhile is the camera it stands at and returns to. `hud` re-renders this screen
   // with every snapshot while a card is open, so the tile goes with the unit's last one.
   const selectMoves = useStore((s) => seasonFeature(s.room?.season, 'selectMovesBattleCamera'));
-  const battleSel = selectMoves && !showPrep && !field?.prep && detailTarget?.kind === 'unit'
+  const selectTilts = !seasonNoSide && sideCameraOn(sideSet, seasonNoSide);
+  const battleSel = !showPrep && !field?.prep && detailTarget?.kind === 'unit'
     ? battleSelectedTile({ unit: detailTarget.unit, snap: snapUnitsRef.current.get(detailTarget.unitId) }) : null;
   useEffect(() => {
     if (!view || viewModeRef.current !== 'battle' || showPrep || field?.prep) return;
-    const next = battleCamera(camRef.current, battleSel);
-    // (`turnMs`: the official rig's flight, OutQuart, render/app.js stepCamera — there is no turn here)
+    const next = battleCamera(camRef.current, battleSel, { moves: selectMoves, tilt: selectTilts });
+    // (`turnMs`: the official rig's flight, OutQuart, render/app.js stepCamera)
     if (next) setCam(next.kind, { ...next.opts, ms: SIDE_BY.moveMs, turnMs: SIDE_BY.turnMs });
-  }, [view, showPrep, field, layer, watchWho, battleSel?.row, battleSel?.col]);
+  }, [view, showPrep, field, layer, watchWho, battleSel?.row, battleSel?.col, selectMoves, selectTilts]);
 
   // graceful degradation: without WebGL / the render engine the DOM view takes over — say so once per match (not while
   // a late engine is still on its way to replace it: ui/fieldHost.js useFieldView `upgrading`)

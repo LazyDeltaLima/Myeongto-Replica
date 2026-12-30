@@ -878,7 +878,7 @@ export async function createFieldView(host, options = {}) {
     // — `shop: false` (the folded shop, public issue #5) = the official shop-collapsed camera, clear of the folded
     // shop's HUD band (re-evaluated on resize: camOpts keep the flag)
     const vk = viewKind(kind, o); // (a 'prep' camera on the boss rows = the Final Assault prep)
-    // `sideBy` / `at`: the official side camera of a held or selected piece; `at` is a board tile, the camera's a shown one
+    // `sideBy` / `at`: the official side camera of a held or selected piece (or a battle's selected unit); `at` is a board tile, the camera's a shown one
     // (a battle's unit stands on the field's own tiles: `prepXf` is still the last prep's there)
     const at = o.at && (vk === 'prep' || vk === 'bossPrep') ? prepXf.toDisp(o.at.row, o.at.col) : o.at || null;
     return presetCamera(k, { width: sz.width, height: sz.height, padding: o.padding || defaultPadding(k, sz) }, {

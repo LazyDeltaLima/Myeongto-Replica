@@ -136,8 +136,8 @@ export function sideCamera(o) {
 }
 
 /**
- * The tile of the unit a battle shows selected (its card is open), or null (docs/rules/ui.md 「전투 중 고른 오퍼레이터 위로
- * 가는 카메라」): an operator or a summon of either Doctor, while it stands on the field — never an enemy (or
+ * The tile of the unit a battle shows selected (its card is open), or null (docs/rules/ui.md 「전투 중 고른 오퍼레이터의
+ * 카메라」): an operator or a summon of either Doctor, while it stands on the field — never an enemy (or
  * an ally that walks as one, `walks`): the official battle selects the operator of a tile only. The tile is the snapshot's, so a unit knocked out, withdrawn or of another field has none.
  * @param {{ unit?: { side?: unknown, kind?: unknown, walks?: unknown }|null, snap?: ArrayLike<unknown>|null }|null|undefined} o
  *   `snap`: the unit's snapshot tuple [id, col, row, hp, …] (server/sim/snapshot.js)
@@ -151,16 +151,23 @@ export function battleSelectedTile(o) {
 }
 
 /**
- * The battle camera's request for the selected unit's tile `at` (null: none selected): the camera in use (`current`: the
- * whole field or a half) moved over that tile at its own height, or back; null when it stands right already.
- * @param {{ kind: string, opts?: { at?: { row: number, col: number }|null, [key: string]: unknown } }} current
- * @param {{ row: number, col: number }|null} at
+ * The battle camera's request for the selected unit's `tile` (null: none selected), or null when it stands right already:
+ * the camera in use (`current`: the whole field or a half) as the season's official client changes it — `moves` (规程):
+ * moved over that tile at its own height; `tilt` (盟约): the side camera where it stands, for a unit of the half on screen.
+ * That half is AutoChessHighlightState's: the right one (past column 10, the levels' rightNormal / rightBoss) while the
+ * right half is framed, else the left one, 全景 included. A half of a wide 联防 field (`halfOffset`, not official) takes any.
+ * @param {{ kind: string, opts?: { at?: { row: number, col: number }|null, sideBy?: unknown, [key: string]: unknown } }} current
+ * @param {{ row: number, col: number }|null} tile
+ * @param {{ moves?: boolean, tilt?: boolean }} how
  * @returns {{ kind: string, opts: Record<string, unknown> }|null}
  */
-export function battleCamera(current, at) {
-  const { at: cur, ...opts } = current.opts || {};
-  if (cur?.row === at?.row && cur?.col === at?.col) return null;
-  return { kind: current.kind, opts: at ? { ...opts, at: { row: at.row, col: at.col } } : opts };
+export function battleCamera(current, tile, how) {
+  const { at: cur, sideBy: was, ...opts } = current.opts || {};
+  const at = how.moves ? tile : null;
+  const right = !!opts.half && opts.side === 'R';
+  const sideBy = !!tile && !!how.tilt && (Number.isFinite(opts.halfOffset) || (tile.col > GEO.NORMAL_RECT.c1) === right);
+  if (cur?.row === at?.row && cur?.col === at?.col && !!was === sideBy) return null;
+  return { kind: current.kind, opts: { ...opts, ...(at ? { at: { row: at.row, col: at.col } } : null), ...(sideBy ? { sideBy } : null) } };
 }
 
 /**
