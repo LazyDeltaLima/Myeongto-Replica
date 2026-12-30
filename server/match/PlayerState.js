@@ -151,7 +151,7 @@ import { PlayerDiy, DiyStock } from './player/diy.js';
  * @typedef {PersonalChoiceBase & { kind?: 'bounty', cards: Record<string, unknown>[] }
  *   | PersonalChoiceBase & { kind: 'bandSkill', cards: { bandId: string, effectId: string }[] }
  *   | PersonalChoiceBase & { kind: 'enemyCard', deadline?: number, cards: import('../../shared/ascensionCards.js').EnemyCard[] }
- *   | PersonalChoiceBase & { kind: 'relic', deadline?: number, cards: import('../../shared/ascensionRelics.js').AscensionRelic[] }} PersonalChoice
+ *   | PersonalChoiceBase & { kind: 'relic', deadline?: number, refused?: string[], cards: import('../../shared/ascensionRelics.js').AscensionRelic[] }} PersonalChoice
  */
 
 export class PlayerState {
@@ -291,6 +291,8 @@ export class PlayerState {
     this.enemyCards = [];
     /** @type {{ id: string, round: number }[]} */
     this.relics = [];
+    /** 临界: how often the relics of a pick were drawn again this match (Match.rerollRelics) */
+    this.relicRerolls = 0;
     /**
      * free-form match-long counters for content (ctx.counter / setCounter), 凯瑟琳's band:cathy:cellTaken among them
      * @type {Record<string, number>}

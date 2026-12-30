@@ -102,7 +102,8 @@ export const pickWait = (choice) => { const step = ascensionStep(choice?.family)
 
 /**
  * Adapt only the recipient's current choice — of the PREP, or a 临界 pick's step in its own phase (`deadline` and `total`:
- * its clock, 0 when untimed); never write it into the public draft.
+ * its clock, 0 when untimed; `rerolls`: how often its relics may still be drawn again, null for the card step); never
+ * write it into the public draft.
  * @param {Pub | null | undefined} pub @param {Bag | null | undefined} priv @param {string} myId
  */
 export function normalizePersonalChoice(pub, priv, myId) {
@@ -134,6 +135,7 @@ export function normalizePersonalChoice(pub, priv, myId) {
       deadline: Number(choice.deadline) || 0,
       total: ASCENSION_PICK_SECONDS[/** @type {'enemyCard' | 'relic'} */ (choice.kind)],
       taken: choice.kind === 'relic' && Array.isArray(priv.enemyCards) ? priv.enemyCards.at(-1) ?? null : null,
+      rerolls: choice.kind === 'relic' && Number.isInteger(choice.rerolls) ? choice.rerolls : null,
     };
   }
   return {

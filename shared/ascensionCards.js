@@ -35,6 +35,9 @@ export const ASCENSION_PICKS = Object.freeze([
  */
 export const ASCENSION_PICK_SECONDS = Object.freeze({ enemyCard: 30, relic: 20 });
 
+/** How often a player may draw the three relics of a pick again in one match (maintainer decision 2026-12-31). */
+export const ASCENSION_RELIC_REROLLS = 1;
+
 /** The pick (1–3) before the prep of `round`, 0 for none. @param {number} round */
 export const ascensionPickOf = (round) => ASCENSION_PICKS.findIndex((p) => p.round === round) + 1;
 

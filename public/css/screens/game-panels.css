@@ -512,6 +512,17 @@ button.bpop__harmony:hover { border-style: solid; color: #fff; }
 .spcard__meta { display: flex; align-items: center; gap: .1rem; font-size: .16rem; font-weight: 700; color: #cecece; white-space: nowrap; }
 .spcard__sub { flex: none; font-size: .16rem; line-height: 1.45; color: rgba(206, 206, 206, .6); word-break: keep-all; }
 .spcard--enemyCard .spcard__sub { font-style: italic; }
+/* 重新抽取 under the relics (choiceOverlay.js RerollButton): the plate of 收起; as wide armed as not */
+.spov__reroll { grid-column: 1 / 4; grid-row: 2; justify-self: center; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: .6em;
+  min-width: 14.5em; height: max(.52rem, 44px); padding: 0 1.2em; border: 1px solid rgba(255, 255, 255, .35); border-radius: .03rem; font: inherit; font-size: max(.18rem, 13px); font-weight: 700;
+  white-space: nowrap; color: #fff; background: rgba(20, 24, 24, .88); cursor: pointer; }
+.spov__reroll:not(:disabled):is(:hover, .is-armed) { border-color: var(--mint-400); }
+.spov__reroll.is-armed { color: var(--mint-400); }
+.spov__reroll:disabled { color: rgba(255, 255, 255, .4); border-color: rgba(255, 255, 255, .15); cursor: default; }
+.spov__reroll .icon, .spov__rricon { flex: none; width: 1.2em; height: 1.2em; }
+.spov__rricon { background: currentColor; -webkit-mask: var(--rr-icon) center / contain no-repeat; mask: var(--rr-icon) center / contain no-repeat; }
+.spov__rrleft { font-weight: 500; opacity: .6; }
+.spov__reroll:disabled .spov__rrleft { opacity: 1; }
 .spov__collapse .icon, .spov-pill .icon { width: .26rem; height: .26rem; }
 .spov__collapse:hover { border-color: var(--mint-400); }
 .spov-pill { position: absolute; right: calc(.12rem + var(--sa-r, 0px)); top: 50%; transform: translateY(-50%); z-index: 20; display: flex; flex-direction: column;

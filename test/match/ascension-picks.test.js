@@ -5,7 +5,7 @@
 // its end and of the AI playing the seat, a player who leaves, the views, and nothing of it in any other match.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ASCENSION_GRADES, ASCENSION_PICKS, ASCENSION_PICK_SECONDS, ENEMY_CARDS, ENEMY_CARD_AXES, ascensionPickOf, cardOfRoom, enemyCard } from '../../shared/ascensionCards.js';
+import { ASCENSION_GRADES, ASCENSION_PICKS, ASCENSION_PICK_SECONDS, ASCENSION_RELIC_REROLLS, ENEMY_CARDS, ENEMY_CARD_AXES, ascensionPickOf, cardOfRoom, enemyCard } from '../../shared/ascensionCards.js';
 import { drawEnemyCards, enemyCardPool } from '../../server/match/match/ascension.js';
 import { setupMatchWaves } from '../../server/match/waves.js';
 import { GameData } from '../../server/match/gamedata.js';
@@ -26,6 +26,7 @@ function at(round, opts = {}, relics = RELICS) {
   return h;
 }
 const choose = (h, id, idx) => h.m.handle(id, { t: 'g.choice', idx, choiceId: h.ps(id).personalChoice.id });
+const reroll = (h, id) => h.m.handle(id, { t: 'g.reroll', choiceId: h.ps(id).personalChoice?.id ?? 'none' });
 
 test('the table: ids, names and cells of the three picks', () => {
   assert.deepEqual(ASCENSION_PICKS.map((p) => [p.round, p.to]), [[4, 6], [7, 9], [10, 13]]);
@@ -270,6 +271,73 @@ test('co-op: every player has its own offer and its own clock, 30 s for the card
   assert.equal(b.relics[0].id[1], '1', 'a relic of the weakest card\'s grade');
   assert.ok(!a.personalChoice && !b.personalChoice);
   assert.deepEqual([a, b].map((ps) => ps.pickLog.map((p) => p.auto ?? 0)), [[0, 1], [1, 1]]);
+  h.m.dispose();
+});
+
+test('重新抽取: once a match, three other relics of the grade, which do not come back in this pick but may in a later one', () => {
+  assert.equal(ASCENSION_RELIC_REROLLS, 1);
+  const again = new Set();
+  for (let seed = 1; seed <= 12; seed++) {
+    const h = at(4, { seed }, relicTable(6)), ps = h.ps('p_0'), ids = () => ps.personalChoice.cards.map((r) => r.id);
+    assert.equal(reroll(h, 'p_0').error, 'BAD_TARGET', 'not the enemy cards');
+    choose(h, 'p_0', 2);
+    const first = ps.personalChoice, refused = ids();
+    h.flushAll();
+    assert.equal(h.lastTo('p_0', 'm.private').personalChoice.rerolls, 1);
+    assert.equal(h.m.handle('p_0', { t: 'g.reroll', choiceId: 'other' }).error, 'BAD_TARGET');
+    assert.deepEqual(reroll(h, 'p_0'), { ok: true });
+    const second = ids();
+    assert.notEqual(ps.personalChoice.id, first.id);
+    assert.deepEqual([...refused, ...second].sort(), ['r3_1', 'r3_2', 'r3_3', 'r3_4', 'r3_5', 'r3_6'], 'the grade\'s other three');
+    assert.equal(h.m.handle('p_0', { t: 'g.choice', idx: 0, choiceId: first.id }).error, 'BAD_TARGET', 'the refused three are gone');
+    h.flushAll();
+    assert.equal(h.lastTo('p_0', 'm.private').personalChoice.rerolls, 0);
+    assert.equal(reroll(h, 'p_0').error, 'ALREADY');
+    assert.deepEqual(ids(), second);
+    h.invariants();
+    choose(h, 'p_0', 0);
+    assert.deepEqual(ps.relics.map((r) => r.id), [second[0]]);
+    assert.deepEqual(ps.pickLog.at(-1), { round: 4, kind: 'relic', offer: second, pick: 0, refused });
+    // the next pick: no second one, and the refused relics are in the pool again
+    h.m.round = 7;
+    h.m.offerRelicChoice(ps, 3);
+    for (const id of ids()) if (refused.includes(id)) again.add(seed);
+    h.m.phase = 'ASCENSION_PICK';
+    assert.equal(reroll(h, 'p_0').error, 'ALREADY', 'once a match, not once a pick');
+    h.m.dispose();
+  }
+  assert.ok(again.size > 0, 'a refused relic comes up in a later pick');
+});
+
+test('重新抽取: no relic left to draw keeps the offer and the use', () => {
+  const h = at(4, {}, relicTable(3)), ps = h.ps('p_0');
+  choose(h, 'p_0', 0);
+  const open = ps.personalChoice;
+  assert.equal(reroll(h, 'p_0').error, 'BAD_TARGET');
+  assert.ok(ps.personalChoice === open && ps.relicRerolls === 0);
+  h.m.dispose();
+});
+
+test('重新抽取 in co-op: each player\'s own, the relic time starts anew, the end of the time does not use it', () => {
+  const h = at(4, { ...COOP, seed: 8 }, relicTable(6)), [a, b] = [h.ps('p_0'), h.ps('p_1')], RELIC = ASCENSION_PICK_SECONDS.relic * 1000;
+  choose(h, 'p_0', 1); choose(h, 'p_1', 1);
+  const other = b.personalChoice;
+  h.sched.advance(15e3);
+  assert.deepEqual(reroll(h, 'p_0'), { ok: true });
+  assert.equal(a.personalChoice.deadline - h.sched.now(), RELIC, 'the whole time again');
+  assert.equal(h.m.publicView().deadline, a.personalChoice.deadline, 'the latest the prep can start follows');
+  assert.ok(b.personalChoice === other && b.relicRerolls === 0, 'the other player keeps its offer, its clock and its own use');
+  const offered = other.cards.map((r) => r.id), mine = a.personalChoice.cards.map((r) => r.id);
+  h.sched.advance(5e3);
+  assert.ok(offered.includes(b.relics[0].id), 'the clock took one of the first three');
+  assert.equal(b.relicRerolls, 0);
+  assert.equal(a.relics.length, 0, 'the old clock of the first offer is off');
+  h.sched.advance(15e3);
+  assert.ok(mine.includes(a.relics[0].id));
+  h.sched.advance(1);
+  assert.equal(h.m.phase, 'PREP');
+  assert.equal(reroll(h, 'p_0').error, 'WRONG_PHASE');
+  h.invariants();
   h.m.dispose();
 });
 

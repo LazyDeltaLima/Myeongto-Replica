@@ -171,7 +171,7 @@ export class MatchSpDraft {
     // 临界 (match/ascension.js): the choice closes first — taking the card opens the next one
     if (isAscensionPick(pending)) {
       ps.personalChoice = null;
-      ps.pickLog.push({ round: this.round, kind: pending.kind, offer: pending.cards.map((/** @type {{ id: string }} */ c) => c.id), pick: idx, ...(auto ? { auto: 1 } : {}) });
+      ps.pickLog.push({ round: this.round, kind: pending.kind, offer: pending.cards.map((/** @type {{ id: string }} */ c) => c.id), pick: idx, ...(auto ? { auto: 1 } : {}), ...(pending.kind === 'relic' && pending.refused ? { refused: pending.refused } : {}) });
       if (pending.kind === 'enemyCard') this.takeEnemyCard(ps, pending.cards[idx]);
       else this.takeRelic(ps, pending.cards[idx]);
       ps.dirty();

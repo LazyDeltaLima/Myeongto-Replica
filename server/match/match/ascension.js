@@ -11,7 +11,7 @@
 // Every draw is a seat's own, cards and relics alike (maintainer decision 2026-12-23): its stream is derived from the match
 // seed, what is drawn and the seat, so no other draw of the match moves and nobody's pace or picks change what another seat
 // is offered. The seats do not share the pool out: two players may be offered the same card or relic. A seat is not
-// offered a relic it already holds.
+// offered a relic it already holds. Once a match a player may draw the three relics of a pick again (rerollRelics).
 // What a player holds: ps.enemyCards and ps.relics ({ id, round }, in pick order), shown by m.private and by the player's
 // row of m.public (ascensionView). An eliminated player keeps them as a record.
 // Installed on Match.prototype by server/match/Match.js (a method container: never instantiated; `this` is the match).
@@ -21,12 +21,12 @@
 /** @import { Rng } from '../pool.js' */
 /** @import { EnemyCard, EnemyCardAxis, AscensionGrade } from '../../../shared/ascensionCards.js' */
 /** @import { AscensionRelic } from '../../../shared/ascensionRelics.js' */
-import { ASCENSION_GRADES, ASCENSION_PICKS, ASCENSION_PICK_SECONDS, ENEMY_CARDS, ENEMY_CARD_AXES, FROST_ELITE, ascensionPickOf, cardOfRoom, enemyCard, leaderHpOf, pickPlaysIn } from '../../../shared/ascensionCards.js';
+import { ASCENSION_GRADES, ASCENSION_PICKS, ASCENSION_PICK_SECONDS, ASCENSION_RELIC_REROLLS, ENEMY_CARDS, ENEMY_CARD_AXES, FROST_ELITE, ascensionPickOf, cardOfRoom, enemyCard, leaderHpOf, pickPlaysIn } from '../../../shared/ascensionCards.js';
 import { ASCENSION_RELICS, ascensionRelic } from '../../../shared/ascensionRelics.js';
-import { PHASE } from '../../../shared/constants.js';
+import { ERR, PHASE } from '../../../shared/constants.js';
 import { createRng, deriveSeed } from '../../sim/rng.js';
 import { RANDOM_RELICS, RELIC_USELESS, battleHeld, relicNow } from '../../sim/content/relics.js';
-import { DELAYS } from './common.js';
+import { DELAYS, OK, fail } from './common.js';
 
 /** @typedef {import('../PlayerState.js').PersonalChoice} PersonalChoice */
 /**
@@ -169,14 +169,39 @@ export class MatchAscension {
   /**
    * Open the pick of up to three relics of `grade` the player does not hold and has a use for (RELIC_USELESS); none
    * left: no second choice.
-   * @param {PlayerState} ps @param {AscensionGrade} grade @this {Match}
+   * @param {PlayerState} ps @param {AscensionGrade} grade
+   * @param {string[]} [refused] the relics of the offer drawn again: not in the new one
+   * @returns {boolean} whether a choice was opened
+   * @this {Match}
    */
-  offerRelicChoice(ps, grade) {
+  offerRelicChoice(ps, grade, refused) {
     const facts = { shopLevel: ps.shop.level, maxShopLevel: this.gd.maxShopLevel };
-    const pool = this.ascensionRelics().filter((r) => r.grade === grade && !ps.relics.some((h) => h.id === r.id) && !RELIC_USELESS[r.id]?.(facts));
-    if (!pool.length) return;
-    const cards = this._ascensionRng(ps, `relics:${this.round}`).shuffle(pool).slice(0, RELIC_OFFER_SIZE);
-    ps.personalChoice = { id: `${this.battlePrefix}.choice.${this.nextUid()}`, round: this.round, kind: 'relic', sourceItemId: null, cards };
+    const pool = this.ascensionRelics().filter((r) => r.grade === grade && !ps.relics.some((h) => h.id === r.id) && !refused?.includes(r.id) && !RELIC_USELESS[r.id]?.(facts));
+    if (!pool.length) return false;
+    const cards = this._ascensionRng(ps, `relics:${this.round}${refused ? ':reroll' : ''}`).shuffle(pool).slice(0, RELIC_OFFER_SIZE);
+    ps.personalChoice = { id: `${this.battlePrefix}.choice.${this.nextUid()}`, round: this.round, kind: 'relic', sourceItemId: null, cards, ...(refused ? { refused } : {}) };
+    return true;
+  }
+
+  /**
+   * g.reroll { choiceId }: draw the three relics of the player's open pick again, ASCENSION_RELIC_REROLLS times a match
+   * (maintainer decision 2026-12-31): of the same grade, without the three refused, which do not come back in this pick —
+   * a later pick may offer them. The new choice has its whole time. Only the player asks for it: neither the end of
+   * the time nor the AI playing the seat does.
+   * @param {PlayerState} ps @param {string} choiceId @this {Match}
+   */
+  rerollRelics(ps, choiceId) {
+    const open = ps.personalChoice;
+    if (this.phase !== PHASE.ASCENSION_PICK) return fail(ERR.WRONG_PHASE);
+    if (!ps.alive) return fail(ERR.ELIMINATED);
+    if (open?.kind !== 'relic' || open.id !== choiceId || open.round !== this.round) return fail(ERR.BAD_TARGET);
+    if (ps.relicRerolls >= ASCENSION_RELIC_REROLLS) return fail(ERR.ALREADY);
+    if (!this.offerRelicChoice(ps, open.cards[0].grade, open.cards.map((r) => r.id))) return fail(ERR.BAD_TARGET);
+    ps.relicRerolls += 1;
+    ps.dirty();
+    this._timePick(ps);
+    this._ascensionPicksMoved();
+    return OK;
   }
 
   /** The relic is the player's; what it does at once happens now (onRelicTake). @param {PlayerState} ps @param {AscensionRelic} relic @this {Match} */

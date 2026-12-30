@@ -10,6 +10,7 @@ import { boardOrder, pieceDir } from '../board.js';
 import { bondList, offBondCounts } from '../bondsMeta.js';
 import { bountyText, bountyCard } from '../choices.js';
 import { isAscensionPick } from '../match/ascension.js';
+import { ASCENSION_RELIC_REROLLS } from '../../../shared/ascensionCards.js';
 import { hasShowTag, garrisonShowValue, itemShowValue } from '../../../shared/showTag.js';
 
 /** The 特质 records whose text carries 「{showtag_value_1}」 (规程: ten 特质, normal and elite), per game data. */
@@ -167,6 +168,8 @@ export class PlayerViews {
         choiceEvent: this.personalChoice.choiceEvent ?? null,
         // a timed 临界 pick: the end of the step it is at
         ...(isAscensionPick(this.personalChoice) && this.personalChoice.deadline ? { deadline: this.personalChoice.deadline } : {}),
+        // 临界's relic step: how often the player may still draw the three again (Match.rerollRelics)
+        ...(this.personalChoice.kind === 'relic' ? { rerolls: ASCENSION_RELIC_REROLLS - this.relicRerolls } : {}),
         cards: this.personalChoice.kind === 'bandSkill'
           ? this.personalChoice.cards.map((c) => this.m.bandCommandCard(this, c))
           : isAscensionPick(this.personalChoice)

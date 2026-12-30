@@ -37,7 +37,7 @@ function* walk(v) {
   if (Array.isArray(v)) { for (const x of v) yield* walk(x); return; }
   if (!v || typeof v !== 'object') return;
   yield v;
-  if (v.type === GradeMark || v.type === PickArt || v.type?.name === 'PickSteps') yield* walk(v.type(v.props));
+  if (v.type === GradeMark || v.type === PickArt || v.type?.name === 'PickSteps' || v.type?.name === 'RerollButton') yield* walk(v.type(v.props));
   yield* walk(v.props?.children);
 }
 const find = (tree, c) => [...walk(tree)].filter((n) => typeof n.props?.class === 'string' && n.props.class.split(/\s+/).includes(c));
@@ -112,6 +112,7 @@ test('a real match: the enemy card, then the relic of its grade, each on its own
   assert.deepEqual(find(tree, 'spcard__meta').map((x) => find(x, 'is-on').length), [1, 2, 3]);
   assert.equal(find(tree, 'pickart').length, 3);
   assert.equal(find(tree, 'spov__step').length, 2);
+  assert.equal(find(tree, 'spov__reroll').length, 0, 'the enemy cards are not drawn again');
   // the teammate sees the card's moving_part, the own row does not; a dead or departed seat shows neither
   const row = pub.players.find((p) => p.playerId === 'p_0');
   assert.equal(row.choosing, 'enemyCard');
@@ -134,6 +135,19 @@ test('a real match: the enemy card, then the relic of its grade, each on its own
   assert.ok(text(find(tree, 'spov__step')[0]).includes(enemyCard(taken).name));
   assert.ok(find(tree, 'spcard--relic').every((c) => find(c, 'gmark')[0].props['data-grade'] === enemyCard(taken).grade));
   assert.equal(text(ChoicePill({ sp, myId: 'p_0', solo: false, personal: true, onExpand() {} })).startsWith('藏品'), true);
+
+  // 重新抽取 under the relics: what is left, the second tap, used up
+  const button = (o = {}) => find(ChoiceView({ pub, sp, myId: 'p_0', solo: false, personal: true, ...o }), 'spov__reroll')[0];
+  assert.deepEqual([text(button()), button().props.disabled], ['重新抽取剩余1次', false]);
+  assert.equal(text(button({ rerollArmed: true })), '再次点击确认');
+  assert.equal(button({ busyIdx: -1 }).props.disabled, true, 'the request is on its way');
+  assert.equal(find(ChoiceView({ pub, sp, myId: 'p_0', solo: false, personal: true, busyIdx: -1 }), 'is-pickable').length, 0);
+  assert.deepEqual(m.handle('p_0', { t: 'g.reroll', choiceId: sp.id }), { ok: true });
+  const refused = sp.cards.map((c) => c.id);
+  ({ priv, pub } = view());
+  sp = normalizePersonalChoice(pub, priv, 'p_0');
+  assert.ok(sp.cards.length === 3 && sp.cards.every((c) => !refused.includes(c.id)));
+  assert.deepEqual([text(button()), button().props.disabled], ['重新抽取剩余0次', true]);
 
   assert.deepEqual(m.handle('p_0', { t: 'g.choice', idx: 0, choiceId: sp.id }), { ok: true });
   ({ priv, pub } = view());

@@ -24,7 +24,8 @@
 // The 临界 picks (maintainer decisions 2026-12-24, docs/rules/ui.md 「임계 고르기 화면」): the same screen for the enemy card and the relic
 // after it, with a row of the two steps over the cards, the grade as colour and bars (ui/ascensionPicks.js), and what the
 // end of the step's own time does at the top right. Both done and a teammate still choosing (maintainer decision
-// 2026-12-28): the screen stays (PicksDoneOverlay) with the two cards taken and a row of where every player is.
+// 2026-12-28): the screen stays (PicksDoneOverlay) with the two cards taken and a row of where every player is. Under the relics
+// the 重新抽取 button (RerollButton) draws the three again, once a match and on its second tap (maintainer decision 2026-12-31).
 
 import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
 import { html, Icon, TierChip, Countdown, MicroLabel, Button, useScrollEdges } from './components.js';
@@ -57,7 +58,7 @@ import { cx } from '../util.js';
  *   currentStage?: number | null }} SpCommand  a 更换指令 choice's 指令 (gameLogic normalizePersonalChoice)
  * @typedef {{ family: string | null, name: string | null, desc: string | null, untimed: boolean, cards: SpCard[],
  *   order: string[], turnPid: string | null, pickOf: Map<string, number>, command?: SpCommand,
- *   taken?: string | null, [key: string]: unknown }} SpView  normalizeSp(...) / normalizePersonalChoice(...)
+ *   taken?: string | null, rerolls?: number | null, [key: string]: unknown }} SpView  normalizeSp(...) / normalizePersonalChoice(...)
  * @typedef {{ kind: string, name: string, desc: string, tier: number | null, icon: string | null, skillIcon?: boolean,
  *   team: boolean, coin: number | null, bandName?: string, stage?: { n: number, of: number } | null, cost?: number | null,
  *   pickId?: string, grade?: number, rounds?: string | null, sub?: string | null }} SpCardView
@@ -262,33 +263,44 @@ export function useChoiceFold(sp, pub) {
 }
 
 /**
- * The overlay: keeps the two-tap selection and renders ChoiceView, or the ChoicePill while `folded` (useChoiceFold). `onPick(idx)` sends the confirmed card (g.choice).
+ * The overlay: keeps the two-tap selection — a card or the 重新抽取 button, one at a time — and renders ChoiceView, or the ChoicePill while
+ * `folded` (useChoiceFold). `onPick(idx)` sends the confirmed card (g.choice), `onReroll()` the confirmed 重新抽取 (g.reroll).
  * @param {{ pub: Pub | null | undefined, sp: SpView | null | undefined, myId: string, solo: boolean, personal?: boolean,
- *   folded: boolean, onFold: (folded: boolean) => void, onPick: (idx: number) => void, busyIdx?: number | null, total?: number | null, theme?: Pack | null, themeStill?: boolean }} props
+ *   folded: boolean, onFold: (folded: boolean) => void, onPick: (idx: number) => void, onReroll?: () => void, busyIdx?: number | null, total?: number | null, theme?: Pack | null, themeStill?: boolean }} props
  */
 export function ChoiceOverlay(props) {
-  const { sp, myId, solo, busyIdx = null, onPick, folded, onFold } = props;
+  const { sp, myId, solo, busyIdx = null, onPick, onReroll, folded, onFold } = props;
   const [sel, setSel] = /** @type {[number | null, (v: number | null) => void]} */ (useState(null));
   const armed = armedCard(sel, sp, { myId, solo, busyIdx });
+  const [rerollSel, setRerollSel] = /** @type {[boolean, (v: boolean) => void]} */ (useState(false));
+  const rerollArmed = rerollSel && canReroll(sp, busyIdx);
+  const disarm = () => { setSel(null); setRerollSel(false); };
   const turnFlash = useTurnFlash(!props.personal && !solo && !!sp && sp.turnPid === myId && sp.pickOf?.get?.(myId) == null); // local patch (a personal pick — 教鞭 — never flashes 「轮到你」: decision 13, 2026-10-09)
   // a selection whose card cannot be picked any more (taken, the turn moved on, a pick in flight) is dropped
   useEffect(() => { if (sel != null && armed == null) setSel(null); }, [sel, armed]);
   useEffect(() => {
-    if (armed == null) return undefined;
-    const onKey = (/** @type {KeyboardEvent} */ e) => { if (e.key === 'Escape') setSel(null); };
+    if (armed == null && !rerollArmed) return undefined;
+    const onKey = (/** @type {KeyboardEvent} */ e) => { if (e.key === 'Escape') disarm(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [armed]);
+  }, [armed, rerollArmed]);
   if (!sp) return null;
   const tap = (/** @type {number} */ idx) => {
     const card = sp.cards.find((c) => c && c.idx === idx);
     const r = spTap(armed, idx, cardPickable(sp, card, { myId, solo, busyIdx }));
     setSel(r.armed);
+    setRerollSel(false);
     if (r.pick != null) onPick(r.pick);
+  };
+  const tapReroll = () => {
+    setSel(null);
+    setRerollSel(!rerollArmed);
+    if (rerollArmed) onReroll?.();
   };
   if (folded) return html`<${ChoicePill} sp=${sp} myId=${myId} solo=${solo} personal=${!!props.personal} onExpand=${() => onFold(false)} />`;
   return html`<${ChoiceView} ...${props} armed=${armed} onTap=${tap} turnFlash=${turnFlash}
-    onConfirm=${() => { if (armed != null) tap(armed); }} onDisarm=${() => setSel(null)} onCollapse=${() => { setSel(null); onFold(true); }} />`;
+    onConfirm=${() => { if (armed != null) tap(armed); }} onDisarm=${disarm} onCollapse=${() => { disarm(); onFold(true); }}
+    rerollArmed=${rerollArmed} onReroll=${tapReroll} />`;
 }
 
 const pubRound = (/** @type {Pub | null | undefined} */ pub) => (pub && Number.isFinite(pub.round) ? pub.round : '');
@@ -362,6 +374,24 @@ const cardFace = (r) => html`<${CardScroll}>
 const collapseButton = (onCollapse) => html`<button type="button" class="spov__collapse" data-testid="sp-collapse" onClick=${onCollapse} title=${t('收起，查看战场')}>
   <${Icon} name="chevronRight" /><span>${t('收起')}</span></button>`;
 
+/** Whether the relics on the screen can be drawn again now. @param {SpView | null | undefined} sp @param {number | null} [busyIdx] */
+export const canReroll = (sp, busyIdx = null) => Number(sp?.rerolls) > 0 && busyIdx == null;
+
+/**
+ * 重新抽取 under the relics of a 临界 pick: the plate of 收起 with the shop's 刷新 icon and what is left of it; the first tap
+ * arms it, the second draws. Used up it stays, off, so a later pick says so too.
+ * @param {{ sp: SpView, busyIdx?: number | null, armed?: boolean, onTap?: () => void }} props
+ */
+function RerollButton({ sp, busyIdx = null, armed = false, onTap }) {
+  const icon = localAsset('ui/battle', 'refresh_icon');
+  const about = t('重新抽取三件藏品，每局限一次。现在的三件不会再次出现');
+  return html`<button type="button" class=${cx('spov__reroll', armed && 'is-armed')} data-testid="relic-reroll" disabled=${!canReroll(sp, busyIdx)} aria-pressed=${String(armed)}
+      title=${about} onClick=${onTap}>
+    ${icon ? html`<i class="spov__rricon" style=${{ '--rr-icon': `url("${icon}")` }} aria-hidden="true"></i>` : html`<${Icon} name="refresh" />`}
+    ${armed ? html`<span>${t('再次点击确认')}</span>` : html`<span>${t('重新抽取')}</span><span class="spov__rrleft">${t('剩余{n}次', { n: sp.rerolls })}</span>`}
+  </button>`;
+}
+
 /** @typedef {NonNullable<ReturnType<typeof import('./gameLogic.js').normalizePicksDone>>} PicksDone */
 
 /**
@@ -403,12 +433,12 @@ export function PicksDoneOverlay({ pub, done, myId, folded, onFold, total = null
  * The overlay's view (pure: no hooks — test/ui renders it as a function).
  * @param {{ pub: Pub | null | undefined, sp: SpView | null | undefined, myId: string, solo: boolean, personal?: boolean,
  *   busyIdx?: number | null, total?: number | null, armed?: number | null, onTap?: (idx: number) => void, onConfirm?:()=>void, onDisarm?:()=>void, turnFlash?:boolean,
- *   onCollapse?:(() => void)|null, theme?: Pack | null, themeStill?: boolean }} props  theme: the match's official UI theme
+ *   onCollapse?:(() => void)|null, rerollArmed?: boolean, onReroll?: () => void, theme?: Pack | null, themeStill?: boolean }} props  theme: the match's official UI theme
  *   (ui/prefab/theme.js): 乌萨斯齐心团's own 机变 countdown (panel_countdown_effect_choose) and turn banner
  *   (effect_choose_self_select) in place of the hand-made ones
  */
 export function ChoiceView({ pub, sp, myId, solo, personal = false, busyIdx = null, total = null, armed = null, onTap = () => {}, onConfirm = () => {}, onDisarm = () => {}, turnFlash = false, onCollapse = null,
-  theme = null, themeStill = false }) {
+  rerollArmed = false, onReroll = () => {}, theme = null, themeStill = false }) {
   if (!sp) return null;
   const art = phaseArt('choose'); // local patch: the official look (ui/phaseArt.js)
   const fam = data.get('choices')?.families?.[/** @type {string} */ (sp.family)] || null;
@@ -429,11 +459,11 @@ export function ChoiceView({ pub, sp, myId, solo, personal = false, busyIdx = nu
   const themeClock = !!(theme && packHud(theme).choose); // the theme's own countdown hangs from the screen's top right corner (css/prefab-theme.css)
   const armedCardRec = armed != null ? sp.cards.find((c) => c && c.idx === armed) : null;
   const armedName = armedCardRec ? resolveSpCard(armedCardRec, sp.family, { solo }).name : null;
-  // a press anywhere but a card or the confirm button drops the selection
+  // a press anywhere but a card, the confirm button or 重新抽取 drops the selection
   const onDown = (/** @type {Event} */ e) => {
-    if (armed == null) return;
+    if (armed == null && !rerollArmed) return;
     const t = /** @type {Element | null} */ (e.target);
-    if (t && typeof t.closest === 'function' && t.closest('.spcard, .spov__confirm, .spov__collapse')) return;
+    if (t && typeof t.closest === 'function' && t.closest('.spcard, .spov__confirm, .spov__collapse, .spov__reroll')) return;
     onDisarm();
   };
   return html`<div class=${cx('spov', step && 'spov--picks', armed != null && 'has-armed', art.cls)} style=${art.style || undefined} role="dialog" aria-label=${personal ? screen : t('机变阶段')} onPointerDown=${onDown}>
@@ -498,6 +528,7 @@ export function ChoiceView({ pub, sp, myId, solo, personal = false, busyIdx = nu
             ${busy ? html`<span class="spcard__busy" role="status">${t('选择中')}</span>` : null}
           </button>`;
         })}
+        ${sp.rerolls != null ? html`<${RerollButton} sp=${sp} busyIdx=${busyIdx} armed=${rerollArmed} onTap=${onReroll} />` : null}
         ${onCollapse ? collapseButton(onCollapse) : null}
       </div>
     </div>

@@ -86,7 +86,7 @@ legal from R14 into R15. The client mirrors it
 | band draft turn | `timers.bandDraft` 50 (规程 70), the season's official BAND_CHECK step time (盟约's turn: upstream owner's official-play report 2026-10-10), the step's only countdown: `m.public.deadline` = the current turn's end, no step cap (co-op; solo / single human untimed) |
 | BATTLE_CHECK | `battleCheck` 3 |
 | 机变 first / other pickers | `spFirst` 30 / `spTurn` 16 (co-op; solo / single human untimed) |
-| 临界 picks | `ASCENSION_PICK_SECONDS` 30 for the card, 20 for the relic, each player's own clock (`personalChoice.deadline`; `m.public.deadline` = the latest end) (co-op; solo / single human untimed) |
+| 临界 picks | `ASCENSION_PICK_SECONDS` 30 for the card, 20 for the relic, each player's own clock (`personalChoice.deadline`; `m.public.deadline` = the latest end); relics drawn again (`g.reroll`, `ASCENSION_RELIC_REROLLS` 1 a match) have the 20 anew (co-op; solo / single human untimed) |
 | PREP | `modes[m].rounds[r].prepTime` (co-op; solo / single human untimed) |
 | COMBAT / 联防 | `modes[m].rounds[r].combatTimeLimit` (= the level's `maxPlayTime`) real seconds = 2× that in game seconds |
 | 最终攻势 / 隐秘核心 | countdown `rounds[r].levelMaxPlayTime` 120 real s, the battle goes on; overtime drain from the countdown's end (120 real s), 1 team LP per real s, until the server ends the battle `rounds[r].bossOvertimeAfter` (bossTurnHpReduceTime 150) real s later (§3) |

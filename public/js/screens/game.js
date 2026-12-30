@@ -2160,6 +2160,12 @@ function MatchScreen() {
         setPersonalBusy({ choiceId, idx: i });
         await actions.choice(i, choiceId);
         setPersonalBusy((b) => b?.choiceId === choiceId ? null : b);
+      }}
+      onReroll=${async () => {
+        const choiceId = personalChoice.id;
+        setPersonalBusy({ choiceId, idx: -1 }); // no card's: none can be picked while the answer is on its way
+        await actions.reroll(choiceId);
+        setPersonalBusy((b) => b?.choiceId === choiceId ? null : b);
       }} />` : null}
 
     <${PicksDoneOverlay} pub=${pub} done=${picksDone} myId=${myId} folded=${choiceFolded} onFold=${setChoiceFolded} total=${total} />

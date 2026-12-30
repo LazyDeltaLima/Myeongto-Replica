@@ -690,6 +690,8 @@ export const C2S = {
   'g.reward': { idx: (v) => isInt(v, 0, 5) },
   // idx up to 11: an 8-player 机变 draft holds 12 cards (GameData.spDraftCards); the server checks it against the draft
   'g.choice': { idx: (v) => isInt(v, 0, 11), choiceId: isId, $optional: ['choiceId'] },
+  // 临界: draw the three relics of the open pick `choiceId` again (server/match/match/ascension.js rerollRelics)
+  'g.reroll': { choiceId: isId },
   'g.surrender': { fieldId: isId, battleId: (v) => isStr(v, 256) && v.length > 0,
     op: (v) => ['propose', 'yes', 'no', 'cancel'].includes(v) },
   'g.ready': { ready: isBool },

@@ -23,7 +23,7 @@
 /** @import { PlayerState } from './PlayerState.js' */
 /** @import { PlayerResult } from '../sim/battle/lifecycle.js' */
 /** @typedef {import('./unite.js').UnitePlan} UnitePlan */
-/** One pick of a 临界 match (PlayerState.pickLog). @typedef {{ round: number, kind: string, offer: string[], pick: number, auto?: 1 }} PickLog */
+/** One pick of a 临界 match (PlayerState.pickLog); `refused`: the relics offered before, drawn again. @typedef {{ round: number, kind: string, offer: string[], pick: number, auto?: 1, refused?: string[] }} PickLog */
 /**
  * @typedef {{ seat: number, lp: number, loss?: number, leaks: number, keys?: Record<string, number>, sent?: number, through?: number,
  *   help?: 1, out?: 1, ai?: 1, off?: 1, gaveUp?: 1, lv: number, units: number, elite: number, items: number, spent: number, refr: number,

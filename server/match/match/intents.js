@@ -61,6 +61,7 @@ export class MatchIntents {
       case 'g.choice': return msg.choiceId !== undefined
         ? this.pickPersonalChoice(ps, msg.idx, msg.choiceId)
         : this.pickCard(ps, msg.idx);
+      case 'g.reroll': return this.rerollRelics(ps, msg.choiceId);
       case 'g.surrender': return this.voteSurrender(ps, msg);
       case 'g.ready': return ps.setReady(!!msg.ready);
       case 'g.emote': return this.emote(ps, msg.id, msg.set); // local patch: emote set

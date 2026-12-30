@@ -15,7 +15,7 @@ import { audio } from '../audio.js';
  */
 const SUCCESS_SFX = {
   'g.buy': 'buy', 'g.sell': 'sell', 'g.refresh': 'refresh', 'g.freeze': 'freeze', 'g.levelUp': 'levelup',
-  'g.move': 'drop', 'g.equip': 'equip', 'g.art': 'artPlace', 'g.reward': 'pick', 'g.choice': 'pick',
+  'g.move': 'drop', 'g.equip': 'equip', 'g.art': 'artPlace', 'g.reward': 'pick', 'g.choice': 'pick', 'g.reroll': 'refresh',
   'g.band': ['standbyCheck', 'confirm'], 'g.bandSkip': 'back', 'g.infoReady': 'ready', 'g.infoReroll': 'confirm', 'g.emote': 'emote', 'g.destroy': 'back',
 };
 
@@ -124,6 +124,8 @@ export const actions = {
   reward: (/** @type {number} */ idx) => act('g.reward', { idx }),
   /** @param {number} idx @param {string} [choiceId] */
   choice: (idx, choiceId) => act('g.choice', choiceId === undefined ? { idx } : { idx, choiceId }),
+  /** 临界: draw the three relics of the open pick again @param {string} choiceId */
+  reroll: (choiceId) => act('g.reroll', { choiceId }),
   surrender: (/** @type {{ fieldId: string, battleId: string }} */ field, op = 'propose') => act('g.surrender', { fieldId: field.fieldId, battleId: field.battleId, op },
     { sfx: op === 'no' || op === 'cancel' ? 'back' : 'confirm', errorText: { RATE: t('稍后才能再次发起放弃战斗') } }),
   ready: (/** @type {boolean} */ ready) => act('g.ready', { ready }, { sfx: ready ? 'ready' : 'back' }),

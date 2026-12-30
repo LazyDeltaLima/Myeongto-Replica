@@ -21,7 +21,7 @@ import { GAME_FILES } from '/js/ui/gameComponents.js';
 import { initLang } from '/js/ui/lang.js';
 import { PHASE, GEO } from '/shared/constants.js';
 import { bondsOff } from '/shared/seasons.js';
-import { ENEMY_CARDS, ASCENSION_PICKS, enemyCard } from '/shared/ascensionCards.js';
+import { ENEMY_CARDS, ASCENSION_PICKS, ASCENSION_RELIC_REROLLS, enemyCard } from '/shared/ascensionCards.js';
 import { ASCENSION_RELICS, ascensionRelic } from '/shared/ascensionRelics.js';
 import { battleRunner } from '/js/battle/runner.js';
 
@@ -36,6 +36,7 @@ const BAND_SKILL = params.get('bandSkill') || null;
 const COMMAND = Number.parseInt(params.get('command') ?? '', 10) || 0; // ?command=<n>: a 更换指令 choice of n 指令 open at the start
 const ASC = (params.get('asc') || '').split(',').filter(Boolean); // ?asc=<ids>: a 临界 pick of these cards / relics open (mockAscensionPick)
 const TOOK = params.get('took');
+let ASC_REROLLS = params.has('rerolled') ? 0 : ASCENSION_RELIC_REROLLS; // &rerolled=1: the relics were drawn again already
 const CARD = params.get('card'); // with ?held: the own card (an id of shared/ascensionCards.js) in place of the first of MOCK_HELD
 const HELD = params.get('held'); // ?held=1: a 临界 match at round 11, every player holding a card and three relics (mockAscensionHeld); 8 = an 8-player room
 // ?relics=<ids>: the own player holds these 临界 relics (m.private.relics and their public row); with one that counts as a
@@ -281,7 +282,7 @@ const mockTaken = (i) => {
   return { enemyCards: at(cards), relics: at(relics) };
 };
 const ascensionChoice = (kind, records, round) => ({ id: `mock.choice.${nextUid()}`, round, kind, choiceEvent: null, sourceItemId: null,
-  cards: records.map(({ id, grade, name }) => ({ kind, id, grade, name })) });
+  ...(kind === 'relic' ? { rerolls: ASC_REROLLS } : {}), cards: records.map(({ id, grade, name }) => ({ kind, id, grade, name })) });
 
 function buildState() {
   uidSeq = 100;
@@ -1087,6 +1088,14 @@ async function mockRequest(t, f = {}) {
       const s = p.shop.rewardOffer.slots[f.idx]; if (!s) fail('BAD_TARGET');
       const idx = freeHandIdx(); if (idx < 0) fail('HAND_FULL');
       p.hand[idx] = chessPiece(data.lookup('chess', s.id)); p.shop.rewardOffer = null; refreshPrivate(); return {};
+    }
+    case 'g.reroll': {
+      const open = p.personalChoice;
+      if (open?.kind !== 'relic' || open.id !== f.choiceId) fail('BAD_TARGET');
+      if (ASC_REROLLS <= 0) fail('ALREADY');
+      ASC_REROLLS -= 1;
+      p.personalChoice = ascensionChoice('relic', shuffle(ASCENSION_RELICS.filter((r) => r.grade === open.cards[0].grade && !open.cards.some((c) => c.id === r.id))).slice(0, 3), pub.round);
+      refreshPrivate(); return {};
     }
     case 'g.choice': {
       if (f.choiceId !== undefined) {
