@@ -20,6 +20,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launchBrowser, openMock } from '../e2e/browser.mjs';
 import { Client, aimedDrag, cameraSettled, wheelGeometry } from '../e2e/client.mjs';
+import { MENU_CLICK_SWALLOW_MS } from '../../public/js/ui/gameLogic/facing.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const OUT = path.join(ROOT, 'test/e2e/out');
@@ -330,6 +331,8 @@ describe('in-match UI (mock harness, headless Chrome)', { skip: !ENABLED && 'set
     await page.keyboard.press('KeyX');
     assert.deepEqual(await mockState(page), initial, 'typing must not retreat or sell');
     await page.evaluate(() => document.getElementById('shortcut-test-input').remove());
+    // added after the screen's own key listener, so this time is not earlier than the one its guard noted
+    await page.evaluate(() => window.addEventListener('keydown', () => { globalThis.__retreatAt = performance.now(); }, { once: true }));
     await page.keyboard.press('KeyQ');
     await page.waitForFunction((uid) => globalThis.__MOCK__.S().priv.hand.some((piece) => piece?.uid === uid), {}, unit.uid);
     const retreated = await mockState(page);
@@ -340,6 +343,8 @@ describe('in-match UI (mock harness, headless Chrome)', { skip: !ENABLED && 'set
     assert.equal(await page.$('.uframe__btn--retreat'), null, 'bench operator cannot retreat');
     await page.keyboard.press('KeyQ');
     assert.deepEqual(await mockState(page), retreated, 'Q on the bench does nothing');
+    // 撤退 and 出售 share one quick-press guard, on every piece (official): a sale this soon after the retreat is dropped
+    await page.waitForFunction((ms) => performance.now() - globalThis.__retreatAt >= ms, {}, MENU_CLICK_SWALLOW_MS);
     await page.keyboard.press('KeyX');
     await page.waitForFunction((uid) => !globalThis.__MOCK__.S().priv.hand.some((piece) => piece?.uid === uid), {}, unit.uid);
     assert.ok((await mockState(page)).funds > retreated.funds, 'X sells the selected operator');
