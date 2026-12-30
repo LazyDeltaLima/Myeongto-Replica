@@ -1762,6 +1762,12 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
     `noRestart`(재시작 없이 들어가는 모드들, 0 = Default로 돌아갈 때) → `attackAnim.skills[i].stay`(1 시작·2 끝, 없으면 재시작) → `ai.js restartsFsm`. 시작 때 begin이 붙는 것: 켈시 에스페란타 S1, 르무엔 S2
     (헬라그 S3·스카디 S2·S3·이그제큐터 S2는 재시작하지 않아 쉬다가 휘두를 때만). 끝나고 Default의 begin이 붙는 것: 엑시아 더 뉴 커버넌트, 실버애쉬 더 레인프로스트 S3, 켈시 에스페란타, 르무엔 등; 리스캄·백파이프·스카디는 안 붙음.
     재발 방지: `test/sim/attack-timing.test.js` 「a mode switch that restarts the state machine…」.
+  - **다른 능력이 공격 클립을 끊을 때** (2026-12-30, 공식 클라에서 확인): 스킬 능력의 `AnimationEmitBehaviour`는 주인의 상태를 묻지 않고 클립을 튼다(`checkCannotUseWhenNotIdle`이
+    켜진 것만 IDLE일 때로 제한하고, `checkCanUseAbilityFlag`면 기절 등에서 안 튼다). 휘두르던 공격의 클립이 그렇게 바뀌면 기다리던 `OnAttack` 사건이 오지 않아, 공격은 새 클립의 `OnAttack` 사건에
+    치거나(`EasyToStartAbility._OnReceiveEvent`는 어느 클립의 것인지 안 가린다) 그것도 없으면 휘두름이 끝날 때(`m_cachedDuration`) 친다. 텍사스 디 오메르토사(`char_1028_texas2`) S2·S3의 폭발 능력이
+    시전 끝에 `Idle`을 튼다: BORN은 배치 1초에, 폭발 시전은 두 프레임 + 1초에 끝나므로 배치되자마자 시작한 첫 공격은 늘 끊겨 휘두름 끝(약 0.9초)에 친다. 재시전 뒤에는 그 순간 휘두르던
+    공격이 그렇고, 이때 저지 중인 적이 없으면 배치 방향으로도 돌아선다(`faceToIdleDirection`). 구현: `ai.js cutSwingClip`, 키트 `op-texas2.js burstCast`(fx `castStepEnd`), 화면 `spine.js castStepEnd`.
+    재발 방지: `test/sim/swing-clip-cut.test.js`, `test/render/skill-mode-clips.test.js`.
   - **스킨 믹스 클립: 쉬다가 하는 휘두름은 믹스 클립만큼 늦게 친다** (2026-12-12, 공식 클라에서 확인): `SpineAnimator.PlayAnimation` → `TryApplyCustomMixAnimSettings`는 지금 트랙의 클립이
     스킨 `_mixSettings` 줄의 원천이고 새 클립이 그 대상이면 줄의 믹스 클립을 틀고(`SetAnimation`) 공격 클립을 그 뒤에 잇는다(`AddAnimation`, 지연 0 — 스켈레톤의 기본 믹스가 0이라 믹스 클립이
     끝난 때). 재생 빠르기는 스켈레톤 전체의 것이라 믹스 클립도 공격의 1/배율로 돈다. 공격 능력의 타격은 그 뒤에 잇힌 클립의 `OnAttack` 사건(`_OnEvent`, 굽은 총구 제어를 쓰는 모델은
@@ -3868,8 +3874,7 @@ upstream v0.2.4 뒤 버그 수정 커밋 중 우리에게도 같은 버그가 �
     (`cf229a9c`).
   - `skills.js`: 기본 전략의 rangeId(`_autoDefault`)·키트 규칙 `CUSTOM_RANGE`·`SKILL_RANGE`·`ACTIVE_RANGE`의 발동 칸은 `enemiesOnTiles`/`anyEnemyOnTiles`(점).
     rangeId가 없는 기본 전략·SEARCH·TAKE_DAMAGE(공격 트리거 탐색 = 「공격 중」)와 내용물 발동 범위(`addTriggerRange`, 공격 범위의 연장)는 충돌체.
-  - 키트: 공격 범위(`rangeKeySet`)·스킬 범위로 대상을 고르거나 거르는 곳은 `bodyInRange`(upstream이 바꾼 키트 + 우리 락락 S2 고정 대상·평타 방향 유지
-    `ai.js holdFaceTarget`). 领主 원거리 80 %의 「자기 칸·앞 칸」 판정도 충돌체(`professions.js lord`, upstream 그대로).
+  - 키트: 공격 범위(`rangeKeySet`)·스킬 범위로 대상을 고르거나 거르는 곳은 `bodyInRange`(upstream이 바꾼 키트 + 우리 락락 S2 고정 대상). 领主 원거리 80 %의 「자기 칸·앞 칸」 판정도 충돌체(`professions.js lord`, upstream 그대로).
   - **칸 효과**(관리자 결정 2026-10-17, 클라 프리팹 대조): 처음에 점으로 남긴 아홉 곳을 클라 프리팹·코드로 다시 봤다. 클라는 칸 효과를 두 길로 고른다 —
     범위 선택기(`SelectorTrigger`/`AdvancedSelector` + `ConstBoxRange`·`AutoLoadBoxRange` = `PhysicsRange`, 평타와 같은 물리 겹침)면 충돌체,
     적의 지금 칸(`Enemy._UpdateCurrentTile` → `Map.GetTile`(위치) → `Tile.AddEnemy`/`RemoveEnemy` → `OnEntityEnter`/`Leave` → `ITileListener`,

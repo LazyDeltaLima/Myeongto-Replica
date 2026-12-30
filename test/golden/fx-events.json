@@ -13507,7 +13507,6 @@
    "char_4082_qiubai attackHit qiubai_attack_combat_A_hit_01 → foe",
    "char_4082_qiubai attackHit qiubai_attack_combat_B_hit_01 → foe",
    "char_4082_qiubai attackHit qiubai_attack_hit_01 → foe",
-   "char_4082_qiubai attackHit qiubai_attack_hit_01+qiubai_attack_combat_B_hit_01 → foe",
    "char_4082_qiubai attackHit qiubai_skill_03_hit_01 → foe",
    "char_4082_qiubai attackStart qiubai_attack_combat_A_start_01",
    "char_4082_qiubai attackStart qiubai_attack_combat_B_start_01",

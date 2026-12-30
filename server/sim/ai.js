@@ -44,7 +44,6 @@ import { legField, legX, legY, tileKey, steerStep, walkCursor, walkFace, inWallT
 import { hypot, powi } from './detmath.js';
 import { attachShot, eventSteps, lifeTurns, stopSteps } from './projectiles.js';
 import { hearStrike, openBareCast, openLinkCast, linkShot, tickLinkCast } from './linkcast.js';
-import { bodyInRange } from './body.js';
 import { shotEnds } from '../../shared/shotFlight.js';
 import { allyTurn, strikeTurn, faceOf as deployFace, faceNow, turnFace, dirVector, faceWay, enemyLr, NEAR_SQ } from '../../shared/faceTurn.js';
 /** @import { Battle } from './Battle.js' */
@@ -220,18 +219,22 @@ function tickAlly(b, u, dt) {
   }
   if (u.blocking.length) enforceBlockCapacity(b, u);
   // (a stun / freeze / sleep also ends a Skill state — the client's `SkillState.OnTick`: no `canUseAbility` → IDLE)
-  if (!u.canAct || !u.profile) { cutAllySwing(u); u.skillStateUntil = 0; u.atkSpell = 0; u.atkIdleAt ??= b.time; return; }
+  if (!u.canAct || !u.profile) { cutAllySwing(u); u.skillStateUntil = 0; u.atkSpell = 0; u.atkIdleAt ??= b.time; u.idleNext = true; return; }
   // a rangeExtend change (buff added / expired) rebuilds the range — also for units that never attack (auras)
   if (b.rangeChanged(u)) b._refreshRange(u);
   const sk = u.skill;
   let prof = effectiveProfile(u);
   if (prof.noAttack || (prof.noAttackUnlessSkill && !(sk && sk.active)) || u.s.flags.disarm) {
     cutAllySwing(u);
+    // (the attack / combat state leaves for IDLE at once: `AttackState.OnTick`, `CombatState.OnTick`)
+    if (u.atkSpell && !(/** @type {number} */ (u.skillStateUntil) > b.time + 1e-9)) faceIdle(b, u);
     u.atkSpell = 0;
     u.atkIdleAt ??= b.time;
     return;
   }
-  syncAllyCombat(u);
+  // the stun's (`StunState.OnTick`) and the Skill state's end lead to IDLE
+  if (u.idleNext && !(/** @type {number} */ (u.skillStateUntil) > b.time + 1e-9)) { u.idleNext = false; faceIdle(b, u); }
+  syncAllyCombat(b, u);
   if (u.swing) {
     // (its strike was due and did not come: the mode it was cast in was gone — allyStrikeTurn)
     if (u.swing.due) cutAllySwing(u);
@@ -247,14 +250,14 @@ function tickAlly(b, u, dt) {
   // the Skill state of a skill cast (skills.js _paceInstant, 'state'): no attack until its skill ability ends — the
   // attack cooldown keeps running meanwhile (and the unit has left its attack state)
   // (a stage of the cast still to come, or a begin clip's last tick: they come in the coroutine turn after this — skills.js resumeCast)
-  if (/** @type {number} */ (u.skillStateUntil) > b.time + 1e-9 || (sk?._castStage && !sk._castStage.cut && !(sk._castStage.loose && sk.cast?.mode !== 'state')) || sk?._begin) { u.atkSpell = 0; u.atkIdleAt ??= b.time; return; }
+  if (/** @type {number} */ (u.skillStateUntil) > b.time + 1e-9) u.idleNext = true;
+  if (u.idleNext || (sk?._castStage && !sk._castStage.cut && !(sk._castStage.loose && sk.cast?.mode !== 'state')) || sk?._begin) { u.atkSpell = 0; u.atkIdleAt ??= b.time; return; }
   // entering the COMBAT state (from ATTACK, IDLE, or back from a state that left it: a stun, a skill, the born state)
   // casts a first attack only when the combat ability is ready right then (`Character.States.CombatState.OnEnter`: its
   // `get_combat.isReady` → `_NextCombatOrExit(true)`, else nothing — the swing waits for `OnTick`'s
   // `_NextCombatOrExit(false)`): a block found while the combat cooldown runs gives no first attack. (The ATTACK state
   // always does: `AttackState.OnEnter` falls back to IDLE when its cast fails, and IDLE enters it again.)
   if (u.atkCombat && u.atkSpell !== 2 && (u.atkCd > 0 || u.castLeft > 0)) u.atkSpell = 2;
-  if (u.faceTgt) holdFaceTarget(b, u, prof);
   if (u.atkCd > 0 || u.castLeft > 0) return;
   // a cast waiting for this attack with a target trigger of its own that drops it (skills.js hookSearch): that trigger is
   // the attack search now, and only now — the attack ready, in the idle and the attack state alike; the COMBAT state searches
@@ -579,27 +582,14 @@ export function castFace(b, u, cast, skill = null) {
 }
 
 /**
- * The target a swing turned its unit to, checked while the unit waits for its next attack (the client's
- * `Character.States.CombatState`: it stays in combat — and faced that way — while it has a target): gone (dead, off the
- * field, out of its range and not blocked by it) → another target in range takes its place, none → faceIdle.
- * @param {Battle} b @param {Unit} u @param {AttackProfile} prof
- */
-function holdFaceTarget(b, u, prof) {
-  const t = u.faceTgt;
-  // (t is a unit once strikable says so)
-  if (strikable(t) && (u.blocking.includes(/** @type {Unit} */ (t)) || !u.rangeKeySet || bodyInRange(/** @type {Unit} */ (t), u.rangeKeySet))) return;
-  const next = acquireTargets(b, u, prof);
-  if (next.length) u.faceTgt = next[0];
-  else faceIdle(b, u);
-}
-
-/**
- * No target left: the unit turns back to its deploy direction (event ['face', unit], no turn field) — the client's
+ * The unit enters its idle state: it turns back to its deploy direction (event ['face', unit], no turn field) — the client's
  * `Character.States.IdleState.OnEnter` → `TryFaceToIdleDirection`: only when it blocks no enemy (and has an Idle clip),
- * `FaceToDirection(idle)`.
+ * `FaceToDirection(idle)`. The attack state goes there when its attack is ready again and finds no target
+ * (`AttackState.OnTick` → `_NextAttackOrExit`: a target lost during the cooldown turns nobody yet), the combat state as
+ * soon as it blocks nobody and its cast has played out (`CombatState.OnTick`), a stun and the Skill state as they end.
  * @param {Battle} b @param {Unit} u
  */
-function faceIdle(b, u) {
+export function faceIdle(b, u) {
   u.faceTgt = null;
   if (!u.faced || u.blocking.length) return;
   u.faced = false;
@@ -770,11 +760,27 @@ function startSwing(b, u, sw, prof) {
 function beginSwing(b, u, sw) {
   const s = u.swing = /** @type {Swing} */ (sw);
   s.seq = b.turnSeq();
-  if (s.event) { s.left = eventSteps(s.left) * TICK; return true; }
+  if (s.event) { s.left = s.len = eventSteps(s.left) * TICK; return true; }
   if (!(s.left > 1e-9)) return false;
   s.left = stopSteps(s.left) * TICK;
   awaitStrike(b, u, s);
   return true;
+}
+
+/**
+ * Another ability plays a clip over the one swing `u.swing` waits for, before its strike (an AnimationEmitBehaviour's): that clip's
+ * OnAttack event never comes. The attack takes the next one of the model, whatever its clip (`EasyToStartAbility._OnReceiveEvent`)
+ * — the new clip's `hit` s in, when it has one —, else it strikes as its wait ends with its swing (timesOut). Called in the
+ * coroutine turn before the units of a step; the new clip starts in the late tick of the step before.
+ * @param {Unit} u @param {number | null} [hit]
+ */
+export function cutSwingClip(u, hit = null) {
+  const s = u.swing;
+  if (!s?.event || s.due || s.len == null) return;
+  const gone = Math.round((s.len - s.left) / TICK);
+  const end = stopSteps(u.castLeft + gone * TICK) - gone;
+  if (hit != null && eventSteps(hit) <= end - 1) { s.left = eventSteps(hit) * TICK; s.len = s.left + gone * TICK; }
+  else { s.event = false; s.left = end * TICK; }
 }
 
 /**
@@ -1053,9 +1059,9 @@ function swapCombat(u) {
  * 라플란드, 실버애쉬 and eight more): `AttackState.OnTick` goes to COMBAT as soon as `_FetchCombatTarget` finds a blocked enemy, and
  * its `OnExit` interrupts the running attack, swing or recovery, unless a replacement's cast is running; the combat ability
  * is ready or not by its own cooldown. `CombatState.OnTick` leaves with no target only when its cast has played out.
- * @param {Unit} u
+ * @param {Battle} b @param {Unit} u
  */
-function syncAllyCombat(u) {
+function syncAllyCombat(b, u) {
   const r = attackRecordOf(u);
   if (!r?.combat) { if (u.atkCombat) swapCombat(u); return; }
   const blocked = !!combatTargetOf(u);
@@ -1067,6 +1073,7 @@ function syncAllyCombat(u) {
     swapCombat(u);
   } else if (!blocked && u.atkCombat && !u.swing && !(u.castLeft > 0)) {
     swapCombat(u);
+    faceIdle(b, u);
   }
 }
 

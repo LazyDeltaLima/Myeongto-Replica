@@ -1630,11 +1630,13 @@ export class UnitView {
       // (`swap`: there is one)
       const deployed = swap && this.alive ? /** @type {SpineActor} */ (this.actor).deployElapsed() : null;
       const swung = swap && this.alive ? /** @type {SpineActor} */ (this.actor).swingElapsed?.() ?? null : null;   // and a swing it had begun
+      const cut = swap && this.alive ? /** @type {SpineActor} */ (this.actor).cutUntil - /** @type {SpineActor} */ (this.actor).clock : 0;   // or one whose clip was replaced
       // local patch: deployed before its model loaded (a battle start) — shown at once, no cross-fade from the diamond;
       // update() starts its Start clip (BORN_LEAD_S)
       const late = !swap && this._bornWait >= 0 && this.alive;
       if (swap) this._dropActor();
       this.actor = actor;
+      if (cut > 0) actor.cutUntil = actor.clock + cut;
       this._actorEntry = entry;
       this.baseTint = (!entry.local && ALIAS_TINT[id]) || 0xffffff;   // the web alias of a local-only model
       this.body.addChild(this.actor.spine);
@@ -2376,6 +2378,7 @@ export class UnitView {
    * → `FaceToDirection(idle)`; `idle` false: an attack whose ability faces its default direction, `_faceToDefault`).
    */
   faceDeploy(idle = true) {
+    if (idle) this.actor?.enterIdle?.();
     const [dx, dy] = dirVector(/** @type {string} */ (this.dir));
     this.turnTo(dx, dy, idle);
   }
@@ -2701,6 +2704,9 @@ export class UnitView {
     if (!this.actor.skillOn) this.setSkill(true);   // (an opening deployment's skill runs with no 'skill' event: its snapshot flag may come later)
     this.actor.castStep();
   }
+
+  /** That step's cast ends: SpineActor.castStepEnd. */
+  onCastStepEnd() { this.actor?.castStepEnd(); }
 
   /**
    * The charge that opens its skill starts (the kit's fx, `total` game s, shown `late` of them late): SpineActor.castCharge.

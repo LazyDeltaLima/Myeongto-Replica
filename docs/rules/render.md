@@ -810,6 +810,10 @@ upstream v0.2.0 이후 렌더 수정(비공개 비교 기록). 근거는 upstrea
     `downs()`(`units.js`: 배치 방향 `dir`, 지금 `face.dir4` — 휘두름 전에 돈 방향)로 바꾸고, `setSkill`이 시전 순간 `downMode` 조건을 보고 역할에 겹친다(다음 시전까지).
     클라 데이터가 그대로라 그대로 따른 것: 엑시아 더 뉴 커버넌트 S2 아래 모드의 끝은 스킨 믹스가 `Skill_Down_3_End`(`Skill_Down_2_End`는 안 틂), 클레멘티아 S3 아래
     모드의 끝은 `Skill_3_End`. 아무 키도 안 부르는 12개는 목록 `none`(스킨 키 표에 이름만 있거나 그마저 없음). 뒷모델(위를 볼 때)엔 아래 클립이 없어 그대로. [화면 미확인]
+    - **아래 대기 클립은 공격 끝에만**(2026-12-30, 공식 클라에서 확인): 위셔델(`char_1035_wisdel`) S3, 클로저(`char_4228_closur`) S2·S3의 `Skill_Down_n_Idle`은 모드의 대기 짝이 아니라 공격 능력의
+      `_downEndAnimKey`다. 아래를 보고 한 공격이 끝날 때만 틀고, IDLE 상태에 들어가면(`IdleState.OnEnter`) 언제나 모드의 `Skill_n_Idle`이다 — 스킬 시작 뒤 첫 공격까지, 공격이 준비됐는데 대상이 없을 때,
+      기절이 풀린 뒤. 아래로 배치해 아래를 보고 있어도 같다. 클로저의 `Skill_Down_n_End`도 아래 클립에서만 이어지는 스킨 줄이라, 트랙이 `Skill_n_Idle`이면 끝 클립이 없다. 구현: `spine.js` `downIdle`(공격이
+      끝날 때 정함)·`enterIdle`(시뮬의 방향 없는 'face'). 재발 방지: `test/render/facing-down.test.js`, `test/render/skill-down-clips.test.js`. [화면 미확인]
 - 착지·이륙 모드의 차례 (2026-12-14, 공식 클라에서 확인 — 레이즈 더 썬더브링어 `char_1043_leizi2` 선발): 스킬 모드 곁의 `<모드>_TakeOff`·`_Landing`·`_End`
   모드는 한 번 공격해 스킬을 열거나 닫는 클립이다. 어느 쪽이 끝인지는 스킬 자기 버프가 끝날 때(ON_BUFF_FINISH) `SwitchMode`로 가는 모드
   (`local-char-modes.json skillEnd`, `char_modes.py skill_end_modes`)가 정한다 — 티피·클라우드 트레일·안젤리나 더 멜로우 위시는 이륙해서 스킬을 쓰고
@@ -878,7 +882,7 @@ upstream v0.2.0 이후 렌더 수정(비공개 비교 기록). 근거는 upstrea
     'deploy' 이벤트보다 먼저지만 순서가 바뀌어도 같은 클립). **그 클립은 두 프레임 뒤 처음부터 다시 시작한다**(2026-12-25, 공식 클라에서 확인): 스킬 버프
     (`switch_mode_restart_fsm`)가 모드를 바꾸며 상태 기계를 지금 상태로 다시 시작하므로(`Unit.OnSwitchMode`) 배치 순간 `BornState`가 모드의 `Start_n`을 틀고, 차례 묶음의 첫 단계 `1Frame`
     (두 프레임)이 끝나 폭발 능력이 시전될 때 `AnimationEmitBehaviour`(ON_CAST_START, `forceFromStart`)가 다시 튼다(기절이면 안 틂 — `checkCanUseAbilityFlag`). BORN은 배치 1초에
-    끝나 대기 클립으로 간다. 시전 이펙트(`_castEffects`)도 그때다. 재시전은 배치가 아니라서 두 프레임은 모드의 대기 클립이고 그다음 `Start_2`·`Start_3_2`. 구현: `fxmap.js STEP_CASTS`
+    끝나 대기 클립으로 간다. 폭발 시전이 끝날 때(두 프레임 + 1초)도 같은 behaviour가 `Idle`을 처음부터 틀어, 그 앞에 시작한 공격의 클립을 끊는다(sim.md 「다른 능력이 공격 클립을 끊을 때」). 시전 이펙트(`_castEffects`)도 그때다. 재시전은 배치가 아니라서 두 프레임은 모드의 대기 클립이고 그다음 `Start_2`·`Start_3_2`. 구현: `fxmap.js STEP_CASTS`
     (이런 차례 묶음은 스킬 프리팹 전체에서 이 둘뿐), 키트의 fx `'swordStorm'`이 그 순간 → `spine.js castStep`·`fxgame.js kitFx`. 전: 둘 다 스킬이 켜질 때. [화면 미확인]
     재발 방지: `test/render/texas2-skill-fx.test.js`·`skill-mode-clips.test.js`. 디버그 아레나(Windows Chrome, 0.25배속)로 S2 사선·S3 도약 확인. 歌蕾蒂娅의 뒤에서 미끄러져 들어오는 배치는
     `Start` 클립 자체(첫 프레임 뒤 −975, 높이 0)라 원래 그렇게 그려진다(같은 아레나로 확인). 전수(같은 날, 관리자 노트): 오퍼레이터 146명의 `Start`는 수직 95·사선 11·수평 13·제자리 27이고
@@ -1030,7 +1034,7 @@ upstream v0.2.0 이후 렌더 수정(비공개 비교 기록). 근거는 upstrea
 - **스킬 끝·대기 클립 추가 판정**(2026-11-06, 공식 클라에서 확인):
   - 체르니 S2 `Skill_2_End`는 스킬 끝이 아니라 `FinalAttack`의 클립이다. `interval`(18.6)초에 키트 신호 `final`(`SIGNAL_CLIPS`)로 튼다. 역할의 `end`는 비운다.
   - 브리지드 S2 `Skill_2_Idle`은 모드 표가 아니라 버프 `brigid_m2_a[init_animation]`의 교체 쌍이다. 아래 방향 `Skill_Down_2_Idle`은 배치 방향(`CheckCharacterDefaultDirection`)으로 고르고, 공격 클립은 바라보는 방향으로 고른다(`down.deployClips`).
-  - 클로저 S2·S3 끝은 스킨 전환 표에 아래 방향 쌍(`Skill_Down_2_Idle → Idle = Skill_Down_2_End` 등)만 있다. 아래를 볼 때만 튼다(역할 `endDown`, `anim-keys.mjs`). 오른쪽 `Skill_2_End`·`Skill_3_End`는 어느 키에도 없어 `none`이다.
+  - 클로저 S2·S3 끝은 스킨 전환 표에 아래 방향 쌍(`Skill_Down_2_Idle → Idle = Skill_Down_2_End` 등)만 있다. 아래 클립이 트랙에 있을 때만 튼다(역할 `endDown`, `anim-keys.mjs`). 오른쪽 `Skill_2_End`·`Skill_3_End`는 어느 키에도 없어 `none`이다.
   - W `Attack_Down`은 어느 키에도 없어 `none`이다.
   - **없는 클립을 찾으면**(공식 클라에서 확인): 클립은 키 표의 이름 그대로 찾는다(`SkeletonData.FindAnimation`은 대소문자까지 같아야 함). 그 모델에 없으면 `SpineAnimator.UpdateAnimationData`가 그 키를 무효로 두고 `PlayAnimation`은 아무것도 안 튼다. 앞·뒷모델은 키 표 하나를 함께 쓴다. 그래서 뒷모델의 다른 철자 `Skill_2_start`(리)·`Skill_3_Restart_Begin`·`_End`(벨로네)는 어느 키도 안 부르고, 그 키를 뒷모델에서 부르면 클립이 안 바뀐다. 렌더의 `has`도 같다.
   - **연결 5명**:
@@ -1053,7 +1057,8 @@ upstream v0.2.0 이후 렌더 수정(비공개 비교 기록). 근거는 upstrea
   - 모델: `CharacterAnimator.OnFaceChanged` → `FaceSwitcher.StartSwitch(lOrR, fourDir)` — 좌우 반전은 `MapUtil.ParseDirection(방향, 0)`이 좌/우면 그쪽,
     아니면 x가 ±0.2(`TOLERANCE_L_OR_R_DIRECTION`)를 넘는 쪽, 아니면 그대로. 앞/뒤 모델은 fourDir = `ParseDirection(방향, 0.25)`(좌우에 +0.25,
     `ADDON_TO_L_OR_R_DIRECTION`)로 `_TryUpdateDirection`: 위면 Back, 공격이 아래면 Front, 좌우면 그대로(돌아갈 때 idle은 위가 아니면 Front).
-  - 대상이 없어지면 `CombatState`(대상이 있는 동안 유지) → `IdleState.OnEnter` → `Character.TryFaceToIdleDirection`: **저지 중인 적이 없을 때만**
+  - 공격 상태는 공격이 다시 준비됐을 때 대상을 찾아 없으면 IDLE로 간다(`AttackState.OnTick` → `_NextAttackOrExit`) — 쿨다운 중에 대상을 잃어도 아직 돌아서지 않는다. 저지 공격 상태는 저지한 적이
+    없어지고 시전이 끝나면 바로(`CombatState.OnTick`), 공격할 수 없게 되면(무장 해제) 바로, 기절과 스킬 상태는 끝날 때 IDLE로 간다(2026-12-30, 공식 클라에서 확인). `IdleState.OnEnter` → `Character.TryFaceToIdleDirection`: **저지 중인 적이 없을 때만**
     `FaceToDirection(idle)`로 배치 방향. 저지 중이면 돈 채로 둔다.
   - 이펙트가 쓰는 4방향 = `Entity.faceDirection` = `ParseDirection(faceTo, 0)`.
   - 도는 모습(2차, 같은 날 관리자 요청 「즉시 도는 것·스킬 능력 플래그·공격 대신 스킬의 도는 시점도 공식대로」): `FaceSwitcher._DoSwitchFaceInternal` — 모델을
@@ -1072,8 +1077,7 @@ upstream v0.2.0 이후 렌더 수정(비공개 비교 기록). 근거는 upstrea
   锏 S1·S2 등), 첫 시전 대상(4) 1개(归溟幽灵鲨 S1).
 - 구현:
   - sim `ai.js updateAlly`: 'swing'에 여섯째 값 — 주 대상 id(`face` 1·4, 값이 없는 능력도 [추정] 대상), `'D'`(2), `'F'`(3), 없음(0). 다섯째 값은 기본 클립
-    플래그(0/1). 대상이 사라지면(죽음·이탈·범위 밖이고 저지 안 함) 다른 대상이 있으면 그것으로, 없고 저지 중이 아니면 `['face', id]`(`faceIdle`).
-    다음 공격이 준비됐는데 대상이 없을 때도 같다. 전투 결과에는 영향 없음(골든은 이벤트 수만 바뀜).
+    플래그(0/1). IDLE에 들어설 때(위) 저지 중이 아니면 `['face', id]`(`faceIdle`, 기절·스킬 상태의 끝은 `idleNext`). 재발 방지: `test/sim/swing-clip-cut.test.js`. 전투 결과에는 영향 없음(골든은 이벤트 수만 바뀜).
     스킬 능력(`ai.js castFace`): 'replace' 시전의 공격이 시작될 때(`startReplacement`, 공격 덮어쓰기 키트는 `swingFace`가 스킬 능력 플래그를 씀)와
     `CastSkill`이 능력을 시전할 때(`skills.js activate`, 능력 없는 버프 시전은 안 돎) `['face', id, 돌 곳]`(값은 'swing'의 여섯째와 같음).
     `_faceToTarget`(1)이 보는 곳은 능력의 입력 대상 `m_inputTarget`이다(2026-11-17, 공식 클라에서 확인): `CastSkill.DoCast`는 스킬 프리팹의 `_trigger`가

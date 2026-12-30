@@ -144,3 +144,22 @@ test('no facing source, or the Back model: the plain clips', () => {
   b.swing(0.5);
   assert.doesNotMatch(b.current, /Down/);
 });
+
+test('维什戴尔 S3, 可露希尔 S2 / S3: the facing-down idle is only the end of an attack that faced down — the idle state plays the mode\'s own', () => {
+  for (const [id, i, idle, down] of [['char_1035_wisdel', 2, 'Skill_3_Idle', 'Skill_Down_3_Idle'], ['char_4228_closur', 1, 'Skill_2_Idle', 'Skill_Down_2_Idle'], ['char_4228_closur', 2, 'Skill_3_Idle', 'Skill_Down_3_Idle']]) {
+    const why = `${id} S${i + 1} — docs/rules/render.md 「Spine 클립 커버리지」 아래 방향`;
+    const a = actor(id, i, { deploy: true, face: true });
+    a.setSkill(true);
+    run(a, 3);
+    assert.equal(a.log.at(-1)[1], idle, `as the skill has begun: ${why}`);
+    const strike = () => { a.swing(0.4); run(a, 0.5); a.attack(3); run(a, 5); };
+    strike();
+    assert.equal(a.current, down, `after an attack: ${why}`);
+    a.enterIdle();
+    assert.equal(a.current, idle, `no target left: ${why}`);
+    strike();
+    a.setBase('stun', 'fall');
+    a.setBase('idle');
+    assert.equal(a.current, idle, `after a stun: ${why}`);
+  }
+});

@@ -136,6 +136,7 @@ export class BattleDeploy {
     u.castLeft = 0;
     u.faceTgt = null;   // and faces its deploy direction (the view does the same on 'deploy')
     u.faced = false;
+    u.idleNext = false;
     u.lastAttackAt = -Infinity;
     u.atkCast = false;  // (a new character: no attack ability of the old one ends on it)
     u.atkCastSkill = false;

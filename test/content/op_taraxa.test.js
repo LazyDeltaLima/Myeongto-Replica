@@ -129,7 +129,11 @@ test('S2 扶风起: ATK +; air block mode first; a second heal only when that ta
     y.hp = 1e8;
     h.step();
     const fx = h.battle.fx, splash = [];
-    h.battle.fx = function spy(k, o) { if (k === 'taraxaSplash') splash.push(o); return fx.call(this, k, o); };
+    h.battle.fx = function spy(k, o) {
+      // (the path as it leaves: both units may turn before the check)
+      if (k === 'taraxaSplash' && o.id === u.id) splash.push({ ...o, want: shotPath(y, { from: hitMountOf(y.def.hitAt, null), speed: 5 }, h.b.units.find((x) => x.id === o.tgt[0])).flight });
+      return fx.call(this, k, o);
+    };
     let n = healsBy(h, u).length;
     h.runUntil(() => healsBy(h, u).length > n, 6);
     h.run(0.8);
@@ -143,7 +147,7 @@ test('S2 扶风起: ATK +; air block mode first; a second heal only when that ta
     assert.deepEqual(sp.map((o) => o.tgt[0]).sort(), g.slice(1, 1 + sp.length).map((c) => c.target.id).sort(), `${id}: to the units it heals`);
     const sRec = emitRec(u, 'projectile_chr_taraxa_s2_2');
     assert.deepEqual([sRec.speed, sRec.move, sRec.start, sRec.points.map((p) => p.mount)], [5, 'PARACURVE', 'BUFF_OWNER', ['HIT']], `${id}: its record`);
-    for (const o of sp) near(o.flight, shotPath(y, { from: hitMountOf(y.def.hitAt, null), speed: 5 }, h.b.units.find((x) => x.id === o.tgt[0])).flight, `${id}: hit point → hit point`);
+    for (const o of sp) near(o.flight, o.want, `${id}: hit point → hit point`);
     assert.ok(sp.every((o) => o.speed === sRec.speed), `${id}: the view draws it at the record's speed (kitofficial.js taraxaSplash — no hand value)`);
     assert.ok(sp.length > 0 && sp.every((o) => o.height === 1 && o.noRaise === -1),
       `${id}: and on the record's lob, \`_raiseHeight\` 1 and \`_noRaiseHeightThreshold\` −1 (tier1.js shotLob — no hand arc)`);
@@ -163,7 +167,7 @@ test('S2 扶风起: ATK +; air block mode first; a second heal only when that ta
     const second = [];
     h.battle.fx = function spy(k, o) {
       // (her S2 muzzle at the strike → the unit's hit point, at the record's speed: data shot.emits taraxa_s2[second_heal], TRACE 10)
-      if (k === 'taraxaSecond') second.push({ ...o, want: shotPath(u, { ...emitFrom(u, emitRec(u, 'projectile_chr_taraxa_s2_1').points[0]), speed: 10 }, h.b.units.find((x) => x.id === o.tgt[0])).flight });
+      if (k === 'taraxaSecond' && o.id === u.id) second.push({ ...o, want: shotPath(u, { ...emitFrom(u, emitRec(u, 'projectile_chr_taraxa_s2_1').points[0]), speed: 10 }, h.b.units.find((x) => x.id === o.tgt[0])).flight });
       return fx.call(this, k, o);
     };
     h.runUntil(() => healsBy(h, u).filter((c) => c.opts?.moment !== 'projectile_chr_taraxa_s2_2').length > healsBy(h, u).slice(0, n).filter((c) => c.opts?.moment !== 'projectile_chr_taraxa_s2_2').length + 1, 8);

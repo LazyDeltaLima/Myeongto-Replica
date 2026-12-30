@@ -389,6 +389,9 @@ export class SpineActor {
     this.endLen = 0;              // the game seconds it plays in
     /** @type {number | null} */
     this.chargeUntil = null;      // the clock the charge that opens the running skill ends (castCharge), null: none runs
+    this.downIdle = false;        // it rests on the skill's facing-down idle: the end clip of an attack that faced down (_dn)
+    this.idled = false;           // it entered its idle state since its latest attack began (enterIdle)
+    this.cutUntil = -Infinity;    // the strike to come till then is of a swing whose clip another one replaced (_cutSwing)
     this.stepCast = false;        // its skill's opening clip is a later step's of the ability sequence (castStep; render/fxmap.js STEP_CASTS)
     this.skillIndex = null;       // the skill slot whose clip `skill` plays (setSkillIndex), null = the manifest's primary
     /** @type {string | null} */
@@ -793,6 +796,7 @@ export class SpineActor {
    *   'idle'  a levitated enemy — LevitateState plays "Idle".
    */
   _enterStun() {
+    this.downIdle = false;   // (the stun ends in the idle state, a sleep plays its `Idle`)
     // the running skill's own stun clip (anims skill `stun`: its mode's Stun pair, SKILL_STATE_CLIPS — 迷迭香 S3)
     const ss = this.skillOn ? this.roles.skill?.stun : null;
     const s = this.has(ss) ? { begin: null, loop: ss, end: null } : this.roles.stun;
@@ -936,6 +940,8 @@ export class SpineActor {
     this.chan = chan ? { loop: chan.loop, end: chan.end, v: chan.v, beginEnd: this.clock + loopDur / ts, endAt: null, endTs: 1 } : null;
     if (chan) this.attackUntil = this.clock + loopDur / ts + CHAN_LOOP_MAX;
     this.swingUntil = this.attackUntil;
+    this.idled = false;
+    this.cutUntil = -Infinity;
     this.swingAt = this.clock;
     this.swingWindup = windup;
     this.swingFirst = !!first;
@@ -1041,7 +1047,9 @@ export class SpineActor {
     const sig = signal ? this._attackClip()?.signals?.[signal] : null;
     if (this.has(sig) && !(signal === this.swingSignal && this._swinging())) { this._signalStrike(sig); return; }
     if (this._swinging()) return;   // the strike of a swing already playing at the official speed
+    if (this.clock <= this.cutUntil) return;   // the strike of a swing whose clip was replaced
     this.chan = null;
+    this.idled = false;
     const clip = this._attackClip();
     if (!clip) return;
     let name = this._loopOf(clip);
@@ -1231,7 +1239,8 @@ export class SpineActor {
   /**
    * Clip `name` of role `role` as the unit faces now: the role's `swap` (a facing-down mode's clip for the mode's, path by
    * path), then its facing-down clip (`down` { by, map }: the client's `_downAnimKey` / `_downEndAnimKey`, a ThreePart's `_down`
-   * bundle) when the unit faces down by `by` (docs/rules/render.md 「Spine 클립 커버리지」 아래 방향).
+   * bundle) when the unit faces down by `by` (docs/rules/render.md 「Spine 클립 커버리지」 아래 방향). The idle that goes by the
+   * facing is an attack's `_downEndAnimKey`: the down clip only while that attack's end plays on (`downIdle`), the mode's idle else.
    * @overload
    * @param {SpineRole | null | undefined} role @param {string} name
    * @returns {string}
@@ -1255,6 +1264,7 @@ export class SpineActor {
     const sw = role.swap?.[/** @type {string} */ (name)];
     if (sw && this.has(sw)) name = sw;
     const to = role.down?.map?.[/** @type {string} */ (name)];
+    if (to && name === role.idle && role.down?.by === 'face' && !role.down.deployClips?.includes(/** @type {string} */ (name))) return this.downIdle && this.has(to) ? to : name;
     // (`to` comes from role.down)
     return to && this.has(to) && this._facesDown(/** @type {NonNullable<SpineRole['down']>} */ (role.down).deployClips?.includes(/** @type {string} */ (name)) ? 'deploy' : /** @type {NonNullable<SpineRole['down']>} */ (role.down).by) ? to : name;   // (`deployClips`: clips of the role that go by the deployed direction)
   }
@@ -1353,6 +1363,7 @@ export class SpineActor {
       this._applyRoles();
     }
     this.skillOn = on;
+    this.downIdle = false;
     // 2026-10-21: a mode switch attaches the mode's abilities anew, and an attached in-turn group starts over
     // (AbilityRandomGroup.Reset, AbilitySelectableGroup.DoAttach) [추정: a skill that switches no mode resets it too]
     if (this.alt?.clip?.pick === 'loop') this.alt = null;
@@ -1444,10 +1455,44 @@ export class SpineActor {
     const sk = this.roles.skill;
     if (!this.stepCast || !this.skillOn || this.dead || this.frozen || !sk || !this.has(this._skillBegin(sk))) return;
     if (this.mode === 'stun' || this.mode === 'held') return;
+    this._cutSwing();
     if (this.mode === 'deploy') {
       this._play(/** @type {string} */ (this._skillBegin(sk)), false, { mix: 0 });
       this.deployAt = this.clock;
     } else this._openSkill(sk);
+  }
+
+  /**
+   * That step's cast ends (the kit's fx 'castStepEnd'): the same behaviour plays `Idle` from its start over whatever plays — an
+   * attack begun since included, whose strike then shows no clip — unless the unit cannot use abilities.
+   */
+  castStepEnd() {
+    if (!this.stepCast || this.dead || this.frozen || !['base', 'attack', 'skillBegin', 'deploy'].includes(this.mode)) return;
+    this._cutSwing();
+    this.mode = 'base';
+    this.skillClipOnce = false;
+    const name = this._baseName();
+    if (this.current !== name || !this.spine.state.tracks[0]?.loop) this._play(name, true);
+  }
+
+  /** The clip of the swing under way gives way to another ability's: the 'atk' events of its strike, still to come, play nothing. */
+  _cutSwing() {
+    if (this._swinging()) this.cutUntil = /** @type {number} */ (this.swingUntil);
+    this.swingUntil = null;
+    this.windUntil = null;
+    this.wound = false;
+    this.chan = null;
+  }
+
+  /**
+   * The unit enters its idle state (`Character.States.IdleState.OnEnter`: the sim's 'face' event without a turn): it plays the
+   * mode's `Idle`, never the facing-down end clip of its last attack.
+   */
+  enterIdle() {
+    this.idled = true;
+    if (!this.downIdle) return;
+    this.downIdle = false;
+    if (this.mode === 'base' && this.base === 'idle') this._play(this._baseName(), true);
   }
 
   /**
@@ -1535,7 +1580,8 @@ export class SpineActor {
    * @param {SpineRole} sk
    */
   _skillEnd(sk) {
-    const down = sk.endDown && this.has(sk.endDown) && this._facesDown(sk.down?.by) ? sk.endDown : null;   // (a mix table row: anim-keys.mjs)
+    // (a mix table row of the facing-down clips: anim-keys.mjs — none leads out of the plain ones)
+    const down = sk.endDown && this.has(sk.endDown) && Object.values(sk.down?.map ?? {}).includes(/** @type {string} */ (this.current)) ? sk.endDown : null;
     const raw = this._castOf(sk, 'end');
     const clips = this._changeClips((down ? [down] : [raw].flat().map((n) => this._dn(sk, n))));
     if (!clips.length) return false;
@@ -1947,6 +1993,7 @@ export class SpineActor {
             break;
           }
           const clip = this._attackClip() || this.roles.attack;
+          this.downIdle = !this.idled && this._facesDown(this.roles.skill?.down?.by);   // (`OnCastEnd`: the facing as the cast ends)
           // a skill with its own idle: back to that idle (its end clip is for the end of the skill, setSkill(false)) —
           // through the skill's own end of a spell of attacks when it has one (`attackEnd`: 伺夜 S3 Skill3_ABC_Idle_Into)
           const toSkillIdle = clip === this.roles.skill && !!this._skillIdle();

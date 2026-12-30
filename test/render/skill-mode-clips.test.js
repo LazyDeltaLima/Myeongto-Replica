@@ -169,6 +169,25 @@ test('a skill\'s sub-mode form (endsWithSkill): 维什戴尔 overload, 寒芒克
   }
 });
 
+test('缄默德克萨斯 S2 / S3: the end of her burst cast plays the idle over the attack begun before it, whose strike then shows no clip', () => {
+  for (const [i, loop, idle] of [[1, 'Skill_2_Loop', 'Skill_2_Idle'], [2, 'Skill_3_Loop', 'Skill_3_Idle']]) {
+    const t = actor('char_1028_texas2', i);
+    t.setSkill(true);
+    t.castStep();
+    run(t, 0.9);
+    t.swing(0.3);
+    assert.equal(t.current, loop);
+    run(t, 0.07);
+    t.castStepEnd();
+    assert.equal(t.current, idle);
+    run(t, 0.7);
+    t.attack(0.93);
+    assert.equal(t.current, idle, 'the strike of the cut swing');
+    t.swing(0.3);
+    assert.equal(t.current, loop, 'the next attack plays its clip');
+  }
+});
+
 test('a cast\'s clip variant (the sim\'s skill event 4th field): 灵知 charged S2 Skill_3, 缄默德克萨斯 S3 recast Start_3_2, 卡涅利安 charged', () => {
   const g = actor('char_206_gnosis', 1);
   g.setSkill(true);

@@ -23,14 +23,16 @@ const actorOf = (entry, downs) => {
   return a;
 };
 
-test('endDown: the skill closes on it only facing down, and no end clip facing right', () => {
+test('endDown: the skill closes on it only from a facing-down clip on the track, and on no end clip from a plain one', () => {
   const skill = { begin: null, loop: 'S_Loop', end: null, idle: 'S_Idle', endDown: 'S_Down_End', down: { by: 'face', map: { S_Loop: 'S_Down_Loop', S_Idle: 'S_Down_Idle' } } };
   const names = ['S_Loop', 'S_Idle', 'S_Down_Loop', 'S_Down_Idle', 'S_Down_End'];
   const down = actorOf(entryOf(skill, names), { face: true, deploy: false });
+  down.current = 'S_Down_Idle';
   assert.equal(down._skillEnd(down.roles.skill), true);
   assert.equal(down.mode, 'skillEnd');
-  const right = actorOf(entryOf(skill, names), { face: false, deploy: false });
-  assert.equal(right._skillEnd(right.roles.skill), false);
+  const plain = actorOf(entryOf(skill, names), { face: true, deploy: false });
+  plain.current = 'S_Idle';   // (facing down in her idle state: the mode's own `Idle`)
+  assert.equal(plain._skillEnd(plain.roles.skill), false);
 });
 
 test('down.deployClips: her idle goes by the deployed direction while her attack clip goes by where she faces', () => {

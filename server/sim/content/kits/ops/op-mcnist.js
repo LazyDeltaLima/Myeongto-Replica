@@ -217,12 +217,10 @@ function chargeGraf(battle, mcn, t, b3) {
   const dist = hypot(stop[0] - t.tileR, stop[1] - t.tileC);
   t.mem.charging = true;
   // (`src`: her plan draws it — mcnist_s_3_projectile_real picks the projectile by the token's deploy direction and side;
-  // `left`: its left / right facing (CheckFaceLOrR) — turned to the target its swing took, else its deploy facing, as the
-  // view turns it (ai.js swing / castFace → render turnToward). Up / down facing right flies _up_right / _down_right, which
+  // `left`: its left / right facing (CheckFaceLOrR), as its swings turned it (ai.js turnByEvent; the view the same way). Up / down facing right flies _up_right / _down_right, which
   // have no sound banks (zh_CN audio_data): no BORN as it flies, no REACH as it lands (`k`, docs/rules/audio.md 「키트가 사건에
   // 싣는 소리 키」)
-  const ft = t.faced && t.faceTgt && t.faceTgt.alive ? t.faceTgt : null;
-  const left = ft && ft.x !== t.x ? ft.x < t.x : t.dir === 'LEFT';
+  const left = t.face ? t.face.lr < 0 : t.dir === 'LEFT';
   const banks = !((t.dir === 'UP' || t.dir === 'DOWN') && !left);
   const shot = chargeShot(mcn, t.dir, left), delay = Number(shot.delay) || 0;
   // (`speed` / `delay`: the view flies its trail by the record, render/fx/kitofficial.js 'charge')

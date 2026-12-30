@@ -3,6 +3,7 @@
 
 import { TICK } from '../../../constants.js';
 import { sortEnemyTargets } from '../../../targeting.js';
+import { cutSwingClip, faceIdle } from '../../../ai.js';
 import {
   AURA, num, tbb, grid, targetsInGrid, whileDeployed, toggleBuff, resCut, isSel, alt, lonely, withDefaults,
 } from '../shared/tier4.js';
@@ -25,6 +26,8 @@ const FIRST_STEP = 2 * TICK;
 // lasts its cooldown, the post delay included: EasyToStartAbility.get_postDelay); the next step of the skill's
 // sequence (S2 `Duration`, S3 `ModeWithSwordRain`: ActiveBuffAbility) is cast after it, its buffs a frame later (s)
 const BURST_CAST = 1;
+// the OnAttack frame of the burst ability's opening clip, s: S2 Start_2, S3 Start_3 / Start_3_2 (the skeleton's events)
+const S2_OPEN_HIT = 5 * TICK, S3_OPEN_HIT = 4 * TICK;
 
 export default withDefaults({
   // ===== 缄默德克萨斯 (executor) S3 剑雨滂沱 (passive) — deploy burst 2×115 % + 1.5 s stun, sword rain 1/s; talents
@@ -78,8 +81,22 @@ export default withDefaults({
       const live = () => unit.alive && unit.deployed && unit.deploySeq === seq && unit.mem.texasRelease === timers;
       return { timers, live };
     };
-    // the burst ability is cast: its opening clip (Start_2 / Start_3 / Start_3_2) and cast effects start now (render/fxmap.js STEP_CASTS)
-    const burstCast = (/** @type {Battle} */ battle, /** @type {Unit} */ unit) => battle.fx('swordStorm', { x: unit.x, y: unit.y, id: unit.id });
+    // the burst ability is cast: its opening clip (Start_2 / Start_3 / Start_3_2) and cast effects start now (render/fxmap.js
+    // STEP_CASTS). Its AnimationEmitBehaviour (`_settings`: ON_CAST_START the opening clip, ON_CAST_END `Idle` with
+    // `faceToIdleDirection`; `checkCanUseAbilityFlag`, not `checkCannotUseWhenNotIdle`) plays both over whatever she is doing: an
+    // attack swung before loses its clip, whose OnAttack event it waits for (cutSwingClip). The born state ends BORN_TIME 1 s after
+    // the deployment, two frames before this cast does: an attack she starts at once strikes only as its swing ends
+    // (docs/rules/sim.md 「다른 능력이 공격 클립을 끊을 때」)
+    const burstCast = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {(() => boolean)} */ live) => {
+      battle.fx('swordStorm', { x: unit.x, y: unit.y, id: unit.id });
+      if (unit.canAct) cutSwingClip(unit, S2 ? S2_OPEN_HIT : S3_OPEN_HIT);
+      return battle.after(BURST_CAST, (/** @type {Battle} */ b) => {
+        if (!live() || !unit.canAct) return;
+        b.fx('castStepEnd', { x: unit.x, y: unit.y, id: unit.id });
+        faceIdle(b, unit);
+        cutSwingClip(unit);
+      }, { owner: unit });
+    };
     const castS2 = (/** @type {Battle} */ battle, /** @type {Unit} */ unit) => {
       if (!unit.alive || !unit.deployed) return;
       const { timers, live } = release(battle, unit);
@@ -88,7 +105,7 @@ export default withDefaults({
       let foes = [];
       timers.push(battle.after(FIRST_STEP, (/** @type {Battle} */ b) => {
         if (!live()) return;
-        burstCast(b, unit);
+        timers.push(burstCast(b, unit, live));
         foes = targetsInGrid(b, unit, g).filter((e) => !e.isFlying);
       }, { owner: unit }));
       timers.push(battle.after(FIRST_STEP + S2_BURST_PRE, (/** @type {Battle} */ b) => {
@@ -103,7 +120,7 @@ export default withDefaults({
     const castS3 = (/** @type {Battle} */ battle, /** @type {Unit} */ unit) => {
       if (!unit.alive || !unit.deployed) return;
       const { timers, live } = release(battle, unit);
-      timers.push(battle.after(FIRST_STEP, (/** @type {Battle} */ b) => { if (live()) burstCast(b, unit); }, { owner: unit }));
+      timers.push(battle.after(FIRST_STEP, (/** @type {Battle} */ b) => { if (live()) timers.push(burstCast(b, unit, live)); }, { owner: unit }));
       const appear = (/** @type {Battle} */ b) => {
         for (const e of targetsInGrid(b, unit, g)) {
           b.applyStatus(e, 'stun', { duration: num(bb['appear.stun'], 1.5), source: unit });   // (`_activeBuffs`, as EmitSword's below: before the damage)

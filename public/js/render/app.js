@@ -2500,6 +2500,7 @@ export async function createFieldView(host, options = {}) {
         if (e[4] && typeof e[4] === 'object' && typeof e[4].signal === 'string' && e[4].id != null) views.get(e[4].id)?.onSignalFx?.(e[4]);
         // 2026-12-25: the step of a skill's ability sequence that plays its opening clip is cast (fxmap.js STEP_CASTS)
         if (e[1] === 'swordStorm' && e[4]?.id != null) /** @type {UnitView | undefined} */ (views.get(e[4].id))?.onCastStep?.();
+        if (e[1] === 'castStepEnd' && e[4]?.id != null) /** @type {UnitView | undefined} */ (views.get(e[4].id))?.onCastStepEnd?.();
         // 谬因 S3's Charge, 3 s before its mode attacks (UnitView.onSkillCharge)
         if (e[1] === 'kitHit' && e[4]?.k === 'aphris:s3charge' && e[4].id != null) /** @type {UnitView | undefined} */ (views.get(e[4].id))?.onSkillCharge?.(Number(e[4].t) || 0, LATE.get(e) || 0);
         // 2026-12-10: a summon's attack that is one channel starts or ends (悲叹的仆役's 怨火缠身 — UnitView.onChannel)
