@@ -18,7 +18,6 @@
 
 import { ascensionRelic } from '../../../shared/ascensionRelics.js';
 import { atRootTile } from '../body.js';
-import { ATK_DOWN } from '../buffs.js';
 import { BUFF_PRIO, COLS, FATAL_PRIO, TICK } from '../constants.js';
 import { cutHitRate, hasHp, isHpLoss, onAttackOrSkill } from '../damage.js';
 import { hypot } from '../detmath.js';
@@ -26,7 +25,6 @@ import { ENEMY_RECORD, PROF_BITS, absoluteRangeKeys, canTargetEnemy, missesGloba
 import { N8, activeBondIds, bondLayers, bondMembers, directMods, isCoreBond, isGroundOp, isOp, onField, passiveBuff, playerOps, tierOf, tplFx } from './support/index.js';
 /** @import { HitEv, DamagedEv } from './support/index.js' */
 /** @import { Battle } from '../Battle.js' */
-/** @import { DamageInfo } from '../damage.js' */
 /** @import { Unit } from '../units.js' */
 /** @import { Buff } from '../battle/status.js' */
 /** @import { PlayerResult } from '../battle/lifecycle.js' */
@@ -324,9 +322,9 @@ const deployAspd = onDeploy((u, battle, h) => forAWhile(battle, h, u, { aspd: h.
 const BLOCK_CHECK = 0.2;
 /** How often 染血辞典 looks at the HP (s): the `triggerInterval` of its global buff (rogue_6_shield_hp_ratio). */
 const HP_CHECK = 0.1;
-/** 活木甲 / “庇护”: once the opening deployment is done. @param {(u: Unit) => boolean} who */
-const startBarrier = (who) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
-  const give = (/** @type {Unit} */ u) => guard(battle, h, u, { shield: barrierOf(h, u) });
+/** 活木甲 / “庇护” / 战术背心: once the opening deployment is done. @param {(u: Unit) => boolean} who @param {(u: Unit) => void} [put] how, when not until it is spent */
+const startBarrier = (who, put) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
+  const give = put ?? ((/** @type {Unit} */ u) => guard(battle, h, u, { shield: barrierOf(h, u) }));
   /** The summons still `switching` then: as they stand up. @type {WeakSet<Unit>} */
   const late = new WeakSet();
   battle.on('battleStart', () => {
@@ -340,13 +338,13 @@ const onSkill = (battle, h, fn) => { battle.on('skillCast', ({ unit }) => { if (
 const onKnockOut = (battle, h, fn) => {
   battle.on('death', ({ unit, reason, killer }) => { if (unit.side === 'enemy' && reason === 'killed' && killer && isOp(killer) && killer.ownerId === h.playerId) fn(killer); });
 };
-/** `fn(operator, ev, values)` for every hit and element damage an operator of the holder's takes, one a shield stopped too (amount 0); a loss of HP is none. A dodged or cancelled hit: onVoid. @param {(u: Unit, ev: DamagedEv, v: Values) => void} fn */
-const onHurt = (fn) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
-  battle.on('damaged', (ev) => { if (isOp(ev.target) && ev.target.ownerId === h.playerId && !isHpLoss(ev.dmg)) fn(ev.target, ev, h.relic.values); });
+/** `fn(operator, ev, values)` for every hit and element damage an operator (`who`: unit) of the holder's takes, one a shield stopped too (amount 0); a loss of HP is none. A dodged or cancelled hit: onVoid. @param {(u: Unit, ev: DamagedEv, v: Values) => void} fn @param {(u: Unit) => boolean} [who] */
+const onHurt = (fn, who = isOp) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
+  battle.on('damaged', (ev) => { if (who(ev.target) && ev.target.ownerId === h.playerId && !isHpLoss(ev.dmg)) fn(ev.target, ev, h.relic.values); });
 };
-/** `fn(operator)` for every hit an operator of the holder's dodges or takes none of: ON_TAKE_DAMAGE runs for a cancelled one too (damage.js voided). @param {Battle} battle @param {Holding} h @param {(u: Unit) => void} fn */
-const onVoid = (battle, h, fn) => {
-  battle.on('voidHit', (/** @type {HitEv} */ { target }) => { if (isOp(target) && target.ownerId === h.playerId) fn(target); });
+/** `fn(operator)` for every hit an operator (`who`: unit) of the holder's dodges or takes none of: ON_TAKE_DAMAGE runs for a cancelled one too (damage.js voided). @param {Battle} battle @param {Holding} h @param {(u: Unit) => void} fn @param {(u: Unit) => boolean} [who] */
+const onVoid = (battle, h, fn, who = isOp) => {
+  battle.on('voidHit', (/** @type {HitEv} */ { target }) => { if (who(target) && target.ownerId === h.playerId) fn(target); });
 };
 /** 绿叶菜罐头 / 叙拉古人的愤怒 */
 const SKILL_ATK = ['rogue_1_relic_q29', 'rogue_1_relic_q31'];
@@ -526,6 +524,13 @@ const enemyTaken = (ids, stat, mod) => Object.fromEntries(ids.map((id) => [id, (
   const sum = held.reduce((n, x) => n + /** @type {AscensionRelic} */ (ascensionRelic(x)).values[stat], 0);
   enemyMods((v, share) => ({ [mod]: partOf(1 + sum, share) }))(battle, h);
 }]));
+/** … Arts damage: the relics that raise the Elemental Injury too are in the same sum (global buff enemy_damage_scale[mag]). */
+const ARTS_TAKEN = enemyTaken(['rogue_1_relic_a26', 'rogue_1_relic_a27', 'rogue_1_relic_a28', 'rogue_4_relic_fight_19', 'rogue_4_relic_fight_11'], 'arts', 'artsTakenMul');
+/** 讴歌者面纱 / 灾难之源: what fills the gauge is a buff of each relic's own (enemy_damage_scale[ep], `disableOverride`); not the 元素伤害. @param {Battle} battle @param {Holding} h */
+const artsAndInjury = (battle, h) => {
+  ARTS_TAKEN[h.relic.id](battle, h);
+  onEnemies(battle, h, (e, share) => { passiveBuff(battle, e, `${enemyKey(h)}:elem`, { elemTakenMul: partOf(1 + h.relic.values.elem, share) }); });
+};
 const enemyAtk = enemyMods((v, share) => ({ atkMul: partOf(1 - v.atk, share) }));
 const enemyDef = enemyMods((v, share) => ({ defMul: partOf(1 - v.def, share) }));
 
@@ -590,11 +595,10 @@ export const BATTLE_RELICS = Object.freeze({
   },
 
   ...enemyTaken(['rogue_1_relic_a23', 'rogue_1_relic_a24', 'rogue_1_relic_a25'], 'phys', 'physTakenMul'),
-  ...enemyTaken(['rogue_1_relic_a26', 'rogue_1_relic_a27', 'rogue_1_relic_a28'], 'arts', 'artsTakenMul'),
+  ...ARTS_TAKEN,
+  rogue_4_relic_fight_19: artsAndInjury, rogue_4_relic_fight_11: artsAndInjury,
   // “文明的存续”
   rogue_1_relic_q32: enemyMods((v, share) => ({ trueTakenMul: partOf(1 + v.pure, share) })),
-  // 冰中火: what fills the gauge and the damage to HP, a burst's too (global buffs enemy_damage_scale[ep], enemy_take_element_damage_up[fix])
-  rogue_6_relic_fight_21: enemyMods((v, share) => { const mul = partOf(1 + v.elem, share); return { elemTakenMul: mul, elementalTakenMul: mul }; }),
   rogue_1_relic_a02: enemyAtk, rogue_1_relic_a03: enemyAtk, rogue_1_relic_a04: enemyAtk,
   rogue_1_relic_a06: enemyDef, rogue_1_relic_a07: enemyDef,
   ...Object.fromEntries(ENEMY_HP_RELICS.map((id) => [id, enemyHp])),
@@ -649,8 +653,6 @@ export const BATTLE_RELICS = Object.freeze({
   rogue_1_relic_sp05: allTakers((v) => ({ healingTakenMul: 1 + v.heal, hpRegenPct: v.heal, elemTakenMul: 1 - v.elem })),
   // 女皇之愿
   rogue_1_relic_n05: allTakers((v) => ({ dodgePhys: v.dodge, dodgeArts: v.dodge })),
-  // 乌萨斯毡毯
-  rogue_2_relic_fight_152: allTakers((v) => ({ elemTakenMul: 1 - v.elem }), isMeleeUnit),
   // 折戟-破釜沉舟
   rogue_1_relic_p10: meleeOps((v) => ({ own: { atk: v.atk, def: -v.def }, aspd: v.aspd })),
   // 捕鳞蓑: the camouflage itself goes while the unit blocks (buff template rogue_2_camouflage), first given at the first look
@@ -750,6 +752,8 @@ export const BATTLE_RELICS = Object.freeze({
   rogue_6_relic_fight_14: following(hpLost, (v, x) => directMods({ atk: v.atk * x }), isOp, { every: HP_READ }),
   // 止痛片: the SP recovery attribute, which the skills that recover SP over time read (rogue_6_hp_ratio_to_attr_add[sp_recover]: SP_RECOVERY_PER_SEC)
   rogue_6_relic_fight_15: following(hpLost, (v, x) => ({ spRecoveryFlat: v.sp * x }), isOp, { every: HP_READ }),
+  // 手镯轮: the operators alone (its `selector.profession`; rogue_5_get_atk_when_blocked[stack], one step at most)
+  rogue_5_relic_legacy_154: following((u) => u.blocking.length > 0, (v) => directMods({ atk: v.atk })),
   // 荣耀绶带
   rogue_1_relic_q33: following((u) => u.blocking.length === 1, (v) => directMods({ atk: v.atk }), isUnit),
   // 鸣脊兽: a look a second from the deployment on (global buff rogue_5_attack_speed_up_not_in_skill, `triggerInterval` 1, the
@@ -789,8 +793,13 @@ export const BATTLE_RELICS = Object.freeze({
     dealtBy(isOp, (u, e, v, type) => (isPhysOrArts(type) && e.blockedBy === u ? 1 + v.dealt : 1), true)(battle, h);
   },
   // 战术背心: a 屏障 with something left; a 护盾 that stops whole hits has no such value (buff template
-  // rogue_6_char_shield_damage_scale, FilterByShieldValue > 0) [ASSUMED·CN: the node is not in the EN client, read by its fields]
-  rogue_6_relic_fight_9: dealtBy(isOp, (u, target, v) => (u.s.shield > 0 ? 1 + v.dmg : 1), true),
+  // rogue_6_char_shield_damage_scale, FilterByShieldValue > 0) [ASSUMED·CN: the node is not in the EN client, read by its fields].
+  // The 屏障 of its own at the start of the battle is the maintainer's (decision 2026-12-30), for its seconds: an operator
+  // nothing hits would keep it, and the damage, the whole battle
+  rogue_6_relic_fight_9(battle, h) {
+    startBarrier(isOp, (u) => forAWhile(battle, h, u, null, { shield: barrierOf(h, u) }))(battle, h);
+    dealtBy(isOp, (u, target, v) => (u.s.shield > 0 ? 1 + v.dmg : 1), true)(battle, h);
+  },
   // Blaze的电锯 / Scout的狙击镜: linear, the most on the spot and none from `dist` tiles on / none up to `from` and the most from `to` on
   rogue_6_relic_legacy_123: dealtByDistance((d, v) => 1 - d / v.dist),
   rogue_1_relic_n14: dealtByDistance((d, v) => (d - v.from) / (v.to - v.from)),
@@ -826,6 +835,18 @@ export const BATTLE_RELICS = Object.freeze({
   // (rogue_6_char_kill_target[hp]: HealViaMaxHpRatio with `_ignoreHealFree`, its modifier event not skipped)
   rogue_6_relic_fight_6: (battle, h) => onKnockOut(battle, h, (u) => { battle.heal(null, u, u.s.maxHp * h.relic.values.heal, { self: true, ignoreHealFree: true }); }),
   rogue_6_relic_fight_27: skillEndSp, rogue_6_relic_fight_28: skillEndSp,
+  // 衣卡兹: once a deployment — a global buff without `add_times`, which the unit takes anew each time it is born and which
+  // ends itself at the first ON_SKILL_FINISH, leaving a buff of 0.1 s that gives the SP as it runs out: any SP type, not
+  // forced (buff templates charge_sp_when_first_skill_end, …[core]; official client). An operator knocked out with its skill on has left
+  rogue_4_relic_fight_24(battle, h) {
+    const key = `relic:${h.relic.id}`;
+    onDeploy((u) => { battle.addBuff(u, { key, refresh: 'replace' }); })(battle, h);
+    battle.on('skillEnd', (/** @type {{ unit: Unit, reason?: string }} */ { unit: u, reason }) => {
+      if (reason === 'death' || !u.alive || !u.findBuff(key)) return;
+      battle.removeBuff(u, key);
+      battle.addBuff(u, { key: `${key}:core`, duration: 0.1, onExpire: () => { u.skill?.gainSp(h.relic.values.sp, 'relic'); } });
+    });
+  },
   // 刻勋之手: the active core bond with the most layers as the battle starts
   rogue_2_relic_fight_131(battle, h) {
     const v = h.relic.values, bond = topCoreBond(battle, h.playerId);
@@ -861,21 +882,26 @@ export const BATTLE_RELICS = Object.freeze({
     onHurt(give)(battle, h);
     onVoid(battle, h, give);
   },
+  // 老磨盘: a step at everything ON_TAKE_DAMAGE runs for — a hit a barrier stopped or a dodged one, element damage too — on
+  // the summons as well (global buff rogue_5_attribute_up_when_take_damage: no filter, no `selector.profession`); a buff of
+  // the unit's own, gone as it leaves the field
+  rogue_5_relic_legacy_155(battle, h) {
+    const v = h.relic.values, key = `relic:${h.relic.id}`;
+    const step = (/** @type {Unit} */ u) => { if (!switching(u)) battle.addBuff(u, { key, refresh: 'stack', stacks: 1, maxStacks: v.max, mods: { aspd: v.aspd } }); };
+    onHurt(step, takesBuff)(battle, h);
+    onVoid(battle, h, step, takesBuff);
+    battle.on('rejoin', ({ unit }) => { battle.removeBuff(unit, key); });
+  },
   // 妙用涂鸦: whoever's enemy it is [ASSUMED·자료 없음: on a field of two — the text says 每次有敌人]
   rogue_4_relic_fight_30(battle, { playerId, relic }) {
     battle.on('enemyLeak', () => { for (const u of playerOps(battle, playerId)) if (onField(u)) u.skill?.gainSp(relic.values.sp, 'relic'); });
   },
 
-  // 皇族金胸针: the hit it stops is the battle's, a redeployment brings no other. The RES is written before the battle, the
-  // hit is a global buff's: a `switching` summon has it as it first stands up
+  // 皇族金胸针: the RES is written before the battle; the hit it stops is a global buff's, a new one at every deployment
+  // (damage_block_once, a GlobalBuff without `add_times`: Unit.OnBorn takes it anew)
   rogue_1_relic_n09(battle, h) {
-    const { res: resFlat, hits: shieldHits } = h.relic.values;
-    /** The summons that never had it. @type {WeakSet<Unit>} */
-    const late = new WeakSet();
-    const put = (/** @type {Unit} */ u, /** @type {boolean} */ hit) => buffOps(battle, h, [u], { resFlat }, hit ? { shieldHits } : undefined);
-    eachUnit(battle, h, isUnit, (u) => { late.add(u); put(u, takesBuff(u)); });
-    battle.on('deploy', ({ unit }) => { if (late.has(unit) && switching(unit)) put(unit, false); }, { priority: AFTER_KIT });
-    battle.on('rejoin', ({ unit }) => { if (unit.kind === 'token' && late.delete(unit)) put(unit, true); });
+    allUnits((v) => ({ resFlat: v.res }))(battle, h);
+    onDeploy((u) => { battle.addBuff(u, { key: `relic:${h.relic.id}:hit`, refresh: 'replace', shieldHits: h.relic.values.hits }); }, takesBuff)(battle, h);
   },
   // 留春: its selection is the enemies' own side's (onGoal); one already 寒冷 or 冻结 gets none, so this cold never makes a
   // 冻结 (buff template enemy_finish_aoe_cold_enemy[buff])
@@ -987,46 +1013,6 @@ export const BATTLE_RELICS = Object.freeze({
     battle.on('hpDamage', (c) => {
       if (isGroundOp(c.target) && c.target.ownerId === h.playerId) c.amount = Math.min(c.amount, c.target.s.maxHp * v.cap);
     }, { priority: BUFF_PRIO.LOWEST });
-  },
-  // 河谷祭祈: four global buffs on every enemy (rogue_6_enemy_ep_break_fix[dark] / [fire] / [sanity] / [water], buff
-  // templates rogue_6_ep_*_fix). ON_TAKE_DAMAGE scales the burst's own 元素伤害 — the modifier keyed
-  // ep_break_damage_enemy_dark / _fire / _sanity: 凋亡's per second, 灼燃's and 神经's hit; 侵蚀's has no key and no scale.
-  // ON_EP_BREAK_START of its element adds a buff that ON_EP_BREAK_FINISH ends (a derived buff: it lasts as long as the
-  // unit's burst): 凋亡 an `attr_down[atk]` of priority 1001, a final ATK multiplier that turns every other buff of that
-  // override group off — the burst's own 虚弱, the operators' (buffs.js ATK_DOWN); 灼燃 RES; 神经 a look every second, the first a second in, that deals 元素伤害
-  // while the enemy holds 麻痹 (not the keyed modifier: not scaled). 侵蚀's is no derived buff and never ends: DEF, and a
-  // 无来源 physical hit at each of its first `hits` triggers (interval 0.03 s, one trigger a tick at most, the first on the
-  // buff's first tick); each burst adds one more (`disableOverride`).
-  rogue_6_relic_fight_22(battle, h) {
-    const v = h.relic.values, key = enemyKey(h), ended = ['atk', 'res', 'palsy'].map((k) => `${key}:${k}`);
-    /** @type {WeakMap<Unit, number>} */
-    const its = new WeakMap();
-    onEnemies(battle, h, (e, share) => { its.set(e, share); });
-    /** @type {Readonly<Record<string, number>>} */
-    const scale = { apoptosis: v.dark, burn: v.fire, neural: v.neural };
-    battle.on('takeDamage', (/** @type {{ target: Unit, amount: number, dmg: DamageInfo }} */ c) => {
-      const share = its.get(c.target), { dmg } = c;
-      const mul = share && dmg.sourceless && dmg.type === 'elemental' && dmg.tags.includes('burst') ? scale[dmg.element ?? ''] : 0;
-      if (mul) c.amount *= partOf(mul, /** @type {number} */ (share));
-    });
-    const hurt = (/** @type {Unit} */ e, /** @type {number} */ share, /** @type {Record<string, unknown>} */ dmg) =>
-      battle.dealDamage(null, e, { mul: share, sourceless: true, ignoreSelect: true, tags: ['dot', 'relic:rite'], ...dmg });
-    let bursts = 0;
-    battle.on('elementBurst', (/** @type {{ target: Unit, element: string }} */ { target: e, element }) => {
-      const share = its.get(e);
-      if (!share) return;
-      if (element === 'apoptosis') battle.addBuff(e, { key: ended[0], refresh: 'replace', mods: { atkMul: partOf(1 - v.atk, share) }, group: ATK_DOWN, groupPrio: 1001 });
-      else if (element === 'burn') battle.addBuff(e, { key: ended[1], refresh: 'replace', mods: { resFlat: -v.res * share } });
-      else if (element === 'neural') {
-        battle.addBuff(e, { key: ended[2], refresh: 'replace', interval: 1, onTick: () => { if (e.findBuff('palsy')) hurt(e, share, { amount: v.palsy, type: 'elemental', element }); } });
-      } else if (element === 'erosion') {
-        battle.addBuff(e, { key: `${key}:def`, refresh: 'stack', stacks: 1, maxStacks: 1e6, mods: { defFlat: -v.def * share } });
-        const hits = `${key}:hits:${++bursts}`;
-        let left = v.hits;
-        battle.addBuff(e, { key: hits, interval: TICK, onTick: () => { hurt(e, share, { amount: v.phys, type: 'phys' }); if (--left <= 0) battle.removeBuff(e, hits); } });
-      }
-    });
-    battle.on('elementBurstEnd', (/** @type {{ target: Unit }} */ { target: e }) => { if (its.has(e)) for (const k of ended) battle.removeBuff(e, k); });
   },
   // 染血辞典: a hit that would knock the operator out is held at 1 HP and sets it off too, unless something else saved it
   // (buff template rogue_6_shield_hp_ratio: ConsumeTrySetHpZeroModifier `_dontConsumeWhenUndeadable`, then its trigger);

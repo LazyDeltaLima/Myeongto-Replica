@@ -21,9 +21,9 @@ test('every relic of the table has a handler', () => {
     'these relics do nothing: add a handler to server/sim/content/relics.js (docs/rules/sim.md 「임계의 유물」)');
 });
 
-test('the table: 128 relics, three grades, names of their own, texts whose numbers are the record\'s', () => {
-  assert.deepEqual([1, 2, 3].map((g) => ASCENSION_RELICS.filter((r) => r.grade === g).length), [47, 42, 39]);
-  for (const key of ['id', 'name']) assert.equal(new Set(ASCENSION_RELICS.map((r) => r[key])).size, 128, key);
+test('the table: 130 relics, three grades, names of their own, texts whose numbers are the record\'s', () => {
+  assert.deepEqual([1, 2, 3].map((g) => ASCENSION_RELICS.filter((r) => r.grade === g).length), [46, 44, 40]);
+  for (const key of ['id', 'name']) assert.equal(new Set(ASCENSION_RELICS.map((r) => r[key])).size, 130, key);
   assert.equal(ASCENSION_RELICS.filter((r) => r.weakensEnemies).length, 21);
   // `bond`: the relics that count as members name their bond here and nowhere else (the server's handler and the bond
   // popup's relic row read it); every other relic has none
@@ -47,7 +47,7 @@ test('the table: 128 relics, three grades, names of their own, texts whose numbe
     }
   }
   const text = (id) => format(ascensionRelic(id).desc, relicDescParams(ascensionRelic(id)));
-  assert.equal(text('rogue_1_relic_q25'), '处于晕眩、冻结、束缚的敌人每秒受到1000点法术伤害，层数最高的核心盟约每有1层，该伤害+1.5%');
+  assert.equal(text('rogue_1_relic_q25'), '处于晕眩、冻结、束缚的敌人每秒受到1400点法术伤害，层数最高的核心盟约每有1层，该伤害+1.5%');
   assert.equal(text('rogue_6_relic_artifact_7'), '所有干员最终攻击力+2%；本局中干员每击倒1名敌人，所有干员攻击力+0.4%（最多+100%）');
 });
 

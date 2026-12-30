@@ -13,7 +13,7 @@ import { atPrep, battleOf, hold, melee, modsOf, near, normalSpec, opsOf, ranged 
 
 const THREAD = 'rogue_5_relic_legacy_158', TORCH = 'rogue_3_relic_fight_20', HORN = 'rogue_3_relic_fight_19', ALONE = 'rogue_4_relic_book_5',
   GEORGE = 'rogue_2_relic_fight_140', AGENT = 'rogue_2_relic_fight_141', COCOA = 'rogue_6_relic_fight_14', PILLS = 'rogue_6_relic_fight_15',
-  SAND = 'rogue_3_relic_book_5', SASH = 'rogue_1_relic_q33', RIDGE = 'rogue_5_relic_legacy_156', WALLEYE = 'rogue_5_relic_fight_17',
+  SAND = 'rogue_3_relic_book_5', SASH = 'rogue_1_relic_q33', BANGLE = 'rogue_5_relic_legacy_154', RIDGE = 'rogue_5_relic_legacy_156', WALLEYE = 'rogue_5_relic_fight_17',
   RIOT = 'rogue_6_relic_fight_24', ELDER = 'rogue_5_relic_blockg_2',
   JUJUBE = 'rogue_5_relic_blockg_1', VEST = 'rogue_6_relic_fight_9', CHAINSAW = 'rogue_6_relic_legacy_123', SCOPE = 'rogue_1_relic_n14';
 const V = (id) => ascensionRelic(id).values;
@@ -186,13 +186,15 @@ test('the stats preview shows them on every operator as the deployment stands, w
   m.dispose();
 });
 
-test('荣耀绶带: while exactly one enemy is blocked', () => {
+test('荣耀绶带: while exactly one enemy is blocked; 手镯轮: one or more, one step', () => {
   const { m, ps } = atPrep();
-  const { b, ops, e } = fight(m, ps, [SASH]);
+  const { b, ops, e } = fight(m, ps, [SASH, BANGLE]);
   const u = ops.find(melee), read = (blocking) => { u.blocking = blocking; b.emit('tick', { dt: 0 }); return modOf(u, SASH); };
-  assert.equal(read([]), null);
+  assert.equal(read([]) ?? modOf(u, BANGLE), null);
   assert.deepEqual(read([e]), { atkPct: V(SASH).atk });
+  assert.deepEqual(modOf(u, BANGLE), { atkPct: V(BANGLE).atk });
   assert.equal(read([e, e]), null);
+  assert.deepEqual(modOf(u, BANGLE), { atkPct: V(BANGLE).atk });
   m.dispose();
 });
 
@@ -357,7 +359,7 @@ test('枣面: physical and Arts damage between an operator and the enemies it bl
 
 test('战术背心: every type of damage of an operator while its 屏障 has something left, not for a 护盾 of whole hits', () => {
   const { m, ps } = atPrep();
-  const { ratio } = scales(m, ps, VEST, ({ b, ops }, i, buff) => { b.removeBuff(ops[i], 'test:shield'); if (buff) b.addBuff(ops[i], { key: 'test:shield', ...buff }); });
+  const { ratio } = scales(m, ps, VEST, ({ b, ops }, i, buff) => { for (const key of [`relic:${VEST}:for`, 'test:shield']) b.removeBuff(ops[i], key); if (buff) b.addBuff(ops[i], { key: 'test:shield', ...buff }); });
   const more = Array(4).fill(1 + V(VEST).dmg), none = [1, 1, 1, 1];
   assert.deepEqual(ratio({ shield: 50 }), more);
   assert.deepEqual(ratio({ shieldHits: 2 }), none);

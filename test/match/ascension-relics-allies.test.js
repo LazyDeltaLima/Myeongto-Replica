@@ -26,7 +26,6 @@ const SETTLED = {
   ...Object.fromEntries(['a31', 'n04'].map((x) => [R1(x), [everyone, (v) => ({ hpRegenRatio: v.regen })]])),
   [R1('sp05')]: [everyone, (v) => ({ healingTakenMul: 1 + v.heal, hpRegenPct: v.heal, elemTakenMul: 1 - v.elem })],
   [R1('n05')]: [everyone, (v) => ({ dodgePhys: v.dodge, dodgeArts: v.dodge })],
-  [R2('152')]: [melee, (v) => ({ elemTakenMul: 1 - v.elem })],
   [R1('p10')]: [melee, (v) => ({ atkBaseMul: 1 + v.atk, defBaseMul: 1 - v.def, aspd: v.aspd })],
   [NIGHT]: [everyone, (v) => ({ atkBaseMul: 1 + v.atk, aspd: v.aspd })],
   [SERPENT]: [melee, (v) => ({ hpBaseMul: 1 + v.hp })],

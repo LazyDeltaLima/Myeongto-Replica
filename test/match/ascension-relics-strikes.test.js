@@ -78,7 +78,7 @@ test('“碎片大厦的回忆”, “童趣玩偶” and 悬丝傀儡: the laye
     later(b, 3.5);
     // each of the two relics deals its own, every second
     assert.equal(doll.length, s === 'sleep' || s === 'levitate' ? 0 : 6, s);
-    doll.forEach((x, i) => { const v = V(x.amount > 2800 ? DOLL : PUPPET); near(x.amount, v.dmg * (1 + v.layer * 200), 'a second'); assert.deepEqual([x.type, x.source], ['arts', null]); assert.ok(i % 2 === 0 || x.amount !== doll[i - 1].amount, 'one of each'); });
+    doll.forEach((x, i) => { const v = V(x.amount > V(PUPPET).dmg * (1 + V(PUPPET).layer * 200) + 1 ? DOLL : PUPPET); near(x.amount, v.dmg * (1 + v.layer * 200), 'a second'); assert.deepEqual([x.type, x.source], ['arts', null]); assert.ok(i % 2 === 0 || x.amount !== doll[i - 1].amount, 'one of each'); });
   }
   b.leak(out);
   near(goal[0].amount, V(SHARD).dmg * (1 + V(SHARD).layer * 200), 'at the goal');

@@ -14,7 +14,7 @@ import { DATA, makeMatch, give, legalTileFor, clearPieces } from './harness.js';
 
 const STAFF = 'rogue_2_relic_fight_155', PULSE = 'rogue_2_relic_fight_42', STATUE = 'rogue_1_relic_m06', SILENCE = 'rogue_1_relic_a10', DICE = 'rogue_1_relic_a08',
   TOKEN = 'rogue_1_relic_a04', AVENGER = 'rogue_1_relic_a25', TOTEM = 'rogue_3_relic_fight_26',
-  FIRE = 'rogue_6_relic_fight_21', RITE = 'rogue_6_relic_fight_22';
+  VEIL = 'rogue_4_relic_fight_19', ORIGIN = 'rogue_4_relic_fight_11';
 const V = (id) => ascensionRelic(id).values;
 const ASC = { difficulty: 'ABYSS', ruleset: 'ascension', ascension: 1, clientCombat: true, seed: 7 };
 const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-6 * Math.max(1, Math.abs(b)), `${what}: ${a}, not ${b}`);
@@ -33,8 +33,7 @@ function enemiesOf(spec, seconds = 40) {
 /** What one relic makes of an enemy's numbers, the whole of it. */
 const EFFECT = {
   hp: (v) => ({ maxHp: 1 - v.hp }), atk: (v) => ({ atk: 1 - v.atk }), def: (v) => ({ def: 1 - v.def }), speed: (v) => ({ moveSpeed: 1 - v.speed }),
-  phys: (v) => ({ physTakenMul: 1 + v.phys }), arts: (v) => ({ artsTakenMul: 1 + v.arts }), pure: (v) => ({ trueTakenMul: 1 + v.pure }),
-  elem: (v) => ({ elemTakenMul: 1 + v.elem, elementalTakenMul: 1 + v.elem }),
+  phys: (v) => ({ physTakenMul: 1 + v.phys }), arts: (v) => ({ artsTakenMul: 1 + v.arts, elemTakenMul: 1 + (v.elem ?? 0) }), pure: (v) => ({ trueTakenMul: 1 + v.pure }),
 };
 const mulOf = (id) => { const v = V(id), k = Object.keys(v).find((x) => x in EFFECT); return k ? EFFECT[k](v) : {}; };
 const aspdOf = (id) => V(id).enemyAspd ?? (id === STATUE ? V(id).aspd : 0);
@@ -62,10 +61,7 @@ test('a normal battle: every relic of the group on every enemy, nothing else mov
   const plain = enemiesOf(normalSpec(m, ps), 12);
   const group = ASCENSION_RELICS.filter((r) => r.weakensEnemies).map((r) => r.id);
   assert.equal(group.length, 21);
-  // 河谷祭祈 moves no number of an enemy that has not burst
-  hold(ps, RITE);
-  assert.deepEqual(enemiesOf(normalSpec(m, ps), 12)[0], plain[0]);
-  for (const id of group.filter((x) => x !== STAFF && x !== RITE)) {
+  for (const id of group.filter((x) => x !== STAFF)) {
     hold(ps, id);
     const got = enemiesOf(normalSpec(m, ps), 12), mul = mulOf(id);
     assert.ok(Object.keys(mul).length || aspdOf(id), id);
@@ -86,28 +82,25 @@ test('a normal battle: every relic of the group on every enemy, nothing else mov
   m.dispose();
 });
 
-test('冰中火: more in the gauge and more damage to HP — an attack\'s, a burst\'s — beside a 元素脆弱, no other damage', () => {
+test('讴歌者面纱 and 灾难之源: more Arts damage and more in the gauge, no more of the 元素伤害 itself; the Arts part adds up with the other relics\'', () => {
   const { m } = atPrep({ mode: 'solo' });
   const ps = m.alivePlayers()[0];
   const run = (...ids) => {
     hold(ps, ...ids);
-    const b = battleOf(normalSpec(m, ps));
-    while (!b.enemies.some((e) => e.alive && e.deployed)) b.step();
-    const e = b.enemies.find((x) => x.alive && x.deployed);
-    e.base.maxHp = e.hp = 1e6;
-    e.markDirty();
-    const lost = (dmg) => { const hp = e.hp; b.dealDamage(null, e, { amount: 100, canDodge: false, ...dmg }); return hp - e.hp; };
-    const out = [lost({ type: 'true' }), lost({ type: 'elemental' })];
+    const { b, e } = withEnemy(normalSpec(m, ps));
+    const lost = (dmg) => { const hp = e.hp; b.dealDamage(null, e, { amount: 1000, canDodge: false, ...dmg }); return hp - e.hp; };
+    const out = [lost({ type: 'true' }), lost({ type: 'elemental' }), lost({ type: 'arts' })];
     b.dealDamage(null, e, { type: 'element', element: 'burn', amount: 100 });
     out.push(e.elem.burn);
-    b.applyStatus(e, 'elemFragile', { duration: 5, value: 0.2 });
-    out.push(lost({ type: 'elemental' }), lost({ type: 'element', element: 'burn', amount: 5000 }));
     assert.deepEqual(b.errors ?? [], []);
     return out;
   };
-  const plain = run(), more = 1 + V(FIRE).elem;
+  const plain = run(), arts = 'rogue_1_relic_a27';
   assert.ok(plain.every((x) => x > 0), `${plain}`);
-  run(FIRE).forEach((x, i) => near(x, plain[i] * (i ? more : 1), ['True', 'Elemental', 'the gauge', 'with 元素脆弱', 'the burst'][i]));
+  for (const ids of [[VEIL], [ORIGIN], [VEIL, ORIGIN], [arts, ORIGIN], [ORIGIN, arts]]) {
+    const more = [1, 1, 1 + ids.reduce((n, id) => n + V(id).arts, 0), ids.reduce((n, id) => n * (1 + (V(id).elem ?? 0)), 1)];
+    run(...ids).forEach((x, i) => near(x, plain[i] * more[i], `${ids} ${['True', 'Elemental', 'Arts', 'the gauge'][i]}`));
+  }
   m.dispose();
 });
 
@@ -120,9 +113,7 @@ function withEnemy(spec, pick = () => true) {
   e.markDirty();
   e.hp = e.s.maxHp;
   b.applyStatus(e, 'bind', { duration: 1000, force: true });
-  const burst = (element) => { const hp = e.hp; b.dealDamage(null, e, { type: 'element', element, amount: 1e5 }); return hp - e.hp; };
-  const pass = (seconds) => { const hp = e.hp; for (let i = Math.round(seconds * 30); i--;) b.step(); return hp - e.hp; };
-  return { b, e, burst, pass };
+  return { b, e };
 }
 
 test('移云者图腾: two weight levels less for as long as a 失重 is on the enemy, whoever gave it', () => {
@@ -144,102 +135,6 @@ test('移云者图腾: two weight levels less for as long as a 失重 is on the 
   };
   assert.deepEqual(weights(), [5, 3, 4, 5]);
   assert.deepEqual(weights(TOTEM), [5, 1, 2, 5], why);
-  m.dispose();
-});
-
-test('河谷祭祈: the four bursts on an enemy are the given numbers, for as long as the burst; the base ones without it', () => {
-  const { m } = atPrep({ mode: 'solo' });
-  const ps = m.alivePlayers()[0], v = V(RITE), why = 'cause: relics.js rogue_6_relic_fight_22 (docs/rules/sim.md 「임계의 유물」)';
-  assert.deepEqual(v, { dark: 7.5, atk: 0.3, fire: 11.4, res: 20, neural: 6, palsy: 3000, def: 120, hits: 10, phys: 4500 });
-  const run = (held, fn) => { hold(ps, ...held); const x = withEnemy(normalSpec(m, ps)); fn(x); assert.deepEqual(x.b.errors ?? [], []); };
-  // 灼燃: 7000 × 11.4, RES −20 −20 until the burst ends
-  run([], ({ e, burst, pass }) => { near(burst('burn'), 7000, 'base 灼燃'); near(e.s.res, 30, 'base RES'); pass(10.5); near(e.s.res, 50, 'RES back'); });
-  run([RITE], ({ e, burst, pass }) => {
-    near(burst('burn'), 79800, `灼燃 — ${why}`);
-    near(e.s.res, 10, 'RES −40');
-    near(pass(9), 0, 'nothing more');
-    near(e.s.res, 10, 'still');
-    pass(1.5);
-    near(e.s.res, 50, 'RES back with the burst');
-  });
-  // 神经: 6000 × 6; 3000 a second from the first second on while it holds 麻痹, to the burst's end
-  run([], ({ burst, pass }) => { near(burst('neural'), 6000, 'base 神经'); near(pass(12), 0, 'nothing more'); });
-  run([RITE], ({ b, e, burst, pass }) => {
-    near(burst('neural'), 36000, `神经 — ${why}`);
-    assert.equal(e.findBuff('palsy')?.stacks, 3);
-    near(pass(0.9), 0, 'the first look is a second in');
-    near(pass(0.2), 3000, 'at 1 s');
-    near(pass(2), 6000, 'each second');
-    b.removeBuff(e, 'palsy');
-    near(pass(2), 0, 'none without 麻痹');
-    b.applyStatus(e, 'palsy', { value: 1 });
-    near(pass(1), 3000, 'again with it');
-    pass(4.5);
-    near(pass(5), 0, 'none after the burst');
-  });
-  // 凋亡: 800 × 7.5 a second; final ATK × 0.7 in place of the burst's own 虚弱, which is back when a burst has none
-  run([], ({ e, burst, pass }) => { burst('apoptosis'); near(e.s.atk, 500, 'base 虚弱'); near(pass(1.05), 800, 'base 凋亡'); pass(15); near(e.s.atk, 1000, 'ATK back'); });
-  run([RITE], ({ e, burst, pass }) => {
-    near(burst('apoptosis'), 0, 'no hit at the start');
-    near(e.s.atk, 700, `凋亡 ATK — ${why}`);
-    near(pass(1.05), 6000, `凋亡 a second — ${why}`);
-    near(e.s.atk, 700, 'not the burst\'s own 虚弱 beside it');
-    near(pass(1), 6000, 'each second');
-    pass(8);
-    near(e.s.atk, 700, 'to the end');
-    pass(5.5);
-    near(e.s.atk, 1000, 'ATK back with the burst');
-    near(pass(3), 0, 'nothing after it');
-  });
-  // one override group (attr_down[atk]): of the burst's 虚弱, the operators' and the relic's only the strongest is on
-  const group = 'cause: ATK cuts that are attr_down[atk] in the client multiply (buffs.js ATK_DOWN, docs/rules/sim.md 「공격력 감소 `attr_down[atk]`」)';
-  run([], ({ b, e, burst, pass }) => {
-    b.applyStatus(e, 'weaken', { duration: 20, value: 0.3 });
-    near(e.s.atk, 700, 'an operator\'s 虚弱');
-    burst('apoptosis');
-    near(e.s.atk, 500, `the burst's is stronger — ${group}`);
-    pass(5.1);
-    near(e.s.atk, 1000 * (1 - 0.5 * 10 / 15), 'still, at 5 s');
-    pass(3);
-    near(e.s.atk, 700, `the operator's is the stronger at 8 s — ${group}`);
-    b.applyStatus(e, 'weaken', { duration: 2, value: 0.1, stackAs: 0.9 });
-    near(e.s.atk, 900, 'one that competes as 90 % is on, with its own 10 %');
-    pass(2.1);
-    near(e.s.atk, 700, 'the 30 % again');
-    pass(6);
-    near(e.s.atk, 700, 'after the burst');
-    pass(5);
-    near(e.s.atk, 1000, 'all over');
-  });
-  run([RITE], ({ b, e, burst, pass }) => {
-    b.applyStatus(e, 'weaken', { duration: 20, value: 0.5 });
-    b.applyStatus(e, 'weaken', { duration: 5, value: 0.1, stackAs: 0.9 });
-    burst('apoptosis');
-    near(e.s.atk, 700, `the relic's 1001 is above every one — ${group}`);
-    pass(14.5);
-    near(e.s.atk, 700, 'as long as the burst');
-    pass(1);
-    near(e.s.atk, 500, 'then the operator\'s');
-  });
-  // 侵蚀: 5000 as it is, DEF −120 −120 for good, ten Physical hits of 4500 on the next ten ticks
-  run([], ({ e, burst, pass }) => { near(burst('erosion'), 5000, 'base 侵蚀'); near(e.s.def, 380, 'base DEF'); near(pass(1), 0, 'nothing more'); });
-  run([RITE], ({ b, e, burst, pass }) => {
-    near(burst('erosion'), 5000, '侵蚀 is not scaled');
-    near(e.s.def, 260, `侵蚀 DEF — ${why}`);
-    const each = [];
-    for (let i = 0; i < 12; i++) { const hp = e.hp; b.step(); each.push(Math.round(hp - e.hp)); }
-    assert.deepEqual(each, [...Array(10).fill(4500 - 260), 0, 0], `侵蚀 hits — ${why}`);
-    pass(9);
-    near(e.s.def, 260, 'DEF stays after the burst');
-    near(burst('erosion'), 5000, 'a second burst');
-    near(e.s.def, 20, 'DEF −240 again');
-    near(pass(1), 10 * (4500 - 20), 'ten more hits');
-  });
-  // with 冰中火: its 元素伤害 +75 % on top, the 麻痹 seconds too
-  run([RITE, FIRE], ({ burst, pass }) => {
-    near(burst('neural'), 36000 * (1 + V(FIRE).elem), 'both');
-    near(pass(1.05), 3000 * (1 + V(FIRE).elem), 'the seconds');
-  });
   m.dispose();
 });
 
@@ -323,7 +218,7 @@ test('a leader field: half of a relic one of the pair holds, all of one both hol
     // (the last pick's card of the AI seats reaches the escorts: one that changes nothing measured here)
     for (const p of all) { hold(p); p.enemyCards = p.enemyCards.map((c) => (c.round === 10 ? { ...c, id: 'asc3_1_bleed' } : c)); }
     const pair = m.bossWaves[0].players.map((id) => m.players.get(id));
-    for (const p of pair.slice(0, holders)) hold(p, SILENCE, TOKEN, STATUE, AVENGER, TOTEM, FIRE, RITE);
+    for (const p of pair.slice(0, holders)) hold(p, SILENCE, TOKEN, STATUE, AVENGER, TOTEM, VEIL);
     h.drive(() => m.phase === 'FINAL_ASSAULT');
     assert.equal(m.phase, 'FINAL_ASSAULT');
     const left = (1 - V(SILENCE).hp) ** (holders / 4);
@@ -341,16 +236,9 @@ test('a leader field: half of a relic one of the pair holds, all of one both hol
       near(e.aspd, p.aspd - V(STATUE).aspd * share, 'ASPD');
       near(e.moveSpeed, p.moveSpeed * (1 - V(TOTEM).speed) ** share, 'speed');
       near(e.physTakenMul, p.physTakenMul * (1 + V(AVENGER).phys) ** share, 'Physical damage taken');
-      for (const k of ['elemTakenMul', 'elementalTakenMul']) near(e[k], p[k] * (1 + V(FIRE).elem) ** share, k);
+      near(e.artsTakenMul, p.artsTakenMul * (1 + V(VEIL).arts) ** share, 'Arts damage taken');
+      near(e.elemTakenMul, p.elemTakenMul * (1 + V(VEIL).elem) ** share, 'Elemental Injury taken');
     }
-    // 河谷祭祈 on an enemy of the pair's field: the scale's part, the addend's share
-    const x = withEnemy(spec, (u) => !u.isBoss);
-    near(x.burst('burn'), 7000 * ((1 + V(FIRE).elem) * V(RITE).fire) ** share, '灼燃');
-    near(x.e.s.res, 50 - 20 - V(RITE).res * share, 'RES');
-    x.pass(11);
-    near(x.burst('erosion'), 5000 * (1 + V(FIRE).elem) ** share, '侵蚀');
-    near(x.e.s.def, 500 - 120 - V(RITE).def * share, 'DEF');
-    near(x.pass(1), 10 * (V(RITE).phys - x.e.s.def) * share * (1 + V(AVENGER).phys) ** share, 'the hits (Physical: “复仇者” counts)');
     m.dispose();
   }
 });

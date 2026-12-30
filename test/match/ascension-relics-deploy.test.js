@@ -1,4 +1,4 @@
-// test/match/ascension-relics-deploy.test.js — the 13 临界 relics of 屏障, 护盾 and deployment (feat; server/sim/content/
+// test/match/ascension-relics-deploy.test.js — the 14 临界 relics of 屏障, 护盾 and deployment (feat; server/sim/content/
 // relics.js, docs/rules/sim.md 「임계의 유물」), in the battles a match builds. The numbers are read from
 // shared/ascensionRelics.js.
 import { test } from 'node:test';
@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { ascensionRelic } from '../../shared/ascensionRelics.js';
 import { atPrep, battleOf, everyone, hold, melee, near, normalSpec, opsOf, ranged } from './ascension-relics-board.js';
 
-const BROOCH = 'rogue_1_relic_n09', SWORD = 'rogue_1_relic_m05', GAG = 'rogue_2_relic_fight_129', SCALES = 'rogue_3_relic_fight_13',
+const VEST = 'rogue_6_relic_fight_9', BROOCH = 'rogue_1_relic_n09', SWORD = 'rogue_1_relic_m05', GAG = 'rogue_2_relic_fight_129', SCALES = 'rogue_3_relic_fight_13',
   TRIAL = 'rogue_2_relic_fight_138', SPECIAL = 'rogue_2_relic_fight_139', FORTRESS = 'rogue_2_relic_fight_133',
   WOOD = 'rogue_3_relic_fight_12', SHELTER = 'rogue_6_relic_fight_7', FLOWER = 'rogue_5_relic_custog_8',
   LEXICON = 'rogue_6_relic_fight_12', POLICY = 'rogue_6_relic_fight_8', FERTILIZER = 'rogue_6_relic_fight_13';
@@ -91,19 +91,34 @@ test('疗养体验卡, 疗养特供卡 and 铁卫-临时要塞: the first second
   m.dispose();
 });
 
-test('皇族金胸针: RES, and one hit a battle — not one a deployment', () => {
+test('皇族金胸针: RES the whole battle, and one hit a deployment', () => {
   const { m, ps } = atPrep();
   const { b, ops } = begun(m, ps, [BROOCH]);
   const bare = begun(m, ps, []).ops, [u, other] = ops;
   ops.forEach((x, i) => near(x.s.res, Math.min(100, bare[i].s.res + V(BROOCH).res), x.defId));
   const lost = () => { const hp = u.hp; b.dealDamage(null, u, HIT); return hp - u.hp; };
-  again(b, u);
-  assert.equal(lost(), 0, 'kept while it was not used');
-  assert.ok(lost() > 0);
-  again(b, u);
-  assert.ok(lost() > 0, 'used up');
+  for (const [how, go] of [['opening', () => {}], ['redeployed', () => again(b, u)], ['unused', () => again(b, u)], ['jump', () => jump(b, u)]]) {
+    go();
+    if (how === 'unused') continue; // … and deployed again: one hit still
+    assert.equal(lost(), 0, how);
+    assert.ok(lost() > 0, `${how}: used up`);
+  }
   assert.equal(buffOf(u, BROOCH).mods.resFlat, V(BROOCH).res);
-  assert.equal(buffOf(other, BROOCH).shieldHits, V(BROOCH).hits);
+  assert.equal(other.buffs.find((x) => x.key === `relic:${BROOCH}:hit`).shieldHits, V(BROOCH).hits);
+  noErrors(b);
+  m.dispose();
+});
+
+test('战术背心: a 屏障 as the battle starts, for its seconds, none at a redeployment', () => {
+  const { m, ps } = atPrep();
+  const { b, ops } = begun(m, ps, [VEST]), v = V(VEST), [u] = ops;
+  for (const x of ops) { near(forOf(x, VEST).shield, x.s.maxHp * v.shield, x.defId); assert.ok(Math.abs(forOf(x, VEST).timeLeft - v.t) < 0.1, 'its time'); }
+  again(b, u);
+  assert.equal(forOf(u, VEST), null);
+  later(b, v.t - 0.5);
+  assert.ok(ops.slice(1).every((x) => forOf(x, VEST) && x.s.shield > 0));
+  later(b, 0.6);
+  assert.ok(ops.every((x) => !forOf(x, VEST) && !(x.s.shield > 0)), 'over');
   noErrors(b);
   m.dispose();
 });

@@ -11,7 +11,7 @@ import { ascensionRelic } from '../../shared/ascensionRelics.js';
 import { atPrep, battleOf, hold, melee, near, normalSpec, opsOf } from './ascension-relics-board.js';
 
 const CAN = 'rogue_1_relic_q29', FURY = 'rogue_1_relic_q31', FIST = 'rogue_5_relic_fight_2', BITE = 'rogue_6_relic_fight_4',
-  NEEDLE = 'rogue_5_relic_fight_15', PINCER = 'rogue_6_relic_fight_6', PRAIRIE = 'rogue_6_relic_fight_27', REGOLA = 'rogue_6_relic_fight_28',
+  NEEDLE = 'rogue_5_relic_fight_15', PINCER = 'rogue_6_relic_fight_6', PRAIRIE = 'rogue_6_relic_fight_27', KAZ = 'rogue_4_relic_fight_24', MILL = 'rogue_5_relic_legacy_155', REGOLA = 'rogue_6_relic_fight_28',
   MERIT = 'rogue_2_relic_fight_131', GRUDGES = 'rogue_6_relic_artifact_7', LYRE = 'rogue_5_relic_legacy_162',
   FROZEN = 'rogue_3_relic_fight_4', BLOOM = 'rogue_1_relic_q22', DOODLE = 'rogue_4_relic_fight_30',
   RULER = 'rogue_5_relic_legacy_144', HUNTER = 'rogue_5_relic_legacy_145';
@@ -208,6 +208,52 @@ test('黄金平原 and 第一法则: SP as an operator\'s skill ends, each relic
   for (const [x, n] of ends) { const got = gains.get(x) ?? 0; assert.ok(got <= sum * n + 1e-6, x.defId); if (Math.abs(got - sum * n) < 1e-6) full++; }
   assert.ok(full >= 2, `${full} operators with every gift whole`);
   assert.deepEqual([...gains.keys()].filter((x) => !ends.has(x)), [], 'nobody without an end');
+  assert.deepEqual(b.errors ?? [], []);
+  m.dispose();
+});
+
+test('衣卡兹: SP once a deployment, a moment after the first skill ends (official client: a global buff each birth brings anew, ended by the first ON_SKILL_FINISH)', () => {
+  const { m, ps } = atPrep();
+  const { b, ops } = fight(m, ps, [KAZ]);
+  const got = [];
+  b.on('spGain', ({ unit, amount, reason }) => { if (reason === 'relic') got.push([unit, amount]); });
+  const u = ops.find((x) => castable(x) && !x.skill.active && x.skill.maxCharges === 1 && x.skill.spCost > V(KAZ).sp) ?? ops.find((x) => castable(x) && !x.skill.active && x.skill.maxCharges === 1);
+  const end = (reason = 'duration') => { u.skill.setSpTotal(0); got.length = 0; b.emit('skillEnd', { unit: u, skill: u.skill, reason }); };
+  const mine = () => got.filter(([x]) => x === u).map(([, n]) => n), whole = [Math.min(V(KAZ).sp, u.skill.spCost)];
+  for (const how of ['opening', 'redeployed']) {
+    if (how === 'redeployed') { b.kill(u, null); assert.ok(b.redeploy(u)); u.skill.active = false; }
+    end();
+    assert.deepEqual(mine(), [], `${how}: not at once`);
+    later(b, 0.2);
+    assert.deepEqual(mine(), whole, how);
+    end();
+    later(b, 0.2);
+    assert.deepEqual(mine(), [], `${how}: the second end`);
+  }
+  assert.deepEqual(b.errors ?? [], []);
+  m.dispose();
+});
+
+test('老磨盘: ASPD for everything that hits it — a dodged or cancelled hit and element damage too, no loss of HP — up to its most, from none again once knocked out', () => {
+  const { m, ps } = atPrep();
+  const { b, ops, e } = fight(m, ps, [MILL]);
+  const u = ops.find(melee), hit = { amount: 1, type: 'true', canDodge: false }, n = () => stepsOf(u, MILL);
+  b.removeBuff(u, `relic:${MILL}`);
+  b.loseHp(u, 1);
+  assert.equal(n(), 0, 'a loss of HP');
+  b.dealDamage(e, u, hit);
+  b.dealDamage(e, u, { amount: 1, type: 'element', element: 'burn' });
+  const stop = b.on('hit', ({ dmg }) => { dmg.cancel = true; }, { priority: 1000 });
+  b.dealDamage(e, u, hit);
+  b.off(stop);
+  assert.equal(n(), 3);
+  const was = u.s.aspd;
+  for (let i = 0; i < V(MILL).max + 2; i++) b.dealDamage(e, u, hit);
+  assert.equal(n(), V(MILL).max);
+  near(u.s.aspd, was + (V(MILL).max - 3) * V(MILL).aspd, 'ASPD');
+  b.kill(u, null);
+  assert.ok(b.redeploy(u));
+  assert.equal(n(), 0);
   assert.deepEqual(b.errors ?? [], []);
   m.dispose();
 });

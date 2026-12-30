@@ -59,8 +59,7 @@ export const FLAG_KEYS = Object.freeze([
 
 /**
  * The override group of the client's buff `attr_down[atk]` (its table row and `attr_down[atk][inf]`, one override key): every
- * ATK cut given as that buff — 虚弱 (STATUS.weaken), an enemy's 凋亡 burst (damage.js resolveBurst), 河谷祭祈's
- * (content/relics.js) — is in it, and one is on at a time. An ATK cut under a buff key of its own (山's) multiplies with it.
+ * ATK cut given as that buff — 虚弱 (STATUS.weaken), an enemy's 凋亡 burst (damage.js resolveBurst) — is in it, and one is on at a time. An ATK cut under a buff key of its own (山's) multiplies with it.
  */
 export const ATK_DOWN = 'attr_down[atk]';
 /**

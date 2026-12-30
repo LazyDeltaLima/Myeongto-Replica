@@ -33,6 +33,7 @@ const TEXT = Object.freeze({
   SP_RECOVERY: N_('所有自然回复技能的技力回复速度+{sp}/秒'),
   ENEMY_HP: N_('敌人最大生命值-{hp}%'),
   ENEMY_ARTS: N_('敌人受到的法术伤害+{arts}%'),
+  ENEMY_ARTS_INJURY: N_('敌人受到的法术伤害+{arts}%，受到的元素损伤+{elem}%'),
   ENEMY_PHYS: N_('敌人受到的物理伤害+{phys}%'),
   SPENT_ASPD: N_('本回合每消耗{funds}资金，本场战斗中所有我方单位攻击速度+{aspd}'),
   DEPLOY_ASPD: N_('所有干员部署后{t}秒内攻击速度+{aspd}'),
@@ -82,16 +83,15 @@ const TABLE = {
     rogue_5_relic_legacy_145: [N_('“法术杀手”'), N_('所有我方单位法术闪避+{dodge}%，闪避后{t}秒内攻击力+{atk}%（不可叠加）'), { dodge: 0.15, t: 6, atk: 0.3 }],
     rogue_3_relic_fight_12: [N_('活木甲'), N_('战斗开始时，我方近战单位获得相当于最大生命值{shield}%的屏障'), { shield: 0.3 }],
     rogue_5_relic_blockg_3: [N_('炭面'), N_('敌人首次被阻挡时恐惧{t}秒（领袖除外）'), { t: 2 }],
-    rogue_2_relic_fight_152: [N_('乌萨斯毡毯'), N_('我方近战单位受到的元素损伤-{elem}%'), { elem: 0.4 }],
     rogue_5_relic_legacy_158: [N_('虚实线团'), N_('周围8格内有其他我方单位的干员，防御力+{def}，法术抗性+{res}'), { def: 75, res: 5 }],
-    rogue_1_relic_q24: [N_('悬丝傀儡'), TEXT.STATUS_DAMAGE, { dmg: 700, layer: 0.015 }],
+    rogue_1_relic_q24: [N_('悬丝傀儡'), TEXT.STATUS_DAMAGE, { dmg: 1000, layer: 0.015 }],
     rogue_6_relic_fight_6: [N_('渴血钳兽'), N_('干员击倒敌人时，回复相当于最大生命值{heal}%的生命值'), { heal: 0.1 }],
     rogue_1_relic_q26: [N_('投币玩具'), TEXT.SPENT_ASPD, { funds: 3, aspd: 3 }],
-    rogue_2_relic_fight_138: [N_('疗养体验卡'), TEXT.DEPLOY_ASPD, { t: 10, aspd: 40 }],
+    rogue_2_relic_fight_138: [N_('疗养体验卡'), TEXT.DEPLOY_ASPD, { t: 15, aspd: 40 }],
     rogue_1_relic_sp05: [N_('涌动之餐'), N_('所有我方单位受到的治疗和生命回复效果+{heal}%，受到的元素损伤-{elem}%'), { heal: 0.3, elem: 0.3 }],
-    rogue_1_relic_n09: [N_('皇族金胸针'), N_('所有我方单位法术抗性+{res}，每场战斗抵挡{hits}次伤害'), { res: 15, hits: 1 }],
+    rogue_1_relic_n09: [N_('皇族金胸针'), N_('所有我方单位法术抗性+{res}，每次部署后抵挡{hits}次伤害'), { res: 15, hits: 1 }],
     rogue_1_relic_q13: [N_('《第二经济改革法》'), N_('所有干员初始技力+{sp}'), { sp: 18 }],
-    rogue_6_relic_fight_9: [N_('战术背心'), N_('拥有屏障的干员造成的伤害+{dmg}%'), { dmg: 0.4 }],
+    rogue_6_relic_fight_9: [N_('战术背心'), N_('战斗开始时，干员获得相当于最大生命值{shield}%的屏障，持续{t}秒；拥有屏障的干员造成的伤害+{dmg}%'), { shield: 0.15, t: 20, dmg: 0.4 }],
     rogue_3_relic_fight_30: [N_('藤蔓炮手'), N_('空中敌人被击倒时，对其周围的敌人造成相当于击倒者攻击力{atk}%的物理伤害'), { atk: 3, radius: 1.7 }],
     rogue_1_relic_r11: [N_('古旧钱币'), TEXT.FUNDS, { funds: 4 }],
     rogue_1_relic_r30: [N_('幸运硬币'), N_('每回合开始时额外获得{funds}资金'), { funds: 1 }],
@@ -104,15 +104,15 @@ const TABLE = {
     rogue_3_relic_fight_4: [N_('冰结的躯壳'), N_('近战干员受到伤害后{t}秒内攻击速度+{aspd}'), { t: 5, aspd: 40 }],
     rogue_1_relic_n05: [N_('女皇之愿'), N_('所有我方单位物理与法术闪避+{dodge}%'), { dodge: 0.15 }],
     rogue_3_relic_fight_2: [N_('“奉献”'), N_('远程干员攻击或治疗时，对攻击范围内随机一名敌人造成相当于攻击力{atk}%的法术伤害'), { atk: 0.15 }],
-    rogue_2_relic_fight_133: [N_('铁卫-临时要塞'), N_('近战干员部署后{t}秒内攻击力与防御力+{stat}%，阻挡数+{block}'), { t: 15, stat: 0.5, block: 1 }],
-    rogue_5_relic_custog_8: [N_('“见花”'), N_('干员释放技能时，获得相当于最大生命值{shield}%的屏障，持续{t}秒（不可叠加）'), { shield: 0.1, t: 10 }],
+    rogue_2_relic_fight_133: [N_('铁卫-临时要塞'), N_('近战干员部署后{t}秒内攻击力与防御力+{stat}%，阻挡数+{block}'), { t: 15, stat: 1, block: 1 }],
+    rogue_5_relic_custog_8: [N_('“见花”'), N_('干员释放技能时，获得相当于最大生命值{shield}%的屏障，持续{t}秒（不可叠加）'), { shield: 0.15, t: 10 }],
     rogue_3_relic_book_5: [N_('铁卫-垒沙'), N_('场上每有1名近战干员，所有我方单位受到的物理伤害-{phys}%（最多计{max}名）'), { phys: 0.03, max: 8 }],
     rogue_4_relic_fight_30: [N_('妙用涂鸦'), N_('每次有敌人进入目标点时，所有干员回复{sp}点技力'), { sp: 20 }],
     rogue_3_relic_fight_13: [N_('鳞皮壳盾'), N_('我方远程单位每次部署时获得护盾，可抵挡{hits}次伤害'), { hits: 2 }],
-    rogue_1_relic_n16: [N_('“聚焦”'), N_('战斗开始后每次部署我方单位时，对随机一名敌人及其周围造成相当于该单位攻击力{atk}%的法术伤害'), { atk: 3, radius: 1.5 }],
+    rogue_1_relic_n16: [N_('“聚焦”'), N_('战斗开始后每次部署我方单位时，对随机一名敌人及其周围造成相当于该单位攻击力{atk}%的法术伤害'), { atk: 5, radius: 1.5 }],
     rogue_2_relic_fight_147: [N_('“荣耀套餐”'), N_('我方单位被击倒时，周围4格的敌人晕眩{t}秒'), { t: 6, radius: 1.25 }],
-    rogue_6_relic_fight_27: [N_('黄金平原'), TEXT.SKILL_END_SP, { sp: 2 }],
-    rogue_6_relic_fight_21: [N_('冰中火'), N_('敌人受到的元素损伤与元素伤害+{elem}%'), { elem: 0.75 }],
+    rogue_6_relic_fight_27: [N_('黄金平原'), TEXT.SKILL_END_SP, { sp: 3 }],
+    rogue_4_relic_fight_19: [N_('讴歌者面纱'), TEXT.ENEMY_ARTS_INJURY, { arts: 0.1, elem: 0.5 }],
   },
   2: {
     rogue_6_relic_fight_12: [N_('染血辞典'), N_('干员生命值低于{hp}%时，获得相当于最大生命值{shield}%的屏障，每场战斗一次'), { hp: 0.1, shield: 1 }],
@@ -137,11 +137,11 @@ const TABLE = {
     rogue_6_relic_fight_7: [N_('“庇护”'), N_('战斗开始时，远程干员获得相当于最大生命值{shield}%的屏障'), { shield: 0.5 }],
     rogue_1_relic_q29: [N_('绿叶菜罐头'), TEXT.SKILL_ATK, { t: 1, atkFinal: 0.6 }],
     rogue_1_relic_q27: [N_('骑士戒律·新编'), TEXT.SPENT_ASPD, { funds: 3, aspd: 5 }],
-    rogue_2_relic_fight_139: [N_('疗养特供卡'), TEXT.DEPLOY_ASPD, { t: 10, aspd: 70 }],
+    rogue_2_relic_fight_139: [N_('疗养特供卡'), TEXT.DEPLOY_ASPD, { t: 15, aspd: 70 }],
     rogue_1_relic_m06: [N_('眼熟的雕像'), N_('敌人攻击速度-{aspd}'), { aspd: 15 }],
     rogue_3_relic_book_6: [N_('残弩-连珠'), N_('场上每有1名远程干员，所有我方单位攻击速度+{aspd}（最多计{max}名）'), { aspd: 4, max: 8 }],
     rogue_1_relic_a12: [N_('军团护心镜'), TEXT.DEF_MEMBERS, { def: 0.12, members: 1 }],
-    rogue_1_relic_q25: [N_('“童趣玩偶”'), TEXT.STATUS_DAMAGE, { dmg: 1000, layer: 0.015 }],
+    rogue_1_relic_q25: [N_('“童趣玩偶”'), TEXT.STATUS_DAMAGE, { dmg: 1400, layer: 0.015 }],
     rogue_1_relic_a07: [N_('迷迭香之拥'), TEXT.ENEMY_DEF, { def: 0.3 }],
     rogue_1_relic_r13: [N_('无瑕宝玉'), TEXT.FUNDS, { funds: 8 }],
     rogue_2_relic_fight_155: [N_('断杖-破解'), N_('场上每有1名远程干员，敌人法术抗性-{res}'), { res: 4 }],
@@ -156,10 +156,9 @@ const TABLE = {
     rogue_6_relic_cargo_17: [N_('羽蛇翁'), N_('地面干员最终最大生命值+{hp}%，且单次受到的伤害不会超过最大生命值的{cap}%'), { hp: 0.2, cap: 0.6 }],
     rogue_5_relic_legacy_156: [N_('鸣脊兽'), N_('技能未开启时，我方单位的攻击速度在{t}秒内逐渐提高，最多+{aspd}，技能结束时重新计算'), { t: 40, aspd: 40 }],
     rogue_6_relic_fight_28: [N_('第一法则'), TEXT.SKILL_END_SP, { sp: 4 }],
-    // 集成战略's record (×2.5, ×3.8, ×2, 1000, 1500), its damage three times as much (maintainer decision 2026-12-25); on this
-    // mode's bursts: 6000 a second, 79800, 36000, RES −40, DEF −240
-    rogue_6_relic_fight_22: [N_('河谷祭祈'), N_('敌人的元素损伤爆发增强。凋亡：每秒元素伤害×{dark}，爆发期间最终攻击力-{atk}%（取代爆发自身的虚弱）；灼燃：元素伤害×{fire}，爆发期间法术抗性额外-{res}；神经：元素伤害×{neural}，爆发期间持有麻痹时每秒受到{palsy}点元素伤害；侵蚀：防御力额外-{def}，并受到{hits}次{phys}点物理伤害'),
-      { dark: 7.5, atk: 0.3, fire: 11.4, res: 20, neural: 6, palsy: 3000, def: 120, hits: 10, phys: 4500 }],
+    rogue_4_relic_fight_11: [N_('灾难之源'), TEXT.ENEMY_ARTS_INJURY, { arts: 0.2, elem: 1 }],
+    rogue_5_relic_legacy_154: [N_('手镯轮'), N_('干员阻挡敌人时，攻击力+{atk}%'), { atk: 0.5 }],
+    rogue_4_relic_fight_24: [N_('衣卡兹'), N_('干员每次部署后，首次技能结束时回复{sp}点技力'), { sp: 30 }],
   },
   3: {
     rogue_1_relic_m10: [N_('“刀舞”'), N_('每场战斗开始时，随机一名干员最终攻击力与最终最大生命值+{stat}%'), { stat: 1 }],
@@ -201,6 +200,7 @@ const TABLE = {
     rogue_1_relic_n14: [N_('Scout的狙击镜'), N_('我方单位对敌人造成的伤害，距离越远越高（最多+{dmg}%）'), { dmg: 1, from: 1, to: 6 }],
     rogue_3_relic_fight_19: [N_('岩角号'), N_('周围4格内每有1名干员，攻击力+{atk}%'), { atk: 0.2 }],
     rogue_6_relic_fight_13: [N_('液体化肥'), N_('干员每次攻击或释放技能时，流失{lose}点生命值（至少保留1点），并获得{shield}点屏障（最多累积至最大生命值的{cap}%）'), { lose: 50, shield: 100, cap: 1 }],
+    rogue_5_relic_legacy_155: [N_('老磨盘'), N_('我方单位每次受到伤害（含闪避）或元素损伤时，攻击速度+{aspd}（最多{max}次，退场后清零）'), { aspd: 6, max: 10 }],
   },
 };
 
@@ -208,12 +208,12 @@ const TABLE = {
 const WEAKENS_ENEMIES = new Set([
   'rogue_1_relic_a23', 'rogue_1_relic_a24', 'rogue_1_relic_a25', // Physical damage taken
   'rogue_1_relic_a26', 'rogue_1_relic_a27', 'rogue_1_relic_a28', // Arts damage taken
-  'rogue_1_relic_q32', 'rogue_6_relic_fight_21', // True damage taken; Elemental Injury and Elemental damage taken
+  'rogue_4_relic_fight_19', 'rogue_4_relic_fight_11', // … and Elemental Injury taken
+  'rogue_1_relic_q32', // True damage taken
   'rogue_1_relic_a02', 'rogue_1_relic_a03', 'rogue_1_relic_a04', // ATK
   'rogue_1_relic_a09', 'rogue_1_relic_a08', 'rogue_1_relic_a10', // Max HP
   'rogue_1_relic_a06', 'rogue_1_relic_a07', 'rogue_2_relic_fight_155', // DEF, RES
   'rogue_1_relic_m06', 'rogue_2_relic_fight_42', 'rogue_3_relic_fight_26', // ASPD, movement speed
-  'rogue_6_relic_fight_22', // the Elemental Bursts on them
 ]);
 
 /** What the screens add to such a relic's description in a co-op match (maintainer decision 2026-12-23). */

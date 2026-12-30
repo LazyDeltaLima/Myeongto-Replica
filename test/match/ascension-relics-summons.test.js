@@ -10,10 +10,10 @@ import { field as seasonField } from '../helpers/seasonPieces.js';
 import { atPrep, battleOf, hold, near, normalSpec, opsOf } from './ascension-relics-board.js';
 
 const V = (id) => ascensionRelic(id).values;
-const [HP, DEF, REGEN, FEAST, DODGE, RULER, CARPET, ARMOUR, SCALES, CAPE, PILL, BROOCH, SAND, SASH, RIDGE, SEA, SNIPERS, FRISTON, SODA, THREAD, TORCH, ALONE,
+const [HP, DEF, REGEN, FEAST, DODGE, RULER, MILL, ARMOUR, SCALES, CAPE, PILL, BROOCH, SAND, SASH, RIDGE, SEA, SNIPERS, FRISTON, SODA, THREAD, TORCH, ALONE,
   JUJUBE, VEST, CHAINSAW, SCOPE, FOCUS, COMBO, HORN, LANCE, CYLINDER] = [
   'rogue_1_relic_a20', 'rogue_1_relic_a11', 'rogue_1_relic_a31', 'rogue_1_relic_sp05', 'rogue_1_relic_n05', 'rogue_5_relic_legacy_144',
-  'rogue_2_relic_fight_152', 'rogue_3_relic_fight_12', 'rogue_3_relic_fight_13', 'rogue_2_relic_fight_132', 'rogue_2_relic_fight_129',
+  'rogue_5_relic_legacy_155', 'rogue_3_relic_fight_12', 'rogue_3_relic_fight_13', 'rogue_2_relic_fight_132', 'rogue_2_relic_fight_129',
   'rogue_1_relic_n09', 'rogue_3_relic_book_5', 'rogue_1_relic_q33', 'rogue_5_relic_legacy_156', 'rogue_2_relic_fight_42',
   'rogue_3_relic_book_6', 'rogue_3_relic_fight_29', 'rogue_1_relic_q14', 'rogue_5_relic_legacy_158', 'rogue_3_relic_fight_20', 'rogue_4_relic_book_5',
   'rogue_5_relic_blockg_1', 'rogue_6_relic_fight_9', 'rogue_6_relic_legacy_123', 'rogue_1_relic_n14',
@@ -46,39 +46,43 @@ function field(ids, o = {}, pieceId = MELEE) {
   return { m, ps, b, piece, make, done: () => { assert.deepEqual(b.errors ?? [], []); m.dispose(); } };
 }
 const mod = (u, id) => u.buffs.find((x) => x.key === `relic:${id}`)?.mods ?? null;
+/** The hits the relic's 护盾 still stops (皇族金胸针's is beside its RES). */
+const hits = (u, id) => u.buffs.find((x) => x.key.startsWith(`relic:${id}`) && x.shieldHits)?.shieldHits;
 const own = (u) => u.buffs.find((x) => x.key === 'relic:own')?.mods ?? null;
 
 test('a relic of 我方单位: the board\'s summon and one made later have what an operator has, the HP full', () => {
   const ids = [HP, DEF, REGEN, FEAST, DODGE, RULER, BROOCH, SEA, SNIPERS, FRISTON, SODA];
-  const { ps, b, piece, make, done } = field(ids, { [FRISTON]: { perfects: 2 } });
+  const { ps, b, piece, make, done } = field([...ids, MILL], { [FRISTON]: { perfects: 2 } });
   const op = opsOf(b, ps)[0], later = make(MELEE), again = make(BOTH), trap = make(TRAP);
   for (const u of [piece, later, again]) {
     assert.deepEqual(own(u), own(op), u.defId);
     for (const id of ids.slice(2)) { assert.ok(mod(op, id), id); assert.deepEqual(mod(u, id), mod(op, id), `${u.defId} ${id}`); }
     near(u.s.maxHp, u.base.maxHp * (1 + V(HP).hp), 'max HP');
     near(u.hp, u.s.maxHp, 'full HP');
-    assert.equal(u.buffs.find((x) => x.key === `relic:${BROOCH}`).shieldHits, V(BROOCH).hits);
+    assert.equal(hits(u, BROOCH), V(BROOCH).hits);
   }
   assert.deepEqual([own(make(LOONG)), mod(make(LOONG), DODGE)], [null, null], 'no ally of an enemy record');
   // 香槟炸弹, of the category TRAP_OR_ITEM: the numbers written before the battle alone
   assert.deepEqual(own(trap), own(op));
   for (const id of ids.slice(2)) assert.deepEqual(mod(trap, id), [REGEN, BROOCH, SEA, FRISTON].includes(id) ? mod(op, id) : null, id);
-  assert.ok(!trap.buffs.find((x) => x.key === `relic:${BROOCH}`).shieldHits);
+  assert.ok(!hits(trap, BROOCH));
+  for (const u of [later, trap]) b.dealDamage(null, u, { amount: 1, type: 'true', canDodge: false });
+  assert.deepEqual([mod(later, MILL), mod(trap, MILL)], [{ aspd: V(MILL).aspd }, null], '老磨盘 (the hit 皇族金胸针 stops counts)');
   b.emit('dodge', { target: later });
   near(later.buffs.find((x) => x.key === 'relic:evade').mods.atkPct, V(RULER).atk, 'after a dodge');
   done();
 });
 
 test('the relics of a position: a summon for both kinds of tile is neither, one of the category TRAP_OR_ITEM takes none', () => {
-  const ids = [CARPET, ARMOUR, SCALES, CAPE, PILL];
+  const ids = [ARMOUR, SCALES, CAPE, PILL];
   const { b, piece, make, done } = field(ids);
   const has = (u) => ids.map((id) => u.buffs.some((x) => x.key === `relic:${id}`));
   while (b.waveT0 == null || b._prebuilt) b.step();
-  assert.deepEqual(has(piece), [true, true, false, false, true], 'melee, there as the battle starts');
-  assert.deepEqual(has(make(MELEE)), [true, false, false, false, true], 'melee, made later');
-  assert.deepEqual(has(make(RANGED)), [false, false, true, true, true], 'ranged');
-  assert.deepEqual(has(make(BOTH)), [false, false, false, false, true], 'both');
-  assert.deepEqual(has(make(TRAP)), [false, false, false, false, false], 'melee, TRAP_OR_ITEM');
+  assert.deepEqual(has(piece), [true, false, false, true], 'melee, there as the battle starts');
+  assert.deepEqual(has(make(MELEE)), [false, false, false, true], 'melee, made later');
+  assert.deepEqual(has(make(RANGED)), [false, true, true, true], 'ranged');
+  assert.deepEqual(has(make(BOTH)), [false, false, false, true], 'both');
+  assert.deepEqual(has(make(TRAP)), [false, false, false, false], 'melee, TRAP_OR_ITEM');
   done();
 });
 
@@ -181,8 +185,8 @@ test('every relic of the table: a summon carries something of it only if its tex
     b.emit('tick', { dt: 0 });
     piece.blocking = [];
     const got = [piece, make(RANGED)].some((u) => u.buffs.some((x) => x.key.startsWith('relic:')));
-    // 铁卫-垒沙, the two of the distance, “聚焦” and “荣耀套餐” have no buff, the 自然回复 texts name no unit
-    if (got) { reached++; assert.match(texts.get(id), /我方(近战|远程)?单位|所有自然回复技能/, id); } else if (![SAND, CHAINSAW, SCOPE, FOCUS, COMBO].includes(id)) assert.doesNotMatch(texts.get(id), /(所有|，|^)我方(近战|远程)?单位/, id);
+    // 铁卫-垒沙, the two of the distance, “聚焦” and “荣耀套餐” have no buff, 老磨盘 none before a hit, the 自然回复 texts name no unit
+    if (got) { reached++; assert.match(texts.get(id), /我方(近战|远程)?单位|所有自然回复技能/, id); } else if (![SAND, CHAINSAW, SCOPE, FOCUS, COMBO, MILL].includes(id)) assert.doesNotMatch(texts.get(id), /(所有|，|^)我方(近战|远程)?单位/, id);
     done();
   }
   assert.ok(reached >= 20, `${reached}`);
@@ -194,10 +198,10 @@ const SWITCH = 1;
 const until = (b, t) => { while (b.time < t - 1e-6) b.step(); };
 
 test('a summon that stands up (狼群): the global buffs reach it then, what is written before the battle at once; its fall is no death, its return no deployment', () => {
-  const ids = [REGEN, DODGE, RULER, CARPET, SNIPERS, SODA, PILL, BROOCH, RIDGE, FOCUS, COMBO];
+  const ids = [REGEN, DODGE, RULER, SNIPERS, SODA, PILL, BROOCH, RIDGE, FOCUS, COMBO];
   const { b, make, done } = field(ids);
-  const has = (u, id) => u.buffs.some((x) => x.key === `relic:${id}`), hits = (u, id) => u.buffs.find((x) => x.key === `relic:${id}`)?.shieldHits;
-  const late = [DODGE, RULER, CARPET, SNIPERS, SODA, PILL];
+  const has = (u, id) => u.buffs.some((x) => x.key === `relic:${id}`);
+  const late = [DODGE, RULER, SNIPERS, SODA, PILL];
   let strikes = 0;
   b.on('hit', ({ credit, dmg }) => { if (dmg.tags?.includes('relic:deploy') && credit?.defId === WOLF) strikes++; });
   const e = b.spawnEnemy('enemy_1000_gopro_2', { pos: [1, 1], mods: { hpMul: 1e6, speedMul: 0 } });
@@ -214,7 +218,6 @@ test('a summon that stands up (狼群): the global buffs reach it then, what is 
   near(mod(w, RIDGE).aspd, 3 * V(RIDGE).aspd / V(RIDGE).t, '鸣脊兽: a look a second from its standing up');
   assert.equal(strikes, 1, '“聚焦”: its deployment');
 
-  w.buffs.find((x) => x.key === `relic:${BROOCH}`).shieldHits = 0;
   [e.x, e.y] = [w.x, w.y];
   w.mem.shadows = 1;
   b.kill(w, null);
@@ -222,7 +225,7 @@ test('a summon that stands up (狼群): the global buffs reach it then, what is 
   assert.equal(e.buffs.find((x) => x.status === 'stun'), undefined, '“荣耀套餐”: no death');
   while (!w.alive) { assert.ok(b.time < t0 + 60); b.step(); }
   assert.deepEqual(late.filter((id) => !has(w, id)), []);
-  assert.deepEqual([hits(w, PILL), hits(w, BROOCH)], [V(PILL).hits, 0], 'back: 药枚 anew, 皇族金胸针 once a battle');
+  assert.deepEqual([hits(w, PILL), hits(w, BROOCH)], [V(PILL).hits, V(BROOCH).hits], 'back: both anew');
   until(b, b.time + 1);
   assert.equal(strikes, 1, '“聚焦”: no deployment');
   done();

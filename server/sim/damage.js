@@ -1263,7 +1263,7 @@ function resolveBurst(battle, source, target, el) {
       // 50 % 虚弱, 800 元素伤害 per second; each second the 虚弱 loses 50 % × 1 s ÷ 总持续时间 (PRTS 元素 「剩余时间 ÷ 总持续时间」;
       // the template's `atk_divid`).
       // The 虚弱 is the client's buff `attr_down[atk]` (template ep_break_dark[ratio_atk] makes it anew each second, its
-      // priority the cut's): in the override group of the operators' 虚弱 and 河谷祭祈's, where only the strongest is on
+      // priority the cut's): in the override group of the operators' 虚弱, where only the strongest is on
       // (buffs.js ATK_DOWN)
       const weak = (/** @type {number} */ seconds) => {
         const cut = c.weaken * Math.max(0, c.duration - seconds) / c.duration;
