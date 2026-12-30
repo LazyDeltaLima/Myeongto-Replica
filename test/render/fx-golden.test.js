@@ -3,7 +3,7 @@
 // of `<unit> <event kind> <prefabs> → <target>` lines the events start. A binding change (fxgame.js, fxmap.js, the extracted
 // modes.json / index.json) shows as the lines it adds (+) and drops (−): check those on screen, then
 // `node tools/fx-golden.mjs --update` and commit the file with the change. Default: the golden's fast subset;
-// GOLDEN_FULL=1 replays everything. Skips without the extracted effects (npm run setup).
+// GOLDEN_FULL=1 replays everything; the full run is due before an effect change is committed (test/golden/README.md). Skips without the extracted effects (npm run setup).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

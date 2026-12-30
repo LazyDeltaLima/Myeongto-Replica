@@ -39,6 +39,7 @@ import { whenPlays } from './fx/conds.js';
  * @property {(Record<string, RoleLists> | null)[]} [talentAtk]
  * @property {({ ally?: RoleLists, foe?: RoleLists } | null)[]} [sideFx]
  * @property {(AltFx | null)[]} [altFx]
+ * @property {({ loop?: number, groups?: { anim: string, cast?: string[], hit?: string[] }[] } | null)[]} [clipFx]
  * @property {(SkillFx | null)[]} [skills]
  * @property {Record<string, number>} [hitLoop]
  * @property {(string | null)[]} [modeStart]
@@ -778,9 +779,23 @@ export function defaultModeEffects(bind, prefabs, kitOwned = null) {
 // (char_modes.py from battle/prefabs/[uc]skills.ab); turn = the prefabs the client turns to the unit's facing.
 
 /**
+ * The effects the attacks of mode `n` play, wherever modes.json keeps them: the mode's lists (`tgtStart`: a shot's on its target
+ * as it leaves — 迷迭香 S2's rosmon_skill_02_range) and what left those lists for the one attack that plays it — a child of the
+ * mode's ability group (altFx), a clip's group (clipFx: 黑键 S3's ebnhlz_skill_03_start_A / _B / _C), a per-side child (sideFx).
+ * @param {ModeBind | null | undefined} bind modes.json entry
+ * @param {number} n
+ * @returns {string[]}
+ */
+export function attackEffects(bind, n) {
+  const groups = [...(bind?.altFx?.[n]?.groups || []), ...(bind?.clipFx?.[n]?.groups || []), bind?.sideFx?.[n]?.ally, bind?.sideFx?.[n]?.foe];
+  return [...[bind?.cast, bind?.hit, bind?.trail, bind?.input, bind?.tgtStart].flatMap((r) => r?.[n] || []),
+    ...groups.flatMap((/** @type {{ cast?: string[], hit?: string[], start?: string[], trail?: string[] } | undefined} */ g) => [...(g?.cast || []), ...(g?.hit || []), ...(g?.start || []), ...(g?.trail || [])])];
+}
+
+/**
  * What a skill activation plays on the caster: `start` once (each until its prefab ends), `loops` while the skill lasts —
  * the name mapping (effectsFor) ∪ the skill's own effects, minus
- *  - a prefab the operator's modes bind as an attack's cast / hit / trail: that attack's (수르트 S3's range is its hit on the
+ *  - a prefab the operator's modes bind to an attack (attackEffects): that attack's (수르트 S3's range is its hit on the
  *    target, 무에나 S3's range_01 the cast of each attack — 85d83c89's `_range` rule played them on the caster once more),
  *  - a prefab the skill puts on its targets or plays at its end (德克萨斯 S2's falling sword, 戴菲恩 S3's finisher pieces),
  *  - `kitOwned`: prefabs a kit event draws instead (余 S3's wall piece);
@@ -801,12 +816,9 @@ export function activationEffects(bind, prefabs, skillIndex, kitOwned = new Set(
   const n = attackMode(bind, true, skillIndex, sub) ?? -1;
   const sk = bind?.skills?.[skillIndex] || null;
   const has = (/** @type {readonly string[] | null | undefined} */ list) => (Array.isArray(list) ? list.filter((x) => pre.includes(x)) : []);
-  // (2026-10-16: `tgtStart`, a shot's effects on its target as it leaves — 迷迭香 S2's rosmon_skill_02_range looped on her)
-  // (2026-10-21) a skill that switches no mode (−1) attacks in the Default mode: only mode 0's are its attacks' — 能天使 S1's
-  // castLoop angle_skill_01_start is S2 / S3's mode cast too, never drawn during S1
-  const modeOwn = new Set(/** @type {('cast' | 'hit' | 'trail' | 'input' | 'tgtStart')[]} */ (['cast', 'hit', 'trail', 'input', 'tgtStart']).flatMap((r) => (n === -1 ? [(bind?.[r] || [])[0] || []] : bind?.[r] || []).flat()));
-  // (2026-10-21) and the own effects of an ability group's children (altFx), which left those lists
-  for (const a of n === -1 ? [bind?.altFx?.[0]] : bind?.altFx || []) for (const g of a?.groups || []) for (const x of [...(g.cast || []), ...(g.hit || []), ...(g.start || [])]) modeOwn.add(x);
+  // a skill that switches no mode (−1) attacks in the Default mode: only mode 0's are its attacks' — 能天使 S1's castLoop
+  // angle_skill_01_start is S2 / S3's mode cast too, never drawn during S1
+  const modeOwn = new Set((n === -1 ? [0] : (bind?.modes || []).map((_, k) => k)).flatMap((k) => attackEffects(bind, k)));
   // (2026-10-10) the effects of its projectile's lasting reach / aura (`zone`: 쏜즈 더 로드스타's token / range) sit at that
   // projectile — render/fxgame.js zoneFx; 85d83c89's `_range` name rule put thorn2_skill_02_range on her for the whole battle
   // (2026-11-06) `ready`: shown while the skill can be used (fxstatus.js readyHolds), not from its start by the `_buff` name rule

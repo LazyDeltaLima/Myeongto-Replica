@@ -2210,7 +2210,7 @@
   - S3(`lin_t_1_s_3`): 문턱 ×2 / ×2.5, 우선도 DEFAULT. 깨지는 것은 능력(`lin_t_1_s_3[common]`)이라 다음 틱에 터진다(PRTS 「伤害应用后」). 쓰러지는 타격에는 터지지 않는다. 공격으로 적을 쓰러뜨리면 0.2초 뒤(`lin_t_1_s_3[refresh]`)에 서 있는 유리벽은 터지고 남고, 깨져 있으면 바로 생긴다.
   - 재능 2: 유리벽이 다 막은 타격에도 굴린다(`BuffContainer.OnTakeDamage`는 취소된 피해에도 모든 버프를 돌림).
 - S1은 전환형이라 배치마다 한 번 켜고 유지한다(PRTS 卫戍协议/帮助). 끝 클립 `Skill_1_End`는 나오지 않는다.
-- 이펙트·소리: 유리벽 `lin_buff_01`(상태 `lin:glass`), 막음 `lin_block_01`, 깨짐 `lin_passive_range_01`(S3 `_02`)·`lin_passive_hit_01`, 소리 `lin_t_1[audio]`. S3 공격 클립 셋의 시전 이펙트는 공격마다만 나온다. [화면 미확인]
+- 이펙트·소리: 유리벽 `lin_buff_01`(상태 `lin:glass`), 막음 `lin_block_01`, 깨짐 `lin_passive_range_01`(S3 `_02`)·`lin_passive_hit_01`, 소리 `lin_t_1[audio]`. S3 공격 클립 셋의 시전 이펙트는 공격마다만 나온다(fx.md 「공격 묶음의 시전 이펙트」). [화면 미확인]
 - golden: 새 선발의 줄은 새 전투에서 시작한다(`tools/golden.mjs DIY_OPENS_BATTLE`) — 자리가 남은 앞 전투에 섞이면 저장된 전투가 움직인다.
 - 시험: `test/content/op_lin.test.js`(실제 경기 경로 포함).
 

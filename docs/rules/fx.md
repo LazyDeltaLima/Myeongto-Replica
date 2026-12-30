@@ -5601,6 +5601,15 @@ CN 11-08 갱신으로 바뀐 이펙트 번들 중 우리 추출물(EN)이 있는
 
 [화면 미확인] 시험: `test/render/aphris-line.test.js`, `test/content/op_aphris.test.js`.
 
+## 공격 묶음의 시전 이펙트 (2026-12-30, 공식 클라에서 확인)
+
+공격 능력의 `UberAnimationEffectEmitter`(`_replaceGroup`)나 대상 쪽별 자식이 든 시전 이펙트는 그 공격 때만 나온다(모두 `_startEvent` 2 = ON_CAST_START). 아래 스킬의 스킬 프리팹(`[uc]skills.ab` `skchr_*`)에는 `_castEffects`가 없고, 버프가 거는 이펙트도 `_buff`(하루카는 `haruka_s_3[talent]`의 `haruka_skill_03_range`도)뿐이다. 즉 스킬을 켤 때 따로 나오는 시작 이펙트가 없다. 우리는 `_start` 이름 규칙이 묶음의 변형들을 켤 때 한꺼번에 한 번 더 그렸다.
+
+- 에벤홀츠 S3 `ebnhlz_skill_03_start_A`·`_B`·`_C`, 외드레르 S2 `hodrer_skill_02_start_A_01`·`_B_01`, 하루카 S3 `haruka_skill_03_start`, 트라고디아 S2 `phatm2_skill_02_start_01`·`_02`, 린 S3 `lin_skill_03_start_A_01`·`_C_01`·`_range_01`.
+- 유키 마코토는 S1·S2·S3 모두: `makoto_skill_01_start_01`·`_02`, `makoto_skill_02_start_01`, `makoto_skill_03_p1_start_A_01`·`_B_01`은 페르소나 모드의 공격 것이고, 스킬 프리팹은 `makoto_s<n>_trigger` 버프만 건다.
+- 구현: `fxmap.js attackEffects`가 한 모드의 공격이 트는 이펙트를 `modes.json`의 모든 자리(`cast`·`hit`·`trail`·`input`·`tgtStart`·`altFx`·`clipFx`·`sideFx`)에서 모으고, `activationEffects`가 그것을 뺀다. 폼이 붙잡는 모드(`FORM_HELD_MODES`)의 것은 `fxgame.js activation`이 뺀다.
+- 재발 방지: `test/render/attack-group-fx.test.js`(모든 오퍼레이터 × 스킬, 그리고 위 스킬이 공격 때는 그대로 트는지). [화면 미확인]
+
 ## 함정 (2026-11-14, 관리자 결정 「회귀 방지」)
 
 이펙트 코드(`public/js/render/fxgame.js`·`fxplayer.js`·`fx/`)를 고치기 전에 읽는 목록. 한 번 값을 치른 원인만 적고, 시험이 지키는 것은 그 시험을 적는다(시험이 실패하면 메시지가 원인을 말한다). 새 줄은 시험·린트로 못 잡는 것만 더한다(`CONTRIBUTING.md` 2절 「Regression guards」).

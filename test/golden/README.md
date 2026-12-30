@@ -16,8 +16,12 @@ through.
   needs the extracted effects (skipped without them) and moves mostly with the effect bindings; after an intended binding
   change, `node tools/fx-golden.mjs --update` (docs/rules/fx.md 「이벤트 기록 골든」). A gameplay change can move it too
   (a unit that no longer casts, a device that no longer spawns), and its test checks only the fast subset by default, so
+  **the full `node tools/fx-golden.mjs` (about 2 minutes) is due before committing** a change to a file it imports — the
+  effect layer (`public/js/render/fx*.js`, `fx/`, its tables), the simulation (a status's `fxTag` moves no battle digest) —
+  or after re-extracting effects; the plain suite does not say so.
   `npm run golden:update` recomputes it for every battle whose digest moved or is new (`--update --only` those ids, the
-  lines it adds and drops printed), and exits 1 with the command to run when it cannot (no extracted effects).
+  lines it adds and drops printed) and not for a battle where only an effect moved, and exits 1 with the command to run
+  when it cannot (no extracted effects).
 
 ## The corpus
 

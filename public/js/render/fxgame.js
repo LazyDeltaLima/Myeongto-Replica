@@ -65,7 +65,7 @@ import { syncThreeCamera, OFFICIAL } from './projection.js';
 import { fxBundleOf, effectsFor } from './fxmap.js';
 import { noteEffects, NOTE_FLIGHT } from './fxmap.js';
 import { attackMode, boundEffects, fortressEffects, KIT_CAST, KIT_HIT, modelessTrail } from './fxmap.js'; // local patch: the mode bindings (modes.json)
-import { activationEffects, FACE_DOWN_MODES, readySpecs, skillEndCast, VARIANT_MODES, variantFx, variantModes } from './fxmap.js'; // local patch: a skill activation's effects (2026-11-03: a cast's mode by its variant)
+import { activationEffects, attackEffects, FACE_DOWN_MODES, readySpecs, skillEndCast, VARIANT_MODES, variantFx, variantModes } from './fxmap.js'; // local patch: a skill activation's effects (2026-11-03: a cast's mode by its variant)
 import { castTiming, castPhase, CAST_EVENT } from './fxmap.js'; // 2026-10-10: cast timings
 import { clipGroup, hitLoopEnd, deployEffect, deadEffect } from './fxmap.js'; // 2026-10-11: clip variants, looping hits, deploy / dead effects
 import { castEnd, commonEffects, isStepCast, skillEdge, skillHeld } from './fxmap.js'; // 2026-10-16: the always-on effects of the common abilities (2026-10-24: a skill's own held buffs, its start / end effects)
@@ -6038,13 +6038,10 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     // the buffs that hide 寒芒克洛丝 (S1) and 伊内丝 (S2) and, on the enemy, 遥 S3's 浮空, 森蚺 S2's 晕眩 and 缄默德克萨斯 S1's dot: held
     // with the status (fxstatus.js SKILL_HIDDEN, HINT_FX, KEY_FX)
     'kroos2_skill_01_buff', 'ines_skill_02_buff_01', 'haruka_skill_03_hit_buff', 'zumama_skill_02_buff_02', 'texas2_skill_01_hit_buff']);
-  // 林 S3: the cast effects of her three attack clips (modes.json clipFx), drawn with each attack: the `_start` / `_range` name rules
-  // drew them at the skill's start and for all of it as well
-  const CLIP_OWNED = ['lin_skill_03_start_A_01', 'lin_skill_03_start_C_01', 'lin_skill_03_range_01'];
   // 2026-11-06: with the buffs a kit wears as statuses (fxstatus.js wornPrefabs), which those draw on whoever wears them
   let ownedOf = /** @type {Plays | null} */ (null), ownedSet = KIT_OWNED;
   const ownedNow = () => {
-    if (ownedOf !== plays) { ownedOf = plays; ownedSet = new Set([...KIT_OWNED, ...CLIP_OWNED, ...wornPrefabs(plays)]); }
+    if (ownedOf !== plays) { ownedOf = plays; ownedSet = new Set([...KIT_OWNED, ...wornPrefabs(plays)]); }
     return ownedSet;
   };
   /**
@@ -6066,10 +6063,11 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     const held = skillHeld(v?.info?.spine || v?.info?.defId, skillIdx(v), b.prefabs, plays, faceBack(v)).filter((n) => !a.loops.includes(n));
     // 2026-10-24 (묶음 S5): what its template creates once as it starts (fxmap.js SKILL_EDGE `start`)
     const once = skillEdge(v?.info?.spine || v?.info?.defId, skillIdx(v), 'start', b.prefabs, plays).filter((n) => !a.start.includes(n));
-    // (2026-11-07) a mode held by the form (FORM_HELD_MODES) draws its buffs from the deployment on (defaultModeFx), not at a cast
+    // a mode held by the form (FORM_HELD_MODES) draws its buffs from the deployment on (defaultModeFx) and its attacks' effects
+    // with its attacks (结城理's personas), neither at a cast
     const hm = heldModes(bindOf(v), v?.info?.spine || v?.info?.defId, skillIdx(v));
     if (hm.length) {
-      const own = new Set(hm.flatMap((k) => bound(v, k, 'attach')));
+      const own = new Set(hm.flatMap((k) => [...bound(v, k, 'attach'), ...attackEffects(bindOf(v), k)]));
       a.start = a.start.filter((n) => !own.has(n));
       a.loops = a.loops.filter((n) => !own.has(n));
     }

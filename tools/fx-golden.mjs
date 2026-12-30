@@ -285,7 +285,8 @@ if (isMain) {
   if (opt.update) {
     const moved = compareFx(stored, got);
     if (moved.length) console.log(formatFxDiffs(moved));
-    const scenarios = only ? { ...stored, ...got } : got;
+    // (a part of the corpus keeps the stored lines of the rest: `--family diy --update` wrote the diy battles alone)
+    const scenarios = only || opt.family ? { ...stored, ...got } : got;
     const sorted = Object.fromEntries(Object.keys(scenarios).sort().map((k) => [k, scenarios[k]]));
     const doc = { about: 'tools/fx-golden.mjs: the official effect prefabs the battle events start, per unit and event kind (a set per scenario)', scenarios: sorted };
     writeFileSync(FX_GOLDEN, `${JSON.stringify(doc, null, 1)}\n`);
