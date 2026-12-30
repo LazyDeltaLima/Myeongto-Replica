@@ -5064,10 +5064,11 @@ ParticleSystem`(`orderRows`·`trailTex`·`ghost`·`ghostTrails`, 정점 셰이�
 - 유닛은 버프 템플릿의 `AutoChessTriggerGarrisonAbility` `_target`이다: 특질은 그 보유자, 에기르 맹약은 삼켜진 유닛(`act1autochess_bond_eff_egir[eat_mark]`), 전략 클레멘티아는 쓰러진 오퍼레이터(`act1autochess_band13_buff`).
 - 맹약의 빛은 0–0.2초 기다렸다가(`_delayToPlay`) 0.5초 동안 배속과 무관하게 `AUTOCHESS_BOUND_BAR`로 날아가 끝난다(`FlyToPredefinedLocation`, InQuad — 「RandomEmitter · FlyToPredefinedLocation」). 그 자리는 전투 HUD 프리팹의 `BoundBarAnchor`: 1280×720 캔버스에서 가로 가운데, 위에서 35. 우리 라운드 표시줄의 가운데(위에서 34)와 같은 자리라 `fxgame.js FLY_PLACE`가 `.gtop__center`를 쓴다. 맹약 줄 바로 위이고, 맹약 줄을 접어도 같다.
 - 자료: `tools/build-data.mjs`가 그 표의 값을 맹약 특질의 `eventEffect`(garrisons.json)와 맹약의 `gainEffect`(bonds.json)에 적는다. 특질은 앞의 것을(`shared/traitFx.js`), 특질이 아닌 증가는 뒤의 것을 읽는다(`content/support/index.js layerHint`: 에기르, 클레멘티아 — 규정도 같은 템플릿이라 ∞).
-- [ASSUMED·CN] 규정에만 있는 증가(우르수스 맹약의 처치, 임시 중첩 장비)에도 ∞이 뜨는지는 모른다. 규정은 맹약 효과의 중첩을 따로 올리는 코드(`AutoChessGarrisonManager.AddBondStackCount`)가 새로 있다. 지금은 안 튼다.
+- [ASSUMED·CN: 두 함수가 CN에만 있어 사건을 내는지 못 읽음] 규정에만 있는 증가 둘(우르수스 맹약의 처치, 장비 다기능 보충제)에도 ∞이 뜨는지는 모른다. 지금은 안 튼다. 둘은 버프 템플릿 노드 `AutoChessAddBondStackCount`(`_isTemp`, 대상 BUFF_OWNER)로 중첩을 올리고, ∞을 내는 특질·에기르·클레멘티아는 다른 노드 `AutoChessTriggerGarrisonAbility`를 쓴다. 둘은 같은 노드라 하나가 공식 화면에서 확인되면 다른 하나도 따른다.
+- 전략 스즈란의 액티브(「획득 시」 특질을 다시 돌림)가 띄우는 ∞은 그 둘의 근거가 아니다: 정비에서 특질을 다시 돌리는 길이라 전투의 버프 노드를 안 지난다.
 - 정비에서 특질이 아닌 증가(전략·아이템·임기응변)는 서버 방송(`AutoChessBroadcastParser.BondEffect`)이 칸을 실어 보낼 때만 뜬다 [ASSUMED·서버: 서버가 언제 보내는지는 클라에 없음]. 지금은 안 튼다.
 
-**규정의 그 밖의 특질**: 규정 특질 표(`garrisonDataDict`)의 새 필드 `eventEffect`는 특질이 발동할 때 그 오퍼레이터 머리 위에 뜨는 이펙트다. CN `battle/prefabs/effects/map.ab`의 `map_v079_buff01`–`04`는 모두 같은 꼴(아이콘 두 장 + 빛, 0.6초 떠오름, `_spawnLocation` 4 머리)이고, 아이콘만 특질 종류 아이콘(`eventTypeIcon`)과 하나씩 맞는다.
+**규정의 그 밖의 특질**: 규정 특질 표(`garrisonDataDict`)의 새 필드 `eventEffect`는 특질이 발동할 때 그 오퍼레이터 머리 위에 뜨는 이펙트다. CN `battle/prefabs/effects/map.ab`의 `map_v079_buff01`–`04`는 모두 같은 꼴(아이콘 두 장 + 빛, 0.6초, `_spawnLocation` 4 머리)이고, 아이콘만 특질 종류 아이콘(`eventTypeIcon`)과 하나씩 맞는다.
 
 | 프리팹 | 아이콘 | 특질 종류 | 특질 수 | 표의 `eventEffect` |
 |---|---|---|---|---|
@@ -5076,6 +5077,7 @@ ParticleSystem`(`orderRows`·`trailTex`·`ghost`·`ghostTrails`, 정점 셰이�
 | `map_v079_buff03` | 교차한 칼 | 전투 `icon_battle` | 80 | `buff03` |
 | `map_v079_buff04` | 마름모 셋 | 자금 `icon_gold` | 47 | `buff04` |
 
+- **공식 화면의 ∞ 움직임**(관리자가 준 공식 화면의 연속 프레임 36장, 스즈란의 액티브를 스노우헌터에게 씀, 2026-12-30 봄): 첫 장을 0으로 세어 1번에 머리 위에 작게 나타나고, 2번에 쉐라그·정밀 중첩이 4 → 8로 바뀐다. 7번에 가장 크고 26번에 한 번 작아졌다가 34번에 없다. 60 fps로 보면 프리팹의 크기 곡선(0.119초 최대, 0.446초 최소)과 수명 0.6초에 맞는다. 자리는 30번까지 그대로이고 31번부터만 위로 오른다: 위쪽 속도가 계단 곡선(접선이 무한)이라 수명의 0.866까지 0이다. 우리 추출본은 무한 접선을 0으로 적어 처음부터 천천히 떠오른다(아직 안 고침).
 - **맹약 특질의 ∞**: 표는 null인데, 공식 화면은 스노우헌터(`chess_char_2_05`, 「획득 시」 쉐라그·정밀 층수)를 살 때와 스즈란 지령이 그 「획득 시」를 다시 돌릴 때 머리 위에 `buff01`을 띄운다. 전투 중 층수 특질에도 뜬다(관리자 확인 2026-11-12, 공식 녹화). 맹약 시즌의 표에는 이 필드가 없어, 중첩을 올리지 않는 특질은 아무것도 안 튼다.
 - **전투**: 사건 특질이 효과를 낼 때(`content/garrisons/effects/events.js` traitFx) 시뮬이 `['tplfx', 보유자, 프리팹]`을 내고 렌더는 템플릿 이펙트 길(`fxgame.js tplFx`)로 그 유닛 머리 위에 튼다. 층수 특질은 층이 실제로 오른 때, 효과 특질(`garrison_trigger_buff`)은 효과 특질이 돌 때다. 파피루스(`chess_char_2_04`) 「스킬을 켤 때마다 앞 칸 기력」은 스킬마다 교차한 칼이 그녀 머리 위에 뜬다(공식 녹화, 관리자 확인 2026-11-12). 비이(`chess_char_4_04`) 「우르수스 2층마다 공격 속도」처럼 사건이 없는 고정 능력치 특질은 안 튼다 [추정·화면: 표는 `buff03`을 주지만 공식 녹화에서 비이 위의 칼을 아직 못 봄 — 배치 때 한 번 뜨는지]. 층수 특질이 판당 상한에 막혀 층이 안 오르면 안 튼다.
 - **정비**: 서버 디스패처가 특질 처리기를 돌린 뒤(`server/match/effectsMeta.js _traitFx`) 그 기물의 주인에게만 실시간 `m.trait { uid, fx }`를 보낸다(재접속 때 다시 보내지 않음, `m.layer`와 같음). 가격(`onPrice`, 「구매 가격 N」)은 사건이 아니라 안 보낸다. 투자자의 반복은 한 번으로 보낸다. 처리기가 아무것도 바꾸지 않으면(조건이 안 맞음 — 같은 줄 3명 미만, 꺼진 맹약 등) 보내지 않는다: 그 방의 플레이어 상태를 돌리기 앞뒤로 비교한다(`traitState`, 사람 자리만 — 서버 부하 측정·추정과 대안은 그 함수 주석) — 관리자 결정 2026-11-12, 잠정 [추정·화면: 공식 화면에서 조건이 안 맞은 특질을 아직 못 봄]. 브라우저는 `render/fxtrait.js` 대기열에 넣고, 정비 화면이 그 기물의 보기(`p:<uid>`)가 생기면 한 번 튼다(`fxgame templateOnce`, 2초 안에 안 생기면 버림 — 산 기물의 `m.private`보다 먼저 옴).
