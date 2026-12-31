@@ -91,6 +91,10 @@ test('战场#06 boss field: the top row has 6 土石结构 (the board 4) — an 
   assert.ok(open.findBuff('terrain:sandstorm'), 'col 9: nothing upwind');
   assert.ok(open.stats.taken >= 200, `two storm ticks by 3 s: ${open.stats.taken}`);
   assert.deepEqual(b.fieldMeta().storm, [{ c0: 0, c1: 10, dir: 'DOWN' }, { c0: 11, c1: 20, dir: 'DOWN' }], 'both halves of the pair field');
+  // leaving the field in the storm: the redeploy time × the storm's respawn_time (server/sim/content/devices.js stormLeave)
+  b.kill(under); b.kill(open);
+  assert.ok(Math.abs((open.respawnAt - open.deathAt) - 1.5 * open.base.respawnTime) < 1e-9, `in the open: ${open.respawnAt - open.deathAt} s`);
+  assert.ok(Math.abs((under.respawnAt - under.deathAt) - under.base.respawnTime) < 1e-9, `sheltered: ${under.respawnAt - under.deathAt} s`);
   // the board's col 7 has the sealed floor above it, not a mound: no shelter there
   assert.equal(DATA.stages[M06].devices.some((d) => d.role === 'mound' && d.pos[0] === 12 && d.pos[1] === 7), false);
   assert.equal(DATA.stages[M06].devices.some((d) => d.role === 'mound' && d.pos[0] === 5 && d.pos[1] === 7), true);

@@ -170,7 +170,7 @@ function shieldKit(owner, { s1Ext }) {
         }
         // the piece stays (退场时返还1个可部署的机动盾牌): back on its tile once ready, while she stands
         t.removed = false;
-        t.mem.readyAt = battle.time + Math.max(0, num(t.base.respawnTime) - num(t.mem.respawnCut));
+        t.mem.readyAt = battle.time + battle.redeployTime(t, num(t.mem.respawnCut));
         t.mem.respawnCut = 0;
         // in the automatic deployment pass (Battle.awaitRedeploy: one piece of the field per 0.2 s)
         battle.awaitRedeploy(t, (b) => up(owner) && b.time + 1e-9 >= t.mem.readyAt && b.redeploy(t, { free: false }));

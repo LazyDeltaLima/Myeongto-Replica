@@ -321,13 +321,23 @@ export class BattleDeploy {
   }
 
   /**
-   * When operator `u`, leaving the field now, may be deployed again: its redeploy time × the multipliers it carries
+   * The redeploy time of `u`'s card as it stands (the client's `Card.m_newRespawnTimePeriod`, an operator's and a summon's
+   * alike: `TokenCard.OnRecycle` starts the same timer): its own time, `less` s off it, × the multipliers it carries
    * (`persist.redeployMul`, the `redeployMul` of its buffs — the card buffs).
+   * @param {Unit} u @param {number} [less]
+   * @this {Battle}
+   */
+  redeployTime(u, less = 0) {
+    return Math.max(0, (fin(u.base.respawnTime, 0) - less) * u.persist.redeployMul * u.s.redeployMul);
+  }
+
+  /**
+   * When operator `u`, leaving the field now, may be deployed again (redeployTime).
    * @param {Unit} u @param {number} [from] when it left (default now)
    * @this {Battle}
    */
   opRespawnAt(u, from) {
-    return (from ?? this.time) + Math.max(0, u.base.respawnTime * u.persist.redeployMul * u.s.redeployMul);
+    return (from ?? this.time) + this.redeployTime(u);
   }
 
   /**

@@ -543,7 +543,7 @@ function wang(bb, chess, def) {
           const t = ctx.unit;
           if (!t || t.kind !== 'token' || t.defId !== STONE_ID || t.ownerUnit !== unit || isFollower(t) || !t.mem.wangUsed || battle.finished) return;
           t.removed = false;
-          t.mem.respawnAt = battle.time + Math.max(0, num(t.base.respawnTime, 2));
+          t.mem.respawnAt = battle.time + battle.redeployTime(t);
           battle.awaitRedeploy(t, (b) => returnStone(b, unit, t));
         }, { owner: unit, priority: -10 });
       } },

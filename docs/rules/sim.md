@@ -4100,13 +4100,22 @@ upstream v0.2.4 뒤 버그 수정 커밋 중 우리에게도 같은 버그가 �
 - **폭풍은 전투 첫 틱부터 분다**(2027-01-01, 공식 클라에서 확인 — 장치·스킬 프리팹, `Character.States.BornState.OnEnter`·`AttachOrDetachSkill.OnTick`·`DoCast`): 장치 프리팹의
   애니메이터가 `EmptyAnimator`라 등장 상태가 없고(「스킬 범위 발동」의 등장 상태), `sktok_storm`은 필요 SP 0의 자동 `AttachOrDetachSkill`이라 첫 틱에 켜져 시전 순간 오라 셋
   (`GlobalAuraAbility`)을 붙인다. 지속시간은 블랙보드 `duration` 1500초다. 뒤에 나온 유닛은 태어날 때 받는다. 시험 `tokens_devices.test.js` 「沙尘暴」의 첫 피해.
-- **[ASSUMED·미조사]**: `sand_storm[ally]` `ON_OWNER_FINISH`의 카드
-  버프(재배치 비용 계열)는 이 모드에 재배치가 없어 뺌. 연출(`map_desert_03_*`·`buff_desert_01`·`map_desert_02_*`·`screen_desert_*`)은 렌더 몫 → `fx.md` 「战场#06 沙尘暴 연출」
+- **폭풍 속에서 떠나면 다음 배치까지의 재배치 시간이 1.5배**(2027-01-01, 공식 클라에서 확인 — 버프 템플릿 `sand_storm[ally]`의 `ON_OWNER_FINISH`,
+  스킬 블랙보드 `respawn_time` 1.5): 오퍼레이터·소환물이 쓰러지거나 철수하는 순간 제 칸이 토석 구조물에 가려지지 않았으면 카드에 재배치 시간 비율 버프가 붙고
+  (`CreateCardBuff` `UNTIL_NEXT_SPAWN`, `_isRatio`), 다음에 배치되면 사라진다(두 번 떠나도 안 쌓임). 배치 코스트는 안 바뀐다(블랙보드에 `cost`가 없음).
+  마지막 틱의 결과가 아니라 떠나는 순간의 칸으로 다시 본다: 떠남의 이벤트도 버프 주인을 `TARGET`으로 놓고 돈다(`Buff._RunActions`의 `setMeAsTarget`; 쓰러뜨린 이는
+  `mainTarget`). 이유는 안 가린다(`Buff.OnOwnerFinish`가 어떤 이유든 `ON_OWNER_FINISH`를 돌림). 코드 `devices.js stormLeave`.
+  소환물도 카드가 같은 타이머를 쓴다(`TokenCard.OnRecycle`이 `Card.OnRecycle`을 부름). 그래서 소환물의 재배치 대기도 오퍼레이터와 함께
+  `Battle.redeployTime`(기본 재배치 시간 × 지닌 배율) 하나를 읽는다. 전에는 키트마다 기본 시간만 읽었다. 폭풍을 안 받는 TRAP_OR_ITEM 소환물(스카디의 시본 등)은 그대로다.
+  같은 까닭으로 '툼스톤'의 「재배치 시간 2배」도 이제 소환물의 대기에 든다 [추정: 적 설명문의 「전장의 모든 아군」을 읽은 것이고, 그 효과의 버프 템플릿은 EN에 없음].
+  시험 `tokens_devices.test.js` 「沙尘暴: an operator that leaves …」·「沙尘暴: a summon that leaves …」, `custom-first-half.test.js` 보스 필드.
+- 연출(`map_desert_03_*`·`buff_desert_01`·`map_desert_02_*`·`screen_desert_*`)은 렌더 몫 → `fx.md` 「战场#06 沙尘暴 연출」
   (sim은 오퍼레이터 버프의 `fxTag`에 폭풍 방향, `fieldMeta().storm`에 폭풍이 부는 열 범위만 싣는다).
-- 코드 `server/sim/content/devices.js`(`buildStorm`·`stormSheltered`·`tickStorm`). 테스트 `test/content/tokens_devices.test.js` 「沙尘暴」 2건,
+- 코드 `server/sim/content/devices.js`(`buildStorm`·`stormSheltered`·`tickStorm`·`stormLeave`). 테스트 `test/content/tokens_devices.test.js` 「沙尘暴」 4건,
   `test/match/custom-first-half.test.js`(실제 판 경로: 일반 필드 적 감속, 보스 필드 윗줄 6개). golden: 코퍼스가 모든 전장을 돌아가며 써서 m06 시나리오가
   움직임 — roster-006·roster-028, bond-indomShip-high·bond-miraShip-low·bond-skillfulShip-high·bond-visiShip-low, boss-boss_1-solo·boss-boss_7-pair,
-  standin-06, diy-006(폭풍); 커스텀 판 custom-coop2-HARD-11-flow·custom-solo-ABYSS-12-battle-boosted는 규칙 기록에 `stages.firstHalf: false`만 늚.
+  standin-06, diy-006(폭풍). 떠날 때의 재배치 시간(2027-01-01)으로 움직인 것은 roster-028, bond-visiShip-low, standin-06, diy의 m06 아홉과, 툼스톤이 나오는
+  act3-roster-021·037(소환물의 대기); 커스텀 판 custom-coop2-HARD-11-flow·custom-solo-ABYSS-12-battle-boosted는 규칙 기록에 `stages.firstHalf: false`만 늚.
 
 ## 突袭 AUTO 스킬도 준비되면 점프 (2026-10-19, 관리자 결정 「공식 녹화대로」)
 

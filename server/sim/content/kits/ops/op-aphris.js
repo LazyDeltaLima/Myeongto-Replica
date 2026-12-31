@@ -208,7 +208,7 @@ function relayDeployed(battle, unit, t) {
     battle.on('death', (c) => {
       if (c.unit !== t || battle.finished) return;
       t.removed = false;
-      t.mem.relayReadyAt = battle.time + (t.mem.relayCleared ? 0 : Math.max(0, num(t.base.respawnTime)));
+      t.mem.relayReadyAt = battle.time + (t.mem.relayCleared ? 0 : battle.redeployTime(t));
       t.mem.relayCleared = false;
       battle.awaitRedeploy(t, (/** @type {Battle} */ b) => up(unit) && b.time + 1e-9 >= t.mem.relayReadyAt && b.redeploy(t, { free: false }));
     }, { owner: t, priority: -10 });

@@ -203,7 +203,7 @@ they do not resume the previous skill state.
 combat's timer — `unitsEnd` reports it there, shared/seasons.js `uniteKeepsRedeploy`) and redeploys by the normal rule; no `kill` hook, no `'killed'` death (knock-out
 effects such as 深海 / 不屈 revives or 崇高牺牲 layers fired in its own combat), no `deaths` count — but a 阿戈尔 member takes a
 slot of the 5-tier free respawn left after the battle-start devour and is back at once (upstream #882; docs/rules/sim.md). Right after `battleStart`
-its timer is re-read (`deathAt + respawnTime × persist.redeployMul × s.redeployMul`), so a redeploy-time effect switched on
+its timer is re-read (`deathAt + Battle.redeployTime`: respawnTime × persist.redeployMul × s.redeployMul, a summon's wait too), so a redeploy-time effect switched on
 by a `battleStart` handler covers it like a later knock-out (机变 征召 −50 %; 征召's row check does not count it [ASSUMED]).
 
 `reserve: [{ kind:'chess', chessId, slot, items, skillIndex?, moduleId?, standIn?, diy?, potential?, cultivate? }]` = the

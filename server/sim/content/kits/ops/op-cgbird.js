@@ -142,7 +142,7 @@ export default {
             const t = ctx.unit;
             if (!mine(t) || ctx.reason !== 'killed' || battle.finished) return;
             t.removed = false; // the piece stays (Battle.redeploy accepts it; its hooks are kept)
-            const at = battle.time + Math.max(0, num(t.base.respawnTime));
+            const at = battle.time + battle.redeployTime(t);
             // in the automatic deployment pass (Battle.awaitRedeploy: one piece of the field per 0.2 s)
             battle.awaitRedeploy(t, (b) => {
               if (b.time + 1e-9 < at || !((unit.mem.phantomStock ?? 0) > 0) || !up(unit)) return false;

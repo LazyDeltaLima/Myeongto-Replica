@@ -450,7 +450,7 @@ function dockSkillSummons(battle) {
     battle.on('death', (ctx) => {
       if (ctx.unit !== u || battle.finished) return;
       u.removed = false;
-      u.mem.readyAt = battle.time + Math.max(0, num(u.base.respawnTime, 0));
+      u.mem.readyAt = battle.time + battle.redeployTime(u);
       dockWait(battle, u);
     }, { owner: u, priority: -10 });
   }
@@ -745,7 +745,7 @@ function seaborn(bb, raw, def) {
     install(battle, unit) {
       holdInvincible(battle, unit);   // skadi2_dedant[passive] (CommonAbilities): 无敌 + 禁疗 — the 禁疗 is the data's `abnormal`
       onDeploy(battle, unit, () => { unit.mem.pulseAcc = 0; scheduleLifetime(battle, unit, life); });
-      enableRespawn(battle, unit, { delay: (u) => u.base.respawnTime, onExpire: true });
+      enableRespawn(battle, unit, { delay: (u) => battle.redeployTime(u), onExpire: true });
       battle.on('tick', ({ dt }) => {
         if (!unit.alive || !unit.deployed || !unit.canAct || managed(unit)) return;
         unit.mem.pulseAcc = (unit.mem.pulseAcc ?? 0) + dt;
@@ -1586,7 +1586,7 @@ function catShield(bb, raw, def) {
       battle.on('deploy', look, { owner: unit });
       battle.on('death', look, { owner: unit });
       // it leaves with 凯瑟琳 (installOwnerExit) and comes back on its tile once she stands again
-      enableRespawn(battle, unit, { delay: (u) => u.base.respawnTime, onExpire: true });
+      enableRespawn(battle, unit, { delay: (u) => battle.redeployTime(u), onExpire: true });
       battle.on('tick', () => {
         look();
         for (const h of mine.values()) {

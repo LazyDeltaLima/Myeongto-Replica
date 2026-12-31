@@ -256,7 +256,7 @@ function cannonKit(t, owner) {
       battle.on('death', (ctx) => {
         if (ctx.unit !== unit || battle.finished) return;
         unit.removed = false;
-        const at = battle.time + Math.max(0, num(unit.base.respawnTime));
+        const at = battle.time + battle.redeployTime(unit);
         battle.awaitRedeploy(unit, (b) => b.time + 1e-9 >= at && up(owner) && b.redeploy(unit, { free: false }));
       }, { owner: unit, priority: -10 });
       // 蓄水炮强化 on 温蒂: +sp SP every `interval` s beside her; PUS-X stage 2+: her ATK +atk meanwhile

@@ -172,7 +172,7 @@ export function deviceReturn(battle, dev, owner, { onLeave = null, costOf = null
     if (ctx.unit !== dev || battle.finished) return;
     if (owner.alive && onLeave) onLeave(dev);
     dev.removed = false;   // the piece stays its tile's (content/tokens.js enableRespawn): back there later
-    const at = battle.time + Math.max(0, num(dev.base.respawnTime));
+    const at = battle.time + battle.redeployTime(dev);
     // in the automatic deployment pass (Battle.awaitRedeploy: one piece of the field per 0.2 s)
     battle.awaitRedeploy(dev, (b) => {
       const st = deviceState(owner);

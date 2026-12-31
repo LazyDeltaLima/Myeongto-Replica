@@ -10,6 +10,7 @@ import { startColdWind, kjeragColdWind, activateTurrets, terrainAt, deviceOverri
 import { HUSK_REBIRTH } from '../../server/sim/content/enemies.js';
 import { shotPath } from '../../server/sim/content/kits/shared/tier1.js';
 import { AUTO_TRIGGER_INTERVAL, BLOCK_SKILL_TICK, COLS } from '../../server/sim/constants.js';
+import { SLOT } from '../helpers/opKit.js';
 
 const BLOCK_S = BLOCK_SKILL_TICK * AUTO_TRIGGER_INTERVAL;
 
@@ -998,6 +999,50 @@ test('沙尘暴 (act1 m06): every 2 s an operator with no 土石结构 upwind ta
   assert.equal(makeBattle({ autoFinish: false }).b.fieldMeta().storm, undefined, 'a stage without a storm: no key');
   approx(off.unit('g_open').s.atk, 1000, 1e-9);
   approx(off.enemy('enemy_open').s.moveSpeed, 0.2, 1e-9);
+});
+
+test('沙尘暴: an operator that leaves the field with no 土石结构 upwind redeploys × respawn_time later, once; under a mound the plain time', REAL, () => {
+  const stage = ds.getStage('act1autochess_m06');
+  const bb = stage.devices.find((d) => d.role === 'sandstorm' && d.raw.active).raw.skill.bb;
+  assert.equal(bb.respawn_time, 1.5);
+  const RT = 10;
+  const g = (id) => guard({ id, stats: { atk: 0, maxHp: 1e5, def: 0, respawnTime: RT } });
+  const h = makeBattle({ stageId: 'act1autochess_m06', defs: { chess: { g_open: g('g_open'), g_cover: g('g_cover'), g_quit: g('g_quit') } }, units: [{ chessId: 'g_open', row: 11, col: 8 }, { chessId: 'g_cover', row: 10, col: 4 }, { chessId: 'g_quit', row: 10, col: 8 }], enemies: [], autoFinish: false, timeLimit: 90 });
+  h.step();
+  const open = h.unit('g_open'), cover = h.unit('g_cover'), quit = h.unit('g_quit');
+  h.b.kill(open); h.b.kill(cover); h.b.retreat(quit, { reason: 'retreat', dying: false });
+  const wait = (u) => u.respawnAt - u.deathAt;
+  approx(wait(open), RT * bb.respawn_time, 1e-9, 'knocked out in the open');
+  approx(wait(quit), RT * bb.respawn_time, 1e-9, 'withdrawn in the open (ON_OWNER_FINISH is every exit)');
+  approx(wait(cover), RT, 1e-9, 'sheltered as it left');
+  assert.ok(h.b.redeploy(open, { free: true }));
+  assert.equal(open.s.redeployMul, 1, 'UNTIL_NEXT_SPAWN: gone with the deployment');
+  h.b.kill(open);
+  approx(wait(open), RT * bb.respawn_time, 1e-9, 'not stacked over two exits');
+  checkInvariants(h.b);
+});
+
+test('沙尘暴: a summon that leaves the field in the open waits × respawn_time too (its card: Battle.redeployTime) — under a mound the plain time, and a TRAP_OR_ITEM one always', REAL, () => {
+  // the 重构体 of Mon3tr (category DEFAULT) and the 海嗣 (TRAP_OR_ITEM: the storm's auras do not take it)
+  const prosts = (row, col) => {
+    const h = makeBattle({ stageId: 'act1autochess_m06', units: [{ uid: 1, diy: { slot: SLOT[5], charId: 'char_4179_monstr', skillIndex: 0, uniEquipId: null }, row: 10, col: 3 }, { uid: 2, kind: 'token', tokenId: 'token_10050_monstr_prosts', ownerUid: 1, row, col }], enemies: [], autoFinish: false, timeLimit: 90 });
+    h.step();
+    const p = h.unit(2);
+    assert.ok(p.alive && !p.s.flags.trapCategory);
+    h.b.kill(p);
+    checkInvariants(h.b);
+    return [p.mem.readyAt - p.deathAt, p.base.respawnTime];
+  };
+  const [open, base] = prosts(10, 8), [cover] = prosts(10, 4);
+  assert.ok(base > 0);
+  approx(open, base * 1.5, 1e-9, 'in the open');
+  approx(cover, base, 1e-9, 'under the mound (12,4)');
+  const h = makeBattle({ stageId: 'act1autochess_m06', kits: { chess_char_6_04_a: genericNoSkill }, units: [{ chessId: 'chess_char_6_04_a', row: 10, col: 3 }], enemies: [], autoFinish: false, timeLimit: 200 });
+  h.step();
+  const sea = spawnOn(h, h.unit('chess_char_6_04_a'), TOKEN_IDS.seaborn, 10, 8);
+  assert.ok(sea.s.flags.trapCategory);
+  assert.ok(h.runUntil(() => !sea.alive, 60), 'its lifetime ends');
+  approx(sea.mem.respawnAt - sea.deathAt, sea.base.respawnTime, 1e-9, 'not taken by the storm');
 });
 
 test('沙尘暴: a walker slowed in the open loses the slow under the mounds — at its next trigger, not on entering', REAL, () => {

@@ -66,7 +66,7 @@ import { parseNum as num } from '../../../shared/values.js';
  * @typedef {{ alias?: string, active?: boolean, name?: string, stats?: Record<string, number>, rangeTiles?: unknown[],
  *   skill?: { bb?: Record<string, unknown>, desc?: string, description?: string }, [field: string]: unknown }} StageDeviceRaw
  * @typedef {{ fx: number, fy: number, dir: string, bb: Record<string, unknown> }} Flow
- * @typedef {{ d: StageDevice, dir: string, damage: number, atkMul: number, movePct: number, interval: number }} Storm
+ * @typedef {{ d: StageDevice, dir: string, damage: number, atkMul: number, movePct: number, interval: number, redeployMul: number }} Storm
  * @typedef {{ alias: string | null, x: number, y: number, lane: Set<number>, far: number, atk: number, every: number,
  *   sp: number, pax: Unit | null, marked: Unit | null, shells: Projectile[], d: StageDevice, hp: number, unit: Unit | null, dying: boolean }} Cannon
  * @typedef {{ byPlayer: Map<string, Map<string, boolean>>, global: Map<string, boolean>, terrain: Uint8Array,
@@ -616,7 +616,10 @@ function ensureTick(battle, st) {
     if (!u || !u.mem || u.kind === 'device') return;
     u.mem.terrain = 0; u.mem.airAtk = 0; u.mem.airMul = 1; u.mem.airPx = null; u.mem.stormNext = null;
     refreshUnit(battle, st, u);
+    if (st.storms.length) battle.removeBuff(u, STORM_CARD);   // (its card buff lasts until this deployment)
   }, { priority: 90 });
+  // ahead of the summons' own `death` handlers, which count their wait there (Battle.redeployTime)
+  if (st.storms.length) battle.on('death', ({ unit }) => stormLeave(battle, st, unit), { priority: 90 });
 }
 
 /**
@@ -634,8 +637,9 @@ export function terrainAt(battle, r, c) {
 
 const STORM_ALLY = 'terrain:sandstorm';
 const STORM_ENEMY = 'terrain:sandstormSlow';
+const STORM_CARD = 'terrain:sandstormCard';
 /** sktok_storm blackboard (data/stages.json device skill), used only when a storm device carries none. */
-const STORM_BB = Object.freeze({ damage: 100, interval: 2, atk: -0.5, 'sand_storm[enemy].move_speed': -0.4 });
+const STORM_BB = Object.freeze({ damage: 100, interval: 2, atk: -0.5, 'sand_storm[enemy].move_speed': -0.4, respawn_time: 1.5 });
 
 /** Storm devices and the tiles of the field's 土石结构 (every half: shelter is looked for up to the map edge). @param {Battle} battle @param {DeviceState} st */
 function buildStorm(battle, st) {
@@ -650,6 +654,7 @@ function buildStorm(battle, st) {
       damage: num(bb.damage, STORM_BB.damage), atkMul: Math.max(0, 1 + num(bb.atk, STORM_BB.atk)),
       movePct: num(bb['sand_storm[enemy].move_speed'], STORM_BB['sand_storm[enemy].move_speed']),
       interval: interval > 0 ? interval : STORM_BB.interval,
+      redeployMul: Math.max(0, num(bb.respawn_time, STORM_BB.respawn_time)),
     });
   }
   st.mounds = new Set();
@@ -717,6 +722,28 @@ const stormDamage = (battle, u, amount) => {
 };
 
 /**
+ * Whether the storm's auras take `u`: their selector takes entity category 1 DEFAULT only (trap_036_storm, checked in the
+ * official client), so no device and no TRAP_OR_ITEM summon.
+ * @param {Unit} u
+ */
+const stormTakes = (u) => u.kind !== 'device' && !u.s.flags.trapCategory;
+
+/**
+ * An operator / summon leaves the field in the 沙尘暴, knocked out or withdrawn alike (sand_storm[ally] ON_OWNER_FINISH):
+ * with no 土石结构 upwind of its tile at that moment — whatever its last trigger found — its card gets a buff until its next
+ * deployment (`CreateCardBuff` UNTIL_NEXT_SPAWN, `_isRatio`) that makes its redeploy time × `respawn_time` (1.5).
+ * docs/rules/sim.md 「战场#06」.
+ * @param {Battle} battle @param {DeviceState} st @param {Unit} u
+ */
+function stormLeave(battle, st, u) {
+  if (u.side !== 'ally' || u.alive || !stormTakes(u)) return;
+  const r = u.tileR, c = u.tileC;
+  const s = stormFor(battle, st, battle._ownerForTile([r, c]));
+  if (!s || s.redeployMul === 1 || stormSheltered(st, r, c, s.dir)) return;
+  battle.addBuff(u, { key: STORM_CARD, mods: { redeployMul: s.redeployMul }, persist: true, allowDead: true });
+}
+
+/**
  * 沙尘暴 (client sktok_storm → buff templates sand_storm[ally] / [enemy] / [trap], EN buff_template_holder): the storm
  * gives every operator / summon (EntityCategory DEFAULT, any motion) and enemy a buff that triggers every
  * blackboard `interval` (2) s — the first at once (`waitFirstTriggerInterval` false), counted from when the unit
@@ -727,16 +754,14 @@ const stormDamage = (battle, u, amount) => {
  * The [trap] buff damages OBSTACLE-category units (the 土石结构 only: 射击台, sealed floor and turrets are TRAP_OR_ITEM)
  * unless strengthened — the m06 mounds start with 风沙掩体 level 2 (level file `mainSkillLvl` 2, SP full at 10/10):
  * strengthened at once, never damaged, so they stay obstacles (Battle._spawnStageDevices). The storm lasts the
- * battle (blackboard `duration` 1500 s). Not modelled: sand_storm[ally] ON_OWNER_FINISH's card buff (a redeploy-cost
- * rule; this mode has no redeploy) [ASSUMED]; the storm effects (map_desert_03_*, screen_desert_*) are the renderer's.
+ * battle (blackboard `duration` 1500 s). An operator / summon that leaves the field unsheltered waits longer for its next
+ * deployment (stormLeave). The storm effects (map_desert_03_*, screen_desert_*) are the renderer's.
  * It acts from the battle's first tick: the trap has an EmptyAnimator, so no born state, and its AUTO skill costs no SP and
  * attaches its three auras as it is cast (docs/rules/sim.md 「战场#06」).
  * @param {Battle} battle @param {DeviceState} st @param {Unit} u
  */
 function tickStorm(battle, st, u) {
-  if (!u.alive || !u.deployed || u.kind === 'device' || u.hidden) return;
-  // the storm's attack selector takes entity category 1 DEFAULT only (trap_036_storm, 공식 클라에서 확인): no TRAP_OR_ITEM unit
-  if (u.s.flags.trapCategory) return;
+  if (!u.alive || !u.deployed || !stormTakes(u) || u.hidden) return;
   const ally = u.side === 'ally';
   const r = ally ? u.tileR : Math.round(u.y), c = ally ? u.tileC : Math.round(u.x);
   const s = stormFor(battle, st, battle._ownerForTile([r, c]));

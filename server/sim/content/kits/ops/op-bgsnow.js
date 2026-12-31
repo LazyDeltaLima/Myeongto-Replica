@@ -196,7 +196,7 @@ function typewriterKit(t, owner, chess) {
       battle.on('death', (ctx) => {
         if (ctx.unit !== unit || battle.finished) return;
         unit.removed = false;
-        const at = battle.time + Math.max(0, num(unit.base.respawnTime) * respawnMul);
+        const at = battle.time + battle.redeployTime(unit) * respawnMul;
         unit.mem.respawnAt = at;
         // in the automatic deployment pass (Battle.awaitRedeploy: one piece of the field per 0.2 s)
         battle.awaitRedeploy(unit, (b) => b.time + 1e-9 >= at && up(owner) && b.redeploy(unit, { free: false }));

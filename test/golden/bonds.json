@@ -1705,7 +1705,7 @@
       "hooks": [1,28,2025,168,168,224,224,43,19,22,12,11,0,7897,2,18,17,0,1,19,0,0,0],
       "events": {"atk":210,"castHit":2,"deploy":11,"die":22,"dmg":224,"engage":6,"face":5,"fx":79,"heal":43,"skill":23,"spawn":26,"status":82,"swing":171,"text":3},
       "fx": {"aoe":1,"haul":32,"hunterReload":14,"liberate":4,"phase":4,"pull":16,"strike":2,"summon":2,"volley":4},
-      "snaps": "5c94a677 97465fd9 c9071d80 cd639499 c0bb1f3f 8d85cc0f 78cdc1dd"
+      "snaps": "5c94a677 97465fd9 c9071d80 cd639499 9929bc1c 566445f5 e9429fc3"
     },
     "bond-visiShip-high": {
       "about": "远见 high: tier 1 layers 999; chess_char_4_17_b chess_char_4_18_b chess_char_3_03_b chess_char_4_19_b chess_char_4_16_b chess_char_2_02_b chess_char_4_20_b chess_char_4_21_b token_10000_silent_healrb",

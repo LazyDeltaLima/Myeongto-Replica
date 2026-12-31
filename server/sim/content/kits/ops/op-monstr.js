@@ -204,7 +204,7 @@ function prostsKit(owner, { atk }) {
       battle.on('death', (c) => {
         if (c.unit !== t || battle.finished) return;
         t.removed = false;
-        t.mem.readyAt = battle.time + Math.max(0, num(t.base.respawnTime));
+        t.mem.readyAt = battle.time + battle.redeployTime(t);
         battle.awaitRedeploy(t, (b) => up(owner) && b.time + 1e-9 >= t.mem.readyAt && b.redeploy(t, { free: false }));
       }, { owner: t, priority: -10 });
     },
