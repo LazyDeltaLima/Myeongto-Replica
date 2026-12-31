@@ -10,7 +10,7 @@ exactly as cubic-bezier(1/3, y1, 2/3, y2); where two channels of one property mo
 sampled at 60 frames a second. A value is written relative to the window's shown pose (`peak`), because our boxes are
 laid out in that pose:
   x y → translate    s → scale    w h → width / height with the margin that keeps the pivot    cg a → opacity
-  rgb → a colour property, or `filter: brightness` on a picture
+  rgb → a colour property, or `filter: brightness` on a picture    fill → clip-path (an Image filled from its left)
 A window with 'loop' is a clip its AnimationWrapper repeats (the figures' emoji loops): its rules run without end.
 --check compares the file with what the clips give and writes nothing."""
 import argparse
@@ -58,8 +58,25 @@ def result(cls, clip, panel):
 
 BOSS_DEC = [('.bbp__dec', 'group_dec_back', 'cg w h'),
             ('.bbp__upper1', 'group_dec_back/dese_upper_01', 'rgb', {'rgb': 'background-color'}),
-            ('.bbp__lower:not(.is-r)', 'group_dec_back/dese_lower/left_doc/img_doc', 'rgb', {'rgb': 'background-color'}),
-            ('.bbp__lower.is-r', 'group_dec_back/dese_lower/right_doc/img_doc', 'rgb', {'rgb': 'background-color'})]
+            ('.bbp__upper2', 'group_dec_back/dese_upper_02', 'rgb', {'rgb': 'background-color'}),
+            ('.bbp__lower:not(.is-r) > i', 'group_dec_back/dese_lower/left_doc/img_doc', 'rgb', {'rgb': 'background-color'}),
+            ('.bbp__lower.is-r > i', 'group_dec_back/dese_lower/right_doc/img_doc', 'rgb', {'rgb': 'background-color'})]
+
+
+def boss_nums(left, right, zero=1):
+    """The small numbers; left, right, zero: the opacity they stand at."""
+    return [('.bbp__num.is-l', 'group_dec_back/dec_num_left', 'x cg', {'base': left}), ('.bbp__num.is-r', 'group_dec_back/dec_num_right', 'x cg', {'base': right}),
+            ('.bbp__num0.is-1', 'group_main/num_00', 'a', {'base': zero})]
+
+
+def team(n, group, only=None):
+    """A column of n players of the co-op opening: their cards and their blood lines."""
+    out, p = [], f'.bbp__col.is-{n}'
+    for k in [only] if only else range(1, n + 1):
+        line = f'{group}/blood_line/blood_line_0{k}'
+        out += [(f'{p} .bbp__member.is-{k}', f'{group}/panel_mumber_0{k}', 'cg y'), (f'{p} .bbp__blood.is-{k}', line, 'cg y'),
+                (f'{p} .bbp__blood.is-{k} .bbp__bdot', f'{line}/dot_01', 'rgb', {'rgb': 'background-color'})]
+    return out
 
 
 def boss_docs():
@@ -75,7 +92,7 @@ def boss(kind, dialog, clip, extra):
     return {'root': f'.bbp.is-{kind}', 'dialog': dialog, 'clips': [(clip, 0)], 'peak': 2.36, 'map': [
         ('', '', 'cg'), ('.bbp__mask', 'bg_mask', 'h s'), *BOSS_DEC, ('.bbp__rings', 'group_round/round_02', 'cg s'),
         ('.bbp__main', 'group_main', 'cg'), ('.bbp__frame:not(.is-r)', 'group_main/frame_left', 'x h a'), ('.bbp__frame.is-r', 'group_main/frame_right', 'x h a'),
-        *boss_docs(), ('.bbp__shadow', 'panel_desc/shadow', 'a', {'base': .9}), ('.bbp__small', 'panel_desc/text_title', 'a'),
+        *boss_docs(), ('.bbp__shadow', 'panel_desc/shadow', 'a'), ('.bbp__small', 'panel_desc/text_title', 'a'),
         ('.bbp__big', 'panel_desc/text_desc', 'y a s'), ('.bbp__screen', 'full_line_mask', 'h'), *extra]}
 
 
@@ -124,7 +141,7 @@ BACK = [('.bse__dec', DEC, 'cg w h'), *[(f'.bse__side.is-{s[0]}', f'{DEC}/side_l
         ('.bse__cross', 'dec_cross', 'w h a rgb', {'abs': 1, 'rgb': 'color'}),
         ('.bse__flash', 'full_line_mask', 'h'), *lines('.bse__line', 'full_line_mask')]
 ROUND_FIG = 'container/panel_left/emoji/main/stencil_emoji'
-MEMBER = 'group_team/panel_mumber_01'
+MIDDLE = 'group_team/panel_middle'
 
 WINDOWS = {
     # round_start_dialog: its in clip, `_normalWaitTime` 1 s, its out clip
@@ -163,28 +180,33 @@ WINDOWS = {
         ('.bgs__mask', 'container/text_mask', 'w cg')]},
     'bs': boss('single', 'single_boss_prepare_dialog', 'panel_single_boss_start_in', [
         ('.bbp__plate', 'bg_mask/bg', 'y s rgb', {'rgb': 'brightness'}), ('.bbp__icon', 'group_main/icon_boss_large', 'cg s'),
-        ('.bbp__info', 'boss_info', 'cg'), ('.bbp__info', 'boss_info/bg', 'cg s')]),
+        ('.bbp__info', 'boss_info', 'cg'), ('.bbp__infobody', 'boss_info/bg', 'cg s'), ('.bbp__infoshade', 'boss_info/shadow', 'a'), *boss_nums(.4, 1)]),
     'bh': boss('hidden', 'hidden_boss_prepare_dialog', 'panel_boss_sp_start_in', [
-        ('.bbp__plate', 'bg_mask/bg', 'y s rgb', {'rgb': 'brightness'}), ('.bbp__icon', 'group_main/icon_boss_large', 'cg act s', {'abs': 1}),
+        ('.bbp__plate:not(.is-sp)', 'bg_mask/bg', 'y s act', {'abs': 1}), ('.bbp__plate.is-sp', 'bg_mask/bg_sp', 'act'), ('.bbp__icon', 'group_main/icon_boss_large', 'cg act s', {'abs': 1}),
         ('.bbp__spicon', 'group_main/icon_boss_sp', 'rgb', {'rgb': 'brightness'}),
-        ('.bbp__info', 'boss_info_sp', 'cg'), ('.bbp__info', 'boss_info_sp/bg', 'cg s'),
-        ('.bbp__dec > :nth-child(1)', 'group_dec_back/group_warning/icon_01', 'a s'), ('.bbp__dec > :nth-child(2)', 'group_dec_back/group_warning/text_01', 'a'),
-        ('.bbp__dec > :nth-child(3)', 'group_dec_back/group_warning/text_02', 'a'), ('.bbp__dec > :nth-child(4)', 'group_dec_back/group_warning/icon_02', 'cg s'),
-        ('.bbp__dec > :nth-child(5)', 'group_dec_back/group_warning/icon_03', 'cg s')]),
+        ('.bbp__info', 'boss_info_sp', 'cg'), ('.bbp__infobody', 'boss_info_sp/bg', 'cg s'), ('.bbp__infoshade', 'boss_info_sp/shadow', 'a'),
+        ('.bbp__warn.is-1', 'group_dec_back/group_warning/icon_01', 'a s'), ('.bbp__warn.is-2', 'group_dec_back/group_warning/icon_02', 'cg s'),
+        ('.bbp__warn.is-3', 'group_dec_back/group_warning/icon_03', 'cg s', {'base': .5}),
+        *[(f'.bbp__wtext.is-{k}', f'group_dec_back/group_warning/text_0{k}', 'a') for k in (1, 2)],
+        *boss_nums(.502, .502, .5), ('.bbp__num0.is-2', 'group_main/num_00_01', 'a', {'base': .5})]),
     # the co-op opening waits 1.4 s on the first clip, 1.4 s on the second and 1.0 s on the third
     'bm': {'root': '.bbp.is-multi', 'dialog': 'multi_boss_prepare_dialog', 'len': 3.8, 'peak': 2.75,
            'clips': [('panel_team_boss_start_in_01', 0), ('panel_team_boss_start_in_02', 1.4), ('panel_team_boss_start_out', 2.8)], 'map': [
                ('', '', 'cg'), ('.bbp__mask', 'bg_mask', 'h s'), ('.bbp__plate', 'bg_mask/bg', 'y s rgb', {'rgb': 'brightness'}), *BOSS_DEC,
                ('.bbp__rings', 'group_team/round_02', 'cg s'), ('.bbp__team:not(.is-8)', 'group_team', 'x cg'),
-               ('.bbp__lines', 'group_team/blood_line/blood_line_01', 'cg'),
-               ('.bbp__member', MEMBER, 'cg'), ('.bbp__member', MEMBER, 'y', {'share': '--y'}),
-               ('.bbp__middle', 'group_team/panel_middle/frame', 'w h a', {'size': 'scale'}),
+               *team(4, 'group_team'), *team(3, 'group_team_03'), *team(2, 'group_team_02'), *team(1, 'group_team_03', 2),
+               ('.bbp__middle', f'{MIDDLE}/container_mask', 'w h'), ('.bbp__bmask', f'{MIDDLE}/container_mask/mask', 'a', {'base': .8, 'peak': 0}),
+               ('.bbp__bfill', f'{MIDDLE}/container_mask/blood', 'fill'), ('.bbp__bicon', f'{MIDDLE}/container_mask/icon', 'rgb', {'rgb': 'background-color'}),
+               ('.bbp__btext', f'{MIDDLE}/container_mask/text_blood', 'rgb', {'rgb': 'color'}), ('.bbp__bframe', f'{MIDDLE}/frame', 'w h a'), *boss_nums(.4, 1),
                *[(f'.bbp__cross.is-{k}', f'group_team/panel_cross/cross_0{k}', 'x y a') for k in range(1, 5)],
                ('.bbp__main', 'group_main', 'cg'), ('.bbp__frame:not(.is-r)', 'group_main/frame_left', 'x a'), ('.bbp__frame.is-r', 'group_main/frame_right', 'x a'),
                ('.bbp__icon', 'group_main/icon_boss_large', 'cg s'), ('.bbp__doctext', 'group_main/doc_text', 'a'),
-               ('.bbp__info', 'boss_info', 'cg'), ('.bbp__info', 'boss_info/bg', 'cg s'),
+               ('.bbp__info', 'boss_info', 'cg'), ('.bbp__infobody', 'boss_info/bg', 'cg s'),
                ('.bbp__small', 'panel_desc/text_title', 'a'), ('.bbp__big', 'panel_desc/text_desc', 'y a s'),
                ('.bbp__screen', 'full_line_mask', 'h')]},
+    # each card's LP runs off into its blood line (`_playerHpAnimDelay` 0.55 s)
+    'bp': {'root': '.bbp.is-multi', 'dialog': 'boss_prepare_player_item', 'len': 3.8, 'peak': 0, 'clips': [('panel_team_boss_player_show', .55)],
+           'map': [('.bbp__plp', 'view_root/group_blood', 'cg')]},
     'e1': ending('norm_boss_win', 'panel_win_first_boss', 'battle_win_first_boss', 1.5, [
         ('.bse__plate', 'bg_mask/bg', 'y s rgb', {'rgb': 'brightness'}), ('.bse__boss', 'group_main', 'cg'), ('.bse__boss', 'group_main/icon_boss_large', 'a s'),
         ('.bse__text', 'group_main', 'cg'), ('.bse__text', 'group_main/text_desc', 'a y s'), *info('.bse__info', 'boss_info'),
@@ -227,7 +249,7 @@ WINDOWS = {
 }
 
 ATTR = {'x': 'm_AnchoredPosition.x', 'y': 'm_AnchoredPosition.y', 'w': 'm_SizeDelta.x', 'h': 'm_SizeDelta.y', 'a': 'm_Color.a', 'cg': 'm_Alpha',
-        'r': 'm_Color.r', 'g': 'm_Color.g', 'b': 'm_Color.b', 'act': 'm_IsActive'}
+        'r': 'm_Color.r', 'g': 'm_Color.g', 'b': 'm_Color.b', 'act': 'm_IsActive', 'fill': 'm_FillAmount'}
 
 
 class Channel:
@@ -464,10 +486,7 @@ def build(win, spec, w):
         moved = [ch for ch in ('x', 'y') if ch in chs and pair(ch)[2]]
         if moved:
             (cx, rx, _), (cy, ry, _) = (pair(k) if k in moved else (constant(0), 0, 0) for k in ('x', 'y'))
-            if 'share' in o:  # as a share of the element's own distance from the middle (slots that differ by player count)
-                add(sel, node, 'translate', [cx, cy], lambda v: f"translate: 0 calc(var(--pu) * var({o['share']}) * {num(1 - v[1] / ry)});")
-            else:
-                add(sel, node, 'translate', [cx, cy], lambda v: f'translate: {pu(v[0] - rx)} {pu(ry - v[1])};')
+            add(sel, node, 'translate', [cx, cy], lambda v: f'translate: {pu(v[0] - rx)} {pu(ry - v[1])};')
         size = [ch for ch in ('w', 'h') if ch in chs and pair(ch)[2]]
         if 's' in chs or (size and o.get('size') == 'scale'):
             (cx, rx, a), (cy, ry, b) = (pair(k) for k in (('sx', 'sy') if 's' in chs else ('w', 'h')))
@@ -481,6 +500,8 @@ def build(win, spec, w):
                 css, margin, pivot = ('width', 'margin-left', 1 - nodes[node]['pivot'][0] if nodes[node]['s'][0] < 0 else nodes[node]['pivot'][0]) if k == 0 else ('height', 'margin-top', 1 - nodes[node]['pivot'][1])
                 # a size the prefab gives as an offset from its parent's: the keys move ours by the same amount
                 add(sel, node, css, [c], lambda v: f'{css}: calc(var(--pu) * {num(max(0, v[0] - pad), 2)}); {margin}: {pu((rest - v[0]) * pivot)};')
+        if 'fill' in chs:
+            add(sel, node, 'clip-path', [chan(node, 'fill')], lambda v: f'clip-path: inset(0 {num(100 * (1 - v[0]), 1)}% 0 0);')
         for ch in ('cg', 'a', 'act'):
             if ch in chs:
                 c, rest, has = pair(ch)

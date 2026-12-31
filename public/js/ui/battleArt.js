@@ -48,11 +48,12 @@ const ART = Object.freeze({
   boss: {
     '--bb-bg': 'team_boss_start_bg', '--bb-frame': 'team_boss_frame', '--bb-icon': 'icon_boss_normal_white', '--bb-info': 'boss_bg_normal',
     '--bb-tiny': 'icon_boss_tiny', '--bb-line': 'doc_line', '--bb-dblank': 'doc_blank', '--bb-dframe': 'doc_frame', '--bb-doc': 'doc_icon',
-    '--bb-shadow': 'text_shadow', '--bb-screen': 'img_screen_line', '--bb-n1': 'num_text_564', '--bb-n2': 'num_text_012', '--bb-n3': 'num_text_154',
+    '--bb-shadow': 'text_shadow', '--bb-screen': 'img_screen_line', '--bb-n1': 'num_text_564', '--bb-n2': 'num_text_012', '--bb-n3': 'num_text_154', '--bb-n0': 'num_text_00',
     '--bb-upper1': 'dec_text_upper_left_01', '--bb-upper2': 'team_boss_dese_upper_02', '--bb-lower': 'dec_text_lower_corner',
     '--bb-round': 'team_boss_blood_round', '--bb-blood': 'team_boss_blood', '--bb-bframe': 'team_boss_blood_frame', '--bb-bicon': 'team_boss_blood_icon',
     '--bb-cross': 'team_boss_start_cross', '--bb-mine': 'team_boss_player_mine', '--bb-pblood': 'team_boss_player_blood',
     '--bb-pshadow': 'team_boss_player_blood_shadow', '--bb-doctext': 'team_boss_doc_text',
+    '--bb-line4a': 'team_blood_line_l', '--bb-line4b': 'team_blood_line_s', '--bb-line3a': 'team_blood_line_3r_l', '--bb-line3b': 'team_blood_line_3r_s', '--bb-line2': 'team_blood_line_2r', '--bb-ldot': 'team_blood_line_dot',
     '--bb-sp-bg': 'bg_type_01', '--bb-sp-line': 'sp_bg_doc_line', '--bb-sp-icon': 'boss_sp_icon', '--bb-sp-info': 'boss_bg_sp',
     '--bb-sp-tiny': 'icon_boss_sp_tiny', '--bb-warn': 'sp_warning_icon', '--bb-warn-text': 'sp_text_warning', '--bb-warn-glow': 'sp_warning_icon_glow',
   },
@@ -133,7 +134,7 @@ export function preloadBattleArt(kinds) {
 
 /** The effect sprites of the shared bundle (local extraction ui/fxcommon) as a style: a missing one leaves its light undrawn, not the window. */
 export function fxVars() {
-  return [['--fx-sheet', 'img_fx_light_sheet_soft'], ['--fx-sweep', 'img_uifx_sweep_02'], ['--fx-sheen', 'img_uifx_basicmask_05']]
+  return [['--fx-sheet', 'img_fx_light_sheet_soft'], ['--fx-sweep', 'img_uifx_sweep_02'], ['--fx-sheen', 'img_uifx_basicmask_05'], ['--fx-glow', 'img_uifx_basicglow_01']]
     .map(([name, key]) => [name, localAsset('ui/fxcommon', key)]).filter(([, u]) => u).map(([name, u]) => `${name}:url("${u}")`).join(';');
 }
 
@@ -618,6 +619,40 @@ export function CapsuleTransHost({ phase }) {
 export const BOSS_PREP_MS = Object.freeze({ single: 2667, hidden: 2667, multi: 3800 });
 
 /**
+ * The co-op opening's team by its size: the prefab has a layout for 2, 3 and 4 players (group_team_02, _03, group_team; the
+ * client's AutoChessBattleUIMultiBossPrepareView picks the one of the players shown). `ys`: the players' slots; `lines`: the
+ * blood line of each to the middle — [y, 1 = drawn upside down, sprite, x, y, w, h of the sprite in it, its left and right
+ * slice, opacity, the dots at its start (y)…]. One player: the middle row of three [추정: no official layout].
+ * @type {Readonly<Record<number, { ys: number[], dotX: number, lines: Array<[number, number, string, number, number, number, number, number, number, number, ...number[]]> }>>}
+ */
+const TEAMS = Object.freeze({
+  1: { ys: [2.4], dotX: -169, lines: [[28.83, 1, '3b', -38.32, 13.7, 232.44, 8, 4, 5, .459, 13.3]] },
+  2: { ys: [37.5, -36.1], dotX: -169.3, lines: [[69.23, 1, '2', -26.92, 33.6, 252.78, 44, 18, 205, .722, 14.6, 21.32], [-45.87, 0, '2', -27.25, 40.1, 253.3, 44, 18, 205, 1, 26.42, 19.7]] },
+  3: { ys: [78.6, 2.4, -72.3], dotX: -168.4, lines: [[69.23, 1, '3a', -24.68, 9.3, 257.88, 76, 13, 210, .722, -26.8, -20.1], [28.83, 1, '3b', -38.32, 13.7, 232.44, 8, 4, 5, .459, 13.3],
+    [-45.87, 0, '3a', -26.34, 19.7, 254.12, 76, 13, 210, 1, -8.88, -15.58]] },
+  4: { ys: [110.8, 33.7, -40.2, -115], dotX: -164.66, lines: [[69.23, 1, '4a', -18.12, 0, 269.24, 124, 9, 213, .722, -57.5, -50.78], [28.83, 1, '4b', -18.12, 0, 269.24, 48, 10, 206, .459, -18.9],
+    [-7.57, 0, '4b', -18.12, 0, 269.24, 48, 10, 206, .459, -19], [-45.87, 0, '4a', -18.12, 0, 269.24, 124, 9, 213, 1, -52.18, -58.9]] },
+});
+
+/** The team's LP counted up from 0 as its frame fills (`_totalHpAnimDelay` 0.8 s, `_totalHpAnimDuration` 0.36 s, DOTween's default OutQuad). @param {{ total: number }} props */
+function TotalLp({ total }) {
+  const ref = useRef(/** @type {HTMLElement | null} */ (null));
+  useEffect(() => {
+    if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
+    const t0 = performance.now();
+    let raf = 0;
+    const step = () => {
+      const u = Math.min(1, Math.max(0, (performance.now() - t0 - 800) / 360));
+      if (ref.current) ref.current.textContent = String(Math.round(total * u * (2 - u)));
+      if (u < 1) raf = requestAnimationFrame(step);
+    };
+    step();
+    return () => cancelAnimationFrame(raf);
+  }, [total]);
+  return html`<b ref=${ref} class="bbp__btext num" style=${box(0, -19.9, 100, 40.8)}>${total}</b>`;
+}
+
+/**
  * Which boss opening a phase change starts, or null. The client opens these dialogs from the BOSS_PREPARE_WAITING state
  * (AutoChessGameStateType 101: the client's AutoChessBattleUIController.PendingBossPrepareWaitingTask.CalcTabId picks
  * tab_single / tab_multi / tab_hide_boss_prepare from the boss-round model) — the wait between the round before and the
@@ -657,8 +692,6 @@ export function BossPrepare({ kind, portrait = null, team = [], onDone }) {
   const hidden = kind === 'hidden';
   const multi = kind === 'multi';
   const total = team.reduce((s, m) => s + Math.max(0, Math.trunc(Number(m.lp) || 0)), 0);
-  // the member slots of group_team (panel_mumber_01…04 at x −199.5), spread over the same span for fewer players [추정]
-  const ysOf = (/** @type {number} */ n) => ({ 1: [0], 2: [72, -77], 3: [110.8, -2.2, -115], 4: [110.8, 33.7, -40.2, -115] }[Math.min(4, Math.max(1, n))] || []);
   // the 8-player mode (maintainer decision 2026-10-16): the first four on the left of the middle ring, the others mirrored
   // on its right; in_02 shrinks the team as it slides left so its right column clears the leader [추정: no official layout]
   const wide = team.length > 4;
@@ -668,69 +701,76 @@ export function BossPrepare({ kind, portrait = null, team = [], onDone }) {
   const mx = (x, r) => (r ? 2 * RING - x : x); // a right-column x: mirrored around the ring
   const mainX = multi ? 287.9 : -1.2;
   const mainY = multi ? -28.7 : -17.7;
-  const doc = (/** @type {'l' | 'r'} */ side) => html`<i class=${`bbp__doc is-${side}`} style=${box(side === 'l' ? -229.7 + 71.31 - 47.5 : 182 - 23.69 + 47.5, 25 - 0.2, 95, 2)}>
+  const doc = (/** @type {'l' | 'r'} */ side) => html`<i class=${`bbp__doc is-${side}`} style=${box(side === 'l' ? -229.7 + 71.31 - 47.5 : (hidden ? 171.7 : 182) - 23.69 + 47.5, (hidden ? 31 : 25) - 0.2, 95, 2)}>
     <i class="bbp__dblank"></i><i class="bbp__dframe"><i></i></i></i>`;
+  const nums = (/** @type {'l' | 'r'} */ side) => html`<i class=${`bbp__num is-${side}`} style=${side === 'l' ? at(0, 0.5, 40, 1.9, 12, 67) : at(1, 0.5, -45, 1.6, 12, 67)}><i></i><i></i><i></i></i>`;
   const title = multi ? t('合力迎击领袖！') : hidden ? t('挑战失败不影响胜利结算') : t('迎击首领敌人');
   const plateMask = maskBox(-5.2, -20.1, 1000, 520, [0, 52, 0, 52]);
-  return html`<div class=${['bart', 'bbp', `is-${kind}`, art.cls].filter(Boolean).join(' ')} style=${art.style}
+  return html`<div class=${['bart', 'bbp', `is-${kind}`, art.cls].filter(Boolean).join(' ')} style=${`${art.style};${fxVars()}`}
       role="status" aria-live="polite" aria-label=${hidden ? `${t('隐藏回合已解锁')}${t('，')}${title}` : `${t('决战回合')}${t('，')}${title}`}>
     <i class="bbp__blk" aria-hidden="true"></i>
     <div class="bart__c" style=${box(0, 0, 1280, 720)}>
       <div class="bbp__mask" style=${plateMask.style} aria-hidden="true">
-        <i class="bbp__plate" style=${box(plateMask.dx + 4.6, plateMask.dy + (hidden ? 1.5 : 0), 1041, hidden ? 571.41 * 0.95 : 418)}>
-          ${hidden ? html`<i class="bbp__spline" style=${box(35.8, 123.3, 424, 315)}></i>` : null}
-        </i>
+        <i class="bbp__plate" style=${box(plateMask.dx + 4.6, plateMask.dy, hidden ? 987.7 : 1041, hidden ? 552.4 : 418)}></i>
+        ${hidden ? html`<i class="bbp__plate is-sp" style=${box(plateMask.dx + 4.6, plateMask.dy + 1.5, 990.27, 543.57)}><i class="bbp__spline" style=${box(34.06, 117.29, 403.34, 299.65)}></i></i>` : null}
       </div>
       <i class="bbp__dec" style=${box(0, 8.8, 960, 340)} aria-hidden="true">
+        ${nums('l')}${nums('r')}
+        <i class="bbp__upper1" style=${at(0, 1, 65.6, -42.1, 72, 13)}></i><i class="bbp__upper2" style=${at(1, 1, -74.9, -60.3, 80, 24)}></i>
+        <i class="bbp__lower" style=${at(0.5, 0, -421.5 + 2.44, 49 - 12.3, 100, 100)}><i style=${box(69.7, 7.4, 220, 60)}></i></i>
+        <i class="bbp__lower is-r" style=${at(0.5, 0, 426.3 + 2.44, 49 - 10.8, 100, 47.35)}><i style=${box(-85, -17.5, 220, 60)}></i></i>
+        <i class="bbp__px" style=${at(1, 1, -42.22, -38.27, 8, 8)}></i>
         ${hidden ? html`
-          <i class="bbp__warn" style=${box(-223.3, 65.9, 51, 44)}></i><i class="bbp__wtext" style=${box(-224.8, 32.7, 45, 13)}></i>
-          <i class="bbp__wtext" style=${`${box(164.3, -57.1, 45, 13)};transform:scale(.83)`}></i>
-          <i class="bbp__warn is-glow" style=${`${box(206.1, 38.5, 51, 44)};transform:scale(.72)`}></i>
-          <i class="bbp__warn is-glow" style=${`${box(-176.6, -46.4, 51, 44)};transform:scale(.49)`}></i>`
-        : html`
-          <i class="bbp__upper1" style=${at(0, 1, 65.6, -42.1, 72, 13)}></i><i class="bbp__upper2" style=${at(1, 1, -74.9, -60.3, 80, 24)}></i>
-          <i class="bbp__lower" style=${at(0.5, 0, -421.5 + 2.44 + 69.7, 49 - 12.3 + 7.4, 220, 60)}></i>
-          <i class="bbp__lower is-r" style=${at(0.5, 0, 426.3 + 2.44 - 85, 49 - 10.8 - 17.5, 220, 60)}></i>`}
+          <i class="bbp__warn is-1" style=${box(-223.3, 65.9, 51, 44)}></i><i class="bbp__wtext is-1" style=${box(-224.8, 32.7, 45, 13)}></i>
+          <i class="bbp__wtext is-2" style=${`${box(164.3, -57.1, 45, 13)};transform:scale(.83)`}></i>
+          <i class="bbp__warn is-2" style=${`${box(206.1, 38.5, 51, 44)};transform:scale(.72)`}><i style=${box(-0.6, -0.6, 73, 67)}></i></i>
+          <i class="bbp__warn is-3" style=${`${box(-176.6, -46.4, 51, 44)};transform:scale(.49)`}><i style=${box(-0.6, -0.6, 73, 67)}></i></i>` : null}
       </i>
       ${multi ? null : html`<i class="bbp__rings" style=${box(-98.8 + 97.5, 12 - 1.6, 294, 294)} aria-hidden="true"></i>`}
       ${multi ? html`<div class=${wide ? 'bbp__team is-8' : 'bbp__team'} style=${box(-96, 8.8, 585.42, 340)}>
         <i class="bbp__rings" style=${box(RING, -1.6, 294, 294)} aria-hidden="true"></i>
-        <svg class="bbp__lines" viewBox="-292.71 -170 585.42 340" aria-hidden="true">
-          ${sides.map((list, r) => ysOf(list.length).slice(0, list.length).map((y, k) => html`<polyline key=${`${r}:${k}`}
-            points=${`${mx(-199.5 + 75, r)},${-y} ${mx(-60, r)},${-y} ${mx(RING - 50, r)},${1.6 - (y > 0 ? 18 : y < 0 ? -18 : 0)}`} />`))}
-        </svg>
-        ${sides.map((list, r) => { const ys = ysOf(list.length); return list.map((m, k) => html`<div key=${m.id} class=${r ? 'bbp__member is-r' : 'bbp__member'} style=${`${box(mx(-199.5, r), ys[k] ?? 0, 150, 70)};--y:${ys[k] ?? 0}`}>
-          <span class="bbp__avatar" style=${box(r ? 40.5 : -40.5, 0.7, 59, 59)}>${m.avatar}</span>
-          ${m.mine ? html`<i class="bbp__mine" style=${box(r ? 64.7 : -64.7, 23.4, 28, 28)} aria-hidden="true"></i>` : null}
-          <span class="bbp__plp" style=${box(r ? -46.9 : 46.9, 3.3, 100, 34.6)}><i class="bbp__plpicon" aria-hidden="true"></i><b class="num">${Math.max(0, Math.trunc(Number(m.lp) || 0))}</b></span>
-        </div>`); })}
-        <div class="bbp__middle" style=${box(97.5, -1.6, 100, 100)}>
-          <i class="bbp__bring" style=${box(0, 0, 72, 71)}></i><i class="bbp__bmask" style=${box(1.3, 0, 100, 100)}></i>
+        ${sides.map((list, r) => { if (!list.length) return null; const n = Math.min(4, list.length); const tm = TEAMS[n]; return html`<div key=${r} class=${`bbp__col is-${n}`}>
+          <i class="bbp__bloods" style=${`${box(mx(-77.5, r), -11.33, 253.47, 277.33)}${r ? ';transform:scaleX(-1)' : ''}`} aria-hidden="true">
+            ${tm.lines.map(([y, flip, img, x, ly, w, hh, sl, sr, op, ...dots], k) => html`<i key=${k} class=${`bbp__blood is-${n === 1 ? 2 : k + 1}`} style=${`${box(53.6, y, 233, 120)}${flip ? ';transform:scaleY(-1)' : ''}`}>
+              <i class="bbp__bline" style=${`${box(x, ly, w, hh)};--sl:${sl};--sr:${sr};border-image-source:var(--bb-line${img});opacity:${op}`}></i>
+              ${dots.map((dy, d) => html`<i key=${d} class="bbp__bdot" style=${`${box(tm.dotX, dy, 7, 5)};opacity:${op}`}></i>`)}</i>`)}
+          </i>
+          ${list.map((m, k) => html`<div key=${m.id} class=${`bbp__member is-${n === 1 ? 2 : k + 1}${r ? ' is-r' : ''}`} style=${box(mx(-199.5, r), tm.ys[k] ?? 0, 150, 70)}>
+            <i class="bbp__abg" style=${box(r ? 40.5 : -40.5, 0.7, 67, 67)} aria-hidden="true"></i><span class="bbp__avatar" style=${box(r ? 40.5 : -40.5, 0.7, 59, 59)}>${m.avatar}</span>
+            ${m.mine ? html`<i class="bbp__mine" style=${box(r ? 64.7 : -64.7, 23.4, 28, 28)} aria-hidden="true"></i>` : null}
+            <span class="bbp__plp" style=${box(r ? -46.9 : 46.9, 3.3, 100, 34.6)}><i class="bbp__plpshade" style=${box(r ? 12.3 : -12.3, -2.5, 83, 38)} aria-hidden="true"></i>
+              <i class="bbp__plpicon" style=${box(r ? 37.5 : -37.5, 1.7, 10, 16)} aria-hidden="true"></i><b class="num" style=${box(r ? -19.8 : 19.8, 1.7, 100, 24.84)}>${Math.max(0, Math.trunc(Number(m.lp) || 0))}</b></span>
+          </div>`)}</div>`; })}
+        <div class="bbp__middle" style=${box(RING, -1.6, 97, 97)}>
+          <i class="bbp__bring" style=${box(0, 0, 72, 71)}></i><i class="bbp__bmask" style=${box(1.3, 0, 100, 100)}></i><i class="bbp__bfill" style=${box(1.3, 0, 100, 100)}></i>
           <i class="bbp__bicon" style=${box(0, 15.2, 23, 35)}></i>
-          <b class="bbp__btext num" style=${box(0, -19.9, 100, 40.8)}>${total}</b>
+          <${TotalLp} total=${total} />
         </div>
+        <i class="bbp__bframe" style=${box(RING, -1.6, 111, 111)} aria-hidden="true"></i>
         ${[[-66.9, 57.9], [66.8, 57.9], [-66.4, -45.9], [66.8, -45.9]].map(([x, y], k) => html`<i key=${k} class=${`bbp__cross is-${k + 1}`} style=${box(97.3 + x, -1.6 + y, 11, 12)}></i>`)}
       </div>` : null}
       <div class="bbp__main" style=${`${box(mainX, mainY, 460, 380)};transform:scale(1.09)`}>
         ${i('bbp__frame', box(-114.8, 34.41, 9, 70.97))}${i('bbp__frame is-r', box(110.8, 34.41, 9, 70.97))}
         ${hidden ? i('bbp__spicon', box(1.33, 52.9, 331.24, 236.6)) : null}${i('bbp__icon', box(0, 40, 220, 220))}
         ${multi ? i('bbp__doctext', box(0, -79, 98, 10)) : html`${doc('l')}${doc('r')}`}
+        ${i('bbp__num0 is-1', multi ? box(-107, 58.3, 9, 7) : hidden ? box(155.1, 49.6, 9, 7) : box(130.4, 81.3, 9, 7))}${hidden ? i('bbp__num0 is-2', box(-196.8, -37.1, 9, 7)) : null}
       </div>
       <div class=${hidden ? 'bbp__info is-sp' : 'bbp__info'} style=${`${box(multi ? 370.8 : hidden ? 78.8 : 83.4, multi ? -55.8 : hidden ? -29.5 : -29.9, 100, 100)};transform:scale(${hidden ? 1.15 : 1.19})`}>
-        <i class="bbp__infobg" style=${box(0, hidden ? -4 : 0, 122, 122)}></i>
-        ${portrait ? html`<i class="bbp__portrait" style=${`${box(0, 0, 60, 60)};background-image:url("${portrait}")`}></i>` : null}
-        <i class="bbp__tiny" style=${hidden ? box(0, -17.8 - 4, 80, 80) : box(0, -21.8, 52, 52)}></i>
+        ${multi ? null : i('bbp__infoshade', hidden ? box(3.99, -0.97, 212, 212) : box(0, -0.6, 204.68, 204.68))}
+        <div class="bbp__infobody"><i class="bbp__infobg" style=${box(0, hidden ? -4 : 0, 122, 122)}></i>
+          ${portrait ? html`<i class="bbp__portrait" style=${`${box(0, 0, 60, 60)};background-image:url("${portrait}")`}></i>` : null}
+          <i class="bbp__tiny" style=${hidden ? box(0, -17.8 - 4, 80, 80) : box(0, -21.8, 52, 52)}></i></div>
       </div>
       <div class="bbp__desc" style=${box(0, multi ? -14.7 : hidden ? -86.9 : -105.3, 600, 100)}>
-        <i class="bbp__shadow" style=${box(0, multi ? -80 : hidden ? -13.8 : 8.2, 420, 212)} aria-hidden="true"></i>
+        ${multi ? null : html`<i class="bbp__shadow" style=${`top:calc(50% - var(--pu) * ${(hidden ? -13.8 : 8.2) + 106})`} aria-hidden="true"><i class="bbp__big">${hidden ? t('隐藏回合已解锁') : title}</i></i>`}
         ${hidden ? html`
           <b class="bbp__big" style=${box(0, 0, 600, 44.41)}>${t('隐藏回合已解锁')}</b>
           <span class="bbp__small" style=${box(0, -33.4, 600, 27.3)}>${title}</span>`
         : html`
           <span class="bbp__small" style=${box(0, multi ? -58.3 : 32.5, 600, 27.3)}>${t('决战回合')}</span>
-          <b class="bbp__big" style=${box(0, multi ? -106 : 0, 600, 40)}>${title}</b>`}
+          <b class="bbp__big" style=${box(0, multi ? -93 : 0, 600, 40)}>${title}</b>`}
       </div>
-      <i class="bbp__screen" style=${box(0, 0, 1000, 520 - 148)} aria-hidden="true"></i>
+      <i class="bbp__screen" style=${box(0, -2, 1000, 520 - 148)} aria-hidden="true"></i>
     </div>
   </div>`;
 }

@@ -242,13 +242,22 @@
 .bbp__blk { position: absolute; inset: 0; background: rgba(0, 0, 0, .5); }
 .bbp__plate { background: var(--bb-bg) center / 100% 100% no-repeat; }
 .bbp.is-hidden .bbp__plate { background-image: var(--bb-sp-bg); }
-.bbp__spline { background: var(--bb-sp-line) center / 100% 100% no-repeat; opacity: .8; }
+.bbp__spline { background: var(--bb-sp-line) center / 100% 100% no-repeat; }
 .bbp__upper1 { background: #2a3230; -webkit-mask: var(--bb-upper1) center / 100% 100% no-repeat; mask: var(--bb-upper1) center / 100% 100% no-repeat; }
-.bbp__upper2 { background: var(--bb-upper2) center / 100% 100% no-repeat; }
-.bbp__lower { background: #758682; -webkit-mask: var(--bb-lower) center / 100% 100% no-repeat; mask: var(--bb-lower) center / 100% 100% no-repeat; }
-.bbp__lower.is-r { background: #e6612c; }
+.bbp__upper2 { background: #e15500; -webkit-mask: var(--bb-upper2) center / 100% 100% no-repeat; mask: var(--bb-upper2) center / 100% 100% no-repeat; }
+/* dese_lower's two read-outs: each shows the end of the 220-wide picture through its own mask (its margin: 5.08 left, 1.15 below) */
+.bbp__lower { overflow: hidden; }
+.bbp__lower > i { background: #758682; -webkit-mask: var(--bb-lower) calc(var(--pu) * 5.08) 0 / calc(var(--pu) * 209.87) calc(var(--pu) * 58.85) no-repeat; mask: var(--bb-lower) calc(var(--pu) * 5.08) 0 / calc(var(--pu) * 209.87) calc(var(--pu) * 58.85) no-repeat; }
+.bbp__lower.is-r > i { background: #e6612c; } .bbp.is-hidden .bbp__lower:not(.is-r) > i { opacity: .792; }
+.bbp__px { background: #000; opacity: .6; }
+/* the small numbers: three a side (564 / 012 / 154) and the 00 beside the leader's mark */
+.bbp__num { --c: #903713; --c3: #903713; } .bbp__num.is-l { --c: #e76d36; --c3: #e76d36; opacity: .4; } .bbp.is-single .bbp__num.is-r { --c3: #e76d36; }
+.bbp.is-multi .bbp__num.is-l { --c: #b8b8b8; --c3: #b8b8b8; } .bbp.is-hidden .bbp__num { --c: #1f7e7d; --c3: #1f7e7d; opacity: .502; }
+.bbp__num > i { left: 0; width: 100%; height: calc(var(--pu) * 7); background: var(--c); -webkit-mask: var(--n) center / 100% 100% no-repeat; mask: var(--n) center / 100% 100% no-repeat; }
+.bbp__num > :nth-child(1) { --n: var(--bb-n1); top: 0; } .bbp__num > :nth-child(2) { --n: var(--bb-n2); top: calc(50% - var(--pu) * 3.5); } .bbp__num > :nth-child(3) { --n: var(--bb-n3); bottom: 0; background: var(--c3); }
+.bbp__num0 { background: #903713; -webkit-mask: var(--bb-n0) center / 100% 100% no-repeat; mask: var(--bb-n0) center / 100% 100% no-repeat; } .bbp.is-hidden .bbp__num0 { background: #1f7e7d; opacity: .5; }
 .bbp__warn { background: var(--bb-warn) center / 100% 100% no-repeat; }
-.bbp__warn.is-glow { filter: drop-shadow(0 0 calc(var(--pu) * 8) rgba(255, 60, 60, .7)); }
+.bbp__warn > i { background: var(--bb-warn-glow) center / 100% 100% no-repeat; } .bbp__warn.is-3 { opacity: .5; }
 .bbp__wtext { background: var(--bb-warn-text) center / 100% 100% no-repeat; }
 /* the rings (an ext sprite: soft magenta circles at 20 / 10 / 10 %, 30 % in the hidden round) [추정: their look] */
 .bbp__rings { border-radius: 50%; box-shadow: inset 0 0 0 calc(var(--pu) * 2) rgba(252, 0, 255, .1), 0 0 0 calc(var(--pu) * -42) rgba(254, 0, 255, .1);
@@ -271,18 +280,22 @@
   -webkit-mask: var(--bb-dframe) center / 100% 100% no-repeat; mask: var(--bb-dframe) center / 100% 100% no-repeat; }
 .bbp__doc.is-l .bbp__dblank { left: calc(var(--pu) * -7.8); } .bbp__doc.is-l .bbp__dframe { left: calc(var(--pu) * (-26.53 - 11.7)); }
 .bbp__doc.is-r .bbp__dblank { right: calc(var(--pu) * -8.6); } .bbp__doc.is-r .bbp__dframe { right: calc(var(--pu) * (-27.3 - 11.7)); }
-.bbp__info { transform-origin: 50% 50%; }
+.bbp__info { transform-origin: 50% 50%; } .bbp__infobody { inset: 0; }
+.bbp__infoshade { background: #000; -webkit-mask: var(--fx-glow, linear-gradient(transparent, transparent)) center / 100% 100% no-repeat; mask: var(--fx-glow, linear-gradient(transparent, transparent)) center / 100% 100% no-repeat; }
 .bbp__infobg { background: var(--bb-info) center / 100% 100% no-repeat; }
 .bbp__info.is-sp .bbp__infobg { background-image: var(--bb-sp-info); }
 .bbp__portrait { border-radius: 50%; background: center / cover no-repeat; }
 .bbp__tiny { background: var(--bb-tiny) center / 100% 100% no-repeat; }
 .bbp__info.is-sp .bbp__tiny { background-image: var(--bb-sp-tiny); }
-.bbp__shadow { background: var(--bb-shadow) center / 100% 100% no-repeat; opacity: .9; }
+/* panel_desc/shadow: the title's own width + 186 (an unseen copy of the title sets it), 9-sliced 123 / 123 */
+.bbp__shadow { left: 50%; transform: translateX(-50%); width: max-content; height: calc(var(--pu) * 212); padding: 0 calc(var(--pu) * 93); box-sizing: border-box; border: 0 solid transparent;
+  border-image: var(--bb-shadow) 0 123 fill / 0 calc(var(--pu) * 123) stretch; }
+.bart .bbp__shadow > .bbp__big { position: static; visibility: hidden; font-style: normal; }
 .bbp__small, .bbp__big { display: flex; align-items: center; justify-content: center; white-space: nowrap; font-family: var(--font-cjk); line-height: 1.1; }
-.bbp__small { font-weight: 500; font-size: calc(var(--pu) * 18); color: #fefefe; }
+.bbp__small { font-weight: 900; font-size: calc(var(--pu) * 18); color: #fefefe; }
 .bbp__big { font-weight: 900; font-size: calc(var(--pu) * 32); color: #ec6b38; }
 .bbp.is-multi .bbp__big { color: #22e8bd; }
-.bbp.is-hidden .bbp__small { font-size: calc(var(--pu) * 19); color: #a0b2b3; }
+.bbp.is-hidden .bbp__small { font-weight: 500; font-size: calc(var(--pu) * 19); color: #a0b2b3; }
 .bbp.is-hidden .bbp__big { font-size: calc(var(--pu) * 34); color: #09d7e3; }
 .bbp__screen { background: var(--bb-screen) 0 0 / calc(var(--pu) * 4) calc(var(--pu) * 4) repeat; opacity: .16; mix-blend-mode: screen; }
 /* co-op: in_01 (1.27 s) the team in the middle, in_02 (1.17 s) the team slides left as the leader comes in on the right */
@@ -292,20 +305,25 @@
 /* group_team's x keys (1.4, 1.567, 1.9 s) with the shrink */
 @keyframes bbp-team8 { 0%, 36.84% { transform: translateX(calc(var(--pu) * -1.5)); animation-timing-function: cubic-bezier(.333, 0, .667, .847); }
   41.23% { transform: translateX(calc(var(--pu) * -149.6)) scale(.717); animation-timing-function: cubic-bezier(.333, .857, .667, 1); } 50%, 100% { transform: translateX(calc(var(--pu) * -201.5)) scale(.62); } }
-.bbp__lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.bbp__lines polyline { fill: none; stroke: rgba(105, 105, 105, .72); stroke-width: 1.5; }
+/* a column of the team (the 8-player mode has two); each player's blood line runs to the middle, 9-sliced so its curve keeps its size */
+.bbp__col { inset: 0; } .bbp__bloods { overflow: hidden; }
+.bbp__bline { box-sizing: border-box; border-style: solid; border-color: transparent; border-width: 0 1px; border-image-slice: 0 var(--sr) 0 var(--sl) fill; border-image-width: 0 calc(var(--pu) * var(--sr)) 0 calc(var(--pu) * var(--sl));
+  filter: brightness(.4118); }
+.bbp__bdot { background: #696969; -webkit-mask: var(--bb-ldot) center / 100% 100% no-repeat; mask: var(--bb-ldot) center / 100% 100% no-repeat; }
+.bbp__abg { background: #000; }
 .bbp__avatar { overflow: hidden; background: #000; display: flex; align-items: center; justify-content: center; }
 .bbp__avatar .pavatar { --pa: calc(var(--pu) * 59) !important; }
 .bbp__mine { background: var(--bb-mine) center / 100% 100% no-repeat; }
-.bbp__plp { display: flex; align-items: center; gap: calc(var(--pu) * 8); padding-left: calc(var(--pu) * 6);
-  background: var(--bb-pshadow) calc(var(--pu) * 0) center / calc(var(--pu) * 83) calc(var(--pu) * 38) no-repeat; }
-.bbp__member.is-r .bbp__plp { flex-direction: row-reverse; padding: 0 calc(var(--pu) * 6) 0 0; background-position: right center; } /* 8-player mode: the right column, mirrored */
-.bbp__plpicon { position: static; width: calc(var(--pu) * 10); height: calc(var(--pu) * 16); background: var(--bb-pblood) center / 100% 100% no-repeat; }
-.bbp__plp b { position: static; font-size: calc(var(--pu) * 18); color: #fff; }
+.bbp__plpshade { background: var(--bb-pshadow) center / 100% 100% no-repeat; } .is-r .bbp__plpshade { transform: scaleX(-1); }
+.bbp__plpicon { background: var(--bb-pblood) center / 100% 100% no-repeat; }
+.bbp__plp b { display: flex; align-items: center; font-size: calc(var(--pu) * 18); color: #fff; line-height: 1; } .is-r .bbp__plp b { justify-content: flex-end; } /* 8-player mode: the right column, mirrored */
+/* the middle: the ring under the dark plate, the blood that fills it from the left (then the mark and the number turn dark), the glowing frame */
+.bbp__middle { overflow: hidden; }
 .bbp__bring { background: #22e8bd; -webkit-mask: var(--bb-round) center / 100% 100% no-repeat; mask: var(--bb-round) center / 100% 100% no-repeat; }
-.bbp__bmask { border-radius: 50%; background: rgba(24, 24, 24, .8); transform: scale(.7); }
-.bbp__bicon { background: #0fb590; -webkit-mask: var(--bb-bicon) center / 100% 100% no-repeat; mask: var(--bb-bicon) center / 100% 100% no-repeat; }
-.bbp__btext { display: flex; align-items: center; justify-content: center; font-size: calc(var(--pu) * 31); color: #fff; line-height: 1; }
+.bbp__bmask, .bbp__bfill { background: #181818; opacity: 0; -webkit-mask: var(--bb-blood) center / 100% 100% no-repeat; mask: var(--bb-blood) center / 100% 100% no-repeat; } .bbp__bfill { background: #21ffcd; opacity: .698; }
+.bbp__bframe { box-sizing: border-box; border: 1px solid transparent; border-image: var(--bb-bframe) 16 18 16 15 fill / calc(var(--pu) * 16) calc(var(--pu) * 18) calc(var(--pu) * 16) calc(var(--pu) * 15); }
+.bbp__bicon { background: #202020; -webkit-mask: var(--bb-bicon) center / 100% 100% no-repeat; mask: var(--bb-bicon) center / 100% 100% no-repeat; }
+.bbp__btext { display: flex; align-items: center; justify-content: center; font-size: calc(var(--pu) * 31); color: #1d1d1d; line-height: 1; }
 .bbp__cross { background: #23eabd; -webkit-mask: var(--bb-cross) center / 100% 100% no-repeat; mask: var(--bb-cross) center / 100% 100% no-repeat; }
 
 /* ---- the match's end (settle_ending_dialog panels) ------------------------------------------------------------------ */
@@ -382,8 +400,9 @@
 .bse__sweep, .bse__sheen { background: #ff7110; } .bse__info.is-sp :is(.bse__sweep, .bse__sheen) { background: #ff2e2d; }
 .bse__sheen { mix-blend-mode: plus-lighter; mask: var(--fx-sheen, linear-gradient(#000, #000)) center / 100% 100% no-repeat luminance; }
 .bse__flash { overflow: hidden; }
-/* the masks' softness (RectMask2D 88 × 86, 66 in the two red windows): the edge fades over half of it, which hides the grey rim of bg_type_01 */
-.bse__mask, .bsd__mask, .bse__flash, .bse__screen { --soft: calc(var(--pu) * 43); -webkit-mask: linear-gradient(90deg, transparent, #000 calc(var(--pu) * 44), #000 calc(100% - var(--pu) * 44), transparent), linear-gradient(transparent, #000 var(--soft), #000 calc(100% - var(--soft)), transparent); -webkit-mask-composite: source-in; mask: linear-gradient(90deg, transparent, #000 calc(var(--pu) * 44), #000 calc(100% - var(--pu) * 44), transparent), linear-gradient(transparent, #000 var(--soft), #000 calc(100% - var(--soft)), transparent); mask-composite: intersect; }
+/* the masks' softness (RectMask2D 88 × 86, 66 in the two red windows, 116 on the hidden core's plate): the edge fades over half of it, which hides the grey rim of bg_type_01 */
+.bse__mask, .bsd__mask, .bse__flash, .bse__screen, .bbp__mask, .bbp__screen { --soft: calc(var(--pu) * 43); -webkit-mask: linear-gradient(90deg, transparent, #000 calc(var(--pu) * 44), #000 calc(100% - var(--pu) * 44), transparent), linear-gradient(transparent, #000 var(--soft), #000 calc(100% - var(--soft)), transparent); -webkit-mask-composite: source-in; mask: linear-gradient(90deg, transparent, #000 calc(var(--pu) * 44), #000 calc(100% - var(--pu) * 44), transparent), linear-gradient(transparent, #000 var(--soft), #000 calc(100% - var(--soft)), transparent); mask-composite: intersect; }
+.bbp.is-hidden .bbp__mask { --soft: calc(var(--pu) * 58); }
 .bse.is-game_over :is(.bse__mask, .bse__flash, .bse__screen), .bsd :is(.bsd__mask, .bse__flash, .bse__screen) { --soft: calc(var(--pu) * 33); }
 .bse__line { background: #ffba66; }
 .bse__flood { background: #ff4642; }
