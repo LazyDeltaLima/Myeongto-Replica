@@ -57,7 +57,7 @@ Every frame is JSON text, `{ t, rid?, …fields }`.
 | | `b.progress`, `b.result`: the battle reports of the authoritative browser | `server/match/match/reports.js` |
 | server → client | `room.state`, `room.closed` | `server/lobby.js` |
 | | `m.public` (what every player sees), `m.private` (one player's shop, hand, funds …), `m.field`, `m.toast`, `m.ticker`, `m.emote`, `m.unitStats`, `m.roundDmg` (the round damage panel, `server/match/match/settle.js`), `m.layer` (the own bond layer-up sound, `server/match/player/economy.js`), `m.trait` (规程: the own piece's 特质 effect in the preparation, `server/match/effectsMeta.js`), `m.result` | `server/match/match/views.js`, `server/match/player/views.js` |
-| | `b.start` (a BattleSpec), `b.pool` (the shared leader HP), `b.end`; `b.snap` / `b.ev` only in the server-run mode | `server/match/match/clientCombat.js` |
+| | `b.start` (a BattleSpec), `b.pool` (the shared leader HP), `b.unitDmg` (a boss pair partner's round damage numbers), `b.end`; `b.snap` / `b.ev` only in the server-run mode | `server/match/match/clientCombat.js` |
 
 - A request that carries `rid` is answered with `ok` or `error` echoing it. `server/net.js` rate-limits each socket,
   validates every message against `C2S` and refuses anything unknown; the handlers never trust the client.

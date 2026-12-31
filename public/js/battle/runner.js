@@ -24,7 +24,9 @@
 // Display replicas (a teammate's field after the own battle, 联防 observers, the partner of a boss pair) run the same
 // spec fast-forwarded to the server's clock (`elapsed`) and never report; a replica of a client-run boss field goes no
 // further than its authority has simulated (b.pool `gt` + a short lead) — on the server clock alone it ran ahead of
-// a lagging authority, and the pair partner's field and round damage panel showed a fight that had not happened.
+// a lagging authority, and the pair partner's field and round damage panel showed a fight that had not happened. Within
+// that lead its numbers still differ from the settlement's, so its round damage panel shows the authority's: every
+// UNITS_MS that one adds the partner's units to its b.progress (`units`) and the server sends them on (b.unitDmg).
 // A b.start is registered as pending the moment it arrives — before the sim module has loaded, while the Battle is built
 // and caught up silently — so what comes for that battle meanwhile is applied to it in order (PR #266): a b.end takeover
 // stops its reports; a forced / timeout b.end (the first end counts) ends it as soon as the Battle exists, without
@@ -71,8 +73,9 @@
 //                           0.1.0). Read-only: it takes the stats the sim computed last (`unit._s`) and the range grid it
 //                           keeps, and never makes the unit recompute them, so looking never changes the battle's floats.
 //   battleRunner.unitIdOf(uid, ownerId, fieldId?) → the id of an own board piece's unit in that battle | null
-//   battleRunner.ownDamage(ownerId) → { battleId, kind, done, units } the latest own non-联防 battle's damage per unit
-//                           (the round damage panel, ui/roundDamage.js) | null
+//   battleRunner.ownDamage(ownerId) → { battleId, kind, done, units, pairs } the latest own non-联防 battle's damage per
+//                           unit; `pairs` = the rows of whoever runs a boss field shown here as a replica (b.unitDmg) |
+//                           null (the round damage panel, ui/roundDamage.js) | null
 //   battleRunner.ownerOps(ownerId, fieldId?) → [{ kind: 'op', ownerId, defId, items?, standInFor?, diy? }] that player's
 //                           operators in the battle on screen with their equipment (a teammate's bond popup: the members in
 //                           play, DESIGN §20.15, 变形同构体 wearers included; a 补位 stand-in names the replaced charId,
@@ -84,7 +87,7 @@
 import { net as appNet } from '../net.js';
 import { store as appStore } from '../store.js';
 import { unitStatsEntry, stateFx, RESULT_LIMITS } from '../../../shared/protocol.js';
-import { liveUnitDamage } from '../../../shared/roundDamage.js';
+import { liveUnitDamage, packUnitDamage } from '../../../shared/roundDamage.js';
 import { PHASE, PREP_PHASES } from '../../../shared/constants.js';
 import { spectateEffects, halfSide } from './observe.js';
 import { recordError, setBattleSource, rememberBattle } from '../diag.js';
@@ -114,7 +117,7 @@ import { data as appData } from '../data.js';
 /** The socket the runner uses (public/js/net.js). @typedef {{ on: (type: string, fn: (m: any) => void) => (() => void) | undefined,
  *   send: (type: string, msg: Bag) => void, request: (type: string, msg: Bag, o: { timeout: number }) => Promise<unknown> }} RunnerNet */
 /** The page store the runner patches and watches (public/js/store.js). @typedef {{ patch: (key: 'match', value: Bag) => void,
- *   subscribe: (fn: (s: Bag) => void) => () => void }} RunnerStore */
+ *   subscribe: (fn: (s: Bag) => void) => () => void, get?: () => { me?: { playerId: string | null } } }} RunnerStore */
 /** What the sim loader returns. @typedef {{ spec: SimSpecModule, ds: unknown }} SimModules */
 /** The data store the sim loader reads (public/js/data.js). @typedef {{ load: (n: string) => Promise<unknown>, status: (n: string) => string, invalidate: (n: string) => Promise<unknown>,
  *   seasonSettled?: () => Promise<void>, borrowSettled?: () => Promise<void>, borrowRaw?: (n: string, file: unknown) => unknown }} SimDataStore */
@@ -124,6 +127,7 @@ import { data as appData } from '../data.js';
  *   meter: { lp: number }, cursors: unknown[] | null, seq: number, elapsed: number, endReason: string | null,
  *   ready: Promise<void> | null, authoritative: boolean, watch: boolean, own: boolean, speed: number, bench: unknown[] | null,
  *   members: string[], t0: number, lastProgressAt: number, topSent: string | null, done: boolean, resultSent: boolean,
+ *   unitsSent: string | null, unitsAt: number, authUnits: number[][] | null,
  *   authGt: number | null, authGtAt: number, result: Bag | null, delivery: 'pending' | 'delivered' | 'undelivered' | null,
  *   leaks: number, leakMark: string, left: Record<string, number> | null, live: LayerMap | null, temp: LayerMap | null,
  *   layerSum: number, held: EvTuple[], stale: boolean, slices: EvSlice[], told: Set<string> }} Entry
@@ -152,6 +156,8 @@ const MAX_ENTRIES = 4;
  */
 export const REPLICA_LEAD_S = 2;
 export const REPLICA_LEAD_MAX_S = 3;
+/** How often (ms) a boss pair's authority reports its partner's units: as often as the round damage panel reads. */
+const UNITS_MS = 500;
 const STATE_EV = new Set(['spawn', 'die', 'deploy', 'status', 'skill', 'leak', 'hide']);
 /**
  * The b.ev tuples a catch-up frame or the hidden-tab backlog keeps: the state-bearing kinds, and every fx that sets an
@@ -608,12 +614,12 @@ export function createBattleRunner(deps) {
     e.lastProgressAt = t;
     /** @type {Bag} */
     let msg;
-    try { msg = progressMsg(e); } catch (err) { readFailed(e, 'battle progress', err); return; }
+    try { msg = progressMsg(e, force); } catch (err) { readFailed(e, 'battle progress', err); return; }
     try { net.send('b.progress', msg); } catch { /* offline */ }
   }
 
-  /** The b.progress of an entry's battle now (shared/protocol.js). */
-  function progressMsg(/** @type {Entry} */ e) {
+  /** The b.progress of an entry's battle now (shared/protocol.js); `last`: its battle has ended. */
+  function progressMsg(/** @type {Entry} */ e, last = false) {
     const p = e.sim.spec.battleProgress(e.battle);
     /** @type {Bag} */
     const msg = { battleId: e.battleId, gt: Math.min(1e5, p.gt), killed: Math.min(p.killed, p.total), total: Math.min(1e5, p.total), done: !!p.done };
@@ -640,6 +646,16 @@ export function createBattleRunner(deps) {
         const top = Object.fromEntries(Object.entries(p.top).slice(0, RESULT_LIMITS.players));
         const json = JSON.stringify(top);
         if (json !== e.topSent) { msg.top = top; e.topSent = json; }
+      }
+      // the partner's units for its round damage panel (b.unitDmg), only when they changed; the last report always
+      const t = now();
+      if (last || t - e.unitsAt >= UNITS_MS) {
+        e.unitsAt = t;
+        const me = store?.get?.().me?.playerId;
+        const units = Object.fromEntries((e.battle.players || []).filter((/** @type {Bag} */ q) => q.playerId !== me).slice(0, RESULT_LIMITS.players)
+          .map((/** @type {Bag} */ q) => [q.playerId, packUnitDamage(liveUnitDamage(q.units)).slice(0, RESULT_LIMITS.unitStats)]));
+        const json = JSON.stringify(units);
+        if (json !== '{}' && (last || json !== e.unitsSent)) { msg.units = units; e.unitsSent = json; }
       }
     } else {
       msg.leaks = Math.min(1e6, p.leaks);
@@ -833,6 +849,7 @@ export function createBattleRunner(deps) {
         // handover (the partner left): continue from the field's clock and report from now on
         existing.t0 = clock() - ((Number(msg.elapsed) || 0) / speed) * 1000;
         existing.lastProgressAt = -Infinity;
+        existing.authUnits = null; // its own numbers are the battle's from now on
         if (existing.battle.finished) { existing.done = false; finished(existing); }
       }
       if (aside) {
@@ -863,6 +880,9 @@ export function createBattleRunner(deps) {
       bench: Array.isArray(msg.bench) ? msg.bench : null,
       members: (msg.spec.players || []).map((/** @type {Bag} */ p) => p && p.playerId).filter(Boolean),
       t0: null, lastProgressAt: -Infinity, topSent: null, done: false, resultSent: false,
+      // the partner's units last reported and when (progressMsg); a replica's: the rows of the browser or server that runs
+      // the battle (b.unitDmg)
+      unitsSent: null, unitsAt: -Infinity, authUnits: null,
       // a boss replica's cap: the authority's simulated game time (b.pool `gt`) and the clock it arrived at (targetTick)
       authGt: null, authGtAt: 0,
       result: null, delivery: null,
@@ -963,6 +983,12 @@ export function createBattleRunner(deps) {
     emit('pool', msg);
   }
 
+  /** b.unitDmg: the numbers of whoever runs a boss field that is a display replica here (ownDamage). */
+  function onUnitDmg(/** @type {Bag} */ msg) {
+    const e = msg && (entries.get(msg.battleId) || pending.get(msg.battleId));
+    if (e && !e.authoritative && Array.isArray(msg.units)) e.authUnits = msg.units;
+  }
+
   function onEnd(/** @type {Bag} */ msg) {
     const e = msg && (entries.get(msg.battleId) || pending.get(msg.battleId));
     if (!e) return;
@@ -1013,6 +1039,7 @@ export function createBattleRunner(deps) {
     offs.push(net.on('b.start', (/** @type {Bag} */ m) => { onStart(m).catch((err) => console.warn('[runner] b.start failed', err)); }));
     offs.push(net.on('b.pool', onPool));
     offs.push(net.on('b.end', onEnd));
+    offs.push(net.on('b.unitDmg', onUnitDmg));
     // the session is back (reconnect / resume): results lost with the old socket go out again
     offs.push(net.on('status', (/** @type {Bag} */ st) => { if (st && st.status === 'online') redeliver(); }));
   }
@@ -1119,14 +1146,16 @@ export function createBattleRunner(deps) {
      * The round damage panel's live reading (ui/roundDamage.js): the latest own battle built here that is not a 联防
      * one — on screen or stepping off screen, running or done — and `ownerId`'s units in it in the unitStats shape
      * (shared/roundDamage.js liveUnitDamage; the panel folds them onto the board). Read-only. null without one.
+     * `pairs`: a boss field that is a display replica here has the rows of whoever runs it, folded already (b.unitDmg;
+     * null before the first ones, or from an authority whose page sends none): the panel shows those.
      * @param {string} ownerId
-     * @returns {{ battleId: string, kind: string, done: boolean, units: Array<{ uid: number|null, ownerUid: number|null, dmg: number }> }|null}
+     * @returns {{ battleId: string, kind: string, done: boolean, units: Array<{ uid: number|null, ownerUid: number|null, dmg: number }>, pairs: number[][]|null }|null}
      */
     ownDamage(ownerId) {
       const m = ownBattle();
       const ps = m && Array.isArray(m.battle.players) ? m.battle.players.find((/** @type {Bag} */ p) => p && p.playerId === ownerId) : null;
       if (!m || !ps) return null;
-      return { battleId: m.battleId, kind: m.kind, done: !!m.done, units: liveUnitDamage(ps.units) };
+      return { battleId: m.battleId, kind: m.kind, done: !!m.done, units: liveUnitDamage(ps.units), pairs: m.authoritative ? null : m.authUnits };
     },
     /** Re-show the current battle (the game screen remounted). */
     reshow() { if (cur) show(cur); },

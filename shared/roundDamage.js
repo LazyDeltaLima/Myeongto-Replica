@@ -4,6 +4,9 @@
 // reads the own battle it runs live the same way (public/js/battle/runner.js ownDamage). 联防 battles are left out
 // (maintainer decision 2026-10-25). A row also carries the healing and the damage by type (the panel's 治疗 tab and its
 // stacked bar, maintainer decision 2026-11-06): [uid, damage, healing, physical, arts, true, elemental].
+// A boss pair's battle runs in one browser (the authority); the partner's panel shows that browser's numbers, not its own
+// display replica's (maintainer decision 2026-12-30): b.progress `units` (packUnitDamage) → the server folds them on the
+// partner's board (unpackUnitDamage, foldRoundDamage) → b.unitDmg.
 //
 // The fold is the settlement's (server/match/unitTally.js): a unit counts for the board chess its uid names, or the chess
 // behind a board summon piece (`ownerUid`), or — a unit the battle created — the chess its own `ownerUid` names (the
@@ -43,6 +46,41 @@ export function liveUnitDamage(units) {
     out.push({ uid: u.uid ?? null, ownerUid: o && o.uid != null && o !== u ? o.uid : null, dmg: Number(u.stats.dmg) || 0, heal: Number(u.stats.heal) || 0, byType: u.stats.byType || null });
   }
   return out;
+}
+
+/**
+ * liveUnitDamage's units as b.progress `units` rows [uid, ownerUid, damage, healing, physical, arts, true, elemental]
+ * (0 = no uid): one row per piece, the units a piece's battle created in one row, a unit with no piece behind it left out.
+ * Each unit is rounded before it is added, as in the battle's result (server/sim/spec.js compactResult): the last report
+ * and the settled m.roundDmg give the same numbers.
+ * @param {ReturnType<typeof liveUnitDamage>} units
+ * @returns {number[][]}
+ */
+export function packUnitDamage(units) {
+  /** @type {Map<string, number[]>} */
+  const rows = new Map();
+  const n = (/** @type {unknown} */ v) => Math.max(0, Math.round(Number(v) || 0));
+  for (const u of units) {
+    const uid = u.uid ?? 0;
+    const owner = u.ownerUid ?? 0;
+    if (!uid && !owner) continue;
+    const key = `${uid}:${owner}`;
+    let row = rows.get(key);
+    if (!row) rows.set(key, (row = [uid, owner, 0, 0, 0, 0, 0, 0]));
+    row[2] += n(u.dmg);
+    row[3] += n(u.heal);
+    if (u.byType) for (let i = 0; i < DAMAGE_TYPES.length; i++) row[4 + i] += n(u.byType[i]);
+  }
+  return [...rows.values()];
+}
+
+/**
+ * packUnitDamage's rows as the units foldRoundDamage reads.
+ * @param {number[][]} rows
+ * @returns {ReturnType<typeof liveUnitDamage>}
+ */
+export function unpackUnitDamage(rows) {
+  return rows.map(([uid, owner, dmg, heal, ...byType]) => ({ uid: uid || null, ownerUid: owner || null, dmg, heal, byType }));
 }
 
 /**

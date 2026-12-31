@@ -9,8 +9,9 @@ export const ROUND_DAMAGE_ROWS = Object.freeze({ desktop: 8, phone: 5 });
 /**
  * What the panel shows. A battle of the current round still on its way (`live`, from battleRunner.ownDamage) wins over
  * the server's numbers of an earlier round; the server's m.roundDmg of the current round (settled) wins over both. A
- * message older than the previous round (another match's, kept by the page) is never shown.
- * @param {{ round?: number|null, live?: { done: boolean, units: any[] }|null, msg?: { round: number, units: number[][] }|null,
+ * message older than the previous round (another match's, kept by the page) is never shown. `live.pairs`: a boss pair
+ * partner's rows from the browser that runs the battle — they win over the units of its own display replica.
+ * @param {{ round?: number|null, live?: { done: boolean, units: any[], pairs?: number[][]|null }|null, msg?: { round: number, units: number[][] }|null,
  *   board?: any[]|null, combat?: boolean }} o `board`: m.private board pieces; `combat`: the round's battle has started
  * @returns {{ round: number, live: boolean, pairs: number[][] }|null}
  */
@@ -19,7 +20,7 @@ export function roundDamageSource({ round = null, live = null, msg = null, board
     && (round === msg.round || round === msg.round + 1) ? msg : null;
   if (settled && settled.round === round) return { round: settled.round, live: false, pairs: settled.units };
   if (combat && live && Array.isArray(live.units) && Number.isInteger(round)) {
-    return { round: /** @type {number} */ (round), live: !live.done, pairs: foldRoundDamage(board || [], live.units) };
+    return { round: /** @type {number} */ (round), live: !live.done, pairs: live.pairs || foldRoundDamage(board || [], live.units) };
   }
   return settled ? { round: settled.round, live: false, pairs: settled.units } : null;
 }

@@ -13,6 +13,7 @@ import { errorLog, clearErrorLog } from '../../public/js/diag.js';
 import * as specMod from '../../server/sim/spec.js';
 import { DataSource } from '../../server/sim/simdata.js';
 import { validateC2S } from '../../shared/protocol.js';
+import { foldRoundDamage, unpackUnitDamage } from '../../shared/roundDamage.js';
 import { validateClientResult, runHeadless } from '../../server/match/fields.js';
 import { PHASE } from '../../shared/constants.js';
 import { DATA, makeMatch } from './harness.js';
@@ -321,6 +322,57 @@ test('a boss pair partner\'s display replica runs no more than REPLICA_LEAD_MAX_
   r2.advance(3000);
   assert.ok(a.battle.time > 5.5, `an authority keeps its own clock (${a.battle.time})`);
   r2.runner.dispose();
+});
+
+test('a boss pair\'s round damage panel (maintainer decision 2026-12-30): the authority reports its partner\'s units (b.progress units), and the partner\'s ownDamage shows the rows the server sends on (b.unitDmg), not its replica\'s', async () => {
+  const h = makeMatch({ mode: 'coop', difficulty: 'FUNNY', humans: 1, bots: 3, seed: 7310, captureFrames: false, clientCombat: true, clients: false });
+  h.autoHumans();
+  h.m.start();
+  h.run(() => h.ended != null || h.m.phase === PHASE.FINAL_ASSAULT, { maxSteps: 5e6 });
+  assert.equal(h.m.phase, PHASE.FINAL_ASSAULT, 'the seed reaches the Final Assault');
+  const own = h.lastTo('p_0', 'b.start');
+  const mate = own.spec.players.map((p) => p.playerId).find((id) => id !== 'p_0');
+  const board = [...h.m.players.get(mate).board.values()];
+  h.m.dispose();
+  const auth = rig();
+  auth.store.patch('me', { playerId: 'p_0' });
+  auth.net.emit('b.start', own);
+  await auth.settle();
+  const at = [];
+  for (let i = 0; i < 80; i++) {
+    const n = auth.net.sent.length;
+    auth.advance(100);
+    if (auth.net.sent.slice(n).some((x) => x.units)) at.push(auth.t);
+  }
+  const reports = auth.net.sent.filter((x) => x.t === 'b.progress' && x.units);
+  assert.ok(reports.length >= 4, `the partner's units are reported (${reports.length})`);
+  assert.ok(reports.every((x) => Object.keys(x.units).join() === mate), 'the partner\'s only: the authority reads its own');
+  for (let i = 1; i < at.length; i++) assert.ok(at[i] - at[i - 1] >= 500, `at most every 0.5 s (${at[i] - at[i - 1]} ms)`);
+  assert.equal(auth.runner.ownDamage('p_0').pairs, null, 'the authority\'s panel reads its own battle');
+  // the last report always carries them, and folds to what the settlement folds from the b.result
+  auth.net.emit('b.end', { battleId: own.battleId, fieldId: own.fieldId, reason: 'forced' });
+  const last = auth.net.sent.filter((x) => x.t === 'b.progress').at(-1);
+  const result = auth.net.sent.find((x) => x.t === 'b.result').result;
+  const rows = foldRoundDamage(board, unpackUnitDamage(last.units[mate]));
+  assert.ok(rows.length && rows[0][1] > 0, 'the partner dealt damage');
+  assert.deepEqual(rows, foldRoundDamage(board, result.perPlayer[mate].unitStats), 'the last report = the settled numbers');
+  auth.runner.dispose();
+
+  const r = rig();
+  r.store.patch('me', { playerId: mate });
+  r.net.emit('b.start', { ...own, authoritative: false });
+  await r.settle();
+  r.advance(1000);
+  assert.equal(r.runner.ownDamage(mate).pairs, null, 'no rows yet, or an authority whose page sends none: its own replica');
+  r.net.emit('b.unitDmg', { battleId: 'another', units: [[1, 1, 0, 0, 0, 0, 0]] });
+  assert.equal(r.runner.ownDamage(mate).pairs, null);
+  r.net.emit('b.unitDmg', { battleId: own.battleId, units: rows });
+  assert.deepEqual(r.runner.ownDamage(mate).pairs, rows);
+  // the partner takes the field over: its own battle is the one that counts
+  r.net.emit('b.start', { ...own, authoritative: true });
+  await r.settle();
+  assert.equal(r.runner.ownDamage(mate).pairs, null);
+  r.runner.dispose();
 });
 
 test('the own battle steps off screen as a display replica too: taken over by the server while a teammate is watched, and a boss pair partner watching the other pair', async () => {

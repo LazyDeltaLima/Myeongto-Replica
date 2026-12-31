@@ -19,6 +19,7 @@ import { FieldRunner, HeadlessPacer, syntheticResult, BOSS_SILENCE_MS, CATCHUP_T
 import { FLOW_TICKER_PRIORITY, BOSS_CLOCK_MS, DELAYS } from './common.js';
 import { tallyBattle } from '../unitTally.js';
 import { bossRecord } from '../roundLog.js';
+import { foldRoundDamage, liveUnitDamage, packUnitDamage, unpackUnitDamage } from '../../../shared/roundDamage.js';
 import { simRuleFlags } from '../../../shared/ruleset.js';
 import { msg } from '../../../shared/i18n.js';
 import { seasonFeature } from '../../../shared/seasons.js';
@@ -32,6 +33,8 @@ const POOL_MIN_GAP_MS = 250;
  * public state.
  */
 const BOSS_PUBLIC_MS = 1000;
+/** A server-run boss field sends its humans their round damage panel's numbers this often (ms), as an authority reports them. */
+const UNIT_DAMAGE_MS = 500;
 /** How long the match waits for a boss field's b.result after it forced the end (real ms, × timerScale). */
 const BOSS_RESULT_GRACE_MS = 6000;
 /**
@@ -306,6 +309,46 @@ export class MatchBoss {
   }
 
   /**
+   * b.unitDmg: the round damage panel's numbers of a boss field's battle, folded on each player's board like the settled
+   * m.roundDmg, to its humans who only watch a display replica of it — the pair partner of the authority (maintainer
+   * decision 2026-12-30: the replica may run ahead of a slow authority, and its numbers and order differed from the
+   * settlement's; docs/rules/ui.md 「라운드 대미지 패널」).
+   * @param {MatchField} f @param {string | null} [only] one player (a resync)
+   * @this {Match}
+   */
+  _sendUnitDamage(f, only = null) {
+    for (const ps of this._replicaHumans(f)) {
+      const rows = f.unitDmg && f.unitDmg[ps.playerId];
+      if (rows && (!only || only === ps.playerId)) this.sendTo(ps.playerId, { t: 'b.unitDmg', battleId: f.battleId, units: foldRoundDamage(ps.board.values(), unpackUnitDamage(rows)) });
+    }
+  }
+
+  /**
+   * A field's own connected humans whose browsers run a display replica of it, not the battle itself.
+   * @param {MatchField} f
+   * @returns {PlayerState[]}
+   * @this {Match}
+   */
+  _replicaHumans(f) {
+    const list = /** @type {PlayerState[]} */ (f.players.map((pid) => this.players.get(pid)));
+    return list.filter((ps) => ps && !ps.isBot && !ps.left && ps.connected && ps.playerId !== f.authority);
+  }
+
+  /**
+   * The same for the fields the server runs: read from their battles every UNIT_DAMAGE_MS.
+   * @this {Match}
+   */
+  _serverUnitDamage() {
+    const now = this.sched.now();
+    for (const f of this.fields) {
+      if (!f.cc || f.mode !== 'server' || f.done || !f.battle || now - f.unitDmgAt < UNIT_DAMAGE_MS || !this._replicaHumans(f).length) continue;
+      f.unitDmgAt = now;
+      f.unitDmg = Object.fromEntries((f.battle.players || []).map((p) => [p.playerId, packUnitDamage(liveUnitDamage(p.units))]));
+      this._sendUnitDamage(f);
+    }
+  }
+
+  /**
    * The server runs a boss field in real time (no client left): credits only what exceeds the client's reports.
    * @param {MatchField} f
    * @this {Match}
@@ -354,6 +397,7 @@ export class MatchBoss {
     if (next) {
       f.authority = next;
       f.lastProgressAt = this.sched.now();
+      f.unitDmg = null; // the former authority's numbers of the new one
       if (prev) this.sendTo(prev, { t: 'b.end', battleId: f.battleId, fieldId: f.fieldId, reason: 'takeover' });
       this._sendStart(next, f);
       return;
@@ -381,6 +425,7 @@ export class MatchBoss {
     }
     this._checkFinalEnd();
     this._broadcastPool(false);
+    this._serverUnitDamage();
     if (this.fields.some((f) => f.cc && !f.done)) this._bossClock = this.later(BOSS_CLOCK_MS, () => this._bossClockTick());
     else this._bossClockOn = false;
   }
@@ -601,7 +646,7 @@ export class MatchBoss {
     if ((/** @type {number} */ (this.teamLp) <= 0 || this.overtimeOver) && /** @type {SharedBossPool} */ (this.bossPool).hp > 0) runner.forceAll('forced');
     // client-side combat with every boss field on the server: humans that reconnect / watch run display replicas
     // whose LocalBossPool follows b.pool
-    if (this.fields.some((f) => f.cc)) { this._broadcastPool(false); this._bossPublic(); }
+    if (this.fields.some((f) => f.cc)) { this._broadcastPool(false); this._bossPublic(); this._serverUnitDamage(); }
     else if (runner.ticks % 6 === 0) this.markPublic();
     if (runner.ticks % 30 === 0) this.flush();
   }

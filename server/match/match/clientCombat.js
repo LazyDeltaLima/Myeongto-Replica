@@ -65,8 +65,9 @@ export class MatchClientCombat {
       // CreditPool, humans demoted for an implausible result (never the authority of this field again), a 'cleared'
       // b.result waiting for the budget to credit the pool it emptied (`heldResult`, _onResult); `leaksBy`: the authority's
       // per-player split of the LP its enemy leaks cost (b.progress, the highest value seen; null until one carried it),
-      // which a result must not contradict before a perfect-payout bounty pays (_bossLeaksAgree)
-      bossReported: null, lpReported: 0, credit: null, demoted: new Set(), heldResult: null, leaksBy: null,
+      // which a result must not contradict before a perfect-payout bounty pays (_bossLeaksAgree); `unitDmg`: the
+      // authority's latest b.progress `units`, for the partner's round damage panel (_sendUnitDamage)
+      bossReported: null, lpReported: 0, credit: null, demoted: new Set(), heldResult: null, leaksBy: null, unitDmg: null, unitDmgAt: 0,
     };
   }
 
@@ -141,6 +142,7 @@ export class MatchClientCombat {
     if (!ps || ps.isBot || ps.left || !ps.connected) return false;
     const sent = this.sendTo(pid, this._startMsg(f, pid, opts));
     if (sent && f.surrendered) this.sendTo(pid, { t: 'b.end', battleId: f.battleId, fieldId: f.fieldId, reason: 'surrender' });
+    if (sent && f.unitDmg && f.players.includes(pid)) this._sendUnitDamage(f, pid); // a page loaded anew: the panel's numbers at once
     return sent;
   }
 

@@ -46,6 +46,9 @@ const isList = (v, max, item) => Array.isArray(v) && v.length <= max && v.every(
 /** One player's b.progress `top` (spec.js bossTopUnits): { s: whole leader damage, r: ≤ 3 × [chess id, damage] }. */
 const isBossTopRows = (/** @type {unknown} */ v) => isPlain(v) && Object.keys(v).length === 2 && isNum(v.s, 0, BIG)
   && isList(v.r, 3, (row) => Array.isArray(row) && row.length === 2 && isId(row[0]) && isNum(row[1], 0, BIG));
+/** One b.progress `units` row (shared/roundDamage.js packUnitDamage): [uid | 0, ownerUid | 0, damage, healing, 4 × by type]. */
+const isUnitDamageRow = (/** @type {unknown} */ v) => Array.isArray(v) && v.length === 8 && isInt(v[0], 0, 2 ** 31) && isInt(v[1], 0, 2 ** 31)
+  && v.slice(2).every((x) => isNum(x, 0, BIG));
 /** A co-op room size (shared/constants.js ROOM_SIZES). */
 const isRoomSize = (/** @type {unknown} */ v) => /** @type {readonly unknown[]} */ (ROOM_SIZES).includes(v);
 /** 규칙 모드 custom settings on the wire: a plain object of bounded size; shared/ruleset.js sanitizeCustom reads the rest. */
@@ -732,7 +735,11 @@ export const C2S = {
     // previous report (the server keeps the last one: f.bossTop). A bare chess id is what a page from before the leader
     // ranking's operator rows sent: still accepted, so its b.progress is not refused, and ignored (reports.js)
     top: (v) => isMap(v, RESULT_LIMITS.players, isId, (x) => isId(x) || isBossTopRows(x)),
-    $optional: ['resolved', 'leaks', 'bossDmg', 'by', 'done', 'left', 'leaksBy', 'top'],
+    // a boss / hidden pair field: the partner's units (not the authority's own) as shared/roundDamage.js packUnitDamage
+    // rows, for the partner's round damage panel (b.unitDmg) — every 0.5 s while they change, and in the last report. A page
+    // from before it sends none: the partner's panel then reads its own replica
+    units: (v) => isMap(v, RESULT_LIMITS.players, isId, (x) => isList(x, RESULT_LIMITS.unitStats, isUnitDamageRow)),
+    $optional: ['resolved', 'leaks', 'bossDmg', 'by', 'done', 'left', 'leaksBy', 'top', 'units'],
   },
   'b.result': { battleId: isId, result: isBattleResult },
 
@@ -842,8 +849,10 @@ export const S2C = [
   // client-side combat (DESIGN §14): b.start { battleId, fieldId, kind, spec, authoritative, startAt, serverNow, elapsed,
   // speed, watch?, aside? (a resync while another field is watched: the own battle, kept off screen) } · b.pool { hp, max, teamLp, acked: { [fieldId]: cumulative boss damage counted },
   // gt: { [fieldId]: game s its authority has simulated (client-run fields only) } } ·
-  // b.end { battleId, fieldId, reason }
-  'b.start', 'b.pool', 'b.end',
+  // b.end { battleId, fieldId, reason } ·
+  // b.unitDmg { battleId, units: m.roundDmg's rows } — to a human of a boss / hidden field whose browser runs only a display
+  // replica of it: the numbers of whoever runs the battle, for the round damage panel (bossRounds.js _sendUnitDamage)
+  'b.start', 'b.pool', 'b.end', 'b.unitDmg',
   // server-run combat streaming (legacy / SP_COMBAT=server only)
   'b.snap', 'b.ev',
   // room chat and chat factions (see C2S room.chat)

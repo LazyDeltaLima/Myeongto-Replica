@@ -23,7 +23,7 @@ export class MatchReports {
    * @param {PlayerState} ps
    * @param {{ battleId: string, gt: number, killed: number, total: number, resolved?: number, leaks?: number, bossDmg?: number,
    *   by?: Record<string, number>, done?: boolean, left?: Record<string, number>, leaksBy?: Record<string, number>,
-   *   top?: Record<string, unknown> }} msg the frame as shared/protocol.js C2S checked it
+   *   top?: Record<string, unknown>, units?: Record<string, number[][]> }} msg the frame as shared/protocol.js C2S checked it
    * @this {Match}
    */
   _onProgress(ps, msg) {
@@ -51,6 +51,7 @@ export class MatchReports {
       if (msg.top && typeof msg.top === 'object') {
         for (const pid of f.players) if (msg.top[pid] && typeof msg.top[pid] === 'object') (f.bossTop ||= {})[pid] = msg.top[pid];
       }
+      if (msg.units) { f.unitDmg = msg.units; this._sendUnitDamage(f); }
       this._checkFinalEnd();
       this._broadcastPool(false);
       // 4 Hz per field: b.pool carries the exact pool / team LP; m.public (boss HP, LP, progress) follows at ~1 Hz

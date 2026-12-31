@@ -553,6 +553,45 @@ test('Final Assault: an early boss b.result (forced at t≈0) does not end the p
   m.dispose();
 });
 
+test('Final Assault: the authority\'s units of its partner reach that partner\'s round damage panel folded on its board (b.unitDmg), again on a resync; an older page reports none; a server-run field sends its own', () => {
+  const { h, m, f } = faWithForger(9123);
+  const got = (pid) => h.sent.filter(([id, x]) => id === pid && x.t === 'b.unitDmg').map(([, x]) => x);
+  const report = (extra) => ({ t: 'b.progress', battleId: f.battleId, gt: 1, killed: 0, total: 0, bossDmg: 0, leaks: 0, ...extra });
+  const [cid, mate] = [chessOfTier(1)[0], h.ps('p_1')];
+  const { uid } = give(m, mate, cid, 'board', [...mate.deployMap()].find(([k]) => !mate.board.has(k))[0].split(',').map(Number));
+  assert.deepEqual(m.handle('p_0', report()), { ok: true }, 'a page from before `units`');
+  assert.equal(got('p_1').length, 0);
+  // the piece's own row, what its battle summon dealt, and a unit whose piece is not on the board
+  const units = { p_1: [[uid, 0, 100, 5, 100, 0, 0, 0], [0, uid, 20, 0, 0, 20, 0, 0], [999999, 0, 7, 0, 7, 0, 0, 0]] };
+  assert.equal(validateC2S(report({ units })), null);
+  for (const bad of [[[uid, 0, 1]], [[uid, 0, -1, 0, 0, 0, 0, 0]], [['x', 0, 1, 0, 0, 0, 0, 0]], 'x']) assert.ok(validateC2S(report({ units: { p_1: bad } })), `refused: ${JSON.stringify(bad)}`);
+  m.handle('p_0', report({ units }));
+  const want = { t: 'b.unitDmg', battleId: f.battleId, units: [[uid, 120, 5, 100, 20, 0, 0]] };
+  assert.deepEqual(got('p_1'), [want]);
+  m.handle('p_1', report({ units: { p_0: units.p_1, p_1: [] } }));
+  assert.deepEqual([got('p_0').length, got('p_1').length], [0, 1], 'only the authority is believed, and it is sent nothing');
+  m.onDisconnect('p_1');
+  m.onReconnect('p_1');
+  assert.deepEqual(got('p_1').at(-1), want, 'a resync');
+  assert.equal(got('p_1').length, 2);
+  // the authority leaves: the partner runs the battle, the old rows are gone
+  m.onDisconnect('p_0');
+  assert.equal(f.authority, 'p_1');
+  assert.equal(f.unitDmg, null);
+  // nobody left, then one returns: the server runs the field and sends what its battle counts
+  m.onDisconnect('p_1');
+  assert.equal(f.mode, 'server');
+  m.onReconnect('p_0');
+  const own = give(m, h.ps('p_0'), cid, 'board', [...h.ps('p_0').deployMap()].find(([k]) => !h.ps('p_0').board.has(k))[0].split(',').map(Number));
+  f.battle.players = [{ playerId: 'p_0', units: [{ uid: own.uid, stats: { dmg: 40, heal: 0, byType: [40, 0, 0, 0] } }] }]; // (the fake battle has no units)
+  const n = got('p_0').length;
+  h.sched.advance(2000);
+  const k = got('p_0').length - n;
+  assert.ok(k >= 3 && k <= 5, `the server's rows about every 0.5 s (${k} in 2 s)`);
+  assert.deepEqual(got('p_0').at(-1).units, [[own.uid, 40, 0, 40, 0, 0, 0]]);
+  m.dispose();
+});
+
 test('Final Assault: a 999-layer kill faster than the budget — the \'cleared\' b.result whose report covers the pool waits for the budget, no takeover (QA 6b)', () => {
   const { h, m, f } = faWithForger(9122);
   const ps = h.ps('p_0');

@@ -17,6 +17,8 @@ test('roundDamageSource: settled this round > live own battle > the previous rou
   assert.deepEqual(roundDamageSource({ round: 6, msg: m5, board }), { round: 5, live: false, pairs: [[1, 7]] });
   // round 6's battle: live, folded onto the board (the summon piece counts for 2)
   assert.deepEqual(roundDamageSource({ round: 6, msg: m5, live: live(false), board, combat: true }), { round: 6, live: true, pairs: [[2, 30, 0, 0, 0, 0, 0], [1, 10, 0, 0, 0, 0, 0]] });
+  // a boss pair's partner: the rows of the browser that runs the battle win over its own replica's units
+  assert.deepEqual(roundDamageSource({ round: 6, msg: m5, live: { ...live(false), pairs: [[1, 50, 0, 50, 0, 0, 0]] }, board, combat: true }), { round: 6, live: true, pairs: [[1, 50, 0, 50, 0, 0, 0]] });
   // the own battle done, 联防 running: the local final, no longer live
   assert.equal(roundDamageSource({ round: 6, msg: m5, live: live(true), board, combat: true }).live, false);
   // settled round 6 wins over the live reading
