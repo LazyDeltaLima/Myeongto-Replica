@@ -33,9 +33,14 @@ function fakeNet() {
   /** @type {Map<string, Function[]>} */
   const on = new Map();
   return {
-    sent: /** @type {any[]} */ ([]), online: true,
+    sent: /** @type {any[]} */ ([]), status: 'online', refuse: /** @type {string | null} */ (null),
     on(t, fn) { if (!on.has(t)) on.set(t, []); on.get(t).push(fn); },
-    send(t, f) { if (!this.online) return false; this.sent.push({ t, ...f }); return true; },
+    /** `refuse`: the code the next request is refused with */
+    request(t, f) {
+      this.sent.push({ t, ...f });
+      const code = this.refuse; this.refuse = null;
+      return code ? Promise.reject(Object.assign(new Error(code), { code })) : Promise.resolve({ t: 'ok' });
+    },
     emit(t, msg) { for (const fn of on.get(t) ?? []) fn(msg); },
   };
 }
@@ -142,7 +147,9 @@ describe('installRoomNudge', () => {
 
   test('presence: a room\'s first report, a burst sends its last value once the gap passed, a reconnect reports again', async () => {
     store.set({ room: room('AAAA') });
-    assert.deepEqual(net.sent, [], 'a new room starts visible: nothing to say');
+    assert.deepEqual(net.sent.map((m) => m.hidden), [false], 'entering a room: where the page is');
+    await sleep(70);
+    net.sent.length = 0;
     doc.show(true);
     assert.deepEqual(net.sent.map((m) => m.hidden), [true]);
     doc.show(false); doc.show(true); doc.show(false);
@@ -150,14 +157,40 @@ describe('installRoomNudge', () => {
     await sleep(70);
     assert.deepEqual(net.sent.map((m) => m.hidden), [true, false], 'the burst\'s last value only');
     doc.hidden = true;
-    net.online = false;
+    net.status = 'reconnecting';
     doc.show(true);
     await sleep(70);
     assert.equal(net.sent.length, 2, 'offline: not sent');
-    net.online = true;
+    net.status = 'online';
     net.emit('welcome', {});
     await sleep(70);
     assert.deepEqual(net.sent.at(-1), { t: 'room.presence', hidden: true }, 'after the reconnect the page says where it is');
+  });
+
+  test('presence: a reloaded page says it is shown — the seat may still hold the hide its old page sent as it went', async () => {
+    net.emit('welcome', {}); // the resumed session: the welcome, then the room it is still seated in
+    await sleep(10);
+    assert.deepEqual(net.sent, [], 'no room yet');
+    store.set({ room: room('HHHH', [{ seat: 0, playerId: 'me', awaySince: 1 }, { seat: 1, playerId: 'host' }]) });
+    assert.deepEqual(net.sent, [{ t: 'room.presence', hidden: false }],
+      'a shown Doctor stays 「자리 비움」 unless the page reports on coming back to a room (docs/rules/ui.md 「대기실 호출」)');
+  });
+
+  test('presence: a report the server refused (RATE) is sent again, with the value of then', async () => {
+    store.set({ room: room('IIII') });
+    await sleep(70);
+    doc.show(true);
+    await sleep(70);
+    net.sent.length = 0;
+    net.refuse = 'RATE';
+    doc.show(false);
+    await sleep(100);
+    assert.deepEqual(net.sent.map((m) => m.hidden), [false, false], 'refused, then taken: the seat does not stay 「자리 비움」');
+    net.sent.length = 0;
+    net.refuse = 'NOT_IN_ROOM';
+    doc.show(true);
+    await sleep(100);
+    assert.equal(net.sent.length, 1, 'any other refusal is not repeated');
   });
 
   test('a call on a hidden tab: blink, sound, a notification; back on the page: a toast, the notification closed', async () => {

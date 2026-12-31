@@ -2,7 +2,9 @@
 // 「대기실 호출」; the server half: server/lobby.js header 「Room nudge」). Installed once by main.js:
 // - presence: while the player is in a room (a seat or a spectator seat, before or during a match) the page reports
 //   room.presence { hidden } when it hides or shows, at most once a second (the heavy bucket allows two: a burst of tab
-//   switches sends the last value only), and again on a new room (its record starts visible) and after a reconnect.
+//   switches sends the last value only), and always on entering or coming back to a room and after a reconnect: the
+//   server may hold an older value — a reload hides the page as it goes, and the seat's record outlives the page. A
+//   report the server refused (ERR.RATE) is sent again.
 //   The waiting room then shows 「자리 비움」 on a seat hidden a minute (screens/room.js AwayBand).
 // - the call: room.nudged { by } (the host's room.nudge) calls the player back — while settings 「방장 호출 알림」 is on —
 //   by steps: the tab title blinks (ui/titleFlash.js) and the call sound plays (the hidden tab keeps its audio up for it
@@ -83,7 +85,7 @@ export function nudgeAlert(msg, settings) {
 
 /**
  * @typedef {{ on: (type: string, fn: (msg: { reason?: unknown, by?: unknown } | null) => void) => unknown,
- *   send: (t: string, fields?: Record<string, unknown>) => boolean }} NudgeNet
+ *   status: string, request: (t: string, fields?: Record<string, unknown>) => Promise<unknown> }} NudgeNet
  * @typedef {{ hidden: boolean, addEventListener: (t: string, fn: () => void) => void }} NudgeDoc
  * @typedef {{ sfx: (name: string) => unknown, keepAwake: (on: boolean, by?: string) => void }} NudgeAudio
  * @typedef {{ close?: () => void }} ShownNote
@@ -133,9 +135,14 @@ export function installRoomNudge({ net = defaultNet, doc = /** @type {NudgeDoc |
     if (code == null || !doc) return;
     const hidden = !!doc.hidden;
     if (told.code === code && told.hidden === hidden) return;
-    if (!net.send('room.presence', { hidden })) return; // offline: the welcome of the reconnect reports it
+    if (net.status !== 'online') return; // the welcome of the reconnect reports it
     lastAt = Date.now();
-    told = { code, hidden };
+    const mine = told = { code, hidden };
+    net.request('room.presence', { hidden }).catch((/** @type {{ code?: unknown } | null} */ err) => {
+      if (told !== mine || (err?.code !== 'RATE' && err?.code !== 'TIMEOUT')) return;
+      told = { code, hidden: null }; // the server did not take it: say it again
+      report();
+    });
   };
   const report = () => {
     if (timer) return;
@@ -143,11 +150,11 @@ export function installRoomNudge({ net = defaultNet, doc = /** @type {NudgeDoc |
     if (wait <= 0) flush();
     else timer = setTimeout(flush, wait);
   };
-  // a new room's record starts visible; after a reconnect the server may hold an older value
+  // what the server holds is not known on entering a room: a reloaded page comes back to the seat's old record
   store.subscribe((s, prev) => {
     const code = s.room?.code;
     if (code !== prev?.room?.code) {
-      if (code != null && told.code !== code) told = { code, hidden: false };
+      told = { code: null, hidden: null };
       report();
     }
   });
