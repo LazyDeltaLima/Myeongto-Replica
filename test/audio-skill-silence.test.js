@@ -67,7 +67,9 @@ function listen(c, manifest, groups, after = AFTER_CAST) {
     const declared = [...(entry?.modes?.[skillIndex]?.cues ?? []), ...(entry?.kd?.[skillIndex] ?? [])]
       .filter((q) => IMPACT_GROUP.test(q.g ?? '')).flatMap(urlsOf);
     // (its own banks first: `groups` has one group a file, and 森蚺 S3's impact p_atk_robotsaw_n is another unit's attack sound)
-    const impacts = played.filter((url) => declared.includes(url) || IMPACT_GROUP.test(groups.get(url) ?? '') || url.includes('/p_imp/'));
+    // (送葬人 S2's reload, ON_ABILITY_END of each attack, sits in an impact group)
+    const reload = manifest.audio.sfx.kit?.['excu:s2end'];
+    const impacts = played.filter((url) => url !== reload).filter((url) => declared.includes(url) || IMPACT_GROUP.test(groups.get(url) ?? '') || url.includes('/p_imp/'));
     return { hits, impacts: impacts.map(leaf), declared: [...new Set(declared)].map(leaf), declaredPlayed: declared.some((url) => played.includes(url)) };
   });
 }

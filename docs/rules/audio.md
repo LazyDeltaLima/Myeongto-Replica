@@ -478,6 +478,16 @@
   FirstSucceed 묶음(2026-11-01): `test/audio-first-succeed-group.test.js` 6개(추출값 셋, `soundSet`·매니페스트, `pickVariant`, 토스카·르무엔 S2 재생,
   시뮬레이션의 토스카 휘두름 신호 → 재생).
 
+### 기물 오퍼레이터의 남은 재능·스킬 소리 (2027-01-01, 공식 클라에서 확인 — 프리팹·버프 템플릿)
+- 이은 것: 이네스 재능 1 속박(`ines:t1`, 적마다 한 번), 위 S3 불의 장벽이 투사체를 없앨 때마다(`yu:s3block`), 프라마닉스 더 프레리타 재능 2로 쓰러짐을 버틸 때(`sbell2:t2`), 비비아나 S3
+  시작(시작 클립 뒤, 두 번째부터 `vvana:s3later`)과 재능 2 보호막(`vvana:t2`), 시데로카 S1(`sidero:s1` — 신호는 스킬 id가 아니라 `overridePrefabKey`), 인디고 저장(`indigo:charge`, 스킬 중 `indigo:chargeS`
+  — `MultiChargeRangedAttack.OnCastStart`, 프로필 `storeK`), 이그제큐터 S2의 재장전(`excu:s2end` — `AbilityStandard.OnCastEnd`의 ON_ABILITY_END, 프로필 `endK`가 `'swing'`에 `[키, 공격 길이]`로 실음).
+- `ON_BUFF_SHOW_EFFECT`는 `Entity.AddBuffEffect`가 이펙트를 새로 만들 때만 낸다: 이미 끝난 버프(속박 면역 적의 이네스 속박)와 같은 이펙트가 이미 있는 버프(비비아나 보호막 둘째 겹)는 소리가 없다.
+- 이미 이어져 있던 것: 첸 더 던스트릭 회피(`chen3:t2evade`), 필라에 S2 피격 폭발(`philae:aoe`·`philae:aoehit`).
+- 할 것 없음: 실버애쉬 더 레인프로스트 S1 방패(이 모드는 S2·S3; S2의 같은 버프는 `_createDeckBuff`가 꺼짐)와 `svash2_s_3[cost_reduce_hand]`(내는 곳이 EN 클라에 없음), 산크타 믹사파라토 S2 버팀(기물은 S3),
+  프로방스 `projectile_prove_crossbow`·블루포이즌 `projectile_crossbow_bluep`(쏘는 프리팹이 없음 — 둘 다 `projectile_prove`·`projectile_bluep`를 쏨).
+- 재발 방지: `test/audio-buff-trigger-sounds.test.js`. [들어 보지 않음]
+
 ## 키트가 사건에 싣는 소리 키 (2026-12-03, 관리자 결정 2026-12-02 「한 사실은 한 곳에」)
 
 - 꼴: 효과 사건(`b.ev` `['fx', kind, x, y, extra]`)의 `extra.k`가 그 사건이 내는 `sfx.kit` 키 — 키 하나, 또는 나는 차례대로 든 키

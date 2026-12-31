@@ -302,6 +302,20 @@ export const KIT_HIT_BANKS = Object.freeze({
   // 赤刃明霄陈 T2's held dodge gained (chen3_t2[evade] ON_BUFF_ENABLE PlayAudio); 魂灵之影's strike (its skill's RangedAttack ON)
   'chen3:t2evade': 'battle.ON_CUSTOM_TRIGGER.chen3_talent_evade_start_audio',
   'wisdel:tokenon': 'battle.ON_ABILITY_ON.sktok_wisdel_wward',
+  // 伊内丝 T1: the bind of her first damage on an enemy (ines_t_1[enemy][unmove]); 余 S3: a shot the fire wall takes
+  // (Aura/EnemyAura `_audioSignalWhenEliminate`); 圣聆初雪 T2: the heal of a knock-out survived (sbell2_t2[heal] PlayAudio);
+  // 薇薇安娜 T2: her 护盾 shown (vvana_t_2[block_melee]); 铸铁 S1 (its prefab's name, not skcom_heal_self)
+  'ines:t1': 'battle.ON_BUFF_SHOW_EFFECT.ines_t_1[enemy][unmove]',
+  'yu:s3block': 'battle.ON_CUSTOM_TRIGGER.yu_elimated',
+  'sbell2:t2': 'battle.ON_CUSTOM_TRIGGER.sbell2_talent_heal_audio',
+  'vvana:t2': 'battle.ON_BUFF_SHOW_EFFECT.ON_VVANA_ADD_BLOCK',
+  'vvana:s3': 'battle.ON_BUFF_SHOW_EFFECT.ON_VVANA_S3',
+  'vvana:s3later': 'battle.ON_BUFF_SHOW_EFFECT.ON_VVANA_ENHANCE_S3',
+  'excu:s2end': 'battle.ON_ABILITY_END.char_279_excu.attack.2',   // 送葬人 S2: the reload as each double shot's cast ends
+  'sidero:s1': 'battle.ON_SKILL_START.skchr_sidero_1',
+  // 深靛's stored energies (`Charge.<signal>.<charge ability>.<spell>`): Default's, and the one her S1 and S2 modes share
+  'indigo:charge': 'battle.ON_ABILITY_START.Charge.char_469_indigo.attack.1.ChargeAttackDefault.0',
+  'indigo:chargeS': 'battle.ON_ABILITY_START.Charge.char_469_indigo.attack.5.ChargeAttackS2.0',
   // 凯尔希·思衡托 S3: the transport starting (Talents/-1 StartTransporting START), its flight projectile_chr_kalts2_s3_2
   // reaching the anchor (REACH) and the landing's respawn (CommonAbility/RespawnBorn BuffDuringCastingFixed audioSignal)
   'kalts2:s3start': 'battle.ON_ABILITY_START.char_1052_kalts2.T.-1',

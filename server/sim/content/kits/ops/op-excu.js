@@ -22,7 +22,7 @@ export default {
         : SUB.reaperrange.calcMul?.(battle, u, t) ?? 1),
     },
     skills: {
-      skchr_excu_2: { kind: 'duration', mods: { batPct: batMod(bb.base_attack_time, chess) }, attack: { hits: 2 } },
+      skchr_excu_2: { kind: 'duration', mods: { batPct: batMod(bb.base_attack_time, chess) }, attack: { hits: 2, endK: 'excu:s2end' } },
       skchr_excu_1: { kind: 'duration', mods: { atkPct: num(bb.atk) } },
     },
     talents: [{ install(battle, unit) { statBuff(battle, unit, 'talent:excu', { defIgnoreFlat: num(talentBb(chess, 0).def_penetrate_fixed) }); } }],

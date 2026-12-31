@@ -32,6 +32,7 @@ export default {
       skills: {
         [S1]: {
           kind: 'instant',
+          startK: 'sidero:s1',   // ON_SKILL_START of the skill's prefab key (character_table `overridePrefabKey` skchr_sidero_1)
           // (the Heal ability has no clip and waits its `_preDelay` 0: one frame after the cast — skills.js _instantStrike)
           onStrike({ battle, unit }) { battle.heal(unit, unit, unit.s.maxHp * num(b1.heal_scale), { self: true, isSkill: true, tags: ['skill'] }); },
         },

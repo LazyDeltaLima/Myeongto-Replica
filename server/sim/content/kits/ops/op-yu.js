@@ -201,7 +201,8 @@ function yu(bb, chess, def) {
           if (battle.rng() < wallProb) {
             ctx.dmg.cancel = true;
             const w = unit.mem.yuWall;
-            battle.fx('firewallBlock', w.axis === 'y' ? { x: t.x, y: w.front, id: unit.id } : { x: w.front, y: t.y, id: unit.id });
+            // EnemyAura's ProjectileProbElimateBehaviour `_audioSignalWhenEliminate`: a sound for each shot it takes, where the shot was
+            battle.fx('firewallBlock', { ...(w.axis === 'y' ? { x: t.x, y: w.front } : { x: w.front, y: t.y }), id: unit.id, k: 'yu:s3block' });
           }
         }, { owner: unit });
       } },

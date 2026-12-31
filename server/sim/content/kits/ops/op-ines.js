@@ -145,11 +145,12 @@ export default withDefaults({
             if (c.source !== unit || !unit.alive || e.side !== 'enemy' || c.type === 'element' || unit.mem.woven.has(e.id)) return;
             unit.mem.woven.add(e.id);
             if (!e.alive) return;
-            battle.applyStatus(e, 'bind', { duration: num(t0.duration, 5), source: unit });
+            // ines_t_1[enemy][unmove]: its audioSignal comes with its effect (ON_BUFF_SHOW_EFFECT), and a bind-immune enemy's ends as it starts
+            const bound = battle.applyStatus(e, 'bind', { duration: num(t0.duration, 5), source: unit });
             battle.addBuff(e, { key: `ines:atkSteal:${unit.id}`, mods: { atkFlat: -num(t0.steal_atk, 90) }, source: unit });
             unit.mem.atkVictims.push(e.id);
             refresh();
-            battle.fx('shadowWeave', { x: e.x, y: e.y, id: e.id });
+            battle.fx('shadowWeave', { x: e.x, y: e.y, id: e.id, ...(bound ? { k: 'ines:t1' } : null) });
           }, { owner: unit });
           battle.on('death', (c) => {
             if (c.unit.side === 'enemy' && unit.mem.atkVictims.includes(c.unit.id)) refresh();

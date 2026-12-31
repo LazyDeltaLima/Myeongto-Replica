@@ -191,6 +191,87 @@ describe('buff / custom-trigger sounds (2026-11-03)', () => {
     assert.ok(hits.every((x) => x[4].n === 2 && x[4].id === tt.id));
   });
 
+  // docs/rules/audio.md 「기물 오퍼레이터의 남은 재능·스킬 소리」
+  const arena = (chessId, { enemies = [], season } = {}) => {
+    const h = makeBattle({
+      season, defs: { enemies: { e_d: enemyRec({ key: 'e_d', hp: 1e8, speed: 0, def: 0, res: 0, rank: 'ELITE' }) } },
+      units: [{ chessId, row: 10, col: 5 }], enemies: enemies.map((pos) => ({ key: 'e_d', pos })), timeLimit: 999, autoFinish: false, captureNoisy: true,
+    });
+    h.step(1);
+    return { h, u: h.b.allyUnits[0] };
+  };
+  const heard = (h, k) => h.eventsOf('fx').filter((x) => x[4]?.k === k);
+  const cast = (h, u) => { u.skill.gainSp(999); u.skill.activate('test'); h.step(1); };
+  const starts = (h, u) => h.eventsOf('skill').filter((x) => x[1] === u.id && x[5] != null).map((x) => x[5]);
+
+  test('伊内丝 T1 sounds once on each enemy she binds, not on one immune to it', () => {
+    const a = arena('chess_char_4_04_b', { enemies: [[10, 6]] });
+    a.h.step(Math.round(8 / a.h.b.dt));
+    assert.equal(heard(a.h, 'ines:t1').length, 1);
+    const { h } = arena('chess_char_4_04_b', { enemies: [[10, 6]] });
+    const real = h.b.applyStatus.bind(h.b);
+    h.b.applyStatus = (t, key, o) => (key === 'bind' ? false : real(t, key, o));   // immune
+    h.step(Math.round(8 / h.b.dt));
+    assert.equal(h.eventsOf('fx').filter((x) => x[1] === 'shadowWeave').length, 1);
+    assert.equal(heard(h, 'ines:t1').length, 0);
+  });
+
+  test('圣聆初雪 T2 sounds once as she survives a knock-out', () => {
+    const { h, u } = arena('chess_char_6_02_b', { enemies: [[10, 6]] });
+    h.step(Math.round(2 / h.b.dt));
+    assert.equal(heard(h, 'sbell2:t2').length, 0);
+    h.b.dealDamage(h.b.enemies[0], u, { amount: 1e9, type: 'true' });
+    h.step(Math.round(1 / h.b.dt));
+    assert.ok(u.alive);
+    assert.equal(heard(h, 'sbell2:t2').length, 1);
+  });
+
+  test('深靛: a store sounds the running mode\'s charge bank', () => {
+    const { h, u } = arena('chess_char_1_17_b');
+    h.step(Math.round(5 / h.b.dt));
+    const n = heard(h, 'indigo:charge').length;
+    assert.ok(n >= 1, 'stores with no enemy');
+    assert.equal(heard(h, 'indigo:chargeS').length, 0);
+    u.trait.stored = 0;
+    cast(h, u);
+    h.step(Math.round(5 / h.b.dt));
+    assert.ok(heard(h, 'indigo:chargeS').length >= 1);
+    assert.equal(heard(h, 'indigo:charge').length, n, 'none of Default\'s while S2 runs');
+  });
+
+  test('送葬人 S2: each double shot carries its reload at the cast\'s end', () => {
+    const { h, u } = arena('chess_char_2_01_b', { enemies: [[10, 6]] });
+    h.step(Math.round(4 / h.b.dt));
+    const ends = () => h.eventsOf('swing').filter((x) => x[1] === u.id).map((x) => x[10]);
+    assert.ok(ends().length && ends().every((k) => k == null), 'a normal attack has none');
+    const before = ends().length;
+    cast(h, u);
+    h.step(Math.round(6 / h.b.dt));
+    const s2 = ends().slice(before).filter((k) => k != null);
+    assert.ok(s2.length >= 2);
+    assert.ok(s2.every(([[key, t]]) => key === 'excu:s2end' && t > 0 && t <= u.s.interval + 1e-6), JSON.stringify(s2[0]));
+  });
+
+  test('薇薇安娜 (规程): S3\'s sound by its variant, T2\'s on the first layer only', () => {
+    const { h, u } = arena('chess_char_5_11_b', { season: 'act3autochess', enemies: [[10, 6]] });
+    h.b.rng.chance = () => true;
+    h.step(Math.round(12 / h.b.dt));
+    assert.ok(h.eventsOf('fx').filter((x) => x[1] === 'shield' && x[4]?.id === u.id).length >= 1);
+    assert.equal(heard(h, 'vvana:t2').length, 1);
+    cast(h, u);
+    assert.deepEqual(starts(h, u).map((k) => k[0][0]), ['vvana:s3']);
+    const later = arena('chess_char_5_11_b', { season: 'act3autochess', enemies: [[10, 6]] });
+    later.u.mem.vvanaS3Casts = 1;   // the second cast of a deployment
+    cast(later.h, later.u);
+    assert.deepEqual(starts(later.h, later.u).map((k) => k[0][0]), ['vvana:s3later']);
+  });
+
+  test('铸铁 S1 (规程) sounds its start', () => {
+    const { h, u } = arena('chess_char_2_21_b', { season: 'act3autochess' });
+    cast(h, u);
+    assert.deepEqual(starts(h, u), ['sidero:s1']);
+  });
+
   test('real match path (Match → buildBattleSpec → createBattleFromSpec): 魔王\'s 微尘 reach a neighbour and come back', { skip: NO_DATA }, async () => {
     const { makeMatch, give, legalTileFor, clearPieces, specOf, battleOf } = await import('./match/harness.js');
     const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }];

@@ -173,6 +173,8 @@ export default {
         },
         [S3]: {
           kind: 'duration',
+          // the passive buff of the mode it switches to (Modes/S3_1, S3_2 `GeneralAbilities/Ability0`), once the begin clip is over
+          startK: ({ unit, skill }) => [[(unit.mem.vvanaS3Casts ?? 0) >= 1 ? 'vvana:s3later' : 'vvana:s3', num(skill.cast?.begin)]],
           mods: { batPct: batMod(b3.base_attack_time, chess), atkPct: num(b3.atk), defPct: num(b3.def), resFlat: num(b3.magic_resistance) },
           targeting: { priority: 'elite' },
           attack: { hitsFn: (b, u) => (u.mem.vvanaS3Later ? S3_LATER_HITS : S3_HITS) },
@@ -235,7 +237,8 @@ export default {
             const prob = p * (unit.skill?.active && unit.skill.id === S3 ? s3Scale : 1);
             if (!(prob > 0) || !battle.rng.chance(prob)) return;
             setLayers(have + 1);
-            battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id });
+            // the buff's sound comes with its effect (audioSignal ON_VVANA_ADD_BLOCK, ON_BUFF_SHOW_EFFECT): a second layer has both already
+            battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id, ...(have ? null : { k: 'vvana:t2' }) });
           }, { owner: unit, priority: OUTPUT_PRIORITY, calc: true }); // vvana_t_2 ON_OUTPUT_DAMAGE (Dice)
           battle.on('hit', (c) => {
             if (c.target !== unit || c.dmg.cancel) return;

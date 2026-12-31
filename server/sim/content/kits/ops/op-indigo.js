@@ -51,6 +51,8 @@ export default {
         },
       },
       trait: {
+        // MultiChargeRangedAttack.OnCastStart: a store sounds as its cast starts, the bank of the running mode's charge ability
+        storeK: (_battle, u) => (u.skill?.active ? 'indigo:chargeS' : 'indigo:charge'),
         // with only bound enemies in range (or blocked by her — always her targets, Battle.blockedTargets) she has no valid
         // target: she holds her fire and the mystic trait stores an energy at the attack check (professions.js
         // installMystic; a bind on her only target included)

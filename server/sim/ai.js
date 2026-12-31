@@ -407,7 +407,11 @@ function tickAlly(b, u, dt) {
     while (swingEv.length < 9) swingEv.push(pad[swingEv.length - 4]);
     swingEv.push(1);
   }
-  if (!signal) k = soundsOf(prof.swingK, b, u, prof);   // the sounds an attack of its own starts beside its START cues
+  if (!signal) {
+    k = soundsOf(prof.swingK, b, u, prof);   // the sounds an attack of its own starts beside its START cues
+    const end = prof.endK;   // AbilityStandard.OnCastEnd's ON_ABILITY_END, as its cast ends
+    if (end) k = [...(k == null ? [] : typeof k === 'string' ? [k] : k), [end, roundMs(action)]];
+  }
   if (k != null || offFrame != null) {
     const pad = [base, null, combat, fa, null];
     while (swingEv.length < 9) swingEv.push(pad[swingEv.length - 4]);

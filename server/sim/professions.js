@@ -43,6 +43,8 @@
 //   hitK    the one its shot makes on the unit it was aimed at (洛洛 S2's buff there), beside the impact: the 'dmg' 10th
 //   healK   the ones its heal makes on each unit it heals (结城理 S1): the 'heal' event's 7th (a value only)
 //   deployK the ones it enters the field with beside its deploy sound (黑键's passive): the 'deploy' event's 5th
+//   storeK  the ones a 秘术师's store starts as its cast starts (深靛): the fx 'mysticStore' `k`
+//   endK    one key its attack ability's end sounds (ON_ABILITY_END, 送葬人 S2's reload): on the 'swing' event with the cast's length
 //     (each a value or a function (battle, unit, prof) → value | null, asked at that moment — damage.js soundsOf)
 //   strike0 n (a later spell's shot sent as an attack of its own: its hits are numbered from n — the 'dmg' event's strike —,
 //                     so the view gives them that spell's hit effects: 至简 S2)
@@ -74,7 +76,7 @@
 // (`dir`, sim/dir.js): offsets are compared in its facing-RIGHT frame.
 
 import { toLocal, frontOf } from './dir.js';
-import { isHpLoss } from './damage.js';
+import { isHpLoss, soundsOf } from './damage.js';
 import { absoluteRangeKeys } from './targeting.js';
 import { bodyKeys, bodyInRange, bodyInRangeTile } from './body.js';
 import { COLS, CHAIN_RADIUS, FATAL_PRIO } from './constants.js';
@@ -108,7 +110,7 @@ import { SUBPROF_ATTACK } from '../../shared/subprofessions.js';
  *   noTargetTurn?(battle: Battle, unit: ProfiledUnit): import('./units.js').AttackTurn | null,
  *   afterAttack?(battle: Battle, unit: ProfiledUnit, targets?: Unit[], at?: { x: number, y: number }): void,
  *   funnelMul?(battle: Battle, unit: ProfiledUnit, target: Unit, info?: HitInfo): number,
- *   storeEnergy?(battle: Battle, unit: ProfiledUnit): boolean,
+ *   storeEnergy?(battle: Battle, unit: ProfiledUnit): boolean, storeK?: ProfileSounds, endK?: string,
  *   releaseEnergy?(battle: Battle, unit: ProfiledUnit): number,
  *   hitsFn?(battle: Battle, unit: ProfiledUnit, info?: HitInfo): number,
  *   funnelK?: import('./damage.js').SoundKeys | null,
@@ -769,7 +771,8 @@ export const SUB = Object.freeze({
       // the store is an attack behaviour of its own in the client (深靛: Attack_Charge) — the client plays its clip
       // (render/units.js: an fx `signal` → the role's `signals` clip)
       // `n`: the energies stored now (render: the ChargableAttackGroup's charge effect of index n − 1 held on her)
-      battle.fx('mysticStore', { x: unit.x, y: unit.y, id: unit.id, signal: 'store', n: n + 1 });
+      const k = soundsOf(unit.profile.storeK, battle, unit, unit.profile);
+      battle.fx('mysticStore', { x: unit.x, y: unit.y, id: unit.id, signal: 'store', n: n + 1, ...(k ? { k } : null) });
       return true;
     },
     releaseEnergy: (battle, unit) => { const n = unit.trait.stored ?? 0; unit.trait.stored = 0; return n; },

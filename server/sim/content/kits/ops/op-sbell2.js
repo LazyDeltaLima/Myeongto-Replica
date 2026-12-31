@@ -251,7 +251,7 @@ function sbell2(bb, chess, def) {
         unit.hp = Math.max(1, unit.s.maxHp * hr);
         if (selfFreeze > 0) battle.applyStatus(unit, 'freeze', { duration: selfFreeze, source: unit, force: true });
         if (eFreeze > 0) for (const e of enemiesIn(battle, unit)) battle.applyStatus(e, 'freeze', { duration: eFreeze, source: unit });
-        battle.fx('blessing', { x: unit.x, y: unit.y, id: unit.id });
+        battle.fx('blessing', { x: unit.x, y: unit.y, id: unit.id, k: 'sbell2:t2' });   // sbell2_t2[heal] PlayAudio, after its heal
       }, { owner: unit, priority: FATAL_PRIO.talent });
     } },
   ];
