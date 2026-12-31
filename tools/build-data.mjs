@@ -3392,7 +3392,8 @@ function enemyModeAnims(ctx, spineId, key, applyWay, base) {
  * when `_waitForAttackEvent` is off, `sel` = `_selectTargetTiming` (only when not 0) — server/sim/ai.js attackTiming;
  * `cont: 1` = a heal ability with `_isCont`, whose heals are flagged continuous (server/sim/ai.js doHeal → the 'heal'
  * event's 6th field: no common heal sound, docs/rules/audio.md 「선발 소리 뱅크 커버리지」); `noT: 1` = `_allowNoTarget`, a strike
- * with none of its targets left goes on instead of ending the ability (server/sim/ai.js allyStrike / enemyStrike).
+ * with none of its targets left goes on instead of ending the ability (server/sim/ai.js allyStrike / enemyStrike); `toPos: 1` =
+ * and then fires its projectile where its target stood as the swing began (`_emitToInputPosWhenTargetIsInvalid`; ai.js shootAt).
  */
 function abilityTiming(t) {
   if (!t || typeof t !== 'object') return {};
@@ -3403,6 +3404,7 @@ function abilityTiming(t) {
     ...(Number.isInteger(t.sel) && t.sel !== 0 ? { sel: t.sel } : {}),
     ...(t.cont === 1 ? { cont: 1 } : {}),
     ...(t.noT === 1 ? { noT: 1 } : {}),
+    ...(t.toPos === 1 ? { toPos: 1 } : {}),
   };
 }
 

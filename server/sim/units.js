@@ -41,7 +41,7 @@ const moveSpeedOf = (b, v, flags) => (b.moveSpeed > 0 && !(flags && flags.noMove
  * `left`: s to its strike, which comes in the coroutine turn: of the tick that ends it when it is a clip's OnAttack event (`event`), else
  * of the tick before; `due` once it is set there, `seq` its place in it (ai.js awaitStrike).
  * `len`: that time as it started, or was set anew by a clip that took its own over (ai.js cutSwingClip).
- * `at`: where an enemy's main target stood as the swing started (its input position: ai.js ownSpell).
+ * `at`: where its main target stood as the swing started (its input position: an enemy's ai.js ownSpell, an operator's whose attack fires there with that target gone — shootAt).
  * @typedef {{ left: number, len?: number, event: boolean, seq: number, due?: boolean, targets: Unit[] | null, at?: { x: number, y: number }, sel: number, noT?: boolean, kind?: string, scale?: number, isSkill?: boolean, signal?: string | null,
  *   k?: import('./damage.js').SoundKeys | null, prof?: Profile | null, replace?: SkillRuntime, turn?: AttackTurn,
  *   miss?: { id: number, missed: boolean } | null }} Swing

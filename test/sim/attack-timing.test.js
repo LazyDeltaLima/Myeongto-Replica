@@ -56,7 +56,7 @@ test('data: every operator carries its attack modes\' clips with the client\'s t
   assert.ok(n > 200, `${n} chess records with a Default attack clip`);
   // spot checks: 送葬人 (no bound, targets taken at the strike), 格雷伊 (bound 1), 地灵 (no OnAttack wait: _preDelay 0.5)
   assert.deepEqual(chess.chess_char_2_01_a.attackAnim.base, { clip: 'Attack', dur: 1.633333, hit: 0.533333, max: -1, sel: 1 });
-  assert.deepEqual(chess.chess_char_1_14_a.attackAnim.base, { clip: 'Attack', dur: 1, hit: 0.466667, max: 1, noT: 1 });   // (`_allowNoTarget`)
+  assert.deepEqual(chess.chess_char_1_14_a.attackAnim.base, { clip: 'Attack', dur: 1, hit: 0.466667, max: 1, noT: 1, toPos: 1 });   // (`_allowNoTarget`, `_emitToInputPosWhenTargetIsInvalid`)
   assert.deepEqual(chess.chess_char_1_11_a.attackAnim.base, { clip: 'Attack', dur: 1.9, hit: 0.6, max: 1, pre: 0.5, wait: 0 });
   // a skill mode's own clip (跃跃 S2 乐趣加倍: Skill_Loop) and a skill keeping the Default mode (null)
   assert.equal(chess.chess_char_1_09_a.attackAnim.skills.length, 2);

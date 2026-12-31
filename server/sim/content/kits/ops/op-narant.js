@@ -43,8 +43,8 @@
 //   move_ahead_time s at DASH_SPEED tiles/s (PRTS 备注 "抵达目标所在位置后以1.0的速度再向前运动0.5s，随后返回") and on its way
 //   back hits every enemy within attack@projectile_range (备注 "投射物碰撞半径1.0") once for attack@atk_scale_comeback × ATK.
 // - S3 吞日 (20 s): each attack throws cnt boomerangs at the target (each attack@atk_scale × ATK; they fly together — official
-//   client: MultiRangedAttack `_additionalTimes` 2, every spell re-selects with `_alwaysIncludeTarget` and one target, so the
-//   input target while it lives); when her boomerangs are all caught while S3 runs she deals atk_scale_aoe × ATK physical to at
+//   client: MultiRangedAttack `_additionalTimes` 2, `_selectTargetTiming` 0: every spell at the target its cast began with, once that is
+//   gone at the spot it stood on then — ai.js shootAt); when her boomerangs are all caught while S3 runs she deals atk_scale_aoe × ATK physical to at
 //   most attack@aoe.max_target enemies within one tile (her order) and 停顿 `sluggish` s — a skill hit, not an attack.
 
 import { boundedCount, bbCap, textCount } from '../shared/bounds.js';

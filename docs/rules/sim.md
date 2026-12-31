@@ -1854,10 +1854,15 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   ① (시전의 첫 타격 전 한 번) `Entity.OnBeforeAbilitySpellOn` ② 타격 때 고르는 능력의 `UpdateTargets` — 아무도 없고 대상 없음을 허용하지 않으면 여기서 끝(소리·이펙트 없음)
   ③ `CanDoAbilitySpellOn`(麻痹) ④ 주문 사건 ON_SPELL_ON(시전 이펙트, 그 사건에 도는 `BuffToOwner`) ⑤ 능력의 ON 소리(`DoEmitAudioSignalForSpellOn`; `onlyTrigAudioSignalForFirstSpell`이면 첫 타격만)
   ⑥ `DoCastOnTargets` ⑦ 친 대상이 없으면 `DoOnHasNoTarget`(허용하면 헛휘두름, 아니면 TARGET_DEAD)이다. 그래서 헛휘두름도, 시전 시작에 고른 대상이 모두 사라져 TARGET_DEAD로 끝나는 타격도
-  ON 소리와 시전 이펙트는 낸다. 대상마다 내는 HIT와 투사체의 BORN은 없다. 구현: 대상 칸이 null인 'atk' 사건(`server/sim/ai.js emptySpell`) — `public/js/audio.js`는 HIT(`h`)와 BORN(`o`, `tools/assets/skill-mode-sfx.mjs projCues`)을 빼고 내고,
+  ON 소리와 시전 이펙트는 낸다. 대상마다 내는 HIT는 없고, 투사체의 BORN은 자리로 쏘는 능력만 낸다(아래 「대상 없는 타격의 투사체」). 구현: 대상 칸이 null인 'atk' 사건(`server/sim/ai.js emptySpell`) — `public/js/audio.js`는 HIT(`h`)와 BORN(`o`, `tools/assets/skill-mode-sfx.mjs projCues`)을 빼고 내고,
   렌더의 'atk'는 시전 이펙트만 그린다. 적의 마비와 `enemyAttackStart`(트라고디아의 재능)도 이 차례를 따른다: 대상이 사라진 타격에서도 한 겹을 쓰고(쿨다운은 그대로), 여러 번 치는 공격의 `enemyAttackStart`는 첫 타격에 한 번이다(전에는 대상이 없으면 둘 다 없고, 뒤 타격마다 다시 났다).
-  대상이 사라졌을 때 시전 시작의 자리로 투사체를 쏘는 공격 능력(프리팹 `_emitToInputPosWhenTargetIsInvalid`·`_emitToInputRootTileWhenTargetIsInvalid`, 풀의 공격 능력을 모두 셈): 그레이 기본·S2, 애쉬락 기본의 원거리·S2 셋, 케이퍼 S2, 나란투야 S3, 토가와 사키코(자리),
-  사제 투석기(칸). 사제 투석기만 그렇게 하고, 오퍼레이터 다섯은 아직 헛휘두름으로 끝난다(열린 일). 나머지 대상 없음을 허용하는 원거리 능력은 쏘지 않는다. 재발 방지: `test/sim/empty-strike.test.js`.
+  **대상 없는 타격의 투사체**(2026-12-31, 공식 클라에서 확인 — `RangedAttack.DoCastOnTargets`): 대상 없음을 허용하는 원거리 능력에 `_emitToInputPosWhenTargetIsInvalid`가 있으면, 친 대상이 하나도 없는 주문은
+  시전 시작에 주 대상이 서 있던 자리로 투사체를 하나 쏜다(`_emitToInputRootTileWhenTargetIsInvalid`는 그 칸의 가운데로). 풀의 공격 능력을 모두 세면 오퍼레이터 다섯과 사제 투석기(칸)뿐이고, 나머지 대상 없음을 허용하는 원거리 능력은 쏘지 않는다.
+  그레이(`char_253_greyy`) 기본·S2와 애쉬락(`char_431_ashlok`) 기본의 원거리·S2 셋은 그 자리에서 터져 반지름 1 안의 적을 치고(애쉬락은 지상만), 케이퍼(`char_4100_caper`) S2와 나란투야(`char_4138_narant`) S3의 부메랑은
+  아무도 치지 않고 그 자리까지 갔다 돌아오며(돌아올 때까지 다음 공격을 못 함), 토가와 사키코(`char_4182_oblvns`) 모든 모드의 음표는 대상 없이 나가 제 대상을 찾는다. 뒤 주문도 주문마다 따진다: 케이퍼 S2의 둘째 부메랑은 첫 주문 뒤 대상이 쓰러져도 그 자리로 난다(전에는 안 던짐).
+  구현: 추출기 `attack_timing.py`의 `toPos` → `attackAnim…toPos` → 휘두름의 `at` → `ai.js shootAt`; 'atk' 사건의 13·14번째 칸이 그 자리이고, 화면(`fxgame.js trailShot`·`reachFx`, `fx/projectiles.js atkSpot`)이 그 자리로 탄을 날리며 소리는 그때 BORN도 낸다. [화면 미확인]
+  재발 방지: `test/sim/lost-target-shot.test.js`(다섯의 자료와 실제 키트), 위 소리 규칙은 `test/sim/empty-strike.test.js`.
+  같이 고친 것(2026-12-31): 그레이의 정지는 능력에 더해진 버프라 투사체가 치는 적마다 붙는다(`Projectile.OnHitTarget` → `ActionController.OnHitTarget`) — 전에는 주 대상만. 사키코 S3은 저항이 가장 높은 적을 휘두름 시작에 고르고(타이밍 0, 전에는 타격 때), S2 Fever의 둘째 음표는 첫 주문의 대상에게 간다(쓰러졌으면 대상 없이; 전에는 다시 고름).
   스킬 능력도 같다: 오퍼레이터는 아래 「스킬 능력이 시전 중이면 SP가 멈춘다」 타격 때 대상 없음, 적은 「적 스킬 = 일반 공격 차례」 타격 때 대상 없음.
 - **麻痹**: 타격 순간 `Enemy.CanDoAbilitySpellOn`이 PALSY로 거부 → `FinishIfNot(PALSY, false)`: 피해 없음, 쿨다운은 휘두름 시작부터 그대로(이전: 타격
   시각부터 간격 한 번 다시).

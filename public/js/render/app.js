@@ -143,6 +143,7 @@ import { UnitView, ItemView, DeviceView, hasForm, syncView, refreshCountTexts, h
 import { HOME_MARK } from './home-mark.js';
 import { createInfectionMarks, createInfectionTouches } from './infectionMark.js'; // local patch: the red 「!!!」 over units on 活性源石
 import { FxSystem, ensureDamageFonts } from './fx.js';
+import { atkSpot } from './fx/projectiles.js';
 import { createDragController, pieceTile, dragStandTile } from './drag.js';
 import { urlTexture } from './url-texture.js';
 import { backdropTextures, shadowTexture, refreshTierChips, refreshDownLabels, silhouetteTexture } from './textures.js';
@@ -2398,7 +2399,7 @@ export async function createFieldView(host, options = {}) {
         // chain / chainHeal bounces: the "source" is the previous target of the bounce, not an attacker
         if (src && !/** @type {ReadonlySet<unknown>} */ (CHAIN_KINDS).has(e[3])) src.onAttack?.(tgt, now, e[3], e[4]);
         if (e[3] === 'none' || !e[3]) { if (tgt && src) meleePending.set(tgt.id, { src, t: now }); }
-        fx.attack(src, tgt, fxGame.arrowKind(e)); // local patch: 丰川祥子's note replaces the arrow (render/fxgame.js)
+        fx.attack(src, tgt ?? atkSpot(e), fxGame.arrowKind(e)); // local patch: 丰川祥子's note replaces the arrow (render/fxgame.js)
         break;
       }
       case 'dmg': {

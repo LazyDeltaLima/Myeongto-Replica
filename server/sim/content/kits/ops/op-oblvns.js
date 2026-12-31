@@ -66,8 +66,8 @@ const FEVER_NEED = 450, FEVER_TIME = 20, NOTE_SAFETY = 60;
  * S2 in Fever (charpack modes S2_Fever / S2_Fever_Mag; 2026-12-04 official client check): each of their attack abilities —
  * Combat and Attack/RangedMulti (`MultiRangedAttack`), Attack/RangedAlways (`MultiProjectileToTileAbility`) — has
  * `_additionalTimes` 1 and `_triggerDelta` 0.2: a second spell, a note of its own (one hit), m_animScale × 0.2 s after the
- * first (`OnWaitForTriggerDelta`, `_waitAttackEventForAllAttacks` off); the spell re-selects its target (FROM_OWNER
- * selector, `_allowNoTarget` + `_emitToInputPosWhenTargetIsInvalid`: none left → the note flies free and seeks).
+ * first (`OnWaitForTriggerDelta`, `_waitAttackEventForAllAttacks` off), at the target the cast began with (`_selectTargetTiming` 0;
+ * `_allowNoTarget` + `_emitToInputPosWhenTargetIsInvalid`: gone → the note flies free and seeks).
  * Until 2026-12-04 one note hit twice (`w` 2). The modes' GeneralAbilities `ExtraAttack` / `ExtraAttackMelee` (organ notes
  * _s2_slow / _s2_slow_t) are cast by nothing in this mode: no buff template (`TriggerAbility` names only S3's
  * `ExtraAttackMagic`), no prefab component, no Ave Mujica member's prefab names them — talent 2's ComposedRangeTalent
@@ -424,7 +424,10 @@ function sakiko(bb, chess, def) {
           P.list = P.list.filter((p) => !mine.includes(p));
           const mode = modeOf(unit), w = Math.max(1, num(battle.effectiveProfile(unit)?.hits, 1));
           const twice = feverTwice(battle, unit), s3 = s3On(unit);
+          // (S3's organ notes: its first spell's buff ends at once, S3_GAP — with no target left too, `OnEvent(ON_SPELL_ON)`)
+          if (s3) s3Organ(battle, unit, 0);
           for (const p of mine) {
+            // (no target: the swing's was gone at the strike — ai.js shootAt —, and the note flies free and seeks)
             spawnNote(battle, unit, { mode, target: p.target, w, hit: (t, n) => p.onHit?.({ battle, projectile: p, target: t, x: n.x, y: n.y }) });
             // S3: the RangedMulti's spell 2 (S3_GAP.piano × the swing's scale) — its own note, at the same target, the ATK cached as it leaves
             if (s3) laterSpell(battle, unit, S3_GAP.piano * attackTiming(unit).scale, () => {
@@ -434,9 +437,7 @@ function sakiko(bb, chess, def) {
             });
             // S2 in Fever: the spell 2 of the same attack (FEVER_GAP) — its own note, with the ATK cached as it leaves
             if (twice) laterSpell(battle, unit, FEVER_GAP * attackTiming(unit).scale, () => {
-              const pool = enemiesIn(battle, unit);
-              let target = p.target && noteTargetOk(p.target) && pool.includes(p.target) ? p.target : null;
-              if (!target && pool.length) target = sortEnemyTargets(battle, unit, pool, null)[0] ?? null;
+              const target = p.target && noteTargetOk(p.target) ? p.target : null;
               const again = { cachedAtk: { atk: unit.s.atk, atkScaleMul: unit.s.atkScaleMul } };
               spawnNote(battle, unit, { mode, target, hit: (t, n) => p.onHit?.({ battle, projectile: again, target: t, x: n.x, y: n.y }) });
             });
@@ -513,12 +514,12 @@ function sakiko(bb, chess, def) {
       }
       if (sid === 'skchr_oblvns_3') {
         // S3 targets: the piano notes at the highest-RES enemy; the organ notes (arts) at the highest-DEF one
-        battle.on('beforeAttack', (ctx) => {
-          if (ctx.attacker !== unit || !unit.skill?.active || unit.skill.id !== 'skchr_oblvns_3') return;
+        // (as the swing starts: `_selectTargetTiming` 0)
+        battle.on('swing', (ctx) => {
+          if (ctx.unit !== unit || !unit.skill?.active || unit.skill.id !== 'skchr_oblvns_3') return;
           const pool = enemiesIn(battle, unit);
           if (!pool.length) return;
-          ctx.targets = [[...pool].sort((a, b) => num(b.s?.res) - num(a.s?.res))[0]];   // RangedMulti's MAGIC_RESIST_DES
-          s3Organ(battle, unit, 0);   // its first spell's buff ends at once (S3_GAP)
+          ctx.targets.splice(0, ctx.targets.length, [...pool].sort((a, b) => num(b.s?.res) - num(a.s?.res))[0]);   // RangedMulti's MAGIC_RESIST_DES
         }, { owner: unit });
         // Fever: a fatal hit does not knock her out while S3 runs in Fever; she leaves when the Fever ends
         battle.on('fatal', (c) => {

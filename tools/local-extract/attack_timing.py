@@ -122,6 +122,10 @@ def ability(d):
     # AbilityStandard.DoOnHasNoTarget; otherwise the ability ends TARGET_DEAD there: docs/rules/sim.md 「일반 공격 타이밍」)
     if d.get('_allowNoTarget'):
         out['noT'] = 1
+        # … and fires its projectile at the input position, where its target stood as the cast began (`toPos` 1 —
+        # RangedAttack.DoCastOnTargets, `_emitToInputPosWhenTargetIsInvalid`: 「대상 없는 타격의 투사체」 there)
+        if d.get('_emitToInputPosWhenTargetIsInvalid'):
+            out['toPos'] = 1
     return out
 
 

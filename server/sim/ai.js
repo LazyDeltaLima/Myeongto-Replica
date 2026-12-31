@@ -435,7 +435,9 @@ function tickAlly(b, u, dt) {
   if (link?.link?.bare) { if (!signal) openBareCast(b, u, link.link, action); }
   else if (link?.link) openLinkCast(b, u, link.link, /** @type {number} */ (link.dur), false);
   // (`noT`: the attack ability's `_allowNoTarget` — of a 'replace' cast taken as an attack override, its skill ability's)
-  startSwing(b, u, { left: strike, event: swingEvent, targets, sel: t.sel, noT: repl ? !!sk?.cast?.noT : !!t.noT, isSkill: !!prof.isSkill, signal, k: strikeK, prof }, prof);
+  // `at`: where its main target stands now, for an ability that fires there once that target is gone (`toPos`)
+  const at = !repl && t.toPos && targets[0] ? { x: targets[0].x, y: targets[0].y } : undefined;
+  startSwing(b, u, { left: strike, event: swingEvent, targets, at, sel: t.sel, noT: repl ? !!sk?.cast?.noT : !!t.noT, isSkill: !!prof.isSkill, signal, k: strikeK, prof }, prof);
 }
 
 /**
@@ -1010,7 +1012,7 @@ function allyStrike(b, u, prof) {
     dropNextAttack(u, sw, true);
     return;
   }
-  performAttack(b, u, prof, targets, sw.signal ? { signal: sw.signal, k: sw.k } : null);
+  performAttack(b, u, prof, targets, sw.signal || sw.at ? { signal: sw.signal, k: sw.signal ? sw.k : null, at: sw.at } : null);
 }
 
 /**
@@ -1018,12 +1020,17 @@ function allyStrike(b, u, prof) {
  * effects (ON_SPELL_ON). `AbilityStandard.OnSpellStart` runs `OnEvent(ON_SPELL_ON)` and `DoEmitAudioSignalForSpellOn` before it
  * looks at a target (`DoCastOnTargets`), so they come with a whiff (`noT`) and with a strike that ends TARGET_DEAD there — not with one that
  * selects again at the strike and finds nobody (`UpdateTargets` false: the cast ends before `OnSpellStart`).
- * docs/rules/sim.md 「일반 공격 타이밍」 「대상 없는 타격의 소리와 이펙트」.
+ * docs/rules/sim.md 「일반 공격 타이밍」 「대상 없는 타격의 소리와 이펙트」. `at`: the spot it fires its projectile at all the same
+ * (shootAt), the 13th and 14th fields, with that attack's number `attackId` in the 12th.
  * @param {Battle} b @param {Unit} u @param {string} kind the attack's projectile kind
  * @param {string | null} [signal] @param {unknown} [k] as a strike's (strikeAll) @param {number | null} [spell] a later spell's index
+ * @param {{ x: number, y: number } | null} [at] @param {number | null} [attackId]
  */
-function emptySpell(b, u, kind, signal = null, k = null, spell = null) {
-  b._ev(['atk', u.id, null, kind, signal || null, null, null, spell, k ?? null, tokenShotMode(u) || null]);
+function emptySpell(b, u, kind, signal = null, k = null, spell = null, at = null, attackId = null) {
+  /** @type {unknown[]} */
+  const ev = ['atk', u.id, null, kind, signal || null, null, null, spell, k ?? null, tokenShotMode(u) || null];
+  if (at) ev.push(null, attackId, Math.round(at.x * 100) / 100, Math.round(at.y * 100) / 100);
+  b._ev(ev);
 }
 
 /** The projectile kind an attack of profile `prof` shows ('swing' / 'atk' 4th field). @param {AttackProfile} prof */
@@ -1160,7 +1167,7 @@ function restartsFsm(u, from, to) {
   return !((left?.stay ?? 0) & 2);
 }
 
-/** @typedef {{ strike: number, action: number, sel: number, noT?: boolean, begun: boolean, scale: number, from?: string | null, event?: boolean }} AttackTiming */
+/** @typedef {{ strike: number, action: number, sel: number, noT?: boolean, toPos?: boolean, begun: boolean, scale: number, from?: string | null, event?: boolean }} AttackTiming */
 
 /**
  * The timing of a unit's next normal attack (the client's `AbstractAnimatedAbility.UpdatePlaybackSpeed`, docs/rules/
@@ -1201,7 +1208,7 @@ function restartsFsm(u, from, to) {
  * @returns {AttackTiming} game seconds into `out`; `sel` = `_selectTargetTiming`; `scale` (always written) = the swing's
  *   `m_animScale`, which also scales a MultiRangedAttack's `_triggerDelta`; `from` (always written) = `from` when the swing
  *   opens on the skin's mix clip from it, else null (the 'swing' event's 14th field: the view plays that mix clip);
- *   `noT` (always written) = `_allowNoTarget`; `event` (always written) = the strike waits for a clip's OnAttack event, not for a time
+ *   `noT` (always written) = `_allowNoTarget`, `toPos` (always written) = and it then fires at the spot its target stood on; `event` (always written) = the strike waits for a clip's OnAttack event, not for a time
  */
 export function attackTiming(u, out = { strike: 0, action: 0, sel: 0, begun: false, scale: 1 }, first = false, ranged = false, clip = null, rest = false, from = null, since = 0, to = u.face) {
   let a = clip ?? attackClipOf(u);
@@ -1211,6 +1218,7 @@ export function attackTiming(u, out = { strike: 0, action: 0, sel: 0, begun: fal
   out.from = null;
   out.event = false;
   out.noT = !!a?.noT;
+  out.toPos = !!a?.toPos;
   if (!a) { out.strike = 0; out.action = 0; out.sel = 0; return out; }
   if (a.noClip) {
     const iv = u.s.interval > 0 ? u.s.interval : 0;
@@ -1513,8 +1521,9 @@ export function modelLr(e) {
 /**
  * Perform an attack/heal with profile `prof` against `targets` (none: the whiff of an ability that allows it, allyStrike — the
  * attack counts, its SP, its bullet and the 'attack' hook with it, and hits nobody). opts: { noAmmo, signal, k } (Battle.forceAttack), spell (a kit's later spell),
- * shot (the record of the projectile it fires in place of the mode's: 蕾缪安 S2's Aim).
- * @param {{ noAmmo?: boolean, signal?: string | null, k?: import('./damage.js').SoundKeys | null, spell?: number, shot?: ReturnType<typeof opShot> } | null} [opts]
+ * shot (the record of the projectile it fires in place of the mode's: 蕾缪安 S2's Aim), at (the swing's `at`: with no target left
+ * it fires its projectile there — shootAt; the profile's `afterAttack` gets it for its later spells).
+ * @param {{ noAmmo?: boolean, signal?: string | null, k?: import('./damage.js').SoundKeys | null, spell?: number, shot?: ReturnType<typeof opShot>, at?: { x: number, y: number } } | null} [opts]
  * @param {Battle} b @param {Unit} u @param {AttackProfile} prof @param {Unit[]} targets
  */
 export function performAttack(b, u, prof, targets, opts = null) {
@@ -1554,7 +1563,11 @@ function strikeAll(b, u, prof, targets, opts) {
   const spell = /** @type {number} */ (opts?.spell) > 0 ? opts?.spell : null;
   // 秘术师: the stored energies leave with this attack, at its main target (professions.js installMystic)
   const energy = targets.length && !isHeal && prof.releaseEnergy ? prof.releaseEnergy(b, /** @type {ProfiledUnit} */ (u)) : 0;
-  if (!targets.length) emptySpell(b, u, vis, opts?.signal, k, spell);
+  if (!targets.length) {
+    const at = ranged ? opts?.at : null;
+    emptySpell(b, u, vis, opts?.signal, k, spell, at, attackId);
+    if (at) shootAt(b, u, prof, at, { isSkill, index: 0, attackId, energy: 0 });
+  }
   for (let i = 0; i < targets.length; i++) {
     const t = targets[i];
     // opts.signal (Battle.forceAttack): the client's ability this attack is — a talent's own attack ('T.1'), for its sound;
@@ -1634,7 +1647,25 @@ function strikeAll(b, u, prof, targets, opts) {
   b._buffCheck(u);   // OnAfterAttack
   if (u.skill) u.skill.onAttackPerformed(targets, isSkill, !!(opts && opts.noAmmo));
   const afterAttack = prof.afterAttack;
-  if (afterAttack) b._safe(() => afterAttack(b, /** @type {ProfiledUnit} */ (u), targets), 'profile.afterAttack', u);
+  if (afterAttack) b._safe(() => afterAttack(b, /** @type {ProfiledUnit} */ (u), targets, opts?.at), 'profile.afterAttack', u);
+}
+
+/**
+ * The projectile of an attack whose targets are all gone at its strike, fired at the spot `at` its main target stood on as the
+ * swing began (`toPos`: `RangedAttack.DoCastOnTargets`, `_emitToInputPosWhenTargetIsInvalid` — one, whatever the number of
+ * targets): a splash one bursts there on whoever is within its radius, a boomerang turns back there and is caught, any other
+ * reaches nobody (its hit is the target's it was fired at). docs/rules/sim.md 「일반 공격 타이밍」 「대상 없는 타격의 투사체」.
+ * @param {Battle} b @param {Unit} u @param {AttackProfile} prof @param {{ x: number, y: number }} at @param {HitInfo} info
+ */
+function shootAt(b, u, prof, at, info) {
+  if (prof.projectile === 'boomerang') { throwBoomerang(b, u, prof, null, info, at); return; }
+  const shot = opShot(u);
+  if (shot && !(shot.speed > 0)) return;
+  const cachedAtk = shot?.cached ? { atk: u.s.atk, atkScaleMul: u.s.atkScaleMul } : undefined;
+  b.addProjectile({ from: u, to: { x: at.x, y: at.y }, speed: shot ? shot.speed : (/** @type {Readonly<Record<string, number>>} */ (PROJECTILE_SPEEDS)[String(prof.projectile)] ?? PROJECTILE_SPEED),
+    visual: prof.projectile, source: u, wait: shot?.wait, ends: shot?.from ? shotEnds(shot, shotEnd(u), at) : null,
+    // (a kit may land it on a unit of its own choice: 丰川祥子's note)
+    onHit: (/** @type {ShotHit} */ c) => resolveHit(b, u, prof, c.target, cachedAtk ? { ...info, cachedAtk: c.projectile?.cachedAtk ?? cachedAtk } : info, c.x, c.y) });
 }
 
 /**
@@ -1676,14 +1707,15 @@ export function throwPassShot(b, u, prof, t, info, at = u) {
  * home() (the thrower still stands), hit(target, x, y) (resolveHit with this attack's profile), comeBack(x, y) (sends it
  * back from there, once; returns the return projectile, or null when it stops there) } — also without its thrower; a
  * content error there sends it back from the hit point.
- * @param {Battle} b @param {Unit} u @param {AttackProfile} prof @param {Unit} t @param {HitInfo} info
+ * `t` null: thrown at the spot `at` its target stood on (shootAt) — out and back, nobody hit.
+ * @param {Battle} b @param {Unit} u @param {AttackProfile} prof @param {Unit | null} t @param {HitInfo} info @param {{ x: number, y: number } | null} [at]
  */
-export function throwBoomerang(b, u, prof, t, info) {
+export function throwBoomerang(b, u, prof, t, info, at = null) {
   const seq = u.deploySeq;
   // it leaves her muzzle for the target's hit point (shotEndsOf); on the way back it flies from where it reached to her own
   // hit point (AdvancedMovement.Comeback / ParacurveMovement.Comeback: `m_targetMountPoint` = the thrower's hitMountPoint,
   // 공식 클라에서 확인 — docs/rules/sim.md 「투사체의 출발·도착 점」)
-  const ends = shotEndsOf(u, t, opShot(u, t));
+  const shot = opShot(u, t), ends = t ? shotEndsOf(u, t, shot) : shot?.from && at ? shotEnds(shot, shotEnd(u), at) : null;
   u.trait.boomerangsOut = (u.trait.boomerangsOut || 0) + 1;
   const home = () => u.alive && u.deployed && u.deploySeq === seq;
   const stop = (/** @type {number} */ x, /** @type {number} */ y) => {
@@ -1706,7 +1738,7 @@ export function throwBoomerang(b, u, prof, t, info) {
         if (b._hooks.boomerangCaught) b.emit('boomerangCaught', { unit: u, attackId: info.attackId ?? 0, isSkill: !!info.isSkill, x: r.x, y: r.y });
       } });
   };
-  b.addProjectile({ from: u, target: t, speed: PROJECTILE_SPEEDS.boomerang, ends, visual: 'boomerang', source: u, hitDead: true,
+  b.addProjectile({ from: u, target: t, to: t ? null : at, speed: PROJECTILE_SPEEDS.boomerang, ends, visual: 'boomerang', source: u, hitDead: true,
     onHit: (/** @type {ShotHit} */ c) => {
       // (guarded on its own: a content error in the hit must not cost the thrower its boomerang for the battle)
       if (c.target || prof.splashRadius > 0) b._safe(() => resolveHit(b, u, prof, c.target, info, c.x, c.y), 'boomerang.hit', u);

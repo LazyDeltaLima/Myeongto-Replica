@@ -105,7 +105,7 @@ import { SUBPROF_ATTACK } from '../../shared/subprofessions.js';
  *   canAttack?(battle: Battle, unit: ProfiledUnit): boolean,
  *   attackTurn?(battle: Battle, unit: ProfiledUnit): import('./units.js').AttackTurn | null,
  *   noTargetTurn?(battle: Battle, unit: ProfiledUnit): import('./units.js').AttackTurn | null,
- *   afterAttack?(battle: Battle, unit: ProfiledUnit, targets?: Unit[]): void,
+ *   afterAttack?(battle: Battle, unit: ProfiledUnit, targets?: Unit[], at?: { x: number, y: number }): void,
  *   funnelMul?(battle: Battle, unit: ProfiledUnit, target: Unit, info?: HitInfo): number,
  *   storeEnergy?(battle: Battle, unit: ProfiledUnit): boolean,
  *   releaseEnergy?(battle: Battle, unit: ProfiledUnit): number,

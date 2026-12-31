@@ -2417,7 +2417,8 @@ export class AudioManager {
           // only a hostile attack authors the target's next impact (a heal — an ally aiming at an ally — never does)
           const tgt = this.units.get(e[2]);
           // (docs/rules/audio.md 「공격 소리 신호」 「대상 없는 타격」: a strike with no target — its ON only: no HIT, no projectile's BORN, no hit to come)
-          const empty = e[2] == null;
+          // … unless it fires its projectile at the spot its target stood on (13th field, server/sim/ai.js shootAt): then its BORN, and its hits there
+          const empty = e[2] == null, noShot = empty && e[12] == null;
           // local patch: the running skill's mode sounds (audioOfficial.js); a later spell ('atk' 8th field) is its swing's, also once the skill is off
           // (a later spell of a cast is that cast's, also when a charge skill ended on its strike and took the swing: 至简 S2)
           const mode = Number(e[7]) > 0 && (src.sw || src.lastAtkMode !== undefined) ? (src.sw ? src.sw.mode : src.lastAtkMode)
@@ -2426,7 +2427,7 @@ export class AudioManager {
           src.lastAtkMode = mode;
           // the attack its hits name (12th field), or one without a number
           const aim = (/** @type {any} */ x) => {   // (any: the swing's data, read field by field)
-            if (empty) return;
+            if (noShot) return;
             const shot = { def: src.def, id: e[1], at: now, mode, spell: Number(e[7]) > 0, ...x }, foe = tgt?.side !== src.side;
             if (foe && e[3] === 'mortar') return;
             if (e[11] != null) trackAttack(this.attacks, e[11], e[2], shot);
@@ -2459,7 +2460,7 @@ export class AudioManager {
             // one strike per moment: the client emits ON once per spell (AbilityStandard.DoEmitAudioSignalForSpellOn), not once
             // per target — the sim's 'atk' of each target of the same strike shares its time
             if (!(open && src.lastAtkAt === now && sw.n > 0)) {
-              this._swingCues(src, sw, 'a', sw.n++, (c) => !c.h && !(empty && c.o));
+              this._swingCues(src, sw, 'a', sw.n++, (c) => !c.h && !(noShot && c.o));
               this._spineStrike(src);
               for (const [k, d] of soundSteps(e[8])) this._kitSound(k, d); // its own sounds beside the cues (蕾缪安's attack-end buff, 号角 S2 / S3)
             }

@@ -99,6 +99,15 @@ export function shotFlightOf(ctx, src, tgt, mode = null) {
 
 /** A view as shotFlightOf takes it. @typedef {Parameters<typeof shotFlightOf>[1]} ShotView */
 
+/**
+ * The spot an 'atk' with no target fires its projectile at — where its target stood as the swing began (the 13th and 14th fields:
+ * server/sim/ai.js shootAt) — as the target of a shot at no unit, or null.
+ * @param {ArrayLike<unknown>} e @returns {{ x: number, y: number, z: number, alive: false } | null}
+ */
+export function atkSpot(e) {
+  return e[2] == null && Number.isFinite(e[12]) && Number.isFinite(e[13]) ? { x: Number(e[12]), y: Number(e[13]), z: 0, alive: false } : null;
+}
+
 /** A unit record's hit points (`hitAt`), or null. @param {unknown} def */
 const hitAtOf = (def) => (def && typeof def === 'object' ? /** @type {{ hitAt?: unknown }} */ (def).hitAt ?? null : null);
 
@@ -332,7 +341,7 @@ export class FxProjectiles {
   // ---- projectiles -----------------------------------------------------------------------------------------
 
   /**
-   * b.ev 'atk' visual. src/tgt are views (tgt may be null). `opts.inverse` (2026-10-10): a boomerang bowing to
+   * b.ev 'atk' visual. src/tgt are views (tgt may be null, or a spot: atkSpot). `opts.inverse` (2026-10-10): a boomerang bowing to
    * the other side — 跃跃 S2's second boomerang (sim fx 'caperBoomerang2', client projectile_chr_caper_s2_1 `_inverseParacurve`).
    * @param {FxView | null} src @param {FxView | null} tgt @param {string} kind @param {{ inverse?: boolean } | null} [opts]
    * @this {FxSystem}

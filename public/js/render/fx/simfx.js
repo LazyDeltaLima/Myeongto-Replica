@@ -67,7 +67,8 @@ export class FxSim {
     // second boomerang from her to its target, bowing to the other side (client projectile_chr_caper_s2_1 `_inverseParacurve`);
     // render/fxgame.js flies the official trail instead when it can (ownsFx)
     if (kind === 'caperBoomerang2') {
-      const s = this._viewOf(ex.id), t = this._viewOf(ex.tgt);
+      // (its target dead: the spot it stood on)
+      const s = this._viewOf(ex.id), t = this._viewOf(ex.tgt) ?? (Number.isFinite(ex.tx) ? /** @type {FxView} */ (/** @type {unknown} */ ({ x: Number(ex.tx), y: Number(ex.ty), z: 0 })) : null);
       if (s && t) this.attack(s, t, 'boomerang', { inverse: true });
       return;
     }

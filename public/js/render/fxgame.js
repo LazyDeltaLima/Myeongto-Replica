@@ -84,7 +84,7 @@ import { STANDARD_PLACE, modelOffset } from './fxpoints.js'; // 2026-10-22: 望'
 import { SKIN_EFFECTS_URL, SKIN_POINTS_URL, skinEffect, skinFile, skinShot } from './fxskin.js'; // 2026-11-17: a unit drawn in a skin
 import { enemyProjSpeed, enemyShot } from './fx/speeds.js'; // 2026-10-10: an enemy shot's record / flight time (data/enemies.json `proj`)
 import { shotOf, MAX_SLOWED } from './fx/shotslow.js';
-import { shotSpeedOf, shotFlightOf, recFlightOf, enemyFlightOf, backFlightOf, shotLobOf, lobOf, shotKeyOf, shotGroundOf, lobZ, flightSink, skillIdx } from './fx/projectiles.js'; // 2026-10-16: an operator shot's flight time (data/chess.json `shot`); 2026-10-27 its key (bodyTurn)
+import { shotSpeedOf, shotFlightOf, recFlightOf, enemyFlightOf, backFlightOf, shotLobOf, lobOf, shotKeyOf, shotGroundOf, lobZ, flightSink, skillIdx, atkSpot } from './fx/projectiles.js'; // 2026-10-16: an operator shot's flight time (data/chess.json `shot`); 2026-10-27 its key (bodyTurn)
 import { opShot } from './fx/speeds.js'; // 2026-10-21: a skill's own shot record (skillShotOut)
 import { chanRec } from './units.js';   // an ability's channel record (echanFinishAt), the one its clips play by
 import { boomerangThrown, boomerangCaught } from './heldWheel.js'; // local patch: a 回环射手's boomerang leaves / is back in her hand
@@ -3060,6 +3060,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   }
   /**
    * Whether this attack flies its mode's official trail (decided now, synchronously, for arrowKind); loads it otherwise.
+   * `tgt`: the unit it is fired at, or the spot of one that is gone (atkSpot: no `info`).
    * @param {Ev} e
    * @param {View} src
    * @param {View | null | undefined} tgt
@@ -3113,7 +3114,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     // (2026-12-14) a 回环射手's boomerang too, both ways (backFlightOf: from the hit point back to her own, as the sim's throwBoomerang)
     const fly = shotFlightOf({ lookupDef: unitDef }, src, tgt, emodeName(tgt)) ?? dist;
     /** @type {ShotRec} */
-    const rec = { inst: null, tgt, x0: from.x, y0: from.y, z0: from.z, ...aimOf(tgt), k: 0, key: shotKeyOf({ lookupDef: unitDef }, src),
+    const rec = { inst: null, tgt: tgt.info ? tgt : null, x0: from.x, y0: from.y, z0: from.z, ...aimOf(tgt), k: 0, key: shotKeyOf({ lookupDef: unitDef }, src),
       dur: Math.max(0.04, fly / (v || projSpeed(/** @type {string} */ (e[3])))), ...(lob ?? { arc: /** @type {{ arc?: number }} */ (spec).arc ? /** @type {number} */ (/** @type {{ arc?: number }} */ (spec).arc) * Math.min(1.8, Math.max(0.6, 0.45 + dist * 0.18)) : 0 }) };
     // local patch (maintainer report 2026-10-08: one boomerang that comes back): a 回环射手's trail is the projectile itself
     // both ways — projectile_chr_caper `_comeBack` 1 at `_comeBackSpeedScale` .25 (the sim's BOOMERANG_RETURN_SPEED), its
@@ -3367,7 +3368,9 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    */
   function caperSecond(e, views) {
     const o = /** @type {FxRec} */ (e[4]);
-    const src = views.get(o.id), tgt = views.get(o.tgt);
+    const src = views.get(o.id);
+    // (its target dead: the spot it stood on as the swing began)
+    const tgt = views.get(o.tgt) ?? (Number.isFinite(o.tx) ? /** @type {View} */ (/** @type {unknown} */ ({ x: Number(o.tx), y: Number(o.ty) })) : null);
     if (!src || !tgt || !isOp(src) || !bundleOf(src) || failed || trailFull()) return false;   // S2 only
     const mode = modeNow(src);
     const name = bound(src, mode, 'trail')[0];
@@ -3376,7 +3379,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     const dist = Math.hypot(tgt.x - src.x, tgt.y - src.y), ctx = { lookupDef: unitDef }, tm = emodeName(tgt);
     const from = shotFrom(src, mode);
     // (2026-12-14) muzzle → hit point and back to her hit point, as the sim's throwBoomerang (shotFlightOf, backFlightOf)
-    const rec = { inst: null, tgt, x0: from.x, y0: from.y, z0: from.z, ...aimOf(tgt), k: 0,
+    const rec = { inst: null, tgt: tgt.info ? tgt : null, x0: from.x, y0: from.y, z0: from.z, ...aimOf(tgt), k: 0,
       dur: Math.max(0.04, (shotFlightOf(ctx, src, tgt, tm) ?? dist) / projSpeed('boomerang')), arc: caperArc(dist, true), src,
       back: Math.max(0.04, (backFlightOf(ctx, src, tgt, tm) ?? dist) / projSpeed('boomerangReturn')) };
     boomerangThrown(src);
@@ -3452,7 +3455,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    */
   const onModel = (v, p, y = v.y) => (typeof camRef?.project === 'function' ? onModelPlane(camRef, v.x, y, (v.z || 0) + (v.hover || 0), p, { x: 0, y: 0, z: 0 }, SP_P) : { x: p.x, y: p.y, z: p.z });
   /** A trail record's end on unit `t` (shotTo). @param {View} t */
-  const aimOf = (t) => { const p = shotTo(t); return { tx: p.x, ty: p.y, tz: p.z }; };
+  const aimOf = (t) => { const p = t.info ? shotTo(t) : { x: t.x, y: t.y, z: tileTop(t.x, t.y) }; return { tx: p.x, ty: p.y, tz: p.z }; };
   /** A trail at flight fraction k: on the line to the target's current spot (a lob on its arc), turned along it. @param {ShotRec} rec */
   function placeTrail(rec) {
     const t = rec.tgt;
@@ -6385,6 +6388,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * @param {View} tgt
    */
   function shellLand(tgt) {
+    if (!tgt.info) return { x: tgt.x, y: tgt.y, z: tileTop(tgt.x, tgt.y) };   // (a spot: atkSpot)
     const p = shotTo(tgt);
     return { x: p.x, y: p.y, z: tgt.z || 0 };
   }
@@ -6980,7 +6984,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     // (2026-11-16) the shell's reach effects made on the ground (its 'atk' record's `ground`: shellGround) where it lands
     // (shellLand), its other hits on the target; at the flight's end of a target that died in flight (reachFx: `landed`)
     // only the ground ones — the others are `_effectsWhenHit`, which the client plays on a live target only
-    const g = Array.isArray(a.ground) && tgt?.info ? a.ground : null;
+    const g = Array.isArray(a.ground) && (tgt?.info || landed) ? a.ground : null;
     if (hits.length) {
       const land = g ? hits.filter((n) => g.includes(n)) : [];
       const on = landed ? [] : g ? hits.filter((n) => !g.includes(n)) : hits;
@@ -10640,7 +10644,9 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
           skillByFlag(src, views); // local patch
           const tgt = views.get(e[2]);
           // 丰川祥子: her note (the 'oblvnsNote' born event of this attack) replaces render/fx.js's arrow
-          if (tgt && fxBundleOf(src.info.spine || src.info.defId) === 'oblvns' && notesOn(src)) noteAtks.add(e);
+          // `spot`: no target left, its projectile flies to where the target stood (atkSpot)
+          const spot = /** @type {View | null} */ (/** @type {unknown} */ (tgt ? null : atkSpot(e)));
+          if ((tgt || spot) && fxBundleOf(src.info.spine || src.info.defId) === 'oblvns' && notesOn(src)) noteAtks.add(e);
           // a later spell of the cast that struck last is the same attack, also once the skill it spent is off (灵知 S1's second shot)
           const spell = Number.isInteger(e[7]) ? /** @type {number} */ (e[7]) : 0, first = spell > 0 ? src._fxSpell0 : null;
           const now = first ? first.now : modeNow(src); // local patch: the mode this attack belongs to (its bound cast / hit effects)
@@ -10663,7 +10669,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
           if (tgt && tgt.info?.side !== 'enemy') healAtk.set(tgt.id ?? tgt.info?.id, { src, t: clockS, mode, kind: e[3], shot, sig }); // healHit
           if (tgt) aimed.set(`${src.id ?? src.info?.id}:${tgt.id ?? tgt.info?.id}`, { t: clockS, mode }); // the chain it may start (chainHop)
           if (aimed.size > 256) for (const [k, x] of aimed) if (clockS - x.t > 2.5) aimed.delete(k);
-          if (!noteAtks.has(e)) trailShot(e, src, tgt, mode, shot); // local patch: its projectile's official trail
+          if (!noteAtks.has(e)) trailShot(e, src, tgt ?? spot, mode, shot); // local patch: its projectile's official trail
           // local patch: the mode's own cast effects (a skill's on each of its attacks) — since 2026-10-10 on the attack's own
           // clock: those of ON_CAST_START already started at its 'swing', the strike's (ON_SPELL_ON) now (strikeFx); the
           // throttle (ATTACK_GAP_S) skips them (beginCast)
@@ -10672,6 +10678,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
           if (rec) rec.cast = src._fxCast;   // the cast whose later strikes are its later spells (spellFx)
           shotHitFx(src, mode, /** @type {string} */ (e[3]), tgt);   // 2026-10-31: the hits that start at the shot
           reachFx(src, /** @type {View} */ (tgt), /** @type {string} */ (e[3]), tgt && lastAtk.get(tgt.id ?? tgt.info?.id));   // 2026-11-01: a shell's ground reach effects where it lands
+          if (spot) reachFx(src, spot, /** @type {string} */ (e[3]), { src, t: clockS, mode, kind: /** @type {string} */ (e[3]), shot, combat: false, sig, ground: shellGround(src, spot, /** @type {string} */ (e[3])) ?? undefined });
           svashBird(src, tgt);   // 2026-10-21: 凛御银灰 S3's eagle
           chargeRelease(src);    // 2026-10-21: a 秘术师's stored energies leave with it
           droneShot(src, tgt, mode, lockByFx(src) ? 'free' : null);   // 2026-10-16: its drones (2026-10-21: the locks by 'drone')
