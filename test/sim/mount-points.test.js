@@ -8,7 +8,9 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 
 import * as simdata from '../../server/sim/simdata.js';
-import { shotClipAt, mountKey, fliesFromPoint, shotPoses, enemyHitClips } from '../../tools/assets/mount-poses.mjs';
+import { shotEnds, MODEL_PLANE_COS } from '../../shared/shotFlight.js';
+import { faceOf } from '../../shared/faceTurn.js';
+import { shotClipAt, mountKey, fliesFromPoint, shotPoses, sideClips, enemyHitClips, tokenModel } from '../../tools/assets/mount-poses.mjs';
 
 const ROOT = new URL('../../', import.meta.url);
 const read = (rel) => JSON.parse(readFileSync(new URL(rel, ROOT), 'utf8'));
@@ -126,6 +128,48 @@ describe('enemy and summon hit points in data/', () => {
   });
 });
 
+describe('the side a shot leaves from', () => {
+  test('a unit facing down leaves from its facing-down clip, one facing up from the Back model', () => {
+    const t = { x: 0, y: -3 };
+    const from = { F: [1, 1], B: [2, 2], D: [3, 3], by: 'face' };
+    const u = (dir, now) => shotEnds({ from }, { x: 0, y: 0, dir, face: { ...faceOf(now), home: dir } }, t).from.map((v, i) => v / (i ? MODEL_PLANE_COS : 1));
+    const near = (a, b, why) => assert.ok(Math.abs(a[0] - b) < 1e-9 && Math.abs(a[1] - b) < 1e-9, `${why}: ${a} (${RULE})`);
+    near(u('RIGHT', 'DOWN'), 3, 'turned down');
+    near(u('DOWN', 'RIGHT'), 1, 'deployed down, turned to the side: `by` face');
+    near(u('DOWN', 'UP'), 2, 'the Back model');
+    from.by = 'deploy';
+    near(u('RIGHT', 'DOWN'), 1, 'turned down: `by` deploy');
+    near(u('DOWN', 'UP'), 3, 'deployed down: the down clip turns the model to its front');
+  });
+
+  test('every shot from a clip with another side has that side\'s pose in data/', () => {
+    const chars = read('data/assets.json').chars;
+    let downs = 0;
+    const bad = [];
+    for (const [f, id, u] of operatorRecords()) {
+      const sp = chars[u.assets.spine]?.spine;
+      for (const p of shotPoses(u.assets.spine, u.shot, u.attackAnim, `${f} ${id}`, sp)) {
+        if (p.sides.D) downs++;
+        if (sp?.back?.animations?.[p.clip] > 0 && !p.sides.B) bad.push(`${p.where}: no Back pose`);
+      }
+      const s = u.shot?.base, a = u.attackAnim?.base;
+      const down = sideClips(a?.clip, sp?.front?.anims?.attack, null).downs.some(([, n]) => sp.front.animations[n] > 0);
+      if (fliesFromPoint(s) && !a?.ranged && down && !(pair(s.from?.D) && s.from.by)) bad.push(`${f} ${id}: no facing-down pose`);
+    }
+    assert.ok(downs > 100, `${downs} shots from a facing-down clip`);
+    assert.deepEqual(bad, [], RULE);
+  });
+
+  test('a summon\'s Back model is its own skeleton: 工程蓄水炮 and 打字机 leave elsewhere facing up', () => {
+    const tokens = read('data/backups.json').tokens;
+    for (const id of ['token_10009_weedy_cannon', 'token_10026_bgsnow_subbow']) {
+      const { from } = tokens[id].shot.base;
+      assert.notDeepEqual(from.B, from.F, `${id} (${RULE})`);
+      assert.ok(tokenModel(read('data/assets.json').tokens[id]).back, id);
+    }
+  });
+});
+
 describe('tools/assets/mount-poses.mjs', () => {
   test('an enemy hit point that follows a bone is posed in each attack clip', () => {
     assert.deepEqual(enemyHitClips({ clip: 'Attack', modes: { Fly: { clip: 'Attack_2' }, NoReborn: null, Stone: { clip: 'Attack' } } }), ['Attack', 'Attack_2']);
@@ -138,6 +182,10 @@ describe('tools/assets/mount-poses.mjs', () => {
     assert.deepEqual(shotClipAt({ clip: 'Attack', dur: 1, hit: 0.5, wait: 0, pre: 0.2 }), { clip: 'Attack', t: 0.2 });
     assert.deepEqual(shotClipAt({ clip: 'Attack', dur: 1, hit: 0.5, wait: 0 }), { clip: 'Attack', t: 0 });
     assert.equal(shotClipAt(null), null);
+    // each side's own strike (`faces`, build-data clipFaces), at the key table's speed too; a Back clip without the event ends it
+    const rec = { clip: 'A', dur: 0.5, hit: 0.1, speed: 2, faces: { back: { hit: 0.2 }, down: { by: 'face', hit: 0.15 } } };
+    assert.deepEqual([null, 'back', 'down'].map((k) => shotClipAt(rec, k).t), [0.4, 0.8, 0.6]);
+    assert.deepEqual(shotClipAt({ clip: 'A', dur: 1, hit: 0.1, faces: { back: { hit: null } } }, 'back'), { clip: 'A', t: 1 });
   });
 
   test('mount names and what flies from a model point', () => {

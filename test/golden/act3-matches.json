@@ -17,7 +17,7 @@
       "combat": "client",
       "boost": null,
       "setup": {"stageId":"act3autochess_m03","bossId":"boss_3","hiddenBossId":"boss_15","factions":["DOT","REBORN","CRITIC"]},
-      "end": {"victory":true,"roundsPassed":14,"hiddenReached":false,"hiddenCleared":false,"reason":"victory","teamLp":3,"bossPoolLeft":0,"virtualMs":108900},
+      "end": {"victory":true,"roundsPassed":14,"hiddenReached":false,"hiddenCleared":false,"reason":"victory","teamLp":4,"bossPoolLeft":0,"virtualMs":108900},
       "rng": {"setup":29,"shop":199,"waves":0,"draft":10,"bots":8175,"meta":1},
       "errors": {"engine":0,"logged":0,"sim":0,"dispatcher":0},
       "rounds": [
@@ -65,12 +65,12 @@
           "victory": true,
           "roundsPassed": 14,
           "eliminatedRound": null,
-          "lp": 3,
+          "lp": 4,
           "bandId": "band_copy",
           "title": {"id":"comment_1","name":"百花齐放","picId":"comment_icon_1_0","text":"对敌方领袖造成伤害最高（仅胜利时）"},
           "trophies": 0,
           "reward": 0,
-          "stats": {"activatedLayers":188,"bossDamage":846720,"dmgDealt":3236369,"gold":128,"itemsEquipped":11,"kills":287,"leaks":6,"lpLost":6,"merges":4,"perfectRounds":12,"refreshes":16},
+          "stats": {"activatedLayers":188,"bossDamage":846720,"dmgDealt":3236371,"gold":128,"itemsEquipped":11,"kills":287,"leaks":6,"lpLost":6,"merges":4,"perfectRounds":12,"refreshes":16},
           "lineup": ["1_15_b@12,7","6_11_a@11,7","6_18_a@11,8","2_24_a@10,6[3_13_e_a+3_05_e_a]","4_18_a@10,7","6_17_a@10,8[4_14_e_a]","3_26_a@9,8[2_01_e_a+4_10_e_a]","1_14_b@9,9[1_02_e_b+4_13_e_a]"],
           "bonds": ["arcaneShip 1/16","docShip 1/16","indomShip 0/1","kjeragShip 0/16","miraShip 0/15","preciShip 2/48","skillfulShip 0/12","steadShip 1/47","suntShip 1/0","swiftShip 1/24","yanShip 1/37"]
         }
@@ -136,7 +136,7 @@
           "title": {"id":"comment_4","name":"救火队长","picId":"comment_icon_2_0","text":"晋升精锐次数最多"},
           "trophies": 0,
           "reward": 0,
-          "stats": {"activatedLayers":0,"bossDamage":0,"dmgDealt":2111038,"gold":112,"itemsEquipped":13,"kills":161,"leaks":54,"lpLost":31,"merges":2,"perfectRounds":6,"refreshes":17},
+          "stats": {"activatedLayers":0,"bossDamage":0,"dmgDealt":2109836,"gold":112,"itemsEquipped":13,"kills":161,"leaks":54,"lpLost":31,"merges":2,"perfectRounds":6,"refreshes":17},
           "lineup": [],
           "bonds": ["arcaneShip 0/34","deputShip 0/32","docShip 0/8","kjeragShip 0/4","preciShip 0/52","sargonShip 0/141","skillfulShip 0/2","soloShip 0/38","suntShip 0/6","swiftShip 0/10","victoriaShip 0/4"]
         }

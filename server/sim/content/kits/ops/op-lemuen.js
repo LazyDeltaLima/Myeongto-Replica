@@ -5,7 +5,6 @@ import { sortEnemyTargets, canTargetEnemy } from '../../../targeting.js';
 import { rotateOffset } from '../../../dir.js';
 import { bodyDist, bodyKeys, bodyInRange } from '../../../body.js';
 import { num, tbb, live, isElite, hasPower, ANY, bstate } from '../shared/tier6.js';
-import { namedRec } from '../shared/tier1.js';
 import { hypot } from '../../../detmath.js';
 import { TICK } from '../../../constants.js';
 import { attackSearch, effectiveProfile, opShot, performAttack } from '../../../ai.js';
@@ -44,9 +43,8 @@ const LEMUEN_SHELL_LIFE = 0.25;
 const LEMUEN_AIM_BEGIN = 0.267;
 const LEMUEN_AIM_END = 1.2;
 const LEMUEN = 'char_4193_lemuen';
-/** The Aim child of S2's attack group: the signal of its swing and strike (its sounds, its effects: modes.json talentAtk), and its projectile. */
+/** The Aim child of S2's attack group: the signal of its swing and strike (its sounds, its effects: modes.json talentAtk) and of its projectile (data `shot.skills[1].signals`). */
 const AIM = 'Aim';
-const SNIPE_SHOT = 'projectile_chr_lemuen_s2';
 
 /** @param {Battle} battle */
 function ensureWanted(battle) {
@@ -214,9 +212,10 @@ function lemuen(bb, chess, def) {
         unit.castLeft = LEMUEN_AIM_END;
         unit.atkSpellExit = battle.time + LEMUEN_AIM_END;
         // an attack of its own scale, whose projectile holds the ATK it left with (`snipe`: its damage number is forced, local-hud.js)
-        const prof = effectiveProfile(unit), rec = namedRec(unit, SNIPE_SHOT);
+        const prof = effectiveProfile(unit), shot = opShot(unit, e)?.signals?.[AIM];
+        if (!shot) throw new Error(`${unit.id}: no ${AIM} projectile in her shot record (tools/build-data.mjs opShot signals)`);
         performAttack(battle, unit, { ...prof, atkScale: /** @type {number} */ (A.scale), tags: [...(prof.tags ?? []), 'snipe'] }, [e], {
-          noAmmo: true, signal: AIM, k: skill.ammoLeft > 1 ? SNIPE_END : null, shot: { ...(opShot(unit, e) ?? { move: rec.move, delay: 0 }), key: SNIPE_SHOT, speed: rec.speed, cached: 1 },
+          noAmmo: true, signal: AIM, k: skill.ammoLeft > 1 ? SNIPE_END : null, shot,
         });
         endAim(battle, unit);   // (after the strike's event: the view ends the cast's loops with the aim)
         if (!skill.active || !(skill.ammoLeft > 0)) return true;

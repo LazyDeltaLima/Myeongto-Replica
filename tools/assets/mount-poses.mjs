@@ -16,8 +16,10 @@
 // strike lands (server/sim/ai.js attackTiming: the OnAttack frame `hit`, else the end of the clip; `_preDelay` when the ability
 // does not wait for the event), and writes the bone's spot in skeleton units (y up, the Front model facing right) to
 // tools/assets/op-mount-poses.json:
-//   { <spine id>: { "<clip>@<clip seconds>": { muzzle | sp<N>: { F: [x, y], B?: [x, y] } } } }
-// B is absent when the model has no Back skeleton or the Back skeleton lacks the clip. tools/build-data.mjs reads it into
+//   { <spine id>: { "<clip>@<clip seconds>": { muzzle | sp<N>: { F?: [x, y], B?: [x, y] } } } }
+// Each side is posed in the clip that side plays, at that clip's own strike (shotSides): the Back skeleton's OnAttack frame may
+// be another, a unit facing down may play the ability's down clip (on the Front skeleton) — so a row holds the sides that
+// need that clip and time (F the Front skeleton's, B the Back one's). tools/build-data.mjs reads it into
 // the shots' `from` (opMounts).
 //
 // The target's end of the flight is its hit point (`Entity.hitMountPoint`). For an enemy whose hit point follows a bone
@@ -62,11 +64,15 @@ export function fliesFromPoint(s) {
  * The clip and clip time a flying shot of an attack record leaves at (ai.js attackTiming in clip seconds): a 要塞's ranged
  * swing (`ranged`) fires it; the strike is the OnAttack frame (`hit`, the end of the clip without one), or `_preDelay` when the
  * ability does not wait for the event (`wait` 0). A record with a key-table `speed` (build-data opAttackAnim: `dur` the clip
- * ÷ it, `hit` the frame ÷ its square) is turned back into clip seconds. null without a clip.
+ * ÷ it, `hit` the frame ÷ its square) is turned back into clip seconds. `side`: 'back' the strike on the Back skeleton, 'down' the
+ * one of the ability's facing-down clip, where the record holds another (`faces`, build-data clipFaces; `clip` stays the
+ * record's own: sideClips names what that side plays). null without a clip.
  */
-export function shotClipAt(anim) {
-  const a = anim?.ranged ?? anim;
-  if (!a || typeof a.clip !== 'string' || !(a.dur > 0)) return null;
+export function shotClipAt(anim, side = null) {
+  const own = anim?.ranged ?? anim;
+  if (!own || typeof own.clip !== 'string' || !(own.dur > 0)) return null;
+  const f = side === 'back' ? own.faces?.back : side === 'down' && own.faces?.down ? { hit: own.faces.down.hit } : null;
+  const a = f ? { ...own, ...f } : own;
   const s = a.speed > 0 ? a.speed : 1, len = a.dur * s;
   const t = a.wait === 0 ? Math.min(a.pre > 0 ? a.pre * s * s : 0, len) : Number.isFinite(a.hit) ? a.hit * s * s : len;
   return { clip: a.clip, t: Math.round(t * 1e6) / 1e6 };
@@ -76,48 +82,129 @@ export function shotClipAt(anim) {
 export const poseKey = (clip, t) => `${clip}@${Math.round(t * 1000) / 1000}`;
 
 /**
+ * The clips an ability plays in place of `clip` by its unit's facing (`AbstractAnimatedAbility.GetAnimKey`: down, up, else
+ * `_animKey`): `up` the Back skeleton's facing-up clip, `downs` the Front skeleton's facing-down ones as [by, clip] in the order they
+ * win — of the mode its skill's buff switches to when it faces down (`downMode`: the same ability under that mode's key), then
+ * the ability's own — with `by` 'face' as the unit faces, 'deploy' as it was deployed, 'deploy+face' either. `role` / `backRole`: the
+ * manifest's roles of the attack or skill on the Front / Back skeleton (data/assets.json `anims`). build-data clipFaces reads the
+ * times of the same clips.
+ */
+export function sideClips(clip, role, backRole) {
+  const up = backRole?.up && backRole.loop === clip && typeof backRole.up === 'string' ? backRole.up : null;
+  const dm = role?.downMode;
+  const downs = [...(dm ? [dm.swap?.[clip], dm.down?.map?.[clip], role.loop === clip ? dm.loop : null].map((n) => [dm.by, n]) : []), [role?.down?.by, role?.down?.map?.[clip]]];
+  return { up, downs: downs.filter(([, n]) => !!n) };
+}
+
+/**
+ * The clip and time each other side of the model lets a shot go at, beside the Front one's `at` { clip, t } → { B?, D? }: B on the Back
+ * skeleton (absent when `model` has none or it lacks the clip), D in the facing-down clip on the Front skeleton with `by` (sideClips).
+ * `times` { back?, down? }: where that side's strike differs. `model` = { front, back? } of data/assets.json (their `animations`).
+ */
+function shotSides(at, times, model, role, backRole, where) {
+  if (!at || !model) return {};
+  const { up, downs } = sideClips(at.clip, role, backRole);
+  const out = {}, side = (clip, t) => ({ clip, t, key: poseKey(clip, t) });
+  const b = up ?? at.clip;
+  if (model.back?.animations?.[b] > 0) out.B = side(b, times?.back ?? at.t);
+  const has = downs.filter(([, n]) => model.front?.animations?.[n] > 0);
+  if (has.length) {
+    const clips = new Set(has.map(([, n]) => n)), by = new Set(has.flatMap(([w]) => String(w).split('+')));
+    if (clips.size > 1 && by.size > 1) throw new Error(`${where}: facing-down clips ${[...clips].join(' / ')} by ${[...by].join(' / ')} — which one plays is not modelled (shotSides)`);
+    out.D = { ...side(has[0][1], times?.down ?? at.t), by: ['deploy', 'face'].filter((w) => by.has(w)).join('+') };
+    if (!out.D.by) throw new Error(`${where}: a facing-down clip by ${[...by].join(' / ')} — not modelled (shotSides)`);
+  }
+  return out;
+}
+
+/** The pose entry's time fields of an attack record's shot (shotClipAt): the Front side's `clip` / `t` / `key`, and `sides` (shotSides). */
+function animPose(anim, model, role, backRole, where) {
+  const at = shotClipAt(anim);
+  return { clip: at?.clip ?? null, t: at?.t ?? null, key: at ? poseKey(at.clip, at.t) : null,
+    sides: shotSides(at, at && { back: shotClipAt(anim, 'back').t, down: shotClipAt(anim, 'down').t }, model, role, backRole, where) };
+}
+
+/** The same of a shot that names the clip and time it leaves at (`clip` / `at`, and `atBy` { back?, down? } where a side's differs: build-data throwClip). */
+function ownPose(s, model, role, backRole, where) {
+  const at = s.clip ? { clip: s.clip, t: s.at } : null;
+  return { clip: at?.clip ?? null, t: at?.t ?? null, key: at ? poseKey(at.clip, at.t) : null, sides: shotSides(at, s.atBy, model, role, backRole, where) };
+}
+
+/**
+ * The posed spots of entry `p` (shotPoses / tokenShotPoses) in the table's rows of its model: { F, B?, D? }, or null when one of
+ * them is not there (the table is older than the shots or clips).
+ */
+export function posedSides(rows, p) {
+  const F = p.key && p.point ? rows?.[p.key]?.[p.point]?.F : null;
+  if (!F) return null;
+  const out = { F };
+  for (const [side, on] of [['B', 'B'], ['D', 'F']]) {
+    const s = p.sides?.[side];
+    if (!s) continue;
+    out[side] = rows[s.key]?.[p.point]?.[on];
+    if (!out[side]) return null;
+  }
+  return out;
+}
+
+/**
  * The attached drones' shot records of `shot` (a mode's `drone`) as [record, the record of the mode it is in, its skill index
  * or -1] — they leave as the mode's strike does. Both this table and build-data opMounts walk them in this order.
  */
 export const droneRecs = (shot) => [shot.base, ...(Array.isArray(shot.skills) ? shot.skills : [])]
   .flatMap((s, i) => (Array.isArray(s?.drone) ? s.drone.map((d) => [d, s, i - 1]) : []));
 
+/** The shot records of `shot` that the other abilities of a mode's attack group fire (a mode's `signals`: 蕾缪安 S2's Aim) as [record, skill index or -1, name]; order as droneRecs. */
+export const signalRecs = (shot) => [shot.base, ...(Array.isArray(shot.skills) ? shot.skills : [])]
+  .flatMap((s, i) => Object.entries(s?.signals ?? {}).map(([name, d]) => [d, i - 1, name]));
+
 /**
- * Every (spine id, pose key, point key) a unit's flying shots need: [{ spine, key, point, clip, t, where }].
- * `shot` / `attackAnim` as data/chess.json has them; a skill entry null keeps the Default mode's.
+ * Every (spine id, pose key, point key) a unit's flying shots need: [{ spine, key, point, clip, t, sides, where }] — `clip` / `t` /
+ * `key` the Front skeleton's, `sides` the Back one's and the facing-down clip's (shotSides). `shot` / `attackAnim` as
+ * data/chess.json has them; a skill entry null keeps the Default mode's. `model`: the spine record of data/assets.json `chars`.
  */
-export function shotPoses(spine, shot, attackAnim, where = spine) {
+export function shotPoses(spine, shot, attackAnim, where = spine, model = null) {
   const out = [];
   if (!shot || typeof shot !== 'object') return out;
   const skills = Array.isArray(shot.skills) ? shot.skills : [];
-  const recs = [[shot.base, attackAnim?.base, 'base'], ...skills.map((s, i) => [s, attackAnim?.skills?.[i] ?? attackAnim?.base, `skill ${i}`])];
-  for (const [s, anim, label] of recs) {
+  // the roles whose clips skill `i` (−1 the Default mode) plays: its own, the attack's when it swings by the Default record
+  const roles = (i, own) => (i >= 0 && own ? [model?.front?.anims?.skills?.[String(i)], model?.back?.anims?.skills?.[String(i)]] : [model?.front?.anims?.attack, model?.back?.anims?.attack]);
+  const pose = (s, i, label) => {
+    const rec = i >= 0 ? attackAnim?.skills?.[i] : null;
+    // (`clip`: a skill's own shot, build-data throwClip)
+    return s?.clip ? ownPose(s, model, ...roles(i, true), label) : animPose(rec ?? attackAnim?.base, model, ...roles(i, !!rec), label);
+  };
+  for (const [s, i, label] of [[shot.base, -1, 'base'], ...skills.map((s, i) => [s, i, `skill ${i}`])]) {
     if (!fliesFromPoint(s)) continue;
-    const point = mountKey(s.mount);
-    const at = s.clip ? { clip: s.clip, t: s.at } : shotClipAt(anim);   // (a skill's own shot: build-data throwClip)
-    out.push({ spine, point, clip: at?.clip ?? null, t: at?.t ?? null, key: at ? poseKey(at.clip, at.t) : null, where: `${where} ${label} (${s.mount})` });
+    const w = `${where} ${label} (${s.mount})`;
+    out.push({ spine, point: mountKey(s.mount), ...pose(s, i, w), where: w });
   }
   // a timed skill's own throw carries the clip and time it leaves at (build-data throwClip)
   for (const [i, s] of (Array.isArray(shot.throws) ? shot.throws : []).entries()) {
     if (!fliesFromPoint(s)) continue;
-    out.push({ spine, point: mountKey(s.mount), clip: s.clip ?? null, t: s.at ?? null, key: s.clip ? poseKey(s.clip, s.at) : null, where: `${where} throw ${i} (${s.mount})` });
+    const w = `${where} throw ${i} (${s.mount})`;
+    out.push({ spine, point: mountKey(s.mount), ...ownPose(s, model, ...roles(i, true), w), where: w });
   }
   for (const [d, s, i] of droneRecs(shot)) {
     if (!fliesFromPoint(d)) continue;
-    const at = s.clip ? { clip: s.clip, t: s.at } : shotClipAt(attackAnim?.skills?.[i] ?? attackAnim?.base);
-    out.push({ spine, point: mountKey(d.mount), clip: at?.clip ?? null, t: at?.t ?? null, key: at ? poseKey(at.clip, at.t) : null, where: `${where} drone (${d.mount})` });
+    const w = `${where} drone (${d.mount})`;
+    out.push({ spine, point: mountKey(d.mount), ...pose(s, i, w), where: w });
+  }
+  for (const [s, i, name] of signalRecs(shot)) {
+    if (!fliesFromPoint(s)) continue;
+    const w = `${where} ${name} (${s.mount})`;
+    out.push({ spine, point: mountKey(s.mount), ...pose(s, i, w), where: w });
   }
   // a buff's projectile from the unit (`emits`, build-data opShot; not one that leaves another unit, `start`): each of its points
   // in each attack mode's clip at the strike (`skill` −1 the Default mode) — 逻各斯 T1 leaves as one of his attacks strikes. Last:
   // build-data opMounts reads the entries before these in order
   for (const [bk, e] of Object.entries(shot.emits && typeof shot.emits === 'object' ? shot.emits : {})) {
     if (e?.start || !(Number(e?.speed) > 0) || !Array.isArray(e.points)) continue;
-    const modes = [attackAnim?.base, ...(Array.isArray(attackAnim?.skills) ? attackAnim.skills : [])];
-    e.points.forEach((pt, idx) => modes.forEach((anim, m) => {
+    const modes = [-1, ...(Array.isArray(attackAnim?.skills) ? attackAnim.skills.keys() : [])];
+    e.points.forEach((pt, idx) => modes.forEach((i) => {
       if (pt.mount === 'GROUND') return;
-      const at = shotClipAt(anim ?? attackAnim?.base);
-      out.push({ spine, point: mountKey(pt.mount), clip: at?.clip ?? null, t: at?.t ?? null, key: at ? poseKey(at.clip, at.t) : null,
-        where: `${where} ${bk} ${m ? `skill ${m - 1}` : 'base'} (${pt.mount})`, emit: bk, idx, skill: m - 1 });
+      const w = `${where} ${bk} ${i >= 0 ? `skill ${i}` : 'base'} (${pt.mount})`;
+      out.push({ spine, point: mountKey(pt.mount), ...pose(null, i, w), where: w, emit: bk, idx, skill: i });
     }));
   }
   return out;
@@ -126,15 +213,26 @@ export function shotPoses(spine, shot, attackAnim, where = spine) {
 /**
  * Every pose a summon's skill shots need (data/tokens.json / backups.json `tokens[id].skillShots`, build-data tokenSkillShots:
  * the projectile its skill's own ability fires — 白铁's 铁钳号·原型机 sktok_ironmn_pile3 —, with the `clip` / `at` it leaves at):
- * [{ point, clip, t, key, where, sid }] for the flying ones from a model point (a HIT one leaves its fixed hit point: no pose).
+ * [{ point, clip, t, key, sides, where, sid }] for the flying ones from a model point (a HIT one leaves its fixed hit point: no
+ * pose). `model`: { front, back? } of its default model (tokenModel).
  */
-export function tokenShotPoses(skillShots, where = '') {
+export function tokenShotPoses(skillShots, where = '', model = null) {
   const out = [];
   for (const [sid, s] of Object.entries(skillShots && typeof skillShots === 'object' ? skillShots : {})) {
     if (!fliesFromPoint(s) || s.mount === 'HIT') continue;
-    out.push({ point: mountKey(s.mount), clip: s.clip ?? null, t: s.at ?? null, key: s.clip ? poseKey(s.clip, s.at) : null, where: `${where} ${sid} (${s.mount})`, sid });
+    // (a summon's Front / Back rows carry no `up`; the role whose facing-down map names the clip)
+    const { attack, skill } = model?.front?.anims ?? {};
+    const role = [attack, skill].find((r) => r?.down?.map?.[s.clip]) ?? attack;
+    const w = `${where} ${sid} (${s.mount})`;
+    out.push({ point: mountKey(s.mount), ...ownPose(s, model, role, model?.back?.anims?.attack, w), where: w, sid });
   }
   return out;
+}
+
+/** A summon's default model record (data/assets.json `tokens[id]`: the client's `spineLocal`, else the public `spine`) as { front, back? }. */
+export function tokenModel(tok) {
+  const sp = tok?.spineLocal ?? tok?.spine;
+  return sp ? { front: sp, ...(sp.back ? { back: sp.back } : {}) } : null;
 }
 
 /**
@@ -365,31 +463,27 @@ function loadRuntime() {
 function main() {
   const assets = JSON.parse(readFileSync(join(ROOT, 'data/assets.json'), 'utf8'));
   const points = JSON.parse(readFileSync(join(ROOT, POINTS_FILE), 'utf8'));
-  const need = new Map();   // spine → Map(key → { clip, t, points: Set })
+  const need = new Map();   // spine → Map(key → { clip, t, points: Map(point → Set of the skeletons 'F' | 'B' it is posed on) })
   const problems = [];
+  const want = (spine, p) => {
+    if (!p.point) { problems.push(`${p.where}: a mount that is not a model point`); return; }
+    if (!p.key) { problems.push(`${p.where}: no clip to pose`); return; }
+    const m = need.get(spine) ?? new Map();
+    need.set(spine, m);
+    for (const [on, at] of [['F', p], ['B', p.sides.B], ['F', p.sides.D]]) {
+      if (!at) continue;
+      const e = m.get(at.key) ?? { clip: at.clip, t: at.t, points: new Map() };
+      m.set(at.key, e);
+      e.points.set(p.point, (e.points.get(p.point) ?? new Set()).add(on));
+    }
+  };
   for (const { u, rel } of units()) {
     const spine = u.assets?.spine ?? u.charId;
-    for (const p of shotPoses(spine, u.shot, u.attackAnim, `${rel} ${u.chessId ?? u.charId}`)) {
-      if (!p.point) { problems.push(`${p.where}: a mount that is not a model point`); continue; }
-      if (!p.key) { problems.push(`${p.where}: no attack clip to pose`); continue; }
-      const m = need.get(spine) ?? new Map();
-      need.set(spine, m);
-      const e = m.get(p.key) ?? { clip: p.clip, t: p.t, points: new Set() };
-      m.set(p.key, e);
-      e.points.add(p.point);
-    }
+    for (const p of shotPoses(spine, u.shot, u.attackAnim, `${rel} ${u.chessId ?? u.charId}`, assets.chars?.[spine]?.spine)) want(spine, p);
   }
   // a summon's skill shots and its own (tokenShotPoses), posed on its model as an operator's
   for (const { id, skillShots, rel } of tokens()) {
-    for (const p of tokenShotPoses(skillShots, `${rel} ${id}`)) {
-      if (!p.point) { problems.push(`${p.where}: a mount that is not a model point`); continue; }
-      if (!p.key) { problems.push(`${p.where}: no clip to pose`); continue; }
-      const m = need.get(id) ?? new Map();
-      need.set(id, m);
-      const e = m.get(p.key) ?? { clip: p.clip, t: p.t, points: new Set() };
-      m.set(p.key, e);
-      e.points.add(p.point);
-    }
+    for (const p of tokenShotPoses(skillShots, `${rel} ${id}`, tokenModel(assets.tokens?.[id]))) want(id, p);
   }
   const { r, MixBlend, MixDirection, yDown } = loadRuntime();
   const loader = {
@@ -462,21 +556,22 @@ function main() {
     // (a summon: its default model — the client's when the build has it, `spineLocal` and its `back`, as build-data tokenSpine
     // times it —, else the public one)
     const tok = sp ? null : assets.tokens?.[spine];
-    const local = (name) => (tok?.spineLocal && name ? localAssets?.groups?.[tok.spineLocal.group]?.[name]?.path : null);
+    // (its Back model's files are in the group `<group>/back`: tools/assets/spine.mjs)
+    const local = (name, face = '') => (tok?.spineLocal && name ? localAssets?.groups?.[`${tok.spineLocal.group}${face}`]?.[name]?.path : null);
     const F = skeletonOf(sp ? sp.front?.skel : local(tok?.spineLocal?.skel) ?? tok?.spine?.skel);
-    const B = skeletonOf(sp ? sp.back?.skel : local(tok?.spineLocal?.back?.skel) ?? tok?.spine?.back?.skel);
+    const B = skeletonOf(sp ? sp.back?.skel : local(tok?.spineLocal?.back?.skel, '/back') ?? tok?.spine?.back?.skel);
     if (!F) { problems.push(`${spine}: no Front skeleton ${F === undefined ? 'on disk (npm run assets)' : 'in data/assets.json'}`); continue; }
     const pts = points[spine];
     const rows = {};
     for (const [key, e] of [...need.get(spine)].sort(([a], [b]) => a.localeCompare(b))) {
       const row = {};
-      for (const point of [...e.points].sort()) {
+      for (const [point, on] of [...e.points].sort(([a], [b]) => a.localeCompare(b))) {
         const entry = pts?.[point];
         if (!entry) { problems.push(`${spine} ${key}: no ${point} point in ${POINTS_FILE} (tools/local-extract/char_points.py)`); continue; }
         const pose = (m, face) => {
           if (!m) return null;
           const anim = m.data.findAnimation(e.clip);
-          if (!anim) return face === 'F' ? (problems.push(`${spine}: Front skeleton has no clip ${e.clip}`), null) : null;
+          if (!anim) { problems.push(`${spine}: ${face === 'F' ? 'Front' : 'Back'} skeleton has no clip ${e.clip}`); return null; }
           // the point's own side first, then the other side's bone (render/fxpoints.js pointOn)
           const mine = face === 'B' ? entry.B || entry.F : entry.F || entry.B;
           const other = mine === entry.F ? entry.B : entry.F;
@@ -492,10 +587,8 @@ function main() {
           }
           return [round2(b.worldX), round2(yDown ? -b.worldY : b.worldY)];
         };
-        const f = pose(F, 'F');
-        if (!f) continue;
-        const bk = B ? pose(B, 'B') : null;
-        row[point] = { F: f, ...(bk ? { B: bk } : {}) };
+        const f = on.has('F') ? pose(F, 'F') : null, bk = on.has('B') ? pose(B, 'B') : null;
+        if (f || bk) row[point] = { ...(f ? { F: f } : {}), ...(bk ? { B: bk } : {}) };
       }
       rows[key] = row;
     }
@@ -506,8 +599,8 @@ function main() {
     process.exit(1);
   }
   const head = {
-    $comment: 'Where each operator\'s flying shot leaves its default model: the mount point\'s bone posed in the attack clip at '
-      + 'the strike, skeleton units (y up, the Front model facing right; B = the Back model); and where an enemy\'s hit point '
+    $comment: 'Where each operator\'s flying shot leaves its default model: the mount point\'s bone posed in the clip each '
+      + 'side plays at its strike, skeleton units (y up, the Front model facing right; F on the Front skeleton, B on the Back one); and where an enemy\'s hit point '
       + 'that follows a bone stands in the first frame of each attack clip (enemy prefab keys, `hit`), and where an enemy\'s '
       + 'normal-attack shot leaves its model at the strike of each attack clip (`muzzle` | `sp<N>`). Written by tools/assets/'
       + 'mount-poses.mjs from the public battle Spine models, tools/assets/local-char-points.json and local-enemy-bindings.json; '

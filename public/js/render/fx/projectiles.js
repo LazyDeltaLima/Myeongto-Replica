@@ -10,7 +10,7 @@
  * @typedef {{ x: number, y: number, z?: number, hover?: number, _headTiles?: number, id?: string | number, isEnemy?: boolean,
  *   flags?: number, facing?: number, visFacing?: number, dir?: string | null, face?: import('../../../../shared/faceTurn.js').FaceState | null,
  *   info?: { skillIndex?: number, dir?: string, side?: string, form?: string | null, [key: string]: unknown } | null, _fxSkillOn?: boolean,
- *   _fxCombat?: boolean, _fxShotMode?: string | null }} FxView a unit view as these read it (render/units.js UnitView), or a bare place
+ *   _fxCombat?: boolean, _fxShotMode?: string | null, _fxShotSig?: string | null }} FxView a unit view as these read it (render/units.js UnitView), or a bare place
  * @typedef {{ look: string, tint: number, glow: number, len: number, width: number, head: number, trail?: number,
  *   muzzle?: number, hit?: string, arc?: number, smoke?: number }} ProjSpec a projectile kind's look (style.js PROJ)
  */
@@ -61,12 +61,12 @@ export function skillIdx(src) {
 
 /**
  * The shot record view `src` attacks with now (speeds.js opShot: its mode's; a summon's skill one by UnitInfo `skillId`, a
- * summon's prefab mode one by `_fxShotMode` — the mode its last 'atk' named, render/fxgame.js onEvent).
+ * summon's prefab mode one by `_fxShotMode` — the mode its last 'atk' named, `_fxShotSig` the ability it named: render/fxgame.js onEvent).
  * @param {unknown} def @param {FxView} src
  */
 function viewShot(def, src) {
   const id = src.info?.skillId;
-  return opShot(def, !!src._fxSkillOn, skillIdx(src), typeof id === 'string' ? id : null, src._fxShotMode ?? null);
+  return opShot(def, !!src._fxSkillOn, skillIdx(src), typeof id === 'string' ? id : null, src._fxShotMode ?? null, src._fxShotSig ?? null);
 }
 
 /**
@@ -81,7 +81,7 @@ export function shotSpeedOf(ctx, src, tgt, dist) {
   // this target blocked within reach: another target of that swing the sim flies at is held by someone else or stands apart
   const blockedNear = !!(src._fxCombat && tgt && tgt.isEnemy && ((tgt.flags ?? 0) & UF.BLOCKED) && dist <= 1.2);
   const skillId = typeof src.info?.skillId === 'string' ? src.info.skillId : null;
-  return opProjSpeed(def, { skillOn: !!src._fxSkillOn, skillIndex: src.info?.skillIndex, skillId, mode: src._fxShotMode ?? null, blockedNear });
+  return opProjSpeed(def, { skillOn: !!src._fxSkillOn, skillIndex: src.info?.skillIndex, skillId, mode: src._fxShotMode ?? null, signal: src._fxShotSig ?? null, blockedNear });
 }
 
 /**

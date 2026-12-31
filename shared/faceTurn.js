@@ -56,6 +56,13 @@ export function parseDir(dx, dy, addon = 0) {
 }
 
 /**
+ * Whether an ability with a facing-down clip plays it (`AbstractAnimatedAbility.CheckDownAttack`; a mode its skill's buff switches to
+ * alike): `by` 'face' while the unit faces down (`dir4`), 'deploy' when it was deployed facing down (`dir`), 'deploy+face' either.
+ * @param {string | null | undefined} by @param {string | null | undefined} dir @param {string | null | undefined} dir4
+ */
+export const facesDown = (by, dir, dir4) => !!by && ((by !== 'face' && dir === 'DOWN') || (by !== 'deploy' && dir4 === 'DOWN'));
+
+/**
  * The facing of a unit standing in its deploy direction `dir` (Character.OnBorn → FaceTo(direction)): `lr` ±1 (the
  * mirror; UP / DOWN keep the default right), `ud` 'UP' | 'DOWN' (Back model for UP), `dir4` its 4-way face direction
  * (`Entity.faceDirection` = ParseDirection(faceTo, 0): effects that turn with their owner read it), `to` the face

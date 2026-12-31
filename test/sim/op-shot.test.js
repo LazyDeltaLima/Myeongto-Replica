@@ -13,7 +13,7 @@ import * as simdata from '../../server/sim/simdata.js';
 import { opShot } from '../../server/sim/ai.js';
 import { TICK } from '../../server/sim/constants.js';
 import { arenaStage, createSandbagBattle, arenaOp, keepSandbags } from '../../public/js/debug/sandbag.js';
-import { opProjSpeed } from '../../public/js/render/fx/speeds.js';
+import { opProjSpeed, opShot as viewOpShot } from '../../public/js/render/fx/speeds.js';
 import { shotFlightOf } from '../../public/js/render/fx/projectiles.js';
 import { shotEnds, MODEL_PLANE_COS } from '../../shared/shotFlight.js';
 import { faceOf, turnFace, dirVector } from '../../shared/faceTurn.js';
@@ -307,4 +307,15 @@ test('projectile records carry their collider radius, life and time-reached flig
     assert.equal(rec(k)?.inTime, 0.5, `${k}: AdvancedMovement _onlyReachedInTime (the module part's buff template throws it)`);
     assert.ok(P.ops.char_1039_thorn2.named.includes(k), `${k} in 引星棘刺's named (op_projectiles.py module_parts)`);
   }
+});
+
+test('a mode\'s other shot is its own record, in the sim and the view alike: 蕾缪安 S2\'s Aim (docs/rules/sim.md 「탄약 스킬의 끝」)', () => {
+  const [id, raw] = Object.entries(chess).find(([, c]) => c.charId === 'char_4193_lemuen') ?? [];
+  assert.ok(id && raw, 'chess.json has her');
+  const aim = ds.getChess(id).shot.skills[1].signals.Aim;
+  assert.equal(aim.key, 'projectile_chr_lemuen_s2');
+  assert.ok(aim.cached && aim.speed > 0 && Array.isArray(aim.from.F) && !aim.from.D, 'her Aim has no facing-down clip');
+  assert.equal(viewOpShot(raw, true, 1, null, null, 'Aim').key, aim.key);
+  assert.equal(viewOpShot(raw, true, 1, null, null, null).key, raw.shot.skills[1].key);
+  assert.equal(viewOpShot(raw, true, 0, null, null, 'Aim').key, raw.shot.skills[0].key, 'a mode without that ability: its own');
 });

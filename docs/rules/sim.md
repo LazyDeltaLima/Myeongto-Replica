@@ -3110,6 +3110,11 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   (`local-char-points.json` `at`)는 저장할 때의 자세라 쓸 수 없다 — 총구 138개 중 37개가 모델 뒤나 발밑(엑시아 F_Muzzle은 저장 (−144, 76), 평타 타격 때 (118, 163)).
   그래서 `tools/assets/mount-poses.mjs`가 기본 모델의 전투 Spine(Front·Back)을 그 클립·시각으로 세워 본 자리를 `tools/assets/op-mount-poses.json`에 쓰고,
   `tools/build-data.mjs opMounts`가 `from`으로 옮긴다. 순서는 build-data → mount-poses → build-data(각 시즌). 렌더도 쏘는 순간 같은 본을 따르므로 꼬리 출발점과 같다.
+- **쪽마다 제 클립의 타격 시각에서**(2026-12-31; 전: 앞 클립의 타격 시각에서 앞·뒤를 함께 찍고 아래 클립은 없었다): 뒤 골격(`B`)은 뒤 골격의 그 클립(위 클립 `_upAnimKey`가 있으면 그것)을 뒤 골격의 타격 시각에서, 아래 클립을 트는 능력은
+  그 클립(앞 골격에만 있음)을 제 타격 시각에서 세워 `D`와 `by`(`face` 지금 보는 쪽이 아래, `deploy` 아래로 배치, `deploy+face` 둘 중 하나)로 싣는다. 클립은 매니페스트의 역할(`mount-poses.mjs sideClips` — `clipFaces`와 같은 함수), 시각은 `attackAnim`의 `faces`나
+  스킬의 제 투사체의 `atBy`에서 읽는다. 고르는 식은 `shared/faceTurn.js facesDown` 하나로, 타격 시각(`clipSide`)과 총구(`shotEnds`)가 같이 쓴다. 뒤쪽이 옮겨진 것은 클리프하트 S1·S2(0.19칸)와 메테오라이트 스킬(0.1칸)이고, 아래를 볼 때는 40명 가까이가 0.1~1.4칸 옮겨졌다.
+  소환물의 뒷모델은 파일 묶음이 `<묶음>/back`인데 앞 묶음에서 찾아 앞 골격을 두 번 세우고 있었다(공학용 저수포·'타자기'·글룸핀서호 - 프로토타입, 위를 볼 때 약 0.5칸) — 이제 제 골격을 세운다. 글룸핀서호 - 프로토타입의 아래 모델(셋째 얼굴) 점은 점 표에 없어 앞 모델의 것이다.
+- **공격 묶음의 다른 능력이 쏘는 탄**: 르무엔 S2의 조준 `Aim`처럼 제 채널 클립으로 쏘는 자식은 그 모드 기록의 `signals`에 능력 이름으로 실리고(`op_projectiles.py siblings`), 끝 클립의 사건 시각의 총구를 쓴다. 시뮬은 키트가, 렌더는 'atk' 사건의 5번째 칸(능력 이름)으로 같은 기록을 읽는다(`speeds.js opShot`).
 - **스킬의 제 투사체는 제 능력의 클립에서**(2026-12-11; 전: 채널 클립 스킬 넷 말고는 일반 공격 클립의 자세): 다음 공격을 바꾸거나 따로 시전하는 스킬의 `shot.skills[i]`(혼 S1, 아스트젠 더
   라이트체이서 S2 `Skill_2` 0.633초 …, 45명)는 그 투사체를 쏘는 능력의 클립과 타격 시각 `clip`·`at`(`throwClip` — `shot.throws`와 같은 함수)의 자세로 `from`을 잡는다. 시전 기록의 능력과 쏘는 능력이 다르면
   (혼 S1: 저지 공격 `Skill_1_A`, 포탄 `Skill_1_B`) 쏘는 쪽의 `_animKey`(`op_projectiles.py` `anim`). 클립이나 시각을 못 찾으면 build-data가 멈춘다.
@@ -3134,7 +3139,6 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   공격 클립 첫 프레임 = 프리팹 저장 자리 (−6, 479)·(120, 576))에 가깝고, 공격 클립 동안에는 팔이 모델 위로 약 1칸까지 오르내린다. 자세는 `mount-poses.mjs`가 적의
   전투 Spine(공개 소재 저장소)으로 계산해 `op-mount-poses.json`에 적 프리팹 키(`"<clip>@0": { hit }`)로 쓴다.
 - **생성기는 멈춤**(적·소환물): 적 기록에 hit 점이 없거나, 본을 따르는데 그 클립의 자세가 표에 없거나, 소환물·지도 캐릭터의 점이 없거나 본을 따르면 build-data가 멈춘다.
-- 아래를 보는 공격(`Skill_Down_*`)은 데이터의 클립 그대로만.
 - 재발 방지: 원인 제거 — 생성기가 자세 표·점 표를 읽고 모르는 것에서 멈춤; 표 없이 만든 자료는 `test/sim/mount-points.test.js`(전수, 적·소환물 포함).
   비행: 원인 제거 — 시뮬레이션과 렌더가 한 함수(`shared/shotFlight.js shotEnds`)로 잡음; 시뮬레이션의 비행 시간은 `test/sim/op-shot.test.js`(샌드백·실제 판 경로·적 모드),
   적이 쏘는 탄은 `test/sim/enemy-shot-ends.test.js`(총구·DuoRangedAttack 둘째 탄·스킬 탄).
@@ -5460,7 +5464,7 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   수배된 적이 있으면 조준 `Aim`, 없으면 일반 공격 `Normal`을 시전하고, 계수기는 `Aim`에만 있다(`_countEvent` ON_SPELL_END). 그래서 수배된 적이 없으면 스킬이 끝나지 않는다. 시뮬은 조준을 공격 차례(프로필 `attackTurn`)로 시전한다.
   - 시작: 일반 공격의 쿨다운과 시전이 끝난 뒤. 배율은 시작 순간부터 `interval`마다 `trig_cnt`번 오르고, 그때마다 공격력 × 배율 − 방어력 ≥ 남은 HP면 바로 놓는다. 아니면 `aim_duration`에 놓는다.
   - 발사: 놓은 뒤 `Skill_2_End`의 첫 프레임(`OnAttack`) — 시작 클립 `Skill_2_Begin`(0.267초)은 끝까지 돈다. 탄은 이때 쓴다. 시전은 `Skill_2_End`(1.2초)가 끝날 때까지고, 쿨다운은 놓을 때 비워져 바로 다음 조준이 이어진다.
-  - 저격 탄: `projectile_chr_lemuen_s2`가 속도 12로 날아가 닿을 때 피해를 준다(쏜 순간의 공격력). 저격은 공격 묶음의 자식이라 공격 계열이다(`performAttack`, 신호 `Aim`). 떠나는 점은 일반 공격 클립의 총구를 쓴다 [추정·미조사: `Skill_2_End` 첫 프레임의 총구는 안 잼].
+  - 저격 탄: `projectile_chr_lemuen_s2`가 속도 12로 날아가 닿을 때 피해를 준다(쏜 순간의 공격력). 저격은 공격 묶음의 자식이라 공격 계열이다(`performAttack`, 신호 `Aim`). 떠나는 점은 `Skill_2_End` 첫 프레임의 총구다(자료 `shot.skills[1].signals.Aim`; 일반 공격 클립의 총구와 같은 자리이고, 아래 클립이 없어 아래를 볼 때만 일반 공격과 다르다).
   - 끊김: 노린 적이 쓰러지거나 나가면, 또는 그녀가 기절하면 탄을 안 쓰고 쿨다운이 비워진다.
   - 재발 방지: `test/content/kits_alt_t6.test.js`의 6_01 S2 시험 셋.
 - 산크타 믹사파라토 S3의 반격은 클립 없는 능력이라 시전이 그 공격 시간(반격 최소 간격)만큼이다: 키트가 `SkillRuntime.ammoCastUntil`에 적는다.

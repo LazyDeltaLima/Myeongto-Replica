@@ -6,55 +6,62 @@
 // distance of those two points' `mapPositionV3` (x, y) over `_speed`. Both points are Transforms under the unit's model
 // `Graphic`, turned X −30°: a point `dv` tiles up the model stands dv·cos 30° rows back (+y) and du along the side the
 // model faces (render/fxpoints.js modelOffset, the same turn). data/*.json carries them per model as
-// { F: [du, dv], B?: [du, dv] } (tools/build-data.mjs opMounts / opHitAt / enemyHitAt; docs/rules/sim.md
+// { F: [du, dv], B?: [du, dv], D?: [du, dv] } (tools/build-data.mjs opMounts / opHitAt / enemyHitAt; docs/rules/sim.md
 // 「투사체의 출발·도착 점」). The sim (server/sim/ai.js) and the view (render/fxgame.js trailShot) both take the flight
 // from here, so the hit lands as the drawn shot arrives. Map axes as the sim's: x = column, y = row (UP = +y).
 // Also the follow target of a 捕网's effects (netFollow), which the sim and the view pick alike.
 // Pure: no Node API, no wall clock, no Math.random (the sim imports it).
 
-import { faceOf, faceNow, turnFace, NEAR_SQ } from './faceTurn.js';
+import { faceOf, faceNow, facesDown, turnFace, NEAR_SQ } from './faceTurn.js';
 
 /** cos 30°: the board share of a model point's height (the Graphic's X −30°). */
 export const MODEL_PLANE_COS = Math.sqrt(3) / 2;
 
 /**
- * The model side of a unit deployed toward `dir` ('UP' | 'RIGHT' | 'DOWN' | 'LEFT') that turns toward (dx, dy) from its
- * deploy facing — { lr: ±1 (mirrored when −1), back: the Back model } — by the client's turn (shared/faceTurn.js turnFace:
+ * The facing of a unit deployed toward `dir` ('UP' | 'RIGHT' | 'DOWN' | 'LEFT') that turns toward (dx, dy) from its deploy
+ * facing, by the client's turn (shared/faceTurn.js turnFace:
  * the mirror by ParseDirection(v, 0) or the sign of x beyond 0.2; the Back model for ParseDirection(v, 0.25) UP, the Front
  * one again for DOWN; within 0.2 tiles no turn). No (dx, dy): its deploy side. For a unit that keeps no facing of its own
  * (shotEnds without `face`).
  * @param {string|null|undefined} dir
  * @param {number} [dx]
  * @param {number} [dy]
- * @returns {{ lr: number, back: boolean }}
  */
 function shotFacing(dir, dx = 0, dy = 0) {
   const f = faceOf(dir);
   if (dx * dx + dy * dy > NEAR_SQ) turnFace(f, dx, dy);
-  return sideOf(f);
+  return f;
 }
 
-/** The model side a facing shows. @param {import('./faceTurn.js').FaceState} f */
-const sideOf = (f) => ({ lr: f.lr < 0 ? -1 : 1, back: f.ud === 'UP' });
+/**
+ * The model side a facing shows: { lr: ±1 (mirrored when −1), back: the Back model }, and for a unit deployed toward `dir` whether the
+ * ability that lets a shot go at point `m` plays its facing-down clip (`down`: the point's `by`, on the Front model).
+ * @param {import('./faceTurn.js').FaceState} f @param {ModelPoint | null} [m] @param {string | null} [dir]
+ */
+const sideOf = (f, m = null, dir = null) => ({ lr: f.lr < 0 ? -1 : 1, back: f.ud === 'UP', down: !!m?.D && facesDown(m.by, dir, f.dir4) });
 
 /**
- * The board offset [dx, dy] (columns, rows) from a unit's root of its model point `m` ({ F: [du, dv], B?: [du, dv], o?: [dx, dy] }:
- * a shot's `from`, a unit's `hitAt`) on side `face` (shotFacing), or null without one. [du, dv] lie on the model's plane
+ * The board offset [dx, dy] (columns, rows) from a unit's root of its model point `m` ({ F: [du, dv], B?: [du, dv], D?: [du, dv],
+ * o?: [dx, dy] }: a shot's `from`, a unit's `hitAt`) on side `face` (sideOf), or null without one. [du, dv] lie on the model's plane
  * from its skeleton frame's origin, which stands `o` off the root on the board (the prefab's FaceSwitcher under the Graphic,
  * an enemy's Graphic place — tools/build-data.mjs modelPoint; the left-facing turn is the skeleton's, below that frame, so
  * `o` does not mirror; render/units.js draws the model there, `faceDX` / `modelDY`).
- * @param {{F?: number[], B?: number[], o?: number[]}|null|undefined} m
- * @param {{ lr: number, back: boolean }} face
+ * @param {ModelPoint|null|undefined} m
+ * @param {{ lr: number, back: boolean, down?: boolean }} face
  * @returns {number[]|null}
  */
 export function boardOffset(m, face) {
-  const p = face.back ? m?.B || m?.F : m?.F || m?.B;
+  const p = face.down && m?.D ? m.D : face.back ? m?.B || m?.F : m?.F || m?.B;
   if (!Array.isArray(p) || !Number.isFinite(p[0]) || !Number.isFinite(p[1])) return null;
   const o = Array.isArray(m?.o) && Number.isFinite(m.o[0]) && Number.isFinite(m.o[1]) ? m.o : null;
   return [p[0] * (face.lr < 0 ? -1 : 1) + (o ? o[0] : 0), p[1] * MODEL_PLANE_COS + (o ? o[1] : 0)];
 }
 
-/** A model point of a unit: { F: [du, dv], B?: [du, dv], o?: [dx, dy] } (boardOffset). @typedef {{ F?: number[], B?: number[], o?: number[] }} ModelPoint */
+/**
+ * A model point of a unit: { F: [du, dv], B?: [du, dv], o?: [dx, dy] } (boardOffset); a shot's `from` also D: its spot in the ability's
+ * facing-down clip, played as `by` says (faceTurn.js facesDown).
+ * @typedef {{ F?: number[], B?: number[], D?: number[], by?: string, o?: number[] }} ModelPoint
+ */
 
 /**
  * A unit's hit point in its attack mode `mode` (an enemy's `hitAt.modes`: 守墓石像 `Fly`), else its own.
@@ -90,9 +97,10 @@ export function hitMountOf(hitAt, mode) {
  */
 export function shotEnds(shot, s, t) {
   const f = shot?.face;
-  const face = s.face ? sideOf(faceNow(s.face, s.dir)) : s.lr ? modelSide(s.lr) : f === 2 || f === 0 ? shotFacing(s.dir) : f === 3 ? { lr: shotFacing(s.dir).lr, back: false } : shotFacing(s.dir, t.x - s.x, t.y - s.y);
-  const from = boardOffset(/** @type {ModelPoint | null | undefined} */ (shot?.from), face) || [0, 0];
-  const to = boardOffset(hitMountOf(t.hitAt, t.mode), t.face ? sideOf(faceNow(t.face, t.dir)) : t.lr ? modelSide(t.lr) : shotFacing(t.dir)) || [0, 0];
+  const m = /** @type {ModelPoint | null} */ (shot?.from ?? null), side = (/** @type {import('./faceTurn.js').FaceState} */ x) => sideOf(x, m, s.dir);
+  const face = s.face ? side(faceNow(s.face, s.dir)) : s.lr ? modelSide(s.lr) : f === 2 || f === 0 ? side(shotFacing(s.dir)) : f === 3 ? { lr: sideOf(shotFacing(s.dir)).lr, back: false } : side(shotFacing(s.dir, t.x - s.x, t.y - s.y));
+  const from = boardOffset(m, face) || [0, 0];
+  const to = boardOffset(hitMountOf(t.hitAt, t.mode), t.face ? sideOf(faceNow(t.face, t.dir)) : t.lr ? modelSide(t.lr) : sideOf(shotFacing(t.dir))) || [0, 0];
   return { from, to };
 }
 

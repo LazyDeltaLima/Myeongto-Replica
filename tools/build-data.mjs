@@ -39,7 +39,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pathToFileURL } from 'node:url'; // local patch (script guard)
 import { isDeepStrictEqual } from 'node:util';
-import { MOUNT_POSES_FILE, droneRecs, enemyShotPoses, enemySkillShotPoses, enemyTalentShotPoses, fliesFromPoint, shotClipAt, shotPoses, tokenShotPoses, tokenShotRecs } from './assets/mount-poses.mjs';
+import { MOUNT_POSES_FILE, droneRecs, enemyShotPoses, enemySkillShotPoses, enemyTalentShotPoses, fliesFromPoint, posedSides, signalRecs, shotClipAt, shotPoses, sideClips, tokenModel, tokenShotPoses, tokenShotRecs } from './assets/mount-poses.mjs';
 import { Grid, DEPLOY_REFUSED_TILES, HAND_TILES } from '../server/sim/grid.js';
 import { TRIG_SORTS } from '../server/sim/targeting.js';
 import { BORN_TIME, ENEMY_COLLIDER_RADIUS } from '../server/sim/constants.js';
@@ -2186,13 +2186,13 @@ function tokenSkillShots(ctx, tokenId, variants) {
  * table does not pose.
  */
 function poseTokenShots(ctx, tokenId, recs) {
-  for (const p of tokenShotPoses(recs, tokenId)) {
-    const row = p.key && p.point ? ctx.mountPoses[tokenId]?.[p.key]?.[p.point] : null;
-    if (!row?.F) {
+  for (const p of tokenShotPoses(recs, tokenId, tokenModel(ctx.manifest.tokens?.[tokenId]))) {
+    const row = posedSides(ctx.mountPoses[tokenId], p);
+    if (!row) {
       throw new Error(`${tokenId}: no mount pose for ${p.where} at ${p.key ?? '(no clip)'} in ${MOUNT_POSES_FILE} `
         + '— run node tools/assets/mount-poses.mjs, then build-data again (docs/rules/sim.md 「투사체의 출발·도착 점」)');
     }
-    recs[p.sid].from = poseFrom(ctx, tokenId, p.point, row);
+    recs[p.sid].from = poseFrom(ctx, tokenId, p, row);
   }
 }
 
@@ -4124,14 +4124,11 @@ function clipFaces(where, spine, clip, read, role, backRole, wait) {
   }
   const at = (sp, n) => sp?.hits?.[n]?.[0] ?? null;
   const len = (sp, n) => sp?.animations?.[n] ?? null;
-  const up = backRole?.up && backRole.loop === clip ? backRole.up : null;
-  if (typeof up === 'string' && (!near(at(spine.back, up), at(spine.back, clip)) || !near(len(spine.back, up), len(spine.back, clip)))) throw new Error(`${where}: the up clip ${up} times otherwise than ${clip} — not modelled (clipFaces, docs/rules/sim.md 「전투 코루틴 차례」)`);
-  // the clip of the mode its skill's buff switches to when it faces down (`downMode`: the same ability under that mode's key), else the ability's own down clip
+  const { up, downs } = sideClips(clip, role, backRole);
+  if (up && (!near(at(spine.back, up), at(spine.back, clip)) || !near(len(spine.back, up), len(spine.back, clip)))) throw new Error(`${where}: the up clip ${up} times otherwise than ${clip} — not modelled (clipFaces, docs/rules/sim.md 「전투 코루틴 차례」)`);
   if (wait === 0) return Object.keys(out).length ? { faces: out } : {};
-  const dm = role?.downMode;
-  const downs = [...(dm ? [dm.swap?.[clip], dm.down?.map?.[clip], role.loop === clip ? dm.loop : null].map((n) => [dm.by, n]) : []), [role?.down?.by, role?.down?.map?.[clip]]];
   for (const [by, n] of downs) {
-    if (!n || out.down || !(len(spine.front, n) > 0)) continue;
+    if (out.down || !(len(spine.front, n) > 0)) continue;
     if (!near(len(spine.front, n), len(spine.front, clip))) throw new Error(`${where}: the facing-down clip ${n} is not as long as ${clip} — not modelled (clipFaces, docs/rules/sim.md 「전투 코루틴 차례」)`);
     const h = at(spine.front, n), own = at(spine.front, clip);
     if (near(h, own)) continue;
@@ -4284,7 +4281,7 @@ function tokenAttackAnim(ctx, tokenId) {
  * scatters on its reach — 空弦 S1; `cached` 1: its damage is the ATK it was fired with, op_projectiles.py cached_flags), or `{ move: 'NONE', speed: 0 }` without
  * a key when the attack has no projectile (its hit lands at the strike); `combat: 1` = the mode attacks the enemies it
  * blocks with a blocked ability that has none (拉普兰德's `Body/Combat`); `drone` = a 驭械术师's attached drones' projectiles; `melee` = the projectile its blocked ability fires
- * instead (号角 S2's `BlockedRangedAttack`); `face` = the firing ability's facing flag when not 1 (abilityFace: the mode attack's
+ * instead (号角 S2's `BlockedRangedAttack`); `signals` { ability: shot } the ones other abilities of its attack group shoot (蕾缪安 S2's Aim); `face` = the firing ability's facing flag when not 1 (abilityFace: the mode attack's
  * local-attack-timing.json one, a skill's own ability's op_projectiles.py one) — the model side its muzzle is on (shared/shotFlight.js shotEnds). A skill's own flying shot carries `clip` / `at`, the clip and clip time its
  * ability lets it go at (throwClip). server/sim/ai.js opShot times the hit by it,
  * render/fx/speeds.js opProjSpeed draws it over the same time. null when the operator was not read.
@@ -4315,6 +4312,17 @@ function opShot(ctx, charId, charSkills) {
     const i = Array.isArray(timing?.modes) ? timing.modes.indexOf(t.modes?.[m]) : -1;
     return i >= 0 ? abilityFace(timing.attack?.[i]) : {};
   };
+  // the other abilities of a mode's attack group that shoot out of a channel of their own (op_projectiles.py siblings: 蕾缪安 S2's
+  // Aim), by name: each leaves at the OnAttack event of its end clip on the side that shows
+  const spine = ctx.manifest.chars?.[charId]?.spine;
+  const signals = (list) => {
+    const out = Object.entries(list ?? {}).map(([name, a]) => {
+      const at = spine?.front?.hits?.[a.end]?.[0], back = spine?.back?.hits?.[a.end]?.[0];
+      if (!Number.isFinite(at) || (spine.back && !Number.isFinite(back))) throw new Error(`${charId} ${name}: no OnAttack event in its end clip ${a.end} — when its projectile leaves is not known (docs/rules/sim.md 「투사체의 출발·도착 점」)`);
+      return [name, { key: a.key, ...(a.mount ? { mount: a.mount } : {}), ...proj(a.key), clip: a.end, at, ...(spine.back && back !== at ? { atBy: { back } } : {}) }];
+    });
+    return out.length ? { signals: Object.fromEntries(out) } : {};
+  };
   const rec = (m) => {
     if (!Number.isInteger(m) || m < 0 || m >= t.attack.length) return null;
     // a mode whose attack ability was not read (a skill that attacks through its kit: 灵知 S2): not the Default's shot
@@ -4324,7 +4332,7 @@ function opShot(ctx, charId, charSkills) {
       ? { key: a.key, ...(a.mount ? { mount: a.mount } : {}), ...proj(a.key), ...modeFace(m) }
       : { move: 'NONE', speed: 0 };
     const near = t.melee?.[m];
-    return { ...out, ...(t.combat?.[m] ? { combat: 1 } : {}), ...(near ? { melee: { key: near.key, ...(near.mount ? { mount: near.mount } : {}), ...proj(near.key) } } : {}), ...drones(t.drone?.[m]) };
+    return { ...out, ...(t.combat?.[m] ? { combat: 1 } : {}), ...(near ? { melee: { key: near.key, ...(near.mount ? { mount: near.mount } : {}), ...proj(near.key) } } : {}), ...drones(t.drone?.[m]), ...signals(t.signals?.[m]) };
   };
   // a skill's own shot (`skills[prefabId]`: its prefab's ability fires it) for a skill with no mode and no table duration —
   // its next attack / its bullets (维什戴尔 S1, 号角 S1); a timed skill's projectile is an ability of its own (`throws`)
@@ -4374,7 +4382,7 @@ function opShot(ctx, charId, charSkills) {
 /**
  * The clip a skill's own ability plays and the clip time its projectile leaves at (skill_cast.py's row: its `_animKey` — in
  * the skin's key table —, the begin clip of its ThreePartChannelingAnimation or the oneshot clip of its ThreePartAnimation
- * (雪猎 S2); `_preDelay`, or with `_waitForAttackEvent` the clip's OnAttack frame) → { clip, at }, the pose opMounts needs.
+ * (雪猎 S2); `_preDelay`, or with `_waitForAttackEvent` the clip's OnAttack frame) → { clip, at, atBy? }, the pose opMounts needs.
  * Where the prefab shoots with another ability than that row's, the clip is the shooting one's (op_projectiles.py `anim`:
  * 号角 S1 Skill_1_B; the row is her blocked melee blow's Skill_1_A). An ability that plays no clip (the row's is null) is cast
  * by the skill's attack (提丰 S2's second arrow, S2SecondShot): it leaves in the attack clip of the skill's mode. Throws on one
@@ -4390,13 +4398,23 @@ function throwClip(ctx, charId, sk, mode) {
   const keys = shoots && shoots !== ab?.anim ? [shoots, `${shoots}_Loop`] : [ab?.clip, ab?.anim, ab?.anim && `${ab.anim}_Loop`, ab?.chan?.begin, ab?.three?.oneshot];
   const clip = keys.find((n) => n && sp?.animations?.[n] > 0);
   const at = ab?.wait === 0 ? ab.pre : sp?.hits?.[clip]?.[0];
+  // `atBy` { back?, down? }: the strike of the clip that side plays where it is another (mount-poses.mjs sideClips); a clip there without
+  // an OnAttack event strikes at its end
+  const by = (n) => {
+    const back = ctx.manifest.chars?.[charId]?.spine?.back, i = (ctx.charTable[charId]?.skills || []).findIndex((x) => x?.skillId === sk?.skillId);
+    const { up, downs } = sideClips(n, sp?.anims?.skills?.[String(i)], back?.anims?.skills?.[String(i)]);
+    const hit = (s, c) => (s?.animations?.[c] > 0 ? Math.round((s.hits?.[c]?.[0] ?? s.animations[c]) * 1000) / 1000 : null);
+    const own = hit(sp, n), d = downs.map(([, c]) => hit(sp, c)).find((x) => x != null), bk = hit(back, up ?? n);
+    const out = { ...(bk != null && bk !== own ? { back: bk } : {}), ...(d != null && d !== own ? { down: d } : {}) };
+    return Object.keys(out).length ? { atBy: out } : {};
+  };
   if (row.ability === null && shoots === undefined) {
     const own = mode > 0 ? ctx.attackTiming.ops?.[charId]?.attack?.[mode]?.anim : null;
     const hit = own ? sp?.hits?.[own]?.[0] : undefined;
-    if (own && Number.isFinite(hit)) return { clip: own, at: Math.round(hit * 1000) / 1000 };
+    if (own && Number.isFinite(hit)) return { clip: own, at: Math.round(hit * 1000) / 1000, ...by(own) };
   }
   if (!clip || !Number.isFinite(at)) throw new Error(`${charId} ${sk.skillId}: no clip and time for the projectile it throws (${JSON.stringify(ab)?.slice(0, 200)}) — tools/assets/local-skill-cast.json, docs/rules/sim.md 「투사체의 출발·도착 점」`);
-  return { clip, at: Math.round(at * 1000) / 1000 };
+  return { clip, at: Math.round(at * 1000) / 1000, ...(ab?.wait === 0 ? {} : by(clip)) };
 }
 
 /**
@@ -4430,9 +4448,9 @@ function modelPoint(where, recs, F, B = null) {
 
 /**
  * Where each flying shot of opShot's `shot` leaves the shooter's default model (skins do not change the battle) → the shot's
- * `from` { F: [du, dv], B?: [du, dv] }: the mount point (`mount`) at the strike of the mode's attack clip, in tiles on the
+ * `from` { F: [du, dv], B?: [du, dv], D?: [du, dv], by? }: the mount point (`mount`) at the strike of the mode's attack clip, in tiles on the
  * model from its root (a timed skill's own throw at its own clip and time, throwClip) — du along the Front model's facing (mirrored when it faces left), dv up the model; B the Back model
- * (absent: the Front one's). `GROUND` leaves the feet ([0, 0]). Poses: tools/assets/op-mount-poses.json
+ * (absent: the Front one's) at that skeleton's own strike, D the facing-down clip's where it plays one (`by`: poseFrom). `GROUND` leaves the feet ([0, 0]). Poses: tools/assets/op-mount-poses.json
  * (tools/assets/mount-poses.mjs — the bone the point follows, posed in that clip; the prefab's saved spot is the pose it was
  * saved in, not the shot's). The official flight time is the board distance from it to the target's hit point (opHitAt) over
  * `_speed` (`BasicMovement.OnInit` / `ParacurveMovement.OnInit`, docs/rules/sim.md 「투사체의 출발·도착 점」). Throws on a
@@ -4442,30 +4460,30 @@ function modelPoint(where, recs, F, B = null) {
 function opMounts(ctx, spine, shot, attackAnim) {
   const poses = ctx.mountPoses;
   if (!shot) return shot;
-  const recs = [shot.base, ...(shot.skills || []), ...(shot.throws || []), ...droneRecs(shot).map(([s]) => s)];
-  const all = shotPoses(spine, shot, attackAnim);
+  const recs = [shot.base, ...(shot.skills || []), ...(shot.throws || []), ...droneRecs(shot).map(([s]) => s), ...signalRecs(shot).map(([s]) => s)];
+  const all = shotPoses(spine, shot, attackAnim, spine, ctx.manifest.chars?.[spine]?.spine);
   const need = all.filter((p) => !p.emit);
   let k = 0;
   for (const s of recs) {
     if (!s || typeof s.key !== 'string' || !(Number(s.speed) > 0)) continue;
     if (s.mount === 'GROUND') { s.from = { F: [0, 0] }; continue; }
     const p = need[k++];
-    const row = p?.key ? poses[spine]?.[p.key]?.[p.point] : null;
-    if (!row?.F) {
+    const row = p ? posedSides(poses[spine], p) : null;
+    if (!row) {
       throw new Error(`${spine}: no mount pose for ${p ? `${p.where} at ${p.key ?? '(no clip)'} ${p.point ?? ''}` : `a ${s.mount} shot`} in ${MOUNT_POSES_FILE} `
         + '— run node tools/assets/mount-poses.mjs, then build-data again (docs/rules/sim.md 「투사체의 출발·도착 점」)');
     }
-    s.from = poseFrom(ctx, spine, p.point, row);
+    s.from = poseFrom(ctx, spine, p, row);
   }
   // a buff's projectile from her (shot.emits): each point posed in each attack mode's clip (the bones of 逻各斯's SPECIAL_0–5 stand
   // still in a mode's clips, and higher under S3) — `from` in the Default mode's, `skillFrom[i]` where skill i's mode puts it elsewhere
   for (const p of all.filter((x) => x.emit)) {
-    const row = p.key ? poses[spine]?.[p.key]?.[p.point] : null;
-    if (!row?.F) {
+    const row = posedSides(poses[spine], p);
+    if (!row) {
       throw new Error(`${spine}: no mount pose for ${p.where} at ${p.key ?? '(no clip)'} ${p.point ?? ''} in ${MOUNT_POSES_FILE} `
         + '— run node tools/assets/mount-poses.mjs, then build-data again (docs/rules/sim.md 「투사체의 출발·도착 점」)');
     }
-    const at = shot.emits[p.emit].points[p.idx], from = poseFrom(ctx, spine, p.point, row);
+    const at = shot.emits[p.emit].points[p.idx], from = poseFrom(ctx, spine, p, row);
     if (p.skill < 0) at.from = from;
     else if (JSON.stringify(from) !== JSON.stringify(at.from)) (at.skillFrom ??= [])[p.skill] = from;
   }
@@ -4473,13 +4491,17 @@ function opMounts(ctx, spine, shot, attackAnim) {
   return shot;
 }
 
-/** A posed point (op-mount-poses.json row { F, B? }, skeleton units) → { F, B? } in tiles by the point record's frame scale. */
-function poseFrom(ctx, spine, point, row) {
-  const pt = ctx.charPoints[spine]?.[point];
+/**
+ * A posed point (mount-poses.mjs posedSides of entry `p`, skeleton units) → { F, B?, D?, by? } in tiles by the point record's frame scale:
+ * `D` its spot in the ability's facing-down clip, when it has one, played as `by` says (shared/faceTurn.js facesDown).
+ */
+function poseFrom(ctx, spine, p, row) {
+  const point = p.point, pt = ctx.charPoints[spine]?.[point];
   const F = mountTiles(row.F, (pt?.F ?? pt?.B)?.sc), B = row.B ? mountTiles(row.B, (pt?.B ?? pt?.F)?.sc) : null;
   const m = modelPoint(`${spine} ${point}`, pt, F, B);
   // (a posed Back point that lands where the Front one does is still written: the pose table's rows as they were)
-  return B && !m.B ? { ...m, B } : m;
+  const D = row.D ? mountTiles(row.D, (pt?.F ?? pt?.B)?.sc) : null;
+  return { ...m, ...(B && !m.B ? { B } : {}), ...(D ? { D, by: p.sides.D.by } : {}) };
 }
 
 /** Whether a summon's own passive buffs hold abnormal flag 5 (无敌), as its prefab says: the KR build of build-ko-diy.mjs has no Chinese text to ask. */

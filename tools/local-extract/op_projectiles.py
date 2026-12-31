@@ -21,7 +21,8 @@ tools/build-data.mjs folds into data/chess.json / data/backups.json (`shot`):
 the list: None) when the mode has no attack ability read; `combat[i]` 1 = the mode has a blocked attack (`Body/Combat`,
 a fortress' `Body/Attack/BlockedMeleeAttack`) without a projectile; `melee` = { mode i: { key, mount } } where a fortress'
 blocked attack fires one of its own (号角 S2's `BlockedRangedAttack`); `drone` = { mode i: [{ key, mount }] } of a 驭械术师's attached drones (drones()), also on
-a skill's entry (至简 S2 `Funnel_s2`). `modes` is the prefab's `_modes` order, as
+a skill's entry (至简 S2 `Funnel_s2`); `signals` = { mode i: { ability: { key, mount, end } } } the abilities of its attack group that
+shoot out of a channel of their own (siblings(): 蕾缪安 S2's Aim). `modes` is the prefab's `_modes` order, as
 tools/local-extract/attack_timing.py writes it. `skills` = { skill prefabId: { key, mount, anim, combat } }: the projectile a skill's
 own ability fires (battle/prefabs/[uc]skills.ab, the shallowest that names one) — the attack of a skill with no mode
 of its own and no table duration fires it (能天使 S1's projectile_angel); `anim` = that ability's `_animKey` (absent when
@@ -74,7 +75,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from char_points import token_files  # noqa: E402
 from char_modes import load_tree, skills_tree, char_skill_prefabs, buff_templates, END_ABILITY, chess_records, body_id, TARGET_BUFF_KEYS  # noqa: E402
 from client_path import clients, earlier, kept, kept_all, skills_of  # noqa: E402
-from attack_timing import mode_paths, mode_pointers, under, pick, all_char_ids, charpack, FACE_FLAGS  # noqa: E402
+from attack_timing import mode_paths, mode_pointers, under, pick, all_char_ids, chan_fields, charpack, FACE_FLAGS  # noqa: E402
 import enemy_projectiles as ep  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -117,6 +118,26 @@ def drones(tree, base, default):
         seen.add(gp)
         out.append((gp, shot_rec(key, d)))
     return [r for _, r in sorted(out, key=lambda x: x[0])]
+
+
+def siblings(tree, p, group, key):
+    """{ability name: shot rec + `end`} of the other abilities of mode `p`'s attack group (the direct children of `group`, the GameObject its
+    `_attack` points at) that shoot a projectile of their own beside the attack's `key` out of a channel of their own — `end` its
+    ThreePartChannelingAnimation's end clip, whose OnAttack event the ability waits for: 蕾缪安 S2's M2Attack/Aim beside its Normal.
+    One that waits for no event stops the run."""
+    out = {}
+    for gp, d, _ in tree:
+        k = d.get('_projectileKey')
+        head, _, name = (gp[len(p) + 1:] if gp.startswith(p + '/') else '').rpartition('/')
+        if not group or head != group or not isinstance(k, str) or not k or k == key:
+            continue
+        ch = chan_fields([x for g, x, _ in tree if g == gp])
+        if not ch or not ch.get('end'):
+            continue
+        if not d.get('_waitForAttackEvent'):
+            raise SystemExit(f'{gp}: a channel that shoots {k} without waiting for its clip\'s event — read when it leaves')
+        out[name] = {**shot_rec(k, d), 'end': ch['end']}
+    return dict(sorted(out.items()))
 
 
 def shot_rec(key, d):
@@ -302,7 +323,7 @@ def tree_entry(tree, path, templates=None):
     modes = mode_paths(tree)
     if not modes:
         return None
-    attack, combat, melee, drone = [], [], {}, {}
+    attack, combat, melee, drone, signals = [], [], {}, {}, {}
 
     def rec(p, key):
         d = next((d for gp, d, _ in tree if gp.startswith(p + '/') and d.get('_projectileKey') == key), {})
@@ -324,12 +345,15 @@ def tree_entry(tree, path, templates=None):
             raise SystemExit(f'{path} {p}: blocked attacks with several projectiles {near}')
         if near:
             melee[str(i)] = rec(p, near[0])
+        more = siblings(tree, p, group, key)
+        if more:
+            signals[str(i)] = more
         ds = drones(tree, p, i == 0) if p else []
         if ds:
             drone[str(i)] = ds
     emits, tiles = buff_emits((d for _, d, _ in tree), templates or {})
     named = sorted({*named_keys(tree), *tiles})
-    return {'modes': [p.split('/')[-1] if p else '?' for p in modes], 'attack': attack, 'combat': combat, **({'melee': melee} if melee else {}), **({'drone': drone} if drone else {}),
+    return {'modes': [p.split('/')[-1] if p else '?' for p in modes], 'attack': attack, 'combat': combat, **({'melee': melee} if melee else {}), **({'drone': drone} if drone else {}), **({'signals': signals} if signals else {}),
             **({'emits': emits} if emits else {}), **({'named': named} if named else {})}
 
 

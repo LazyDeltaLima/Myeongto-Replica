@@ -559,7 +559,8 @@ export function normShot(p) {
 /**
  * data/chess.json `shot` { base, skills, throws, emits? } (tools/build-data.mjs opShot) → { base, skills, throws, emits? } of normShot plus `combat`
  * (1: the mode's blocked attack has no projectile), `melee` (the one it fires instead: 号角 S2) and `drone` (a 驭械术师's
- * attached drones' own projectiles, ai.js droneShots), or undefined when absent. A shot without a key (`{ move: 'NONE',
+ * attached drones' own projectiles, ai.js droneShots) and `signals` (the shots other abilities of its attack group fire, by ability:
+ * 蕾缪安 S2's Aim), or undefined when absent. A shot without a key (`{ move: 'NONE',
  * speed: 0 }`: the attack has no projectile) normalises to { key: null, move: 'NONE', speed: 0, delay: 0 }; a skill
  * entry null = the skill keeps the Default mode's; `move` OTHER = not read (ai.js opShot: the kind's speed); `face` the firing
  * ability's facing flag when not 1 (shared/shotFlight.js shotEnds). `turns` /
@@ -579,7 +580,8 @@ function normOpShot(s) {
     // `face`: the firing ability's facing flag when not 1 (shared/shotFlight.js shotEnds: the side its muzzle is on)
     const face = Number.isInteger(p.face) && p.face >= 0 && p.face <= 4 && p.face !== 1 ? { face: p.face } : {};
     const bounce = Number(p.bounce) > 0 ? { bounce: Number(p.bounce) } : {};
-    return { ...n, key: n.key || null, ...face, ...bounce, ...(p.trace ? { trace: true } : {}), ...(p.combat ? { combat: true } : {}), ...(p.melee ? { melee: normShot(p.melee) } : {}), ...(Array.isArray(p.drone) ? { drone: p.drone.map((/** @type {{ key?: string, from?: Record<string, unknown> }} */ d) => { const f = normMount(d.from); return { ...normShot(d), ...(f ? { from: f } : {}) }; }) } : {}), ...(from ? { from } : {}) };
+    return { ...n, key: n.key || null, ...face, ...bounce, ...(p.trace ? { trace: true } : {}), ...(p.combat ? { combat: true } : {}), ...(p.melee ? { melee: normShot(p.melee) } : {}), ...(Array.isArray(p.drone) ? { drone: p.drone.map((/** @type {{ key?: string, from?: Record<string, unknown> }} */ d) => { const f = normMount(d.from); return { ...normShot(d), ...(f ? { from: f } : {}) }; }) } : {}),
+      ...(p.signals ? { signals: Object.fromEntries(Object.entries(/** @type {Record<string, DataRec>} */ (p.signals)).map(([k, d]) => { const f = normMount(d.from); return [k, { ...normShot(d), ...(f ? { from: f } : {}) }]; })) } : {}), ...(from ? { from } : {}) };
   };
   // a buff's projectiles by buff key (`emits`: 逻各斯 T1 logos_t_1, S1 logos_s_1[kill]) — normShot plus `points` [{ mount, mp: its
   // Entity.MountPointType, from (the Default mode's), skillFrom[i] (skill i's mode, null = the Default one's) }], `loop`, `start`
@@ -599,8 +601,8 @@ function normOpShot(s) {
 
 /**
  * A model point of data/chess.json (a shot's `from`, a unit's `hitAt` — tools/build-data.mjs opMounts / opHitAt) →
- * { F: [du, dv], B: [du, dv], o?: [dx, dy] } in tiles on the model from its frame (du along the Front model's facing, dv up;
- * B the Back model's, the Front one's when the data has none) and that frame's place on the board from the root (`o`,
+ * { F: [du, dv], B: [du, dv], D?: [du, dv], by?, o?: [dx, dy] } in tiles on the model from its frame (du along the Front model's
+ * facing, dv up; B the Back model's, the Front one's when the data has none; D the facing-down clip's, played as `by` says) and that frame's place on the board from the root (`o`,
  * shared/shotFlight.js boardOffset), or null when absent or malformed.
  * @param {DataRec | null | undefined} m
  */
@@ -608,7 +610,8 @@ export function normMount(m) {
   const pair = (/** @type {unknown} */ p) => (Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]) ? [p[0], p[1]] : null);
   const F = pair(m?.F);
   const o = F ? pair(m?.o) : null;
-  return F ? { F, B: pair(/** @type {DataRec} */ (m).B) ?? F, ...(o ? { o } : {}) } : null;
+  const D = F && typeof m?.by === 'string' ? pair(m.D) : null;
+  return F ? { F, B: pair(/** @type {DataRec} */ (m).B) ?? F, ...(D ? { D, by: String(m?.by) } : {}), ...(o ? { o } : {}) } : null;
 }
 
 /**

@@ -10536,8 +10536,8 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
         else if (e[0] === 'spawn') { gone.delete(/** @type {Rec} */ (e[1])?.id ?? e[1]); disappeared.delete(/** @type {Rec} */ (e[1])?.id ?? e[1]); if (/** @type {Rec} */ (e[1])?.side === 'enemy' && /** @type {Rec} */ (e[1]).id != null) eborn.set(/** @type {Rec} */ (e[1]).id, clockS); } // 2026-10-10: its start effect (flushEnemyBirths)
         else if (e[0] === 'fx' && e[1] === 'summon' && e[4]) gone.delete(e[4].id);
         // 2026-12-16: the prefab mode whose shot record a summon's attack flies (the sim's 'atk' 10th field, ai.js tokenShotMode:
-        // 打字机's Default[D] / S3 / S3[D]) — fx/projectiles.js viewShot reads it for this shot, at any quality
-        else if (e[0] === 'atk' && !CHAIN_KINDS.has(/** @type {string} */ (e[3]))) { const v = views?.get?.(e[1]); if (v) v._fxShotMode = typeof e[9] === 'string' ? e[9] : null; }
+        // 打字机's Default[D] / S3 / S3[D]), and the ability it is of (5th field: 蕾缪安 S2's Aim) — fx/projectiles.js viewShot reads it for this shot, at any quality
+        else if (e[0] === 'atk' && !CHAIN_KINDS.has(/** @type {string} */ (e[3]))) { const v = views?.get?.(e[1]); if (v) { v._fxShotMode = typeof e[9] === 'string' ? e[9] : null; v._fxShotSig = typeof e[4] === 'string' ? e[4] : null; } }
         // local patch: a stone spawned (its 'summon' fx of the same moment, if any, takes it off — stoneFx)
         if (e[0] === 'spawn' && e[1] && (/** @type {Rec} */ (e[1]).defId === STONE || /** @type {Rec} */ (e[1]).spine === STONE)) stoneBirth.add(/** @type {Rec} */ (e[1]).id);
       }

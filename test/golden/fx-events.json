@@ -8032,7 +8032,7 @@
    "- spawn gdglow_hit_01 → enemy",
    "- spawn gdglow_token_attack_trail_01",
    "- spawn gdglow_token_exp_L_02 → enemy",
-   "- spawn gdglow_token_exp_R_01 → enemy",
+   "- spawn gdglow_token_exp_R_02 → enemy",
    "- spawn gdglow_token_explosion_01 → enemy",
    "- spawn gdglow_token_hide_01 → ally",
    "- spawn gdglow_token_hide_02 → ally",

@@ -45,7 +45,7 @@ import { hypot, powi } from './detmath.js';
 import { attachShot, eventSteps, lifeTurns, stopSteps } from './projectiles.js';
 import { hearStrike, openBareCast, openLinkCast, linkShot, tickLinkCast } from './linkcast.js';
 import { shotEnds } from '../../shared/shotFlight.js';
-import { allyTurn, strikeTurn, faceOf as deployFace, faceNow, turnFace, dirVector, faceWay, enemyLr, NEAR_SQ } from '../../shared/faceTurn.js';
+import { allyTurn, strikeTurn, faceOf as deployFace, faceNow, facesDown, turnFace, dirVector, faceWay, enemyLr, NEAR_SQ } from '../../shared/faceTurn.js';
 /** @import { Battle } from './Battle.js' */
 /** @import { Unit, Swing } from './units.js' */
 /** @import { SkillRuntime } from './skills.js' */
@@ -686,9 +686,8 @@ export function clipSide(u, rec, to = u.face, was = u.face?.ud) {
   const s = rec.faces;
   if (!s || !to) return SIDE;
   if (s.back && was === 'UP') { SIDE.dur = s.back.dur ?? SIDE.dur; SIDE.begin = s.back.begin ?? SIDE.begin; }
-  const by = s.down?.by;
   // (a down clip is on the Front skeleton only: playing it turns the model there — `PlayAnimationInternal`)
-  if (s.down && ((by !== 'face' && u.dir === 'DOWN') || (by !== 'deploy' && to.dir4 === 'DOWN'))) SIDE.hit = s.down.hit;
+  if (s.down && facesDown(s.down.by, u.dir, to.dir4)) SIDE.hit = s.down.hit;
   else if (to.ud === 'UP' && s.back && s.back.hit !== undefined) SIDE.hit = s.back.hit;
   return SIDE;
 }
