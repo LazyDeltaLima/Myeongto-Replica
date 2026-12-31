@@ -13,7 +13,8 @@ import { installFakePixi, fakeViewCtx } from './fakepixi.js';
 import { presetCamera } from '../../public/js/render/projection.js';
 import { spineEntry, hasBackSpine } from '../../public/js/assets.js';
 import { ANIM, UF } from '../../shared/constants.js';
-import { flagsOf } from '../../server/sim/snapshot.js';
+import { flagsOf, unitTuple } from '../../server/sim/snapshot.js';
+import { BORN_TIME, TICK } from '../../server/sim/constants.js';
 import { makeBattle, enemyRec } from '../helpers/battleHarness.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -222,5 +223,69 @@ describe('the other control states', () => {
     assert.equal(flagsOf(e) & (UF.STUNNED | UF.FROZEN), UF.FROZEN);
     h.b.applyStatus(e, 'stun', { duration: 5 });
     assert.equal(flagsOf(e) & (UF.STUNNED | UF.FROZEN), UF.STUNNED | UF.FROZEN);
+  });
+});
+
+// The client's unit under a stun is not in its StunState at once: BornState asks as it ends, the Skill state of a protected cast
+// (data `cast.keepPre`) once its ability has spelled. The clip under way plays on until then.
+describe('a stun the state machine has not taken yet (the real battle\'s snapshot, shown)', () => {
+  const WHY = 'docs/rules/render.md 「아군 기절 모션」 (server/sim/snapshot.js stunWaits)';
+  const DUMMY = { stats: { maxHp: 1e9, atk: 0, def: 0, res: 0, moveSpeed: 0, attackInterval: 1 } };
+  const battle = async (unit, bornTime) => {
+    const h = makeBattle({ timeLimit: 200, autoFinish: false, units: [{ uid: 1, row: 10, col: 5, ...unit }], enemies: [], defs: { dummy: DUMMY }, flags: { bornTime } });
+    h.step();
+    const u = h.unit(1), v = await op(u.def.charId, 'RIGHT');
+    const show = () => {
+      const [, x, y, hp, maxHp, sp, spMax, flags, anim] = unitTuple(u, h.b.time);
+      v.sync({ x, y, hp, maxHp, sp, spMax, flags, anim, vx: 0, vy: 0 }, h.b.time);
+      return v.actor;
+    };
+    return { h, b: h.b, u, v, show };
+  };
+
+  test('deployed: Start plays on through the born state, then it falls', async () => {
+    for (const status of ['stun', 'freeze', 'sleep']) {
+      const { h, b, u, v, show } = await battle({ chessId: 'chess_char_2_07_a' }, BORN_TIME);
+      v.actor.deploy();
+      const start = v.actor.current;
+      assert.equal(v.actor.mode, 'deploy', 'the model has a deploy clip');
+      b.applyStatus(u, status, { duration: 5, force: true });
+      h.step();
+      assert.ok(!u.canAct && flagsOf(u) & (UF.STUNNED | UF.FROZEN | UF.SLEEP), 'the status is on, and shown as one');
+      const a = show();
+      assert.deepEqual([a.mode, a.current, a.frozen, v.lies], ['deploy', start, false, false], `${status} — ${WHY}`);
+      h.step(Math.ceil((u.bornUntil - b.time) / TICK) + 1);
+      assert.equal(show().mode, 'stun', `the born state is over: ${status} — ${WHY}`);
+    }
+  });
+
+  test('a protected cast (凛御银灰 S2): the skill clip plays to its strike, then he is stunned; any other time at once', async () => {
+    const { h, b, u, show } = await battle({ chessId: 'chess_char_5_14_a', skillIndex: 1 }, 0);
+    h.step(40);
+    assert.ok(u.skill.activate('test', { free: true }));
+    show();
+    b.applyStatus(u, 'stun', { duration: 5, force: true });
+    let shown = 0;
+    while (u.skill.keepsState) { assert.notEqual(show().mode, 'stun', WHY); shown++; h.step(); }
+    assert.ok(shown > 3, 'the wait for the strike was seen');
+    h.step();
+    assert.equal(show().mode, 'stun', WHY);
+    const o = await battle({ chessId: 'chess_char_5_14_a', skillIndex: 1 }, 0);
+    o.h.step(40);
+    o.b.applyStatus(o.u, 'stun', { duration: 5, force: true });
+    o.h.step();
+    assert.equal(o.show().mode, 'stun', 'standing: at once');
+  });
+
+  test('stunned in the born state it cannot use abilities: the opening clip of a later step is not played (缄默德克萨斯 S3)', async () => {
+    const v = await op('char_1028_texas2', 'RIGHT');
+    let steps = 0;
+    v.actor.castStep = v.actor.castStepEnd = () => { steps++; };
+    v.sync(sample(ANIM.DEPLOY, UF.STUNNED), 1);
+    v.onCastStep(); v.onCastStepEnd();
+    assert.equal(steps, 0, 'AnimationEmitBehaviour checkCanUseAbilityFlag');
+    v.sync(sample(ANIM.DEPLOY), 2);
+    v.onCastStep();
+    assert.equal(steps, 1);
   });
 });

@@ -1947,8 +1947,9 @@ export class UnitView {
 
   // ---- state input ---------------------------------------------------------------------------------------
 
+  /** The resting state. A control state is the sim's word (ANIM.STUN), not the flags': they are on while a born state or a protected cast still plays its clip. */
   _baseFromAnim() {
-    if (this.anim === ANIM.STUN || (this.flags & (UF.STUNNED | UF.FROZEN | UF.SLEEP))) return 'stun';
+    if (this.anim === ANIM.STUN) return 'stun';
     if (this.anim === ANIM.MOVE) return 'move';
     return 'idle';
   }
@@ -1956,10 +1957,11 @@ export class UnitView {
   /**
    * Which control state the unit shows (SpineActor._enterStun; docs/rules/render.md 「아군 기절 모션」), in the order the
    * client's states take over from each other: an ally's sleep, its stun, a freeze; an enemy's levitation, its stun or sleep
-   * (null: its Stun clip, else the clip stops), a freeze.
+   * (null: its Stun clip, else the clip stops), a freeze. Null also while it is in none (_baseFromAnim).
    * @returns {'fall' | 'hold' | 'doze' | 'idle' | null}
    */
   _stunPose() {
+    if (this.anim !== ANIM.STUN) return null;
     const f = this.flags;
     if (this.enemyModel && this.statuses.has('levitate')) return 'idle';
     if (!this.enemyModel && f & UF.SLEEP) return 'doze';
@@ -2358,7 +2360,7 @@ export class UnitView {
    */
   turnTo(dx, dy, idle = false) {
     if (!this.face || !this.alive || this.down || this.destroyed) return;
-    if (this.flags & (UF.STUNNED | UF.FROZEN | UF.SLEEP)) return;
+    if (this._controlled()) return;
     if (!turnFace(this.face, dx, dy, idle)) return;
     if (this.turnS && !this.turnS.shown) this._showFace();
     if (!(this.actor && this.spineReady)) { this.turnS = null; this._showFace(); return; }
@@ -2702,11 +2704,14 @@ export class UnitView {
   onCastStep() {
     if (!this.actor) return;
     if (!this.actor.skillOn) this.setSkill(true);   // (an opening deployment's skill runs with no 'skill' event: its snapshot flag may come later)
-    this.actor.castStep();
+    if (!this._controlled()) this.actor.castStep();
   }
 
   /** That step's cast ends: SpineActor.castStepEnd. */
-  onCastStepEnd() { this.actor?.castStepEnd(); }
+  onCastStepEnd() { if (!this._controlled()) this.actor?.castStepEnd(); }
+
+  /** It cannot use abilities (the client's `checkCanUseAbilityFlag`), whether or not its pose shows the control state yet. */
+  _controlled() { return !!(this.flags & (UF.STUNNED | UF.FROZEN | UF.SLEEP)); }
 
   /**
    * The charge that opens its skill starts (the kit's fx, `total` game s, shown `late` of them late): SpineActor.castCharge.

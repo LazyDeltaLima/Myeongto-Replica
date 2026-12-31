@@ -88,12 +88,12 @@ describe('掠海漂移体 爬行模式 (FORMS)', () => {
 
   test('stunned when it drops (the usual case): the change plays out, then the stun holds, then it crawls', async () => {
     const v = await syufo();
-    v.sync(sample(UF.STUNNED), 1);
+    v.sync(sample(UF.STUNNED, ANIM.STUN), 1);
     assert.equal(v.actor.mode, 'stun');
     v.setForm('crawl');
     assert.equal(clip(v), 'Change');
     frames(v, 10);
-    v.sync(sample(UF.STUNNED), 1.2);                 // still stunned: the change is not cut short
+    v.sync(sample(UF.STUNNED, ANIM.STUN), 1.2);                 // still stunned: the change is not cut short
     assert.equal(v.actor.mode, 'change');
     frames(v, 40);
     assert.equal(v.actor.mode, 'stun', 'then the stun holds (its pose frozen)');
@@ -253,12 +253,12 @@ describe('骨刺 effective stealth drives A/B clips', () => {
     test(`骨刺: control ${control} keeps the skeleton frozen while B/A attachments are applied immediately`, async () => {
       const v = await enemy(BONE);
       try {
-        v.sync(sample(UF.STEALTH | control), 1);
+        v.sync(sample(UF.STEALTH | control, ANIM.STUN), 1);
         let zeroUpdates = 0;
         const update = v.actor.spine.update.bind(v.actor.spine);
         v.actor.spine.update = (dt) => { if (dt === 0) zeroUpdates++; update(dt); };
         for (const hidden of [false, true]) {
-          v.sync(sample(control | (hidden ? UF.STEALTH : 0)), 2);
+          v.sync(sample(control | (hidden ? UF.STEALTH : 0), ANIM.STUN), 2);
           assert.equal(clip(v), hidden ? 'Idle_A' : 'Idle_B');
           assert.equal(v.actor.mode, 'stun');
           assert.equal(v.actor.frozen, true);
@@ -295,7 +295,7 @@ describe('骨刺 effective stealth drives A/B clips', () => {
         v.sync(sample(0), 1);
         assert.equal(v.actor, null);
         assert.equal(v.form, 'revealed');
-        v.sync(sample(finalFlags), 2);
+        v.sync(sample(finalFlags, finalFlags & UF.FROZEN ? ANIM.STUN : ANIM.IDLE), 2);
         resolve({ animations: Object.keys(a.spineEntry().animations).map((name) => ({ name })) });
         await tick(); await tick();
         assert.ok(v.actor);

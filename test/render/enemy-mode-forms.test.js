@@ -452,7 +452,7 @@ modelTest('吉兆飞鳞 held down by 缚地 past its 8 s stun: the Stun clip goe
   h.step();
   const e = h.spawn(ID, { pos: [9, 5], routeIndex: 0, mods: { speedMul: 0 } });
   const v = await view(ID, e.x, e.y);
-  const snap = () => v.sync({ x: e.x, y: e.y, hp: 1000, maxHp: 1000, sp: 0, spMax: 0, flags: e.s.flags.stun ? UF.STUNNED : 0, anim: 0, vx: 0 }, h.b.time);
+  const snap = () => v.sync({ x: e.x, y: e.y, hp: 1000, maxHp: 1000, sp: 0, spMax: 0, flags: e.s.flags.stun ? UF.STUNNED : 0, anim: e.s.flags.stun ? ANIM.STUN : ANIM.IDLE, vx: 0 }, h.b.time);
   play(h, e, v, 0.1);
   h.b.applyStatus(e, 'groundbind', { duration: 12, source: null });
   play(h, e, v, 0.2);

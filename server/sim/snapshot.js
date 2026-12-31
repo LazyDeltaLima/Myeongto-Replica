@@ -127,10 +127,18 @@ export function flagsOf(u) {
   return bits;
 }
 
-/** Animation code. @param {Unit} u @param {number} t */
+/**
+ * An ally under a stun, freeze or sleep whose state machine has not gone to that state yet, so its clip plays on: the born state
+ * asks only as it ends (`BornState.OnTick`), the Skill state of a protected cast only once its ability has spelled (skills.js
+ * keepsState). A walking ally is an enemy of the client's, without these states. docs/rules/render.md 「아군 기절 모션」.
+ * @param {Unit} u @param {number} t
+ */
+const stunWaits = (u, t) => u.side === 'ally' && !u.walks && (t < (u.bornUntil ?? -Infinity) - 1e-9 || !!u.skill?.keepsState);
+
+/** Animation code: STUN = the unit is in the state of a stun, freeze, sleep or levitation (the flags say which). @param {Unit} u @param {number} t */
 export function animOf(u, t) {
   if (!u.alive) return ANIM.DIE;
-  if (u.s.flags.stun) return ANIM.STUN;
+  if (u.s.flags.stun && !stunWaits(u, t)) return ANIM.STUN;
   if (t - u.deployedAt < DEPLOY_ANIM_TIME && u.side === 'ally' && u.quietDeployAt !== u.deployedAt) return ANIM.DEPLOY;
   if (u.side === 'ally' && u.s.flags.kitMove) return ANIM.MOVE;   // a kit's flight (予愿安洁莉娜 S3: her Move clip)
   if (t < (u.skillAnimUntil ?? -1)) return ANIM.SKILL;
