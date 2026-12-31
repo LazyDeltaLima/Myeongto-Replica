@@ -182,7 +182,7 @@ export const SIGNAL_CLIPS = Object.freeze({
   // 黍 S3: Modes/S3/Body/Attack tries Attack, then Heal `_animKey "Skill_3_Attack_2"` — her attack with no enemy to strike (the
   // kit's `performAttack` signal 'Heal', the 'atk' event's)
   'op:char_2025_shu:': { skills: { 2: { Heal: 'Skill_3_Attack_2' } } },
-  // 涤火杰西卡 S3: Modes/S3/Body/Attack/ExtraBomb `_animKey "Skill_3_Skill"`, the shell (the kit's 'bombardShell' fx { signal:
+  // 涤火杰西卡 S3: Modes/S3/Body/Attack/ExtraBomb `_animKey "Skill_3_Skill"`, the shell (the kit's 'kitHit' fx { signal:
   // 'extraBomb' }); the mode S3[D] pairs it to Skill_Down_3_Skill (the role's `downMode.swap`)
   'op:char_1034_jesca2:': { skills: { 2: { extraBomb: 'Skill_3_Skill' } } },
   // 新约能天使 S3: Modes/S3/Body/Attack trigger group [S3FireToToken `_animKey "Skill_3_Skill"`, Common Skill_3_Loop] — the

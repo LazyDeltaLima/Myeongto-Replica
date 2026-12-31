@@ -1422,11 +1422,12 @@ function targetCount(u, prof) {
  * after it). An enemy the unit blocks is struck by the mode's blocked attack (CombatState's `Body/Combat`) — no
  * projectile when the mode's has none (`combat`: 拉普兰德). A summon's: its skill's while that overrides its attack
  * (tokenSkillShot), else its own (tokenShot). undefined = not read (a device, test data, a shot whose movement the extract
- * does not know — `move` OTHER): the profile's PROJECTILE_SPEEDS kind.
- * @param {Unit} u @param {Unit | null} [target]
+ * does not know — `move` OTHER): the profile's PROJECTILE_SPEEDS kind. `signal`: the ability of the attack group this attack
+ * is (performAttack) — its own record when the mode has one (`signals`: 蕾缪安 S2's Aim, 维伊's AttackWithMergeBall).
+ * @param {Unit} u @param {Unit | null} [target] @param {string | null} [signal]
  */
-export function opShot(u, target = null) {
-  const shot = modeShot(u);
+export function opShot(u, target = null, signal = null) {
+  const shot = modeShot(u, signal);
   if (!shot || shot.move === 'OTHER') return undefined;   // a movement the extract does not read (丰川祥子's notes)
   if (shot.combat && target && target.blockedBy === u) return NO_FLIGHT;
   return shot;
@@ -1434,22 +1435,24 @@ export function opShot(u, target = null) {
 /**
  * The shot record of the attack mode `u` is in (opShot), undefined = not read. A 要塞's blow (profile `_fortressMelee`: at the
  * enemy it blocks or one on its own tile) reads its `combat` (the blow fires no projectile) and `melee` (it fires this one).
- * @param {Unit} u
+ * `signal`: as opShot's.
+ * @param {Unit} u @param {string | null} [signal]
  */
-function modeShot(u) {
+function modeShot(u, signal = null) {
   const s = u.def?.shot;
   if (u.def?.type === 'token') return tokenSkillShot(u) ?? tokenShot(u);
   if (!s) return undefined;
   const i = u.def.skill?.index;
-  return (u.skill && u.skill.active && !u.skill.spec?.baseClip && Number.isInteger(i) ? s.skills[i] : null) || s.base;
+  const m = (u.skill && u.skill.active && !u.skill.spec?.baseClip && Number.isInteger(i) ? s.skills[i] : null) || s.base;
+  return (signal ? m?.signals?.[signal] : null) ?? m;
 }
 /**
  * Is `u`'s attack on `t` a projectile that carries the ATK it was fired with (the mode's shot record `cached`, whatever its
  * movement)? The blocked attack of a mode whose `combat` fires none does not.
- * @param {Unit} u @param {Unit} t
+ * @param {Unit} u @param {Unit} t @param {string | null} [signal]
  */
-function firesCached(u, t) {
-  const s = modeShot(u);
+function firesCached(u, t, signal = null) {
+  const s = modeShot(u, signal);
   return !!s?.cached && !(s.combat && t.blockedBy === u);
 }
 /**
@@ -1523,7 +1526,7 @@ export function modelLr(e) {
  * attack counts, its SP, its bullet and the 'attack' hook with it, and hits nobody). opts: { noAmmo, signal, k } (Battle.forceAttack), spell (a kit's later spell),
  * shot (the record of the projectile it fires in place of the mode's: 蕾缪安 S2's Aim), at (the swing's `at`: with no target left
  * it fires its projectile there — shootAt; the profile's `afterAttack` gets it for its later spells).
- * @param {{ noAmmo?: boolean, signal?: string | null, k?: import('./damage.js').SoundKeys | null, spell?: number, shot?: ReturnType<typeof opShot>, at?: { x: number, y: number } } | null} [opts]
+ * @param {{ noAmmo?: boolean, signal?: string | null, k?: import('./damage.js').SoundKeys | null, spell?: number, at?: { x: number, y: number } } | null} [opts]
  * @param {Battle} b @param {Unit} u @param {AttackProfile} prof @param {Unit[]} targets
  */
 export function performAttack(b, u, prof, targets, opts = null) {
@@ -1566,7 +1569,7 @@ function strikeAll(b, u, prof, targets, opts) {
   if (!targets.length) {
     const at = ranged ? opts?.at : null;
     emptySpell(b, u, vis, opts?.signal, k, spell, at, attackId);
-    if (at) shootAt(b, u, prof, at, { isSkill, index: 0, attackId, energy: 0 });
+    if (at) shootAt(b, u, prof, at, { isSkill, index: 0, attackId, energy: 0, ...(opts?.signal ? { signal: opts.signal } : {}) });
   }
   for (let i = 0; i < targets.length; i++) {
     const t = targets[i];
@@ -1580,7 +1583,7 @@ function strikeAll(b, u, prof, targets, opts) {
     // hit is of (docs/rules/audio.md 「공격 소리 신호」 「나는 중인 공격」)
     b._ev(['atk', u.id, t.id, vis, opts?.signal || null, null, null, spell, k ?? null, tokenShotMode(u) || null, null, attackId]);
     // the official shot of this attack (opShot): its flight time, or none (the hit at the strike)
-    const shot = ranged ? opts?.shot ?? opShot(u, t) : undefined;
+    const shot = ranged ? opShot(u, t, opts?.signal) : undefined;
     if (isHeal) {
       // a heal shot heals as it reaches its ally (赫默's projectile_silent); one that died meanwhile is not healed
       const on = !!(u.skill && u.skill.active);
@@ -1590,7 +1593,7 @@ function strikeAll(b, u, prof, targets, opts) {
       continue;
     }
     const info = { isSkill, index: i, attackId, energy: i === 0 ? energy : 0, ...(opts?.signal ? { signal: opts.signal } : {}),
-      ...((opts?.shot ? opts.shot.cached : firesCached(u, t)) ? { cachedAtk: { atk: u.s.atk, atkScaleMul: u.s.atkScaleMul } } : {}) };
+      ...(firesCached(u, t, opts?.signal) ? { cachedAtk: { atk: u.s.atk, atkScaleMul: u.s.atkScaleMul } } : {}) };
     const foe = t.side === 'enemy' || b.isAllyTarget(t);
     if (foe && prof.passShot) {
       throwPassShot(b, u, prof, t, info);
@@ -1659,7 +1662,7 @@ function strikeAll(b, u, prof, targets, opts) {
  */
 function shootAt(b, u, prof, at, info) {
   if (prof.projectile === 'boomerang') { throwBoomerang(b, u, prof, null, info, at); return; }
-  const shot = opShot(u);
+  const shot = opShot(u, null, info.signal);
   if (shot && !(shot.speed > 0)) return;
   const cachedAtk = shot?.cached ? { atk: u.s.atk, atkScaleMul: u.s.atkScaleMul } : undefined;
   b.addProjectile({ from: u, to: { x: at.x, y: at.y }, speed: shot ? shot.speed : (/** @type {Readonly<Record<string, number>>} */ (PROJECTILE_SPEEDS)[String(prof.projectile)] ?? PROJECTILE_SPEED),

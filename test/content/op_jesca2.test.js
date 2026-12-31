@@ -333,11 +333,16 @@ test('S3 shell: with her shield next to her at the cast it flies ahead at 5 tile
     const atk = u.s.atk;
     // the shell cuts her swing and clears her attack cooldown (InterruptCharacterAttack _resetAndClearCD) — not a restart
     assert.ok(h.runUntil(() => (u.mem.jescaShells?.length ?? 0) > 0, 1), `${label(f)}: the shell is fired`);
-    // its speed is projectile_chr_jesca2_s3_bomb's record (data `shot.named`, kits/shared/tier1.js namedRec), and it rides the event
-    const rec = u.def.raw.shot.named.projectile_chr_jesca2_s3_bomb;
+    // its speed and muzzle are her ExtraBomb's record (data `shot.skills[2].signals`), and the speed rides the event
+    const rec = u.def.shot.skills[2].signals.ExtraBomb, own = u.def.attackAnim.skills[2];
+    assert.equal(rec.key, 'projectile_chr_jesca2_s3_bomb', label(f));
+    approx(u.def.raw.shot.skills[2].signals.ExtraBomb.at, own.hit, `${label(f)}: its clip strikes when the attack's does (bombTurn is timed by the attack's)`, 1e-3);
     assert.equal(rec.speed, 5, `${label(f)}: the record's _speed`);
     assert.equal(h.eventsOf('fx').find((x) => x[1] === 'bombardShell' && x[4].id === u.id)?.[4].speed, rec.speed, `${label(f)}: the event's speed (render/fx/kitofficial.js 'bombardShell')`);
-    assert.ok(u.atkCd === 0 && !u.swing, `${label(f)}: her attack is ready at once (cooldown ${u.atkCd})`);
+    // it is her attack turn: the next attack comes one interval later
+    assert.ok(u.atkCd > u.s.interval - 0.2 && !u.swing, `${label(f)}: the shell took the attack turn (cooldown ${u.atkCd} of ${u.s.interval})`);
+    const shell = u.mem.jescaShells[0];
+    assert.ok(shell.x > u.x + 0.5, `${label(f)}: it leaves her muzzle, not her tile's centre (${shell.x} from ${u.x})`);
     assert.ok(h.runUntil(() => bombHits(h, u).length > 0, 2), `${label(f)}: the shell lands`);
     // from (10, 4) to the enemy at (10, 7): it touches it 0.5 before, at x 6.5, i.e. 2.5 tiles in 0.5 s
     approx(h.hooksOf('damaged').find((c) => c.dmg?.tags?.includes('jesca2:bomb')).t, 0.5 + h.hooksOf('skillStart').find((c) => c.unit === u).t, `${label(f)}: flight time`, 0.1);

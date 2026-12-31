@@ -319,3 +319,22 @@ test('a mode\'s other shot is its own record, in the sim and the view alike: 蕾
   assert.equal(viewOpShot(raw, true, 1, null, null, null).key, raw.shot.skills[1].key);
   assert.equal(viewOpShot(raw, true, 0, null, null, 'Aim').key, raw.shot.skills[0].key, 'a mode without that ability: its own');
 });
+
+test('every ability of an attack group that shoots a projectile of its own: the sim and the view fly its record by the attack\'s signal', () => {
+  const seen = [];
+  for (const [id, raw] of Object.entries(chess)) {
+    [raw.shot?.base, ...(raw.shot?.skills ?? [])].forEach((mode, k) => {
+      for (const [name, r] of Object.entries(mode?.signals ?? {})) {
+        const i = k - 1, def = ds.getChess(id);
+        if (i >= 0 && !raw.shot.skills[i]) continue;
+        const u = { def: { ...def, skill: { ...def.skill, index: i } }, skill: i >= 0 ? { active: true, spec: {} } : null };
+        assert.equal(opShot(u, null, name).key, r.key, `${raw.charId} ${name}: the sim (server/sim/ai.js opShot — docs/rules/sim.md 「공격 묶음의 다른 능력」)`);
+        assert.notEqual(opShot(u, null).key, r.key, `${raw.charId}: without the signal the attack's own`);
+        assert.equal(viewOpShot(raw, i >= 0, i, null, null, name).key, r.key, `${raw.charId} ${name}: the view`);
+        if (r.speed > 0) assert.ok(Array.isArray(r.from?.F), `${raw.charId} ${name}: it leaves a posed point`);
+        seen.push(name);
+      }
+    });
+  }
+  for (const n of ['Aim', 'Attack_B', 'Special', 'S3FireToToken']) assert.ok(seen.includes(n), n);
+});

@@ -697,7 +697,7 @@ export const KIT_OFFICIAL = {
   // defaultModeFx ends it at the start, this plays it again until the end)
   // 涤火杰西卡 S3's shell (kits/ops/op-jesca2.js): ExtraBomb's `_castEffects` as it fires, projectile_chr_jesca2_s3_bomb's
   // `_mainEffect` along its flight to the end point of her range ('bombardShell' x / y) at its record's speed (the event's `speed`,
-  // the kit's namedRec; none: not drawn), and its `_effectsWhenStop` where it stops — the first enemy it touches, often before
+  // the kit's ExtraBomb record; none: not drawn), and its `_effectsWhenStop` where it stops — the first enemy it touches, often before
   // that end point ('bombard' x / y), which ends the flight
   bombardShell: {
     jesca2: cite(['char_1034_jesca2/Modes/S3/Body/Attack/ExtraBomb', 'projectile_chr_jesca2_s3_bomb'], (o) => (Number(o.speed) > 0 ? {

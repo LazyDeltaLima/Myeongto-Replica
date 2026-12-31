@@ -50,11 +50,11 @@
 // - S3 饱和迸射 (MANUAL, 20 发弹药, data ACTIVE_RANGE on its 2-2 + 1): 攻击距离 +ability_range_forward_extend, attack interval
 //   +base_attack_time (0.6 s), ATK +atk, DEF +jesca2_s_3[def].def; her shields on x-5 DEF +jesca2_s_3_token[def].def. While
 //   a shield stands next to her (the mark: at the cast, or a shield deployed during the skill — at most one pending), she
-//   fires a shell as soon as she is not stunned / frozen / asleep / disarmed: an attack that spends no bullet, cuts her
-//   swing and leaves her attack ready at once (jesca2_s_3[bomb] InterruptCharacterAttack _resetAndClearCD — the cooldown
-//   is cleared, not restarted; confirmed in the official client); it flies at its record's speed (BOMB) from her
-//   position to the centre of the farthest tile straight ahead of her current range, hits the first enemy it touches
-//   (BOMB_HIT_RADIUS, ground or air) or the end point, and explodes: every selectable enemy within
+//   fires a shell as soon as she is not stunned / frozen / asleep: jesca2_s_3[bomb] cuts her swing and clears her attack
+//   cooldown (InterruptCharacterAttack _resetAndClearCD — cleared, not restarted; confirmed in the official client), and
+//   ExtraBomb, the first child of her attack group, takes that attack turn (bombTurn: no bullet spent, the next attack one
+//   interval later); the shell flies at its record's speed from her muzzle (EXTRA_BOMB) to the centre of the farthest tile
+//   straight ahead of her current range, hits the first enemy it touches (its `radius`, ground or air) or the end point, and explodes: every selectable enemy within
 //   attack@extrabomb.projectile_range is stunned attack@extrabomb.stun s, then takes attack@extrabomb.atk_scale × her ATK
 //   then (AdvancedApplyDamage without `_forceUseProjectileCachedAtk`), physical (普通伤害, dodgeable) — the stun lands even when it dodges the damage: the stun is the ExtraBomb
 //   ability's _activeBuffs, the shell itself adds none (_dontAddBuffs) and emits projectile_chr_jesca2_s3_explosion, which
@@ -62,7 +62,8 @@
 //   filter is her own hit-rate roll at the cast, not the target's dodge). Confirmed in the official client. The skill's
 //   end drops a pending shell.
 
-import { num, talentBb, traitBb, moduleOn, skillRec, batMod, up, giveSp, installReveal, tellDir, onDamagedOrVoid, namedRec, shotRecord, skillBbOf, skillOn } from '../shared/tier1.js';
+import { num, talentBb, traitBb, moduleOn, skillRec, batMod, up, giveSp, installReveal, tellDir, onDamagedOrVoid, shotPath, shotRecord, skillBbOf, skillOn } from '../shared/tier1.js';
+import { opShot } from '../../../ai.js';
 import { offsetTile, dirFromDelta, dirVec } from '../../../dir.js';
 import { isHpLoss } from '../../../damage.js';
 import { hypot } from '../../../detmath.js';
@@ -80,8 +81,10 @@ const S2 = 'skchr_jesca2_2';
 const S3 = 'skchr_jesca2_3';
 /** Her summon 机动盾牌 (talent 灵活应变). */
 export const SHIELD = 'token_10032_jesca2_jckshd';
-/** S3 shell: its projectile, whose flight speed (tiles / s, `_speed` 5) is its record's (data `shot.named`, kits/shared/tier1.js
- *  namedRec), and its collision radius its `Selector` CircleCollider2D's (the record's `radius` 0.5, shotRecord; PRTS 备注 「碰撞半径0.5」). */
+/** The ExtraBomb child of S3's attack group, which fires the shell: the name of its projectile's record (data `shot.skills[2].signals`). */
+const EXTRA_BOMB = 'ExtraBomb';
+/** S3 shell: its projectile, whose flight speed (tiles / s, `_speed` 5) and muzzle are its record's (EXTRA_BOMB), and its
+ *  collision radius its `Selector` CircleCollider2D's (the record's `radius` 0.5, shotRecord; PRTS 备注 「碰撞半径0.5」). */
 const BOMB = 'projectile_chr_jesca2_s3_bomb';
 /** The shell's explosion radius when the blackboard lacks it (PRTS "爆炸半径1.7"). */
 const BOMB_BLAST_FALLBACK = 1.7;
@@ -180,28 +183,47 @@ function shieldKit(owner, { s1Ext }) {
 }
 
 /**
- * S3's shell: from her tile straight ahead to the centre of the farthest tile of her current range, at BOMB's record speed; the
- * first selectable enemy within its collider's radius (`hitR`, ground or air) or the end point sets it off.
+ * S3's shell as her attack's turn (the profile's `attackTurn`, ai.js startTurn): ExtraBomb, the first child of the S3 mode's attack
+ * group, casts while she holds jesca2_s_3_trigger[extra_bomb] (`unit.mem.jescaExtra`), with or without an enemy, and takes the
+ * attack interval as an attack does. Its clip Skill_3_Skill has the length and the OnAttack frame of the attack's Skill_3_Loop, so
+ * the turn is timed by the attack's own. The tile is the start's (`_selectTargetTiming` 0); the buff goes at the strike
+ * (ActionToOwner on ON_SPELL_ON), so a stun before it leaves the shell for the next turn.
  * @param {Battle} battle @param {Unit} unit @param {Bb} b3
  */
-function fireBomb(battle, unit, b3) {
+function bombTurn(battle, unit, b3) {
+  if (!unit.mem.jescaExtra || !skillOn(unit, S3)) return null;
   const [fr, fc] = dirVec(unit.dir);
   const k = farthestAhead(unit.liveRangeGrid);
+  const to = { x: unit.tileC + fc * k, y: unit.tileR + fr * k };
+  return {
+    start: (/** @type {{ action: number }} */ t) => {
+      battle._ev(['face', unit.id, 'D']);   // `_faceToTile`: the tile is straight ahead
+      // Skill_3_Skill over the cast (render SIGNAL_CLIPS: the S3 role's `signals`) with its START sound; its cast effect comes with the shell
+      battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, src: unit.id, k: 'jesca2:s3shell', signal: 'extraBomb', t: t.action });
+    },
+    strike: () => { unit.mem.jescaExtra = false; fireBomb(battle, unit, b3, to); },
+  };
+}
+
+/**
+ * The shell leaves her muzzle straight for `to`, the centre of the farthest tile of her range, at its record's speed; the
+ * first selectable enemy within its collider's radius (`hitR`, ground or air) or the end point sets it off.
+ * @param {Battle} battle @param {Unit} unit @param {Bb} b3 @param {{ x: number, y: number }} to
+ */
+function fireBomb(battle, unit, b3, to) {
+  const { speed, ends, flight } = shotPath(unit, opShot(unit)?.signals?.[EXTRA_BOMB], to);
   const bomb = {
-    x: unit.x, y: unit.y, tx: unit.tileC + fc * k, ty: unit.tileR + fr * k,
+    x: unit.x + ends.from[0], y: unit.y + ends.from[1], tx: to.x, ty: to.y,
     scale: num(b3['attack@extrabomb.atk_scale'], 2.5),
     radius: num(b3['attack@extrabomb.projectile_range'], BOMB_BLAST_FALLBACK),
     stun: num(b3['attack@extrabomb.stun'], 5),
-    speed: namedRec(unit, BOMB).speed,
+    speed,
     hitR: Number(shotRecord(unit, BOMB).radius),
   };
   if (!(bomb.hitR > 0)) throw new Error(`${unit.def?.charId}: ${BOMB} without its collider radius (tools/local-extract/op_projectiles.py collider_radii)`);
   (unit.mem.jescaShells ??= []).push(bomb);
-  // jesca2_s_3[bomb] InterruptCharacterAttack (_resetCD, then _resetAndClearCD): her swing is cut and her attack is ready
-  // at once (Ability.ResetCooldown(false): no wait for the first period — confirmed in the official client)
-  unit.swing = null; unit.castLeft = 0; unit.atkCd = 0;
   // `speed`: the view flies the shell's `_mainEffect` at it (render/fx/kitofficial.js 'bombardShell')
-  battle.fx('bombardShell', { x: bomb.tx, y: bomb.ty, id: unit.id, r: bomb.radius, t: hypot(bomb.tx - bomb.x, bomb.ty - bomb.y) / bomb.speed, speed: bomb.speed, signal: 'extraBomb', attackTurn: 1, k: 'jesca2:s3shell' });
+  battle.fx('bombardShell', { x: bomb.tx, y: bomb.ty, id: unit.id, r: bomb.radius, t: flight, speed });
 }
 
 /** Move the shells one tick; a shell touching an enemy or reaching its end point explodes. @param {Battle} battle @param {Unit} unit @param {number} dt */
@@ -250,6 +272,7 @@ export default {
     /** @param {Unit} unit */
     const shieldDef = (unit) => (skillOn(unit, S1) ? num(b1.def) : 0) + (skillOn(unit, S3) ? num(b3['jesca2_s_3_token[def].def']) : 0);
     return {
+      trait: { attackTurn: (/** @type {Battle} */ battle, /** @type {Unit} */ unit) => bombTurn(battle, unit, b3) },
       skills: {
         [S1]: { kind: 'toggle', mods: { atkPct: num(b1.atk), defPct: num(b1.def) } },
         [S2]: {
@@ -263,7 +286,7 @@ export default {
           targeting: { rangeExtend: num(b3.ability_range_forward_extend, 1) },
           mods: { atkPct: num(b3.atk), defPct: num(b3['jesca2_s_3[def].def']), batPct: batMod(b3.base_attack_time, chess) },
           onStart({ battle, unit }) { unit.mem.jescaBomb = !!markOf(battle, unit); },
-          onEnd({ unit }) { unit.mem.jescaBomb = false; },
+          onEnd({ unit }) { unit.mem.jescaBomb = false; unit.mem.jescaExtra = false; },
         },
       },
       talents: [
@@ -327,10 +350,13 @@ export default {
               battle.addBuff(t, { key: SHIELD_SKILL_KEY, mods: { defPct: want }, source: unit, tags: ['skill'] });
             } else if (!(want > 0) && has) battle.removeBuff(t, SHIELD_SKILL_KEY);
           }
-          // S3's shell: fired as soon as she can attack (not stunned / frozen / asleep, not disarmed), shells in flight move
-          if (unit.mem.jescaBomb && skillOn(unit, S3) && unit.canAct && !unit.s.flags.disarm) {
+          // jesca2_s_3[bomb], once she is not stunned / frozen / asleep: InterruptCharacterAttack (_resetCD, then
+          // _resetAndClearCD: Ability.ResetCooldown(false), no wait for the first period — confirmed in the official client) cuts
+          // her swing and readies her attack, whose next turn the shell then takes (bombTurn)
+          if (unit.mem.jescaBomb && skillOn(unit, S3) && unit.canAct) {
             unit.mem.jescaBomb = false;
-            fireBomb(battle, unit, b3);
+            unit.mem.jescaExtra = true;
+            unit.swing = null; unit.castLeft = 0; unit.atkCd = 0;
           }
           flyShells(battle, unit, c.dt ?? battle.dt);
         }, { owner: unit });

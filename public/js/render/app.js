@@ -2483,8 +2483,7 @@ export async function createFieldView(host, options = {}) {
           if (v && 'hauled' in v) { v.hauled = Number(e[4].dur) || 0; if (Number(e[4].lr) && v.enemyModel && !v.ownFace) v.visFacing = Number(e[4].lr) < 0 ? -1 : 1; }
         }
         // an attack behaviour that strikes nothing (fx `signal`, over `t` game s when given: 秘术师 'mysticStore', 凯尔希·思衡托's
-        // S3 take-off; `attackTurn`: over the attack interval, the fx's `t` being something else — 涤火杰西卡's shell flight; `own`: at
-        // speed 1, held `t` at most — 凛御银灰 S3's BirdAura), a strike just made (`strike`: 焰尾's 前锋剑术) or a channel held while `on` (蕾缪安 S2's aim, `on` 1 / 0)
+        // S3 take-off, 涤火杰西卡 S3's shell; `own`: at speed 1, held `t` at most — 凛御银灰 S3's BirdAura), a strike just made (`strike`: 焰尾's 前锋剑术) or a channel held while `on` (蕾缪安 S2's aim, `on` 1 / 0)
         // → its role's `signals` clip, UnitView.onSignalFx
         // 2026-11-12: an enemy ability cast in a clip of its own (fx 'enemySkill' { id, ability } — UnitView.onEnemySkill: a
         // skill's three-part channel or its one clip from the data's `skillCast`) — its channel over `dur` or held (`hold`) to

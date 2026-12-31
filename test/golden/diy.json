@@ -4502,20 +4502,20 @@
       "bossHpLeft": null,
       "rngDraws": 2,
       "errors": {"count":0,"kinds":[]},
-      "players": {"p1":{"killed":3,"total":78,"perfect":false,"leaks":75,"leaksUncounted":0,"coins":0,"dmg":95017,"bossDmg":0,"heal":0,"deaths":4,"layerGains":{}}},
+      "players": {"p1":{"killed":3,"total":78,"perfect":false,"leaks":75,"leaksUncounted":0,"coins":0,"dmg":94539,"bossDmg":0,"heal":0,"deaths":4,"layerGains":{}}},
       "units": [
-        ["p1",1,"op","chess_char_6_diy1_b",2,"none",0,0,109,1,34379,7184,0,37,1],
-        ["p1",2,"op","chess_char_6_diy2_b",0,"none",0,0,94,2,60638,5882,0,39,2],
-        ["p1",3,"token","token_10032_jesca2_jckshd",null,null,3545,0,110,0,0,0,0,0,null],
+        ["p1",1,"op","chess_char_6_diy1_b",2,"none",0,0,107,1,33902,7184,0,35,1],
+        ["p1",2,"op","chess_char_6_diy2_b",0,"none",0,0,92,2,60638,5882,0,39,2],
+        ["p1",3,"token","token_10032_jesca2_jckshd",null,null,3545,0,108,0,0,0,0,0,null],
         ["-","~1","device","trap_1105_accrate",null,null,100,1,1,0,0,0,0,0,null],
         ["-","~2","device","trap_1105_accrate",null,null,100,1,2,0,0,0,0,0,null],
         ["-","~3","device","trap_1105_accrate",null,null,100,1,3,0,0,0,0,0,null]
       ],
-      "enemies": {"enemy_1166_dusbr_2":[26,2,24,3124,29882],"enemy_1170_dushld_2":[26,1,25,2941,35113],"enemy_9011_acrefr":[26,0,26,7001,30021]},
-      "hooks": [1,87,5587,158,158,178,177,2,7,84,3,3,20,2168,19,11,78,75,1,7,0,0,1],
-      "events": {"atk":159,"deploy":6,"die":9,"dmg":177,"engage":2,"fx":13,"leak":75,"skill":6,"spawn":84,"status":170,"swing":161,"voidHit":1},
-      "fx": {"bombard":1,"bombardShell":1,"buff":2,"dodge":1,"evadeReady":2,"phase":1,"turnDir":5},
-      "snaps": "4050e248 8d838858 bca62fe7 32961604 f68e735d a09ed8f0 9ef52ba6 d829943e b7fbee4e 6b337d77 2b2b77a6 c5dc5e6c a43543bb f1b3a9dd 780895d3 c2834f9f 4fb834ea a39972b9 1cf1e848"
+      "enemies": {"enemy_1166_dusbr_2":[26,2,24,3124,27946],"enemy_1170_dushld_2":[26,1,25,2941,35113],"enemy_9011_acrefr":[26,0,26,7001,31481]},
+      "hooks": [1,87,5587,156,156,176,175,2,7,84,3,3,20,2114,19,11,78,75,1,7,0,0,1],
+      "events": {"atk":157,"deploy":6,"die":9,"dmg":175,"engage":2,"face":1,"fx":14,"leak":75,"skill":6,"spawn":84,"status":170,"swing":160,"voidHit":1},
+      "fx": {"bombard":1,"bombardShell":1,"buff":2,"dodge":1,"evadeReady":2,"kitHit":1,"phase":1,"turnDir":5},
+      "snaps": "4050e248 8d838858 c15456c8 aa5393d9 bbb1f092 07881585 d9cf596b c78924b4 35b0f487 d3edfe3a ff6271a7 880e4409 acdca28e 3a7e2764 f3778d26 910c1c92 e6d99dd7 0f9a24f0 7f8ffced"
     },
     "diy-summon-bgsnow": {
       "about": "chen3/S1 bgsnow/S3 token_10026_bgsnow_subbow",

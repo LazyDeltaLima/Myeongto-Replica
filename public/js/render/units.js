@@ -2447,11 +2447,11 @@ export class UnitView {
 
   /**
    * An fx of the sim that carries a `signal` for this unit (render/app.js): its fields for onSignal — `t` the clip's game s
-   * unless `attackTurn` (then over the attack interval), `strike`, `on`, `own`.
-   * @param {{ signal?: unknown, t?: unknown, attackTurn?: unknown, strike?: unknown, on?: unknown, own?: unknown }} o
+   * (none: over the attack interval), `strike`, `on`, `own`.
+   * @param {{ signal?: unknown, t?: unknown, strike?: unknown, on?: unknown, own?: unknown }} o
    */
   onSignalFx(o) {
-    this.onSignal(o.signal, !o.attackTurn && Number(o.t) > 0 ? Number(o.t) : null, !!o.strike, o.on ?? null, !!o.own);
+    this.onSignal(o.signal, Number(o.t) > 0 ? Number(o.t) : null, !!o.strike, o.on ?? null, !!o.own);
   }
 
   /**

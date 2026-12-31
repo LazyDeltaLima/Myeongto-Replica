@@ -3138,7 +3138,11 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   `char_points.py`가 `_down`의 점을 `D`로 읽고(`D_Muzzle`·`F_D_Light` 본), `mount-poses.mjs`가 아래 골격(`<묶음>/down`)을 세워 `from.D`와 `by: 'third'`(면의 `third`, `facesDown`)를 낸다. 아래로 배치하면 탄이 떠나는 자리가 앞 총구 (0.402, 0.457)에서
   (0.004, 0.141)칸으로 바뀐다. 명중점은 세 면이 같은 자리다(다르면 `opHitAt`이 멈춤). 아래 모델의 타격 시각이 앞과 다르거나 아래 클립까지 있는 소환물이 생기면 `shotSides`가 멈춘다. 렌더도 켜진 면의 점을 읽는다(`fxpoints.js drawnFace`·`pointSides`).
   재발 방지: `test/sim/mount-points.test.js`(아래 모델이 있는 소환물 전수)·`test/content/op_ironmn.test.js`(실제 시전의 비행 시간).
-- **공격 묶음의 다른 능력이 쏘는 탄**: 르무엔 S2의 조준 `Aim`처럼 제 채널 클립으로 쏘는 자식은 그 모드 기록의 `signals`에 능력 이름으로 실리고(`op_projectiles.py siblings`), 끝 클립의 사건 시각의 총구를 쓴다. 시뮬은 키트가, 렌더는 'atk' 사건의 5번째 칸(능력 이름)으로 같은 기록을 읽는다(`speeds.js opShot`).
+- **공격 묶음의 다른 능력이 쏘는 탄**: 공격과 다른 제 투사체를 쏘는 자식은 그 모드 기록의 `signals`에 능력 이름으로 실린다(`op_projectiles.py siblings`; 드론·저지 공격은 빼고, 사건을 안 기다리는 자식이면 멈춤).
+  떠나는 자리는 제 클립이 있으면 그 클립의 OnAttack 시각의 총구(르무엔 S2 `Aim`의 끝 클립, 제시카 더 리버레이티드 S3 `ExtraBomb`, 엑시아 더 뉴 커버넌트 `S3FireToToken`·`S1_Burst`), 공격과 같은 클립이면 공격의 것
+  (비이 `AttackWithMergeBall`, 켈시 에스페란타 S2 `HealAlly`, 루멘 S3 `Special`, 토스카 `T2Attack` — 속도·점도 공격과 같다). 로즈몬티스 `Attack_B`와 토가와 사키코 `RangedAlways`는 속도 0이라 자리가 없다.
+  시뮬(`ai.js opShot`)과 렌더(`speeds.js opShot`) 모두 그 공격의 신호('atk' 사건의 5번째 칸)로 기록을 고르고, 키트가 스스로 날리는 제시카의 포탄은 `shotPath`로 읽는다.
+  재발 방지: `test/sim/op-shot.test.js` 「every ability of an attack group …」(전수).
 - **스킬의 제 투사체는 제 능력의 클립에서**(2026-12-11; 전: 채널 클립 스킬 넷 말고는 일반 공격 클립의 자세): 다음 공격을 바꾸거나 따로 시전하는 스킬의 `shot.skills[i]`(혼 S1, 아스트젠 더
   라이트체이서 S2 `Skill_2` 0.633초 …, 45명)는 그 투사체를 쏘는 능력의 클립과 타격 시각 `clip`·`at`(`throwClip` — `shot.throws`와 같은 함수)의 자세로 `from`을 잡는다. 시전 기록의 능력과 쏘는 능력이 다르면
   (혼 S1: 저지 공격 `Skill_1_A`, 포탄 `Skill_1_B`) 쏘는 쪽의 `_animKey`(`op_projectiles.py` `anim`). 클립이나 시각을 못 찾으면 build-data가 멈춘다.

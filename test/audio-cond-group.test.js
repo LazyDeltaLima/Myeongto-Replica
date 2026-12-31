@@ -98,7 +98,7 @@ describe('attack groups with a condition per child', () => {
     const heard = (ev) => { a.played.length = 0; a.handleBattleEvents(ev); return [...a.played]; };
     heard([['skill', 1, 1], ['skill', 4, 1]]);
     assert.deepEqual(heard([swing(1)]), ['p_atk_pistolcarbin_s'], '涤火杰西卡 S3: the plain shot');
-    assert.ok(heard([fxEvent('bombardShell', { id: 1, x: 0, y: 0, t: 1, k: 'jesca2:s3shell' })]).includes('p_atk_navalgun_n'), 'its ExtraBomb child sounds at the shell');
+    assert.ok(heard([fxEvent('kitHit', { id: 1, x: 0, y: 0, t: 1, k: 'jesca2:s3shell', signal: 'extraBomb' })]).includes('p_atk_navalgun_n'), 'its ExtraBomb child sounds at the shell');
     assert.deepEqual(heard([swing(4)]), ['p_atk_richfan_n'], '琳琅诗怀雅 S1: the plain attack');
     assert.deepEqual(heard([['fx', 'swire2Heal', 0, 0, { id: 4, k: 'swire2:heal' }]]), ['p_atk_richfan_d']);
     assert.deepEqual(heard([['fx', 'coin', 0, 0, { id: 4, heal: 2, skill: 'swire2_1', k: 'swire2:healhit' }]]), ['p_imp_richfan_d']);

@@ -4306,7 +4306,7 @@ function tokenAttackAnim(ctx, tokenId) {
  * scatters on its reach — 空弦 S1; `cached` 1: its damage is the ATK it was fired with, op_projectiles.py cached_flags), or `{ move: 'NONE', speed: 0 }` without
  * a key when the attack has no projectile (its hit lands at the strike); `combat: 1` = the mode attacks the enemies it
  * blocks with a blocked ability that has none (拉普兰德's `Body/Combat`); `drone` = a 驭械术师's attached drones' projectiles; `melee` = the projectile its blocked ability fires
- * instead (号角 S2's `BlockedRangedAttack`); `signals` { ability: shot } the ones other abilities of its attack group shoot (蕾缪安 S2's Aim); `face` = the firing ability's facing flag when not 1 (abilityFace: the mode attack's
+ * instead (号角 S2's `BlockedRangedAttack`); `signals` { ability: shot } the ones other abilities of its attack group shoot (蕾缪安 S2's Aim, 涤火杰西卡 S3's ExtraBomb; server/sim/ai.js opShot takes one by the attack's signal); `face` = the firing ability's facing flag when not 1 (abilityFace: the mode attack's
  * local-attack-timing.json one, a skill's own ability's op_projectiles.py one) — the model side its muzzle is on (shared/shotFlight.js shotEnds). A skill's own flying shot carries `clip` / `at`, the clip and clip time its
  * ability lets it go at (throwClip). server/sim/ai.js opShot times the hit by it,
  * render/fx/speeds.js opProjSpeed draws it over the same time. null when the operator was not read.
@@ -4337,18 +4337,24 @@ function opShot(ctx, charId, charSkills) {
     const i = Array.isArray(timing?.modes) ? timing.modes.indexOf(t.modes?.[m]) : -1;
     return i >= 0 ? abilityFace(timing.attack?.[i]) : {};
   };
-  // the other abilities of a mode's attack group that shoot out of a channel of their own (op_projectiles.py siblings: 蕾缪安 S2's
-  // Aim), by name: each leaves at the OnAttack event of its end clip on the side that shows
+  // the other abilities of a mode's attack group that shoot a projectile of their own (op_projectiles.py siblings), by name. One
+  // with a clip of its own leaves at that clip's OnAttack event on the side that shows — a channel's end clip (`end`: 蕾缪安 S2's
+  // Aim), its `_animKey`'s (`anim`: 涤火杰西卡 S3's ExtraBomb) —, one without (`clip` absent) as the mode's attack does (维伊's
+  // AttackWithMergeBall). `i`: the skill whose mode it is, −1 the Default one
   const spine = ctx.manifest.chars?.[charId]?.spine;
-  const signals = (list) => {
+  const signals = (list, i) => {
     const out = Object.entries(list ?? {}).map(([name, a]) => {
-      const at = spine?.front?.hits?.[a.end]?.[0], back = spine?.back?.hits?.[a.end]?.[0];
-      if (!Number.isFinite(at) || (spine.back && !Number.isFinite(back))) throw new Error(`${charId} ${name}: no OnAttack event in its end clip ${a.end} — when its projectile leaves is not known (docs/rules/sim.md 「투사체의 출발·도착 점」)`);
-      return [name, { key: a.key, ...(a.mount ? { mount: a.mount } : {}), ...proj(a.key), clip: a.end, at, ...(spine.back && back !== at ? { atBy: { back } } : {}) }];
+      const shot = { key: a.key, ...(a.mount ? { mount: a.mount } : {}), ...proj(a.key), ...abilityFace(a) };
+      const keyed = a.end ?? a.anim;
+      if (keyed === undefined || !fliesFromPoint(shot)) return [name, shot];
+      const clip = [keyed, `${keyed}_Loop`].find((n) => spine?.front?.animations?.[n] > 0);
+      const at = spine?.front?.hits?.[clip]?.[0], back = spine?.back?.hits?.[clip]?.[0];
+      if (!Number.isFinite(at) || (spine.back && !Number.isFinite(back))) throw new Error(`${charId} ${name}: no OnAttack event in its clip ${keyed || '(none)'} — when its projectile leaves is not known (docs/rules/sim.md 「투사체의 출발·도착 점」)`);
+      return [name, { ...shot, clip, at, ...clipStrikes(ctx, charId, i, clip) }];
     });
     return out.length ? { signals: Object.fromEntries(out) } : {};
   };
-  const rec = (m) => {
+  const rec = (m, i = -1) => {
     if (!Number.isInteger(m) || m < 0 || m >= t.attack.length) return null;
     // a mode whose attack ability was not read (a skill that attacks through its kit: 灵知 S2): not the Default's shot
     if (none.has(m)) return m > 0 ? { move: 'OTHER', speed: 0 } : null;
@@ -4357,7 +4363,7 @@ function opShot(ctx, charId, charSkills) {
       ? { key: a.key, ...(a.mount ? { mount: a.mount } : {}), ...proj(a.key), ...modeFace(m) }
       : { move: 'NONE', speed: 0 };
     const near = t.melee?.[m];
-    return { ...out, ...(t.combat?.[m] ? { combat: 1 } : {}), ...(near ? { melee: { key: near.key, ...(near.mount ? { mount: near.mount } : {}), ...proj(near.key) } } : {}), ...drones(t.drone?.[m]), ...signals(t.signals?.[m]) };
+    return { ...out, ...(t.combat?.[m] ? { combat: 1 } : {}), ...(near ? { melee: { key: near.key, ...(near.mount ? { mount: near.mount } : {}), ...proj(near.key) } } : {}), ...drones(t.drone?.[m]), ...signals(t.signals?.[m], i) };
   };
   // a skill's own shot (`skills[prefabId]`: its prefab's ability fires it) for a skill with no mode and no table duration —
   // its next attack / its bullets (维什戴尔 S1, 号角 S1); a timed skill's projectile is an ability of its own (`throws`)
@@ -4376,7 +4382,7 @@ function opShot(ctx, charId, charSkills) {
   const skills = [];
   for (let i = 0; i < charSkills.length; i++) {
     const m = attackModeIndex(charId, t.modes, i, skillMode);
-    skills.push(m > 0 ? rec(m) : ownShot(charSkills[i], false, m));
+    skills.push(m > 0 ? rec(m, i) : ownShot(charSkills[i], false, m));
   }
   // (2026-12-09) a timed skill's own projectile, by skill index (null for the others): the one its prefab's ability throws
   // — the kit flies it at its `speed` (미스 크리스틴 S2's spirit, 截云 S2's disc) and the view on its arc (fxgame.js skillShotOut)
@@ -4423,16 +4429,7 @@ function throwClip(ctx, charId, sk, mode) {
   const keys = shoots && shoots !== ab?.anim ? [shoots, `${shoots}_Loop`] : [ab?.clip, ab?.anim, ab?.anim && `${ab.anim}_Loop`, ab?.chan?.begin, ab?.three?.oneshot];
   const clip = keys.find((n) => n && sp?.animations?.[n] > 0);
   const at = ab?.wait === 0 ? ab.pre : sp?.hits?.[clip]?.[0];
-  // `atBy` { back?, down? }: the strike of the clip that side plays where it is another (mount-poses.mjs sideClips); a clip there without
-  // an OnAttack event strikes at its end
-  const by = (n) => {
-    const back = ctx.manifest.chars?.[charId]?.spine?.back, i = (ctx.charTable[charId]?.skills || []).findIndex((x) => x?.skillId === sk?.skillId);
-    const { up, downs } = sideClips(n, sp?.anims?.skills?.[String(i)], back?.anims?.skills?.[String(i)]);
-    const hit = (s, c) => (s?.animations?.[c] > 0 ? Math.round((s.hits?.[c]?.[0] ?? s.animations[c]) * 1000) / 1000 : null);
-    const own = hit(sp, n), d = downs.map(([, c]) => hit(sp, c)).find((x) => x != null), bk = hit(back, up ?? n);
-    const out = { ...(bk != null && bk !== own ? { back: bk } : {}), ...(d != null && d !== own ? { down: d } : {}) };
-    return Object.keys(out).length ? { atBy: out } : {};
-  };
+  const by = (n) => clipStrikes(ctx, charId, (ctx.charTable[charId]?.skills || []).findIndex((x) => x?.skillId === sk?.skillId), n);
   if (row.ability === null && shoots === undefined) {
     const own = mode > 0 ? ctx.attackTiming.ops?.[charId]?.attack?.[mode]?.anim : null;
     const hit = own ? sp?.hits?.[own]?.[0] : undefined;
@@ -4440,6 +4437,20 @@ function throwClip(ctx, charId, sk, mode) {
   }
   if (!clip || !Number.isFinite(at)) throw new Error(`${charId} ${sk.skillId}: no clip and time for the projectile it throws (${JSON.stringify(ab)?.slice(0, 200)}) — tools/assets/local-skill-cast.json, docs/rules/sim.md 「투사체의 출발·도착 점」`);
   return { clip, at: Math.round(at * 1000) / 1000, ...(ab?.wait === 0 ? {} : by(clip)) };
+}
+
+/**
+ * `atBy` { back?, down? } of `clip`, played by skill `i`'s ability (−1: the Default mode's): the strike of the clip that side plays
+ * where it is another time (mount-poses.mjs sideClips); a clip there without an OnAttack event strikes at its end. {} without one.
+ */
+function clipStrikes(ctx, charId, i, clip) {
+  const { front, back } = ctx.manifest.chars?.[charId]?.spine ?? {};
+  const role = (s) => (i >= 0 ? s?.anims?.skills?.[String(i)] : s?.anims?.attack);
+  const { up, downs } = sideClips(clip, role(front), role(back));
+  const hit = (s, c) => (s?.animations?.[c] > 0 ? Math.round((s.hits?.[c]?.[0] ?? s.animations[c]) * 1000) / 1000 : null);
+  const own = hit(front, clip), d = downs.map(([, c]) => hit(front, c)).find((x) => x != null), bk = hit(back, up ?? clip);
+  const out = { ...(bk != null && bk !== own ? { back: bk } : {}), ...(d != null && d !== own ? { down: d } : {}) };
+  return Object.keys(out).length ? { atBy: out } : {};
 }
 
 /**

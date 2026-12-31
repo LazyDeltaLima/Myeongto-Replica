@@ -54,7 +54,7 @@ function replay(h, u, a, seconds, seen = h.events.length) {
       else if (e[0] === 'skill' && e[1] === u.id) a.setSkill(!!e[2]);
       else if (e[0] === 'fx' && e[4]?.id === u.id && typeof e[4].signal === 'string') {
         // render/app.js → UnitView.onSignal
-        const t = !e[4].attackTurn && Number(e[4].t) > 0 ? Number(e[4].t) : null;
+        const t = Number(e[4].t) > 0 ? Number(e[4].t) : null;
         a.signalSwing(e[4].signal, t > 0 ? t : u.s.interval);
         signals.push({ signal: e[4].signal, clip: a.current, n: e[4].n, ts: a.spine?.state?.tracks?.[0]?.timeScale ?? null, t });
       }
@@ -160,8 +160,6 @@ test('涤火杰西卡 S3: the shell plays Skill_3_Skill over her attack time, no
   assert.equal(down.signalSwing('extraBomb', 1.8), true);
   assert.equal(down.current, 'Skill_Down_3_Skill');
 
-  const units = readFileSync(path.join(ROOT, 'public/js/render/units.js'), 'utf8');
-  assert.ok(units.includes('!o.attackTurn && Number(o.t) > 0'), 'UnitView.onSignalFx keeps a fx\'s `t` apart from the signal\'s time');
   const kit = readFileSync(path.join(ROOT, 'server/sim/content/kits/ops/op-jesca2.js'), 'utf8');
-  assert.ok(/'bombardShell'.*signal: 'extraBomb', attackTurn: 1/.test(kit), 'the kit\'s shell fx signals the clip');
+  assert.ok(/signal: 'extraBomb', t: t\.action/.test(kit), 'the kit signals the clip over the cast, not over the shell\'s flight');
 });

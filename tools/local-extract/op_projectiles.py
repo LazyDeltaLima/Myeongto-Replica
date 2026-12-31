@@ -21,8 +21,8 @@ tools/build-data.mjs folds into data/chess.json / data/backups.json (`shot`):
 the list: None) when the mode has no attack ability read; `combat[i]` 1 = the mode has a blocked attack (`Body/Combat`,
 a fortress' `Body/Attack/BlockedMeleeAttack`) without a projectile; `melee` = { mode i: { key, mount } } where a fortress'
 blocked attack fires one of its own (号角 S2's `BlockedRangedAttack`); `drone` = { mode i: [{ key, mount }] } of a 驭械术师's attached drones (drones()), also on
-a skill's entry (至简 S2 `Funnel_s2`); `signals` = { mode i: { ability: { key, mount, end } } } the abilities of its attack group that
-shoot out of a channel of their own (siblings(): 蕾缪安 S2's Aim). `modes` is the prefab's `_modes` order, as
+a skill's entry (至简 S2 `Funnel_s2`); `signals` = { mode i: { ability: { key, mount, face, end | anim } } } the other abilities of
+its attack group that shoot a projectile of their own (siblings(): 蕾缪安 S2's Aim, 涤火杰西卡 S3's ExtraBomb). `modes` is the prefab's `_modes` order, as
 tools/local-extract/attack_timing.py writes it. `skills` = { skill prefabId: { key, mount, anim, combat } }: the projectile a skill's
 own ability fires (battle/prefabs/[uc]skills.ab, the shallowest that names one) — the attack of a skill with no mode
 of its own and no table duration fires it (能天使 S1's projectile_angel); `anim` = that ability's `_animKey` (absent when
@@ -120,23 +120,35 @@ def drones(tree, base, default):
     return [r for _, r in sorted(out, key=lambda x: x[0])]
 
 
-def siblings(tree, p, group, key):
-    """{ability name: shot rec + `end`} of the other abilities of mode `p`'s attack group (the direct children of `group`, the GameObject its
-    `_attack` points at) that shoot a projectile of their own beside the attack's `key` out of a channel of their own — `end` its
-    ThreePartChannelingAnimation's end clip, whose OnAttack event the ability waits for: 蕾缪安 S2's M2Attack/Aim beside its Normal.
-    One that waits for no event stops the run."""
+def face_of(d):
+    """{'face': n} of ability `d`'s facing flag when not 1 (attack_timing.py FACE_FLAGS as it writes them), {} without the fields."""
+    face = next((i + 1 for i, f in enumerate(FACE_FLAGS) if d.get(f)), 0) if any(f in d for f in FACE_FLAGS) else 1
+    return {'face': face} if face != 1 else {}
+
+
+def siblings(tree, p, group, attack, key):
+    """{ability name: shot rec + `end` | `anim`} of the other abilities of mode `p`'s attack group (the direct children of `group`, the
+    GameObject its `_attack` points at) that shoot a projectile of their own beside the attack's (`attack` its path, `key` its
+    projectile) — not an attached drone (drones()) nor a blocked blow (`melee`). `end`: a channel of its own, its
+    ThreePartChannelingAnimation's end clip, whose OnAttack event the ability waits for (蕾缪安 S2's M2Attack/Aim beside its Normal);
+    `anim`: the clip its `_animKey` plays in this mode (its `_replaceAnimPairs`) where it is not the attack's own ('' = it plays none:
+    丰川祥子's RangedAlways) — 涤火杰西卡 S3's ExtraBomb Skill_3_Skill; neither: it leaves as the attack does (维伊's
+    AttackWithMergeBall, 凯尔希·思衡托 S2's HealAlly). One that waits for no event stops the run."""
+    pairs = {r['fromAnimKey']: r['toAnimKey'] for gp, d, _ in tree if gp == p for r in d.get('_replaceAnimPairs') or []}
+    clip = lambda d: pairs.get(d.get('_animKey') or '', d.get('_animKey') or '')
+    own = next((clip(d) for gp, d, _ in tree if gp == f'{p}/{attack}' and isinstance(d.get('_projectileKey'), str)), None)
     out = {}
     for gp, d, _ in tree:
         k = d.get('_projectileKey')
-        head, _, name = (gp[len(p) + 1:] if gp.startswith(p + '/') else '').rpartition('/')
-        if not group or head != group or not isinstance(k, str) or not k or k == key:
-            continue
-        ch = chan_fields([x for g, x, _ in tree if g == gp])
-        if not ch or not ch.get('end'):
+        rel = gp[len(p) + 1:] if gp.startswith(p + '/') else ''
+        head, _, name = rel.rpartition('/')
+        if not group or head != group or not isinstance(k, str) or not k or k == key or 'Funnel' in name or MELEE_NAME.search(name):
             continue
         if not d.get('_waitForAttackEvent'):
-            raise SystemExit(f'{gp}: a channel that shoots {k} without waiting for its clip\'s event — read when it leaves')
-        out[name] = {**shot_rec(k, d), 'end': ch['end']}
+            raise SystemExit(f'{gp}: shoots {k} without waiting for its clip\'s event — read when it leaves')
+        ch = chan_fields([x for g, x, _ in tree if g == gp])
+        at = {'end': ch['end']} if ch and ch.get('end') else {} if clip(d) == own else {'anim': clip(d)}
+        out[name] = {**shot_rec(k, d), **face_of(d), **at}
     return dict(sorted(out.items()))
 
 
@@ -192,6 +204,9 @@ def ranged(ab, attack, group):
     if attack is None:
         return False, ''
     name = lambda r: r.rsplit('/', 1)[-1]
+    # (the attack is a ranged child already: 丰川祥子's RangedMulti — her RangedAlways, which needs no target, is a sibling: siblings())
+    if 'Ranged' in name(attack[0]) and not MELEE_NAME.search(name(attack[0])):
+        return True, attack[1]
     kids = sorted((r for r in ab if r.startswith(group + '/') and r.count('/') == group.count('/') + 1 and 'Ranged' in name(r)),
                   key=lambda r: (bool(MELEE_NAME.search(name(r))), r))
     if kids:
@@ -345,7 +360,7 @@ def tree_entry(tree, path, templates=None):
             raise SystemExit(f'{path} {p}: blocked attacks with several projectiles {near}')
         if near:
             melee[str(i)] = rec(p, near[0])
-        more = siblings(tree, p, group, key)
+        more = siblings(tree, p, group, a[0] if a else None, key)
         if more:
             signals[str(i)] = more
         ds = drones(tree, p, i == 0) if p else []
@@ -508,8 +523,7 @@ def skill_shots(C, wanted, templates=None, tokens=()):
             mount = node[1] if node else ep.enum(ep.MOUNTS, d.get('_mountPointType')) if isinstance(d.get('_mountPointType'), int) else None
             anim = d.get('_animKey')
             # `face`: where the ability turns its unit as it fires, when not to its target (every skill's — shotEnds reads it)
-            face = next((i + 1 for i, f in enumerate(FACE_FLAGS) if d.get(f)), 0) if any(f in d for f in FACE_FLAGS) else 1
-            own = {'face': face} if face != 1 else {}
+            own = face_of(d)
             if sid in tokens:
                 own = {**({'mp': ep.MOUNTS.index(mount)} if mount else {}), **own,
                        **({'wait': 0, 'pre': d.get('_preDelay') or 0} if d.get('_waitForAttackEvent') == 0 else {}),

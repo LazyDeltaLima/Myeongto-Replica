@@ -123,7 +123,7 @@ function lumen(bb, chess, def) {
           if (battle.injuredAlliesInKeys(unit.rangeKeys, unit).length) return;
           const abn = abnormalAllies(battle, unit);
           if (!abn.length) return;
-          battle.forceAttack(unit, [abn[0]]);
+          battle.forceAttack(unit, [abn[0]], { signal: 'Special' });
           unit.atkCd = unit.s.interval;
         }, { owner: unit });
       } },

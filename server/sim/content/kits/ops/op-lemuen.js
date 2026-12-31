@@ -212,10 +212,10 @@ function lemuen(bb, chess, def) {
         unit.castLeft = LEMUEN_AIM_END;
         unit.atkSpellExit = battle.time + LEMUEN_AIM_END;
         // an attack of its own scale, whose projectile holds the ATK it left with (`snipe`: its damage number is forced, local-hud.js)
-        const prof = effectiveProfile(unit), shot = opShot(unit, e)?.signals?.[AIM];
-        if (!shot) throw new Error(`${unit.id}: no ${AIM} projectile in her shot record (tools/build-data.mjs opShot signals)`);
+        const prof = effectiveProfile(unit);
+        if (!opShot(unit, e)?.signals?.[AIM]) throw new Error(`${unit.id}: no ${AIM} projectile in her shot record (tools/build-data.mjs opShot signals)`);
         performAttack(battle, unit, { ...prof, atkScale: /** @type {number} */ (A.scale), tags: [...(prof.tags ?? []), 'snipe'] }, [e], {
-          noAmmo: true, signal: AIM, k: skill.ammoLeft > 1 ? SNIPE_END : null, shot,
+          noAmmo: true, signal: AIM, k: skill.ammoLeft > 1 ? SNIPE_END : null,
         });
         endAim(battle, unit);   // (after the strike's event: the view ends the cast's loops with the aim)
         if (!skill.active || !(skill.ammoLeft > 0)) return true;
