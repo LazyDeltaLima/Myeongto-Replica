@@ -214,13 +214,8 @@ export function moveFeared(b, e, dt) {
   if (!m || (st && m.seq !== st.seq)) {
     m = e.mem.fearMove = { seq: st ? st.seq : -1, tiles: reachableTiles(b, e, st), goal: null };
   }
-  // a waiting checkpoint of the route keeps counting down ("停驻时间会相应扣除恐惧生效时间")
-  const R = e.route, leg = R && R.legs ? R.legs[R.legIdx] : null;
-  if (leg && leg.t === 'wait') {
-    if (R.waitLeft == null) R.waitLeft = leg.time;
-    R.waitLeft -= dt;
-    if (R.waitLeft <= 1e-9) { R.waitLeft = null; R.legIdx++; }
-  }
+  // (a waiting checkpoint of the route keeps counting down — "停驻时间会相应扣除恐惧生效时间": ai.js tickCursor)
+  const R = e.route;
   if (R) R.pts = null;   // the route re-plans from wherever the fear leaves the unit
   const speed = e.s.moveSpeed * MOVE_SCALE;
   let moved = false;

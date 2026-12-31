@@ -295,3 +295,56 @@ test('诱导 on a real stage: the steered walk lands on the point and stands the
   h.step(1);
   assert.equal(e.moving, false, 'and stands there');
 });
+
+test('a wall tile counts as every move checkpoint reached, never as the route\'s end (MoveCheckpoint.CheckReached)', REAL, () => {
+  const at = (checkpoints, step) => {
+    const h = makeBattle({ stageId: M04, routes: [{ motion: 'WALK', start: [12, 10], end: [9, 2], checkpoints }], enemies: [{ key: SWORD, time: 0, routeIndex: 0 }], autoFinish: false, timeLimit: 200 });
+    const e = runUntil(h, (x) => x.x < 8, 40);
+    assert.equal(e.route.legIdx, 0, 'on its way to the first checkpoint');
+    e.x = 7; e.y = 12;   // the wall row above the lane, as a push leaves a body
+    assert.notEqual(h.b.grid.tile(12, 7).pass, 'ALL');
+    step?.(h, e);
+    h.step(1);
+    return { h, e };
+  };
+  const a = at([[11, 4], [10, 4]]);
+  assert.ok(a.e.alive && a.e.route.legs[a.e.route.legIdx].final, 'both checkpoints skipped, the end not reached');
+  a.h.runUntil(() => !a.e.alive, 60);
+  assert.equal(a.h.result().perPlayer.p1.leaked.length, 1, 'it walks on to the goal');
+  // held by a stun it passes one checkpoint a tick; under 恐惧 none
+  const b = at([[11, 4], [10, 4]], (h, e) => h.b.applyStatus(e, 'stun', 5, {}));
+  assert.equal(b.e.route.legIdx, 1);
+  const c = at([[11, 4], [10, 4]], (h, e) => h.b.addBuff(e, { key: 'test:fear', duration: 5, flags: { fear: true } }));
+  assert.equal(c.e.route.legIdx, 0);
+  // a patrol of two points leads round within the tick, at most 51 times each: then the route's end
+  const p = at([{ type: 'PATROL', pos: [11, 4] }, { type: 'PATROL', pos: [11, 8] }]);
+  assert.deepEqual(p.e.route.legs.map((L) => !!L.patrol), [true, true, false]);
+  assert.ok(p.e.route.legs[p.e.route.legIdx].final, 'out of the patrol');
+});
+
+test('the route cursor ticks in every state: a WAIT runs down while the enemy is stunned or blocked, from the tick after it began', REAL, () => {
+  const run = (hold) => {
+    const h = makeBattle({ stageId: M04, routes: [{ motion: 'WALK', start: [12, 10], end: [9, 2], checkpoints: [[11, 8], { type: 'WAIT', time: 2 }] }], enemies: [{ key: SWORD, time: 0, routeIndex: 0 }], autoFinish: false, timeLimit: 200 });
+    const e = runUntil(h, (x) => x.route.legIdx === 1, 40);
+    assert.equal(e.route.waitLeft, 2, 'begun, not yet counted');
+    hold?.(h, e);
+    let n = 0;
+    while (e.route.legIdx === 1 && n < 300) { h.step(1); n++; }
+    return n;
+  };
+  assert.equal(run(), 60);
+  assert.equal(run((h, e) => h.b.applyStatus(e, 'stun', 5, {})), 60, 'stunned');
+});
+
+test('at the end of its route an enemy leaves the field in any state: stunned there, it does not stay', REAL, () => {
+  for (const status of ['stun', 'fear']) {
+    const h = field(ROUND1(), []);
+    const e = runUntil(h, (x) => x.x < 3, 60);
+    e.x = 2; e.y = 9;
+    if (status === 'stun') h.b.applyStatus(e, 'stun', 5, {});
+    else h.b.addBuff(e, { key: 'test:fear', duration: 5, flags: { fear: true } });
+    h.step(1);
+    assert.ok(!e.alive, status);
+    assert.equal(h.result().perPlayer.p1.leaked.length, 1);
+  }
+});

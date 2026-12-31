@@ -75,7 +75,7 @@ server/
                            queries, summons, tiles, displacement, economy, events), installed on Battle.prototype
     constants.js           TICK, conversions, tuning knobs
     rng.js                 seeded PRNG (mulberry32) + helpers
-    grid.js                field grid, tile queries, passability, official 4-direction SPFA flow field + line-of-sight smoothing, road-over-floor preference only where it crosses fewer floor tiles (§21.15); DEPLOY_REFUSED_TILES (深水区, §21.3)
+    grid.js                field grid, tile queries, passability, official 4-direction SPFA flow field + line-of-sight smoothing; DEPLOY_REFUSED_TILES (深水区, §21.3)
     units.js               Unit / Operator / Enemy / Token classes, stat aggregation
     buffs.js               Buff model, status catalogue (stun, freeze, cold, sleep, slow, fragile, stealth, …)
     damage.js              damage & heal pipeline, element gauges

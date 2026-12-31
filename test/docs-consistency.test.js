@@ -4,7 +4,7 @@
 // the stale wording does not come back. Topics: combat / boss clocks in REAL seconds (overtime after 150 real s,
 // m.public.overtimeAt), 联防 helper order (unite.helperOrder, research 08 §5), boss results handed over instead of a
 // synthetic zero, reconnect windows (co-op 10 min, solo singleReconnectTime 24 h), g.equip replaceUid + equipped items
-// locked, battleId unique per match, solo pause (g.pause / m.public.paused), road-over-floor lanes, module icons from
+// locked, battleId unique per match, solo pause (g.pause / m.public.paused), ground routes, module icons from
 // local art, 标准 = 战场#01 only; user playtest #3 (DESIGN §17): temp overflow kept until the first prep its player can
 // act in (never wiped at the round start), the 回环射手 boomerang and 蕾缪安's shells one by one, the live LP, the detail
 // card order and the static game data; user playtest #4 (DESIGN §18): picking by the tile under the pointer and the
@@ -193,17 +193,17 @@ test('battleId is unique per match although field ids repeat (code) and DESIGN �
   assert.match(DESIGN, /`<prefix>\.<round>\.<seq>\.<fieldId>`/);
 });
 
-test('stages: 标准 = 战场#01 only (data) and the docs say so; road-over-floor lanes documented', () => {
+test('stages: 标准 = 战场#01 only (data) and the docs say so; ground routes documented', () => {
   for (const id of ['mode_multi_funny', 'mode_single_funny']) assert.deepEqual(DATA.config.modes[id].stages, ['act1autochess_m01'], id);
   assert.ok(!DATA.config.modes.mode_multi_hard.stages.includes('act1autochess_m01'), '绝境 has no 战场#01');
   assert.match(DESIGN, /标准 FUNNY = 战场#01/);
   assert.match(dataRow('stages'), /战场#01 only/);
   assert.match(PLAYING, /标准模拟固定为「战场#01」/);
-  // 战场#01 lower gate: the col-8 road, not the col-9 floor lane (grid.js blockable-ground preference)
+  // 战场#01 lower gate: the official route, up the col-9 floor lane
   const path = DATA.stages.act1autochess_m01.groundPaths['9,10->9,2'];
-  assert.ok(path.some(([r, c]) => r === 10 && c === 8) && !path.some(([r, c]) => r === 10 && c === 9), 'col-8 road');
-  assert.match(dataRow('groundPaths` / `groundPathsWithDevices'), /road-over-floor/);
-  assert.match(SIM, /fewest non-blockable tiles/);
+  assert.ok(path.some(([r, c]) => r === 10 && c === 9) && !path.some(([r, c]) => r === 10 && c === 8), 'col-9 lane');
+  assert.match(dataRow('groundPaths` / `groundPathsWithDevices'), /the official routes/);
+  assert.match(SIM, /walk up the col-9 floor lane/);
 });
 
 test('module type icons come from the local-client art, case-insensitively (code + DESIGN §13)', () => {

@@ -70,7 +70,7 @@ import { allyTurn, strikeTurn, faceOf as deployFace, faceNow, facesDown, turnFac
  * and the cached remaining lengths (tailLength).
  * @typedef {{ legs: RouteLeg[], legIdx: number, pts: Array<{ x: number, y: number }> | null, ptIdx: number,
  *   version?: number, tile?: number, suffix: Float64Array | null, tail?: Float64Array, tailVersion?: number,
- *   waitLeft?: number | null }} RouteState
+ *   waitLeft?: number | null, loops?: Record<number, number> }} RouteState
  */
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -2063,7 +2063,7 @@ export function compileRoute(route, rect = null) {
  * DISAPPEAR / APPEAR — `IsValidPatrolCheckPoint`: every checkpoint type but MOVE); else — a MOVE next, or no checkpoint
  * left (the route's end is no checkpoint) — the first of the unbroken run of such checkpoints that ends at `i`, so the
  * walk loops over that run; a patrol point with a MOVE (or nothing) before it goes on to `i + 1`. (Its 50-step guard
- * against a loop of zero-length legs is advanceRoute's per-tick guard here.)
+ * against a loop of zero-length legs is nextLeg's PATROL_LOOP_MAX.)
  * @param {ReadonlyArray<RouteLeg>} legs @param {number} i
  */
 export function patrolNext(legs, i) {
@@ -2202,6 +2202,8 @@ export function updateEnemy(b, e, dt) {
   // 「触发浮空时清除受到的推/拉力…无法陷入失衡」); while it lasts the enemy neither walks nor starts a normal attack
   if (e.s.flags.levitate && /** @type {number} */ (e.unbalanceUntil) > b.time) e.unbalanceUntil = -Infinity;
   const unbalanced = b.time < /** @type {number} */ (e.unbalanceUntil) - 1e-9;   // (the 1e-9: a float-summed end such as 35/30 s keeps its frame)
+  tickCursor(b, e, dt, R);
+  if (atGoal(b, e, R)) { b.leak(e); return; }
   // the cooldown runs from the swing start, through a stun / freeze / sleep too (the client's `Entity.OnTick` →
   // `Ability.OnTick`; docs/rules/sim.md 「일반 공격 타이밍」) — not while the enemy is off the field (a DISAPPEAR leg)
   if (!off) {
@@ -2314,37 +2316,94 @@ function walkRoute(b, e, R, leg, speed, dt) {
   else steerStep(b, e, p.x, p.y, speed, dt);
 }
 
+/** How often a patrol checkpoint may lead on within one tick (`PatrolMoveCheckpoint.m_loopCursor`); then the next leg follows. */
+const PATROL_LOOP_MAX = 51;
+
+/** The cursor goes on from its leg (BasicCursor._MoveNext, `NextCursor`). @param {RouteState} R */
+function nextLeg(R) {
+  const i = R.legIdx, n = R.loops?.[i] ?? 0;
+  if (R.legs[i].patrol && n < PATROL_LOOP_MAX) {
+    (R.loops ??= {})[i] = n + 1;
+    R.legIdx = patrolNext(R.legs, i);
+  } else R.legIdx = i + 1;
+  R.pts = null;
+  R.waitLeft = null;
+}
+
+/** Within REACH_SQ of the leg's target (MoveCheckpoint.CheckReached, Route.CheckReached). @param {Unit} e @param {LegPoint} leg */
+function atLeg(e, leg) {
+  const dx = legX(leg) - e.x, dy = legY(leg) - e.y;
+  return dx * dx + dy * dy <= REACH_SQ;
+}
+
 /**
- * One tick along the route legs. `standing` (an attack clip, attackStand): the time-based legs go on — a WAIT runs
- * down, DISAPPEAR / APPEAR happen (leaving the field ends the clip) — and a MOVE leg holds (GitHub #58 review). A leg
- * that ends lets the next one act in the same tick (DirectionCursor.OnTick, then GetNextDirection's walk over the
- * checkpoints), a WAIT counting one tick.
+ * MoveCheckpoint.CheckReached: at its target — or on a tile without a distance to it, a wall tile a push or a bounce put
+ * the enemy on, from where every move checkpoint counts as reached (the route's end does not: Route.CheckReached). The
+ * client skips that test for an enemy with `_alwaysCheckCurrentPoint`; none of this mode has it.
+ * @param {Battle} b @param {Unit} e @param {LegPoint} leg
+ */
+const moveReached = (b, e, leg) => inWallTile(b, e) || atLeg(e, leg);
+
+/**
+ * The route cursor's own tick (Enemy.OnTick → DirectionCursor.OnTick), whatever state the enemy is in — walking, blocked,
+ * attacking, stunned, in 失衡: a WAIT runs down, and a checkpoint reached gives way to the next leg, one per tick. Under
+ * 恐惧 / 诱导 the time runs but nothing is reached; a trace's own cursor ticks instead of the route's. (DISAPPEAR / APPEAR
+ * and the route's end are advanceRoute's.)
+ * @param {Battle} b @param {Unit} e @param {number} dt @param {RouteState} R
+ */
+function tickCursor(b, e, dt, R) {
+  const leg = R.legs[R.legIdx];
+  if (!leg || (e.trace && !e.hidden)) return;
+  const f = e.s.flags;
+  if (leg.t === 'wait') {
+    R.waitLeft = (R.waitLeft ?? leg.time) - dt;
+    if (R.waitLeft > 1e-9) return;
+  } else {
+    if (leg.t !== 'move' || leg.final) return;
+    if (R.loops) R.loops[R.legIdx] = 0;
+    if (!moveReached(b, e, leg)) return;
+  }
+  if (!f.fear && !f.attract) nextLeg(R);
+}
+
+/**
+ * At the end of its route, all checkpoints behind it: it leaves the field whatever state it is in — blocked, stunned, in
+ * 恐惧 (Enemy.OnTick asks the route cursor before its state machine runs). A portal entrance is no end (portalPickup). An
+ * enemy with no speed stays (the tests' dummies, on routes from a tile to itself), and so does one held in place (`noMove`):
+ * its kit puts it there, not its route (冲击之械 falling past the operators) [ASSUMED: which enemies the client's
+ * `m_canNotExit` keeps in is not yet checked].
+ * @param {Battle} b @param {Unit} e @param {RouteState} R
+ */
+function atGoal(b, e, R) {
+  const leg = R.legs[R.legIdx];
+  if (!leg || leg.t !== 'move' || !leg.final || !atLeg(e, leg) || !(e.s.moveSpeed > 0) || e.s.flags.noMove) return false;
+  return e.hidden || b.grid.tile(leg.r, leg.c).special !== 'telin';
+}
+
+/**
+ * One tick along the route legs, after tickCursor. `standing` (an attack clip, attackStand): DISAPPEAR / APPEAR happen
+ * (leaving the field ends the clip) and a MOVE leg holds (GitHub #58 review). A leg that is over lets the next one act in
+ * the same tick (DirectionCursor.GetNextDirection's walk over the checkpoints); a WAIT begun here runs down from the next
+ * tick on. (The walk ends: a leg goes forward, a patrol's way back is counted by nextLeg.)
  * @param {Battle} b @param {Unit} e @param {number} dt @param {RouteState} R @param {boolean} [standing]
  */
 function advanceRoute(b, e, dt, R, standing = false) {
-  let guard = 16;
-  let waited = false;
-  while (guard-- > 0 && e.alive) {
+  while (e.alive) {
     const leg = R.legs[R.legIdx];
     if (!leg) {
       if (!portalPickup(b, e)) { b.leak(e); return; }
       continue;
     }
     if (leg.t === 'wait') {
-      if (waited) return;
-      waited = true;
-      if (R.waitLeft == null) R.waitLeft = leg.time;
-      R.waitLeft -= dt;
-      e.moving = false;
-      if (R.waitLeft > 1e-9) return;
-      R.waitLeft = null; R.legIdx++; R.pts = null;
+      if ((R.waitLeft ??= leg.time) > 1e-9) { e.moving = false; return; }
+      nextLeg(R);
       continue;
     }
     if (leg.t === 'disappear') {
       b._cutAttackStand(e);
       b._setHidden(e, true);
       e.atkStandUntil = -Infinity; standing = false;   // off the field: its attack clip is over
-      R.legIdx++; R.pts = null;
+      nextLeg(R);
       continue;
     }
     if (leg.t === 'appear') {
@@ -2352,21 +2411,20 @@ function advanceRoute(b, e, dt, R, standing = false) {
       b._setHidden(e, false);
       // a relocation is a forced state switch: it ends a 失衡 (PRTS 失衡位移机制 「被强制切换至其他状态机」)
       e.unbalanceUntil = -Infinity;
-      R.legIdx++; R.pts = null;
+      nextLeg(R);
       continue;
     }
-    // move. The cursor checks its target every tick, standing or not (DirectionCursor.OnTick). An enemy with no speed stays
-    // even on its target: the tests' dummies, on routes from a tile to itself (in the data only the unused E_NUM placeholders)
+    // move. An enemy with no speed stays even on its target: the tests' dummies, on routes from a tile to itself (in the
+    // data only the unused E_NUM placeholders)
     const speed = e.s.moveSpeed * MOVE_SCALE;
     if (speed <= 0) { e.moving = false; return; }
-    const tx = legX(leg) - e.x, ty = legY(leg) - e.y;
-    if (tx * tx + ty * ty <= REACH_SQ) {
-      if (leg.final && !portalPickup(b, e)) { b.leak(e); return; }
-      R.legIdx = leg.patrol ? patrolNext(R.legs, R.legIdx) : R.legIdx + 1;
-      R.pts = null;
+    if (leg.final && atLeg(e, leg)) {
+      if (!portalPickup(b, e)) { b.leak(e); return; }
+      nextLeg(R);
       continue;
     }
     if (standing) { e.moving = false; return; }   // the walking waits for the attack clip
+    if (!leg.final && moveReached(b, e, leg)) { nextLeg(R); continue; }
     walkRoute(b, e, R, leg, speed, dt);
     return;
   }

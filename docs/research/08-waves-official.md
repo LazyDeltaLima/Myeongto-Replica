@@ -323,7 +323,7 @@ Example B. Types DOT / TIMES / ELEMENT.
 6. **Smoothing** (`_PostprocessAndMakeNextMapSmoothly`):
    - Visit tiles row 0→H−1, col 0→W−1, updating in place.
    - For each tile n: `b = parent[n]; while parent[b] exists and LOS(n, parent[b]): b = parent[b]; parent[n] = b`.
-   - Every autochess route has `allowDiagonalMove: true`, so LOS is the **Bresenham** variant (`_RaycastBresenhamLine`). Every tile on the line must be valid and not obstacle-like (`Node.CheckObstacleLikeOrInvalid`). A diagonal step also needs both orthogonal neighbours clear.
+   - Every autochess route has `allowDiagonalMove: true`, so LOS is the **Bresenham** variant (`_RaycastBresenhamLine`): walked along the longer axis (the columns when equal) from its lower end, the error starting at −length, a diagonal step as soon as it reaches 0 — the same line both ways. Every tile on the line must be valid and not obstacle-like (`Node.CheckObstacleLikeOrInvalid`). A diagonal step also needs both orthogonal neighbours clear. When the two tiles are at most one row or one column apart, the whole rectangle between them must be clear (`_CheckRectangeAllClear`).
    - With `allowDiagonalMove: false`, LOS is true only for the same row or column (`_RaycastSegmentLine`).
 7. **Movement.** An enemy moves from its current tile straight toward `parent[tile]`. The field is rebuilt when tiles change, for example when a crate dies (`ClearCache` / `GenerateNextMap`).
 8. **Crates** (`trap_1105_accrate` 阻隔工事: "改变敌人的行进路线 / 如果阻隔工事阻挡了敌人，敌人会破坏此工事" [DATA]).
@@ -346,32 +346,9 @@ Example B. Types DOT / TIMES / ELEMENT.
 
 The raw BFS chains and smoothed waypoints are in scratch `lanes_official.txt`.
 
-**Remake deviation (user playtest #2, 2026-09-29; narrowed after the community report D5, 2026-10-03).** The user
-reported the 战场#01 lower-gate enemies walking up the col-9 floor lane, where no operator can block them.
-`server/sim/grid.js` keeps every official route LENGTH and the official route itself unless the 2026-09-29
-road-over-floor preference route (equal-length ties to the chain with the fewest non-blockable floor / gate tiles,
-smoothing that never cuts across floor its grid route does not walk, the corner tiles of a diagonal step included)
-crosses strictly fewer non-blockable tiles and no more 深水区 (GitHub #375, 0.2.2: the 深水区 is non-blockable too, and
-on 战场#08(下半) the patrolling leaders had waded through two water tiles to dodge one floor tile); in that comparison a
-segment that only touches a floor tile's corner does not cross it. Used alone (0.1.0) the preference also bent official diagonals into L shapes — the D5 report after
-0.1.0: on 战场#04 the lower-gate enemies walked (9,10) → (9,8) → (10,8) instead of the official diagonal (9,10) →
-(10,7), which only brushes the corner of the floor (10,9). Lanes that still differ from the table above (21 of the 154
-stage × gate × field routes, test/sim/pathing-official.test.js):
-- act1 m01 #01, lower gate: (9,10) → (9,8) → **col 8 road up** → (12,8) → row 12 → col 4 → E (official: (9,9) → (12,8)
-  through the floor (10,9)); the 联防 partner routes pass the same exit.
-- Boss fields: the exits from (2,10) on 战场#01 / #02 avoid part of the arena's central floor; 战场#02's 联防 partner
-  lower gate avoids (12,17); the inactive 战场#07 (上半) 联防 partner upper gate takes row 9 instead of row 12's floor.
-- The inactive 战场#05 (上半): its 深水区 refuses deployment (player report #3 after 0.1.0) and the sim does not model the
-  特制水上平台 canoes over it (they only enter the prep's deploy map), so the water counts as non-blockable and 7 of its
-  routes take the floor lanes beside it (one non-blockable tile fewer than the official routes).
-  Floor the terrain forces stays (gates, (12,9) beside the upper gate, the col-9 floor where walls or a crate block the
-  road: #02 lower (10,9)/(11,9), #04 upper (11,9), #05 upper (11,9)/(10,9), #07 lower (10,9)).
-  Full audit: test/sim/pathing-blockable.test.js.
-- Official again since D5 (0.1.0 took L routes there): 战场#04's lower gate (normal, 联防) and boss exits, the boss exit
-  (5,10) of 战场#05(下半), the boss exit (2,10) of 战场#07(下半) and the inactive 战场#06(上半). The diagonal first
-  step out of the (2,10) exit of 战场#07(下半) (and #06(上半)) passes its side tiles (2,9) / (2,11) at exactly
-  √0.5 ≈ 0.70711, just beyond the ground block radius 0.70709997 (PRTS 游戏数据基础 §阻挡半径), so an operator standing
-  there no longer catches those enemies; every other blocking tile of the 154 routes is unchanged.
+The sim follows this algorithm with no exception (`server/sim/grid.js`, test/sim/pathing-crosscheck.test.js). Until 2.2.1 it
+preferred ground an operator can stand on where that crossed less floor (user playtest #2, narrowed by the community
+report D5 and GitHub #375) and lacked the rectangle rule of the line of sight.
 
 ### 3.3 What we do and the root cause of "upper-gate enemies walk the lower lane"
 

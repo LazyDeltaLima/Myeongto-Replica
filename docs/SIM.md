@@ -256,23 +256,16 @@ gun casts on its own data timer (20 s after it spawns, then every 45 s), so on a
 every spring to that gun for a new 5 s (PRTS: 「持续召唤场上所有“碎铳之簧”向自身移动」).
 
 WALK legs pathfind on the stage grid inside the rect with the official flow field (grid.js: 4-direction SPFA from the
-destination, crates cost 1000, then Bresenham line-of-sight smoothing — research 08 §3.4). The official route stays
-unless 0.1.0's road-over-floor preference route (the fewest non-blockable tiles among equal-length chains, a line of
-sight that never covers floor — diagonal-step corners included — its grid route does not walk; user playtest #2 item 2)
-crosses strictly fewer non-blockable tiles (floor / gate lanes) and no more 深水区 (GitHub #375: on 战场#08(下半) the
-patrolling 铳 / 卢西恩 waded through two water tiles to dodge one floor tile; the official upper road crosses one);
-"crosses" = passes through the tile's interior, a
-corner touch does not count (`grid.js` `segmentTiles`; community report D5 after 0.1.0: 战场#04's lower-gate enemies cut
-diagonally from row 9 into row 10 as officially), and on equal counts the official route stays.
-test/sim/pathing-official.test.js lists the 21 of 154 stage routes that still differ from the official ones (战场#01's
-col-8 road, the boss exits of 战场#01 / #02 …, and 7 on the inactive 战场#05(上半), whose 深水区 counts as non-blockable
-since it refuses deployment — the sim does not model the canoes over it); test/sim/pathing-blockable.test.js audits the floor crossed. Enemies
+destination, crates cost 1000, then line-of-sight smoothing — research 08 §3.1) and nothing else: whether an operator
+can stand on a tile plays no part, so 战场#01's lower-gate enemies walk up the col-9 floor lane. The port is checked tile
+by tile against an independent one (test/sim/pathing-crosscheck.test.js); the reported lanes are walked in
+test/sim/pathing-official.test.js. Enemies
 re-path whenever
 an obstacle changes (`grid.version`), after a displacement and when 诱导 / 恐惧 ends (the 恐惧 and 诱导 walks likewise
 re-plan from where the enemy stands after an obstacle change or when something else moved it — a push, or for 诱导 an
 outranking 恐惧). A route walk is the client's `Enemy._MoveByCursor` (`ai.js walkRoute`, test/sim/enemy-walk.test.js): each tick
 the enemy heads for `next[its current tile]`, never the centres on the way; within 0.05 of a checkpoint it turns to the next
-leg (0.05 of the end: it arrives); within one step of the leg's target it lands on it. The step comes from `MoveController`:
+leg (0.05 of the end: it arrives) — a wall tile it was pushed onto counts as every move checkpoint reached; within one step of the leg's target it lands on it. The step comes from `MoveController`:
 the velocity (from zero at the spawn, kept through a stand or a block) follows the direction by steering, and walls push from
 within 0.25 of a tile's centre past the 0.2 half body (`obstacleAvoidForce`); a step into a tile it cannot pass bounces off.
 If crates cut every path the enemy walks through them, gets blocked by the crate
