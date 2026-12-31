@@ -67,13 +67,16 @@ export const KIT_HIT_BANKS = Object.freeze({
   'lemuen:mark': 'battle.ON_BUFF_SHOW_EFFECT.char_lemuen_range_aim',
   'lemuen:s3end': 'battle.ON_ABILITY_START.char_4193_lemuen.attack.4',
   'lemuen:shell': 'battle.ON_PROJECTILE_REACH.projectile_chr_lemuen_s3_attack',
-  // 归溟幽灵鲨 (maintainer report 2026-10-08 「S2 종료 후 대역 전환」): the switch to her <替身> (sim fx 'substitute',
-  // professions.js installDollkeeper) — its buff start p_skill_sharpstandborn and the stand-in's show effect
-  // p_skill_sharpstandspell (11.6 s, cut 0.8 s by ghost2_stand_effect_end: public/js/audio.js on her switch back / death);
-  // back to the 本体 (fx 'swap') ghost2_switch2normal p_skill_sharpborn
+  // a 傀儡师's switch (op-ghost2.js, op-kazema.js on 'dollSwap'): the buff of its first clip's end (Die2Stand / Die2Normal
+  // BuffAfterAffecting `*_switchend[audio]`), and 归溟幽灵鲨's <替身> mode's own buff showing its effect
+  // (p_skill_sharpstandspell, 11.6 s, cut 0.8 s by ghost2_stand_effect_end). 风丸's way to the <替身> has no signal
   'ghost2:stand': 'battle.ON_BUFF_START.ghost2_switch2stand',
   'ghost2:standin': 'battle.ON_BUFF_SHOW_EFFECT.ghost2_standin[switch]',
   'ghost2:normal': 'battle.ON_BUFF_START.ghost2_switch2normal',
+  'kazema:normal': 'battle.ON_BUFF_START.kazema_switch2normal',
+  // a cast of several spells (`_additionalTimes` 1): the ability's ON at each of them (docs/rules/audio.md 「스킬 시전 능력 소리」)
+  'flamtl:s2': 'battle.ON_ABILITY_ON.skchr_flamtl_2',
+  'snhunt:s2': 'battle.ON_ABILITY_ON.skchr_snhunt_2',
   // 2026-10-10, docs/rules/audio.md 「버프·커스텀 트리거 소리」 (EN client buff templates; public/js/audio.js signalKeys):
   // 혼 S2 / S3 — every strike (ON_ABILITY_SPELL_ON of horn_s_<n>[signal_melee|signal_ranged]) creates an IMMEDIATELY buff
   // whose audioSignal is `horn_s_<n>[overload|normal][melee|ranged].attack` (overload = horn_s_<n>[overload_mark] on her);

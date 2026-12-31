@@ -69,7 +69,8 @@ export default withDefaults({
                 }
               };
               spell();
-              battle.fx('aoe', { x: unit.x, y: unit.y, id: unit.id });
+              // `k`: the ability's ON, at each of its spells (docs/rules/audio.md 「스킬 시전 능력 소리」)
+              battle.fx('aoe', { x: unit.x, y: unit.y, id: unit.id, k: ['flamtl:s2', ['flamtl:s2', S2_SECOND]], kcut: 1 });
               laterSpell(battle, unit, S2_SECOND, spell);
             },
           }),

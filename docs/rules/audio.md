@@ -256,11 +256,7 @@
       mudrok S3, archet S2, surtr S3, bubble S2, sunbr S2, cetsyr S3, rmixer S2, blemsh S3, pasngr S3.
     - `audioOfficial.js startSkillLoop(…, { loop: false, fade })`(끊을 수 있는 한 번 재생), `stopUnitLoops`, `skillExtrasOf`; `audio.js`가 'skill' 켜짐에 extras를
       내고(stop 있는 것은 키 `<id>:x<k>`로 잡아 두고 꺼짐에 끊음), 'die'는 그 유닛의 루프·잡아 둔 소리 전부를 끊는다.
-    - 归溟幽灵鲨 S2 종료 후 대역 전환: S2 끝 → <替身> 전환(sim fx 'substitute', professions.js installDollkeeper)의 공식 뱅크 —
-      `ON_BUFF_START.ghost2_switch2stand` p_skill_sharpstandborn, `ON_BUFF_SHOW_EFFECT.ghost2_standin[switch]` p_skill_sharpstandspell(11.6 초, ctrlStop
-      `ghost2_stand_effect_end` 0.8 초), 본체 복귀(fx 'swap') `ghost2_switch2normal` p_skill_sharpborn. `kit-sfx.mjs` 키 `ghost2:stand|standin|normal`,
-      `audioOfficial.js dollSwitchSfx`(오퍼별 표), `audio.js _dollSwitch`. standin은 전환과 함께 나고(`ON_BUFF_SHOW_EFFECT`는 `Entity.OnBuffStart` → `AddBuffEffect`가 버프 시작에 냄, 공식 클라에서 확인) `ghost2_standin[switch]`가 끝날 때(본체 복귀·퇴장·替身 격파) 끊는다.
-      스냅샷은 아래 「믹서 스냅샷」.
+    - 스펙터 디 언체인드 S2 종료 후 대역 전환: S2 끝 → <대역> 전환(sim fx 'substitute', professions.js installDollkeeper)의 공식 뱅크 셋 — 순간과 구현은 아래 「인형사의 교대 소리」.
     - **믹서 스냅샷** (2026-10-08): 공식 `snapshotBanks`는 훅 뱅크가 날 때 `MainMixer` 스냅샷을 켠다 — 게임 데이터의 훅은 모두
       `AllLowpass_Reverb`: 归溟幽灵鲨 `ON_BUFF_START.ghost2_switch2stand`(5 초), 浊心斯卡蒂 배치·S1–S3 시작(0.1 초; `@KR`·`@JP` 더빙 사본도 같은 스냅샷 — 아래 「더빙 효과음」).
       스냅샷 값(EN `sharedassets1.assets` 믹서 상수, Default와 비교 **[데이터]**): BattleGameSound(Music·Voice·전투 그룹 전부의 부모) Lowpass 22000 → 556 Hz,
@@ -512,6 +508,7 @@
     함수가 스킬을 보고 고른다(혼·락락).
   `kcut: 1`인 사건의 아직 안 난 소리는 그 사건 `id` 유닛의 다음 형태 전환(`substitute`·`persona`·`swap`·`dollEnd`)이나 죽음에 끊긴다
   (유닛의 `kitHeld`; 结城理 — 공식은 그 모드·이펙트가 사라지면 소리 부품도 사라짐).
+  `khold: [키, 초, 페이드]`는 형태 전환 사건(`substitute`·`persona`·`swap`·`dollEnd`)이 싣는, 끊을 수 있는 긴 소리 하나다(스펙터 디 언체인드): 그 초 뒤에 시작해 다음 형태 전환이나 죽음에 그 페이드로 끊긴다(`audio.js _formHold`).
 - 옮긴 것(키트가 `k`를 실음): 望 바둑돌 터짐(시작음 → S2·S3 착탄)·첫 연결·跟子 착지(`op-wang.js stoneSounds`), 引星棘刺 S2·S3,
   塔露拉 장판·簇火, 克里斯汀 S2 착지(키트의 `kitHit`), 赤刃明霄陈 S2·T2, 维什戴尔 S2·폭탄·魂灵之影(ON → HIT),
   涤火杰西卡 S3, 蕾缪安 S2 저격·S3 표식·첫 포탄·착탄, 克莱门莎 S2·S3, 焰影苇草 S3, 冻河 S2·S3, 澄闪 T1 폭발, 凯尔希·思衡托 S3,
@@ -670,13 +667,16 @@
   내는 뱅크는 뺀다(스킬 시작음, `skillExtras`, 루프, 모드 없는 스킬의 공격 큐 `abilityCues`, 타격 그룹 HIT = `kd`). sim은 시전형 스킬의 'skill' 켜짐 이벤트 5번째
   칸에 `[타격, 끝]`(게임 초, `castTiming()`)을 싣고(`server/sim/skills.js _evOn`, 클립 변형이 없으면 4번째 칸 null; 표시용 — 판정은 안 바뀜, golden 그대로),
   `audio.js`가 그만큼 기다려 낸다(`audioOfficial.js castCuesOf`, 뱅크 자신의 지연은 더함).
-  - 이 모드 기물이 쓰는 것: 첸 더 던스트릭 S2 START p_atk_hljdswd_h(시작) · 플레임테일 S2 ON p_skill_lightsword · 인포서 S2 `.1` ON p_imp_fgun_s ·
+  - 이 모드 기물이 쓰는 것: 첸 더 던스트릭 S2 START p_atk_hljdswd_h(시작) · 인포서 S2 `.1` ON p_imp_fgun_s ·
     글래디아 S3 `.1` START p_atk_seasword_h(시작)·`.2` ON p_skill_seasummon(회오리가 생길 때 — 아래) · 노시스 S2 ON p_atk_iceprick_h·HIT
     p_imp_iceprick_h(타격 + 뱅크 지연 0.1초 — 클립 없는 능력이라 대상마다의 HIT가 판정 순간과 같음, 뱅크 `maxSoundAllowed` 1) · 레온하르트 S2 ON p_skill_magblast ·
     모스티마 S2 ON p_skill_blacktimewand_shot · 산크타 믹사파라토 S3 START p_atk_ftmxbrtlm_skiiop(버프 능력 — 시작) · 울피아누스 S3 `.2` START
     p_atk_wtrbatnchr_s(시작, 앞 자식이 버프)·ON p_atk_wtrbatnchrfr_s · 벤델라 S2 `.2` START p_imp_brmblhl_h(앞 자식 `MaxHpMark` 클립이 끝날 때).
     같은 규칙으로 기물이 안 쓰는 스킬(위 S2, 아르케토 S2, 티티 S2, 치우바이 S2, 이네스 S3, 블레미샤인 S2)도 매니페스트에 들어가지만 나지 않는다.
     쏜즈 더 로드스타 S3는 예전에 이 목록에 있었으나 지금은 기물 `chess_char_5_15_a`가 쓰는 스킬이라 시전음이 난다(2026-11-28 다시 봄, 아래 「스킬·재능 투사체 소리」).
+  - 시전 한 번에 여러 번 치는 능력(2027-01-01, 스킬 프리팹): ON은 치는 때마다 난다(`_onlyTrigAudioSignalForFirstSpell` 0). `castCues`는 첫 타격 한 번만 알아서 둘째가 없던 것이 둘 —
+    플레임테일 S2(0.2초 뒤), 스노우헌터 S2(둘째 화살) → 키트가 그 순간의 사건에 `flamtl:s2`·`snhunt:s2`를 싣는다. EN 스킬 프리팹 전수로 뱅크가 있는 것은 이 둘뿐이다. 재발 방지:
+    `test/audio-skill-cast-cues.test.js` 「each of the cast's two spells」. [들어 보지 않음]
   - 민트 S2: `ON_ABILITY_ATTACK_FINISH.skchr_mint_2` p_skill_magend는 **스킬이 끝나는 순간**(끝 클립 `Skill_2_End`이 시작할 때 — 공식 스킬은 그때 끝남, `sim.md`
     「민트 S2」) 난다. 이 신호는
     `AbilityStandard.OnAttackFinished`가 엔티티의 공격 끝 이벤트(0x14)를 받았을 때 그 인자가 자기 능력이면 한 번 내고, 민트 스킬 루트의 세 단계 애니
@@ -1237,6 +1237,16 @@
   (관리자 메모 「오퍼레이터 효과음」 조사의 H·I 묶음), 적 버프·커스텀 트리거(→ 아래 「적 버프·커스텀 트리거 소리」).
 - 확인: `test/local-patch-attack-signals.test.js` 「buff and custom-trigger sounds」(표·혼 S3·락락 S2·티티·프라마닉스 더 프레리타 눈 타일·실제 매치 경로 아스카론 S2).
   [브라우저 미확인 — 혼 S3 과부하 후 공격음이 바뀌는지 들어 볼 것]
+
+### 인형사의 교대 소리 (2027-01-01, 공식 클라 — 캐릭터 프리팹 `CommonAbilities`·버프 템플릿)
+- 교대는 순차 능력(전환 버프 → 나가는 클립 1초 → 나오는 클립 1초, sim.md 「傀儡师 전환 2 s」)이다. 소리 신호는 나가는 클립(`Die2Stand`·`Die2Normal`)의 `BuffAfterAffecting`이 거는 `*_switchend[audio]`라서 교대
+  시작이 아니라 **1초 뒤**에 난다.
+  - 카제마루: 본체로 돌아올 때만 `kazema_switch2normal`(b_char_set, 배치음과 같은 파일). <대역>으로 갈 때는 신호가 없다(1.267초의 재능 소리 `kazema:t1`은 따로).
+  - 스펙터 디 언체인드: 갈 때 `ghost2_switch2stand`, 돌아올 때 `ghost2_switch2normal`. `ghost2_standin[switch]`(p_skill_sharpstandspell 11.6초)는 `Stand` 모드의 패시브 버프라 모드가 바뀌는 **2초 뒤**에
+    나고, 돌아오는 교대가 시작될 때나 쓰러질 때 0.8초로 끊긴다(ctrlStop `ghost2_stand_effect_end`). 스냅샷도 `ghost2_switch2stand`가 나는 때부터(`_play`가 지연을 넘김).
+- 구현: 두 키트의 `dollSwap` 훅이 교대 사건에 `k`·`khold`·`kcut`을 싣는다(위 「키트가 사건에 싣는 소리 키」). 전에는 카제마루의 복귀 소리가 없었고(파일이 다른 유닛의 항목에 있어 뱅크 목록이 놓침),
+  스펙터 디 언체인드의 셋은 교대가 시작되는 순간에 났다. 유키 마코토는 「유키 마코토 페르소나 소리」.
+- 재발 방지: `test/local-patch-skill-music.test.js`(실제 매치 경로, 횟수와 때)·`test/local-patch-skill-snapshot.test.js`. [들어 보지 않음]
 
 ## 적 소리 (2026-10-10, 위 「공격 소리 신호」와 같은 규칙)
 - 평타: 적 프리팹 모드 0의 신호(`battle/enm_pfb_*.ab`, `_2` 변형은 기본 id 프리팹) — 예전 `pickUnitSfx`가 다른 모드·능력 뱅크를 먼저 집던 3종이

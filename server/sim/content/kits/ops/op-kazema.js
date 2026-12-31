@@ -92,8 +92,13 @@ export default {
         },
       },
       talents: [{ install(battle, unit) {
-        battle.on('dollSwap', ({ unit: u, form }) => {
-          if (u !== unit || form !== 'doll') return;
+        battle.on('dollSwap', ({ unit: u, form, fx }) => {
+          if (u !== unit) return;
+          if (form !== 'doll') {
+            // kazema_switchend[audio] as Die_B ends (Die2Normal BuffAfterAffecting): the first clip of the switch back
+            if (fx) Object.assign(fx, { k: [['kazema:normal', STAND_BEGIN]], kcut: 1 });
+            return;
+          }
           const dep = unit.deploySeq;
           battle.after(battle.eventWait(STAND_ORIGAMI, STAND_BEGIN), () => {
             if (!up(unit) || unit.deploySeq !== dep || !unit.trait.doll) return;

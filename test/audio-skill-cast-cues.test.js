@@ -15,6 +15,7 @@ import { castCuesOf } from '../public/js/audioOfficial.js';
 import { indexAudio } from '../tools/assets/audio.mjs';
 import { bankOr, castCues, dropCastCues, loadSkillCast } from '../tools/assets/skill-mode-sfx.mjs';
 import { KIT_HIT_BANKS } from '../tools/assets/kit-sfx.mjs';
+import { enemyRec, makeBattle } from './helpers/battleHarness.js';
 import { skillStartBank, skillStartSounds } from '../tools/assets/skill-sfx.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -23,10 +24,9 @@ const NO_DATA = !existsSync(OFFICIAL) && 'no .cache/gamedata';
 const manifest = JSON.parse(readFileSync(path.join(ROOT, 'data', 'assets.json'), 'utf8'));
 const file = (u) => String(u).split('/').pop();
 
-// the 11 signals of the 2026-10-22 diagnosis and the 10 shared-cue STARTs of 2026-11-17: charId, skill index, skillId, [file, at] in bank order (START, ON, HIT)
+// ten signals of the 2026-10-22 diagnosis (焰尾 S2's is her kit's, below) and the 10 shared-cue STARTs of 2026-11-17: charId, skill index, skillId, [file, at] in bank order (START, ON, HIT)
 const CASES = [
   ['char_1050_chen3', 1, 'skchr_chen3_2', [['p_atk_hljdswd_h', 's']]],
-  ['char_420_flamtl', 1, 'skchr_flamtl_2', [['p_skill_lightsword', 'a']]],
   ['char_4036_forcer', 1, 'skchr_forcer_2', [['p_imp_fgun_s', 'a']]],
   ['char_474_glady', 2, 'skchr_glady_3', [['p_atk_seasword_h', 's']]], // .2 after the clip-less FinalAttack: the kit's 'kitHit'
   ['char_206_gnosis', 1, 'skchr_gnosis_2', [['p_atk_iceprick_h', 'a'], ['p_imp_iceprick_h', 'a']]],
@@ -91,6 +91,30 @@ describe('castCues: a CastSkill\'s own ability banks', () => {
     // 2026-11-28: a bank a kit key sounds at the kit's moment (그레이디어 S2 greyy2:s2on, 리젤로테 S2 liesel:s2on)
     assert.deepEqual(files('char_1027_greyy2', 1), [], 'greyy2:s2on (kit-sfx.mjs)');
     assert.deepEqual(files('char_4031_liesel', 1), [], 'liesel:s2on (kit-sfx.mjs)');
+  });
+
+  // `_onlyTrigAudioSignalForFirstSpell` 0: the ON signal goes out at every spell of the cast, and the kit times the later ones
+  test('焰尾 S2 / 雪猎 S2: the ability\'s ON sounds at each of the cast\'s two spells', () => {
+    for (const [chessId, skillIndex, f, gap] of [['chess_char_4_19_b', 1, 'p_skill_lightsword.mp3', 0.2], ['chess_char_3_11_b', 1, 'p_atk_sncrbw_h.mp3', null]]) {
+      const h = makeBattle({ seed: 5, autoFinish: false, timeLimit: 60, flags: { dpPerSec: 0 }, captureNoisy: true, defs: { enemies: { d: enemyRec({ key: 'd', hp: 1e9, speed: 0 }) } },
+        units: [{ uid: 1, chessId, skillIndex, row: 10, col: 5 }] });
+      h.step();
+      const u = h.unit(1), a = manager(), at = [];
+      assert.equal(u.def.skill.index, skillIndex, chessId);
+      h.spawn('d', { pos: [10, 6] });
+      a.setFieldUnits([{ id: u.id, kind: 'op', side: 'ally', spine: u.def.charId, defId: u.def.charId, skillIndex }]);
+      h.events.splice(0);
+      u.skill.gainSp(999);
+      for (let i = 0; i < 90 && !(h.b.time > at[0] + 1); i++) {   // (her second charge casts again later)
+        if (!u.skill.activations) u.skill.activate('test');
+        h.step();
+        a.played.length = 0;
+        a.handleBattleEvents(h.events.splice(0));
+        for (const p of a.played) if (p.f === f) at.push(h.b.time + p.delay);
+      }
+      assert.equal(at.length, 2, `${chessId}: ${at.join()}`);
+      assert.ok(at[1] > at[0] + 0.05 && (gap == null || Math.abs(at[1] - at[0] - gap) < 1e-6), `${chessId}: ${at.join()}`);
+    }
   });
 
   test('a CastSkill without a mode: its cast\'s banks leave the skill\'s attack cues, and a START start sound is never held', () => {

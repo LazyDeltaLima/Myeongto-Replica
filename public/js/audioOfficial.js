@@ -179,13 +179,15 @@ const LOOP_FADE_S = 0.25;
  * `o.loop` false = a one-shot held under that key so the skill's end can cut it (塑心 S3's melody: its ctrlStop bank),
  * `o.fade` = the fade (s) stopSkillLoop cuts it with (default LOOP_FADE_S).
  * @param {SkillLoopHost} mgr the AudioManager @param {unknown} key @param {unknown} url @param {number} gain
- * `o.play` = the place's own bank values (sitePlayOf), else the file table's.
- * @param {{ loop?: boolean, fade?: number, play?: unknown }} [o]
+ * `o.play` = the place's own bank values (sitePlayOf), else the file table's; `o.delay` = real seconds until it starts (cut
+ * before that, it never sounds).
+ * @param {{ loop?: boolean, fade?: number, play?: unknown, delay?: number }} [o]
  */
 export function startSkillLoop(mgr, key, url, gain, o = {}) {
   if (!mgr?.ctx || typeof url !== 'string' || mgr.volumes?.muted) return;
   stopSkillLoop(mgr, key);
   const loops = (mgr._skillLoops ||= new Map());
+  const from = mgr.ctx.currentTime + (o.delay ?? 0);
   /** @type {SkillLoopRec} */
   const rec = { url, src: null, gain: null, stopped: false, fade: Number.isFinite(o.fade) && /** @type {number} */ (o.fade) >= 0 ? /** @type {number} */ (o.fade) : LOOP_FADE_S };
   loops.set(key, rec);
@@ -200,7 +202,7 @@ export function startSkillLoop(mgr, key, url, gain, o = {}) {
       const g = mgr.ctx.createGain();
       g.gain.value = Math.max(0, Math.min(1.5, gain));
       src.connect(g); g.connect(sfxOut(mgr, url)); // local patch: 归溟幽灵鲨's held stand-in sound stays outside the snapshot bus
-      src.start();
+      if (from > mgr.ctx.currentTime) src.start(from); else src.start();
       rec.src = src; rec.gain = g;
     } catch { /* ignore */ }
   }, () => {});
@@ -282,29 +284,6 @@ export function stopSkillLoops(mgr) {
 export const skillLoopOf = (entry, skillIndex) => (Number.isInteger(skillIndex) && entry?.loops?.[/** @type {number} */ (skillIndex)]?.url ? /** @type {SfxBankRef & { url: string }} */ (entry.loops[/** @type {number} */ (skillIndex)]) : null);
 /** Its gain: the bank's mixer group × its volume. @param {SfxBankRef|null|undefined} loop skillLoopOf's entry */
 export const loopGain = (loop) => groupGain(loop?.grp) * (typeof loop?.vol === 'number' && Number.isFinite(loop.vol) && loop.vol > 0 ? loop.vol : 1);
-
-/**
- * local patch (maintainer report 2026-10-08 「이격 스펙터 S2 종료 후 대역 전환」): the sounds of a dollkeeper's form switch (sim
- * professions.js installDollkeeper: fx 'substitute' = to the <替身>, 'swap' = back to the 本体, 'dollEnd' = the 替身 knocked
- * out) as sfx.kit keys (tools/assets/kit-sfx.mjs): `play` one-shots, `hold` a one-shot held so the switch back cuts it
- * (`fade` s: its ctrlStop bank ghost2_stand_effect_end 0.8 s), `stop` = cut the held one. The stand-in's show effect sounds
- * with the switch (Entity.OnBuffStart → AddBuffEffect) and stops as ghost2_standin[switch] finishes, when she leaves the 替身.
- * @param {string} def the unit's model id
- * @param {string} fx the fx kind
- * @returns {{ play: string[], hold: { key: string, fade: number }|null, stop: boolean }|null}
- */
-export function dollSwitchSfx(def, fx) {
-  const d = DOLL_SFX[def];
-  if (!d) return null;
-  if (fx === 'substitute') return { play: d.on, hold: d.hold, stop: false };
-  if (fx === 'swap') return { play: d.off, hold: null, stop: true };
-  if (fx === 'dollEnd') return { play: [], hold: null, stop: true };
-  return null;
-}
-/** @type {Readonly<Record<string, { on: string[], hold: { key: string, fade: number }, off: string[] }>>} */
-const DOLL_SFX = Object.freeze({
-  char_1023_ghost2: { on: ['ghost2:stand'], hold: { key: 'ghost2:standin', fade: 0.8 }, off: ['ghost2:normal'] },
-});
 
 // ---- attack sound signals (2026-10-10, docs/rules/audio.md 「공격 소리 신호」) -----------------------------------
 // sfx.units[id].cues / .sel (the Default mode) and modes[i].cues / .sel (a skill's mode or its own ability), written by

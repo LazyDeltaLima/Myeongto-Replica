@@ -59,7 +59,7 @@ import { CHAIN_KINDS } from '../../shared/faceTurn.js';
 import { dieIsDeath, leakIsHarmful } from '../../shared/protocol.js';
 import { enemyRecordMode } from '../../shared/skill-modes.js'; // 2026-10-23: an ally from an enemy record (炎佑)
 import { mediaUrl } from './media.js';
-import { officialGain, groupGain, battleGain, modeEntry, BATTLE_GROUP, VOICE_GAIN, startSkillLoop, stopSkillLoop, stopSkillLoops, holdsSkillLoop, skillLoopOf, loopGain, stopUnitLoops, skillExtrasOf, castCuesOf, skillBeginOf, dollSwitchSfx, bankPlayOf, sitePlayOf, battleSitePlay, playPitch, skillEndOf, modeOn, roleGroup, cueSetOf, cueAbility, pickVariant, cuesAt, cueFile } from './audioOfficial.js'; // local patch: official mix + skill-mode sounds + skill loops / extras + bank play values
+import { officialGain, groupGain, battleGain, modeEntry, BATTLE_GROUP, VOICE_GAIN, startSkillLoop, stopSkillLoop, stopSkillLoops, holdsSkillLoop, skillLoopOf, loopGain, stopUnitLoops, skillExtrasOf, castCuesOf, skillBeginOf, bankPlayOf, sitePlayOf, battleSitePlay, playPitch, skillEndOf, modeOn, roleGroup, cueSetOf, cueAbility, pickVariant, cuesAt, cueFile } from './audioOfficial.js'; // local patch: official mix + skill-mode sounds + skill loops / extras + bank play values
 /**
  * @typedef {{ [key: string]: any }} SoundUnit a tracked battle unit (AudioManager._track: def, defId, kind, side, skillIndex …) (any: read field by field)
  *   and what the event handlers keep on it, read field by field
@@ -1316,7 +1316,7 @@ export class AudioManager {
         at = /** @type {number} */ (this.ctx.currentTime + delay);
         if (delay > 0) s.start(at); else s.start();
         const hook = snapshotHookOf(this, url); // local patch: 归溟幽灵鲨's switch sinks the rest of the mix (audioSnapshot.js)
-        if (hook) unsnap = holdSnapshot(this, hook);
+        if (hook) unsnap = holdSnapshot(this, delay > 0 ? { ...hook, delay: (Number(hook.delay) || 0) + delay } : hook);
       } catch { end(); }
     }, end);
     // 2026-10-29: cancels it while it has not started yet (still loading or waiting its delay); a playing one is left
@@ -2279,16 +2279,16 @@ export class AudioManager {
   }
 
   /**
-   * local patch (maintainer report): play a dollkeeper switch's sounds (audioOfficial.js dollSwitchSfx) as sfx.kit keys.
-   * @param {unknown} id @param {NonNullable<ReturnType<typeof dollSwitchSfx>>} ds
+   * A kit event's held sound (`khold` = [sfx.kit key, game seconds until it starts, the fade its cut takes], docs/rules/audio.md
+   * 「키트가 사건에 싣는 소리 키」): one per unit, cut by the unit's next form switch or its death (stopUnitLoops).
+   * @param {unknown} id @param {unknown} hold
    */
-  _dollSwitch(id, ds) {
-    const sfx = this.getManifest()?.audio?.sfx;
-    const file = (/** @type {string} */ k) => this._kitFile(sfx, k, 'Battle_Skill_Important');
-    if (ds.stop) stopSkillLoop(this, `${id}:doll`);
-    for (const k of ds.play) { const f = file(k); if (f) this._play(f.url, { volume: f.gain, limited: true, bank: `kit:${k}`, play: f.play }); }
-    const h = ds.hold ? file(ds.hold.key) : null;
-    if (ds.hold && h) startSkillLoop(this, `${id}:doll`, h.url, h.gain, { loop: false, fade: ds.hold.fade, play: h.play });
+  _formHold(id, hold) {
+    stopSkillLoop(this, `${id}:doll`);
+    if (!Array.isArray(hold)) return;
+    const [key, wait, fade] = hold;
+    const h = this._kitFile(this.getManifest()?.audio?.sfx, key, 'Battle_Skill_Important');
+    if (h) startSkillLoop(this, `${id}:doll`, h.url, h.gain, { loop: false, fade, play: h.play, delay: Math.max(0, Number(wait) || 0) / this.gameSpeed() });
   }
 
   /**
@@ -2720,9 +2720,6 @@ export class AudioManager {
           this._enemySkillShot(e[1], e[4], now);   // 2026-12-25
           this._tileShot(e[1], e[4], now);
           if (e[1] === 'telegraph' && e[4]?.caster != null) { const eu = this.units.get(e[4].caster); if (eu?.eskill) eu.eskill.held = true; }
-          // local patch (maintainer report): a dollkeeper's form switch (归溟幽灵鲨: to the 替身 and back, audioOfficial.js)
-          const ds = e[4]?.id != null ? dollSwitchSfx(this.units.get(e[4].id)?.def, e[1]) : null;
-          if (ds) this._dollSwitch(e[4].id, ds);
           // local patch: a kit's skill hit — its official hit sound (sfx.kit, tools/assets/kit-sfx.mjs), one at a time per key
           // local patch (maintainer report 2026-10-07): the skill's going-off sound first, then its impact (kitKeys: the event's own
           // keys in order; kitHitKey: the enemies', the bond's and the block's events)
@@ -2762,6 +2759,7 @@ export class AudioManager {
             if (fu) { fu.hform = typeof e[4].form === 'string' ? e[4].form : null; fu.sw = null; fu.vm = null; }
             for (const cancel of fu?.kitHeld ?? []) cancel();
             if (fu) fu.kitHeld = null;
+            this._formHold(e[4].id, e[4].khold);
           }
           // `kcut` (docs/rules/audio.md 「키트가 사건에 싣는 소리 키」): the event's sounds still due end with its unit's next form
           // switch or its death

@@ -125,7 +125,8 @@ describe('mixer snapshot AllLowpass_Reverb (归溟幽灵鲨\'s 替身 switch)', 
     assert.ok(ev.some((e) => e[0] === 'fx' && e[1] === 'substitute'), 'the sim switched her');
     await tick(); await tick();
     assert.equal(a._snapHolds, 1, 'held by p_skill_sharpstandborn');
-    assert.equal(lowpass(a).frequency.events.at(-1)[1], 556);
+    // its sound starts 1 s (game time) into the switch, and the mix sinks from there
+    assert.deepEqual(lowpass(a).frequency.events.at(-1), ['exp', 556, 1 / a.gameSpeed() + 5]);
     // the held stand-in (audioOfficial.js startSkillLoop) plays outside the bus too
     assert.equal(sinkOf(sourceOf(a, 'p_skill_sharpstandspell.mp3')), a.sfxOutside);
   });

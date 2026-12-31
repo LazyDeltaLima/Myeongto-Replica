@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { AudioManager } from '../public/js/audio.js';
-import { dollSwitchSfx, skillExtrasOf } from '../public/js/audioOfficial.js';
+import { skillExtrasOf } from '../public/js/audioOfficial.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const manifest = JSON.parse(readFileSync(path.join(ROOT, 'data', 'assets.json'), 'utf8'));
@@ -39,7 +39,7 @@ function manager() {
   const a = new AudioManager({ win: null, getManifest: () => manifest, random: () => 0 });
   a.played = [];
   a.held = [];
-  a._play = (url, o) => { a.played.push({ url, volume: o.volume, bank: o.bank ?? o.unitKey }); }; // bank: the sound's bank key (2026-10-10)
+  a._play = (url, o) => { a.played.push({ url, volume: o.volume, bank: o.bank ?? o.unitKey, delay: o.delay ?? null }); }; // bank: the sound's bank key (2026-10-10)
   a.voice = () => false;
   a._buffer = (url) => ({ url });
   a.sfxGain = {};
@@ -48,7 +48,7 @@ function manager() {
     createBufferSource() {
       const rec = { url: null, loop: false, stop: null };
       return { set buffer(b) { rec.url = b.url; }, get loop() { return rec.loop; }, set loop(v) { rec.loop = v; },
-        connect() {}, start() { a.held.push(rec); }, stop() { rec.stopped = true; } };
+        connect() {}, start(at) { rec.at = at ?? null; a.held.push(rec); }, stop() { rec.stopped = true; } };
     },
     createGain() {
       const g = { value: 1, cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime(v, t) { g.rampTo = t; } };
@@ -97,8 +97,7 @@ describe('the manifest: skill extras, loops, mode impacts and the 替身 switch 
     const kit = manifest.audio.sfx.kit;
     assert.deepEqual(['ghost2:stand', 'ghost2:standin', 'ghost2:normal'].map((k) => file(kit[k])),
       ['p_skill_sharpstandborn.mp3', 'p_skill_sharpstandspell.mp3', 'p_skill_sharpborn.mp3']);
-    assert.deepEqual(dollSwitchSfx('char_1023_ghost2', 'substitute'), { play: ['ghost2:stand'], hold: { key: 'ghost2:standin', fade: 0.8 }, stop: false });
-    assert.equal(dollSwitchSfx('char_4016_kazema', 'substitute'), null);
+    assert.equal(file(kit['kazema:normal']), 'b_char_set.mp3');
   });
 
   test('generator rules on the official audio_data (skillExtras / skillModes noHit)', { skip: !existsSync(OFFICIAL) && 'no .cache/gamedata' }, async () => {
@@ -180,10 +179,29 @@ describe('real match path → audio.js (maintainer report)', () => {
     const ev = run(a, b, () => u.form === 'doll', 60);
     assert.ok(ev.some((e) => e[0] === 'fx' && e[1] === 'substitute'), 'the sim switched her');
     await tick();
-    assert.ok(a.played.some((p) => file(p.url) === 'p_skill_sharpstandborn.mp3'), 'switch2stand');
+    // (the first clip of the switch ends 1 s in, the <替身>'s mode comes at 2 s: docs/rules/audio.md 「인형사의 교대 소리」)
+    const plays = (name) => a.played.filter((p) => file(p.url) === name).map((p) => p.delay);
+    assert.deepEqual(plays('p_skill_sharpstandborn.mp3'), [1], 'switch2stand');
+    assert.equal(a.held[0].at, 2 / a.gameSpeed(), 'the mode\'s own buff');
     assert.deepEqual(a.held.map((h) => [file(h.url), h.loop, !!h.stopped]), [['p_skill_sharpstandspell.mp3', false, false]]);
     run(a, b, () => u.form !== 'doll', b.time + 60);
-    assert.ok(a.played.some((p) => file(p.url) === 'p_skill_sharpborn.mp3'), 'switch2normal');
+    assert.deepEqual(plays('p_skill_sharpborn.mp3'), [1], 'switch2normal');
     assert.equal(a.held[0].stopped, true, 'the stand-in sound cut at the switch back');
+  });
+
+  test('风丸: the way to the <替身> has no switch sound, the way back sounds b_char_set 1 s in, once', async () => {
+    const { b, u } = await realBattle('chess_char_2_11_b', 1);
+    const a = manager();
+    a.handleBattleEvents(b.drainEvents());
+    run(a, b, () => b.time > 1);
+    const normal = () => a.played.filter((p) => p.bank === 'kit:kazema:normal').map((p) => [file(p.url), p.delay]);
+    b.dealDamage(null, u, { amount: 1e7, type: 'true' });
+    assert.equal(u.form, 'doll', 'a lethal hit: the <替身>');
+    run(a, b, () => u.form !== 'doll', b.time + 10);
+    assert.deepEqual(normal(), [], 'none on the way there');
+    assert.equal(a.held.length, 0);
+    run(a, b, () => u.form !== 'doll', b.time + 60);
+    assert.ok(u.alive && u.form !== 'doll', 'back to the <本体>');
+    assert.deepEqual(normal(), [['b_char_set.mp3', 1]]);
   });
 });

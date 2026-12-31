@@ -59,7 +59,7 @@ export default {
                   battle.dealDamage(unit, target, { amount: unit.s.atk * (staysStill(battle, target) ? s2 : s1), type: 'phys', isSkill: true, tags: ['skill', 'snhunt'] });
                 },
               });
-              fx(battle, 'volley', unit, { target: t.id, skill: 'snhunt_2' });
+              fx(battle, 'volley', unit, { target: t.id, skill: 'snhunt_2', k: 'snhunt:s2' });   // (the ability's ON, at each shot)
               if (i + 1 < shots) laterSpell(battle, unit, gap, () => shot(i + 1));
             };
             shot(0);

@@ -5,8 +5,17 @@ import {
   num, talent, traitBb, skillGrid, batPct, mods, isAbyssal, isOp, selectedId, lazySkills,
 } from '../shared/tier5.js';
 import { aura, deckBuff, gridKeys } from '../shared/tier3.js';
+import { DOLL_SWITCH } from '../../../professions.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
+
+/**
+ * The sounds of her switches (docs/rules/audio.md 「키트가 사건에 싣는 소리 키」): ghost2_switchend[audio] as the switch's first
+ * clip ends, half of DOLL_SWITCH (Die2Stand / Die2Normal BuffAfterAffecting); ghost2_standin[switch], a buff of the Stand mode
+ * itself, as the switch ends, held until she leaves the <替身> (its ctrlStop bank fades it out in 0.8 s).
+ */
+const TO_DOLL = Object.freeze({ k: [['ghost2:stand', DOLL_SWITCH / 2]], khold: ['ghost2:standin', DOLL_SWITCH, 0.8], kcut: 1 });
+const TO_SELF = Object.freeze({ k: [['ghost2:normal', DOLL_SWITCH / 2]], kcut: 1 });
 
 /** @type {KitFns} */
 export default {
@@ -89,6 +98,9 @@ export default {
         } },
       ],
       install(battle, unit) {
+        battle.on('dollSwap', ({ unit: u, form, fx }) => {
+          if (u === unit && fx) Object.assign(fx, form === 'doll' ? TO_DOLL : TO_SELF);
+        }, { owner: unit });
         if (sid === 'skchr_ghost2_3') { // S3: 生命比例高于或等于自身 — judged when the attack starts
           battle.on('beforeAttack', (c) => {
             if (c.attacker !== unit || !unit.skill?.active) return;
