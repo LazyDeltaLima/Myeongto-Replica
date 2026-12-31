@@ -85,7 +85,7 @@ test('the 助力 disc\'s tooltip adds the 临界 second stage in a 临界 match 
   };
   const asc = tips(PUB);
   const plain = tips({ ...PUB, ascension: undefined });
-  assert.match(asc.deputShip, /层数达到30层后.*\(10\+0\.3×层数\)/, `maintainer decision 2026-12-24, ${RULE}`);
+  assert.match(asc.deputShip, /层数达到20层后.*\(10\+0\.3×层数\)/, `maintainer decision 2026-12-24, ${RULE}`);
   assert.ok(asc.deputShip.startsWith(`${plain.deputShip}\n`), 'after the bond\'s own effect');
   assert.ok(Object.keys(asc).length > 20 && Object.entries(asc).every(([id, v]) => id === 'deputShip' || v === plain[id]), 'the other discs keep their tooltip');
 });

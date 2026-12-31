@@ -1,5 +1,5 @@
 // The bond popup of 助力 in a 临界 match (feat, shared/ruleset.js ASCENSION_DEPUT; docs/rules/sim.md 「임계 조력 2단계」):
-// 盟约效果 adds the 临界 rule, 当前效果 its ASPD at the bond's layers (or what it waits for below 30); another bond and a
+// 盟约效果 adds the 临界 rule, 当前效果 its ASPD at the bond's layers (or what it waits for below 20); another bond and a
 // match outside 临界 are unchanged. The battle side is test/match/ascension-deput.test.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -37,11 +37,11 @@ const popup = (bondId, layers, ascension) => {
   return texts(BondPopup({ bondId, entry: entry(bondId, layers), priv: { board: [], hand: [] }, onClose() {} }));
 };
 
-test('ascensionDeputLines: the rule with its numbers; the ASPD at 30 layers and up, the threshold below', () => {
+test('ascensionDeputLines: the rule with its numbers; the ASPD at 20 layers and up, the threshold below', () => {
   const at40 = ascensionDeputLines('deputShip', 4, 40, '助力');
-  assert.match(at40.rule, /^<临界>层数达到30层后，【助力】干员攻击或治疗时.*\+\(10\+0\.3×层数\).*持续5秒/);
+  assert.match(at40.rule, /^<临界>层数达到20层后，【助力】干员攻击或治疗时.*\+\(10\+0\.3×层数\).*持续5秒/);
   assert.match(at40.now, /攻击速度<@ba\.vup>\+22<\/>，持续5秒$/);
-  assert.match(ascensionDeputLines('deputShip', 4, 29, '助力').now, /^<临界>层数达到30层后/);
+  assert.match(ascensionDeputLines('deputShip', 4, 19, '助力').now, /^<临界>层数达到20层后/);
   assert.equal(ascensionDeputLines('deputShip', null, 40, '助力'), null, 'no 临界 step');
   assert.equal(ascensionDeputLines('preciShip', 4, 40, '精准'), null, 'another bond');
 });

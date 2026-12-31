@@ -867,13 +867,14 @@ export function ascensionScales(step, asc, supplyOf, solo) {
 /**
  * 临界's second stage of 助力 (deputShip; feat, maintainer decisions 2026-12-12 / 2026-12-19, the numbers provisional
  * [ASSUMED·자료 없음: the official 助力 has no such stage — the condition and the numbers were set on the maintainer's play
- * model]): in a 临界 match (any step), while a player's 助力 is active with at least `minLayers` layers, an attack or a
+ * model]): in a 临界 match (any step), while a player's 助力 is active with at least `minLayers` layers (maintainer decision
+ * 2027-01-01: 20, the median of the boards with the bond active at round 10 of the live matches), an attack or a
  * heal one of its members makes (not a 生命回复 tick; maintainer decision 2026-12-24: an attack too, for the members
  * that are no healers) gives every operator of that player in the member's attack range ASPD
  * +(aspdBase + aspdPerLayer × layers) for `duration` s, refreshed by the next. One source: the battle
  * (server/sim/content/bonds/addon/battle.js, on the battle flag `ascension` simRuleFlags sets) and the bond popup.
  */
-export const ASCENSION_DEPUT = Object.freeze({ bond: 'deputShip', minLayers: 30, aspdBase: 10, aspdPerLayer: 0.3, duration: 5 });
+export const ASCENSION_DEPUT = Object.freeze({ bond: 'deputShip', minLayers: 20, aspdBase: 10, aspdPerLayer: 0.3, duration: 5 });
 
 /** 临界 助力's ASPD at `layers` (ASCENSION_DEPUT), 0 below its threshold. @param {number} layers */
 export function ascensionDeputAspd(layers) {

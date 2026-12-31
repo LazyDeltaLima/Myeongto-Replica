@@ -1,8 +1,8 @@
 // test/match/ascension-deput.test.js — 临界's second stage of 助力 (feat, maintainer decisions 2026-12-12 / 2026-12-19,
 // provisional; shared/ruleset.js ASCENSION_DEPUT / simRuleFlags `ascension`, server/sim/content/bonds/addon/battle.js;
 // docs/rules/sim.md 「임계 조력 2단계」) on the real match path (harness → _normalOpts → buildBattleSpec →
-// createBattleFromSpec): at 30 layers a member's attack or heal gives every operator in its attack range ASPD
-// +(10 + 0.3 × layers) for 5 s (a member that is no healer brings it by attacking); below 30 layers, on a 生命回复 tick and
+// createBattleFromSpec): at 20 layers a member's attack or heal gives every operator in its attack range ASPD
+// +(10 + 0.3 × layers) for 5 s (a member that is no healer brings it by attacking); below 20 layers, on a 生命回复 tick and
 // in a match of any other preset nothing.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -44,19 +44,19 @@ function run(b, until = () => false) {
   return { ops, heals };
 }
 
-test('the rule: 30 layers, ASPD +(10 + 0.3 × layers) for 5 s; the battle flag only in a 临界 match', () => {
-  assert.deepEqual({ ...ASCENSION_DEPUT }, { bond: 'deputShip', minLayers: 30, aspdBase: 10, aspdPerLayer: 0.3, duration: 5 });
-  assert.equal(ascensionDeputAspd(29), 0);
-  assert.ok(Math.abs(ascensionDeputAspd(30) - 19) < 1e-9);
+test('the rule: 20 layers, ASPD +(10 + 0.3 × layers) for 5 s; the battle flag only in a 临界 match', () => {
+  assert.deepEqual({ ...ASCENSION_DEPUT }, { bond: 'deputShip', minLayers: 20, aspdBase: 10, aspdPerLayer: 0.3, duration: 5 });
+  assert.equal(ascensionDeputAspd(19), 0);
+  assert.ok(Math.abs(ascensionDeputAspd(20) - 16) < 1e-9);
   assert.ok(Math.abs(ascensionDeputAspd(100) - 40) < 1e-9);
   assert.deepEqual(simRuleFlags('ascension', 3), { ascension: 3, bossHitClamp: true });
   assert.deepEqual(simRuleFlags('classic', 3), {}, 'a step outside 临界 is no flag');
   assert.deepEqual(simRuleFlags('ascension', null), { bossHitClamp: true }, 'no step: only the preset\'s relaxed 限伤');
 });
 
-test('real match path: at 30 layers a 助力 member\'s heal gives every operator in its attack range the ASPD for 5 s', () => {
+test('real match path: at 20 layers a 助力 member\'s heal gives every operator in its attack range the ASPD for 5 s', () => {
   assert.ok(TANK, 'a tier-1 defender outside 助力');
-  const { spec, b } = field('ascension', 1, 30);
+  const { spec, b } = field('ascension', 1, 20);
   assert.equal(spec.flags.ascension, 1, 'the spec carries the step');
   const p = b.players.find((x) => x.playerId === 'p_0');
   let checked = 0;
@@ -70,7 +70,7 @@ test('real match path: at 30 layers a 助力 member\'s heal gives every operator
       const buff = u.findBuff(KEY);
       if (bodyInRange(u, rangeOf(s))) {
         assert.ok(buff, `${u.defId} in ${s.defId}'s range has the ASPD`);
-        assert.ok(Math.abs(buff.mods.aspd - 19) < 1e-9, `+19 at 30 layers (${buff.mods.aspd})`);
+        assert.ok(Math.abs(buff.mods.aspd - 16) < 1e-9, `+16 at 20 layers (${buff.mods.aspd})`);
         assert.ok(buff.timeLeft > 4.9 && buff.timeLeft <= 5, `5 s (${buff.timeLeft} left)`);
         checked++;
       } else if (!healers.some((x) => bodyInRange(u, rangeOf(x)))) assert.equal(buff, null, `${u.defId} outside the healers' range has none`);
@@ -88,7 +88,7 @@ test('real match path: at 30 layers a 助力 member\'s heal gives every operator
 });
 
 test('real match path: a 助力 member that is no healer gives it by attacking (docs/rules/sim.md 「임계 조력 2단계」)', () => {
-  const { b } = field('ascension', 1, 30, [KJERA, CARNELIAN]);
+  const { b } = field('ascension', 1, 20, [KJERA, CARNELIAN]);
   for (let i = 0; i < 30 * 5 && b.allyUnits.filter((u) => u.kind === 'op' && u.deployed).length < 3; i++) b.step();
   const ops = b.allyUnits.filter((u) => u.kind === 'op' && u.deployed && u.alive);
   assert.equal(ops.length, 3, 'the three operators on the field');
@@ -107,14 +107,14 @@ test('real match path: a 助力 member that is no healer gives it by attacking (
     if (!bodyInRange(u, keys)) continue;
     const buff = u.findBuff(KEY);
     assert.ok(buff, `${u.defId} in ${first.defId}'s range has the ASPD after its attack — the 临界 助力 stage counts a member's attack (docs/rules/sim.md 「임계 조력 2단계」)`);
-    assert.ok(Math.abs(buff.mods.aspd - 19) < 1e-9, `+19 at 30 layers (${buff.mods.aspd})`);
+    assert.ok(Math.abs(buff.mods.aspd - 16) < 1e-9, `+16 at 20 layers (${buff.mods.aspd})`);
     checked++;
   }
   assert.ok(checked > 0, 'some operator in the caster\'s range (itself)');
 });
 
-test('below 30 layers, and in a classic match at any layers: no ASPD from an attack or a heal', () => {
-  for (const [ruleset, ascension, layers] of [['ascension', 1, 29], [undefined, 1, 40]]) {
+test('below 20 layers, and in a classic match at any layers: no ASPD from an attack or a heal', () => {
+  for (const [ruleset, ascension, layers] of [['ascension', 1, 19], [undefined, 1, 40]]) {
     const { spec, b } = field(ruleset, ascension, layers);
     assert.equal(spec.flags.ascension, ruleset ? 1 : undefined);
     let any = false;
