@@ -701,20 +701,20 @@
   피격 훅. 조건: 피해 마스크 `ANY_ATTACK`(물리·마법·순수·원소 대미지), 지속·BUFF 종류·환경 피해가 아니고, 출처가 있는 적, 회피된 공격도 포함(MISS·HIT_FAILED —
   엔진 `hit` 훅이 회피 판정 전에 돈다), 직전 시전의 보호 시간(`skill_duration` 1.3초) 밖, 충전·행동 가능·침묵 아님. 시전되면 그 피해가 물리·마법이면
   × `damage_remaining_scale`(10%, 노드 목록은 앞 노드가 실패하면 멈춰 시전에 성공했을 때만). 시전: ① `oxi_s_2_stack`(공격력·방어력 + `atk`/`def`, 최대 5층,
-  `stack_duration` 5초 — STACK 그룹이라 쌓을 때마다 시간 갱신, INDEX 직접 확인 항목과 같음)을 능력 시작에 받고 ② 공격자 중심 반경 `ability_range_radius`(1)의
+  `stack_duration` 5초 — STACK 그룹이라 쌓을 때마다 시간 갱신, INDEX 직접 확인 항목과 같음)을 능력 시작에 받고 ② 공격자 중심 반경 `ability_range_radius`(1, 적의 충돌체로 — `sim.md` 「원 충돌체로 고르는 스플래시」, 은신한 적도)의
   적에게 `retaliate_atk_scale` 마법 대미지(공격자가 사라졌거나 선택 불가면 1-1 안 저지/범위 적 중심, 없으면 피해 없음), 준 대미지마다 `heal_ratio`(5%) 자기
   치유 ③ 가호 `damage_resistance` 90%를 `shelter_hold_duration` 0.2초 유지한 뒤 `skill_duration` 1.3초에 0이 되도록 직선 감소 — 버프 목록이 이중 버퍼라
   시전시킨 그 피해에는 안 걸린다(다음 단계부터). 중첩이 있는 동안 평타는 `BuffedAttack`: 저지 중인 적 전부(`_limitedMaxTargetNumToBlockedCnt` = 엔진
   `hitAllBlocked`). 반격 대상은 피해의 근원(`TriggerAutoSkill` 입력 대상 = 피해 출처, 없으면 투사체 주인), 그녀의 사거리와 상관없이 전장 어디서든
-  [추정·CN: 입력 대상 검증기 `CircleRange`의 반경을 모름 — 제한 없음으로 둠; 관리자 기억 「아마 맵 전체」(2026-11-01)와 같음]. [추정·자료 없음: 반격 피해는
+  [추정·CN: 입력 대상 검증기는 원 1 × `ability_range_radius`를 가진 선택자인데, CN에만 있는 클래스가 그 원을 묻는지 대상 조건만 보는지 모름 — 제한 없음으로 둠; 관리자 기억 「아마 맵 전체」(2026-11-01)와 같음]. [추정·자료 없음: 반격 피해는
   시전 즉시 — 공식은 `Skill_2_Cambat`의 공격 이벤트일 수 있음; 관리자 기억 「공격받았을 때」(2026-11-01)]. 시전 동안 평타를 멈춘다: 스킬 프리팹이
   `CastSkill` `_switchToState` 1, 스킬 능력 시간 `_timeMode` 3 = `skill_duration` 1.3초(공식 클라에서 확인 — CN 스킬 시전 표가 들어온 뒤로 엔진의
   `sim.md` 「즉발 스킬의 시전」 'state' 규칙이 하던 휘두름을 끊고 1.3초 동안 공격하지 않음; 공식 플레이 영상에서도 같음, 관리자 확인 2026-11-01).
 - **S3 「코로나의 맹렬」**(MANUAL 36초, 과부하 스킬): 공격력 + `atk`, 공격하지 않음(모드 `S3NoAttack` → `disarm`, 저지는 함). 시작에 `normal_interval`(2.67초)마다,
   과부하(진행 절반)부터 `overload_interval`(2초)마다 물결 — 각 물결 버프는 시작하자마자 한 번 쏜다(`waitFirstTriggerInterval` 꺼짐). 물결: 배치 방향을
   가로지르는 줄 `normal_half_width` 2 → 5줄(과부하 `overload_half_width` 6 → 13줄), 그녀 줄 가운데, 전장 끝에서는 묶음을 안으로 민다
-  [추정·CN: 필드 `_shiftLaneWindowAtMapEdge` 켜짐을 이름대로 읽음, 관리자 기억 「아마 밀림」(2026-11-01)과 같음], 줄마다 簇火 하나(`_emitSingleTileLane`), 속도 `wave_speed` 2.3칸/초. 簇火는 판정 반경 `projectile_range` 0.5 안에 적이
-  들어오면 터져 반경 `range_radius` 1.5의 적에게 `heatwave_atk_scale` 마법 대미지(대상이 소각 손상 폭발 냉각 중이면 원소 대미지), 같은 물결에 이미 맞은 적은
+  [추정·CN: 필드 `_shiftLaneWindowAtMapEdge` 켜짐을 이름대로 읽음, 관리자 기억 「아마 밀림」(2026-11-01)과 같음], 줄마다 簇火 하나(`_emitSingleTileLane`), 속도 `wave_speed` 2.3칸/초. 簇火는 판정 원 `projectile_range` 0.5에 적의 충돌체가
+  닿으면 터져 닿은 적의 자리에서 반경 `range_radius` 1.5의 적에게 `heatwave_atk_scale` 마법 대미지(대상이 소각 손상 폭발 냉각 중이면 원소 대미지), 같은 물결에 이미 맞은 적은
   `same_wave_repeat_damage_scale`(15%); 터진 簇火는 사라진다. 피해의 공격력은 그 물결을 쏜 때의 값. 「언제든 끌 수 있음」은 위수협의에 수동 종료가 없어
   옮기지 않는다. 자동 발동은 SP가 차면 바로(키트 `trigger: 'ALWAYS'` = 엔진 `SP_FULL`, 0.2초 패스·블록은 같음): 새 시즌 `act3autochess`의
   `skillTriggerDataList`에 탈룰라 S3 행(`char_4247_oxi`, 스킬 3)이 `ALWAYS`로 생겼고(공식 CN 표 2026-11-06 판), 공식 클라의 `AutoChessBattleTrigger`는

@@ -225,6 +225,18 @@ test('S2 阂断骤雪: an enemy attack casts it (a charge) at the attacker — 1
   }
 });
 
+test('S2 阂断骤雪: its circle touches the colliders (ability_range_radius 1, not the prefab\'s 0.9), and 隐匿 enemies are its targets — the attacker and those around it', () => {
+  const { h, u } = field({ skill: 1 });
+  u.skill.charges = 5; u.skill.sp = 0;
+  const src = h.spawn('dummy', { pos: [10, 6] }), edge = h.spawn('dummy', { pos: [10, 7.05] }), out = h.spawn('dummy', { pos: [10, 7.15] }), hid = h.spawn('dummy', { pos: [10, 5.5] });
+  for (const e of [src, hid]) h.b.addBuff(e, { key: 'test:hide', flags: { stealth: true } });
+  h.b.dealDamage(src, u, { amount: 100, type: 'arts', isAttack: true });
+  h.strike(u);
+  assert.deepEqual(new Set(hits(h, 'oxi:guard').map((c) => c.target)), new Set([src, edge, hid]), 'docs/rules/sim.md 「원 충돌체로 고르는 스플래시」');
+  assert.ok(!hits(h, 'oxi:guard').some((c) => c.target === out));
+  done(h);
+});
+
 test('S2 阂断骤雪: the shelter holds 90 % for 0.2 s then falls linearly to 0 at 1.3 s; each cast adds a stack of ATK / DEF +37 % / +47 % (5 at most, 5 s refreshed) and while one lasts her attack hits every enemy she blocks', () => {
   const { h, u } = field({ skill: 1 });
   const bb = formOf(6, true).skills[1].bb;
@@ -324,6 +336,17 @@ test('S3 日冕重烈: ATK +108 % / +120 %, no attack; a 簇火 per lane (5 lane
     assert.ok(gaps.some((g) => Math.abs(g - bb.overload_interval) < 0.05), `overload ${gaps}`);
     done(h);
   }
+});
+
+test('S3 日冕重烈: a 簇火 meets an enemy its 0.5 circle touches and explodes centred on that enemy, on the positions within 1.5', () => {
+  const { h, u } = field({ skill: 2, row: 10, col: 1 });
+  const met = h.spawn('dummy', { pos: [10, 6] }), near = h.spawn('dummy', { pos: [10, 7.45] }), out = h.spawn('dummy', { pos: [10, 7.55] });
+  u.skill.gainSp(999, 'init'); assert.ok(castNow(u.skill, 'test'));
+  h.runUntil(() => hits(h, 'oxi:fire').length > 0, 6);
+  const blast = h.eventsOf('fx').filter((x) => x[1] === 'blast')[0], got = new Set(hits(h, 'oxi:fire').map((c) => c.target));
+  assert.deepEqual([blast[2], blast[3]], [6, 10], 'centred on the enemy it met');
+  assert.ok(got.has(met) && got.has(near) && !got.has(out));
+  done(h);
 });
 
 test('S3 日冕重烈 is cast by the automatic operations as soon as it is ready (ALWAYS: the act3autochess skillTriggerDataList row char_4247_oxi / skill 3), no enemy needed', () => {

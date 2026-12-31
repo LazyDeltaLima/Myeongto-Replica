@@ -2,7 +2,8 @@
 // Conventions of the tier-6 kits: ../shared/tier6.js; kit contract and rules: ../README.md.
 
 import { canTargetEnemy, sortEnemyTargets } from '../../../targeting.js';
-import { bodyDist, bodyInRange } from '../../../body.js';
+import { bodyInRange } from '../../../body.js';
+import { hypot } from '../../../detmath.js';
 import { TICK } from '../../../constants.js';
 import {
   num, bv, tbb, moduleBb, live, ANY, enemiesIn, selectedSkill, batOf, aura,
@@ -68,9 +69,10 @@ function halo2(bb, chess, def) {
           let prev = target, px = target.x, py = target.y;
           for (let i = 0; i < jumps; i++) {
             let best = null, bd = Infinity;
-            for (const e of battle.foesInRadius(px, py, R)) {
+            // projectile_chr_halo2_s1's ChainedSelector: the enemies its CircleRange touches, the nearest position first
+            for (const e of battle.foesInColliderRadius(px, py, R)) {
               if (e === prev || !canTargetEnemy(unit, e, ANY)) continue;
-              const d = bodyDist(e, px, py);
+              const d = hypot(e.x - px, e.y - py);
               if (d < bd - 1e-9) { bd = d; best = e; }
             }
             if (!best) break;
@@ -96,7 +98,7 @@ function halo2(bb, chess, def) {
           if (!target) return;
           const R = num(bb.ability_range_radius, 2), k = Math.max(0, Math.floor(num(bb.max_target, 2)));
           // as her shot reaches (EmitProjectileUseAbilitySelector, its target left out): the selector's `_postFilter` HATRED_DES
-          const near = battle.foesInRadius(target.x, target.y, R).filter((e) => e !== target && canTargetEnemy(unit, e, ANY));
+          const near = battle.foesInColliderRadius(target.x, target.y, R).filter((e) => e !== target && canTargetEnemy(unit, e, ANY));
           sortEnemyTargets(battle, unit, near, null);
           const at = { x: target.x, y: target.y }, seq = unit.deploySeq;
           for (const e of near.slice(0, k)) {

@@ -6,7 +6,7 @@
 // fields and the skill texts, and what those leave open is [ASSUMED] below (docs/rules/diy.md 「탈룰라」).
 
 import { num, talentBb, up, holdProtect, PROTECT_TICK_HOLD, skillBbOf } from '../shared/tier1.js';
-import { canTargetEnemy } from '../../../targeting.js';
+import { canTargetEnemy, trigFirst } from '../../../targeting.js';
 import { dirVec } from '../../../dir.js';
 import { COLS, BOSS_ROW_OFFSET } from '../../../constants.js';
 import { GEO } from '../../../../../shared/constants.js';
@@ -19,7 +19,8 @@ import { HAND_TILES } from '../../../grid.js';
 
 const S1 = 'skchr_oxi_1', S2 = 'skchr_oxi_2', S3 = 'skchr_oxi_3';
 const GROUND = Object.freeze({ canHitFly: false, groundOnly: true });
-const ANY = Object.freeze({ canHitFly: true });
+/** S2's selectors leave 隐匿 out of what makes an enemy no target (`_onlyIgnoreSomeOfTargetFreeCase`, `_abnormalFlag` INVISIBLE). */
+const S2_ANY = Object.freeze({ canHitFly: true, hitStealth: true }), S2_GROUND = Object.freeze({ canHitFly: false, groundOnly: true, hitStealth: true });
 /** oxi_t_2_fire_break_detector: the trail a 灼燃 burst leaves lasts 5 s (「爆发后5秒内」) and re-leases every 0.5 s. */
 const TRAIL_TIME = 5, TRAIL_STEP = 0.5;
 /** skchr_oxi_3's volley (EmitDirectionalMapEdgeProjectileVolley `_maxBackDistance`): the edge it starts from is at most 11 tiles behind her. */
@@ -126,15 +127,19 @@ export default {
     const retaliate = (battle, unit, from) => {
       // TargetCenteredAreaMeleeAttack: around the attacker wherever it stands, else (gone, untargetable) around an enemy she
       // blocks or has in her 1-1 box (the CenterFallbackSelector); no centre = no damage (`_allowNoTarget`, the buffs still
-      // come) [ASSUMED·CN: no range limit — the input target validator's CircleRange radius is unknown; the maintainer
-      // remembers "probably the whole map" (2026-11-01)]
-      let centre = from && from.side === 'enemy' && canTargetEnemy(unit, from, ANY) ? from : null;
-      if (!centre) centre = battle.enemiesInKeys(unit.baseRangeKeys || unit.rangeKeys, unit, GROUND)
-        .sort((a, b) => Number(b.blockedBy === unit) - Number(a.blockedBy === unit) || a.spawnSeq - b.spawnSeq)[0] ?? null;
+      // come) [ASSUMED·CN: no range limit — the input target validator is a selector with a CircleRange of 1 ×
+      // ability_range_radius, and whether the CN-only class asks that circle or only the target options is not known; the
+      // maintainer remembers "probably the whole map" (2026-11-01)]
+      let centre = from && from.side === 'enemy' && canTargetEnemy(unit, from, S2_ANY) ? from : null;
+      if (!centre) {   // (a BlockedOrAdvancedSelector: the enemies she blocks, else those of 1-1; `_postFilter` HATRED_DES)
+        const near = battle.enemiesInKeys(unit.baseRangeKeys || unit.rangeKeys, unit, S2_GROUND), held = near.filter((e) => e.blockedBy === unit);
+        centre = trigFirst(battle, unit, held.length ? held : near, 4);
+      }
       if (!centre) return;
+      // (its Selector's circle has no `_scaleble`: ability_range_radius replaces the prefab's 0.9 — CircleRange.InitCollidersIfNot)
       const radius = num(b2.ability_range_radius, 1), atk = unit.s.atk * num(b2.retaliate_atk_scale);
       battle.fx('blast', { x: centre.x, y: centre.y, r: radius, id: unit.id, tgt: centre.id });   // tgt: `_inputTargetEffects` oxi_skill_02_hit_01
-      for (const e of battle.foesInRadius(centre.x, centre.y, radius)) {
+      for (const e of battle.foesInColliderRadius(centre.x, centre.y, radius, true)) {
         const dealt = battle.dealDamage(unit, e, { amount: atk, type: 'arts', isSkill: true, isSplash: e !== centre,
           tags: ['skill', 'oxi:guard'] });
         // oxi_s_2_guard_manager ON_AFTER_OUTPUT_DAMAGE: heal_ratio of each hit of this skill ability
@@ -198,12 +203,19 @@ export default {
           v, ...(vs !== from ? { d: Math.abs(vs - from) / v } : {}), kn: 'oxi:s3fire', n: Math.max(1, (vz - va + 1) || 1) });
       }
     };
-    /** @param {Battle} battle @param {Unit} unit @param {OxiFire} p @param {number} x @param {number} y */
-    const explode = (battle, unit, p, x, y) => {
+    /**
+     * A 簇火 explodes on the enemy it touched: its node ForEachTargetInRange (`_pivotType` TARGET, `_centerSource`
+     * PIVOT_ENTITY) is centred on that enemy, which it always includes, and takes the enemies whose position is within
+     * range_radius [ASSUMED·CN: the node is CN-only; AOEDamage, the like node of the official client, measures its
+     * `_useRadius` circle to the positions — LitePhysicsUtil.FindTargetsInCircle].
+     * @param {Battle} battle @param {Unit} unit @param {OxiFire} p @param {Unit} at
+     */
+    const explode = (battle, unit, p, at) => {
       const radius = num(b3.range_radius, 1.5), scale = num(b3.heatwave_atk_scale), repeat = num(b3.same_wave_repeat_damage_scale, 1);
+      const { x, y } = at;
       battle.fx('blast', { x, y, r: radius, id: unit.id, element: 'burn', w: p.wave.id, lane: p.lane, k: 'oxi:s3hit' }); // a 簇火 exploding: its projectile's HIT
       // flyers too (projectile_chr_oxi_s_3_heatwave: `targetMotion` ALL, for the collision and for the explosion)
-      for (const e of battle.foesInRadius(x, y, radius)) {
+      for (const e of battle.foesInRadius(x, y, radius, true)) {
         const m = p.wave.hit.has(e) ? repeat : 1;
         // 「若目标处于灼燃损伤爆发期间则改为造成元素伤害」: its 爆发冷却 (burnBurst) runs
         const elem = !!e.findBuff('burnBurst');
@@ -222,8 +234,9 @@ export default {
         p.s += p.sign * step;
         if ((p.to - p.s) * p.sign <= 0) return false;
         const [x, y] = p.horizontal ? [p.s, p.lane] : [p.lane, p.s];
-        if (!battle.foesInRadius(x, y, reach).length) return true;
-        explode(battle, unit, p, x, y);   // 「“簇火”碰到敌人时爆炸」: one explosion, then it is gone
+        const met = battle.foesInColliderRadius(x, y, reach)[0];   // (its HitBehaviour's circle collider: projectile_range)
+        if (!met) return true;
+        explode(battle, unit, p, met);   // 「“簇火”碰到敌人时爆炸」: one explosion, then it is gone
         return false;
       });
     };

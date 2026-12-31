@@ -104,11 +104,11 @@ export function staysStill(battle, e) {
  * @param {Unit | null | undefined} attacker @param {Unit} e @param {object | null} [prof]
  */
 export function canTargetEnemy(attacker, e, prof) {
-  const profile = /** @type {{ hitSleep?: unknown, canHitFly?: unknown, dollHitsFly?: unknown, groundOnly?: unknown, skipEnemy?: unknown } | null | undefined} */ (prof);
+  const profile = /** @type {{ hitSleep?: unknown, hitStealth?: unknown, canHitFly?: unknown, dollHitsFly?: unknown, groundOnly?: unknown, skipEnemy?: unknown } | null | undefined} */ (prof);
   if (!e.alive || e.hidden || !e.deployed) return false;
   const f = e.s.flags;
   if (f.untargetable || (f.sleep && !(profile && profile.hitSleep))) return false;
-  if (f.stealth && enemyStealthed(e)) return false;
+  if (f.stealth && !(profile && profile.hitStealth) && enemyStealthed(e)) return false;
   // `dollHitsFly`: a 傀儡师 whose <替身> state hits air (风丸 — PRTS 特性备注 「<替身>状态下可对空，由技能产生的召唤物不可对空」,
   // an upstream community report of 2026-10-15) targets flyers while substituted (Unit.trait.doll, professions.js installDollkeeper)
   if (e.isFlying && !(profile && (profile.canHitFly || (profile.dollHitsFly && attacker && attacker.trait && /** @type {{ doll?: unknown }} */ (attacker.trait).doll)))) return false;

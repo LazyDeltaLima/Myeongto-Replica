@@ -1888,7 +1888,8 @@ function landHit(b, u, prof, target, info, x, y) {
     const n = Math.max(1, prof.chain.count || 3);
     for (let k = 1; k < n; k++) {
       let best = null, bd = Infinity;
-      for (const e of b.enemiesInRadius(prev.x, prev.y, prof.chain.radius || CHAIN_RADIUS)) {
+      // (ChainedSelector: the enemies its circle collider touches, the nearest position first — docs/rules/sim.md 「원 충돌체로 고르는 스플래시」)
+      for (const e of b.foesInColliderRadius(prev.x, prev.y, prof.chain.radius || CHAIN_RADIUS)) {
         if (hit.has(e.id) || !canTargetEnemy(u, e, prof)) continue;
         const d = hypot(e.x - prev.x, e.y - prev.y);
         if (d < bd - 1e-9 || (Math.abs(d - bd) <= 1e-9 && best && e.spawnSeq < best.spawnSeq)) { bd = d; best = e; }

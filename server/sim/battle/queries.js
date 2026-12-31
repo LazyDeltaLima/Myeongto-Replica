@@ -399,15 +399,17 @@ export class BattleQueries {
    * the caller's choice. Enemy-side effects on other enemies (auras, heals) and physical collisions keep enemiesInRadius.
    * Player report #8 after 0.1.0 (the 逐火 余烬): until 0.1.1 profession splash and skill circles still reached an
    * unblocked 隐匿 enemy.
-   * @param {number} x @param {number} y @param {number} r @param {boolean} [centre] @returns {Unit[]}
+   * `stealthed`: a selector that leaves 隐匿 out of what makes an enemy no target (`_onlyIgnoreSomeOfTargetFreeCase` with
+   * `_abnormalFlag` INVISIBLE) takes the 隐匿 ones too.
+   * @param {number} x @param {number} y @param {number} r @param {boolean} [centre] @param {boolean} [stealthed] @returns {Unit[]}
    * @this {Battle}
    */
-  foesInRadius(x, y, r, centre = false) {
+  foesInRadius(x, y, r, centre = false, stealthed = false) {
     const out = this.enemiesInRadius(x, y, r, centre);
     let n = 0;
     for (const e of out) {
       const f = e.s.flags;
-      if (f.untargetable || (f.stealth && enemyStealthed(e))) continue;
+      if (f.untargetable || (!stealthed && f.stealth && enemyStealthed(e))) continue;
       out[n++] = e;
     }
     out.length = n;
@@ -427,14 +429,14 @@ export class BattleQueries {
    * colliderRadius: 0.1, 魂灵涡流 0.25) overlaps the circle — centre distance ≤ r + its radius —, a huge one whose rectangle
    * does (its rectangle is its collider); a registered ally target by the 0.1. Other radius effects keep foesInRadius (the
    * centre of a regular enemy) [ASSUMED where PRTS names neither].
-   * @param {number} x @param {number} y @param {number} r @returns {Unit[]}
+   * @param {number} x @param {number} y @param {number} r @param {boolean} [stealthed] as foesInRadius @returns {Unit[]}
    * @this {Battle}
    */
-  foesInColliderRadius(x, y, r) {
+  foesInColliderRadius(x, y, r, stealthed = false) {
     let wide = ENEMY_COLLIDER_RADIUS;
     // (`colR` is set on every enemy as it spawns: spawns.js)
     for (const e of this.enemies) if (e.alive && !e.hitArea && /** @type {number} */ (e.colR) > wide) wide = /** @type {number} */ (e.colR);
-    const out = this.foesInRadius(x, y, r + wide);
+    const out = this.foesInRadius(x, y, r + wide, false, stealthed);
     let n = 0;
     for (const e of out) {
       if (e.hitArea ? bodyInRadius(e, x, y, r) : wide === ENEMY_COLLIDER_RADIUS || bodyInRadius(e, x, y, r + colliderRadius(e))) out[n++] = e;

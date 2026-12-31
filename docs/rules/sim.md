@@ -3944,8 +3944,17 @@ upstream v0.2.4 뒤 버그 수정 커밋 중 우리에게도 같은 버그가 �
 - **같은 원으로 고르는 스킬**: 울피아누스 S1 그물 0.8(`skchr_ulpia_1`)과 S3 닻, 첸 더 던스트릭 S2의 다음 대상 1.7(`skchr_chen3_2` `Selector0`)과 S3 검기 1.3, 글래디아 S3 소용돌이 1.5(`projectile_chr_glady_s3_2`)와 끝의 그물 1.0(`FinalAttack`),
   리프레사 S2 탄 1.7과 재능의 대상 수, 지마 더 레이징 타이드 모듈의 대상 수.
 - **페페 S3는 막은 적도 친다**: S3 모드의 공격 선택자는 `BlockedOrAdvancedSelector`이고 대상 수를 묶지 않으므로, 그녀가 막은 적은 원 밖에 있어도 스플래시(와 기절, 모듈의 대상 수)에 든다 → 프로필 `splashBlocked`. 전에는 원 안의 적만.
-- **구현**: `ai.js resolveHit`(스플래시, 붙는 투사체의 본 대상), `professions.js` 투척수 여진, 위 키트. 직접 원을 재는 다른 키트의 투사체는 아직 중심 거리다(`foesInRadius`).
-- golden: roster 29·bonds 8·fields 12·matches 24·standins 5·diy 13, 규정 roster 35·bonds 15·matches 2, 이펙트 사건 — 스플래시 가장자리 0.1 안의 적을 이제 치므로. 재발 방지: `test/sim/collider-splash.test.js`.
+- **체인 공격의 튕김과 다른 스킬 다섯** (2026-12-31): 체인 캐스터의 튕김 1.7(`ai.js`)과 아스트젠 더 라이트체이서 S1의 튕김은 `ChainLightningHitBehaviour`의 `ChainedSelector`가 제 원으로 찾아 위치가 가장 가까운 적으로 간다
+  (`DoFindTargets_DISPOSE` → `Range.FindTargets`·`_FindNearestTarget`). 아스트젠 더 라이트체이서 S2의 연결(`LinkOther`)과 하루카 S2의 추가 피해(`ExtraSelect`)는 원 1.0 × `ability_range_radius`, 지마 더 레이징 타이드 S3의 망치는
+  `_aoeSelector`의 고정 원 1.5, 탈룰라 S2의 반격은 1.0, 탈룰라 S3 불덩이의 닿음은 `projectile_range` 0.5다.
+- **능력 원의 반경**: `RangeSelector.Reset`이 능력 옵션의 `rangeRadius`를 범위에 넘기고, 그 값은 `BasicSkill.AssignData`가 스킬 블랙보드 `ability_range_radius`(없으면 −1)에서 읽는다. 원은 −1이면 프리팹 값, `_scaleble`이면 프리팹 × 값,
+  아니면 값 그대로다(diy.md 「투사체 원의 반경」과 같은 `CircleRange.InitCollidersIfNot`). 그래서 탈룰라 S2의 프리팹 0.9는 안 쓰이고 1이 반경이다. 특성에서 스킬 블랙보드로 옮기는 값(`UnitDataFlowConfig`)은 이 읽기 뒤에 붙으므로
+  지마 더 레이징 타이드 S3는 특성의 1.0이 아니라 프리팹의 1.5다.
+- **충돌체가 아닌 원**: 버프·투사체 노드 `AOEDamage`의 `_useRadius` 원은 `LitePhysicsUtil.FindTargetsInCircle`이고, 이것은 적의 위치까지의 거리 ≤ 반경이다(거대 적도 위치) → `foesInRadius(x, y, r, true)`. 탈룰라 S3 불덩이의 폭발
+  (`ForEachTargetInRange`, 반경 1.5)은 닿은 적의 자리가 중심이고(`_pivotType` TARGET, `_centerSource` PIVOT_ENTITY) 같은 노드 무리로 보아 위치로 잰다 [추정·CN: 노드가 CN에만 있음].
+- **은신을 무시하는 선택자**: 탈룰라 S2의 선택자 셋은 `_onlyIgnoreSomeOfTargetFreeCase` + `_abnormalFlag` 9(INVISIBLE)라 은신한 적도 반격의 중심이 되고 맞는다(`Entity.IsStillTargetFreeWithImmuneFlag`) → 프로필 `hitStealth`, `foesInColliderRadius`의 넷째 인자.
+- **구현**: `ai.js resolveHit`(스플래시, 붙는 투사체의 본 대상, 체인의 튕김), `professions.js` 투척수 여진, 위 키트. 직접 원을 재는 다른 키트의 투사체는 아직 중심 거리다(`foesInRadius`).
+- golden: roster 29·bonds 8·fields 12·matches 24·standins 5·diy 13, 규정 roster 35·bonds 15·matches 2, 이펙트 사건 — 스플래시 가장자리 0.1 안의 적을 이제 치므로; 체인의 튕김과 스킬 다섯에서 roster 4·bonds 1·fields 2·matches 7·diy 6, 규정 roster 12·bonds 3·matches 2, 이펙트 사건 4. 재발 방지: `test/sim/collider-splash.test.js`, 탈룰라는 `test/content/op_oxi.test.js`.
 
 ### 驭械术师 평타 = 본체 한 방 + 부유 유닛 추가 피해, 재배치 때 램프 초기화, 洛洛 S2 고정 대상 (upstream `823e3d0a` `e0f37718` `a451ddcf` `7434e9ea` `f567e804`)
 - 문제: 엔진이 驭械术师(메카 캐스터) 평타를 부유 유닛 램프(0.2 → +0.15 → 1.1배) 한 방으로 **대신**해, 본체의 100 % 공격이 없었다. 재배치해도 램프·대상별 배율이

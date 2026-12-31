@@ -66,7 +66,7 @@
 import { num, talentBb, traitBb, skillRec, up, giveSp, skillBbOf, tagged } from '../shared/tier1.js';
 import { hasPower } from '../shared/powers.js';
 import { COLS } from '../../../constants.js';
-import { sortEnemyTargets } from '../../../targeting.js';
+import { trigFirst } from '../../../targeting.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -84,7 +84,8 @@ const X5 = Object.freeze([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]);
 const HIGHLAND_DELAY = 0.1, S3_SPREAD_STEP = 0.125;
 /** The battle skeleton's Skill_3 clip (30 fps): 277 frames, OnAttack at frames 33, 84, 133, 182 and 233 (PRTS "锤击间隔1.8s"). */
 const FPS = 30, SKILL3_FRAMES = 277, HAMMER_FRAMES = Object.freeze([33, 84, 133, 182, 233]);
-/** PRTS 无可抵挡 备注: "每次锤击以正前方1.0距离位置为中心" / "主攻击拥有1.5的溅射半径". */
+/** PRTS 无可抵挡 备注: "每次锤击以正前方1.0距离位置为中心" / "主攻击拥有1.5的溅射半径" — skchr_headb2_3's `_aoeSelector`, a fixed circle
+ *  collider: BasicSkill.AssignData reads ability_range_radius before the trait's 1.0 is assigned to it, so the 1.5 stays. */
 const HAMMER_REACH = 1.0, HAMMER_SPLASH = 1.5;
 /** 【乌萨斯学生自治团】: the group tag `student` (character_table teamId; 古米, 凛冬, 烈夏, 苦艾, 真理, 早露, 怒潮凛冬). @param {Unit} u */
 const isStudent = (u) => hasPower(u, 'student');
@@ -192,10 +193,9 @@ export default {
       let main = null;
       if (battle.grid.inRect(tr, tc)) {
         const cands = battle.enemiesInKeys([tr * COLS + tc], unit, unit.profile);
-        sortEnemyTargets(battle, unit, cands, unit.profile?.priority ?? null);
-        main = cands[0] ?? null;
+        main = trigFirst(battle, unit, cands, 4);   // (its Trigger's selector: `_postFilter` HATRED_DES, the blocked not first)
       }
-      const around = battle.foesInRadius(cx, cy, HAMMER_SPLASH, true).filter((e) => e !== main && !e.isFlying);
+      const around = battle.foesInColliderRadius(cx, cy, HAMMER_SPLASH).filter((e) => e !== main && !e.isFlying);
       const atk = unit.s.atk, scale = num(b3.atk_scale, 1);
       unit.mem.headb2HamxMul = hamx((main ? 1 : 0) + around.length);   // (the hook below, until the hammer has struck)
       // `k` (2026-11-04, maintainer report: no impact on S3): each hammer is one spell of skchr_headb2_3 — its ON bank, by spell

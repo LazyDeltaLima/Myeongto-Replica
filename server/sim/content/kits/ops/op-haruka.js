@@ -256,8 +256,8 @@ export default {
           battle.on('heal', (c) => {
             if (c.source !== unit || c.opts?.regen || !skillOn(unit, S2) || !(c.amount > 0) || !(scale > 0) || !n) return;
             const t = c.target;
-            const foes = battle.foesInRadius(t.x, t.y, r);
-            // the skill's ExtraSelect selector: `_postFilter` HATRED_DES — taunt level × k − the remaining route (Enemy.get_hatred)
+            const foes = battle.foesInColliderRadius(t.x, t.y, r);
+            // the skill's ExtraSelect selector: a CircleRange (`_scaleble`: 1 × ability_range_radius), `_postFilter` HATRED_DES — taunt level × k − the remaining route (Enemy.get_hatred)
             foes.sort((x, y) => (y.s.taunt || 0) - (x.s.taunt || 0) || battle.remainingDistance(x) - battle.remainingDistance(y) || x.spawnSeq - y.spawnSeq);
             const amount = c.amount * scale;
             const hit = foes.slice(0, n);
