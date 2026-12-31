@@ -182,6 +182,11 @@ export const AREA = Object.freeze({ BOARD: 'board', HAND: 'hand', TEMP: 'temp', 
 export const SKILL_SUMMON_START_DEPLOY = true;
 
 /**
+ * The seconds a unit's born state lasts after a deployment (the client's `Consts.CHARACTER_BORN_TIME`): the sim's
+ * (server/sim/constants.js) and the speed the view plays the Born clip at (render/spine.js bornRate).
+ */
+export const BORN_TIME = 1;
+/**
  * The battle-start deployment, one piece at a time (docs/rules/sim.md 「작전 시작 차례 배치」, maintainer decision 2026-10-10):
  * the client's `MainGameInBattle._StartBattle` runs `_Prebuilt` first — each board piece `Deck.SpawnCharacterOrToken`, then
  * `WaitForFixedSeconds(0.2)` (a constant) — and only after the last wait fires ON_BATTLE_STARTED and starts the wave

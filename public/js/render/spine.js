@@ -55,6 +55,8 @@
 // own idle clip, which go straight back to that idle: the skill's end clip closes the skill, not each spell of attacks
 // while it runs.
 
+import { BORN_TIME } from '../../../shared/constants.js';
+
 /** @import { HeldSkin } from './heldWheel.js' */
 
 /**
@@ -403,6 +405,7 @@ export class SpineActor {
      * @type {(() => { deploy: boolean, face: boolean })|null}
      */
     this.downs = null;
+    this.realBorn = false;        // its prefab plays the Born clip at its own speed (bornRate; render/units.js, assets.js realBorn)
     /** @type {{ signal: string, interval: number, own: boolean } | null} */
     this.pendingSignal = null;    // a signalSwing waiting for the skill's opening clip to end
     this.runMode = false;         // move on the model's own Run cycle (setRunMode)
@@ -523,12 +526,13 @@ export class SpineActor {
    * then holds). `end` = { clip, in, roles? } (game s): a closing clip played the same way so that it ends `in` s from
    * now (`len`: fitted to that many game seconds instead of its own length), landing in `roles` — a leader's 重生 ends on its last clip while the sim still holds it, and the next form
    * starts on its own clips. `cut`: the change clip is an ability's cast clip over the unit's state (render/units.js FORMS
-   * `castOver`), cut short as the client's state machine plays its own clip (setBase, setWalkScale).
+   * `castOver`), cut short as the client's state machine plays its own clip (setBase, setWalkScale). `born`: the change
+   * clip is the mode's Born clip (bornRate).
    * @param {SpineRoles | null} roles @param {string | readonly string[] | null} [change]
    * @param {{ clip: string, in: number, roles?: SpineRoles | null, len?: number } | null} [end] @param {boolean} [hold]
-   * @param {boolean} [cut]
+   * @param {boolean} [cut] @param {boolean} [born]
    */
-  setForm(roles, change = null, end = null, hold = false, cut = false) {
+  setForm(roles, change = null, end = null, hold = false, cut = false, born = false) {
     const anims = this._baseRoles();
     this.formRoles = roles || null;   // kept over a later skill slot (_applyRoles)
     this.roles = roles ? { ...anims, ...roles } : anims;
@@ -541,7 +545,7 @@ export class SpineActor {
       this.endAt = this.clock + Math.max(0, end.in - this.endLen);
       this.endRoles = end.roles || null;
     }
-    if (change && this._changeClips(change).length) this._change(change, hold, 1, cut);
+    if (change && this._changeClips(change).length) this._change(change, hold, born ? this.bornRate(change) : 1, cut);
     else if (this.mode === 'base' || this.mode === 'held') { this.mode = 'base'; this._play(this._baseName(), true); }
     else if (this.mode === 'stun' && this.stunHow !== 'freeze' && this.has(this.roles.stun?.loop)) this._play(this.roles.stun.loop, this._stunLoops());
   }
@@ -1812,7 +1816,8 @@ export class SpineActor {
   /**
    * The deploy clip once: the running skill's own for `key` (anims skill `deploys`, the sim's 'deploy' event 4th field — a
    * 【移动】 by the skill: 乌尔比安 S3 Skill_3_ReStart_A / _Back), else the running skill's mode's (anims skill `deploy`, its
-   * Born pair: 缄默德克萨斯 S2 / S3, cast as she deploys, come in on Start_2 / Start_3 — castStep starts it over), else the unit's.
+   * Born pair: 缄默德克萨斯 S2 / S3, cast as she deploys, come in on Start_2 / Start_3 — castStep starts it over), else the unit's;
+   * at bornRate.
    * @param {string | null} [key]
    */
   deploy(key = null) {
@@ -1822,10 +1827,22 @@ export class SpineActor {
     const d = this.has(sd) ? sd : this.has(md) ? md : this.roles.deploy;
     if (this.has(d) && d !== this.roles.idle) {
       this.mode = 'deploy';
-      this._play(d, false, { mix: 0 });
+      const rate = this.bornRate(d);
+      this._play(d, false, { mix: 0, timeScale: rate });
       this.deployAt = this.clock;
-      this.deployUntil = this.clock + this.dur(d);
+      this.deployUntil = this.clock + this.dur(d) / rate;
     }
+  }
+
+  /**
+   * The speed a unit's Born clip plays at (Character.PlayBornAnimationAndEffect): its own length over the born state's 1 s,
+   * so it always ends with that state — 1 for a prefab with `_useRealBornTimeFromAnim` (`realBorn`), whose born state lasts
+   * the clip. Every mode's Born clip goes by it, and so does a skin's.
+   * @param {string | readonly string[]} name
+   */
+  bornRate(name) {
+    const len = this.realBorn ? 0 : this.dur(name);
+    return len > 0 ? len / BORN_TIME : 1;
   }
 
   /** Seconds into the deploy clip while it plays, else null (a model swapped mid-deploy carries it over: units.js). */

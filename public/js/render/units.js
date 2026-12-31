@@ -731,7 +731,7 @@ const MAKOTO = Object.freeze({
  */
 const BROOD_GROWN = Object.freeze({ idle: 'Idle_02', deploy: 'Idle_02', die: 'Die_02', attack: null, skill: null });
 const BROOD = Object.freeze({
-  larva: Object.freeze({ change: 'Start_01', roles: Object.freeze({ idle: 'Idle_01', deploy: 'Idle_01', die: 'Die_01', attack: null, skill: null }) }),
+  larva: Object.freeze({ change: 'Start_01', born: true, roles: Object.freeze({ idle: 'Idle_01', deploy: 'Idle_01', die: 'Die_01', attack: null, skill: null }) }),
   grown: Object.freeze({ change: 'Start_02', roles: BROOD_GROWN }),
   feed: Object.freeze({ change: 'Attack_Begin', roles: Object.freeze({ ...BROOD_GROWN, idle: 'Attack_Loop', stun: loop('Attack_Loop') }) }),
   fed: Object.freeze({ change: 'Attack_End', roles: BROOD_GROWN }),
@@ -1163,7 +1163,7 @@ function bar(P, parent, color, alpha = 1) {
  *   image: (url: string) => Promise<HTMLImageElement | null>,
  *   imageNow: (url: string) => HTMLImageElement | null,
  *   spineEntry: (id: string, o: { back: boolean, down?: boolean }) => ViewEntry | null | undefined,
- *   hasBack: (id: string) => boolean, hasDown?: (id: string) => boolean,
+ *   hasBack: (id: string) => boolean, hasDown?: (id: string) => boolean, realBorn?: (id: string) => boolean,
  *   spine: { acquire(entry: ViewEntry, o?: { retry: boolean }): Promise<SpData>, release(entry: ViewEntry): void,
  *     restart?: (entry: ViewEntry) => void },
  *   itemSpine: (trapId: string) => ItemEntry | null | undefined,
@@ -1207,10 +1207,11 @@ function bar(P, parent, color, alpha = 1) {
  *   a status's source (onStatus; fxstatus.js statusSource) and its layer count
  * @typedef {{ change?: string | readonly string[] | null, end?: string | null, endLen?: number, next?: string | null,
  *   leave?: string | readonly string[] | null, hold?: boolean, stands?: boolean, quiet?: boolean, endsWithSkill?: boolean,
- *   endsOnDeath?: boolean, mix?: Readonly<Record<string, string>>, face?: number, castOver?: boolean, roles: SpineRoles,
+ *   endsOnDeath?: boolean, mix?: Readonly<Record<string, string>>, face?: number, castOver?: boolean, born?: boolean, roles: SpineRoles,
  *   bySkill?: undefined }} FormMode a FORMS mode of a model
  *   (`castOver`: the change clip is an ability's cast clip over the unit's state — a control state entered or the walk
  *   played again cuts it, SpineActor.setForm `cut`;
+ *   `born`: the change clip is the unit's Born clip, at SpineActor.bornRate;
  *   `endLen`: the seconds the closing clip is fitted to — a 重生's, RebornState's playback clip ÷ time;
  *   `mix`: a `stands` form's change clip by the clip the unit fell on — the skin's `_mixSettings` into its idle;
  *   `face`: an enemy model's left / right (±1) as it enters the form — formFace)
@@ -1608,6 +1609,7 @@ export class UnitView {
         // enemies play their attack clip once per attack, then walk on (GitHub #58: the sim stands them for that clip)
         actor.clipPerAttack = this.enemyModel;
         actor.fortressClips = FORTRESS_CLIPS[id] || null;
+        actor.realBorn = !!a.realBorn?.(id);
         // the facing its facing-down clips go by (render/spine.js _facesDown): the deploy direction, the facing now (`face`
         // turns as an attack starts, before the swing picks its clip — render/app.js faceEvent)
         if (!this.enemyModel) actor.downs = () => ({ deploy: this.dir === 'DOWN', face: this.face?.dir4 === 'DOWN' });
@@ -1760,13 +1762,14 @@ export class UnitView {
     const unlate = (c) => {
       if (!c || !(late > 0)) return c || null;
       // (`this.actor` is set: checked above)
-      if (!Array.isArray(c)) return late >= (/** @type {SpineActor} */ (this.actor).dur?.(c) ?? Infinity) ? null : c;
+      const born = f?.born ? /** @type {SpineActor} */ (this.actor).bornRate(c) : 1;
+      if (!Array.isArray(c)) return late >= (/** @type {SpineActor} */ (this.actor).dur?.(c) ?? Infinity) / born ? null : c;
       let t = 0;
       const rest = c.filter((n) => { const d = /** @type {SpineActor} */ (this.actor).has?.(n) ? /** @type {SpineActor} */ (this.actor).dur?.(n) ?? Infinity : 0; t += d; return t > late; });
       return rest.length ? rest : null;
     };
     const change = f ? unlate(f.change) : null;
-    if (f) this.actor.setForm(f.roles, change, f.end && dur > 0 ? { clip: f.end, in: dur, roles: next, len: f.endLen } : null, !!f.hold, !!f.castOver);
+    if (f) this.actor.setForm(f.roles, change, f.end && dur > 0 ? { clip: f.end, in: dur, roles: next, len: f.endLen } : null, !!f.hold, !!f.castOver, !!f.born);
     // (`cut`: the form ended by something that plays its own clip — 雪猎's reload cut by an attack: no `leave` clip)
     else if (prev) this.actor.setForm(null, prev.leave && !fx?.cut ? unlate(prev.leave) : null);
   }

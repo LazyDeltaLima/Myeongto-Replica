@@ -87,6 +87,24 @@ export function overlayEnemyAttackKeys(enemies, clips) {
 }
 
 /**
+ * Mark the operators and summons of a manifest (mutates it) whose prefab plays its Born clip at the clip's own speed
+ * (`_useRealBornTimeFromAnim`: tools/assets/local-attack-timing.json `realBorn`) → `chars` / `tokens` `realBorn` 1, on the
+ * unit and not on a model, as every skin and side of it goes by the one prefab (public/js/render/spine.js bornRate).
+ * @param {{ chars?: Record<string, Record<string, unknown>>, tokens?: Record<string, Record<string, unknown>> }} body
+ * @param {{ ops?: Record<string, { realBorn?: number }>, tokens?: Record<string, { realBorn?: number }> }} timing loadAttackTiming
+ * @returns {string[]} the ids marked
+ */
+export function overlayRealBorn(body, timing) {
+  const out = [];
+  for (const [units, rows] of [[body.chars, timing.ops], [body.tokens, timing.tokens]]) {
+    for (const [id, u] of Object.entries(units || {})) {
+      if (rows?.[id]?.realBorn) { u.realBorn = 1; out.push(id); } else delete u.realBorn;
+    }
+  }
+  return out;
+}
+
+/**
  * The clip keys of the operators and the summons (.cache/anim-keys.json `ops` / `tokens`, tools/local-extract/anim_keys.py —
  * client-only, never tracked) and the skin models' own key tables (`skins`: skin key → { owner, keys, mix }), or null when
  * this machine has not extracted them.

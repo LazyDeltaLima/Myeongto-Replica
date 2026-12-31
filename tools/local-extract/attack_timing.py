@@ -45,7 +45,8 @@ when its root unit has `_useSpineLikeHeightUpdate` (spine_like: that height is d
 `hideHp` 1 when it has `_alwaysShowHp` / `_alwaysHideHp` (enemy_bars: its HP bar at full HP / never). A summon's
 `noModel` 1 = its prefab draws no skeleton (no_model); `hideHp` / `hideSp` 1 = its prefab never shows its HP / SP bar,
 `showHp` 1 = its HP bar shows at full HP too, `modeHide` a mode's own setting of the two hides (token_bars); `born` = the
-clip its 「Born」 key plays, '' for none (born_clip), and `realBorn` 1 when its born state lasts that clip, not 1 s.
+clip its 「Born」 key plays, '' for none (born_clip). `realBorn` 1 (an operator's or a summon's) = its born state lasts its
+Born clip, not 1 s (real_born; the view's clip speed: tools/assets/spine.mjs overlayRealBorn).
 An operator's `animSpeed` = {key: {clip, speed}} of its default skin's key-table rows whose playback speed is not 1
 (anim_keys.py `skin.speed`, as an enemy's `animSpeed` from its prefab animator: anim_speeds).
 
@@ -311,7 +312,15 @@ def op_entry(path):
     dead = dead_keys(tree, mode_paths(tree))
     if e and dead:
         e['die'] = dead
+    if e and real_born(tree):
+        e['realBorn'] = 1
     return e
+
+
+def real_born(tree):
+    """Whether a unit's born state lasts its Born clip at its own speed, not the common 1 s the clip is played in
+    (`_useRealBornTimeFromAnim`: Character.PlayBornAnimationAndEffect)."""
+    return any(d.get('_useRealBornTimeFromAnim') for _, d, _ in tree)
 
 
 def token_entries(files):
@@ -324,8 +333,7 @@ def token_entries(files):
         e = modes_entry(sub)
         if e:
             e['born'] = born_clip(sub, tid)
-            # its born state lasts its Born clip at its own speed, not the common 1 s (Character.PlayBornAnimationAndEffect)
-            if any(d.get('_useRealBornTimeFromAnim') for _, d, _ in sub):
+            if real_born(sub):
                 e['realBorn'] = 1
             e.update(dead_clips(sub, tid, mode_paths(sub)))
             # no skeleton of its own: drawn by its effect alone (no_model; tools/build-data.mjs summonRecord `noModel`)

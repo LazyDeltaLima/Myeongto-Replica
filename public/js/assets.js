@@ -96,6 +96,16 @@ export function spineEntry(m, id, opts) {
   return null;
 }
 
+/**
+ * Whether a unit's born state lasts its Born clip at the clip's own speed, not the common 1 s (its prefab's
+ * `_useRealBornTimeFromAnim`: manifest `chars` / `tokens` `realBorn`; docs/rules/render.md 「배치 클립의 속도」).
+ * @param {unknown} m @param {unknown} id
+ */
+export function realBorn(m, id) {
+  const s = str(id);
+  return !!(s && (get(get(m, 'chars'), s) || get(get(m, 'chars'), baseCharId(s)) || get(get(m, 'tokens'), s))?.realBorn);
+}
+
 const localSpines = new WeakMap(); // spineLocal record → { local, web, entry } (one entry object per manifest pair)
 
 /**
@@ -996,6 +1006,7 @@ export function createAssets(options) {
     ui: (/** @type {string} */ name) => uiUrl(m(), name),
     picture: (/** @type {string | null | undefined} */ id) => unitPictureUrl(m(), id),
     spineEntry: (/** @type {unknown} */ id, /** @type {{ back?: boolean, down?: boolean }} */ o) => spineEntry(m(), id, localManifest ? { ...o, local: localManifest } : o),
+    realBorn: (/** @type {unknown} */ id) => realBorn(m(), id),
     itemSpine: (/** @type {unknown} */ item) => itemSpineEntry(m(), item, localManifest),
     hasBack: (/** @type {unknown} */ id) => hasBackSpine(m(), id, localManifest),
     hasDown: (/** @type {unknown} */ id) => hasDownSpine(m(), id, localManifest),

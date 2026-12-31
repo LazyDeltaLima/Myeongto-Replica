@@ -2266,3 +2266,16 @@ iOS에서 그 경합이 얼마인지는 이 로그로 못 가른다 — 그래�
 - `spine.js`는 변형의 `downMode`를 스킬의 것보다 먼저 본다. `units.js`는 도는 스킬의 변형을 기억해, 도중에 앞·뒤 모델이 바뀌어도 그 변형으로 그린다(비비아나 S3처럼 변형이 있는 다른 스킬도). [화면 미확인]
 
 재발 방지: `test/render/typhon-clips.test.js`, 안 나오는 클립은 `test/render/clip-coverage.test.js`.
+
+## 배치 클립의 속도 (2027-01-01, 공식 클라에서 확인)
+
+- 배치된 유닛은 `Born` 클립을 **제 길이의 속도로** 튼다: 길이가 얼마든 등장 상태와 같이 1초에 끝난다(`Character.PlayBornAnimationAndEffect` — `GetAnimationTime("Born")`을 그대로 재생 속도로 줌). 프리팹의
+  `_useRealBornTimeFromAnim`이 켜진 유닛만 속도 1로 틀고 등장 상태가 클립 길이만큼이다(`sim.md` 「스킬 범위 발동」의 등장 상태). 스킬 모드의 `Born` 짝, 【이동】·【귀환】으로 다시 서는 클립, 뒷모습·아랫모습, 스킨 모델도 같은 규칙이다.
+- 켜진 유닛(2027-01-01, 오퍼레이터·소환물 프리팹 전수): 울피아누스·스카디 더 커럽팅 하트·시빌라이트 에테르나·벨로네와 소환물 일곱(`token_10008_cqbw_box`·`token_10011_beewax_oblisk`·`token_10012_rosmon_shield`·
+  `token_10015_dusk_drgn`·`token_10019_nearl2_sword`·`token_10024_ebnhlz_rcube`·`token_10064_wang_stone1`).
+- 우리: `render/spine.js bornRate` 하나가 속도를 정하고 `deploy`가 그 속도로 틀어 `deployUntil`을 잡는다. 모델이 도중에 바뀌면 지난 시간(`deployElapsed`, 게임 초)만큼 이어 튼다. 켜졌는지는 매니페스트 `chars`·`tokens`의 `realBorn`이다
+  (`attack_timing.py real_born` → `local-attack-timing.json` → `tools/assets/spine.mjs overlayRealBorn`) — 스킨과 앞뒤 모델이 한 프리팹을 따르므로 모델이 아니라 유닛에 적는다. 1초는 `shared/constants.js BORN_TIME`으로 시뮬과 같은 값이다.
+- 전에는 늘 속도 1이라, 클립이 1초보다 짧은 유닛은 등장 상태가 끝나기 전에 대기 자세로 서고(오퍼레이터 0.667–0.833초, 소환물 0.333–0.8초) 긴 유닛은 1초를 넘겼다(에이야퍄들라 1.2초, 나이팅게일의 환영 1.333초). Mon3tr S3의 【귀환】(0.833초)도 1초다.
+- 살비엔토 주교 퀸투스의 '즈다이'(`trap_039_dstnta`)도 `Character`라 같은 규칙이다: 나타나는 클립 `Start_01`(0.5초)을 1초에 튼다(형태 `larva`의 `born`).
+- 같은 함수가 만드는 배치 이펙트와 모듈 장비 이펙트도 이 속도로 튼다(`BattleController.CreateEffect` → `Effect.Play(playbackSpeed)`). 우리는 아직 속도 1이다.
+- 재발 방지: `test/render/born-clip-speed.test.js`(오퍼레이터·소환물의 모든 모델 × 배치 클립).

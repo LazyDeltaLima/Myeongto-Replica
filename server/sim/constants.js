@@ -269,7 +269,7 @@ export const BLOCK_SKILL_TICK = 10;
  * (`noBornAnimationFallBack`, the state's `_OnLocate`: 赫默's 医疗探机, the summons without a model, those a switch ability
  * stands up, ...; tools/build-data.mjs tokenBornTime).
  */
-export const BORN_TIME = 1;
+export { BORN_TIME } from '../../shared/constants.js';
 
 // What the page reads too lives in shared/constants.js, the one module both sides import: the battle-start deployment
 // interval (audio.js times the 部署 line by it), a knocked-out operator's state and the forced exit's reason (render/).
