@@ -124,6 +124,31 @@ test('modes: a leader\'s HP is its mode\'s (bloodDataDict); a strategy is left o
   assert.equal(ACT3.config.bandDraft.timeoutBandId, 'band_amiya', '[ASSUMED·화면] its first strategy by sortId');
 });
 
+test('规程 stock exceptions: 缪尔赛思 and 16 equipments have other copies than their tier (BV1fDSnzaEtB; docs/rules/sim.md 「규정의 재고 예외」), the rest the tier table', () => {
+  const chess = { 缪尔赛思: 4 };
+  const items = {
+    简易通讯机: 5, 定期存折: 5, 不退者之盾: 6, 寻呼模块: 7, 蜂鸣器: 6, 动能单手弩: 6, 汲取者之喙: 6, 驱逐者警棍: 6, 天马之盔: 6,
+    投机骰子: 5, 人事部记录: 5, 驱逐者瓦斯: 5, 不退者力场: 5, 天马之枪: 5, 动能加速器: 5, 汲取者之心: 5,
+  };
+  const tierChess = { 1: 12, 2: 14, 3: 18, 4: 16, 5: 8, 6: 5 }, tierItem = { 1: 4, 2: 6, 3: 7, 4: 8, 5: 7, 6: 3 };
+  for (const [mode, mul] of [['mode_single_20', 1], ['mode_multi_abyss', 2]]) {
+    const gd = new GameData(ACT3, mode);
+    const seen = new Set();
+    for (const id of gd.visibleChess) {
+      const c = ACT3.chess[id];
+      if (chess[c.name]) seen.add(c.name);
+      assert.equal(gd.poolCopies(id), (chess[c.name] ?? tierChess[c.tier]) * mul, `${mode} ${c.name}`);
+    }
+    for (const it of Object.values(ACT3.items)) {
+      const n = it.isGolden ? null : gd.itemPoolCopies(it.id);
+      if (n == null) continue;
+      if (items[it.name]) seen.add(it.name);
+      assert.equal(n, items[it.name] ?? tierItem[it.tier], `${mode} ${it.name}`);
+    }
+    assert.equal(seen.size, 17, `${mode}: every exception is a piece or equipment of the shop`);
+  }
+});
+
 test('triggers: a row\'s condition list is kept; the lists some row of both seasons gives play that row\'s rule', () => {
   const tank = ACT3.chess.chess_char_1_14_a; // 野鬃 (重装)
   assert.equal(tank.charId, 'char_325_bison');

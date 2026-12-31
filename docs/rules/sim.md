@@ -882,6 +882,12 @@ upstream v0.2.3과 그 뒤 미병합 PR 가운데, 우리에게도 같은 버그
     `test/match/item-stock-real.test.js`(실제 대전 경로: 협동 2인 商业包装方案, 실제 전투 뒤에도 장착분이 셈, 파괴 뒤 세 번째 구매, 상점 굴림), 재고에 걸린 기존 테스트는
     upstream처럼 채우는 장비를 바꿈(board·feedback1-placement·morph-bonds·scroll-copy-merge·sell-capacity·choices).
     golden: matches 2개만 — coop2-NORMAL-8-serverrun(9라운드 ai_1 판부터, 여전히 승리, 팀 LP 38 → 24), coop4-ABYSS-7(12라운드 ai_2 맹약, 결말 같음).
+  - **규정의 재고 예외**(2026-12-31, upstream `661a6995b` 손 이식, 관리자 결정 2026-12-31; 그전에는 자료가 없어 단계별 장수만 썼다): 단계별 장수와 협동 ×2는
+    맹약과 같고, 예외만 시즌마다 따로다(`tools/build-data.mjs SEASON_STOCK_EXCEPTIONS`). 오퍼레이터는 뮤엘시스(`chess_char_6_19_a`) 4장(협동 8). 장비는 간이 통신기·
+    정기 예금 통장·투기 주사위·인사부 기록·축출자의 가스·불퇴자의 역장·페가수스의 랜스·키네틱 가속기·흡수자의 심장 5, 불퇴자의 방패·버저·키네틱 한손 석궁·
+    흡수자의 부리·축출자의 경찰봉·페가수스의 투구 6, 호출 모듈 7. 6단계 셋(랜스·가속기·심장)은 단계 장수 3보다 많다. 근거: CN 커뮤니티의 상점 풀 시험 영상
+    BV1fDSnzaEtB(2026-12-24 — 같은 팀이 BV1QV1czHE9o의 결론을 바로잡은 것; 우리는 영상이 아니라 upstream 기록 §37.551로 읽음). [추정·서버: 공식 표·클라에 재고
+    필드가 없고 커뮤니티 시험뿐] 시험: `test/seasons-act3.test.js` 「规程 stock exceptions」.
     대부분의 판은 재고 상한에 닿지 않는다(upstream은 공용 카드 풀과 함께 받아 18판이 모두 움직였다).
   - D1과의 관계: 새 표(10-11)에도 풀 수 필드는 없어 영향 없음.
   golden: matches 18개 전부(솔로 8 — Ⅰ/Ⅱ 예외·缪尔赛思 5 / 협동 10 — ×2). 테스트 `test/match/pool.test.js`(수·overdraw·선발 재고·风丸), `test/content/items.test.js`(拟态物质),

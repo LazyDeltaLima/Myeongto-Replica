@@ -6537,6 +6537,26 @@ function enemySteps(effects) {
 }
 
 /**
+ * Shared-pool copies that differ from their tier's (config `economy.poolCopiesOverrides` / `itemPoolCopiesOverrides`), by
+ * season: normal chess and normal equipment by name, the solo count (co-op doubles an operator's, not an item's). 盟约:
+ * the sources beside the tables in buildConfig. 规程: the pool conclusions of a CN community test as its authors
+ * corrected them (BV1fDSnzaEtB, 2026-12-24; their first version BV1QV1czHE9o; upstream commit 661a6995b, maintainer
+ * decision 2026-12-31) — every item they do not name keeps its tier's copies, 伪装服 (8) included. No client table holds a
+ * stock: the pool is the server's.
+ */
+const SEASON_STOCK_EXCEPTIONS = {
+  [DEFAULT_SEASON]: {
+    chess: { 普罗旺斯: 10, 德克萨斯: 10, 跃跃: 10, 古米: 10, 格雷伊: 10, 风丸: 8, 赫默: 12, 休谟斯: 12, 砾: 12, 蒂比: 12, 调香师: 12 },
+    items: { 简易通讯机: 5, 蜂鸣器: 6, 防暴盾: 6, 浓缩嗅盐: 6, 寻呼模块: 7, 伪装服: 7, 拉特兰桥夹: 7, 商业包装方案: 2 },
+  },
+  act3autochess: {
+    chess: { 缪尔赛思: 4 },
+    items: { 简易通讯机: 5, 定期存折: 5, 不退者之盾: 6, 寻呼模块: 7, 蜂鸣器: 6, 动能单手弩: 6, 汲取者之喙: 6, 驱逐者警棍: 6,
+      天马之盔: 6, 投机骰子: 5, 人事部记录: 5, 驱逐者瓦斯: 5, 不退者力场: 5, 天马之枪: 5, 动能加速器: 5, 汲取者之心: 5 },
+  },
+};
+
+/**
  * Measured round effects: the ENEMY effect each round adds, in order (null: the round adds none), for the modes whose
  * order is known. 规程 co-op 终极 (mode_multi_abyss) since the official difficulty change of 2026-12-23 20:30
  * (ak.hypergryph.com/news/6237 【卫戍协议调整】: attack speed up from round 1, move speed from 3, HP down in 3–4 and up from
@@ -6785,10 +6805,9 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
   // (co-op) match has coopPoolMultiplier × the solo value, every tier and exception (Ⅰ 20/24, Ⅱ 16/24/28, Ⅲ 36, Ⅳ 32,
   // Ⅴ 16, Ⅵ 10). The former 缪尔赛思 4 came from a season-1 (盟约 上半) video and is gone: this season's table lists
   // every Ⅵ at 5. Concurrent stock, not a limit on appearances or purchases. Names → the normal chess of that name.
-  // Another season keeps the tier table without these exceptions [ASSUMED·자료 없음: no recording of its pool yet].
-  const stockExceptions = SEASON === DEFAULT_SEASON;
-  const poolStock = Object.fromEntries(Object.entries(stockExceptions ? { 普罗旺斯: 10, 德克萨斯: 10, 跃跃: 10, 古米: 10, 格雷伊: 10,
-    风丸: 8, 赫默: 12, 休谟斯: 12, 砾: 12, 蒂比: 12, 调香师: 12 } : {}).map(([name, n]) => {
+  // The exceptions are per season (SEASON_STOCK_EXCEPTIONS); a season without an entry keeps the tier table.
+  const stockExceptions = SEASON_STOCK_EXCEPTIONS[SEASON] ?? { chess: {}, items: {} };
+  const poolStock = Object.fromEntries(Object.entries(stockExceptions.chess).map(([name, n]) => {
     const rec = Object.values(chess).find((c) => !c.isGolden && c.visible && c.name === name);
     if (!rec) throw new Error(`pool stock: no visible normal chess named ${name}`);
     return [rec.chessId, n];
@@ -6796,8 +6815,7 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
   // Shared shop-equipment stock (the same video, ~1:30; GitHub #466; upstream 6bfc0827): per normal item by tier
   // 4/6/7/8/7/3 with the exceptions below, the same in solo and co-op (server/match/pool.js SharedItemPool). 商业包装方案
   // at 2 is the #466 "at most 2 per match" report: two owned at once, a third after one leaves ownership.
-  const itemStock = Object.fromEntries(Object.entries(stockExceptions ? { 简易通讯机: 5, 蜂鸣器: 6, 防暴盾: 6, 浓缩嗅盐: 6,
-    寻呼模块: 7, 伪装服: 7, 拉特兰桥夹: 7, 商业包装方案: 2 } : {}).map(([name, n]) => {
+  const itemStock = Object.fromEntries(Object.entries(stockExceptions.items).map(([name, n]) => {
     const rec = Object.values(items).find((it) => !it.isGolden && it.itemType === 'EQUIP' && it.name === name);
     if (!rec) throw new Error(`item stock: no normal equipment named ${name}`);
     return [rec.id, n];
