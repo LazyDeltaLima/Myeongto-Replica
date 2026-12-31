@@ -3151,7 +3151,7 @@
         "enemy_2135_shkrbt": [1,0,1,22606,348]
       },
       "hooks": [1,136,6231,1475,1476,4068,5527,9530,112,125,263,258,0,28023,334,109,114,9,1,133,32,132,0],
-      "events": {"atk":1509,"bounty":4,"castHit":19,"deploy":22,"die":116,"dmg":5524,"engage":10,"face":78,"fx":1932,"heal":68,"layer":32,"leak":9,"skill":521,"spawn":127,"status":1802,"swing":1767,"text":178,"tplfx":233,"voidHit":1},
+      "events": {"atk":1509,"bounty":4,"castHit":19,"deploy":22,"die":116,"dmg":5524,"engage":10,"face":78,"fx":1932,"heal":68,"layer":32,"leak":9,"skill":521,"spawn":127,"status":1926,"swing":1767,"text":178,"tplfx":233,"voidHit":1},
       "fx": {"aoe":19,"burst":132,"devour":2,"drone":115,"droneBack":3,"enemySkill":30,"explode":29,"garrison":30,"heal":248,"kitHit":404,"logosExecute":36,"logosLexicon":92,"mantraGate":2,"meltdown":31,"mote":10,"motes":21,"palsy":149,"phase":1,"revive":18,"roadTiles":1,"shield":253,"stacks":192,"stone":18,"summon":1,"sunBurst":1,"talent":3,"teleport":1,"zone":90},
       "snaps": "8084892d 48bf0c29 dde9730b e03542a5 a541d949 5b472e98 0f034079 3e32f201 ee561e72 88bb474b 916316bc 257a7b92 7572aee8 d567ef07 2965e98e 7b4da650 c8b9b67a 977b7527 3bc5df5f 60bea8b1 001531d8"
     },
@@ -3212,7 +3212,7 @@
         "enemy_9027_acfnca": [1,0,0,0,0]
       },
       "hooks": [1,156,6900,1144,1144,5901,7168,10474,23,144,138,137,44,27505,35,45,123,112,1,32,0,98,0],
-      "events": {"atk":1210,"bounty":2,"castHit":17,"deploy":31,"die":32,"dmg":7162,"engage":17,"face":92,"fx":862,"heal":217,"leak":112,"skill":275,"spawn":144,"status":817,"swing":1167,"text":16,"tplfx":18,"voidHit":6},
+      "events": {"atk":1210,"bounty":2,"castHit":17,"deploy":31,"die":32,"dmg":7162,"engage":17,"face":92,"fx":862,"heal":217,"leak":112,"skill":275,"spawn":144,"status":873,"swing":1167,"text":16,"tplfx":18,"voidHit":6},
       "fx": {"aoe":13,"burst":98,"copy":2,"ember":2,"enemyShot":2,"explode":10,"expose":27,"heal":3,"kitHit":1,"liberate":27,"manifoldUp":2,"meltdown":94,"phase":15,"refresh":9,"roadTiles":2,"shield":4,"split":3,"stacks":12,"talent":1,"thorn2Extra":1,"wanted":92,"zone":442},
       "snaps": "08b3c3f0 26a441b4 f41e8ad2 5861e7f7 6eb59bc1 b350bd13 799836b7 d5517108 cbc216d5 dcd93bbf 9a3f5d3f d6e0775e 1c553821 e92140a7 c1d26f2d 5d5ece88 59121d8f 4ae5eb09 809e2067 7b50ea1e 9be215a3 86216416 dc43da93"
     },

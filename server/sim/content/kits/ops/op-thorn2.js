@@ -200,6 +200,8 @@ const DELAY_MIN = 0, DELAY_MAX = 1;
 /** `disableOverride`: one instance per alchemy unit, none replaced. */
 const MANY = 99;
 const EPS = 1e-9;
+/** S1's buff on an ally: the client's key (thorn2_s1_buff creates it), which the view draws by itself. */
+const GUARD = 'thorns2_s_1[buff]';
 /** S2's zone fx is sent again every second, as the unit drifts and grows. */
 const RESEND_FRAMES = 30;
 /**
@@ -210,7 +212,7 @@ const RESEND_FRAMES = 30;
 const DOT = Object.freeze({ type: 'arts', isSkill: true, sourceless: true, originalSource: true, showSource: true, ignoreSelect: true });
 
 /**
- * An alchemy unit of S1 / S2 from its reach to its stop (`unit.mem.zones`); `key`: its zone fx's and its buffs' on allies.
+ * An alchemy unit of S1 / S2 from its reach to its stop (`unit.mem.zones`); `key`: its zone fx's and, S2's, its buff's on allies.
  * GuardZone: S1's, on an ally's tile. DriftZone: S2's, where it is now.
  * @typedef {{ type: 'guard', r: number, c: number, x: number, y: number, dur: number, key: string }} GuardZone
  * @typedef {{ type: 'drift', x: number, y: number, dur: number, key: string }} DriftZone
@@ -322,7 +324,9 @@ export default {
     /**
      * S1's unit as it reaches: the allies on its tile and the 8 around hold thorns2_s_1[buff] (DEF and 生命回复速度) exactly while
      * they stand there (AuraHitBehaviour, `_detachBuffsWhenTargetLeave`) — one per unit (`disableOverride`), so two units on one
-     * ally add up (PRTS 度算浪波 备注 「效果均可叠加」, GitHub #388).
+     * ally add up (PRTS 度算浪波 备注 「效果均可叠加」, GitHub #388). Named after the client's buff and visible: the view draws its
+     * overrideEffectKey thorn2_skill_01_buff on the ally (render/fxstatus.js namedSpec), in her skin (`source`;
+     * `_hookEffectKeyFromSourceProjectile`).
      * @param {Battle} battle @param {Unit} unit @param {GuardZone} z @param {number} atk the ATK cached as it was thrown (unitAtk)
      */
     const guardArea = (battle, unit, z, atk) => {
@@ -330,7 +334,7 @@ export default {
       landedArea(battle, {
         dur: z.dur,
         look: () => battle.alliesFor(unit).filter((a) => Math.abs(a.tileR - z.r) <= 1 && Math.abs(a.tileC - z.c) <= 1),
-        enter: (a) => battle.addBuff(a, { key: z.key, source: unit, mods: buffMods }),
+        enter: (a) => battle.addBuff(a, { key: GUARD, refresh: 'independent', maxStacks: MANY, visible: true, source: unit, mods: buffMods }),
         stay() {},
         leave(a, buff) { if (buff) battle.removeBuff(a, buff); },
         stop: openZone(unit, z),
@@ -400,7 +404,7 @@ export default {
             // — set up as its trigger's (skills.js trigAllyTargets)
             const t = skill.trigAllyTargets(skill.cast?.trig, 1)?.[0];
             if (!t) return;
-            const key = `thorn2:guard:${unit.id}:${unit.mem.zoneSeq = (unit.mem.zoneSeq ?? 0) + 1}`;   // its buff ("效果均可叠加")
+            const key = `thorn2:guard:${unit.id}:${unit.mem.zoneSeq = (unit.mem.zoneSeq ?? 0) + 1}`;
             const atk = unitAtk(unit);
             throwUnit(battle, unit, t, 0, { key, r: RING1, dur: num(bb.projectile_delay_time, 6) + extend(battle, unit), onReach: (x, y, dur) => {
               guardArea(battle, unit, { type: 'guard', r: roundHalfEven(y), c: roundHalfEven(x), x, y, dur, key }, atk);

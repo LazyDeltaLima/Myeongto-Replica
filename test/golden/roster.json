@@ -2189,7 +2189,7 @@
         "enemy_9011_acrefr": [1,0,1,1601,10417]
       },
       "hooks": [1,195,6900,1345,1345,3266,3284,14660,87,177,86,85,0,30141,158,127,167,89,1,90,5,0,16],
-      "events": {"atk":1489,"bounty":2,"castHit":5,"deploy":26,"die":88,"dmg":3280,"engage":12,"face":107,"fx":570,"heal":102,"hide":5,"layer":5,"leak":89,"skill":171,"spawn":182,"status":264,"swing":1426,"text":30,"tplfx":12,"voidHit":31},
+      "events": {"atk":1489,"bounty":2,"castHit":5,"deploy":26,"die":88,"dmg":3280,"engage":12,"face":107,"fx":570,"heal":102,"hide":5,"layer":5,"leak":89,"skill":171,"spawn":182,"status":358,"swing":1426,"text":30,"tplfx":12,"voidHit":31},
       "fx": {"aoe":5,"crit":3,"dodge":16,"enemyShot":153,"enemySkill":151,"enemySkillEnd":2,"garrison":5,"healAoe":9,"hpShare":1,"kitHit":6,"liberate":1,"palsy":8,"parry":5,"phase":3,"reborn":1,"revive":3,"roadTiles":1,"stacks":133,"substitute":3,"summon":1,"swap":2,"zone":58},
       "snaps": "0769878c 3f76c113 ffa0703c 037917ca 01a13c1e 5232f75d 96feac81 d2a80d02 d905d32d 5acabc6c f642813b 4689db91 d656b72b fbe50f25 f1f781e1 b93f0523 c64e0720 697d0fe0 ca8cc972 d5296dd2 fb7514d8 9019e58c e2f9656c"
     },
@@ -2243,7 +2243,7 @@
         "enemy_2009_csaudc": [1,0,1,0,5053]
       },
       "hooks": [1,120,6900,2696,2696,3748,3741,8605,64,104,267,263,0,31118,3702,77,104,39,1,64,0,0,9],
-      "events": {"atk":3186,"bounty":3,"castHit":15,"deploy":13,"die":65,"dmg":3731,"engage":12,"face":95,"fx":302,"heal":24,"leak":39,"num":8,"skill":530,"spawn":119,"status":1041,"swing":2755,"text":113,"tplfx":109,"voidHit":19},
+      "events": {"atk":3186,"bounty":3,"castHit":15,"deploy":13,"die":65,"dmg":3731,"engage":12,"face":95,"fx":302,"heal":24,"leak":39,"num":8,"skill":530,"spawn":119,"status":1056,"swing":2755,"text":113,"tplfx":109,"voidHit":19},
       "fx": {"aoe":15,"crit":23,"dodge":9,"healAoe":24,"hpShare":5,"kitHit":1,"parry":8,"roadTiles":1,"stacks":113,"zone":103},
       "snaps": "07182bca 0f75a0a1 34244108 d5fb5ade e97afe6d b35565ba 532b0ff1 1ad96b82 5ee4c256 3708d37a e5bc996d 74423d9a 357526d6 9de156e3 c8c12f3a 8842bb69 d298478f 351c9b67 7a17f121 1ad3e049 aabbeb42 3531da4e 336d2441"
     },

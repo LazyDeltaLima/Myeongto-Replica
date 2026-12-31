@@ -22,6 +22,7 @@ export const PLAYS = Object.freeze({ keys: {
   'rosmon_t_2': { held: ['rosmon_buff_01_start'] },
   'texas2_t_2': { held: ['texas2_buff_01_start'] },
   'turdus_s2[camouflage]': { when: [{ role: 'held', n: 'turdus_skill_02_buff_01', b: 'turdus_s2[camouflage]', if: ['!CheckBlocked'] }], b: 'turdus', worn: true },
+  'thorns2_s_1[buff]': { when: [{ role: 'held', n: 'thorn2_skill_01_buff', b: 'thorns2_s_1[buff]', if: ['IfTargetSide'] }], b: 'thorn2', worn: true },
   'dusk_t_2[spawn]': { held: ['dusk_buff_04_start'] },
   'halo2_t_2[fx]': { held: ['halo2_talent_01'] },
   'ep_break_dark[damage]': { held: ['common_darkdamage_debuff'] },

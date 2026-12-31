@@ -1370,6 +1370,8 @@ test('凛御银灰 S3 变革已至 协同攻击: an operator deployed during the
 // =================================================================================================================
 // 引星棘刺
 
+const GUARD = 'thorns2_s_1[buff]';   // (op-thorn2.js: S1's buff on an ally)
+
 test('引星棘刺 S1 度算浪波: an alchemy unit on the lowest-HP ally: DEF +def and 生命回复速度 hp ratio × ATK/s on the 3×3 around it (+3 s 心相)', () => {
   for (const id of pair('15')) {
     const h = run({
@@ -1391,13 +1393,18 @@ test('引星棘刺 S1 度算浪波: an alchemy unit on the lowest-HP ally: DEF +
     for (const a of [low, near]) assert.equal(a.s.def, 100 + bb.def, a.defId);
     assert.equal(far.s.def, 100);
     // 生命回复速度 (an hpRegen buff per unit, like 锡人 S2), not a heal of hers
-    for (const a of [low, near]) approx(a.buffs.find((b) => b.key === z.key)?.mods.hpRegen, u.s.atk * bb.hp_recovery_per_sec_ratio, a.defId);
-    assert.equal(far.buffs.some((b) => b.key === z.key), false);
+    for (const a of [low, near]) approx(a.buffs.find((b) => b.key === GUARD)?.mods.hpRegen, u.s.atk * bb.hp_recovery_per_sec_ratio, a.defId);
+    assert.equal(far.buffs.some((b) => b.key === GUARD), false);
+    // the client's buff by its key, with her as its source: the view draws its effect on the ally, in her skin
+    const shown = (a) => h.eventsOf('status').filter((e) => e[1] === a.id && e[2] === GUARD).map((e) => e.slice(3));
+    for (const a of [low, near]) assert.deepEqual(shown(a), [[1, u.id]], `${a.defId}: shown`);
+    assert.deepEqual(shown(far), []);
     assert.equal(heals(h, u, () => true).length, 0);
     mute(h, u);
     h.run(z.dur);
     assert.ok(!u.mem.zones.includes(z), 'expired');
     assert.equal(low.s.def, 100, 'no DEF bonus afterwards');
+    for (const a of [low, near]) assert.deepEqual(shown(a).at(-1), [0], `${a.defId}: its effect ends with the unit`);
     done(h);
   }
 });
@@ -1428,8 +1435,11 @@ test('引星棘刺 S1 度算浪波: two alchemy units on one ally add their DEF 
   h.step();
   assert.ok(!a.mem.zones.includes(za) && b.mem.zones.includes(zb), 'the elite\'s unit (7 s) outlasts the normal one (6 s)');
   assert.equal(low.s.def, 100 + bbOf(b).def, 'its DEF stays alone');
+  const last = () => h.eventsOf('status').filter((e) => e[1] === low.id && e[2] === GUARD).at(-1).slice(3);
+  assert.equal(last()[0], 1, 'the effect goes on by the other unit');
   h.run(zb.dur);
   assert.equal(low.s.def, 100, 'no DEF bonus afterwards');
+  assert.deepEqual(last(), [0], 'and ends with the last one');
   done(h);
 });
 

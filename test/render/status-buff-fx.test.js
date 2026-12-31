@@ -309,6 +309,15 @@ describe('client: status → the official buff effect', () => {
     assert.deepEqual(cast(F.wornPrefabs(PLAYS)), [], 'not played a second time at the skill\'s start');
   });
 
+  test('引星棘刺 S1: an ally in her alchemy unit\'s area wears thorn2_skill_01_buff at its own spawn point; her skill does not start it on her', () => {
+    const w = F.wantedStatusFx(unit('char_1028_texas2', { statuses: new Set(['thorns2_s_1[buff]']) }), undefined, null, PLAYS);
+    assert.deepEqual([...w].map(([k, s]) => [k, s[2]]), [['thorn2/thorn2_skill_01_buff', F.OWN]]);
+    assert.equal(statusIconKey('thorns2_s_1[buff]'), null, 'no icon');
+    const cast = (owned) => activationEffects({ modes: ['Default'], skills: [{}] }, ['thorn2_skill_01_buff'], 0, owned).loops;
+    assert.deepEqual(cast(new Set()), ['thorn2_skill_01_buff'], 'the name rule would (the case ran)');
+    assert.deepEqual(cast(F.wornPrefabs(PLAYS)), []);
+  });
+
   test('归溟幽灵鲨\'s 替身: the enemies in its aura wear ghost2_beidong_buff_02 at its own spawn point', () => {
     const w = F.wantedStatusFx(enemy(['ghost2:embrace:7'], []), undefined, null, PLAYS);
     assert.deepEqual([...w.values()].map((s) => s.slice(0, 3)), [['ghost2', 'ghost2_beidong_buff_02', F.OWN]]);
