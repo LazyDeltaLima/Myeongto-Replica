@@ -1855,8 +1855,8 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   ③ `CanDoAbilitySpellOn`(麻痹) ④ 주문 사건 ON_SPELL_ON(시전 이펙트, 그 사건에 도는 `BuffToOwner`) ⑤ 능력의 ON 소리(`DoEmitAudioSignalForSpellOn`; `onlyTrigAudioSignalForFirstSpell`이면 첫 타격만)
   ⑥ `DoCastOnTargets` ⑦ 친 대상이 없으면 `DoOnHasNoTarget`(허용하면 헛휘두름, 아니면 TARGET_DEAD)이다. 그래서 헛휘두름도, 시전 시작에 고른 대상이 모두 사라져 TARGET_DEAD로 끝나는 타격도
   ON 소리와 시전 이펙트는 낸다. 대상마다 내는 HIT와 투사체의 BORN은 없다. 구현: 대상 칸이 null인 'atk' 사건(`server/sim/ai.js emptySpell`) — `public/js/audio.js`는 HIT(`h`)와 BORN(`o`, `tools/assets/skill-mode-sfx.mjs projCues`)을 빼고 내고,
-  렌더의 'atk'는 시전 이펙트만 그린다. 적의 麻痹와 `enemyAttackStart`(酒神 堕梦)도 이 차례를 따른다: 대상이 사라진 타격에서도 한 겹을 쓰고(쿨다운은 그대로), 여러 번 치는 공격의 `enemyAttackStart`는 첫 타격에 한 번이다(전에는 대상이 없으면 둘 다 없고, 뒤 타격마다 다시 났다).
-  대상이 사라졌을 때 시전 시작의 자리로 투사체를 쏘는 공격 능력(프리팹 `_emitToInputPosWhenTargetIsInvalid`·`_emitToInputRootTileWhenTargetIsInvalid`, 풀의 공격 능력을 모두 셈): 그레이 기본·S2, 애쉬락 기본의 원거리·S2 셋, 카페르 S2, 나란투야 S3, 토가와 사키코(자리),
+  렌더의 'atk'는 시전 이펙트만 그린다. 적의 마비와 `enemyAttackStart`(트라고디아의 재능)도 이 차례를 따른다: 대상이 사라진 타격에서도 한 겹을 쓰고(쿨다운은 그대로), 여러 번 치는 공격의 `enemyAttackStart`는 첫 타격에 한 번이다(전에는 대상이 없으면 둘 다 없고, 뒤 타격마다 다시 났다).
+  대상이 사라졌을 때 시전 시작의 자리로 투사체를 쏘는 공격 능력(프리팹 `_emitToInputPosWhenTargetIsInvalid`·`_emitToInputRootTileWhenTargetIsInvalid`, 풀의 공격 능력을 모두 셈): 그레이 기본·S2, 애쉬락 기본의 원거리·S2 셋, 케이퍼 S2, 나란투야 S3, 토가와 사키코(자리),
   사제 투석기(칸). 사제 투석기만 그렇게 하고, 오퍼레이터 다섯은 아직 헛휘두름으로 끝난다(열린 일). 나머지 대상 없음을 허용하는 원거리 능력은 쏘지 않는다. 재발 방지: `test/sim/empty-strike.test.js`.
   스킬 능력도 같다: 오퍼레이터는 아래 「스킬 능력이 시전 중이면 SP가 멈춘다」 타격 때 대상 없음, 적은 「적 스킬 = 일반 공격 차례」 타격 때 대상 없음.
 - **麻痹**: 타격 순간 `Enemy.CanDoAbilitySpellOn`이 PALSY로 거부 → `FinishIfNot(PALSY, false)`: 피해 없음, 쿨다운은 휘두름 시작부터 그대로(이전: 타격
