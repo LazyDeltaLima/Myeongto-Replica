@@ -51,7 +51,7 @@ describe('buff / custom-trigger sounds (2026-11-03)', () => {
       'cetsyr:hit': 'p_imp_tpartclhel_n', 'cetsyr:hit1': 'p_imp_tpartclhel_n', 'cetsyr:hit2': 'p_imp_tpartcldmge_h',
       'cetsyr:hit3': 'p_imp_tpartclhel_s', 'cetsyr:ready': 'p_atk_tpartclhelbrn', 'cetsyr:ready1': 'p_atk_tpartclhelbrn',
       'cetsyr:ready2': 'p_atk_tpartcldmgebrn', 'wisdel:s2ovs': 'p_atk_dkmrcayvld', 'philae:aoe': 'p_atk_hrnshld_h',
-      'philae:aoehit': 'p_imp_hrnshld_h', 'titi:spread': 'p_imp_sdycrtlslnk', 'titi:t1': 'p_imp_sdycrtlsp',
+      'philae:aoehit': 'p_imp_hrnshld_h', 'titi:spread': 'p_imp_sdycrtlslnk', 'titi:t1': 'p_imp_sdycrtlsp', 'branch:t1': 'p_skill_brhmshld', 'cello:t1': 'p_imp_shphrt_h',
       'lemuen:atkend': 'p_atk_lmwlcrstrd', 'kazema:t1': 'p_skill_brightenswordborn', 'kazema:t1token': 'p_skill_brightenswordborn_token',
       'mlyss:s3range': 'p_skill_wtrlimesplit', 'svash2:range': 'p_atk_snwsrd_h', 'svash2:s2redhit': 'p_imp_snwlprdg_h',
     };
@@ -116,6 +116,63 @@ describe('buff / custom-trigger sounds (2026-11-03)', () => {
       prev = o;
     }
     assert.ok(back > 0 && mo.some((o) => o.sk === 2), `returns seen (${back}), S2 ran`);
+  });
+
+  /** Steps `h` for `s` seconds; every kitHit goes to `got` with its time. @param {any} h @param {number} s @param {Array<{ t: number, o: any }>} got */
+  const runHits = (h, s, got) => { for (let i = 0; i < Math.round(s / h.b.dt); i++) { h.events.length = 0; h.step(); for (const e of h.events) if (e[0] === 'fx' && e[1] === 'kitHit') got.push({ t: h.b.time, o: e[4] }); } };
+  /** @param {number[]} got @param {number[]} want */
+  const near = (got, want) => { assert.equal(got.length, want.length, `${got} / ${want}`); got.forEach((t, i) => assert.ok(Math.abs(t - want[i]) < 0.08, `${got} / ${want}`)); };
+
+  test('a battle: 缇缇 T1 ticks each enemy on its own beat, 0.6 s after its entry, again from a skill\'s start', () => {
+    const h = makeBattle({
+      defs: { enemies: { e_d: enemyRec({ key: 'e_d', hp: 1e8, speed: 0, def: 0, res: 0 }) } },
+      units: [{ chessId: 'chess_char_5_02_a', row: 9, col: 3 }],
+      enemies: [{ key: 'e_d', pos: [9, 6] }], timeLimit: 999, autoFinish: false, captureNoisy: true,
+    });
+    const got = /** @type {Array<{ t: number, o: any }>} */ ([]);
+    runHits(h, 0.3, got);
+    const tt = h.b.allyUnits.find((u) => u.def?.charId?.endsWith('_titi'));
+    const ticks = (/** @type {any} */ e) => got.filter((x) => x.o.k === 'titi:t1' && x.o.ids.includes(e.id)).map((x) => x.t);
+    const sleep = (/** @type {any} */ e) => h.b.applyStatus(e, 'sleep', { duration: 60, source: tt });
+    const a = h.b.enemies[0];
+    sleep(a);
+    runHits(h, 1, got);
+    const t1 = h.b.time;
+    h.spawn('e_d', { pos: [9, 7] });
+    const b = h.b.enemies.find((e) => e !== a);
+    sleep(b);
+    runHits(h, 1.7, got);
+    near(ticks(a), [0.6, 1.6, 2.6]);
+    near(ticks(b), [t1 + 0.6, t1 + 1.6]);
+    got.length = 0;
+    tt.skill.gainSp(999);
+    for (let i = 0; i < 60 && !tt.skill.active; i++) { tt.skill.activate('test'); if (!tt.skill.active) runHits(h, h.b.dt, []); }
+    assert.ok(tt.skill.active, 'her skill runs');
+    const t2 = h.b.time;
+    runHits(h, 1.8, got);
+    near(ticks(a), [t2 + 0.6, t2 + 1.6]);
+    near(ticks(b), [t2 + 0.6, t2 + 1.6]);
+  });
+
+  test('a battle: 折桠 T1 sounds as her skill ends, at full HP too, and 塑心 T1 on each enemy of her range every second from 0.9 s', () => {
+    const h = makeBattle({
+      defs: { enemies: { e_d: enemyRec({ key: 'e_d', hp: 1e8, speed: 0, def: 0, res: 0 }) } },
+      units: [{ uid: 1, chessId: 'chess_char_2_17_b', row: 12, col: 3 }, { uid: 2, chessId: 'chess_char_6_09_b', row: 9, col: 3 }],
+      enemies: [{ key: 'e_d', pos: [9, 4] }, { key: 'e_d', pos: [9, 5] }, { key: 'e_d', pos: [9, 6] }], timeLimit: 999, autoFinish: false, captureNoisy: true,
+    });
+    const br = h.unit(1), ce = h.unit(2);
+    const got = /** @type {Array<{ t: number, o: any }>} */ ([]);
+    runHits(h, 3, got);
+    const pulses = got.filter((x) => x.o.k === 'cello:t1');
+    near(pulses.map((x) => x.t), [0.9, 1.9, 2.9]);
+    for (const x of pulses) { assert.equal(x.o.id, ce.id); assert.equal(x.o.n, 2); } // (the third one stands outside)
+    br.skill.gainSp(999);
+    for (let i = 0; i < 60 && !br.skill.active; i++) { br.skill.activate('test'); if (!br.skill.active) runHits(h, h.b.dt, got); }
+    assert.ok(br.skill.active, 'her skill runs');
+    assert.equal(got.some((x) => x.o.k === 'branch:t1'), false);
+    for (let i = 0; i < 60 && br.skill.active; i++) runHits(h, 1, got);
+    assert.equal(br.hp, br.s.maxHp, 'nobody hurt her');
+    assert.deepEqual(got.filter((x) => x.o.k === 'branch:t1').map((x) => x.o.id), [br.id], 'once, as it ends');
   });
 
   test('a battle: 缇缇 T1 ticks once a second over the sleeping enemies (one kitHit, `n` of them)', () => {

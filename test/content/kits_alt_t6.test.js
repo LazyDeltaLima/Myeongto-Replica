@@ -1621,7 +1621,6 @@ test('module 塑心 音乐家的旅程: 精神逆构 field-wide ×1.2 and 150 �
   const id = ELITE('chess_char_6_09'), M = 'uniequip_003_cello';
   for (const moduleId of [M, null]) {
     const h = run({ defs: { enemies: { far: dummy('far'), near: dummy('near') } }, units: [{ chessId: id, row: 10, col: 4, moduleId, carryState: IDLE }], enemies: [{ key: 'far', pos: [12, 16] }, { key: 'near', pos: [10, 5] }] });
-    const u = h.unit(id);
     h.run(0.5);
     const far = enemyOf(h, 'far');
     h.b.dealDamage(null, far, { type: 'element', element: 'apoptosis', amount: 100 });
@@ -1633,8 +1632,8 @@ test('module 塑心 音乐家的旅程: 精神逆构 field-wide ×1.2 and 150 �
       assert.ok(far.findBuff('apoptosisBurst'));
       const t0 = h.b.time;
       h.run(2.05);
-      const dot = dealt(h, u, (c) => c.target === far && c.type === 'elemental' && c.t > t0);
-      assert.equal(dot.length, 2, 'every second');
+      const dot = h.hooksOf('damaged').filter((c) => c.target === far && c.type === 'elemental' && c.t >= t0 && (c.dmg?.tags || []).includes('talent')); // 无来源
+      assert.equal(dot.length, 3, 'as the burst starts, then every second of it');
       approx(dot[0].amount, tal(id, MOD(M), 1).damage_value, '150 per second');
     }
     done(h);

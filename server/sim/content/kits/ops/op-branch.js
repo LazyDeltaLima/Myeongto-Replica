@@ -58,7 +58,11 @@ export default {
         const hr = num(t.hp_ratio);
         if (hr > 0) {
           battle.on('skillEnd', ({ unit: u, reason }) => {
-            if (u === unit && reason !== 'death' && unit.alive) battle.heal(unit, unit, unit.s.maxHp * hr, { self: true, tags: ['talent'], moment: 'branch_t_1' });
+            if (u !== unit || reason === 'death' || !unit.alive) return;
+            // branch_t_1 ON_SKILL_FINISH: HealViaMaxHpRatio (`_ignoreHealFree`), then its effect branch_talent_01 and its PlayAudio —
+            // at full HP too (the heal modifier applies whatever it restores), so on an event of their own, not the 'heal' one
+            battle.heal(unit, unit, unit.s.maxHp * hr, { self: true, ignoreHealFree: true, tags: ['talent'] });
+            battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, k: 'branch:t1' });
           }, { owner: unit });
         }
         if (tb.damage_scale != null) onHitOn(battle, unit, ({ source, dmg }) => { if (source && source.blockedBy === unit) dmg.mul *= num(tb.damage_scale, 1); });

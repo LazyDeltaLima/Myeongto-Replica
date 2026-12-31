@@ -21,6 +21,12 @@ import { onDamagedOrVoid } from '../shared/tier1.js';
 /** @param {Unit} u */
 const isSargonMinos = (u) => hasPower(u, 'sargon', 'minos');
 
+/**
+ * T1's tick on an enemy (s): the first after it is on the field — titi_t_1's own trigger (`triggerInterval` 0.1) makes
+ * titi_t_1[enemy_sleeping], whose `firstTriggerInterval` is 0.5 —, then its `triggerInterval`.
+ */
+const DREAM_FIRST = 0.1 + 0.5, DREAM_EVERY = 1;
+
 /** Enemy not moving along its route (blocked, stunned, rooted, waiting…). @param {Unit} e */
 const isStill = (e) => !!(e.blockedBy || !e.moving || e.s.flags.stun || e.s.flags.noMove || !(e.s.moveSpeed > 0));
 
@@ -134,17 +140,31 @@ export default withDefaultSkill('skchr_titi_3', /** @type {KitFns} */ ({
             if (e.side !== 'enemy' || !e.alive || !isStill(e)) return;
             battle.dealDamage(unit, e, { amount: unit.s.atk * num(t0.extra_atk_scale) * t0Scale(unit), type: 'arts', tags: ['talent', 'titiStill'], k: [] });
           }, { invulnerable: false });
-          // (c) sleeping enemies take damage_atk_scale × ATK arts per second; each one's titi_t_1[enemy_sleeping] plays
-          // titi_t_1 and creates titi_attack_hit_01 with its damage — one kitHit per tick, `n` the enemies (public/js/audio.js),
-          // `ids` them (public/js/render/fx/kitofficial.js)
-          whileOn(battle, unit, 1, () => {
-            const amount = unit.s.atk * num(t0.damage_atk_scale) * t0Scale(unit);
+          // (c) sleeping enemies take damage_atk_scale × ATK arts per second. The talent's GlobalAuraAbility puts titi_t_1 on every
+          // enemy, awake or not, and that one titi_t_1[enemy_sleeping], whose trigger asks whether it sleeps: each enemy keeps a beat
+          // of its own from its entry. Every mode of hers has its own copy of the aura (`_removeBuffWhenAbilityDetached`), so the beats
+          // start again as a skill starts and ends. A tick plays titi_t_1 and creates titi_attack_hit_01 with its damage — one
+          // kitHit for the enemies of one step, `n` of them (public/js/audio.js), `ids` them (public/js/render/fx/kitofficial.js)
+          /** When each enemy's next tick comes. @type {WeakMap<Unit, number>} */
+          let beats = new WeakMap();
+          const reattach = (/** @type {{ unit: Unit }} */ c) => { if (c.unit === unit) beats = new WeakMap(); };
+          battle.on('skillStart', reattach, { owner: unit });
+          battle.on('skillEnd', reattach, { owner: unit });
+          battle.on('tick', () => {
+            if (!on(unit)) return;
             const ids = [];
             for (const e of battle.enemies) {
-              if (e.alive && !e.hidden && e.s.flags.sleep) { battle.dealDamage(unit, e, { amount, type: 'arts', tags: ['talent', 'titiDream'], k: [] }); ids.push(e.id); }
+              if (!e.alive) continue;
+              const due = beats.get(e);
+              if (due == null) { beats.set(e, battle.time + DREAM_FIRST); continue; }
+              if (battle.time < due - 1e-9) continue;
+              beats.set(e, due + DREAM_EVERY);
+              if (e.hidden || !e.s.flags.sleep) continue;
+              battle.dealDamage(unit, e, { amount: unit.s.atk * num(t0.damage_atk_scale) * t0Scale(unit), type: 'arts', tags: ['talent', 'titiDream'], k: [] });
+              ids.push(e.id);
             }
             if (ids.length) battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, k: 'titi:t1', n: ids.length, ids });
-          });
+          }, { owner: unit });
         } },
         { install(battle, unit) { // 勇气的报偿: 精力充沛
           whileOn(battle, unit, AURA_IV, () => {

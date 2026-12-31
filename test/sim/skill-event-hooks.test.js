@@ -154,6 +154,7 @@ const STAYS = {
   'server/sim/content/kits/ops/op-angel2.js': [1, 'reads the bullets after every bonus (priority -500)'],
   'server/sim/content/kits/ops/op-beewax.js': [1, 'a talent that is off while the skill runs (reads skill.active)'],
   'server/sim/content/kits/ops/op-gnosis.js': [1, 'the charge display'],
+  'server/sim/content/kits/ops/op-titi.js': [1, 'the mode switch: her talent\'s aura attaches again'],
   'server/sim/content/kits/ops/op-lumen.js': [1, 'the charge display'],
   'server/sim/content/kits/ops/op-leizi2.js': [2, 'her own landing state and the cast\'s ring strikes (the skill\'s own effect)'],
   'server/sim/content/kits/ops/op-mlynar.js': [1, 'kit bookkeeping of a timed skill'],

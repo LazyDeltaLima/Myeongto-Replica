@@ -36,7 +36,7 @@ export { rowsFor };
 /** The keys the sim's 'dmg' / 'heal' moments send (KIT_OFFICIAL 'hit', server/sim/damage.js fxField). */
 export const HIT_KEYS = Object.freeze(['bubble_t_1[atk_down]', 'etlchi_s_2[aoe]', 'skadi2_s_1[protect]', 'ulpia_t_2', 'thorn2_s2_damage', 'thorn2_s3_enemy_buff', 'trait',
   'wang_stone3_t[damage]',   // (2026-11-15) 望 S3's 跟子 burst
-  'reed2_t_2', 'branch_t_1', 'excu2_s_3[mark]', 'projectile_weedy_s3',
+  'reed2_t_2', 'excu2_s_3[mark]', 'projectile_weedy_s3',
   'projectile_chr_bdhkgt_s2',   // (2026-12-02) 지에윈 S2's disc hits (op-bdhkgt.js)
   'projectile_chr_svash2_s3_bird',   // (2026-12-14) 凛御银灰 S3's bird from another operator (op-svash2.js jointTurn)
   'projectile_chr_narant_s2',   // (2026-12-09) 娜仁图亚 S2's way back (op-narant.js)

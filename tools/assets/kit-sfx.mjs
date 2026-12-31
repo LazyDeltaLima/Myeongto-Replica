@@ -351,6 +351,9 @@ export const KIT_HIT_BANKS = Object.freeze({
   'philae:aoehit': 'battle.ON_BUFF_START.philae_aoe_hit',
   'titi:spread': 'battle.ON_CUSTOM_TRIGGER.titi_s_3[spread_from]',
   'titi:t1': 'battle.ON_CUSTOM_TRIGGER.titi_t_1',
+  // 折桠 T1 as her skill ends (branch_t_1 ON_SKILL_FINISH PlayAudio); 塑心 T1's pulse on each enemy of her range (cello_t_1[core])
+  'branch:t1': 'battle.ON_CUSTOM_TRIGGER.branch_t_1',
+  'cello:t1': 'battle.ON_BUFF_START.cello_t_1[audio]',
   // 2026-11-07, docs/rules/audio.md 「공식 소리 신호 잇기」 (the linking sheet, tools/local-extract/link_sheet.py):
   // 旅骨 (CN client): a thrown unit's HitTile ON (no enemy to throw at), its REACH and STOP, the ticks' PlayAudio (S1 hbound_s_1[dot], S2's
   // hbound_s_2[heavy_damage]; its hbound_s_2_heavy has no bank and [buff] no PlayAudio)

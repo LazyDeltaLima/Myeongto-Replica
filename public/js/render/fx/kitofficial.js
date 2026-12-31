@@ -401,8 +401,6 @@ export const KIT_OFFICIAL = {
     // (2026-11-01) 冻河 T1: tocka_t1[sp_and_heal]'s heal makes tocka_t1[heal_core] on the ally (ON_BUFF_START CreateEffect
     // tocka_heal_01_hit_01)
     tocka: cite('tocka_t1[heal_core]', (o) => (o.k === 'tocka_t1[heal_core]' ? { play: [once('tocka_heal_01_hit_01', 'id')] } : null)),
-    // 折桠 T1 简易包扎: branch_t_1 ON_SKILL_FINISH heals her (HealViaMaxHpRatio) and creates branch_talent_01 on her
-    branch: cite('branch_t_1', (o) => (o.k === 'branch_t_1' ? { play: [once('branch_talent_01')] } : null)),
     // 圣约送葬人 S3: excu2_s_3[mark][effect] ON_OUTPUT_DAMAGE puts excu2_s_3[mark] (INFINITY, excu2_skill_03_aim_01) on each enemy
     // it hits — the ones its end damages; the sim sends the first hit on each, the mark goes as the skill ends
     excu2: cite('excu2_s_3[mark]', (o) => (o.k === 'excu2_s_3[mark]' ? { play: [{ n: 'excu2_skill_03_aim_01', on: 'id', life: 'skill' }] } : null)),
@@ -981,6 +979,8 @@ export const KIT_OFFICIAL = {
     // 黑键 T2 倚音 on the target: alone, ebnhlz_beidong_hit; with others round it (the module's AOEDamage), ebnhlz_mozu_hit
     ebnhlz: cite(['ebnhlz_t_2', 'ebnhlz_e_003_t_2'], (o) => (o.k === 'ebnhlz:yiyin' ? { play: [once('ebnhlz_beidong_hit', 'tgt')] }
       : o.k === 'ebnhlz:yiyinAoe' ? { play: [once('ebnhlz_mozu_hit', 'tgt')] } : null)),
+    // 折桠 T1 简易包扎: branch_t_1 ON_SKILL_FINISH heals her (HealViaMaxHpRatio) and creates branch_talent_01 on her, at full HP too
+    branch: cite('branch_t_1', (o) => (o.k === 'branch:t1' ? { play: [once('branch_talent_01')] } : null)),
     // (2026-11-03) 缇缇 T1 凝固的时光: each tick on a sleeping enemy (titi_t_1[enemy_sleeping] ON_BUFF_TRIGGER, CheckAbnormalCombo
     // SLEEPING) creates titi_attack_hit_01 on it with the damage (`ids`); her S3's spread from a sleeper knocked out
     // (titi_s_3[effect_line] on each enemy it puts to sleep: CreateLineEffect titi_skill_03_line_01 from that enemy, BUFF_SOURCE)

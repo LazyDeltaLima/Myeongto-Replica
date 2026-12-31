@@ -64,8 +64,8 @@
         "enemy_9036_acweb": [1,0,0,0,10752]
       },
       "hooks": [1,62,2700,478,478,1609,1667,2010,36,36,13,10,0,14591,9,43,46,0,1,38,0,1,0],
-      "events": {"atk":622,"bounty":4,"deploy":13,"die":36,"dmg":1574,"engage":9,"face":14,"fx":122,"heal":947,"skill":23,"spawn":62,"status":44,"swing":517,"text":13,"voidHit":80},
-      "fx": {"burst":1,"drone":19,"ember":3,"enemyShot":5,"enemySkill":4,"explode":3,"mysticStore":4,"parry":78,"phase":1,"revive":2,"summon":2},
+      "events": {"atk":622,"bounty":4,"deploy":13,"die":36,"dmg":1574,"engage":9,"face":14,"fx":123,"heal":947,"skill":23,"spawn":62,"status":44,"swing":517,"text":13,"voidHit":80},
+      "fx": {"burst":1,"drone":19,"ember":3,"enemyShot":5,"enemySkill":4,"explode":3,"kitHit":1,"mysticStore":4,"parry":78,"phase":1,"revive":2,"summon":2},
       "snaps": "20dc648f cf5b2c4b 7ae2875a 492a86e5 45e74eae aa726a37 a37ecc8f 9072b5f3 dfaec110"
     },
     "roster-002": {

@@ -7042,3 +7042,13 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
 - `tools/local-extract/enemy_bindings.py`(`read_root_physics`)가 그 값을 `tools/assets/local-enemy-bindings.json` `bodyType`에 싣고,
   `tools/build-data.mjs enemyStaticBody`가 0이 아닌 적에 `staticBody`를 넣는다. 값이 없는 적에서는 멈춘다.
 - 재발 방지: 원인 제거 — 손으로 쓰던 목록 대신 프리팹의 `m_BodyType`을 읽음.
+
+## 티티·비르투오사 재능의 1초 박자 (2027-01-01, 공식 클라에서 확인 — 캐릭터·모듈 프리팹, 버프 템플릿)
+- **티티 재능 1** 잠든 적의 초당 피해: 적마다 제 박자다. 재능의 `GlobalAuraAbility`가 모든 적에게(깨어 있어도) `titi_t_1`을 걸고, 그것이 0.1초 뒤 `titi_t_1[enemy_sleeping]`(`firstTriggerInterval` 0.5,
+  `triggerInterval` 1)을 만든다 → 적이 나온 지 0.6초 뒤부터 1초마다, 그 순간 자고 있으면 피해. 오라가 모드마다 따로라(`_removeBuffWhenAbilityDetached`) 그녀의 스킬이 시작하고 끝날 때 모든 적의 박자가 다시
+  시작된다. 전: 배치부터 1초마다 모든 적 동시에.
+- **비르투오사 재능 1** 범위의 적에게 주는 괴사 손상과 둔화: 배치 0.9초 뒤가 처음이고 그 뒤 1초마다(`cello_t_1` `firstTriggerInterval` 0.9). 전: 1초 뒤부터.
+- **비르투오사 모듈 `uniequip_003_cello`** 괴사 폭발 중의 초당 원소 피해: 폭발마다 제 박자이고 첫 피해는 폭발이 시작될 때 바로(`cello_e_003_t_2[damage]` `waitFirstTriggerInterval` 꺼짐), 출처 없는 피해(`_noSourceDamage`).
+  전: 배치부터 1초 박자에 맞은 적만, 출처가 그녀.
+- **베토치키 재능 1**의 회복은 치유 불가 상태에서도 들어온다(`_ignoreHealFree`). 전: 막힘.
+- 재발 방지: `test/audio-buff-trigger-sounds.test.js`(티티·비르투오사 재능 1의 때), `test/content/kits_alt_t6.test.js`(모듈).

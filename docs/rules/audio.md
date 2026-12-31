@@ -1248,6 +1248,14 @@
   스펙터 디 언체인드의 셋은 교대가 시작되는 순간에 났다. 유키 마코토는 「유키 마코토 페르소나 소리」.
 - 재발 방지: `test/local-patch-skill-music.test.js`(실제 매치 경로, 횟수와 때)·`test/local-patch-skill-snapshot.test.js`. [들어 보지 않음]
 
+### 베토치키·비르투오사 재능 1의 소리 (2027-01-01, 공식 클라에서 확인 — 캐릭터 프리팹·버프 템플릿)
+- 베토치키 재능 1: 스킬이 끝날 때 회복·이펙트와 함께 한 번(`branch_t_1` ON_SKILL_FINISH PlayAudio → `branch:t1`, `p_skill_brhmshld`). 회복 노드(`HealViaMaxHpRatio`)는 HP가 가득 차 있어도 성공으로 끝나므로
+  소리와 이펙트 `branch_talent_01`은 그때도 난다. 그래서 'heal' 사건이 아니라 제 `kitHit`이 싣는다(전: 소리 없음, 가득 찬 HP에서는 이펙트도 없음).
+- 비르투오사 재능 1: 배치 0.9초 뒤부터 1초마다 공격 범위의 적마다 하나(`cello_t_1[core]`의 `audioSignal` `cello_t_1[audio]` → `cello:t1`, `p_imp_shphrt_h`, 약 0.1초짜리 파일). `n` = 적 수이고 뱅크 상한이 2라
+  한 번에 많아야 둘이 들린다. 범위에 적이 없으면 안 난다.
+- 버블·클레멘티아·쏜즈·티티의 뱅크는 이미 다 이어져 있었다(버블은 재능에 소리 신호가 없고, 쏜즈의 재능 2 소리는 쏜즈 더 로드스타의 `thorn2:t2`).
+- 재발 방지: `test/audio-buff-trigger-sounds.test.js`(때·횟수, 가득 찬 HP). [들어 보지 않음]
+
 ## 적 소리 (2026-10-10, 위 「공격 소리 신호」와 같은 규칙)
 - 평타: 적 프리팹 모드 0의 신호(`battle/enm_pfb_*.ab`, `_2` 변형은 기본 id 프리팹) — 예전 `pickUnitSfx`가 다른 모드·능력 뱅크를 먼저 집던 3종이
   공식대로: 무덤지기 석상 `e_imp_rockhit`(모드 0 Walk의 combat), 최첨단 살카즈 부패의 전차 근접 `e_atk_shotgun_n`(원거리는 `e_atk_cannonrot`),

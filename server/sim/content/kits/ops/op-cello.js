@@ -15,6 +15,9 @@ import { shotPath } from '../shared/tier1.js';
 // ------------------------------------------------------------------------------------------------------------------
 // 塑心 chess_char_6_09 (巫役) — S1 “黄金的狂喜”; 无词哀歌; 精神逆构; module 强弱法
 
+/** cello_t_1 (Others/Direction/Talents/1, attached as she is deployed): `firstTriggerInterval`, `triggerInterval` (s). */
+const T1_FIRST = 0.9, T1_EVERY = 1;
+
 /** @type {KitFn} */
 function cello(bb, chess, def) {
   const t0 = tbb(def, 0), t1 = tbb(def, 1), tb = def?.traitBb || {}, mod = moduleBb(chess);
@@ -113,12 +116,17 @@ function cello(bb, chess, def) {
     talents: [
       { install(battle, unit) { // 无词哀歌
         const er = num(t0.ep_damage_ratio), slug = num(t0.sluggish);
-        aura(battle, unit, 1, () => {
-          for (const e of enemiesIn(battle, unit)) {
+        const pulse = () => {
+          if (!live(unit)) return;
+          const foes = enemiesIn(battle, unit);
+          for (const e of foes) {
             if (er > 0) elementDmg(battle, unit, e, 'apoptosis', unit.s.atk * er, ['talent']);
             if (slug > 0 && e.alive) battle.applyStatus(e, 'sluggish', { duration: slug, source: unit });
           }
-        });
+          // each enemy's cello_t_1[core] carries the audioSignal cello_t_1[audio] (ON_BUFF_START)
+          if (foes.length) battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, k: 'cello:t1', n: foes.length });
+        };
+        battle.after(T1_FIRST, () => { pulse(); battle.every(T1_EVERY, pulse, { owner: unit }); }, { owner: unit });
       } },
       { install(battle, unit) { // 精神逆构 (+ module element fragile / field-wide + DoT) and trait module (×1.18 vs elite/leader)
         const amp = num(t1.ep_damage_scale, 1), frag = num(t1.damage_scale, 1) - 1, elite = num(tb.ep_damage_scale, 1);
@@ -150,11 +158,23 @@ function cello(bb, chess, def) {
         if (frag > 0) aura(battle, unit, 0.25, () => {
           for (const e of enemiesIn(battle, unit)) if (e.findBuff('apoptosisBurst')) battle.applyStatus(e, 'elemFragile', { duration: 0.4, value: frag * boost(unit), source: unit });
         });
-        if (dot > 0) aura(battle, unit, dotIv, () => {
-          for (const e of battle.enemies) {
-            if (e.alive && !e.hidden && e.findBuff('apoptosisBurst')) battle.dealDamage(unit, e, { amount: dot * boost(unit), type: 'elemental', element: 'apoptosis', canDodge: false, tags: ['talent', 'elementDmg'] });
-          }
-        });
+        // cello_e_003_t_2 puts [damage] on an enemy as its burst starts: triggerInterval 1, no wait for the first
+        // (`waitFirstTriggerInterval` off), so each burst ticks at once and then on a beat of its own
+        if (dot > 0) {
+          /** When each burst (its lock buff) ticks next. @type {WeakMap<object, number>} */
+          const beats = new WeakMap();
+          battle.on('tick', () => {
+            if (!live(unit)) return;
+            for (const e of battle.enemies) {
+              const burst = e.alive && !e.hidden ? e.findBuff('apoptosisBurst') : null;
+              if (!burst) continue;
+              const due = beats.get(burst) ?? battle.time;
+              if (battle.time < due - 1e-9) continue;
+              beats.set(burst, due + dotIv);
+              battle.dealDamage(unit, e, { amount: dot * boost(unit), type: 'elemental', element: 'apoptosis', canDodge: false, sourceless: true /* `_noSourceDamage` */, tags: ['talent', 'elementDmg'] });
+            }
+          }, { owner: unit });
+        }
         // module 音乐家的旅程 trait: "攻击范围内敌人受到10%的元素脆弱"
         const mFrag = num(mod.damage_scale, 1) - 1;
         if (mFrag > 0) aura(battle, unit, 0.25, () => {
