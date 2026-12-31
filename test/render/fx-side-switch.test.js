@@ -108,6 +108,21 @@ test('a back switch: `_forceCheckInUpdate` writes again every frame and makes a 
   assert.equal(one.inst.stopping, true);
 });
 
+test('startBack makes the copy a skin prefab names from the skin folder (skin-effects.json `files`), not only a default bundle\'s', async () => {
+  const loaded = [];
+  const env = { index: { bundles: { halo2: ['halo2_brith_01', 'halo2_brith_01_B'] } }, skinFx: { files: { 'halo2_brith_01_R_x#1': 'skin/halo2/halo2_brith_01_R_x-1.json' } },
+    skinFile: (doc, n) => doc?.files?.[n] ?? null, lib: { load: async (b, n) => { loaded.push(n); return null; } }, mod: {}, live: [] };
+  const startBack = new Function('env', `with (env) { ${[line('const skinDef = '), line('const hasOther = '), body('async function startBack(l, sw)')].join('\n')}\nreturn startBack; }`)(env);
+  const from = (bundle) => ({ inst: { def: { bundle } } });
+  const rule = 'docs/rules/render.md 「스킨 모델 소재」 「좌우·앞뒤 사본」: the effect vanishes on that side';
+  await startBack(from('skin/halo2'), { name: 'halo2_brith_01_R_x#1', bundle: 'halo2' });
+  await startBack(from('halo2'), { name: 'halo2_brith_01_B', bundle: 'halo2' });
+  assert.deepEqual(loaded, ['halo2_brith_01_R_x#1', 'halo2_brith_01_B'], rule);
+  await startBack(from('skin/halo2'), { name: 'gone_x#1', bundle: 'halo2' });
+  await startBack(from('skin/halo2'), { name: 'common_empty', bundle: 'halo2' });
+  assert.equal(loaded.length, 2, 'a copy no folder has, and the client\'s empty one, are not asked for');
+});
+
 test('the same-place cap: a fourth looping effect of one prefab in both cells is not played; another prefab or place is', () => {
   const h = harness();
   const mk = (name, x, y) => { const e = entry(name); e.inst.def.posCap = 1; e.inst.object.position = { x, y, z: 0 }; return e; };

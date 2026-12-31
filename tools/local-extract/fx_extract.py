@@ -943,6 +943,13 @@ def prefab_links(d):
     return names
 
 
+def side_twin(d):
+    """The right copy an extracted effect `d` swaps to (its root's SwitchableRightEffect `right`), as a set: extracted with it
+    like prefab_links, but not in set_emitted's list — render/fxgame.js finds a pair by a right copy its bindings name."""
+    r = d.get('right')
+    return {r} if isinstance(r, str) and r else set()
+
+
 def set_emitted(index, bundle, out=OUT):
     """(2026-10-21) record in `index['emitted'][bundle]` the bundle's prefabs another of its prefabs creates (its nodes'
     OnPlayEmitter `onPlay` / OnFinishEmitter `onFinish`, its root's SwitchableBackEffect `back` — 远牙 S3's
@@ -4176,7 +4183,7 @@ class Extractor:
             data = self.prefab(go, out)
             written.append(name)
             if write and (want is not None or match):
-                for n in sorted(prefab_links(data)):
+                for n in sorted(prefab_links(data) | side_twin(data)):
                     if n.lower() in by_name and n.lower() not in done and n.lower() not in linked:
                         linked.add(n.lower())
                         pending.append(by_name[n.lower()])

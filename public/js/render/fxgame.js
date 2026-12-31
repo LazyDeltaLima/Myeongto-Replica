@@ -1522,7 +1522,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     if (!g || !Array.isArray(g.pick) || !g.pick.length || (!owned && !g.noOwner && !g.mainPos)) return null;
     if (g.self && Math.random() < 1 / (g.pick.length + 1)) return null;
     const n = g.pick[Math.floor(Math.random() * g.pick.length)];
-    const d = index?.bundles?.[bundle]?.includes(n) || (skinDef(def) && skinFile(skinFx, n)) ? await lib.load(bundle, n) : null;
+    const d = hasOther(def, bundle, n) ? await lib.load(bundle, n) : null;
     return d ? { n, def: d } : null;
   }
   /**
@@ -1552,7 +1552,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    */
   function faceCopy(def, unit, bundle) {
     const name = unit ? faceSwitchCopy(def?.swFace, facingDir(unit)) : null;
-    return name && (index?.bundles?.[bundle]?.includes(name) || (skinDef(def) && skinFile(skinFx, name))) ? name : null;
+    return name && hasOther(def, bundle, name) ? name : null;
   }
 
   // ---- SwitchableBackEffect (2026-10-10, official client) -----------------------------------------------------
@@ -1609,7 +1609,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * @param {LiveEntry} l @param {FaceSwitch} sw
    */
   async function startBack(l, sw) {
-    if (sw.name === 'common_empty' || !index?.bundles?.[sw.bundle]?.includes(sw.name)) return;
+    if (sw.name === 'common_empty' || !hasOther(l.inst.def, sw.bundle, sw.name)) return;
     sw.loading = true;
     const def = await lib.load(sw.bundle, sw.name);
     sw.loading = false;
@@ -2377,6 +2377,12 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   /** Whether the prefab `def` was loaded from the skin folder (its names of other prefabs are the skin's). */
   /** @param {FxDef | null | undefined} def */
   const skinDef = (def) => String(def?.bundle || '').startsWith('skin/');
+  /**
+   * Whether the prefab `n` that `def` (asked of folder `bundle`) names — its random pick, face copy, back or right copy — is
+   * extracted: in the default bundle, or in the skin folder when `def` is a skin's.
+   * @param {FxDef | null | undefined} def @param {string} bundle @param {string} n
+   */
+  const hasOther = (def, bundle, n) => !!index?.bundles?.[bundle]?.includes(n) || (skinDef(def) && !!skinFile(skinFx, n));
   /**
    * Whether folder `bundle` has prefab `n` — a skin folder (a skin prefab's `bundle`) through skinAt.
    * @param {string} bundle

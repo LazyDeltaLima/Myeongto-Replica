@@ -193,6 +193,22 @@ describe('the extracted skin effects (fx/skin/)', { skip: (!skinIndex || !output
       for (const [, t] of s.matchAll(/"img":"([^"]+)"/g)) if (!at('tex', t, own.tex.has(t))) absent.push(`${rel} → tex ${t}`);
       for (const [, m] of s.matchAll(/"mesh":"([^"]+)"/g)) if (!at('mesh', `${m}.json`, own.mesh.has(m))) absent.push(`${rel} → mesh ${m}`);
     }
+    // the prefab a skin effect swaps to as its unit turns (SwitchableRightEffect / SwitchableBackEffect): without its file the
+    // effect vanishes on that side
+    const defaults = new Set(Object.values(read('public/assets/local/fx/index.json').bundles).flat().map((n) => n.toLowerCase()));
+    let sided = 0;
+    const alone = [];
+    for (const [n, rel] of Object.entries(files)) {
+      if (!existsSync(path.join(FXD, rel))) continue;
+      const d = JSON.parse(readFileSync(path.join(FXD, rel), 'utf8'));
+      for (const t of [d.right, d.back?.effect]) {
+        if (typeof t !== 'string' || !t || t === 'common_empty') continue;
+        sided++;
+        if (![lower, missing, defaults].some((x) => x.has(t.toLowerCase()))) alone.push(`${n} → ${t}`);
+      }
+    }
+    assert.ok(sided > 100, `the sweep saw the pairs (${sided})`);
+    assert.deepEqual(alone, [], `${SKIN_FX}: a skin effect's right / back copy is not extracted (fx_extract.py side_twin / prefab_links; rerun --skin-effects --id-owner)`);
     assert.deepEqual(absent.slice(0, 20), [], `${SKIN_FX}: a skin effect's file is missing (rerun --skin-effects, or --skin-finish after a --prune)`);
     assert.deepEqual(both, [], `${SKIN_FX}: a texture in both folders (fx_extract.py --skin-finish moves it)`);
   });
