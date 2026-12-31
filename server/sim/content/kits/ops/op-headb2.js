@@ -299,7 +299,7 @@ export default {
             // the first instance of an attack is its target's (ai.js resolveHit: the main hit, then the splash)
             const t = c.target;
             m.headb2HamxId = d.attackId;
-            m.headb2HamxMul = hamx(1 + battle.foesInRadius(t.x, t.y, unit.profile?.splashRadius || 1, true).filter((e) => e !== t && !e.isFlying).length);
+            m.headb2HamxMul = hamx(1 + battle.foesInColliderRadius(t.x, t.y, unit.profile?.splashRadius || 1).filter((e) => e !== t && !e.isFlying).length);
           }
           d.amount *= m.headb2HamxMul ?? 1;
         }, { owner: unit, priority: 5, calc: true }); // headb2_e_002_trait ON_CALCULATE_DAMAGE

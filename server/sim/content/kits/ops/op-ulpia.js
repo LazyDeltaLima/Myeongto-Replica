@@ -150,7 +150,7 @@ export default {
             const max = Math.max(1, num(bb.max_target, 2));
             const ok = (/** @type {Unit} */ e) => e.alive && !e.isFlying && !e.s.flags.untargetable && !e.s.flags.sleep;
             const foes = unit.blocking.filter((e) => e.blockedBy === unit && ok(e)).slice(0, max);
-            const near = battle.foesInRadius(main.x, main.y, NET_REACH).filter((e) => ok(e) && !foes.includes(e))
+            const near = battle.foesInColliderRadius(main.x, main.y, NET_REACH).filter((e) => ok(e) && !foes.includes(e))
               .sort((a, b) => dist(b, unit) - dist(a, unit) || a.spawnSeq - b.spawnSeq);
             for (const e of near) if (foes.length < max) foes.push(e);
             if (!foes.includes(main)) { foes.pop(); foes.push(main); }   // (AbilityStandard.UpdateTargets: the last one goes, full or not)
@@ -229,7 +229,7 @@ export default {
               if (!unit.alive || unit.deploySeq !== seq) return;   // it stopped as he fell (`_stopWhenSourceInvalid`)
               skill.castHit();
               battle.fx('kitHit', { x: sc, y: sr, id: unit.id, k: 'ulpia:s3reach' }); // its projectile's REACH, enemies or none
-              for (const e of battle.foesInRadius(sc, sr, radius)) {
+              for (const e of battle.foesInColliderRadius(sc, sr, radius)) {
                 if (e.isFlying) continue;
                 battle.applyStatus(e, 'stun', { duration: num(bb.stun), source: unit });   // (AOEAttack `_activeBuffs`: before the damage)
                 battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'phys', isSkill: true, tags: ['skill', 'anchor'], k: [] });

@@ -10,9 +10,10 @@ import {
 /** @import { Unit } from '../../../units.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
 
-/** 夕 S1 "下一次攻击溅射范围扩大" — expanded splash radius (tiles; the splash-caster default is 1.1). PRTS: "溅射半径扩大至1.7". */
+/** 夕 S1 "下一次攻击溅射范围扩大" — expanded splash radius (tiles; the splash-caster default is 1.1): the
+ * circle of the skill's selector (skchr_dusk_1 `Selector`; PRTS: "溅射半径扩大至1.7"). */
 const DUSK_SPLASH_RADIUS = 1.7;
-/** 夕 S3 "攻击范围与溅射范围扩大" — the expanded splash radius, the same 1.7 as S1 (PRTS). [ASSUMED for S3] */
+/** 夕 S3 "攻击范围与溅射范围扩大" — the circle of the S3 mode's attack selector (charpack Modes/S3), 1.7 as S1's. */
 const DUSK_S3_SPLASH = DUSK_SPLASH_RADIUS;
 
 /** @type {KitFns} */

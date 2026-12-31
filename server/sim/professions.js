@@ -17,6 +17,7 @@
 //                  every override: allInRange + instant 'beam' hits on a ranged profile; only selectable enemies are
 //                  struck — a stealthed one is not, unless revealed or blocked; PRTS 作战机制 §AOE伤害判定)
 //   splashScale (× damage for splash victims)
+//   splashBlocked bool (the splash takes the enemies the unit blocks too, wherever they stand)
 //   splashOthersOnly bool     groundOnly bool            hits n (damage instances per attack)
 //   chain {count, falloff, radius, sluggish}              heal {mode:'single'|'multi'|'chain', count, falloff, farMul, elementHealRatio,
 //                                                               scaleOn(battle, unit, target) → {hp, ep} (× that heal's HP / element recovery)}
@@ -721,7 +722,7 @@ export const SUB = Object.freeze({
       const tags = p.shockTags ? ['aftershock', ...p.shockTags] : ['aftershock'];
       for (let i = 1; i <= n; i++) {
         battle.after(p.shockTogether ? 0.15 : 0.15 * i, () => {
-          for (const e of battle.foesInRadius(info.x, info.y, p.splashRadius || 1, true)) { // splash: 中点判定
+          for (const e of battle.foesInColliderRadius(info.x, info.y, p.splashRadius || 1)) { // its projectile's circle collider, as the splash
             if (e.isFlying) continue;
             battle.dealDamage(unit, e, { amount: unit.s.atk * (p.shockScale ?? 0.5), type: 'phys', isSplash: true, tags, strike: i, hitOf: info.attackId });
           }

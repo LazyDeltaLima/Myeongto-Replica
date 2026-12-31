@@ -3891,7 +3891,7 @@ upstream v0.2.4 뒤 버그 수정 커밋 중 우리에게도 같은 버그가 �
 - 규칙: 오퍼레이터의 **평타 범위와 스킬 공격 범위**(스킬이 치거나 고르는 칸, 특성·재능 범위, 범위 오라)는 적의 0.1 충돌 원이 범위 칸에 걸치면 든다 —
   중심이 칸 경계 밖 0.1 안이면 맞는다. MANUAL 스킬 **자동 발동의 rangeId 칸 검사**와, 클라가 적의 **지금 칸**으로 보는 **칸 규칙**(지형, 칸 리스너
   장판, 칸 선택기, 「所在格」)은 위치의 칸(점) 그대로. 칸에 놓인 효과라도 클라가 범위 선택기(물리 겹침)로 고르는 것은 충돌체(아래 「칸 효과」).
-  저지·스플래시(중점 판정)와 이동은 그대로. 거대 보스는 히트 사각형이 충돌체(원 안 더함).
+  저지(중점 판정)와 이동은 그대로, 공격의 스플래시는 2026-12-31부터 충돌체(아래 「원 충돌체로 고르는 스플래시」). 거대 보스는 히트 사각형이 충돌체(원 안 더함).
 - 근거: PRTS 作战机制 「关于碰撞体积与远程索敌，碰撞箱碰撞是为最常用的方式，索敌抬手等均使用碰撞箱」. 공식 클라(관리자 노트): 적 프리팹 루트의
   `CircleCollider2D` 반경 0.1(트리거, ENEMY 층). 평타 탐색 `RangeSelector` → `PhysicsRange` → `Box2dPhysicsUtil._OverlapCollider` →
   `Physics2D.OverlapAreaNonAlloc`(범위 칸 상자 = 칸 경계 그대로) — 적 원이 상자에 걸치면 잡힌다. 탐색 때마다 그 목록의 첫째를 다시 고르고(`SelectorTrigger.Search`,
@@ -3902,7 +3902,7 @@ upstream v0.2.4 뒤 버그 수정 커밋 중 우리에게도 같은 버그가 �
   - `constants.js ENEMY_COLLIDER_RADIUS` 0.1(아군 `ALLY_COLLIDER_RADIUS` 옆; 프리팹 원이 다른 적은 자기 반지름 — 「규정 적·보스」 「적마다 다른 충돌체 반지름」). `body.js colliderKeys`·`bodyInRange`·`bodyInRangeTile`(충돌체), `bodyKeys`·
     `bodyInKeys`·`bodyOnTile`(점) 그대로. 틱마다 만드는 적 색인이 둘: 범위 버킷(충돌 원이 걸친 칸 모두, 한 적이 여러 칸이면 `_ebMulti`)과 칸 버킷(위치의 칸).
   - `Battle.enemiesInKeys`·`unitsInGrid` = 충돌체(평타 `ai.js acquireTargets`, 스킬·키트의 범위 선택, 범위 오라, 특성 범위). 새 `Battle.enemiesOnTiles`·
-    `anyEnemyOnTiles` = 점. 반경 효과는 중심 거리 그대로이고, PRTS가 碰撞判定이라 적은 둘만 `foesInColliderRadius`(반경 + 0.1): 蕾缪安 포탄, 克莱门莎 S2 1.1 스플래시
+    `anyEnemyOnTiles` = 점. 반경 효과는 중심 거리 그대로이고(공격의 스플래시와 원 충돌체로 고르는 스킬은 아래 「원 충돌체로 고르는 스플래시」), PRTS가 碰撞判定이라 적은 둘만 `foesInColliderRadius`(반경 + 0.1): 蕾缪安 포탄, 克莱门莎 S2 1.1 스플래시
     (`cf229a9c`).
   - `skills.js`: 기본 전략의 rangeId(`_autoDefault`)·키트 규칙 `CUSTOM_RANGE`·`SKILL_RANGE`·`ACTIVE_RANGE`의 발동 칸은 `enemiesOnTiles`/`anyEnemyOnTiles`(점).
     rangeId가 없는 기본 전략·SEARCH·TAKE_DAMAGE(공격 트리거 탐색 = 「공격 중」)와 내용물 발동 범위(`addTriggerRange`, 공격 범위의 연장)는 충돌체.
@@ -3921,7 +3921,7 @@ upstream v0.2.4 뒤 버그 수정 커밋 중 우리에게도 같은 버그가 �
       지움(칸 리스너 `sbell2_t1[enemy_enter]`/`[enemy_leave]`), 乌尔比安 S3 닻 정지 칸(`TileSelector` 필터 `ULPIA_SKILL_3` → `Tile.GetEntities`; upstream도
       `enemiesOnTiles`), 突袭 맹약의 1-1 근접 판정(`CheckHasEnemyInRange` → `LitePhysicsUtil.CheckOverlapInBox` → `_CheckContainsPosition`).
 - **[ASSUMED]**: 범위 오라·스킬 효과 칸·특성 범위가 평타처럼 프리팹 선택기(물리 겹침)를 탄다는 것(공식 클라에서는 평타 선택기만 직접 확인, 스킬 쪽은 일부만 따라감).
-  PRTS가 碰撞判定이라 적지 않은 반경 효과는 중심 거리. `enm_pfb_0.ab` 밖 적 프리팹의 반경도 0.1이라고 봄.
+  PRTS가 碰撞判定이라 적지 않은 반경 효과는 중심 거리(클라에서 원 충돌체로 찾는 것이 확인된 것은 빼고 — 아래 「원 충돌체로 고르는 스플래시」). `enm_pfb_0.ab` 밖 적 프리팹의 반경도 0.1이라고 봄.
 - 테스트 `test/sim/collider-range.test.js`(새로: 기하, 저지자가 범위 끝 칸에 있을 때 막힌 적은 칸 밖이라 저격수가 못 침, 범위 끝에서 0.05 밖은 평타가 맞고 0.15
   밖은 안 맞음, **같은 적이 rangeId 스킬은 안 켬**(칸 안으로 0.1 들어오면 켬)·rangeId 없는 스킬은 켬, `foesInColliderRadius`, 색인 400자리, 실제 경로
   BattleSpec + 실제 웨이브(烛煌 S3): 충돌체로만 범위에 든 적을 잡아 치고, 자동 시전은 매번 rangeId 칸 위에 선 적이 있을 때). 기하가 0.1 움직인 테스트:
@@ -3931,6 +3931,21 @@ upstream v0.2.4 뒤 버그 수정 커밋 중 우리에게도 같은 버그가 �
   0.1 안의 적을 이제 치므로 모든 전투의 피해·처치가 바뀜. 칸 효과 다섯(`test/sim/collider-tile-effects.test.js`: 경계 0.05 밖은 효과, 0.15 밖은 없음, 望은
   모서리 대각선으로 跟子 칸을 피함): golden roster-006·008·039, bond-investShip·kjeragShip·victoriaShip-low(琳琅诗怀雅·瑕光), coop2-NORMAL-70-diy
   (琳琅诗怀雅·望), diy-010(克莱门莎).
+
+### 원 충돌체로 고르는 스플래시 (2026-12-31, 공식 클라에서 확인)
+
+공격의 스플래시와 원으로 고르는 스킬은 적의 중심이 아니라 충돌체로 잰다: 보통 적은 중심 거리 ≤ 반경 + 0.1, 거대 적은 히트 사각형이 원에 닿으면 든다(`Battle.foesInColliderRadius`). 전에는 PRTS의 「中点判定」을 스플래시에도 적용해
+중심 거리(거대 적도 중심)로 쟀다 — PRTS가 든 예는 저지와 트라고디아(선발 오퍼레이터) 재능 1의 1.3이고 공격 스플래시가 아니다.
+
+- **근거**: 공격의 원을 고르는 길은 둘이고 끝이 같다. ① 투사체 없는 공격(`MeleeAttack`·`MultiMeleeAttack`·`MeleeAttackWithSplashDmg`)은 능력의 선택자가 입력 대상 자리에 놓인 `CircleRange`·`PhysicsRange` + `CircleCollider2D`다.
+  ② 투사체는 `HitBehaviour`가 닿거나 멈출 때 제 `Collider2D`로 찾는다(`OnProjectileReached`·`OnProjectileStop`). 둘 다 `Box2dPhysicsUtil.FindTargets_DISPOSE` → `_OverlapCollider`이고, 원이면 `Physics2D.OverlapCircleNonAlloc`이다.
+- **①을 프리팹에서 본 것**: 시 일반 1.1·S1 1.7·S3 1.7, 리프레사 일반 1.1·S1 1.7, 페페 일반·S1·S2·S3 1.0(S3만 늘어남), 모스티마·레온하르트·산탈라 일반 1.1, 지마 더 레이징 타이드 일반·S1·S2 1.0 — 풀에서 투사체 없이 스플래시하는 오퍼레이터 모두다.
+  시 S3의 1.7은 이제 추정이 아니다.
+- **같은 원으로 고르는 스킬**: 울피아누스 S1 그물 0.8(`skchr_ulpia_1`)과 S3 닻, 첸 더 던스트릭 S2의 다음 대상 1.7(`skchr_chen3_2` `Selector0`)과 S3 검기 1.3, 글래디아 S3 소용돌이 1.5(`projectile_chr_glady_s3_2`)와 끝의 그물 1.0(`FinalAttack`),
+  리프레사 S2 탄 1.7과 재능의 대상 수, 지마 더 레이징 타이드 모듈의 대상 수.
+- **페페 S3는 막은 적도 친다**: S3 모드의 공격 선택자는 `BlockedOrAdvancedSelector`이고 대상 수를 묶지 않으므로, 그녀가 막은 적은 원 밖에 있어도 스플래시(와 기절, 모듈의 대상 수)에 든다 → 프로필 `splashBlocked`. 전에는 원 안의 적만.
+- **구현**: `ai.js resolveHit`(스플래시, 붙는 투사체의 본 대상), `professions.js` 투척수 여진, 위 키트. 직접 원을 재는 다른 키트의 투사체는 아직 중심 거리다(`foesInRadius`).
+- golden: roster 29·bonds 8·fields 12·matches 24·standins 5·diy 13, 규정 roster 35·bonds 15·matches 2, 이펙트 사건 — 스플래시 가장자리 0.1 안의 적을 이제 치므로. 재발 방지: `test/sim/collider-splash.test.js`.
 
 ### 驭械术师 평타 = 본체 한 방 + 부유 유닛 추가 피해, 재배치 때 램프 초기화, 洛洛 S2 고정 대상 (upstream `823e3d0a` `e0f37718` `a451ddcf` `7434e9ea` `f567e804`)
 - 문제: 엔진이 驭械术师(메카 캐스터) 평타를 부유 유닛 램프(0.2 → +0.15 → 1.1배) 한 방으로 **대신**해, 본체의 100 % 공격이 없었다. 재배치해도 램프·대상별 배율이
@@ -5870,6 +5885,9 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
     - 첫 베기는 시전이 아니라 `Skill_2_Begin`이 끝나는 17프레임(0.567초) 뒤다: 능력이 OnAttack을 기다리는데 그 클립에 사건이 없어 클립 끝까지 기다린다. 나머지는 12프레임(0.4초, `_triggerDelta`)마다. 능력의 쿨다운 4초(`_cooldown`)는 클립 배율(상한 1)과 SP 막대에만 쓰이고 시전 길이를 묶지 않는다 — `[dead_listener]`의 `ExtendAbilityCooldown`도 막대일 뿐이다.
     - 베기 수: `times` 10이 총수이고, 맞은 적이 필드를 떠날 때마다 1이 는다(까닭 상관없음). 떠남을 듣는 버프는 베기가 피해보다 먼저 붙인다 — 마지막 베기 자신이 쓰러뜨린 것도 세지만, 마지막 베기 뒤에 쓰러진 것과 첫 베기 전에(한 번도 안 맞고) 쓰러진 것은 안 센다. 전에는 둘 다 세었다.
     - 다음 대상은 베는 순간 대상이 없을 때만 다시 고르고(`_selectTargetTiming` 2), 아무도 없으면 능력이 거기서 끝난다.
+    - 다시 고르는 자리(2026-12-31, 공식 클라에서 확인 — `AbilityStandard.UpdateTargets`·`CastToTarget`, `MultiMeleeAttack.CheckAnotherSpell`, `AdvancedSelector.OnPostFilter`·`_CheckAbilityInputTargetValid`): 능력의 입력 대상은 스킬을 시전한 **첫 대상**이고
+      바뀌지 않는다(`_refreshInputTargetOnCheckSpell` 꺼짐 — `UpdateTargets`는 그 자리만 새로 적음). `Selector0`은 첫 대상이 마지막으로 있던 자리의 원 1.7(충돌체), 거기 없으면 `Selector1`이 스킬 범위다. 순서는 둘 다 첫 대상에게서 가까운 순
+      (`_abilityInputTargetAsSortSource`)이고, 첫 대상의 개체가 회수된 뒤(쓰러지고 1초, `Enemy.get_delayToRecycle`)에는 그녀에게서 가까운 순이다. 전에는 방금 벤 대상의 자리에서 찾고 늘 그녀에게서 가까운 순으로 골랐다.
     - 다시 배치: 능력은 마지막 베기 한 프레임 뒤(대상이 없어 끝나면 그 자리)에 끝나고, 다음 프레임 `BuffAfterAffecting`이 `chen3_s2[try_resapwn]`을 걸어 투사체를 쏘고, 투사체는 수명 0(`_lifeTimeType` 0 IMMEDIATELY — 적힌 `_lifeTime` 10은 쓰이지 않는다)이라 그다음 프레임 첫 틱에 멈추며 `RespawnCharacter`를 부른다 → 마지막 베기 3프레임 뒤(대상 없음이면 2프레임 뒤). 시전부터 착지까지 128프레임(4.267초). 전에는 4초. 탈출 시간 1초는 이 【이동】이 끊는다.
     - 내리는 칸은 **마지막으로 벤 순간** 대상이 있던 칸이다(`chen3_s2[record_position]`이 베기마다 적음). 공중 적의 칸도 배치할 수 있으면 간다 — 템플릿과 `RespawnCharacter`는 대상이 나는지 보지 않는다. 전에는 끝난 순간의 칸이었고 공중 적에게는 가지 않았다.
     - 스킬 상태는 시전에 들어가므로 하던 공격이 끊긴다(`castHolds`). 구현 `op-chen3.js slashes`. 재발 방지: `test/local-patch-diy-chen3.test.js` 「S2 slashes from the end of Skill_2_Begin」·「the last slash's own kill」·「a target lost before the first slash」·「a flier's tile」.

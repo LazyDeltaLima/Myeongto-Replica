@@ -420,6 +420,8 @@ for (const { name, chessId, skillIndex, hold, gap = 0, after, pos = [9, 6] } of 
 // time − time so far, 1 s), whichever first — on the real match path (docs/rules/sim.md 「글래디아 S3 끝 FinalAttack」)
 /** The Skill state from the end of the skill: the 捕网 gone at `gone`, the cast's attack time `T0` and scale `k0`, the end clip's `k1`. */
 const closingHold = (gone, T0, k0, k1) => gone + Math.min(Math.max(0, 0.633 * k0 - gone) + 1.167 * k1, Math.max(T0 - gone, 1));
+/** Her hits take next to nothing: the wave outlives her S3, so the battle does not end under it. */
+const hold = (b) => b.on('hit', (c) => { if (c.target?.side === 'enemy') c.dmg.mul *= 1e-6; });
 for (const [aspd, k] of [[0, 1], [80, 1 / 1.8], [-50, 1]]) {
   test(`歌蕾蒂娅 S3: the closing FinalAttack at attack speed ${aspd >= 0 ? '+' : ''}${aspd}: its clips at ${k.toFixed(3)}, the end clip as the 捕网 is gone`, async () => {
     const { makeMatch, give, clearPieces, specOf, battleOf } = await import('../match/harness.js');
@@ -438,6 +440,7 @@ for (const [aspd, k] of [[0, 1], [80, 1 / 1.8], [-50, 1]]) {
     const ev = b._ev.bind(b);
     b._ev = (e) => { evs.push(e); return ev(e); };
     b.start();
+    hold(b);
     const u = b.allyUnits.find((x) => x.kind === 'op' && x.def.charId === 'char_474_glady');
     assert.ok(u, '歌蕾蒂娅 on the field');
     if (aspd) b.addBuff(u, { key: 'test:aspd', duration: Infinity, mods: { aspd } });
@@ -449,7 +452,7 @@ for (const [aspd, k] of [[0, 1], [80, 1 / 1.8], [-50, 1]]) {
     assert.ok(u.skill.active, 'her S3 runs');
     close(u.s.interval, 1.8 * 100 / (100 + aspd), 1e-6, 'her attack time');
     let t1 = b.time;
-    while (u.skill.active) { t1 = b.time; b.step(); }   // (the tick that ends it runs at t1)
+    while (u.skill.active) { assert.ok(!b.finished, 'the battle ended under her S3'); t1 = b.time; b.step(); }   // (the tick that ends it runs at t1)
     assert.equal(u.skillStateUntil, Infinity, 'the Skill state of FinalAttack, until its 捕网 is gone');
     const off = evs.filter((e) => e[0] === 'skill' && e[1] === u.id && e[2] === 0).at(-1);
     assert.ok(off, "the 'skill' off event");
@@ -502,6 +505,7 @@ for (const [from, to] of [[0, 80], [80, 0]]) {
     const ev = b._ev.bind(b);
     b._ev = (e) => { evs.push(e); return ev(e); };
     b.start();
+    hold(b);
     const u = b.allyUnits.find((x) => x.kind === 'op' && x.def.charId === 'char_474_glady');
     assert.ok(u, '歌蕾蒂娅 on the field');
     if (from) b.addBuff(u, { key: 'test:aspd', duration: Infinity, mods: { aspd: from } });
@@ -512,7 +516,7 @@ for (const [from, to] of [[0, 80], [80, 0]]) {
     }
     assert.ok(u.skill.active, 'her S3 runs');
     let t1 = b.time;
-    while (u.skill.active) { t1 = b.time; b.step(); }
+    while (u.skill.active) { assert.ok(!b.finished, 'the battle ended under her S3'); t1 = b.time; b.step(); }
     // the attack speed changes in the channel's begin clip
     b.step();
     if (from) b.removeBuff(u, 'test:aspd');
@@ -567,7 +571,7 @@ test('歌蕾蒂娅 S3 through the real match path: a 捕网 cut in the step it i
   assert.ok(u.skill.active, 'her S3 runs');
   // (the enemies in the net live through the tornado)
   for (const e of b.enemies) b.addBuff(e, { key: 'test:tough', duration: Infinity, flags: { invulnerable: true } });
-  while (u.skill.active) b.step();
+  while (u.skill.active) { assert.ok(!b.finished, 'the battle ended under her S3'); b.step(); }
   evs.length = 0;
   for (let i = 0; i < Math.round(2 / b.dt) && !(u.linkCast?.close && u.linkCast.close.fire == null); i++) b.step();
   assert.ok(u.linkCast?.close && u.linkCast.close.fire == null, 'the 捕网 thrown');

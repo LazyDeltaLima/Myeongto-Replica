@@ -1611,7 +1611,7 @@ function strikeAll(b, u, prof, targets, opts) {
         const x0 = t.x, y0 = t.y, spot = fired.splashRadius > 0;
         b.addProjectile({ from: t, to: spot ? { x: x0, y: y0 } : null, target: spot ? null : t, turns: shot.turns, visual: 'none', source: u, onHit: (/** @type {ShotHit} */ c) => {
           if (!spot) { if (c.target) resolveHit(b, u, fired, c.target, info, c.x, c.y); return; }
-          const main = t.alive && !t.hidden && (shot.trace || b.foesInRadius(x0, y0, fired.splashRadius, true).includes(t)) ? t : null;
+          const main = t.alive && !t.hidden && (shot.trace || b.foesInColliderRadius(x0, y0, fired.splashRadius).includes(t)) ? t : null;
           resolveHit(b, u, fired, main, { ...info, spot: true }, x0, y0);
         } });
       }
@@ -1862,11 +1862,14 @@ function landHit(b, u, prof, target, info, x, y) {
     if (each) each(target, dealtMain, 'main');
     if (!info.spot) { x = target.x; y = target.y; }   // (a shot whose collider stays where it was fired: that spot)
   }
-  // splash: a 中点判定 radius around the target's position — a huge enemy counts by its 判定中心 (Battle.enemiesInRadius)
+  // splash: the circle collider of the attack's selector (MeleeAttack …) or of its projectile (HitBehaviour) around the target's
+  // position — both a 2D physics overlap with the enemies' colliders (docs/rules/sim.md 「원 충돌체로 고르는 스플래시」)
   if (prof.splashRadius > 0) {
     const r = prof.splashRadius;
     const sc = prof.splashScale ?? 1;
-    for (const e of b.foesInRadius(x, y, r, true)) {
+    const foes = b.foesInColliderRadius(x, y, r);
+    if (prof.splashBlocked) for (const e of b.blockedTargets(u, prof)) if (!foes.includes(e)) foes.push(e);
+    for (const e of foes) {
       if (e === target) continue;
       if (prof.groundOnly && e.isFlying) continue;
       if (prof.splashGroundOnly && e.isFlying) continue;   // a shot that reaches air but splashes on the ground (“不眠雪山”)

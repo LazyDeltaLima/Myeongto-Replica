@@ -184,8 +184,8 @@ test('S3 "驭我所驭": one 100 / 140 % arts hit on every enemy of her range at
     close(h.b.time - start, sk.duration, `${id}: ${sk.duration} s`, 0.05);
     done(h);
   }
-  // the splash radius 1.2: a neighbour 1.15 tiles from her only target, out of her range, is splashed during S3 only
-  const h = arena('chess_char_5_03_a', { sp: null, enemies: [{ key: 'd', pos: [10, 6] }, { key: 'd', pos: [10, 7.15] }] });
+  // the splash radius 1.2: a neighbour 1.25 tiles from her only target (its 0.1 collider reaches 1.15), out of her range, is splashed during S3 only
+  const h = arena('chess_char_5_03_a', { sp: null, enemies: [{ key: 'd', pos: [10, 6] }, { key: 'd', pos: [10, 7.25] }] });
   const u = h.unit(1);
   h.run(3);
   const side = h.b.enemies.find((e) => e.x > 7);

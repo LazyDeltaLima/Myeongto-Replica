@@ -25,7 +25,7 @@ import { TICK } from '../../../constants.js';
 
 const S1 = 'skchr_liesel_1';
 const S2 = 'skchr_liesel_2';
-/** S1's splash radius (PRTS 备注: 溅射半径1.7; its replaced attack has no projectile record of its own). */
+/** S1's splash radius: the circle of its MeleeAttack's selector (skchr_liesel_1 `Selector`; PRTS 备注: 溅射半径1.7). */
 export const S1_SPLASH = 1.7;
 /** S2's shots: the collider radius of this projectile is their splash (PRTS 备注: 溅射半径1.7). */
 const S2_SHOT = 'projectile_chr_liesel_s2_1';
@@ -63,7 +63,7 @@ export default {
               const cached = unit.s.atk;
               battle.after(land, () => {
                 if (!up(unit)) return;
-                const hits = battle.foesInRadius(t.x, t.y, s2Splash, true);
+                const hits = battle.foesInColliderRadius(t.x, t.y, s2Splash);
                 const mul = hits.length >= minCnt ? scale : 1;
                 for (const e of hits) {
                   battle.dealDamage(unit, e, { amount: unit.s.atk * num(b2.atk_scale, 1), mul, type: 'arts', isAttack: true, isSkill: true, tags: ['liesel:shot'], k: [] });   // (no HIT bank: the 'aoe' below sounds its REACH)
@@ -92,7 +92,7 @@ export default {
           const t = c.attacker === unit ? c.targets[0] : null;
           if (!t) return;
           const r = c.isSkill ? S1_SPLASH : /** @type {Profile} */ (unit.profile).splashRadius;
-          if (battle.foesInRadius(t.x, t.y, r, true).length >= minCnt) many.add(battle._attackSeq + 1);
+          if (battle.foesInColliderRadius(t.x, t.y, r).length >= minCnt) many.add(battle._attackSeq + 1);
         }, { owner: unit, priority: -1000 });   // (after a handler that changes the targets)
         battle.on('hit', (c) => {
           if (c.source === unit && c.dmg.isAttack && many.has(c.dmg.attackId)) c.dmg.mul *= scale;   // ON_OUTPUT_MODIFIER: DamageScale

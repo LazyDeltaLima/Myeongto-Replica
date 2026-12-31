@@ -20,13 +20,13 @@ test('炮手: the aoesniper profile splashes 1.0 around the struck enemy (offici
     const { h, u } = field(id, { skill: 0 });
     forceTalent(h, false);
     assert.equal(u.profile.splashRadius, 1.0, id);
-    const [t, near, far] = line(h, [6, 6.9, 7.05]);
+    const [t, near, far] = line(h, [6, 6.9, 7.15]);
     const hp = [t.hp, near.hp, far.hp];
     h.runUntil(() => t.hp < hp[0], 10);
     h.step();
     approx(hp[0] - t.hp, u.s.atk, `${id}: the struck one`);
     approx(hp[1] - near.hp, u.s.atk, `${id}: 0.9 away, in full`);
-    assert.equal(far.hp, hp[2], `${id}: 1.05 away is out`);
+    assert.equal(far.hp, hp[2], `${id}: 1.15 away is out (its 0.1 collider)`);
     assert.equal(u.s.defIgnoreFlat ?? 0, id === B ? 100 : 0, `${id}: ART-Y`);
     done(h);
   }

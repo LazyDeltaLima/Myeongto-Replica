@@ -20,9 +20,10 @@
 //     a 4.95 × 2.95 area centred on a tile covers that 5 × 3 block;
 //   * radius rules (auras, AoE around a point or a unit): the distance from the point to the rectangle (0 inside it)
 //     [ASSUMED: PRTS 作战机制 calls collider tests "the most common"];
-//   * splash around a struck / marked target is a 中点判定 (PRTS 作战机制: "中点判定…案例：阻挡，酒神1天赋的1.3溅射半径"):
-//     every enemy, a huge one too, counts by its position (Battle.enemiesInRadius(x, y, r, true) — the engine's
-//     profession splash and aftershocks, and the kits' splash centred on an enemy).
+//   * the splash of an attack (ai.js resolveHit, the 投掷手 aftershocks) is a circle collider: it touches the rectangle
+//     (Battle.foesInColliderRadius, docs/rules/sim.md 「원 충돌체로 고르는 스플래시」);
+//   * a 中点判定 radius (PRTS 作战机制: "中点判定…案例：阻挡，酒神1天赋的1.3溅射半径"): every enemy, a huge one too, counts by
+//     its position (Battle.enemiesInRadius(x, y, r, true) — the kits' own areas centred on an enemy).
 // The unit's own position stays its 判定中心: projectiles fly to it, its own attacks and radii measure from it, and it
 // is the centre of splash on it (PRTS 分支特性信息: 投掷物会抵达目标的判定中心…巨型单位的模型中心具有一定偏移). Body size
 // plays no part in blocking or movement — every huge unit here is 自缚 + 无法被阻挡 (PRTS 天赋; content/bosses.js

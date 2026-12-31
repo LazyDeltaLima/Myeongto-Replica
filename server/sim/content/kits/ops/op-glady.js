@@ -77,7 +77,7 @@ export default withDefaults({
     // SelectorHitBehaviour tells its projectile that a target left, so `_detachBuffsWhenTargetLeave` does nothing), 85 % ATK
     // arts to each enemy in it and "小力地拖拽至中心" — a pull to the marked point; its `_castEffect` with each hit
     const strike = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {{ x: number, y: number }} */ T) => {
-      for (const e of battle.foesInRadius(T.x, T.y, R)) {
+      for (const e of battle.foesInColliderRadius(T.x, T.y, R)) {
         if (!e.alive || e.s.flags.untargetable) continue;
         // (`gap` turns, as the hits: both time `interval` on the client's tick)
         battle.addBuff(e, { key: slowKey(unit), mods: { moveMul: Math.max(0, 1 + num(bb.move_speed, -0.5)) }, duration: gap * TICK, source: unit });
@@ -162,7 +162,7 @@ export default withDefaults({
             if (reason === 'death' || !unit.alive || !canUseAttack(unit)) return;
             const net = () => {
               if (!N) return;
-              const foes = battle.foesInRadius(N.x, N.y, NET_R), mark = netFollow(unit.x, unit.y, foes, PULL_STOP_RADIUS);
+              const foes = battle.foesInColliderRadius(N.x, N.y, NET_R), mark = netFollow(unit.x, unit.y, foes, PULL_STOP_RADIUS);
               const stop = () => battle.fx('netStop', { x: N.x, y: N.y, id: unit.id });
               for (const e of foes) netPull(battle, unit, e, N, foes, e === mark ? stop : undefined);   // the 捕网
               // none there: one is put at the place all the same (`_emitToInputPosWhenTargetIsInvalid`), holds nobody and lives its

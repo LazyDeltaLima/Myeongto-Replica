@@ -112,10 +112,10 @@ test('#10: radius effects reach the body — an AoE 1 tile beyond the rectangle 
   }
 });
 
-test('#10 (follow-up): an operator\'s splash on an escort next to the huge boss does not reach the boss (中点判定)', () => {
+test('#10 (follow-up): an operator\'s splash on an escort next to the huge boss reaches the boss\'s body, not one further off', () => {
   // escort at (2,9): 0.525 below the boss rectangle (rows 2.525–5.475), 1.41 from the boss's position (3,10). A splash
-  // caster targeting only the escort (range: its tile) splashes 1.1 around it — by PRTS 作战机制 "中点判定…酒神1天赋的1.3
-  // 溅射半径" the boss (centre 1.41 away) is not hit; a regular enemy 1.0 away from the escort is
+  // caster targeting only the escort (range: its tile) splashes 1.1 around it — a circle collider, which touches the boss's
+  // rectangle (docs/rules/sim.md 「원 충돌체로 고르는 스플래시」), as it does a regular enemy 1.0 away from the escort
   const aoe = chessRec({ id: 't_aoe', profession: 'CASTER', subProfessionId: 'splashcaster', dmgType: 'arts', stats: { atk: 100, blockCnt: 0, maxHp: 1e7 }, rangeGrid: [[0, 3]], skill: null });
   const { h, e } = bossField([{ chessId: 't_aoe', row: 2, col: 6, dir: 'RIGHT' }], 'enemy_huge', [3, 10], { aoe });
   const esc = h.spawn('enemy_small', { pos: [2, 9], routeIndex: 0 });
@@ -124,7 +124,7 @@ test('#10 (follow-up): an operator\'s splash on an escort next to the huge boss 
   assert.ok(h.runUntil(() => hitsOn(h, esc, u) > 0, 10), 'the caster hits the escort');
   h.run(3);
   assert.ok(hitsOn(h, near, u) > 0, 'a regular enemy 1.0 from the escort takes the splash');
-  assert.equal(hitsOn(h, e, u), 0, 'the huge boss (position 1.41 away, body 0.53 away) takes none');
+  assert.ok(hitsOn(h, e, u) > 0, 'the huge boss (position 1.41 away, body 0.53 away) takes it too');
   checkInvariants(h.b);
 });
 

@@ -373,7 +373,7 @@ export class BattleQueries {
 
   /**
    * Living enemies whose body (body.js: a huge enemy's hit rectangle, else its position) is within `r` of (x, y).
-   * `centre` = a 中点判定 radius — splash around a struck / marked target (PRTS 作战机制: "中点判定…案例：阻挡，酒神1天赋的1.3
+   * `centre` = a 中点判定 radius around a marked target (PRTS 作战机制: "中点判定…案例：阻挡，酒神1天赋的1.3
    * 溅射半径"): every enemy counts by its position (判定中心), a huge one too.
    * @param {number} x @param {number} y @param {number} r @param {boolean} [centre] @returns {Unit[]}
    * @this {Battle}
@@ -422,7 +422,8 @@ export class BattleQueries {
 
   /**
    * foesInRadius by the enemies' colliders — a radius effect PRTS marks 碰撞判定 / 碰撞箱判定 (蕾缪安's shells, 克莱门莎's
-   * S2 splash; the client's CircleRange is the same 2D physics overlap): a regular enemy whose circle (body.js
+   * S2 splash) or the client finds with a circle collider (a CircleRange / PhysicsRange selector, a projectile's HitBehaviour:
+   * the same 2D physics overlap; the splash of every attack): a regular enemy whose circle (body.js
    * colliderRadius: 0.1, 魂灵涡流 0.25) overlaps the circle — centre distance ≤ r + its radius —, a huge one whose rectangle
    * does (its rectangle is its collider); a registered ally target by the 0.1. Other radius effects keep foesInRadius (the
    * centre of a regular enemy) [ASSUMED where PRTS names neither].

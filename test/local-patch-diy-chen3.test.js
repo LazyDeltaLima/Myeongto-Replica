@@ -131,6 +131,20 @@ describe('赤刃明霄陈 kit — research 2026-10-07 §2 fixes', () => {
     assert.equal(none.hits.length, 0);
   });
 
+  test('S2 passes on around the enemy it was cast at: its 1.7 circle touches the colliders, the nearest to that enemy first, to her once it is recycled (1 s) (docs/rules/sim.md 「첸 더 던스트릭 S2의 시각」)', () => {
+    const next = (spots, during = () => {}) => {
+      const t = timed(spots, (h, hits, es) => { if (hits.length === 1) h.b.kill(es[0], null); during(h, hits, es); });
+      t.run();
+      return [...new Set(t.hits.map((x) => t.es.indexOf(x.target)))];
+    };
+    assert.deepEqual(next([[10, 5], [10, 6.75], [11.9, 5]]), [0, 1], '1.75 from it touches the circle, 1.9 does not');
+    assert.deepEqual(next([[10, 5], [11.1, 4], [10, 5.8]]), [0, 2], 'the nearest to the first target, not to her');
+    // the second one falls over a second after the first: around the first one's place still, the nearest to her
+    const both = (/** @type {number} */ n) => next([[10, 5], [10, 5.1], [10, 5.8], [11.1, 4]], (h, hits, es) => { if (hits.length === n) h.b.kill(es[1], null); });
+    assert.deepEqual(both(2), [0, 1, 2]);
+    assert.deepEqual(both(4), [0, 1, 3]);
+  });
+
   test("S2: she lands on a flier's tile too, the one it was over at her last slash (chen3_s2[record_position])", () => {
     const fly = timed([[10, 6]], () => {}, 'enemy_fly');
     fly.h.runUntil(() => fly.hits.length === 10, 12);

@@ -1323,13 +1323,13 @@ test('规程 谢拉格 6: 覆雪苏醒 shoots ground and air within 2.4; the sho
   const a = h.spawn('e_still', { pos: [10, 10] });
   const b = h.spawn('e_still', { pos: [10, 11] }); b.x = 10.9;
   const f = h.spawn('e_still_fly', { pos: [10, 11] }); f.x = 10.6;
-  const c = h.spawn('e_still', { pos: [9, 11] }); c.x = 11.5;
+  const c = h.spawn('e_still', { pos: [8, 10] });   // (kept on the lanes: it stands at row 8.5)
   h.run(3.5);
   const da = dealt(h, g, a);
   assert.ok(da.length >= 1, 'the target');
   assert.deepEqual(dealt(h, g, b), da, 'the ground enemy within 1.1 of it, the same damage');
   assert.deepEqual(dealt(h, g, f), [], 'not the flier beside it');
-  assert.deepEqual(dealt(h, g, c), [], 'not one 1.8 away from it');
+  assert.deepEqual(dealt(h, g, c), [], 'not one 1.5 away from it');
   // a flier is a target of its own
   const h2 = giantFight(6, 0);
   const g2 = giantOf(h2);

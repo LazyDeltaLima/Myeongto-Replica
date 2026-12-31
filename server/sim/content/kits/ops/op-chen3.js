@@ -18,7 +18,7 @@
 // immune (PF skchr_chen3_2 chen3_s2[invincible] abnormalImmunes STUNNED 0, FROZEN 16, BT
 // chen3_s2[ban_sp]) [not modelled: its SKILL_NOT_ACTIVATABLE 24 — her own skill is the one running]; a target that leaves
 // the field — knocked out by anyone, removed (BT chen3_s2[dead_listener] ON_OWNER_FINISH: every exit), hidden [ASSUMED: no
-// source for one that hides between two slashes] — passes on to the nearest other enemy within 1.7 of it, else of her range, remaining slashes +1; at the end she
+// source for one that hides between two slashes] — passes on to an enemy around the skill's first target (S2_PASS_RADIUS), else of her range, remaining slashes +1; at the end she
 // 【移动】s to a standing, deployable target's tile, else where she stands — born anew either way; then — for the skill's whole `duration` (6 s) from the landing, the
 // slashing time held (PF RespawnBuff chen3_s2[respawn_buff] durationKey duration; PRTS 「不包括斩击所耗时间」) — ATK
 // +respawn_buff.atk and respawn_buff.prob phys / arts dodge.
@@ -54,6 +54,7 @@ import { finite as num } from '../../../../../shared/values.js';
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
+/** @import { Hook } from '../../../battle/hooks.js' */
 
 /** An S2 target that left the field — dead, removed or hidden [ASSUMED: a hidden one counts as gone]. @param {Unit | null | undefined} e */
 const gone = (e) => !e || !e.alive || e.removed || e.hidden;
@@ -63,7 +64,15 @@ const gone = (e) => !e || !e.alive || e.removed || e.hidden;
  * `Selector` CircleCollider2D's `radius` (1.3: what it hits, shotCollider).
  */
 const QI = 'projectile_chr_chen3_s3';
-const QI_LOOK = 0.25, QI_EPS = 0.02, S2_INTERVAL = 12 * TICK, S2_PASS_RADIUS = 1.7;
+const QI_LOOK = 0.25, QI_EPS = 0.02, S2_INTERVAL = 12 * TICK;
+/**
+ * S2's next target, once the struck one is gone (skchr_chen3_2's MultiMeleeAttack, docs/rules/sim.md 「첸 더 던스트릭 S2의
+ * 시각」): its `Selector0` circle around the ability's input target, which stays the enemy the skill was cast at
+ * (`_refreshInputTargetOnCheckSpell` off) wherever that one was last; none there, `Selector1`, her range. Both take the
+ * nearest to that input target (`_abilityInputTargetAsSortSource`) while its entity lasts — a fallen enemy is recycled
+ * S2_INPUT_LASTS s after (Enemy.get_delayToRecycle) —, else the nearest to her.
+ */
+const S2_PASS_RADIUS = 1.7, S2_INPUT_LASTS = 1;
 /**
  * One tick of the S3 剑气 (exported for tests). `st` = { x, y, d } (x = col, y = row, d ∈ UP/RIGHT/DOWN/LEFT) is updated in
  * place: turn 90° clockwise if the next tile ahead is an obstacle within QI_LOOK (+ QI_EPS), then move `dist`, stopping
@@ -120,7 +129,7 @@ function chen3(bb, chess, def) {
       if (++steps % 9 === 0) battle.fx('swordStorm', { x, y, r: 0.5 }); // procedural fallback (render/fx.js)
       // local patch: only selectable enemies (PRTS AOE判定 "每个可以被选中的敌人": no unrevealed 隐匿 / untargetable)
       let struck = false;
-      for (const e of battle.foesInRadius(x, y, qiRadius)) {
+      for (const e of battle.foesInColliderRadius(x, y, qiRadius)) {
         if (!e.alive || hitSet.has(e.id)) continue;
         hitSet.add(e.id);
         struck = true;
@@ -164,6 +173,9 @@ function chen3(bb, chess, def) {
     unit.form = 'vanish';
     battle.fx('chen3Vanish', { x: unit.x, y: unit.y, id: unit.id, form: 'vanish' });
     let target = first, left = 10, struck = false;
+    /** The input target's fall (battle time), null while it stands. @type {number | null} */
+    let fell = null;
+    const fall = battle.on('death', (c) => { if (c.unit === first) fell ??= battle.time; }, { owner: unit });
     /** The struck target's tile at her last slash (chen3_s2[record_position]). @type {{ r: number, c: number } | null} */
     let at = null;
     const on = () => unit.deploySeq === seq && unit.alive && unit.mem.chen3Slashing;
@@ -173,10 +185,11 @@ function chen3(bb, chess, def) {
     const step = () => {
       if (!on()) return;
       owed();
-      // `_selectTargetTiming` 2: the target gone, the nearest enemy around it, else of her range
+      // `_selectTargetTiming` 2: picked again only when the target is gone (S2_PASS_RADIUS)
       if (gone(target)) {
-        const near = battle.foesInRadius(target.x, target.y, S2_PASS_RADIUS).filter((e) => !gone(e));
-        target = (near.length ? near : enemiesIn(battle, unit)).sort((a, b) => dist(a, unit) - dist(b, unit))[0] || target;
+        const near = battle.foesInColliderRadius(first.x, first.y, S2_PASS_RADIUS).filter((e) => !gone(e));
+        const from = fell != null && battle.time - fell >= S2_INPUT_LASTS - TICK / 2 ? unit : first;
+        target = (near.length ? near : enemiesIn(battle, unit)).sort((a, b) => dist(a, from) - dist(b, from))[0] || target;
         if (gone(target)) { leave(0); return; }
       }
       left--;
@@ -190,6 +203,7 @@ function chen3(bb, chess, def) {
     };
     /** The slashes are over, the ability ending in `wait` frames. @param {number} wait */
     const leave = (wait) => {
+      battle.off(/** @type {Hook} */ (fall));
       battle.after((wait + 1) * TICK, () => {
         const to = gone(target) ? null : at;   // chen3_s2[try_resapwn] ON_BUFF_START: `kill_enemy`
         battle.after(TICK, () => { if (on()) land(to); }, { owner: unit });

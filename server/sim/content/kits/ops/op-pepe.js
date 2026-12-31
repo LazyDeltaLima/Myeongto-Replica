@@ -64,6 +64,7 @@ function pepe(bb, chess, def) {
         mods: { atkPct: num(bb.atk), batPct: batOf(bb.base_attack_time, def) },
         attack: {
           splashRadius: 1,
+          splashBlocked: true,   // (the S3 mode's selector is a BlockedOrAdvancedSelector without a limit: the enemies she blocks, wherever they stand, and the circle's)
           onHit({ battle, unit, target }) { if (target && target.alive && stunMain > 0) battle.applyStatus(target, 'stun', { duration: stunMain, source: unit }); },
         },
         onStart({ unit, skill }) {
@@ -135,7 +136,9 @@ function pepe(bb, chess, def) {
           if (ctx.attacker !== unit) return;
           const t = ctx.targets[0];
           const r = num(ctx.profile?.splashRadius, 1);
-          unit.mem.pepeBoost = !!t && battle.foesInRadius(t.x, t.y, r).length >= cnt;
+          const foes = t ? battle.foesInColliderRadius(t.x, t.y, r) : [];
+          if (ctx.profile?.splashBlocked) for (const e of battle.blockedTargets(unit, ctx.profile)) if (!foes.includes(e)) foes.push(e);
+          unit.mem.pepeBoost = !!t && foes.length >= cnt;
         }, { owner: unit });
         // pepe_e_002_trait ON_CALCULATE_DAMAGE: CheckEnemyCountWhenAttackDoCast (the targets of her attack ability's cast, emptied
         // when the cast ends) → AtkScaleUp, no filter of the damage: what an item or a bond adds to the attack too

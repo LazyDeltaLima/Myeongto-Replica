@@ -77,20 +77,20 @@ test('W in every 自选 form: her kit (all three skills authored), the form\'s s
     { ok: true, picks: { [SLOT[6]]: { charId: W, skillIndex: 1, uniEquipId: X } } });
 });
 
-test('trait 炮手: every enemy within 1.0 of the struck one takes the hit in full (PRTS 溅射半径一览 1.0, not the profile\'s 1.1), air units too', () => {
+test('trait 炮手: every enemy whose collider touches the 1.0 circle around the struck one takes the hit in full (PRTS 溅射半径一览 1.0, not the profile\'s 1.1), air units too', () => {
   const { h, u } = field({ skill: 2 });
   const main = h.spawn('enemy_dummy', { pos: [10, 8] });
   const near = h.spawn('enemy_dummy', { pos: [11, 8.9] });   // 1.35 away, outside her range (col 9)
   const one = h.spawn('enemy_fly', { pos: [9, 8.6] });       // √(1 + 0.36) ≈ 1.166: outside 1.0 as well
   const fly = h.spawn('enemy_fly', { pos: [10, 9] });         // 1.0 away
-  const edge = h.spawn('enemy_dummy', { pos: [10, 9.08] });   // 1.08: inside 1.1, outside 1.0
+  const edge = h.spawn('enemy_dummy', { pos: [10, 9.15] });   // 1.15: its 0.1 collider touches 1.1, not 1.0
   assert.ok(h.runUntil(() => from(h, u).some((c) => c.target === main), 6), 'she attacks the one enemy of her range');
   h.run(0.5);
   const id = from(h, u).find((c) => c.target === main).dmg.attackId;
   const hit = from(h, u).filter((c) => c.dmg.attackId === id);
   assert.deepEqual(new Set(hit.map((c) => c.target)), new Set([main, fly]), 'the struck one and the flyer 1.0 away');
   for (const c of hit) approx(c.amount, u.s.atk, 'full damage');
-  assert.deepEqual([near, one, edge].map((e) => on(h, e).length), [0, 0, 0], 'beyond 1.0 untouched (1.08 too)');
+  assert.deepEqual([near, one, edge].map((e) => on(h, e).length), [0, 0, 0], 'beyond 1.0 untouched (1.15 too)');
   done(h);
 });
 
