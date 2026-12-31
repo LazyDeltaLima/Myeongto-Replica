@@ -4107,7 +4107,7 @@ upstream v0.2.4 뒤 버그 수정 커밋 중 우리에게도 같은 버그가 �
   `mainTarget`). 이유는 안 가린다(`Buff.OnOwnerFinish`가 어떤 이유든 `ON_OWNER_FINISH`를 돌림). 코드 `devices.js stormLeave`.
   소환물도 카드가 같은 타이머를 쓴다(`TokenCard.OnRecycle`이 `Card.OnRecycle`을 부름). 그래서 소환물의 재배치 대기도 오퍼레이터와 함께
   `Battle.redeployTime`(기본 재배치 시간 × 지닌 배율) 하나를 읽는다. 전에는 키트마다 기본 시간만 읽었다. 폭풍을 안 받는 TRAP_OR_ITEM 소환물(스카디의 시본 등)은 그대로다.
-  같은 까닭으로 '툼스톤'의 「재배치 시간 2배」도 이제 소환물의 대기에 든다 [추정: 적 설명문의 「전장의 모든 아군」을 읽은 것이고, 그 효과의 버프 템플릿은 EN에 없음].
+  같은 까닭으로 '툼스톤'의 「재배치 시간 2배」도 이제 소환물의 대기에 든다 [추정·미조사: 적 설명문만 읽은 것이고, 그 적의 프리팹에는 약화 효과가 없다].
   시험 `tokens_devices.test.js` 「沙尘暴: an operator that leaves …」·「沙尘暴: a summon that leaves …」, `custom-first-half.test.js` 보스 필드.
 - 연출(`map_desert_03_*`·`buff_desert_01`·`map_desert_02_*`·`screen_desert_*`)은 렌더 몫 → `fx.md` 「战场#06 沙尘暴 연출」
   (sim은 오퍼레이터 버프의 `fxTag`에 폭풍 방향, `fieldMeta().storm`에 폭풍이 부는 열 범위만 싣는다).
