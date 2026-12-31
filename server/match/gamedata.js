@@ -662,8 +662,8 @@ export class GameData {
    * differ the custom rows (enemyRows). `supplyHpMul` (only when ≠ 1: the rounds from a 规程 co-op mode's first HP-only
    * effect on) = the share of hpMul from 补给线 / 补给线II (config `supplyHp`), effects whose `enemy_exclude` leaves out
    * the 14 器物 hit-count keys — they take hpMul / supplyHpMul (archetypes.js `times`). `aspdAdd` (only when ≠ 0: an
-   * order with an attack-speed effect — 规程 co-op 终极 before the 2026-12-02 update, none since, or a custom round set
-   * to one) = attack speed added to every enemy's.
+   * order with an attack-speed effect — 规程 co-op 终极 — or a custom round set to one) = attack speed added to every
+   * enemy's.
    * @param {number} r
    */
   baseEnemyScale(r) {

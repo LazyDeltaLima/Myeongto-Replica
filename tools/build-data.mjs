@@ -6517,7 +6517,7 @@ function seasonEnemyMultipliers(base, season) {
  * The steps of the enemy effects (activity_table effectInfoDataDict / effectBuffInfoDataDict, data/effects.json): 攻坚装备
  * (aceffect_enemy_3) ATK and HP, 补给线II (aceffect_enemy_2_2) HP, 补给线 (aceffect_enemy_2) HP, 急行军 (aceffect_enemy_1)
  * speed. 盟约: 1.1 / 1.2 / 1.2 / 1.08 / +0.15; 规程 gives 1.11 / 1.2 / 1.3 / 1.08 / +0.3 under the same ids.
- * [ASSUMED·서버] 规程's single grades 1–19 (the co-op modes and 规程等级20 fold their known orders: SEASON_ENEMY_ROUND_EFFECTS) take the
+ * [ASSUMED·서버] 规程's single grades 1–14 (the co-op modes and 规程等级15–20 fold their known orders: SEASON_ENEMY_ROUND_EFFECTS) take the
  * 盟约 per-round step counts (research 01 A3, by modeType × modeDifficulty; the
  * single rows moved to official play, SEASON_ENEMY_MULTIPLIERS) with these steps: which enemy effects a round carries
  * is the server's, and 规程's 49 new ENEMY effects (攻坚装备XIII–LXXII,
@@ -6538,34 +6538,40 @@ function enemySteps(effects) {
 
 /**
  * Measured round effects: the ENEMY effect each round adds, in order (null: the round adds none), for the modes whose
- * order is known. 规程 co-op 终极 (mode_multi_abyss) since the 2026-12-02 tables (V3_1_1): a CN player's comparison of
- * two live co-op 终极 match records (NGA tid 48023613, 2026-12-02, one on client 2.7.91 and one on 2.8.01; upstream
- * commit 2e572d7ec, hand-ported) — 急行军 and every attack-speed add are gone, HP ×11.19 and ATK ×2.14 at round 15. Its
- * 2.7.91 curve is to the last digit the earlier order, the server's `global_effects` of two CN matches on 2026-11-25
- * (upstream PR #1013): ['8', '6', '1', '7', '2_2', '7', '7', '9', '16', '2_2', '8', '10', '15', '7', '2_2']. One
- * effect per round with the season's values reproduces every point of the 2.8.01 curve; which id where several effects
- * share those values was [ASSUMED] until the server records below. Co-op 标准 / 险境 / 绝境: the community tool 路标档案馆 「出怪预览」 (lubiao.wiki tools/garrison-spawn-preview, `buffSchedulesByVariant` of
+ * order is known. 规程 co-op 终极 (mode_multi_abyss) since the official difficulty change of 2026-12-23 20:30
+ * (ak.hypergryph.com/news/6237 【卫戍协议调整】: attack speed up from round 1, move speed from 3, HP down in 3–4 and up from
+ * 5, ATK up from 7; no numbers): the community's measured curve after it (BV1fDSnzaEtB, 2026-12-24; upstream commit
+ * 661a6995b, hand-ported) — HP ×13.34, ATK ×2.15 and attack speed +15 at round 15, move speed ×1.15 from round 3. One
+ * effect per round gives every point; rounds 3, 8, 10 and 13 only with the effects the 12-17 tables added (48, 49, 42,
+ * 50). [ASSUMED·서버: the other rounds take the added ones too (43 for 7, 40 for 16, 44 for 2_3 …), which spare the 器物
+ * units the HP — no server record after the change]. The orders before it: ['7', '7', '2', '7', '2_3', '7', '11', '2',
+ * '16', '38', '7', '2_3', '27', '27', '2'] from 2026-12-02 (four matches' server `global_effects`, upstream PR #1091),
+ * ['8', '6', '1', '7', '2_2', '7', '7', '9', '16', '2_2', '8', '10', '15', '7', '2_2'] until then (two matches',
+ * upstream PR #1013). Co-op 标准 / 险境 / 绝境: the community tool 路标档案馆 「出怪预览」 (lubiao.wiki tools/garrison-spawn-preview, `buffSchedulesByVariant` of
  * 规程, still the pre-2026-12-02 orders), which names no source; its 终极 order is the 2026-11-25 server's above, its
  * 绝境 rounds 8 / 10 / 11 agree with official CN health-bar measurements (maintainer decision 2026-11-27: the tool is
  * trusted), and upstream reports CN measurements of all three matching every round's HP and ATK (upstream history
  * §37.376, 2026-11-29; the measurements are not public). [ASSUMED·서버: the same order on every stage of a mode; 标准 /
- * 险境 / 绝境 unchanged by the 2026-12-02 update — no measurement after it]
- * The ids of co-op 终极's rounds 1, 7 and 11 (upstream PR #1091, 2026-12-13): the server's per-round `global_effects`
- * of four CN co-op 终极 matches on the 2026-12-02 tables (2026-12-05 – 12-10), the same in all four — 攻坚装备XIV (`7`)
- * where the curve had XIX (`9`: the same values and exclusion list), and 攻坚装备XXV (`11`, HP ×1.2 on the 攻坚装备
- * list) where it had 补给线VI (`2_3`, the same HP on the 补给线 list): ordinary enemies keep the curve, the 器物
- * hit-count units take round 7's ×1.2 too. Solo 规程等级20 (`mode_single_20`; upstream issue #1015, 2026-12-12): the
- * server's per-round `global_effects` of 20 CN solo matches on the same tables (2026-12-07 / 08, five maps, 134 rounds),
- * one list whatever the map — the co-op 终极 ids but none in rounds 3 and 8: HP ×9.60 and ATK ×2.14 at round 15, no move
- * or attack speed. Both are records a player posted, not public match data. Solo 规程等级1–19 keep the stack table (no
- * record of theirs).
+ * 险境 / 绝境 unchanged by the 2026-12-02 update — no measurement after it]. The 2026-12-23 change also raises 绝境's HP in
+ * rounds 11–15, without a number: its rows stay the earlier ones until one is known.
+ * Solo 规程等级20 (`mode_single_20`; upstream issue #1015, 2026-12-12): the
+ * server's per-round `global_effects` of 20 CN solo matches on the 2026-12-02 tables (2026-12-07 / 08, five maps, 134
+ * rounds), one list whatever the map: HP ×9.60 and ATK ×2.14 at round 15, no move or attack speed. Solo 规程等级15–19
+ * (upstream PR #1125, 2026-12-25): the server's lists of whole 15-round matches of each grade, no move or attack speed;
+ * grade 16 has one more after the 2026-12-23 change, the same, and that notice names co-op 绝境 and 终极 only. All are
+ * records a player posted, not public match data. Solo 规程等级1–14 keep the stack table (no record of theirs).
  */
 const SEASON_ENEMY_ROUND_EFFECTS = {
   act3autochess: Object.fromEntries(Object.entries({
     mode_multi_funny: ['4', '2', '-', '-', '-', '2', '-', '-', '-', '-', '-', '3', '-', '-'],
     mode_multi_normal: ['4', '7', '-', '7', '2', '2', '12', '14', '13', '2', '13', '13', '20', '-', '2'],
     mode_multi_hard: ['7', '7', '-', '7', '2_2', '7', '7', '-', '2_2', '2_2', '7', '2_3', '21', '21', '2'],
-    mode_multi_abyss: ['7', '7', '2', '7', '2_3', '7', '11', '2', '16', '38', '7', '2_3', '27', '27', '2'],
+    mode_multi_abyss: ['47', '43', '48', '43', '40', '43', '41', '49', '44', '42', '47', '40', '50', '51', '44'],
+    mode_single_15: ['31', '7', '-', '7', '2', '2', '24', '11', '32', '2', '7', '7', '7', '18', '2'],
+    mode_single_16: ['23', '7', '-', '7', '2', '19', '2', '11', '11', '19', '7', '11', '27', '18', '2'],
+    mode_single_17: ['33', '7', '-', '7', '2_5', '19', '2_3', '30', '11', '39', '7', '11', '27', '35', '2'],
+    mode_single_18: ['36', '7', '-', '7', '2_3', '19', '11', '28', '16', '21', '7', '11', '21', '35', '2'],
+    mode_single_19: ['7', '7', '-', '7', '2_5', '19', '2', '30', '16', '7', '7', '2_3', '21', '21', '2'],
     mode_single_20: ['7', '7', '-', '7', '2_3', '7', '11', '-', '16', '38', '7', '2_3', '27', '27', '2'],
   }).map(([m, ids]) => [m, ids.map((id) => (id === '-' ? null : `aceffect_enemy_${id}`))])),
 };
