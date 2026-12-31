@@ -168,7 +168,7 @@ export function normalizeSkill(rec) {
 
 /**
  * data/chess.json / backups.json skill `cast` (tools/build-data.mjs skillCast — how the client casts the skill: docs/rules/
- * sim.md 「즉발 스킬의 시전」) → { mode: 'replace' | 'state' | 'free', begin, resetCd, bornWait, spClear, esc, frames, buff, next, carry, time, cd, dur, hit, hear, max, pre, wait, face, …, close }, or
+ * sim.md 「즉발 스킬의 시전」) → { mode: 'replace' | 'state' | 'free', begin, resetCd, bornWait, spClear, esc, frames, buff, next, carry, nextCan, keepPre, time, cd, dur, hit, hear, max, pre, wait, face, …, close }, or
  * null when absent. `time` null = no skill ability (a buff cast); `dur` null = its clip is not known; `max` −1 → Infinity
  * (no bound), absent → 1 (normAttackAnim).
  * @param {{ mode?: unknown, time?: unknown, link?: unknown, trig?: unknown, aimBy?: unknown, full?: unknown, [key: string]: unknown } | null | undefined} c
@@ -210,6 +210,10 @@ export function normSkillCast(c) {
     next: c.next === 1,
     // a stun before that spell ends the Skill state only: the root group lets its ability run on (skills.js _tickSpell)
     carry: c.carry === 1,
+    // … and casts the next one only while the unit can use abilities (skills.js _tickCast)
+    nextCan: c.nextCan === 1,
+    // a stun before the skill ability's spell leaves the Skill state and that ability alone (skills.js keepsState)
+    keepPre: c.keepPre === 1,
     time,
     cd: /** @type {number} */ (cd) > 0 ? cd : 0,
     dur: /** @type {number} */ (dur) > 0 ? dur : null,

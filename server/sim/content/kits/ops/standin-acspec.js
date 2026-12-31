@@ -43,7 +43,7 @@ function enemiesAround4(battle, unit) {
  * x-4), [Pull] those nobody blocks (`_excludeInCombat`) — and strike together at the next attack event of hers
  * (`_waitForAttackEvent`, no clip of their own): the one of the Start clip she appears with, 0.667 s after the deployment, or
  * the end of their time, her attack interval, when that comes first (the skill record's `cast`: skills.js castTiming). A stun or a
- * freeze stops the clip, not the abilities: then it is the end of their time. Those still alive are struck wherever they are
+ * freeze stops neither: the clip is her born state's (1 s), which looks for one only as it ends. Those still alive are struck wherever they are
  * by then, nobody new; she gone, nothing comes. First [Pull]: 停顿 for `sluggish` s (`_activeBuffs`), a 0-damage physical hit
  * (PRTS 备注 "对目标进行一次0%攻击力的近战攻击，此次附带了拖拽与停顿效果"; dodged or not, 无敌 or not — neither rides its damage) and the
  * drag to her front with 力度 `force` (0 = 小力: Battle.castPull, 力度 − 重量; PullCastTargets); then [Damage]: atk_scale × ATK
@@ -58,9 +58,8 @@ function spaceBurst(battle, unit, rec) {
   if (!around.length) return;
   const loose = around.filter((e) => !e.blockedBy);
   const seq = unit.deploySeq;
-  const { strike, action, event } = /** @type {import('../../../skills.js').SkillRuntime} */ (unit.skill).castTiming();
-  const frames = (/** @type {number} */ s) => Math.max(1, Math.round(s / TICK));
-  const hear = event ? battle.eventTurns(strike) : frames(strike), end = frames(action);
+  const { strike, event } = /** @type {import('../../../skills.js').SkillRuntime} */ (unit.skill).castTiming();
+  const hear = event ? battle.eventTurns(strike) : Math.max(1, Math.round(strike / TICK));
   const hit = () => {
     const there = (/** @type {Unit} */ e) => e.alive && !e.hidden;
     for (const e of loose) {
@@ -72,11 +71,7 @@ function spaceBurst(battle, unit, rec) {
     for (const e of around) if (there(e)) battle.dealDamage(unit, e, { amount: unit.s.atk * num(sb.atk_scale, 0), type: 'phys', isSkill: true, tags: ['skill', 'acspec:burst'] });
   };
   const here = () => unit.alive && unit.deployed && unit.deploySeq === seq;
-  battle.after(hear * TICK, () => {
-    if (!here()) return;
-    if (hear < end && (unit.s.flags.stun || unit.s.flags.freeze)) battle.after((end - hear) * TICK, () => { if (here()) hit(); }, { owner: unit });
-    else hit();
-  }, { owner: unit });
+  battle.after(hear * TICK, () => { if (here()) hit(); }, { owner: unit });
 }
 
 /** @type {KitFns} */

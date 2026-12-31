@@ -23,7 +23,7 @@
 
 import { num, talentBb, skillRec, up, installAura, onHitBy, skillBbOf } from '../shared/tier1.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
-import { COLS } from '../../../constants.js';
+import { COLS, TICK } from '../../../constants.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { SkillRuntime } from '../../../skills.js' */
@@ -59,12 +59,17 @@ export default {
           // the blast (skchr_amiya3_2's S2Attack, a MeleeAttack) takes its enemies as its cast starts (`_selectTargetTiming` 0) and
           // strikes those still alive on the clip's OnAttack — one that came into her range meanwhile is not hit, one that left
           // it is; none of them left, it strikes nobody and the skill goes on (`_allowNoTarget`). 공식 클라에서 확인.
-          // S2Attack is the sequence's second ability, cast a frame after the spell of its first (SwitchMode); its enemies are
-          // taken in that spell's frame here [ASSUMED·engine: onStart comes with the spell, one frame before]
+          // S2Attack is the sequence's second ability: `AbilitySequenceGroup` casts it in the turn its first (SwitchMode) ends, a
+          // frame after that one's spell (onStart) and two after the skill's cast
           onStart({ battle, unit, skill }) {
-            const foes = battle.enemiesInKeys(unit.rangeKeys, unit, AIR);
-            for (const e of battle.blockedTargets(unit, AIR)) if (!foes.includes(e)) foes.push(e);
-            skill.castPick = foes;
+            const { activations } = skill;
+            skill.castPick = null;
+            battle.after(TICK, () => {
+              if (!skill.active || skill.activations !== activations) return;
+              const foes = battle.enemiesInKeys(unit.rangeKeys, unit, AIR);
+              for (const e of battle.blockedTargets(unit, AIR)) if (!foes.includes(e)) foes.push(e);
+              skill.castPick = foes;
+            }, { owner: unit, coroutine: true });
           },
           onStrike({ battle, unit, skill }) {
             const scale = num(b2.atk_scale, 1), per = num(b2.atk), cap = Math.max(0, Math.floor(num(b2.max_stack_cnt, 5)));

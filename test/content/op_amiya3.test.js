@@ -9,6 +9,7 @@ import { KITS } from '../../server/sim/content/kits/index.js';
 import { kitOf } from '../../server/sim/content/index.js';
 import { normalizeChess } from '../../server/sim/simdata.js';
 import { chessBody } from '../../shared/standIn.js';
+import { TICK } from '../../server/sim/constants.js';
 import { S2_TARGETS } from '../../server/sim/content/kits/ops/op-amiya3.js';
 
 const A = 'chess_char_5_26_a', B = 'chess_char_5_26_b';
@@ -129,6 +130,7 @@ test('S2 慈悲愿景: the blast takes its enemies as the cast starts — one th
     h.run(0.2);
     cast(u);
     assert.deepEqual([u.skill.cast.sel, u.skill.cast.noT], [0, true], 'its cast record');
+    h.step();   // (S2Attack is cast as SwitchMode ends, a frame after its spell)
     late.x = 7; late.y = 10; late.tileC = 7; late.tileR = 10;
     leaver.x = 2; leaver.y = 2; leaver.tileC = 2; leaver.tileR = 2;
     h.step();
@@ -143,6 +145,7 @@ test('S2 慈悲愿景: the blast takes its enemies as the cast starts — one th
     const e = h.spawn('enemy_dummy', { pos: [10, 5] });
     h.run(0.2);
     cast(u);
+    h.step();
     e.alive = false;
     const until = u.skillStateUntil;
     h.strike(u);
@@ -155,4 +158,24 @@ test('S2 慈悲愿景: the blast takes its enemies as the cast starts — one th
 
 test('real match path: her piece fights in a 规程 match', async () => {
   for (const id of FORMS) assert.equal((await realMatch(id, 'char_002_amiya')).skill.id, ACT3.chess[id].skill.skillId);
+});
+
+test('S2 慈悲愿景: a stun before S2Attack is cast — two frames after the skill — leaves the blast to the end of its clip, one during it loses the blast', () => {
+  const WHY = 'docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 「순차 묶음의 다음 능력」 (skills.js _tickCast freeTill)';
+  const run = (stunAt) => {
+    const { h, u } = field(A, { skill: 1 });
+    const e = h.spawn('enemy_dummy', { pos: [10, 5] });
+    h.run(0.2);
+    assert.ok(u.skill.activate('test', { free: true }));
+    const t0 = h.b.tickCount;
+    if (stunAt >= 0) { h.step(stunAt); h.b.applyStatus(u, 'stun', { duration: 5, force: true }); }
+    const hit = h.runUntil(() => h.hooksOf('damaged').some((c) => c.source === u && c.target === e && c.dmg?.type === 'arts'), 4);
+    const dur = Math.round(u.skill.cast.dur / TICK), ticks = h.b.tickCount - t0;
+    done(h);
+    return { hit, ticks, dur };
+  };
+  const plain = run(-1), first = run(0), second = run(1), later = run(4);
+  assert.ok(plain.hit && plain.ticks < plain.dur, 'at its OnAttack');
+  for (const r of [first, second]) assert.ok(r.hit && Math.abs(r.ticks - (r.dur + 2)) <= 1, `${WHY}: ${JSON.stringify(r)}`);
+  assert.equal(later.hit, false, WHY);
 });

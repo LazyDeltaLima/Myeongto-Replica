@@ -87,3 +87,33 @@ test('赤刃明霄陈 S3: the 剑气 as Skill_3_Begin ends, the S3 mode and its 
   h.runUntil(() => !u.skill.active, u.skill.duration + 1);
   assert.equal(at(log, 'skillEnd'), cast + 16 + Math.round(u.skill.duration / TICK), WHY);
 });
+
+test('a cast its prefab protects before its spell (`cast.keepPre`) is not lost to a stun there; the stun ends its Skill state after it', () => {
+  const KEPT = 'docs/rules/sim.md 「즉발 스킬의 시전」 「주문 전에는 안 끊기는 시전」 (skills.js keepsState)';
+  const op = (chessId, skillIndex) => ({ chessId, skillIndex });
+  {
+    const { b, h, u, log } = board(op('chess_char_6_17_a', 0));
+    assert.deepEqual([u.skill.cast.mode, u.skill.cast.buff, u.skill.cast.keepPre, u.skill.cast.carry], ['state', 1, true, false], 'the data');
+    b.after(0, () => { assert.ok(u.skill.activate('test', { free: true })); b.applyStatus(u, 'stun', { duration: 1, force: true }); }, { late: true });
+    h.step(3);
+    assert.ok(!u.canAct && u.skill.active, `the buffs come — ${KEPT}`);
+    assert.equal(at(log, 'skillEnd'), undefined, KEPT);
+    assert.equal(u.skillStateUntil, 0, `the Skill state is over once it has spelled — ${KEPT}`);
+  }
+  // a clip ability (凛御银灰 S2): the stun does not cut the clip either, so its strike comes at its OnAttack
+  const strikeAt = (stunned) => {
+    const { b, h, u } = board(op('chess_char_5_14_a', 1));
+    assert.ok(u.skill.cast.keepPre && !u.skill.cast.buff && u.skill.cast.dur > 0, 'the data');
+    h.step(40);
+    assert.ok(u.skill.activate('test', { free: true }));
+    const t0 = b.time;
+    if (stunned) b.applyStatus(u, 'stun', { duration: 5, force: true });
+    assert.ok(h.runUntil(() => u.skill._castStage?.strikeAt == null, 3), 'it strikes');
+    const strike = Math.round((b.time - t0) / TICK), struck = !stunned || u.skillStateUntil > b.time;
+    h.step(2);
+    return { strike, struck, over: u.skillStateUntil <= b.time };
+  };
+  const plain = strikeAt(false), stunned = strikeAt(true);
+  assert.equal(stunned.strike, plain.strike, KEPT);
+  assert.deepEqual([stunned.struck, stunned.over, plain.over], [true, true, false], `its strike comes, then the state ends — ${KEPT}`);
+});

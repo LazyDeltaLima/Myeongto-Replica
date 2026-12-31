@@ -219,6 +219,8 @@ function tickAlly(b, u, dt) {
   }
   if (u.blocking.length) enforceBlockCapacity(b, u);
   // (a stun / freeze / sleep also ends a Skill state — the client's `SkillState.OnTick`: no `canUseAbility` → IDLE)
+  // — not before the spell of a cast the prefab protects until then: skills.js keepsState
+  if (!u.canAct && u.skill?.keepsState) return;
   if (!u.canAct || !u.profile) { cutAllySwing(u); u.skillStateUntil = 0; u.atkSpell = 0; u.atkIdleAt ??= b.time; u.idleNext = true; u.stateCut = u.skill?.activations ?? -1; return; }
   // a rangeExtend change (buff added / expired) rebuilds the range — also for units that never attack (auras)
   if (b.rangeChanged(u)) b._refreshRange(u);

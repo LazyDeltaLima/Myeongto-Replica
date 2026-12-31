@@ -2194,7 +2194,7 @@
 - 키트(`server/sim/content/kits/ops/op-aphris.js`): upstream 키트를 가져와 공식 클라에서 확인한 값으로 고쳤다.
   - 사거리(`AphrisRange`): 데이터 칸이 아니라 자기 칸에서 앞으로 한 칸씩 뻗는 길. 칸 수는 5-1과 같고, 칸이 남아 있을 때 다음 칸에 자기 중계기가 서 있으면 +2칸하고 그 방향으로 꺾인다. 이미 지난 칸·맵 끝에서 끝난다. 적은 칸 위의 유닛으로 고른다(충돌 원 아님, 프로필 `rangeTiles`).
   - 공격(`AphrisMeleeAttack`): 길이 k번 꺾인 뒤의 적은 0.05초 × k 뒤에 맞는다(프로필 `hitLater` — 같은 시전의 뒤 타격이라 시전이 끊기면 안 나감).
-  - S2: 0.167초 뒤부터 0.5초마다, 길이 제한 없이, 아군 오퍼레이터에서도 꺾인다. 재능 2는 자기도 받는다. 기절·빙결·수면이면 스킬 상태가 끝나 채널과 스킬도 끝난다. 다만 첫 타 전(선딜)에는 끊기지 않아 첫 타를 치고 끝난다(공식 클라에서 확인: `CastSkill.get_stateUninterruptible` — `_uninterruptibleOnAbilityPredelay` 1이면 능력의 `isPredelay`; 전에는 기절 중에도 8초 내내 쐈다).
+  - S2: 0.167초 뒤부터 0.5초마다, 길이 제한 없이, 아군 오퍼레이터에서도 꺾인다. 재능 2는 자기도 받는다. 기절·빙결·수면이면 스킬 상태가 끝나 채널과 스킬도 끝난다. 다만 첫 타 전(선딜)에는 끊기지 않아 첫 타를 치고 끝난다(공식 클라에서 확인: `CastSkill.get_stateUninterruptible` — `_uninterruptibleOnAbilityPredelay` 1이면 능력의 `isPredelay`, 자료 `cast.keepPre` → sim.md 「주문 전에는 안 끊기는 시전」; 전에는 기절 중에도 8초 내내 쐈다).
   - S3: 3초 충전 뒤에 공격력·공격 간격이 바뀐다. 꺾인 길을 여러 번 때려도 공격 한 번이 탄 하나(`AbilityEventCounter`의 `_ignoreTriggerOnce`가 꺼짐). 마지막 탄은 그 공격의 시전이 끝나야 스킬이 끝난다(`_resetAfterEnd`: `ON_CAST_END`에 되돌릴 준비 → `CastSkillWithLimitTimes.OnTick`이 끝냄). 그래서 마지막 탄의 둘째 타격도 들어간다. 모든 탄약 스킬의 규칙은 `sim.md` 「탄약 스킬의 끝」.
 - [추정·서버] S3가 주는 중계기 2개(`token_recharge_cnt`)는 쓰지 않는다: 자동 전투는 플레이어가 놓은 것만 재배치한다.
 - 소리: `audio.md` 「선발 아프리사 소리」. 이펙트: `fx.md` 「아프리사의 꺾이는 선」. 클립(S3 충전, 아래로 배치한 S1): `render.md` 「충전으로 여는 스킬」.

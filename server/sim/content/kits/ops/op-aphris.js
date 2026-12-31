@@ -250,9 +250,8 @@ export default {
           onTick({ battle, unit, skill, dt }) {
             const iv = stepOf('interval', num(b2.interval, 0.5), 0.5);
             if (!(iv > 0)) return;
-            // a stun, freeze or sleep ends the Skill state and the channel with it — not before its first beam
-            // (`_uninterruptibleOnAbilityPredelay`: `CastSkill.get_stateUninterruptible`)
-            if (!unit.canAct && unit.mem.beamNext > BEAM_FIRST) { skill.end('interrupted'); return; }
+            // a stun, freeze or sleep ends the Skill state and the channel with it — not before its first beam (`cast.keepPre`)
+            if (!unit.canAct && !skill.keepsState) { skill.end('interrupted'); return; }
             const t = (unit.mem.beamAt = (unit.mem.beamAt ?? 0) + dt);
             let guard = 0;
             while (t >= unit.mem.beamNext - 1e-6 && skill.active && unit.alive && guard++ < STEP_PER_TICK) { // loop-cap: stepOf interval

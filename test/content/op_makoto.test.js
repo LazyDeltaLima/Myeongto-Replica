@@ -76,13 +76,13 @@ test('a cast switches to the <替身> at once: 2 s switch (无敌, no attack), t
   }
 });
 
-test('a stun in the frame between the cast and its spell ends the Skill state and the cast with it: no switch, the 技力 is spent', () => {
+test('a stun in the frame between the cast and its spell does not end the cast (`_uninterruptibleOnAbilityPredelay`): the switch comes', () => {
   const { h, u } = field({});
   u.skill.sp = u.skill.spCost; u.skill.charges = 1;
   assert.ok(u.skill.activate('test'), 'cast');
   h.b.applyStatus(u, 'stun', { duration: 1 });
   h.run(0.5);
-  assert.ok(!u.trait.doll, 'docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 「주문은 시전 한 프레임 뒤부터」: the spell is lost with the Skill state');
+  assert.ok(u.trait.doll, 'docs/rules/sim.md 「즉발 스킬의 시전」 「주문 전에는 안 끊기는 시전」 (data `cast.keepPre`)');
   assert.equal(u.skill.charges, 0);
   done(h);
 });

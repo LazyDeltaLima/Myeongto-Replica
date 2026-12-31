@@ -242,7 +242,7 @@ test('Misery S3 空间的归依 (山 / 锏): nothing at the battle start; knocke
   }
 });
 
-test('Misery S3: a high ASPD ends the wait before the Start clip\'s event, a stun leaves it to the ability\'s time, a withdrawal loses it', () => {
+test('Misery S3: a high ASPD ends the wait before the Start clip\'s event, a stun does not (the born state plays that clip on), a withdrawal loses it', () => {
   const run = (setup) => {
     const h = battle([MISERY('chess_char_5_17_a')]);
     h.step();
@@ -262,6 +262,6 @@ test('Misery S3: a high ASPD ends the wait before the Start clip\'s event, a stu
   const own = (aspd) => Math.round(0.93 * 100 / (100 + aspd) / TICK);   // (her attack interval)
   assert.equal(run({}), 21);
   assert.equal(run({ aspd: 100 }), own(100));
-  assert.equal(run({ stun: true }), own(0));
+  assert.equal(run({ stun: true }), run({}), 'docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」: `Character.States.BornState` looks for a stun only as it ends');
   assert.equal(run({ leave: true }), null);
 });

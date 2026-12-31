@@ -36,7 +36,7 @@ at their skill modes 1 / 3, another range, and keep the toggle. `aim` 0 (CastSki
 unit's own place — no `_trigger` (`CastSkill.DoCast` → `CastDirectly`) or an extra its start buff triggers at the unit —, so its
 `_faceToTarget` turns nothing (skill_entry; docs/rules/render.md 「공격 방향」). `aimBy` (CastSkill with a `_trigger` whose root
 is an AbilitySelectableGroup) = its configs' triggers in order, as `trig`: the skill ability is cast at the first one's target
-that holds one (path_route). `frames` (+ `hold`, a blackboard key) = how long the Skill state of a clipless `_switchToState` 1 cast lasts (clipless_frames). `esc` (CastSkill `_switchToState` 1) = the Skill state's time after the skill ability (escape_time). `trig` (a CastSkill or ReplacementSkill with a `_trigger`) = the target
+that holds one (path_route). `frames` (+ `hold`, a blackboard key) = how long the Skill state of a clipless `_switchToState` 1 cast lasts (clipless_frames). `esc` (CastSkill `_switchToState` 1) = the Skill state's time after the skill ability (escape_time). `keepPre` 1 = a stun before the skill ability's spell does not end that state (predelay_kept). `trig` (a CastSkill or ReplacementSkill with a `_trigger`) = the target
 trigger searched before a cast and its selector / range box (trigger_entry; docs/rules/sim.md 「스킬 프리팹의 대상 트리거」),
 with a ReplacementSkill's `cancel` and `attackOnly` (replace_trigger). `hit` = { signal suffix: 'shot' | 'shot1' | 'none' }: where the HIT of the abilities its signals
 name sounds when not at their judgement moment (skill_hits, char_audio.py hit_kind; docs/rules/audio.md 「공격 소리 신호」). Output
@@ -661,6 +661,16 @@ def escape_time(sid, sk, comps3):
     return num(next((d['_escapeTime'] for gp, d, _pid in comps3 if gp == sid and d.get('_escapeTime')), 0))
 
 
+def predelay_kept(sid, sk, comps):
+    """True when a stun, freeze or sleep before the spell of the skill's root ability leaves the Skill state, and that ability,
+    alone: `_uninterruptibleOnAbilityPredelay` (`CastSkill.get_stateUninterruptible` = the root ability's `isPredelay`, true from
+    its cast to its spell). A group at the root (`_abilities`, `_abilityConfigs`) casts its children without a coroutine of its own
+    (`AbilityStandard._DoCast`, which sets that flag), so it is never in its pre-delay and the field does nothing there."""
+    root = [d for gp, d in comps if gp == sid]
+    grouped = any((isinstance(d.get('_abilities'), list) and group_kind(d)) or '_abilityConfigs' in d for d in root)
+    return bool(sk.get('_uninterruptibleOnAbilityPredelay')) and not grouped
+
+
 def clipless_wait(d, comps):
     """An animated ability with no clip whose time is that clip's (`_timeMode` 1 FROM_ANIMATION, no `_animKey`, no ThreePart component on
     its GameObject: 迷迭香 S3's `summon`): its time is 0 (`AbstractAnimatedAbility.DoAttach`), so its wait for an OnAttack event runs out
@@ -736,7 +746,8 @@ def buff_wait(sid, comps3, root):
     child whose buffs all end at once (`lifeTimeType` 0: 赤刃明霄陈 S3's projectile sound) puts nothing of the skill's on, nor
     does an ability with no clip and no time (clipless_wait: 迷迭香 S3's `summon`): the next buff ability does, two frames later. 'carry': a stun before the spell ends the Skill state, not the ability — the group leaves
     the child it is casting alone (`AbilitySequenceGroup.OnCastEnd` `_alsoInterruptCurrentSubAbility` with its index in
-    `_interruptableSubAbilityIndice`; `AbilityParallelGroup` `_alsoInterruptSubAbilities`). {} for any other
+    `_interruptableSubAbilityIndice`; `AbilityParallelGroup` `_alsoInterruptSubAbilities`). 'nextCan' (with both): the group casts its next
+    child only while its owner can use abilities (`_checkCanUseSubAbility`, `_OnSubAbilityFinished`). {} for any other
     skill: a toggle and an AttachOrDetachSkill change the unit as they are cast, an attack or a clip that comes first is the kit's.
     docs/rules/sim.md 「지속형 스킬의 버프는 주문에 붙는다」."""
     grp, kids = group_children(sid, comps3)
@@ -758,6 +769,8 @@ def buff_wait(sid, comps3, root):
     elif kind == 'seq' and not (grp.get('_alsoInterruptCurrentSubAbility')
                                 and any(i in (grp.get('_interruptableSubAbilityIndice') or []) for i in range(led + 1))):
         after['carry'] = 1
+        if after.get('next') and grp.get('_checkCanUseSubAbility'):
+            after['nextCan'] = 1
     if not d.get('_waitForCasting'):
         return {'buff': 2 * led + 1, **after}
     if d.get('_waitForAttackEvent'):
@@ -844,6 +857,8 @@ def skill_entry(sid, comps3, templates, klass=None):
         esc = escape_time(sid, sk, comps3)
         if esc:
             e['esc'] = esc
+        if state and predelay_kept(sid, sk, comps):
+            e['keepPre'] = 1
         flag = '_canSwitchDuringBorn' if state else '_canCastDuringBorn'
         if flag in sk and not sk.get(flag):
             e['born'] = 0

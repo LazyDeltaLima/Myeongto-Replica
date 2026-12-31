@@ -92,7 +92,7 @@ import { BLOCK_SKILL_TICK, COLS, MIN_ANIM_SCALE, TICK } from './constants.js';
  * A content trigger range (addTriggerRange): its entries are ally units, tile-key lists or `{ keys, profile }`.
  * @typedef {(battle: Battle, unit: Unit) => Iterable<any> | null | undefined} TriggerRangeFn — any: entries of three shapes told apart field by field (_extraTriggerSatisfied)
  * A `castHolds` / instant cast's stages (_tickCast, _strikeCast); `late` / `seq`: its place in the coroutine turn (battle/hooks.js _runScheduled).
- * @typedef {{ strikeAt: number | null, endAt: number, late: boolean, seq: number, instant?: boolean, loose?: boolean, cut?: boolean, buffAt?: number }} CastStage
+ * @typedef {{ strikeAt: number | null, endAt: number, late: boolean, seq: number, instant?: boolean, loose?: boolean, cut?: boolean, buffAt?: number, freeTill?: number }} CastStage
  * A 'state' cast playing its begin clip (_beginCast).
  * @typedef {{ until: number, reason: string, free: boolean, late: boolean, seq: number }} BeginCast
  * A timed skill cast whose buff ability waits for its spell (_awaitSpell).
@@ -352,6 +352,8 @@ export class SkillRuntime {
     /** @type {number} */
     this._durationFrom = 0;
     this._castLost = false;
+    /** @type {number} the last tick before the first spell of a timed skill whose kit times its own clip ability (keepsState) */
+    this._preEnd = -Infinity;
     /** @type {string | null} the reason of a cast whose attack (`spec.attack`) has not started (attackCastStarts) */
     this._attackCast = null;
     /** @type {number} the instant cast's skill ability is cast until then (Infinity: while its Skill state lasts) — _spHeld */
@@ -485,7 +487,7 @@ export class SkillRuntime {
     const held = /** @type {number} */ (this._castHeld);   // (set by reset)
     if (held > 0) {
       const until = held === Infinity ? /** @type {number} */ (u.skillStateUntil) : held;
-      if (u.canAct && until > this.battle.time + 1e-9) return true;
+      if ((u.canAct || this.keepsState) && until > this.battle.time + 1e-9) return true;
       this._castHeld = 0;
     }
     return false;
@@ -1200,6 +1202,22 @@ export class SkillRuntime {
     }
   }
 
+  /**
+   * A stun, freeze or sleep leaves the Skill state of this cast alone now, and its ability with it: the skill ability has not spelled
+   * yet (`isPredelay`: from its cast to its spell) and the prefab says so (`cast.keepPre`: `CastSkill.get_stateUninterruptible`,
+   * which `SkillState.OnTick` asks). Its clip plays on, so its OnAttack comes at its time; the unit's next tick after the spell
+   * ends the state. Not during the begin clip, before the ability is cast. docs/rules/sim.md 「즉발 스킬의 시전」.
+   */
+  get keepsState() {
+    const c = this.cast, u = this.unit;
+    if (!c?.keepPre || this._begin || !u.alive || !u.deployed || u.hidden) return false;
+    if (this._spell) return true;
+    const s = this._castStage;
+    // (with a buff ability at the root a clip's stage is another ability's, cast after it)
+    if (s) return s.strikeAt != null && (!!s.loose || !c.buff);
+    return this.active && this.battle.time < /** @type {number} */ (this._preEnd) + 1e-9;
+  }
+
   /** The place in the coroutine turn of the cast's wait (0: it waits for nothing). */
   get waitSeq() { return this._begin?.seq ?? this._spell?.seq ?? this._castStage?.seq ?? 0; }
 
@@ -1320,11 +1338,11 @@ export class SkillRuntime {
     this._castSucceeds(reason);
   }
 
-  /** The wait for the spell, in the unit's tick: a stun, freeze or sleep ends the Skill state and, unless `cast.carry`, its ability with it — the skill is lost. */
+  /** The wait for the spell, in the unit's tick: a stun, freeze or sleep ends the Skill state (not with `cast.keepPre`) and, unless `cast.carry`, its ability with it — the skill is lost. */
   _tickSpell() {
     const u = this.unit;
     // (an ability cast outside the Skill state runs on, and so does one its root group does not interrupt: `cast.carry`)
-    if (u.canAct || this.cast?.mode !== 'state' || this.cast.carry) return;
+    if (u.canAct || this.cast?.mode !== 'state' || this.cast.carry || this.keepsState) return;
     u.skillStateUntil = this.battle.time;
     this.dropSpell('interrupted');
   }
@@ -1388,8 +1406,14 @@ export class SkillRuntime {
       const gap = this.cast?.next ? TICK : 0;   // (its clip's ability is the sequence group's next: cast as the buff ability ends)
       this._enterSkillState({ action: this._held(t.action + gap) });
       this._durationFrom = b.time + (stopSteps(t.action) + (b._inTurn ? 0.5 : 0)) * TICK;   // (behind her tick of the clip's last frame, cast in the coroutine turn)
-      if (this.spec.onStrike || this.spec.onCastEnd || this.spec.durationAfterCast) this._castStage = this._stage(t, gap);
+      if (this.spec.onStrike || this.spec.onCastEnd || this.spec.durationAfterCast) {
+        this._castStage = this._stage(t, gap);
+        // (a stun that comes before the group casts the clip's ability cuts neither the ability before it nor, later, this one)
+        if (gap && this.cast?.carry && !this.cast.nextCan) this._castStage.freeTill = b.time + gap;
+      }
     } else {
+      // (its first tick after the coroutine turn of the spell, where a kit's own clock strikes)
+      if (this.cast?.keepPre && !this.cast.buff && this.cast.time != null) this._preEnd = b.time + (stopSteps(this.castTiming().strike) + 1) * TICK;
       this._call('onStrike');
       if (this.active) this._call('onCastEnd');
     }
@@ -1655,12 +1679,14 @@ export class SkillRuntime {
    * not come yet is lost, as an interrupted swing's strike is — and the skill runs on: `BasicSkill.OnTick` ends it when the ability stops
    * affecting, and a sequence group affects while its cooldown timer runs, from the cast, untouched by the interrupt (but reset by
    * `CastSkill.OnCastFinish` with `cast.resetCd`: the kit ends the skill then — 艾丽妮 S3).
+   * With `cast.keepPre` none of that before the strike (keepsState).
    * `castCarriesOn`: the group's `AbilitySequenceGroup.OnCastEnd` leaves the clip's ability running and `_DoCast` does not ask about its
    * owner, so the stages come anyway; the stun cut the clip, so the wait for its OnAttack runs out at the clip's end.
    */
   _tickCast() {
     const c = /** @type {CastStage} */ (this._castStage);   // (tickActive calls it while one runs)
     const u = this.unit;
+    if (!u.canAct && this.keepsState) return;
     if (c.loose) {
       // (a Skill state the unit was thrown out of takes its ability along: `SkillState.OnExit`; a cast outside that state runs on)
       if (this.cast?.mode === 'state' && !u.canAct) { this._castStage = null; this._call('onCastCut'); }
@@ -1669,7 +1695,7 @@ export class SkillRuntime {
     if (!c.cut && (!u.canAct || /** @type {number} */ (u.skillStateUntil) < c.endAt - 1e-9)) {
       c.cut = true;
       this._call('onCastCut');
-      if (!this.spec.castCarriesOn) {
+      if (!this.spec.castCarriesOn && !(/** @type {number} */ (c.freeTill) > this.battle.time - 1e-9)) {
         this._castStage = null;
         this._sendOff();
         if (c.buffAt != null) this._durationFrom = c.endAt;

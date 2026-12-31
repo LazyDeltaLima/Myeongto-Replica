@@ -4892,6 +4892,9 @@ function skillCast(ctx, charId, s, of = null) {
   if (Number.isInteger(c.buff)) out.buff = c.buff;
   if (c.next) out.next = 1;
   if (c.carry) out.carry = 1;
+  if (c.nextCan) out.nextCan = 1;
+  // (a stun before the skill ability's spell does not end the Skill state: skill_cast.py predelay_kept → server/sim/skills.js keepsState)
+  if (c.keepPre) out.keepPre = 1;
   // (the Skill state of a cast that plays no clip, in frames: skill_cast.py clipless_frames → server/sim/skills.js _enterBuffState;
   // `hold` = the blackboard key of the seconds one of its abilities is cast for)
   if (out.mode === 'state' && Number.isInteger(c.frames)) {
