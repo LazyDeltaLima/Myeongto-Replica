@@ -66,3 +66,33 @@ test('the length is the side\'s shown as the cast starts, the event the side\'s 
   assert.deepEqual({ ...clipSide({ dir: 'UP', face: faceOf('UP') }, rec) }, { dur: 1, hit: null, begin: 0.4 }, WHY);
   assert.deepEqual({ ...clipSide({ dir: 'UP', face: null }, rec) }, { dur: 1.2, hit: 0.3, begin: 0.5 }, 'a unit with no such model');
 });
+
+test('the \'skill\' event\'s strike time is the event of the side the cast turns the unit to (伊芙利特 S3: turned back to her deploy direction)', () => {
+  /** Her S3 cast deployed facing `dir` while her model faces `shown`: the event's strike and the seconds to her first scorch. */
+  const cast = (dir, shown) => {
+    const h = makeBattle({ timeLimit: 60, units: [{ uid: 1, diy: { slot: 'chess_char_5_diy1_a', charId: 'char_134_ifrit', skillIndex: 2, uniEquipId: null }, row: 10, col: 5, dir }], defs: DEFS, captureNoisy: true });
+    const u = h.unit(1), d = { UP: [1, 0], DOWN: [-1, 0], RIGHT: [0, 1] }[dir];
+    h.spawn('dummy', { pos: [10 + d[0], 5 + d[1]] });
+    h.run(0.5);
+    let hit = null;
+    h.b.on('hit', (c) => { if (c.source === u && c.dmg.isSkill) hit ??= h.b.tickCount; });
+    u.face = faceOf(shown);
+    u.skill.gainSp(999, 'test');
+    if (!u.skill.active) u.skill.activate('test');
+    const from = h.b.tickCount, ev = h.eventsOf('skill').filter((e) => e[1] === u.id && e[2]);
+    h.runUntil(() => hit != null, 5);
+    assert.ok(ev.length === 1 && hit != null, `${dir}: one cast, one first strike`);
+    return { at: ev[0][4][0], steps: hit - from, rec: u.skill.cast };
+  };
+  for (const dir of ['UP', 'RIGHT', 'DOWN']) {
+    const same = cast(dir, dir);
+    for (const shown of ['UP', 'RIGHT']) {
+      const c = cast(dir, shown);
+      assert.equal(c.at, same.at, `deployed ${dir}, facing ${shown} — ${WHY}`);
+      assert.equal(c.steps, same.steps, `deployed ${dir}, facing ${shown}: her first strike`);
+    }
+  }
+  const up = cast('UP', 'RIGHT'), side = cast('RIGHT', 'UP');
+  assert.ok(Math.abs(up.at - up.rec.faces.back.hit) < 1e-3, `the Back clip's: ${up.at} — ${WHY}`);
+  assert.notEqual(side.at, up.at, WHY);
+});

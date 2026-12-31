@@ -335,7 +335,7 @@ test('S2 / S3 and 白铁\'s 铁钳号 (an ally target of the enemy side, categor
   }
 });
 
-test('S3 判决: a stun ends the Skill state and the sequence group interrupts its bombardments — none after it; the skill still runs its 3.5 s', () => {
+test('S3 判决: a stun ends the Skill state and the sequence group interrupts its bombardments — none after it, and the skill is over (the cast resets the group\'s cooldown)', () => {
   const { h, u } = field({ tier: 6, elite: true, skill: 2 });
   u.skill.gainSp(999);
   const a = h.spawn('enemy_dummy', { pos: [10, 7] });
@@ -345,8 +345,13 @@ test('S3 判决: a stun ends the Skill state and the sequence group interrupts i
   assert.ok(h.runUntil(() => bombs() >= 2, 2), 'two bombardments');
   h.b.applyStatus(u, 'stun', { duration: 0.5, source: null, force: true });
   const n = bombs();
-  h.runUntil(() => !u.skill.active, 5);
-  approx(h.b.time - t0, 3.5, '3.5 s', 0.02);
+  const cut = h.b.time;
+  assert.ok(h.runUntil(() => !u.skill.active, 5) && h.b.time - cut < 0.1, 'the skill ends as the stun cuts it, not at 3.5 s');
+  let swung = null;
+  h.b.on('swing', (c) => { if (c.unit === u) swung ??= h.b.time; });
+  h.spawn('enemy_dummy', { pos: [10, 6] });   // (on her attack range)
+  h.runUntil(() => swung != null, 5);
+  assert.ok(swung != null && swung - t0 < 3, 'she attacks again once the stun is over');
   assert.equal(bombs(), n, 'no bombardment after the stun');
   done(h);
 });

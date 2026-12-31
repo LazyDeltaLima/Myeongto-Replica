@@ -74,7 +74,7 @@
 //   still applied (`active` is already false); they are removed right after it (unless onEnd re-activated the skill).
 
 import { absoluteRangeKeys, canTargetEnemy, trigFirst, trigAllyFirst, trigAllyOrder, ALLY_TRIG_SORTS, elemTaken, professionTakes } from './targeting.js';
-import { SEARCH_TARGET_TICKS, attackSearch, castFace, clipSide, noteAttackEnd, ownTileFoes, timesOut } from './ai.js';
+import { SEARCH_TARGET_TICKS, attackSearch, castFace, castTurn, clipSide, facingAfter, noteAttackEnd, ownTileFoes, timesOut } from './ai.js';
 import { atRootTile } from './body.js';
 import { openBareCast, openClosingCast, openLinkCast } from './linkcast.js';
 import { stopSteps } from './projectiles.js';
@@ -1080,15 +1080,17 @@ export class SkillRuntime {
    * when its ability's ON signal sounds and when it ends — the next ability of a sequence group starts then (public/js/audio.js
    * cast cues, docs/rules/audio.md 「스킬 시전 능력 소리」). A display field too.
    * The sounds the cast itself starts (the spec's `startK`, damage.js SoundKeys) are the 6th (the two before it null without one).
-   * @param {string} reason @param {number} [lead]
+   * `turn`: where the cast turns the unit right after this event (_castTurn) — its strike is the event of the side it has turned
+   * to, as castTiming has it after the turn. A begin clip's event goes out before anything turns: the side shown.
+   * @param {string} reason @param {number} [lead] @param {import('./ai.js').CastTurn | null} [turn]
    */
-  _evOn(reason, lead = 0) {
+  _evOn(reason, lead = 0, turn = null) {
     const v = typeof this.spec.castVariant === 'function' ? this._call('castVariant', { reason }) : null;
     const c = this.cast;
     const ev = ['skill', this.unit.id, 1];
     if (typeof v === 'string' && v) ev.push(v);
     if (c && c.mode !== 'replace' && c.time != null) {
-      const t = this.castTiming();
+      const t = this.castTiming(undefined, turn ? facingAfter(this.unit, turn.turn, turn.t) : this.unit.face);
       if (ev.length < 4) ev.push(null);
       // (`lead`: the begin clip the skill ability waits for — its times count from this event)
       ev.push([Math.round((lead + t.strike) * 1000) / 1000, Math.round((lead + t.action) * 1000) / 1000]);
@@ -1096,6 +1098,12 @@ export class SkillRuntime {
     const k = this._soundK('startK', reason);
     if (k != null) { while (ev.length < 5) ev.push(null); ev.push(k); }
     this.battle._ev(ev);
+  }
+
+  /** Where the skill ability this CastSkill casts now turns its unit (ai.js castTurn); a 'replace' cast's turns as its attack starts. */
+  _castTurn() {
+    const c = this.cast;
+    return c && c.mode !== 'replace' && c.time != null ? castTurn(this.battle, this.unit, c, this) : null;
   }
 
   /**
@@ -1246,12 +1254,13 @@ export class SkillRuntime {
     // a 'state' cast leaves the born state (`Character.SwitchToSkillState` switches the state machine to SKILL, which hands
     // over to IDLE as it ends): the unit's attacks are no longer held for the rest of BORN_TIME (ai.js updateAlly)
     if (this.cast?.mode === 'state' && /** @type {number} */ (u.bornUntil) > b.time) u.bornUntil = b.time;
-    if (!begun) this._evOn(reason);
+    const turn = this._castTurn();
+    if (!begun) this._evOn(reason, 0, turn);
     u.skillAnimUntil = b.time + SKILL_ANIM_WINDOW;
     if (!this.pending) this._enterBuffState();
     // a CastSkill casts its skill ability now: the unit turns by its flags (ai.js castFace; a 'replace' cast turns as
     // its attack starts — ai.js startReplacement / swingFace)
-    if (this.cast && this.cast.mode !== 'replace' && this.cast.time != null) castFace(b, u, this.cast, this);
+    castFace(b, u, this.cast, this, turn);
     // (a cast that goes out as the unit's next attack: as that attack starts — ai.js updateAlly)
     if (this.pending) this._attackCast = reason;
     else this._castStarts(reason);
@@ -1286,10 +1295,11 @@ export class SkillRuntime {
     const c = /** @type {NonNullable<SkillRuntime['cast']>} */ (this.cast);
     const wait = c.buff * TICK;
     if (c.mode === 'state' && /** @type {number} */ (u.bornUntil) > b.time) u.bornUntil = b.time;
-    if (!begun) this._evOn(reason, wait + (c.next ? TICK : 0));
+    const turn = this._castTurn();
+    if (!begun) this._evOn(reason, wait + (c.next ? TICK : 0), turn);
     u.skillAnimUntil = b.time + SKILL_ANIM_WINDOW;
     this._enterBuffState();
-    if (c.mode !== 'replace' && c.time != null) castFace(b, u, c, this);
+    castFace(b, u, c, this, turn);
     if (this._holdsState()) this._enterSkillState({ action: this._held(wait + this.castTiming().action) });
     /** @type {SpellWait} */
     const spell = { until: b.time + wait, reason, late: b._inTurn, seq: b.turnSeq() };
@@ -1643,7 +1653,8 @@ export class SkillRuntime {
    * `_waitForAttackEvent`), then the clip's end (the next ability of a sequence group, `_extraActionEvent` ON_CAST_END). A stun, freeze
    * or sleep ends the Skill state (`SkillState.OnTick` → `OnExit` → `BasicSkill.InterruptIfNot` → `Ability.InterruptIfNot`): what has
    * not come yet is lost, as an interrupted swing's strike is — and the skill runs on: `BasicSkill.OnTick` ends it when the ability stops
-   * affecting, and a sequence group affects while its cooldown timer runs, from the cast, untouched by the interrupt.
+   * affecting, and a sequence group affects while its cooldown timer runs, from the cast, untouched by the interrupt (but reset by
+   * `CastSkill.OnCastFinish` with `cast.resetCd`: the kit ends the skill then — 艾丽妮 S3).
    * `castCarriesOn`: the group's `AbilitySequenceGroup.OnCastEnd` leaves the clip's ability running and `_DoCast` does not ask about its
    * owner, so the stages come anyway; the stun cut the clip, so the wait for its OnAttack runs out at the clip's end.
    */

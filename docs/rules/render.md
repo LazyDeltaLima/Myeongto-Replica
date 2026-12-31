@@ -1079,7 +1079,7 @@ upstream v0.2.0 이후 렌더 수정(비공개 비교 기록). 근거는 upstrea
   锏 S1·S2 등), 첫 시전 대상(4) 1개(归溟幽灵鲨 S1).
 - 구현:
   - sim `ai.js updateAlly`: 'swing'에 여섯째 값 — 주 대상 id(`face` 1·4, 값이 없는 능력도 [추정] 대상), `'D'`(2), `'F'`(3), 없음(0). 다섯째 값은 기본 클립
-    플래그(0/1). IDLE에 들어설 때(위) 저지 중이 아니면 `['face', id]`(`faceIdle`, 기절·스킬 상태의 끝은 `idleNext`). 스킬 내내 공격을 멈추고 제 클립으로 도는 'state' 시전(채널·연속 타격: 모스티마 S2, 아이린 S3 등 9개)은 스킬이 끝날 때까지 스킬 상태로 본다(`castGoesOn`). 재발 방지: `test/sim/swing-clip-cut.test.js`. 대상 고르기에는 영향 없음 — 다만 보는 쪽이 탄이 떠나는 자리와 도착 시각을 정하므로(sim.md 「투사체의 출발·도착 점」) 돌아서는 때가 바뀌면 원거리 공격이 닿는 틱이 바뀐다.
+    플래그(0/1). IDLE에 들어설 때(위) 저지 중이 아니면 `['face', id]`(`faceIdle`, 기절·스킬 상태의 끝은 `idleNext`). 스킬 내내 공격을 멈추고 제 클립으로 도는 'state' 시전은 스킬이 끝날 때까지 스킬 상태로 본다(`castGoesOn`). 해당하는 9개는 스킬 프리팹의 뿌리 능력이 스킬 내내 시전 중이다(공식 클라에서 확인: 모두 `CastSkill` `_switchToState` 1) — 채널(`ChannelingMeleeAttack`) 모스티마 S2·호시구마 S3·이프리트 S3·아프리사 S2, 한 클립의 여러 타격(`MultiMeleeAttackWithSplashDmg`) 지마 더 레이징 타이드 S3, 투사체를 기다리는 `RangedAttack` 네크라스 S2, 순차 묶음(`AbilitySequenceGroup`) 아이린 S3·데겐블레허 S3·글래디아 S3. 재발 방지: `test/sim/swing-clip-cut.test.js`. 대상 고르기에는 영향 없음 — 다만 보는 쪽이 탄이 떠나는 자리와 도착 시각을 정하므로(sim.md 「투사체의 출발·도착 점」) 돌아서는 때가 바뀌면 원거리 공격이 닿는 틱이 바뀐다.
     스킬 능력(`ai.js castFace`): 'replace' 시전의 공격이 시작될 때(`startReplacement`, 공격 덮어쓰기 키트는 `swingFace`가 스킬 능력 플래그를 씀)와
     `CastSkill`이 능력을 시전할 때(`skills.js activate`, 능력 없는 버프 시전은 안 돎) `['face', id, 돌 곳]`(값은 'swing'의 여섯째와 같음).
     `_faceToTarget`(1)이 보는 곳은 능력의 입력 대상 `m_inputTarget`이다(2026-11-17, 공식 클라에서 확인): `CastSkill.DoCast`는 스킬 프리팹의 `_trigger`가

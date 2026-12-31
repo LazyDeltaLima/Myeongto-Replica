@@ -203,6 +203,21 @@ test('S2 临界瞬爆 (MANUAL, data DEFAULT, 8 s): no normal attack; from 0.167 
   }
 });
 
+test('S2 临界瞬爆: a stun ends the Skill state and the channel with it, but not before the first beam (`_uninterruptibleOnAbilityPredelay`)', () => {
+  for (const [at, beams] of [[0.05, 1], [1, 2]]) {
+    const { h, u } = field({ skill: 1 });
+    h.spawn('enemy_dummy', { pos: [9, 4] });
+    u.skill.gainSp(999);
+    assert.ok(h.runUntil(() => u.skill.active, 1), 'opened');
+    h.run(at);
+    h.b.applyStatus(u, 'stun', { duration: 0.5, source: null, force: true });
+    assert.ok(h.runUntil(() => !u.skill.active, 9) && h.b.time - u.skill.lastStart < at + 0.25, `stunned at ${at} s: over at ${(h.b.time - u.skill.lastStart).toFixed(3)} s`);
+    h.run(1);
+    assert.equal(tagged(h, u, 'aphris:beam').length, beams, `stunned at ${at} s: ${beams} beam(s)`);
+    done(h);
+  }
+});
+
 test('S3 混沌的本质 (MANUAL, data DEFAULT, 20 bullets): 3 s 强制缴械 from the cast, every 中继器 withdrawn and back at once; interval 2.9 → 1.8 s, ATK +95 % / +115 %, 140 % / 155 % + 停顿 0.2 / 0.4 s; past a 中继器 +25 % / +30 % ATK and 停顿 +0.2 / +0.4 s; no 中继器 withdraws until it ends, all do then and come back at once', () => {
   for (const [tier, elite, mod] of [[5, false, null], [6, true, BLAY]]) {
     const sk = skillOf(tier, elite, S3);

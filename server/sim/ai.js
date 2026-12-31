@@ -566,29 +566,43 @@ const faceOf = (f, t) => (f === 1 || f === 4 ? t?.id ?? null : f === 2 ? 'D' : f
  * [추정·미조사: docs/rules/sim.md 「스킬 프리팹의 대상 트리거」]; a 'replace' cast's attack goes out at its trigger's target
  * too (`AttackState._GetTarget`: the attack trigger is the replacement's), with no `_trigger` at its attack target. none → no turn.
  * A clip-less skill ability (a buff ability: no `cast.time`) is not called here.
- * @param {import('./skills.js').SkillRuntime | null} [skill]
+ * `to`: where it turns (castTurn), when the caller had to know before.
  * @param {Battle} b @param {Unit} u @param {{ face?: number, aimSelf?: boolean } | null | undefined} cast
+ * @param {import('./skills.js').SkillRuntime | null} [skill] @param {CastTurn | null} [to]
  */
-export function castFace(b, u, cast, skill = null) {
-  if (!u.alive || !u.deployed || !u.canAct) return;
+export function castFace(b, u, cast, skill = null, to = castTurn(b, u, cast, skill)) {
+  if (!to) return;
+  b._ev(['face', u.id, to.turn]);
+  u.faced = true;
+  u.faceTgt = to.t;
+}
+
+/** @typedef {{ turn: number | string, t: Unit | null }} CastTurn the turn of a cast (faceOf) and the target it turns to */
+
+/**
+ * Where a skill ability cast now turns its unit (castFace), null nowhere. Turns nothing itself.
+ * @param {Battle} b @param {Unit} u @param {{ face?: number, aimSelf?: boolean } | null | undefined} cast
+ * @param {import('./skills.js').SkillRuntime | null} [skill] @returns {CastTurn | null}
+ */
+export function castTurn(b, u, cast, skill = null) {
+  if (!u.alive || !u.deployed || !u.canAct) return null;
   const f = cast?.face ?? 1;
-  if (f === 1 && cast?.aimSelf) return;
+  if (f === 1 && cast?.aimSelf) return null;
   const aim = f === 1 && skill ? skill.aimTarget() : undefined;
-  if (aim === u) return;
+  if (aim === u) return null;
   const prof = effectiveProfile(u);
   const t = aim !== undefined ? aim : f === 1 || f === 4 ? (prof.noAttack ? null : acquireTargets(b, u, prof)[0]) : null;
   const turn = faceOf(f, t);
-  if (turn == null) return;
-  b._ev(['face', u.id, turn]);
-  u.faced = true;
-  u.faceTgt = t ?? null;
+  return turn == null ? null : { turn, t: t ?? null };
 }
 
 /**
  * Whether the skill ability of a 'state' cast still runs past what `skillStateUntil` times (its first clip, or nothing): a skill that
- * stops the unit's attacks for its whole time by a cast with clips of its own — a channel, a sequence of strikes (莫斯提马 S2,
- * 艾丽妮 S3) — keeps it in the Skill state until it ends, unless a stun ended the state (`stateCut`). A cast that only puts buffs
- * on (`cast.frames`) is over at once.
+ * stops the unit's attacks for its whole time by a cast with clips of its own keeps it in the Skill state until it ends, unless a stun
+ * ended the state (`stateCut`). The root ability of the nine skill prefabs this picks is cast for as long as the skill runs: a
+ * channel (莫斯提马 S2, 星熊 S3, 伊芙利特 S3, 谬因 S2), one attack of many strikes (怒潮凛冬 S3), a shot whose links it waits
+ * for (死芒 S2), a sequence group (艾丽妮 S3, 锏 S3, 歌蕾蒂娅 S3) — docs/rules/render.md 「공격 방향」. A cast that only puts
+ * buffs on (`cast.frames`) is over at once.
  * @param {Unit} u
  */
 function castGoesOn(u) {
@@ -651,11 +665,11 @@ function applyTurn(f, u, o) {
 }
 
 /**
- * The facing of `u` once a swing that starts now has turned it (`turn`: swingFace, `t` its main target) — its own `face`, which
- * the 'swing' event turns only later (turnByEvent), stays as it is. null for a unit with no such model.
+ * The facing of `u` once a swing or cast that starts now has turned it (`turn`: swingFace / castTurn, `t` its main target) — its own
+ * `face`, which the 'swing' / 'face' event turns only later (turnByEvent), stays as it is. null for a unit with no such model.
  * @param {Unit} u @param {number | string | null} turn @param {Unit | null | undefined} t
  */
-function facingAfter(u, turn, t) {
+export function facingAfter(u, turn, t) {
   if (!u.face) return null;
   const now = faceNow(u.face, u.dir);
   const o = turn == null || !canTurn(u) ? null : allyTurn(['swing', u.id, 0, 'none', 0, turn], /** @type {Unit} */ (/** @type {unknown} */ ({ face: now })), 0, () => t);

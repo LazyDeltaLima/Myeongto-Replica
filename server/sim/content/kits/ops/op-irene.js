@@ -164,19 +164,20 @@ export default {
           // 白铁's 铁钳号·原型机 (a registered ally target) is struck like an enemy — the owner's rule of 2026-10-08, and the official
           // selectors' side / category take it: the opening strike's (WALK_ONLY) and each bombardment's (RANDOM over every motion);
           // its kit cancels the hits
-          onStart({ unit }) { unit.mem.ireneS3 = { start: null, n: 0, stop: false }; },
+          onStart({ unit }) { unit.mem.ireneS3 = { start: null, n: 0 }; },
           // the bombardments are the sequence group's second ability (MultiRangedAttack: `multi_times` shots, `multi_hit_interval`
           // apart, the first as the Skill_3_Start clip ends); a stun ends the Skill state and the group interrupts its current
-          // sub-ability (`_alsoInterruptCurrentSubAbility`, indices 0 and 1): no bombardment after it — the skill's 3.5 s run on
-          onCastCut({ unit }) { if (unit.mem.ireneS3) unit.mem.ireneS3.stop = true; },
+          // sub-ability (`_alsoInterruptCurrentSubAbility`, indices 0 and 1): no strike or bombardment after it, and the skill is over —
+          // the group's cooldown, which would keep it affecting, is reset as the cast finishes, whatever the reason
+          // (`_resetAbilityCooldownWhenCastEnd`: `CastSkill.OnCastFinish`) — so she attacks again once she can act
           onCastEnd({ battle, unit }) {
             const m = unit.mem.ireneS3;
-            if (!m || m.stop || m.start != null) return;
+            if (!m || m.start != null) return;
             m.start = battle.time;
             // (one ability coroutine: each `multi_hit_interval` is a wait of whole frames from the shot before)
             const iv = stopSteps(num(b3.multi_hit_interval, 0.3)) * TICK;
             const shoot = () => {
-              if (unit.mem.ireneS3 !== m || m.stop || !unit.alive || !unit.skill?.active) return;
+              if (unit.mem.ireneS3 !== m || !unit.alive || !unit.skill?.active) return;
               bombard(battle, unit);
               if (m.n < times3) battle.after(iv, shoot, { owner: unit, coroutine: true });
             };
@@ -191,10 +192,7 @@ export default {
               levitate(battle, unit, e, num(b3.levitate), 'irene_s_3[levitate]');
             }
           },
-          onTick({ unit }) {
-            const m = unit.mem.ireneS3;
-            if (m && m.start != null && !unit.canAct) m.stop = true;
-          },
+          onTick({ unit, skill }) { if (!unit.canAct) skill.end('interrupted'); },
           onEnd({ unit }) { unit.mem.ireneS3 = null; },
         },
       },

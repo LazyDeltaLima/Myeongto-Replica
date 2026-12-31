@@ -29,8 +29,8 @@
 //   does not exclude her), refreshed every AURA_IV s; several sources keep the strongest.
 // - S1 连续映射 (AUTO, 持续时间无限): ATK +atk (aphris_sk1) and the 中继器 marks above; `toggle`.
 // - S2 临界瞬爆 (MANUAL, DEFAULT, 8 s): mode 4 has no attack; ChannelingMeleeAttack — `_preDelay` 0.167, then every `interval`
-//   (`_triggerDelta` 0.5) s every selectable enemy on her path takes atk_scale × ATK arts (16 hits in the 8 s). The path has no
-//   length limit then (`_infinite`) and turns at her 中继器 and at every allied operator it reaches (mask 639; a 孤立 one too).
+//   (`_triggerDelta` 0.5) s every selectable enemy on her path takes atk_scale × ATK arts (16 hits in the 8 s); a stun after the first ends
+//   it. The path has no length limit then (`_infinite`) and turns at her 中继器 and at every allied operator it reaches (mask 639; a 孤立 one too).
 // - S3 混沌的本质 (MANUAL, DEFAULT — 规程's table: ALWAYS —, 20 发弹药): an ability sequence, first Charge: for charge_time (3) s
 //   强制缴械 (aphris_sk3[sheltering]) and aphris_sk3[token-withdraw]: every 中继器 of hers withdrawn, its redeploy time cleared
 //   (ResetTokenRespawnTime). Then aphris_sk3[on_finish]: attack interval +base_attack_time (−1.1 s on 2.9 s), ATK +atk; each
@@ -250,6 +250,9 @@ export default {
           onTick({ battle, unit, skill, dt }) {
             const iv = stepOf('interval', num(b2.interval, 0.5), 0.5);
             if (!(iv > 0)) return;
+            // a stun, freeze or sleep ends the Skill state and the channel with it — not before its first beam
+            // (`_uninterruptibleOnAbilityPredelay`: `CastSkill.get_stateUninterruptible`)
+            if (!unit.canAct && unit.mem.beamNext > BEAM_FIRST) { skill.end('interrupted'); return; }
             const t = (unit.mem.beamAt = (unit.mem.beamAt ?? 0) + dt);
             let guard = 0;
             while (t >= unit.mem.beamNext - 1e-6 && skill.active && unit.alive && guard++ < STEP_PER_TICK) { // loop-cap: stepOf interval
