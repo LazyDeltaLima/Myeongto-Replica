@@ -274,6 +274,12 @@ export const RESULT_GRACE_MS = 15_000;
 /** A boss field whose authoritative client sent no b.progress for this long is handed over (ms). */
 export const BOSS_SILENCE_MS = 12_000;
 /**
+ * The same while the authority's partner can take the field over (bossRounds.js _bossSilenceMs). The partner's display
+ * replica stops at most REPLICA_LEAD_MAX_S (public/js/battle/runner.js) past the authority's last report, so its screen
+ * stands still for the rest of the wait. A running authority reports 4 times a second, about once from a hidden tab.
+ */
+export const BOSS_PARTNER_SILENCE_MS = 5000;
+/**
  * A normal / 联防 field whose authoritative client sent no b.progress for this long is taken over by the server (ms),
  * long before its result deadline. The authority reports ~1 Hz while its battle runs, hidden tab included (runner.js);
  * silence with the socket still open is a frozen page — a phone locked or switched to another app answers the

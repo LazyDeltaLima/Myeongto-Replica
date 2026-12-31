@@ -15,7 +15,7 @@ import { PHASE, GEO } from '../../../shared/constants.js';
 import { deriveSeed } from '../../sim/rng.js';
 import { bountySpawns, escortGrants } from '../waves.js';
 import { bossPoolHp, leaderHpMul, SharedBossPool, CreditPool, hiddenEligible, BOSS_HIT_STEPS, bossHitSteps } from '../finalAssault.js';
-import { FieldRunner, HeadlessPacer, syntheticResult, BOSS_SILENCE_MS, CATCHUP_TICKS_PER_INTERVAL } from '../fields.js';
+import { FieldRunner, HeadlessPacer, syntheticResult, BOSS_SILENCE_MS, BOSS_PARTNER_SILENCE_MS, CATCHUP_TICKS_PER_INTERVAL } from '../fields.js';
 import { FLOW_TICKER_PRIORITY, BOSS_CLOCK_MS, DELAYS } from './common.js';
 import { tallyBattle } from '../unitTally.js';
 import { bossRecord } from '../roundLog.js';
@@ -393,16 +393,31 @@ export class MatchBoss {
     if (f.done || f.mode !== 'client' || f.heldResult) return; // a held 'cleared' result is in: nothing left to run
     const prev = f.authority;
     if (demote && prev) f.demoted.add(prev);
+    if (why === 'silent' && prev) f.silent.add(prev);
     const next = this._authorityFor(f, prev);
     if (next) {
       f.authority = next;
       f.lastProgressAt = this.sched.now();
+      f.reported = false;
       f.unitDmg = null; // the former authority's numbers of the new one
       if (prev) this.sendTo(prev, { t: 'b.end', battleId: f.battleId, fieldId: f.fieldId, reason: 'takeover' });
       this._sendStart(next, f);
       return;
     }
     this._runOnServer(f, why);
+  }
+
+  /**
+   * How long a boss field's authority may send no b.progress before the field is handed over: BOSS_PARTNER_SILENCE_MS
+   * while a partner can take it, else BOSS_SILENCE_MS. The long one also holds before the authority's first report (its
+   * page is still loading the sim or building the battle) and when the partner is one the field was already taken from
+   * for its silence: a frozen page would get it back after a few seconds of the other's.
+   * @param {MatchField} f
+   * @this {Match}
+   */
+  _bossSilenceMs(f) {
+    const next = f.reported ? this._authorityFor(f, f.authority) : null;
+    return next && !f.silent.has(next) ? BOSS_PARTNER_SILENCE_MS : BOSS_SILENCE_MS;
   }
 
   /** @this {Match} */
@@ -418,8 +433,8 @@ export class MatchBoss {
         if (f.bossReported && f.bossReported.cum > f.bossAcked) this._creditBoss(f, f.bossReported.cum, f.bossReported.by);
         if (f.lpReported > f.lpAcked) this._creditLp(f, f.lpReported, true);
       }
-      if (f.cc && !f.done && f.mode === 'client' && !f.heldResult && now - f.lastProgressAt > BOSS_SILENCE_MS) {
-        this.log.info?.(`[match ${this.roomCode}] ${f.fieldId}: no progress from ${f.authority} — handing the field over`);
+      if (f.cc && !f.done && f.mode === 'client' && !f.heldResult && now - f.lastProgressAt > this._bossSilenceMs(f)) {
+        this.log.info?.(`[match ${this.roomCode}] ${f.fieldId}: no progress from ${f.authority} for ${((now - f.lastProgressAt) / 1000).toFixed(1)} s — handing the field over`);
         this._bossHandover(f, 'silent');
       }
     }

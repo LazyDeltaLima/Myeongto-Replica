@@ -6204,6 +6204,13 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   전투가 원래 끝날 때 풀린다. 일시정지(솔로)는 감시를 멈추고 푼 뒤 정지 시간만큼 미룬다(`pause.js`).
 - 재발 방지: `test/match/clientCombat.test.js` 「a connected client that stops reporting」(감시를 끄면 60초 뒤에야 넘겨받아 실패), 기한 쪽은
   같은 파일 「keeps reporting progress but never sends its result」·`test/match/leftovers.test.js` 「solo pause」.
+- 보스 전장(최종 공세·히든 코어)은 넘겨받을 짝이 접속해 있으면 12초 대신 5초를 기다린다(`fields.js BOSS_PARTNER_SILENCE_MS`, `bossRounds.js _bossSilenceMs`;
+  제보 2026-12-31 「보스전 화면이 멈춤」). 짝의 화면은 담당의 마지막 보고 + 게임 3초(`runner.js REPLICA_LEAD_MAX_S`)에서 서므로, 기다리는 시간이 거의 그대로
+  멈춘 시간이다. 12초로 남는 때: 짝이 없어 서버가 맡을 때, 담당이 맡은 뒤 첫 보고를 하기 전(전투를 짓는 중), 넘겨받을 짝이 이 전장에서 이미 침묵으로
+  빠졌던 사람일 때(멈춰 있는 페이지로 금방 되돌아가지 않게).
+  5초의 근거(측정 2026-12-31, 8인 방의 최종 공세, Windows Chrome, 전투마다 26~29초): 보고 사이 가장 긴 틈이 휴대폰 크기 화면에 CPU ×4·×8·×20 제한에서
+  0.8·1.2·1.0초(6~8 fps), 숨은 탭에서 0.5초. 실제 휴대폰과 통신이 끊기는 경우는 재지 않았다. 느렸을 뿐인 담당을 넘겨받으면 전투는 짝의 브라우저에서 이어진다.
+  재발 방지: `test/match/clientCombat.test.js` 「a silent authority's field goes to its connected partner」.
 - 브라우저가 보고할 값을 읽다가 던져도(`spec.js battleProgress`·`uniteLeft`) 전투 화면은 계속 돌고 결과도 보낸다: 그 보고만 건너뛰고 전투마다 자리별로
   한 번 오류 기록에 남긴다(`battle/runner.js readFailed`, 문제 제보의 진단 정보에 실림). 막지 않으면 다음 프레임이 안 잡혀 화면이 선다.
   보고가 계속 실패하면 위의 침묵 감시가 전장을 넘겨받는다. 재발 방지: `test/match/runner.test.js` 「battleProgress throws」·「uniteLeft throws」.

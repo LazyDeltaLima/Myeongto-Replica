@@ -9,7 +9,7 @@ import { PHASE } from '../../shared/constants.js';
 import { validateC2S, isBattleResult } from '../../shared/protocol.js';
 import { buildBattleSpec, createBattleFromSpec, resultDigest, compactResult, LocalBossPool, jsonClone } from '../../server/sim/spec.js';
 import { DataSource } from '../../server/sim/simdata.js';
-import { validateClientResult, specBounds, syntheticResult, FIELD_SILENCE_MS } from '../../server/match/fields.js';
+import { validateClientResult, specBounds, syntheticResult, FIELD_SILENCE_MS, BOSS_SILENCE_MS, BOSS_PARTNER_SILENCE_MS } from '../../server/match/fields.js';
 import { CreditPool, SharedBossPool } from '../../server/match/finalAssault.js';
 import { FakeBattle } from './fakeBattle.js';
 import { DATA, makeMatch, checkInvariants, give, chessOfTier, battleOf } from './harness.js';
@@ -377,6 +377,55 @@ test('Final Assault: the authority leaves → its partner\'s replica takes over;
   const end = h.runToEnd();
   assert.equal(end.victory, true);
   m.dispose();
+});
+
+test('Final Assault: a silent authority\'s field goes to its connected partner after BOSS_PARTNER_SILENCE_MS; before its first report, without a partner, or back to a silent one it waits BOSS_SILENCE_MS', () => {
+  const boss = (perPlayer) => {
+    const h = makeMatch({ mode: 'coop', difficulty: 'FUNNY', humans: 2, seed: 9110, fake: true, clientCombat: true, instant: false, perPlayer,
+      script: (b) => (b.kind === 'boss' ? { bossDps: 0 } : { duration: 2 }) }).start();
+    h.autoHumans();
+    h.drive(() => h.m.phase === PHASE.FINAL_ASSAULT);
+    const f = fields(h)[0];
+    assert.deepEqual([f.mode, f.authority], ['client', 'p_0']);
+    return { h, m: h.m, f };
+  };
+  // the real ms from the authority's last report (or its assignment) until the field leaves it
+  const quiet = ({ h, m, f }) => {
+    const who = f.authority, from = f.lastProgressAt;
+    while (f.mode === 'client' && f.authority === who && m.sched.now() - from < 30000) h.sched.advance(50);
+    return m.sched.now() - from;
+  };
+  const near = (ms, want, why) => assert.ok(ms > want && ms <= want + 300, `${why}: handed over after ${ms} ms, not ${want} (docs/rules/sim.md 「진행 보고가 끊긴 담당 브라우저」)`);
+
+  // it reported, then its page froze (the socket stays open): the partner takes over soon
+  const a = boss();
+  a.h.sched.advance(2000);
+  assert.equal(a.f.authority, 'p_0', 'a reporting authority keeps the field');
+  a.h.clients.get('p_0').close();
+  near(quiet(a), BOSS_PARTNER_SILENCE_MS, 'a partner is there');
+  assert.equal(a.f.authority, 'p_1');
+  assert.equal(a.h.lastTo('p_1', 'b.start').authoritative, true);
+  // the partner reports, then freezes too: the way back to the frozen page is the long one
+  a.h.sched.advance(2000);
+  assert.equal(a.f.authority, 'p_1', 'the partner reports');
+  a.h.clients.get('p_1').close();
+  near(quiet(a), BOSS_SILENCE_MS, 'the partner went silent before');
+  a.m.dispose();
+
+  // nothing reported yet: the page may still be building the battle
+  const b = boss({ p_0: { delayMs: 60000 } });
+  near(quiet(b), BOSS_SILENCE_MS, 'before the first report');
+  assert.equal(b.f.authority, 'p_1');
+  b.m.dispose();
+
+  // the partner is gone: the server would take it over
+  const c = boss();
+  c.h.sched.advance(2000);
+  c.m.onDisconnect('p_1');
+  c.h.clients.get('p_0').close();
+  near(quiet(c), BOSS_SILENCE_MS, 'no partner');
+  assert.equal(c.f.mode, 'server');
+  c.m.dispose();
 });
 
 test('联防 under client-side combat: helpers\' reported end state (HP%, SP) carries into the spec; everyone gets the spec; authority = lowest-seat helper', () => {

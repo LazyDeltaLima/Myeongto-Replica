@@ -60,14 +60,16 @@ export class MatchClientCombat {
       // real report, so `resolved ?? killed` fallbacks (an unreported field, a synthetic result) keep working — a 0 here
       // would read as "nothing resolved yet" and could never be told apart from a reported 0.
       progress: { gt: 0, killed: 0, total, leaks: 0, resolved: null, done: false }, lastProgressAt: this.sched.now(),
+      reported: false, // the authority has sent a b.progress since it was given the field
       bossAcked: 0, bossBy: {}, lpAcked: 0, lpCum: 0, deadlineTimer: null, silenceTimer: null, doneTimer: null, waitTimer: null,
       // boss fields: the latest client reports (re-credited as the plausibility budget grows), the server run's
-      // CreditPool, humans demoted for an implausible result (never the authority of this field again), a 'cleared'
-      // b.result waiting for the budget to credit the pool it emptied (`heldResult`, _onResult); `leaksBy`: the authority's
+      // CreditPool, humans demoted for an implausible result (never the authority of this field again), humans it was taken
+      // from for their silence (`silent`: no short wait for a handover back to them, _bossSilenceMs), a 'cleared' b.result
+      // waiting for the budget to credit the pool it emptied (`heldResult`, _onResult); `leaksBy`: the authority's
       // per-player split of the LP its enemy leaks cost (b.progress, the highest value seen; null until one carried it),
       // which a result must not contradict before a perfect-payout bounty pays (_bossLeaksAgree); `unitDmg`: the
       // authority's latest b.progress `units`, for the partner's round damage panel (_sendUnitDamage)
-      bossReported: null, lpReported: 0, credit: null, demoted: new Set(), heldResult: null, leaksBy: null, unitDmg: null, unitDmgAt: 0,
+      bossReported: null, lpReported: 0, credit: null, demoted: new Set(), silent: new Set(), heldResult: null, leaksBy: null, unitDmg: null, unitDmgAt: 0,
     };
   }
 
@@ -180,6 +182,7 @@ export class MatchClientCombat {
     f.mode = 'client';
     f.authority = pid;
     f.lastProgressAt = this.sched.now();
+    f.reported = false;
     if (f.deadlineTimer) { this.cancel(f.deadlineTimer); f.deadlineTimer = null; }
     if (f.kind === 'boss' || f.kind === 'hidden') return; // the pool / team LP / silence watchdog end those
     if (this.paused) { f.rearmDeadline = true; return; }
