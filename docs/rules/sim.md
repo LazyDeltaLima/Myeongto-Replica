@@ -6648,6 +6648,15 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
 
 재발 방지: `test/content/kits_loadouts.test.js`(모든 시즌의 고를 수 있는 스킬에 키트 스펙이 있는지), `test/content/op_skgoat.test.js`, `test/content/op_rosesa.test.js`.
 
+### 카넬리안 충전 S1 (2026-12-31, 공식 클라에서 확인)
+
+카넬리안(`char_426_billro`)이 S1(`skchr_billro_1`)을 충전 둘로 쓰면 특성의 방어력·마법 저항을 지닌 채 **공격도 한다**. 충전 하나일 때와 다른 것은 그 방어뿐이다. 전: PRTS 비고 「应用技能未开启时的特性」을 「공격하지 않음」까지로 읽어 스킬 동안 한 번도 공격하지 않았다. 코드: `op-billro.js`.
+
+- 「공격하지 않음」은 특성 능력이 아니라 기본 모드(`Modes/Default`)의 버프 `billro_c_disarmed`다. 충전 시전은 `billro_s_1`이 모드 `S1_Enhance`로 바꾸므로(`SwitchMode`) 이 버프가 떨어지고, 그 모드에는 S1과 같은 범위 공격(`Attack`, 클립 `Skill_2_Loop`)이 있다.
+- 방어력·마법 저항은 캐릭터의 특성 능력(`billro_trait`)이고, 다른 스킬 모드는 모두 `billro_trait_override`로 이것을 덮는다. `S1_Enhance`에만 그것이 없어 방어가 남는다.
+
+재발 방지: `test/sim/feedback1e-aoe.test.js`(E3 S1), `test/content/kits_loadouts.test.js`.
+
 ## 타격의 버프는 그 피해보다 먼저 붙는다 (2026-12-25, 공식 클라에서 확인)
 
 - 능력의 `_activeBuffs`(덧붙은 `_additiveActiveBuffs` 포함)는 대상마다 피해보다 먼저 붙는다: `AbilityStandard.OnCastOnTarget`이 버프 → 피해 차례이고, 투사체는

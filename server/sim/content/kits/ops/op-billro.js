@@ -45,9 +45,10 @@ export function billroChargeKey(st, si, n, full = false) {
 export default withDefaults({
   // ===== 卡涅利安 (phalanx) S2 沙缚镣锁 — faster attacks on every enemy in range (the trait's 群体法术伤害), 0.3 s
   //       sluggish on each; charged: ATK +10 % and bind; talents
-  //       S1 沙暴守卫 (SEARCH: ATK/DEF up; charged — cast with every charge stored — "特性效果在技能期间继续生效", PRTS 备注
-  //       "应用蓄力时：应用技能未开启时的特性": the skill-off trait stays in force, the DEF/RES guard AND 不攻击 — she makes
-  //       no attack until the skill ends, a pure guard);
+  //       S1 沙暴守卫 (SEARCH: ATK/DEF up; charged — cast with every charge stored — "特性效果在技能期间继续生效": the trait's
+  //       DEF/RES guard stays and she attacks all the same. 不攻击 is a buff of her Default mode alone (billro_c_disarmed); a
+  //       charged cast switches her to mode S1_Enhance, which has its own Attack and, unlike the other skill modes, no
+  //       billro_trait_override to end the guard);
   //       S3 食噬之印 (wider range — data rule the 阵法术师 row's SEARCH: an enemy in her initial range; the owner's
   //       ACTIVE_RANGE on the x-2 ended with maintainer decision 2026-10-11 —, ATK +0 % → +140 %/+200 % in 1 s steps over 20 s — PRTS 备注; charged: each attack adds a
   //       stack of the mark BEFORE its damage — PRTS 备注 "于攻击造成伤害前生效，多层效果之间加算叠加" — +20 % damage from
@@ -68,8 +69,6 @@ export default withDefaults({
     // ≥ 2 charges available (maxChargeTime 2 — every charge stored), else to SN (render: anims skill `variants.charged`)
     const castVariant = (/** @type {{ skill: SkillRuntime }} */ { skill }) => (isCharged(skill) ? 'charged' : null);
     return {
-      // charged S1: the skill-off trait's 不攻击 stays in force while the skill lasts (PRTS S1 备注) — no attack at all
-      trait: S1 ? { canAttack: (battle, u) => !(skillActive(u) && u.mem.billroCharged) } : null,
       skills: {
         ...alt(def, {
           skchr_billro_1: () => ({
@@ -78,8 +77,7 @@ export default withDefaults({
             mods: { atkPct: num(bb.atk), defPct: num(bb.def) },
             onStart({ battle, unit, skill }) {
               unit.mem.billroCharged = isCharged(skill);
-              // 蓄力额外效果：特性效果在技能期间继续生效 (the profession removes its own guard buff when a skill starts; the
-              // kit trait's canAttack keeps the trait's 不攻击)
+              // 蓄力额外效果：特性效果在技能期间继续生效 (the profession removes its own guard buff when a skill starts)
               if (unit.mem.billroCharged) battle.addBuff(unit, { key: 'billro:s1guard', mods: { defPct: num(unit.profile?.guardDef, 2), resFlat: num(unit.profile?.guardRes, 20) } });
               battle.fx('shell', { x: unit.x, y: unit.y, id: unit.id, charged: unit.mem.billroCharged ? 1 : 0 });
             },

@@ -25,15 +25,15 @@ const dummyWaves = (second) => [{ key: 'enemy_dummy', count: 4, interval: 2 }, {
 const slimeWaves = (a, b) => [{ key: 'enemy_1007_slime', route: 0, count: a, interval: 2 }, { key: 'enemy_1007_slime', route: 1, count: b, interval: 3 }];
 
 /**
- * Pieces whose skill does not pass what its tier asks of it, in every loadout of that skill: they still fight with no
- * content error. Keyed `<season> <base chess id> S<n>`; an entry that passes again fails the sweep.
+ * Pieces whose skill does not pass what its tier asks of it, in every loadout of that skill, each for a reason of the
+ * arena (their own tests cover the skill): they still fight with no content error. Keyed `<season> <base chess id> S<n>`;
+ * an entry that passes again fails the sweep.
  */
 const FAILS = {
-  'act3autochess chess_char_3_02_a S1': '卡涅利安: neither damage nor heal in this arena (cause not looked into)',
-  'act3autochess chess_char_3_19_a S2': '罗比菈塔: neither damage nor heal in this arena (cause not looked into)',
-  'act3autochess chess_char_3_21_a S2': '凯瑟琳: neither damage nor heal in this arena (cause not looked into)',
-  'act3autochess chess_char_5_20_a S3': 'Mon3tr: not cast in this arena (cause not looked into)',
-  'act3autochess chess_char_6_16_a S2': '塔露拉: not cast in this arena (cause not looked into)',
+  'act3autochess chess_char_3_19_a S2': '罗比菈塔: 停止攻击 for 25 s, cast at 8 s as the first enemy reaches her: no attack within the 20 s (test/content/op_robrta.test.js)',
+  'act3autochess chess_char_3_21_a S2': '凯瑟琳: 停止攻击 for 30 s, cast at 8 s as the first enemy reaches her: no attack within the 20 s (test/content/kit_auras.test.js)',
+  'act3autochess chess_char_5_20_a S3': 'Mon3tr: castable only while her 重构体 stands (`_onlyAvailableWhenTokenValid`), and this arena fields no summon (test/content/op_monstr.test.js)',
+  'act3autochess chess_char_6_16_a S2': '塔露拉: cast only by an enemy attack on her (`NeverTrigger`), and nothing attacks her here (test/content/op_oxi.test.js)',
 };
 
 /**

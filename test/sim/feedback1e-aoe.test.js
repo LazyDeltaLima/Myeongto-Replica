@@ -7,8 +7,8 @@
 // Caster), while the 扩散术师 "群体法术伤害" stays a splash of 1.1 tiles around the struck target (PRTS 溅射半径一览, which
 // documents no splash radius for the 阵法术师 / 轰击术师 — supporting only — and Terra Wiki Splash Caster). Real
 // battles with the real chess (every selectable attacking skill, normal + elite), counting the enemies each attack
-// damages. Her kit per PRTS 卡涅利安 备注: a charged S1 keeps the skill-off trait
-// (不攻击 + the guard), the charged S3 mark stacks before the damage and is one buff per enemy (the setter's bonus); a
+// damages. Her kit: a charged S1 keeps the trait's guard and attacks (docs/rules/sim.md 「카넬리안 충전 S1」), the charged
+// S3 mark stacks before the damage and is each 卡涅利安's own (the setter's bonus); a
 // 流形 copy takes no attack shape ('beam' → bolt); `rangeAoe` from any source means every enemy in range, instant.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -200,7 +200,7 @@ test('E3 卡涅利安 S3 食噬之印 values: ATK climbs from +0 % in 1 s steps 
   }
 });
 
-test('E3 卡涅利安 S1 沙暴守卫 charged: the skill-off trait stays in force — the DEF/RES guard AND 不攻击 (PRTS 备注 "应用蓄力时：应用技能未开启时的特性"); uncharged she strikes every enemy in range', () => {
+test('E3 卡涅利安 S1 沙暴守卫: charged or not she strikes every enemy in range; charged keeps the trait\'s DEF/RES guard (docs/rules/sim.md 「카넬리안 충전 S1」)', () => {
   for (const id of ['chess_char_4_24_a', 'chess_char_4_24_b']) {
     const h = makeBattle({ defs: { enemies: { enemy_dummy: dummy() } }, units: [{ chessId: id, row: 10, col: 5, skillIndex: 0 }], timeLimit: 120, hooks: ['damaged'], captureNoisy: true });
     h.step();
@@ -215,13 +215,15 @@ test('E3 卡涅利安 S1 沙暴守卫 charged: the skill-off trait stays in forc
     const t0 = h.b.time, dur = u.skill.timeLeft;
     assert.ok(h.runUntil(() => !u.skill.active, dur + 1), `${id}: the charged S1 ends`);
     assert.ok(h.b.time - t0 > dur - 0.1, `${id}: ran its ${dur} s`);
-    assert.equal(perAttack(h, u).size, 0, `${id}: no attack during a charged S1`);
-    // uncharged: the guard goes, every attack strikes all five enemies
+    const charged = [...perAttack(h, u).values()];
+    assert.ok(charged.length >= 2, `${id}: charged S1 attacks (${charged.length})`);
+    for (const m of charged) assert.equal(m.size, es.length, `${id}: charged S1 strikes every enemy in range (${m.size}/${es.length})`);
+    // uncharged: the guard goes, she attacks as before
     u.skill.gainSp(u.skill.spCost);
     assert.ok(h.runUntil(() => u.skill.active, 10), `${id}: uncharged S1 on`);
     assert.ok(!u.findBuff('billro:s1guard'), `${id}: uncharged — no trait guard`);
     h.run(5);
-    const atks = [...perAttack(h, u).values()];
+    const atks = [...perAttack(h, u).values()].slice(charged.length);
     assert.ok(atks.length >= 2, `${id}: uncharged S1 attacks (${atks.length})`);
     for (const m of atks) assert.equal(m.size, es.length, `${id}: uncharged S1 strikes every enemy in range (${m.size}/${es.length})`);
     checkInvariants(h.b);
