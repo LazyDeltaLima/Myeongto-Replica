@@ -664,6 +664,10 @@ def enemy_record(root, tree, fx_index, proj_keys, skills=None):
         # tools/build-data.mjs enemyBlockVolume reads it (docs/rules/sim.md 「누가 막나」)
         if isinstance(rootmb.get('_blockVolume'), int):
             rec['blockVolume'] = rootmb['_blockVolume']
+        # its `_canNotExit` (Enemy.OnReset → m_canNotExit, which Enemy._CheckEnemyCanExit asks): the route's end does not
+        # take it off the field; written only where it is set (docs/rules/sim.md 「적이 걷는 법」)
+        if rootmb.get('_canNotExit'):
+            rec['canNotExit'] = 1
     mode_paths = [by_pid.get(r.get('m_PathID')) for r in (rootmb or {}).get('_modes') or []]
     mode_mb = {gp: d for gp, d, _ in tree if gp in mode_paths and '_overrideStartEffect' in d}
     for i, mp in enumerate(mode_paths):
@@ -2027,7 +2031,7 @@ def main():
                        'with start/end AbilityStandard.Event, oneshot, dir / slots; buffs with overrideEffectKey (fx) and their template '
                        'effects; projectiles with _mountPointType), points (Graphic mount transforms), giantBoss (an EnemyGiantBoss root: '
                        'HP panel _bossHudScale.x / _bossHudOffset), hitBox / hitRadius (the root BoxCollider2D / CircleCollider2D radius: the hit body), '
-                       'blockVolume (the Enemy root\'s _blockVolume: its weight against a blocker\'s block count), bodyType (the root Rigidbody2D\'s m_BodyType: 0 Dynamic, 1 Kinematic, 2 Static). Written by '
+                       'blockVolume (the Enemy root\'s _blockVolume: its weight against a blocker\'s block count), canNotExit (its _canNotExit, only where set: it stays at its route\'s end), bodyType (the root Rigidbody2D\'s m_BodyType: 0 Dynamic, 1 Kinematic, 2 Static). Written by '
                        'tools/local-extract/enemy_bindings.py; the render table goes to public/assets/local/fx/enemy-modes.json.',
            '$projectiles': dict(sorted(projs.items()))}
     doc.update(dict(sorted({**old, **res}.items())) if a.id else res)

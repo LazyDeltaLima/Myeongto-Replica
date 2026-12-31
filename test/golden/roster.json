@@ -2582,10 +2582,10 @@
         "enemy_1254_lypa_2": [1,1,0,0,42998],
         "enemy_1367_dseed": [1,1,0,0,12899],
         "enemy_1517_xi": [1,0,1,6451,64166],
-        "enemy_9016_acstmr": [1,0,1,0,17]
+        "enemy_9016_acstmr": [1,0,0,0,17]
       },
-      "hooks": [1,101,5100,710,712,872,896,180,46,89,30,29,47,10958,121,3,65,37,1,51,0,1,3],
-      "events": {"atk":756,"bounty":3,"castHit":3,"deploy":34,"die":52,"dmg":859,"endScale":8,"engage":8,"face":26,"fx":246,"heal":12,"leak":37,"num":7,"skill":58,"spawn":80,"status":343,"swing":745,"text":104,"tplfx":3,"voidHit":62},
+      "hooks": [1,101,5100,710,712,872,896,180,46,88,30,29,47,10958,121,3,65,36,1,51,0,1,3],
+      "events": {"atk":756,"bounty":3,"castHit":3,"deploy":34,"die":52,"dmg":859,"endScale":8,"engage":8,"face":26,"fx":246,"heal":12,"leak":36,"num":7,"skill":58,"spawn":80,"status":343,"swing":745,"text":104,"tplfx":3,"voidHit":62},
       "fx": {
         "beam": 6,
         "blink": 5,
@@ -2623,7 +2623,7 @@
         "wolfTacEnd": 1,
         "zone": 1
       },
-      "snaps": "35c89375 6d9f31f7 87919cf2 f55da8f4 824c5085 6f467652 c0eb0e73 23683eeb 081eb2b5 b639ce82 99cccce1 094a64e0 310b5a17 d1621f25 143177ef 266d924b 2af99330"
+      "snaps": "35c89375 6d9f31f7 87919cf2 f55da8f4 824c5085 6f467652 c0eb0e73 23683eeb 081eb2b5 b639ce82 99cccce1 094a64e0 4039e366 ad0ea721 4419672a a39929a4 c15d6f98"
     },
     "roster-041": {
       "about": "pass 2 band 5: chess_char_4_23_a chess_char_4_01_b chess_char_4_19_a chess_char_4_22_a chess_char_4_04_b chess_char_4_07_b chess_char_4_09_b chess_char_4_20_a chess_char_4_24_a chess_char_4_25_a chess_char_4_02_b chess_char_4_12_b",

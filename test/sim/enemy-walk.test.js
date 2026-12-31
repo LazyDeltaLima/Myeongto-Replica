@@ -336,15 +336,29 @@ test('the route cursor ticks in every state: a WAIT runs down while the enemy is
   assert.equal(run((h, e) => h.b.applyStatus(e, 'stun', 5, {})), 60, 'stunned');
 });
 
-test('at the end of its route an enemy leaves the field in any state: stunned there, it does not stay', REAL, () => {
-  for (const status of ['stun', 'fear']) {
+test('at the end of its route an enemy leaves the field in any state: stunned or held there, it does not stay', REAL, () => {
+  for (const status of ['stun', 'fear', 'bind', 'noMove']) {
     const h = field(ROUND1(), []);
     const e = runUntil(h, (x) => x.x < 3, 60);
     e.x = 2; e.y = 9;
-    if (status === 'stun') h.b.applyStatus(e, 'stun', 5, {});
-    else h.b.addBuff(e, { key: 'test:fear', duration: 5, flags: { fear: true } });
+    if (status === 'stun' || status === 'bind') h.b.applyStatus(e, status, 5, {});
+    else h.b.addBuff(e, { key: `test:${status}`, duration: 5, flags: { [status]: true } });
+    assert.ok(e.s.flags[status], status);
     h.step(1);
     assert.ok(!e.alive, status);
     assert.equal(h.result().perPlayer.p1.leaked.length, 1);
   }
+});
+
+// The prefab's `_canNotExit` (data `canNotExit`): 冲击之械, whose route the kit gives no way to walk, and 刺胄之弹.
+test('at the end of its route an enemy whose prefab says _canNotExit stays', REAL, () => {
+  const stay = (file) => Object.values(JSON.parse(readFileSync(new URL(file, import.meta.url)))).filter((e) => e?.canNotExit).map((e) => e.key).sort();
+  assert.deepEqual(stay('../../data/enemies.json'), ['enemy_9016_acstmr']);
+  assert.deepEqual(stay('../../data/seasons/act3autochess/enemies.json'), ['enemy_9016_acstmr', 'enemy_9027_acfnca']);
+  const h = field(ROUND1(), [], 'enemy_9016_acstmr');
+  const e = runUntil(h, () => true);
+  e.x = 2; e.y = 9;
+  h.step(30);
+  assert.ok(e.alive);
+  assert.equal(h.result().perPlayer.p1.leaked.length, 0);
 });

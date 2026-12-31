@@ -3195,6 +3195,16 @@ function enemyStaticBody(ctx, prefab, key) {
 }
 
 /**
+ * An enemy that stays at its route's end → enemies.json `canNotExit: true` (server/sim/ai.js atGoal): its prefab root's
+ * `_canNotExit`, read by tools/local-extract/enemy_bindings.py into tools/assets/local-enemy-bindings.json (only where set;
+ * a season `_2` copy with the same prefab shares it). The client's other way to set it, a buff template's SetEnemyCanNotExit,
+ * is on no enemy of this mode. docs/rules/sim.md 「적이 걷는 법」.
+ */
+function enemyCanNotExit(ctx, prefab, key) {
+  return !!(ctx.enemyBindings[key] ?? ctx.enemyBindings[prefab])?.canNotExit;
+}
+
+/**
  * Devices an enemy's skill puts on a tile → enemies.json `devices[]` (the templateDevice record, at the token inst the
  * client spawns, plus `rangeGrid` and `dmgType`), [] when none. The buffs a skill puts on its target (the enemy's
  * prefab, tools/assets/local-enemy-bindings.json `abilities[].activeBuffs`) name a buff template each, and the official
@@ -5136,6 +5146,7 @@ function buildEnemies(ctx) {
     const giant = enemyGiantBoss(ctx, mv(data.prefabKey) || key, key);
     const blockVolume = enemyBlockVolume(ctx, mv(data.prefabKey) || key, key);
     const staticBody = enemyStaticBody(ctx, mv(data.prefabKey) || key, key);
+    const canNotExit = enemyCanNotExit(ctx, mv(data.prefabKey) || key, key);
     const modelSize = enemyModelSize(ctx, mv(data.prefabKey) || key, key);
     const devices = enemySkillDevices(ctx, mv(data.prefabKey) || key, key);
     // (the clip its attack ability names, renamed by its first mode's `_replaceAnimPairs`, when the model has it)
@@ -5208,6 +5219,7 @@ function buildEnemies(ctx) {
       ...(giant?.hitRadius != null ? { hitRadius: giant.hitRadius } : {}),
       ...(blockVolume != null && blockVolume !== 1 ? { blockVolume } : {}),
       ...(staticBody ? { staticBody: true } : {}),
+      ...(canNotExit ? { canNotExit: true } : {}),
       ...(devices.length ? { devices } : {}),
       ...modelSize,
       ...(attackAnim ? { attackAnim } : {}),

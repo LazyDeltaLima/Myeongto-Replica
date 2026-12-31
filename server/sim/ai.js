@@ -2368,15 +2368,14 @@ function tickCursor(b, e, dt, R) {
 
 /**
  * At the end of its route, all checkpoints behind it: it leaves the field whatever state it is in — blocked, stunned, in
- * 恐惧 (Enemy.OnTick asks the route cursor before its state machine runs). A portal entrance is no end (portalPickup). An
- * enemy with no speed stays (the tests' dummies, on routes from a tile to itself), and so does one held in place (`noMove`):
- * its kit puts it there, not its route (冲击之械 falling past the operators) [ASSUMED: which enemies the client's
- * `m_canNotExit` keeps in is not yet checked].
+ * 恐惧, 束缚 (Enemy.OnTick asks the route cursor before its state machine runs) — unless its prefab says `_canNotExit` (data
+ * `canNotExit`: 冲击之械 and 刺胄之弹). A portal entrance is no end (portalPickup). An enemy whose own speed is 0 stays (the
+ * tests' dummies and 淤困之茧, on routes from a tile to itself).
  * @param {Battle} b @param {Unit} e @param {RouteState} R
  */
 function atGoal(b, e, R) {
   const leg = R.legs[R.legIdx];
-  if (!leg || leg.t !== 'move' || !leg.final || !atLeg(e, leg) || !(e.s.moveSpeed > 0) || e.s.flags.noMove) return false;
+  if (!leg || leg.t !== 'move' || !leg.final || !atLeg(e, leg) || !(e.base.moveSpeed * e.base.moveRate > 0) || e.def?.canNotExit) return false;
   return e.hidden || b.grid.tile(leg.r, leg.c).special !== 'telin';
 }
 
@@ -2419,6 +2418,7 @@ function advanceRoute(b, e, dt, R, standing = false) {
     const speed = e.s.moveSpeed * MOVE_SCALE;
     if (speed <= 0) { e.moving = false; return; }
     if (leg.final && atLeg(e, leg)) {
+      if (e.def?.canNotExit) { e.moving = false; return; }
       if (!portalPickup(b, e)) { b.leak(e); return; }
       nextLeg(R);
       continue;

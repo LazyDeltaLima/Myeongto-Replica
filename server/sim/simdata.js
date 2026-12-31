@@ -719,6 +719,7 @@ export function normalizeEnemy(key, e) {
     // never moves it (余 S2, 黍 S3's mark, 克莱门莎 S2's cabin — docs/rules/sim.md 「거대 보스」)
     giantBoss: !!e.giantBoss,
     staticBody: !!e.staticBody,        // 静态刚体: pushes / pulls never move it (Battle._displaceable)
+    canNotExit: !!e.canNotExit,        // it stays at its route's end (ai.js atGoal)
     attackAnim: normAttackAnim(e.attackAnim),   // its attack clip { dur, hit } (ai.js attackStand); null = none known
     attackMoves: !!e.attackMoves,      // 「不停止移动」: never stops to attack (ai.js attackStand)
     // its normal attack's official projectile (data/enemies.json `proj` / `projModes`; ai.js enemyShot): a shot
