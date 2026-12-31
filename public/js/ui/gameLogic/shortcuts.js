@@ -263,6 +263,23 @@ export const windowCardGone = (detail, { drawer = null, bond = null } = {}) =>
   (detail?.from === 'drawer' && !drawer) || (detail?.from === 'bond' && !bond);
 
 /**
+ * Whether the open card's unit has left the battle on screen, so the card closes with it (docs/rules/ui.md 「전투 중 고른
+ * 오퍼레이터의 카메라」): a crate's / turret's card (#228), and in a battle the card of an operator or a summon that is
+ * knocked out or withdrawn — the official client's highlight state ends with its unit and hides the character menu. An
+ * enemy's card (and a walking ally's, which the official battle cannot select) stays; so does a prep board's card. Gone
+ * means HP 0 or no tuple in the snapshots; before the first snapshot of a battle nothing is judged.
+ * @param {{ kind?: string, unitId?: unknown, device?: { unitId?: unknown }|null, unit?: { side?: unknown, walks?: unknown }|null }|null|undefined} detail
+ * @param {{ size: number, get: (id: unknown) => ArrayLike<unknown>|undefined }} snap the battle's snapshot tuples by unit id
+ * @param {{ battle?: boolean }} [view] a battle is on screen (not a prep board)
+ */
+export function cardUnitGone(detail, snap, { battle = false } = {}) {
+  const u = detail?.kind === 'unit' && battle ? detail.unit : null;
+  const id = detail?.kind === 'device' ? detail.device?.unitId
+    : u && u.side === 'ally' && !u.walks ? detail?.unitId : null;
+  return id != null && snap.size > 0 && !(Number(snap.get(id)?.[3]) > 0);
+}
+
+/**
  * Whether an open overlay swallows a game shortcut: a modal / the guide own the keyboard (Esc included — they close
  * themselves); the 本局信息 / 敌方情报 drawer is a dialog too — only Esc (it closes the drawer) passes, the other
  * shortcuts never act behind it.

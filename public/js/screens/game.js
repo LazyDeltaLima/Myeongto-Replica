@@ -123,7 +123,7 @@ import { SIDE_BY } from '../render/projection.js';
 import {
   phaseMode, phaseBanner, isCombatPhase, showDeadPill, isBossPhase, bondLayersPaused, placementContext, placementRecords, canPlace, boardTargets, dropIntent,
   battleOverOf, battleLossOf, holdsBattleEnd, settleBattleEnd, roundResultBox,
-  snapHud, activeBubbles, shortcutFor, shortcutBlocked, closesOnFieldPress, closesOnOutsidePress, drawerClosesOnPress, openedFromWindow, windowCardGone, phaseTotalSeconds, homeFieldId, ownFieldId, normalizeSp, normalizePersonalChoice, pickWait, sortedPlayers,
+  snapHud, activeBubbles, shortcutFor, shortcutBlocked, closesOnFieldPress, closesOnOutsidePress, drawerClosesOnPress, openedFromWindow, windowCardGone, cardUnitGone, phaseTotalSeconds, homeFieldId, ownFieldId, normalizeSp, normalizePersonalChoice, pickWait, sortedPlayers,
   terrainInfo, deviceInfo, deviceTipAt, noteDeviceUnits, deviceUnitsForEntry,
   shopBlockReason, stageOverrides, effectiveStage, watchTarget, dropFailureReason,
   previewEnemyKey, prepCamera, prepCameraFor, foldCamera, battleCamera, battleSelectedTile, sideCamera, sideCameraOn, selectedTile, deployFoldsShop, deployFieldOf, fieldTile, panelSide, panelSlots, bondPopupPlace, unitLoadout, deployedRecord,
@@ -1701,12 +1701,10 @@ function MatchScreen() {
     const t = id != null ? snapUnitsRef.current.get(id) : null;
     return t ? { hp: t[3], max: t[4] } : null;
   })();
-  // a crate's / turret's card closes with it: destroyed (HP gone, or its tuple left the snapshots once the die animation
-  // is over — before the first snapshot of a battle nothing is judged)
+  // a card of a unit of the battle goes with it: a crate / turret destroyed, an operator or summon knocked out or withdrawn
+  // (gameLogic cardUnitGone; `hud` re-renders this screen with every snapshot while a card is open)
   useEffect(() => {
-    const id = detail?.kind === 'device' ? detail.device?.unitId : null;
-    const snap = snapUnitsRef.current;
-    if (id != null && snap.size > 0 && !(snap.get(id)?.[3] > 0)) setDetail(null);
+    if (cardUnitGone(detailTarget, snapUnitsRef.current, { battle: !showPrep && !field?.prep })) setDetail(null);
   }, [hud, detail]);
 
   // ---- live stats of the detail card (user playtest #4 item 7) ------------------------------------------------------

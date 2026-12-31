@@ -7,7 +7,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { closesOnOutsidePress, drawerClosesOnPress, openedFromWindow, windowCardGone, closesOnFieldPress, WINDOW_CARD_KEEP } from '../../public/js/ui/gameLogic.js';
+import { closesOnOutsidePress, drawerClosesOnPress, openedFromWindow, windowCardGone, closesOnFieldPress, cardUnitGone, WINDOW_CARD_KEEP } from '../../public/js/ui/gameLogic.js';
 import { familySource } from '../helpers/sourceFamily.js';
 // the inline JSDoc types of a callback's parameters (types/README.md 「Strict」) are not part of the wiring pinned here
 const INLINE_TYPES = /\/\*\* @type \{.*?\} \*\/ /g;
@@ -92,5 +92,34 @@ describe('the match screen wires it', () => {
     assert.doesNotMatch(read('public/js/ui/detailPanel.js'), /dpanel__close/);
     assert.doesNotMatch(read('public/css/screens/game-panels.css'), /dpanel__close/);
     assert.doesNotMatch(read('public/css/hud-art.css'), /dpanel__close/);
+  });
+});
+
+describe('a card of a battle unit goes with the unit', () => {
+  const snap = new Map([[7, [7, 5, 9, 800, 1000]], [8, [8, 6, 9, 0, 1000]]]);
+  const card = (unitId, unit = { side: 'ally', kind: 'op' }) => ({ kind: 'unit', unitId, unit });
+  const battle = { battle: true };
+  test('knocked out (HP 0) or withdrawn (no tuple): an operator or a summon', () => {
+    assert.equal(cardUnitGone(card(7), snap, battle), false);
+    assert.equal(cardUnitGone(card(8), snap, battle), true);
+    assert.equal(cardUnitGone(card(9), snap, battle), true);
+    assert.equal(cardUnitGone(card(9, { side: 'ally', kind: 'token' }), snap, battle), true);
+  });
+  test('kept: an enemy, a walking ally, a prep board card, before the first snapshot, no card', () => {
+    assert.equal(cardUnitGone(card(9, { side: 'enemy', kind: 'enemy' }), snap, battle), false);
+    assert.equal(cardUnitGone(card(9, { side: 'ally', walks: true }), snap, battle), false);
+    assert.equal(cardUnitGone(card(9), snap, { battle: false }), false);
+    assert.equal(cardUnitGone(card(9), new Map(), battle), false);
+    assert.equal(cardUnitGone({ kind: 'piece', uid: 9 }, snap, battle), false);
+    assert.equal(cardUnitGone(null, snap, battle), false);
+  });
+  test('a device card closes destroyed, as before', () => {
+    assert.equal(cardUnitGone({ kind: 'device', device: { unitId: 8 } }, snap), true);
+    assert.equal(cardUnitGone({ kind: 'device', device: { unitId: 7 } }, snap), false);
+    assert.equal(cardUnitGone({ kind: 'device', device: {} }, snap), false);
+  });
+  test('the match screen asks it of the open card', () => {
+    const src = familySource('public/js/screens/game.js').replace(INLINE_TYPES, '');
+    assert.match(src, /cardUnitGone\(detailTarget, snapUnitsRef\.current, \{ battle: !showPrep && !field\?\.prep \}\)\) setDetail\(null\)/);
   });
 });
