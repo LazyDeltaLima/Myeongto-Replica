@@ -84,7 +84,7 @@ test('at a target that stands: one leaving sound, a reach effect on it and a REA
 
 test('its target gone before the strike: three stones fly to its tile and burst there, on nobody', async () => {
   const r = await volley((b, u) => { if (!b.enemies[0]?.swing) return false; b.kill(u, null); return true; });
-  assert.deepEqual([r.thrown, r.atks, r.shots.length, r.lands.length], [3, 0, 3, 3]);
+  assert.deepEqual([r.thrown, r.atks, r.shots.length, r.lands.length], [3, 1, 3, 3]);   // (its one 'atk' names no target)
   assert.ok(r.shots.every((s) => s.tgt === null && s.tx === 5 && s.ty === 10 && s.t > 0 && s.key === 'projectile_enemy_mnctpt'), `the tile in the event${RULE}`);
   assert.ok(r.lands.every((s) => Math.abs(s.x - 5) < 1e-6 && Math.abs(s.y - 10) < 1e-6));
   assert.deepEqual(r.hits, [null, null, null], `the reach effect on the spot${RULE}`);

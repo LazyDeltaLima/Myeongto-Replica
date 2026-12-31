@@ -1665,18 +1665,15 @@ export class AudioManager {
 
   /**
    * docs/rules/audio.md 「적 소리」 「빈 칸으로 쏘는 공격」: an enemy's normal-attack shots whose kit tells their landing (自制投石机's
-   * stones) — the ON of the attack with its first shot at a tile (fx 'enemyShot' `tx`, `spell` 0: no 'atk' comes without a target),
-   * and each shot's projectile REACH as it lands (fx 'explode' `reach`), whoever it hits (Projectile.OnProjectileReached).
+   * stones) — each shot's projectile REACH as it lands (fx 'explode' `reach`), whoever it hits (Projectile.OnProjectileReached).
+   * (The ON of an attack with no target comes with its 'atk'.)
    * @param {unknown} fx @param {FxExtra} ex @param {number} now
    */
   _tileShot(fx, ex, now) {
-    const leaves = fx === 'enemyShot' && ex?.tx != null && ex.spell === 0;
-    if (!leaves && !(fx === 'explode' && ex?.reach)) return;
+    if (fx !== 'explode' || !ex?.reach) return;
     const su = this.units.get(ex?.id);
     const sw = su && (su.sw ?? this._swingOf(su, 'enemy', now));
-    if (!sw) return;
-    if (leaves) { this._swingCues(su, sw, 'a', sw.n++, (c) => !c.h); su.lastAtkAt = now; }
-    else this._swingCues(su, sw, 'd', null, (c) => !!c.r);
+    if (sw) this._swingCues(su, sw, 'd', null, (c) => !!c.r);
   }
 
   /**
@@ -2407,7 +2404,7 @@ export class AudioManager {
           if (src.eskill?.swing && now - src.eskill.at <= 3000) {
             src.eskill.swing = false;
             src.eskill.at = now;
-            if (e[11] != null) trackAttack(this.attacks, e[11], e[2], { def: src.def, id: e[1], at: now, mode: null, spell: false, esk: src.eskill.name });
+            if (e[11] != null && e[2] != null) trackAttack(this.attacks, e[11], e[2], { def: src.def, id: e[1], at: now, mode: null, spell: false, esk: src.eskill.name });
             continue;
           }
           const shot = ENEMY_SHOT_SKILLS[e[3]];
@@ -2419,6 +2416,8 @@ export class AudioManager {
           }
           // only a hostile attack authors the target's next impact (a heal — an ally aiming at an ally — never does)
           const tgt = this.units.get(e[2]);
+          // (docs/rules/audio.md 「공격 소리 신호」 「대상 없는 타격」: a strike with no target — its ON only: no HIT, no projectile's BORN, no hit to come)
+          const empty = e[2] == null;
           // local patch: the running skill's mode sounds (audioOfficial.js); a later spell ('atk' 8th field) is its swing's, also once the skill is off
           // (a later spell of a cast is that cast's, also when a charge skill ended on its strike and took the swing: 至简 S2)
           const mode = Number(e[7]) > 0 && (src.sw || src.lastAtkMode !== undefined) ? (src.sw ? src.sw.mode : src.lastAtkMode)
@@ -2427,6 +2426,7 @@ export class AudioManager {
           src.lastAtkMode = mode;
           // the attack its hits name (12th field), or one without a number
           const aim = (/** @type {any} */ x) => {   // (any: the swing's data, read field by field)
+            if (empty) return;
             const shot = { def: src.def, id: e[1], at: now, mode, spell: Number(e[7]) > 0, ...x }, foe = tgt?.side !== src.side;
             if (foe && e[3] === 'mortar') return;
             if (e[11] != null) trackAttack(this.attacks, e[11], e[2], shot);
@@ -2459,24 +2459,24 @@ export class AudioManager {
             // one strike per moment: the client emits ON once per spell (AbilityStandard.DoEmitAudioSignalForSpellOn), not once
             // per target — the sim's 'atk' of each target of the same strike shares its time
             if (!(open && src.lastAtkAt === now && sw.n > 0)) {
-              this._swingCues(src, sw, 'a', sw.n++, (c) => !c.h);
+              this._swingCues(src, sw, 'a', sw.n++, (c) => !c.h && !(empty && c.o));
               this._spineStrike(src);
               for (const [k, d] of soundSteps(e[8])) this._kitSound(k, d); // its own sounds beside the cues (蕾缪安's attack-end buff, 号角 S2 / S3)
             }
             // 2026-12-02 (docs/rules/audio.md 「공격 소리 신호」 「원거리 능력의 HIT도 쏠 때다」): a ranged ability's HIT (cue `h`) sounds
             // as it shoots, at each cast target — every 'atk' of the strike (AbilityStandard.OnCastOnTarget); `f`: only on its
             // first spell (a MultiRangedAttack that fires its later spells at the first one's spots: 迷迭香 S1)
-            { const spell = sw.n - 1; this._swingCues(src, sw, 'a', spell, (c) => !!c.h && (!c.f || spell === 0)); }
+            if (!empty) { const spell = sw.n - 1; this._swingCues(src, sw, 'a', spell, (c) => !!c.h && (!c.f || spell === 0)); }
             src.lastAtkAt = now;
             // 2026-10-22: a shell fired at a spot (kind 'mortar') hits by itself 3 s later as 无来源 damage, sounding its own banks
             // (kitHitKey 'bombard') — no impact of this attack for that damage to take (at a high game speed it fell inside the window)
             aim({ sw });
             // (2026-10-22: a shell fired at a spot — kind 'mortar' — sounds its own banks: kitHitKey 'emppnt:aim')
-            if (src.side === 'enemy' && e[3] !== 'mortar' && !sw.set.cues.some((/** @type {{ at?: string }} */ c) => c.at === 's' || c.at === 'a')) this.battle('enemyHit', { volume: 0.35 });
+            if (src.side === 'enemy' && !empty && e[3] !== 'mortar' && !sw.set.cues.some((/** @type {{ at?: string }} */ c) => c.at === 's' || c.at === 'a')) this.battle('enemyHit', { volume: 0.35 });
             continue;
           }
           aim(null);
-          if (!this.unit(src.def, 'attack', e[1], undefined, mode) && src.side === 'enemy' && e[3] !== 'mortar') this.battle('enemyHit', { volume: 0.35 });
+          if (!this.unit(src.def, 'attack', e[1], undefined, mode) && src.side === 'enemy' && !empty && e[3] !== 'mortar') this.battle('enemyHit', { volume: 0.35 });
           this.unit(src.def, 'on', e[1], undefined, mode); // 2026-10-10: its ON bank too (START and ON both sound)
         // 2026-12-11 (docs/rules/audio.md 「공격 소리 신호」): a hit whose damage never reached the HP (dodged, 无敌, all shielded: sim
         // damage.js voidHitEvent, the 'dmg' fields at the same places) sounds as one that did — AbilityStandard.OnCastOnTarget

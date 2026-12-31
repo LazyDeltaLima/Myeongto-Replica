@@ -446,7 +446,7 @@ function catapultStone(b, e, t, x, y, r) {
 /**
  * Stone `i` of an attack is thrown at `t` — none: at the tile of `at` — and flies its official shot (data `proj`, PARACURVE;
  * every stone flies: maintainer decision 2026-10-17). The attack's 'atk' event draws the first, an fx 'enemyShot' the others
- * (`_onlyTrigAudioSignalForFirstOne`: only the first sounds as it leaves) and every one thrown at a tile (`tx`, `ty`; no 'atk' then).
+ * (`_onlyTrigAudioSignalForFirstOne`: only the first sounds as it leaves) and every one thrown at a tile (`tx`, `ty`; its attack's 'atk' then names no target, ai.js emptySpell).
  * @param {Battle} b @param {Unit} e @param {Unit | null} t @param {{ x: number, y: number }} at @param {number} i @param {number} r
  */
 function catapultThrow(b, e, t, at, i, r) {

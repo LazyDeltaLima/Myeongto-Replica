@@ -935,7 +935,9 @@ export function soundSet(audio, owner, entry, n, soundLeaf) {
     const out = [];
     for (const key of keys || []) {
       for (const [ev, at] of Object.entries(PROJ_AT)) {
-        const c = bankCue(audio, `battle.${ev}.${key}`, at, soundLeaf, ev === 'ON_PROJECTILE_REACH' ? { ...extra, r: 1 } : extra);
+        // `o`: its BORN — none where the strike sends no projectile (an empty swing, public/js/audio.js 'atk')
+        const own = ev === 'ON_PROJECTILE_REACH' ? { ...extra, r: 1 } : ev === 'ON_PROJECTILE_BORN' ? { ...extra, o: 1 } : extra;
+        const c = bankCue(audio, `battle.${ev}.${key}`, at, soundLeaf, own);
         if (c) out.push(c);
       }
       const c = bankCue(audio, `battle.ON_PROJECTILE_BEHAVIOUR_TRIGGER.${key}`, 'c', soundLeaf, extra);

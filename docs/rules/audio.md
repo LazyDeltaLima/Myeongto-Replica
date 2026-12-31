@@ -1304,7 +1304,7 @@
       늦다. 숨은 핵심은 그 깃발이 없어 시전 시작부터 돌고, 끊기거나 대상을 잃어도 쿨을 돌려받지 않는다. ③ 휘두르는 중에 저지가 풀려도 COMBAT 상태는 시전이 끝날 때까지라 보호막 `ShieldGen`이 그 공격을 끊지 않는다.
     - 투사체에 HIT와 REACH 뱅크가 다 있으면 닿을 때 둘 다(`r`: 제셀톤 윌리엄스 `IronSandStorm`). 쇠퇴한 기사의 화살은 꽂힐 때(fx `telegraph` `blastArrow`) HIT이고, 2.5초 뒤 폭발에는 뱅크가 없어 무음.
     - **빈 칸으로 쏘는 공격** (2026-12-27, 공식 클라에서 확인 — `AbilityStandard.OnSpellStart`는 대상을 보기 전에 ON을 내고, `Projectile.OnProjectileReached`는 맞은 유닛과 무관하게 REACH를 냄): 사제 투석기의
-      돌은 착탄 fx `explode` `reach`마다 REACH(`e_imp_stnhwr`)를 한 번 내고, 대상이 사라진 휘두름은 첫 돌의 fx `enemyShot`(`tx`, `spell` 0)에서 ON(`e_atk_stnhwrfr`)을 낸다(`audio.js _tileShot`).
+      돌은 착탄 fx `explode` `reach`마다 REACH(`e_imp_stnhwr`)를 한 번 낸다(`audio.js _tileShot`). 대상이 사라진 휘두름의 ON(`e_atk_stnhwrfr`)은 다른 공격과 같이 대상 칸이 빈 'atk'에서 난다(2026-12-31, sim.md 「일반 공격 타이밍」 「대상 없는 타격의 소리와 이펙트」).
       재발 방지: `test/render/catapult-stone-fx.test.js`.
     - `ON_ABILITY_ATTACK_FINISH`(적 스킬에서는 부패한 기사 `ChargeAttack`의 `e_skill_hugeaxe_cast`뿐)는 세 부분 채널의 끝 클립이 시작될 때 = 주문보다 끝 클립의 타격 프레임
       (`skillCast` `chanEnd.hit` 1.1초)만큼 앞(`f`·`lead`). 그런 채널이 아닌 스킬에 이 뱅크가 있으면 매니페스트 생성이 멈춘다.

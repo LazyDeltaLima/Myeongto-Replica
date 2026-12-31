@@ -47,7 +47,7 @@ test('real match path: 메테오\'s HIT sounds on each \'atk\' of her shot, once
     const ev = b.drainEvents();
     plays = [];
     a.handleBattleEvents(ev);
-    const atk = ev.filter((e) => e[0] === 'atk' && e[1] === me.id).length;
+    const atk = ev.filter((e) => e[0] === 'atk' && e[1] === me.id && e[2] != null).length;   // (one with no target has no HIT: ai.js emptySpell)
     const dmg = ev.filter((e) => e[0] === 'dmg' && e[5] === me.id && !e[6]).length;
     const n = plays.filter((f) => f === HIT).length;
     if (atk) { shots++; assert.equal(n, atk, `t=${b.time.toFixed(2)}: ${atk} 'atk' of her shot, ${n} HIT`); }

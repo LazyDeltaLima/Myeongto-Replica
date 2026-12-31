@@ -42,7 +42,7 @@ const moveSpeedOf = (b, v, flags) => (b.moveSpeed > 0 && !(flags && flags.noMove
  * of the tick before; `due` once it is set there, `seq` its place in it (ai.js awaitStrike).
  * `len`: that time as it started, or was set anew by a clip that took its own over (ai.js cutSwingClip).
  * `at`: where an enemy's main target stood as the swing started (its input position: ai.js ownSpell).
- * @typedef {{ left: number, len?: number, event: boolean, seq: number, due?: boolean, targets: Unit[] | null, at?: { x: number, y: number }, sel: number, noT?: boolean, scale?: number, isSkill?: boolean, signal?: string | null,
+ * @typedef {{ left: number, len?: number, event: boolean, seq: number, due?: boolean, targets: Unit[] | null, at?: { x: number, y: number }, sel: number, noT?: boolean, kind?: string, scale?: number, isSkill?: boolean, signal?: string | null,
  *   k?: import('./damage.js').SoundKeys | null, prof?: Profile | null, replace?: SkillRuntime, turn?: AttackTurn,
  *   miss?: { id: number, missed: boolean } | null }} Swing
  * An ability a unit casts as its attack's turn (a profile's `attackTurn`, ai.js startTurn): the timing record of its clip

@@ -345,7 +345,7 @@ function tickAlly(b, u, dt) {
   u.atkEnd = rec?.end && (t.action + 1e-9 < u.s.interval || rec.esc > 0) ? rec.end : null;
   u.atkEndAt = b.time + t.action;
   u.atkCd = Math.max(u.atkCd, u.s.interval);
-  const swingEv = ['swing', u.id, roundMs(t.strike), prof._fortressMelee ? 'none' : (prof.projectile || 'none')];
+  const swingEv = ['swing', u.id, roundMs(t.strike), swingKind(prof)];
   const base = sk && sk.active && sk.spec?.baseClip ? 1 : 0;   // the Default clip while the skill is on (attackClipOf)
   // the 8th field: a first attack (the client's `firstAttack` of this cast, which its cast effects' `_delayIfFirstAttack`
   // reads — render/fxgame.js beginCast) — 1 when it opens on its begin clip, inside the wind-up (render/spine.js swing), 2 without one
@@ -999,12 +999,33 @@ function allyStrike(b, u, prof) {
   // (`Character.RegisterReplacement`): this swing strikes as the normal attack it started as, the cast keeps waiting
   if (!sw.isSkill && prof.isSkill && u.skill?.pending && !u.skill.isTimed) prof = /** @type {AttackProfile} */ (sw.prof ?? u.profile);
   let targets = /** @type {Unit[]} */ (sw.targets);   // (a normal swing's: only a 'replace' swing, gone above, has none)
-  if (sw.sel === 1 || sw.sel === 3 || (sw.sel === 2 && !strikable(targets[0])) || (targets[0] && !prof.alliesToo && (targets[0].side === 'ally') !== !!prof.heal)) {
-    targets = acquireTargets(b, u, prof);
-  } else targets = targets.filter(strikable);
-  if (!targets.length && !sw.noT) { u.atkCd = 0; u.castLeft = 0; dropNextAttack(u, sw, true); return; }
+  const anew = sw.sel === 1 || sw.sel === 3 || (sw.sel === 2 && !strikable(targets[0])) || (targets[0] && !prof.alliesToo && (targets[0].side === 'ally') !== !!prof.heal);
+  if (anew) targets = acquireTargets(b, u, prof);
+  else targets = targets.filter(strikable);
+  if (!targets.length && !sw.noT) {
+    if (!anew) emptySpell(b, u, swingKind(prof), sw.signal, sw.signal ? sw.k : null);
+    u.atkCd = 0; u.castLeft = 0;
+    dropNextAttack(u, sw, true);
+    return;
+  }
   performAttack(b, u, prof, targets, sw.signal ? { signal: sw.signal, k: sw.k } : null);
 }
+
+/**
+ * A strike that finds none of its targets: an 'atk' event with no target (docs/SIM.md), for the spell's own sound (ON) and cast
+ * effects (ON_SPELL_ON). `AbilityStandard.OnSpellStart` runs `OnEvent(ON_SPELL_ON)` and `DoEmitAudioSignalForSpellOn` before it
+ * looks at a target (`DoCastOnTargets`), so they come with a whiff (`noT`) and with a strike that ends TARGET_DEAD there — not with one that
+ * selects again at the strike and finds nobody (`UpdateTargets` false: the cast ends before `OnSpellStart`).
+ * docs/rules/sim.md 「일반 공격 타이밍」 「대상 없는 타격의 소리와 이펙트」.
+ * @param {Battle} b @param {Unit} u @param {string} kind the attack's projectile kind
+ * @param {string | null} [signal] @param {unknown} [k] as a strike's (strikeAll) @param {number | null} [spell] a later spell's index
+ */
+function emptySpell(b, u, kind, signal = null, k = null, spell = null) {
+  b._ev(['atk', u.id, null, kind, signal || null, null, null, spell, k ?? null, tokenShotMode(u) || null]);
+}
+
+/** The projectile kind an attack of profile `prof` shows ('swing' / 'atk' 4th field). @param {AttackProfile} prof */
+const swingKind = (prof) => (prof._fortressMelee ? 'none' : prof.projectile || 'none');
 
 const TIMING = { strike: 0, action: 0, sel: 0, begun: false, scale: 1, from: /** @type {string | null} */ (null) };
 
@@ -1524,13 +1545,14 @@ function strikeAll(b, u, prof, targets, opts) {
     b._ev(['engage', u.id]);
   }
   const ranged = !prof._fortressMelee && prof.attack === 'ranged' && prof.projectile && prof.projectile !== 'none' && prof.projectile !== 'beam';
-  const vis = prof._fortressMelee ? 'none' : (prof.projectile || 'none');
+  const vis = swingKind(prof);
   // the sounds of this strike, the 'atk' events' 9th field (docs/rules/audio.md 「키트가 사건에 싣는 소리 키」): the ones of the
   // ability it is (`signal`: they stand in for the attack's cues, an empty list for none), else the profile's, beside the cues
   const k = opts?.signal ? opts.k ?? null : soundsOf(prof.strikeK, b, u, prof);
   const spell = /** @type {number} */ (opts?.spell) > 0 ? opts?.spell : null;
   // 秘术师: the stored energies leave with this attack, at its main target (professions.js installMystic)
   const energy = targets.length && !isHeal && prof.releaseEnergy ? prof.releaseEnergy(b, /** @type {ProfiledUnit} */ (u)) : 0;
+  if (!targets.length) emptySpell(b, u, vis, opts?.signal, k, spell);
   for (let i = 0; i < targets.length; i++) {
     const t = targets[i];
     // opts.signal (Battle.forceAttack): the client's ability this attack is — a talent's own attack ('T.1'), for its sound;
@@ -2502,7 +2524,7 @@ function enemyAttack(b, e, dt) {
   if (e.atkCombat || turn) ev.push(e.atkCombat ? 1 : 0);
   if (turn) ev.push(turn);
   b._ev(ev);
-  if (beginSwing(b, e, { left: t.strike, event: !!t.event, targets, at: { x: targets[0].x, y: targets[0].y }, sel: t.sel, noT: !!t.noT, scale: t.scale, miss: swingMiss(b, e) })) return !moves;
+  if (beginSwing(b, e, { left: t.strike, event: !!t.event, targets, at: { x: targets[0].x, y: targets[0].y }, sel: t.sel, noT: !!t.noT, scale: t.scale, kind: /** @type {string} */ (ev[3]), miss: swingMiss(b, e) })) return !moves;
   enemyStrike(b, e, radius, reach, own);
   return false;
 }
@@ -2755,13 +2777,15 @@ function strikeOnce(b, e, radius, reach, own) {
   const sw = /** @type {Swing & { targets: Unit[] }} */ (e.swing);   // (an enemy's swing at its strike: its targets taken)
   e.swing = null;
   let targets;
-  if (sw.sel === 1 || sw.sel === 3 || (sw.sel === 2 && !strikable(sw.targets[0]))) {
-    targets = enemyTargets(e, attackTargets(b, e, radius, reach, own));
-  } else targets = sw.targets.filter(strikable);
+  const anew = sw.sel === 1 || sw.sel === 3 || (sw.sel === 2 && !strikable(sw.targets[0]));
+  if (anew) targets = enemyTargets(e, attackTargets(b, e, radius, reach, own));
+  else targets = sw.targets.filter(strikable);
   // nobody at the strike and the ability allows none (`_allowNoTarget`): it ends TARGET_DEAD before its first spell — the cooldown
-  // back; one that does whiffs: an attack that hits nobody (allyStrike), which 麻痹 stops as any other (OnSpellStart asks
-  // CanDoAbilitySpellOn before it looks at a target)
-  if (!targets.length && !sw.noT) { e.atkCd = 0; e.castLeft = 0; return; }
+  // back —, but only once it looks at its targets (below: after `enemyAttackStart`, 麻痹 and the spell's own sound); one that
+  // allows none whiffs: an attack that hits nobody (allyStrike)
+  const none = !targets.length && !sw.noT;
+  const back = () => { e.atkCd = 0; e.castLeft = 0; };
+  if (none && emptySwing(e)) { back(); return; }
   // it stands for the rest of its swing (attackStand; the wind-up was stood before the strike) — every enemy, blocked or
   // not, a whiff too: PRTS 状态机, an enemy's ATTACK / COMBAT state "攻击结束后回退到MOVE状态" and checks only 异常状态 every
   // frame (only a character's COMBAT "检测到不存在阻挡对象时强行切回IDLE状态"), so an enemy whose block ends after its strike —
@@ -2769,7 +2793,7 @@ function strikeOnce(b, e, radius, reach, own) {
   // before it walks on (until 0.2.0 it walked on at once; community report of 2026-10-07 「哭狗瞬间隐匿没有后摇」). A
   // blocked enemy never walks, so the stand matters only once it is free; a stun / freeze / sleep / 浮空, hiding or a
   // displacement (失衡) ends it (updateEnemy, advanceRoute, Battle.displace)
-  e.atkStandUntil = b.time + standRest(e);
+  if (!none) e.atkStandUntil = b.time + standRest(e);
   const kit = e.profile?.ownSpell ?? null, at = sw.at ?? { x: e.x, y: e.y };
   // an EmptyAnimatedAbility's swing (enemies.json `attackAnim…empty`, attack_timing.py EMPTY_ANIMATED): its clip plays and
   // nothing else — the ability has no action (docs/rules/sim.md 「일반 공격 타이밍」 「한 모드의 공격·저지 능력」)
@@ -2782,7 +2806,11 @@ function strikeOnce(b, e, radius, reach, own) {
     if (!e.alive || e.s.flags.stun) { cutSwing(e); return; }
   }
   if (e._finishedBuffs) { b._buffCheck(e); if (!e.alive) return; }   // OnBeforeAbilitySpellOn (battle/status.js _buffCheck)
+  if (none && anew) { back(); return; }   // (`UpdateTargets` false: before OnSpellStart)
   if (palsyInterrupt(b, e)) return;
+  const kind = sw.kind ?? 'none';   // (as its swing showed it: its target is gone)
+  if (!targets.length) emptySpell(b, e, kind);
+  if (none) { back(); return; }
   if (targets.length && b._hooks.beforeAttack) {
     const ctx = { attacker: e, targets, isSkill: false, profile: e.profile };
     b.emit('beforeAttack', ctx);
@@ -2852,13 +2880,11 @@ function strikeOnce(b, e, radius, reach, own) {
     try { b.emit('attack', { attacker: e, targets, targetDeployments, isSkill: false }); } finally { leaveAttack(outer); }
   }
   b._buffCheck(e);   // OnAfterAttack
+  // (no `enemyAttackStart`: `<_DoCast>` calls Entity.OnBeforeAbilitySpellOn once a cast, before its first spell)
   if ((kit || !deferred) && e.alive) laterEnemySpells(b, e, sw, targets, (list, i) => {
-    if (b._hooks.enemyAttackStart) {
-      b.emit('enemyAttackStart', { enemy: e, targets: list });
-      if (!e.alive || e.s.flags.stun) { cutSwing(e); return; }
-    }
-    if (e._finishedBuffs) { b._buffCheck(e); if (!e.alive) return; }   // OnBeforeAbilitySpellOn
     if (palsyInterrupt(b, e)) return;
+    if (!kit && !list.length) emptySpell(b, e, kind);   // (a kit's: `_onlyTrigAudioSignalForFirstOne`, 自制投石机)
+    if (!list.length && !sw.noT) { e.castLeft = 0; b._cutAttackStand(e); e.atkStandUntil = -Infinity; return; }
     if (kit) kit.cast(b, e, list[0] ?? null, at, i);
     else spell(list, rangedShotAt(e, radius, list[0]));
   }, () => enemyTargets(e, attackTargets(b, e, radius, reach, own)));
@@ -2929,7 +2955,7 @@ export function enemyEnds(from, e, t) {
  * modes) spells again at multiHitTimes' moments after the first, the swing's scale (`m_animScale`, its 'swing' start) applied.
  * Each later spell takes its targets as the first did (`_selectTargetTiming` 1 BEFORE_SPELL_START, or 2 with the main
  * target dead: `pick()` again; else the first spell's targets still `ValidAndAlive`) — nobody, by either: the cast ends TARGET_DEAD
- * unless its ability allows no target (`noT`), its cooldown kept since a spell came (`UpdateCooldownWhenFinish`) and the rest of its
+ * (those the first spell took: in `fire`, after 麻痹 and the spell's sound) unless its ability allows no target (`noT`), its cooldown kept since a spell came (`UpdateCooldownWhenFinish`) and the rest of its
  * stand dropped —, is held by 麻痹 (`OnSpellStart` →
  * `CanDoAbilitySpellOn`) and calls `fire(targets)` — no OnOutputAttackOrHeal (`spellCnt` 0 only): no attack count, no SP.
  * Whatever ends the swing ends the spells still to come: a cut (stun, freeze …), 麻痹, a mode switch, death. The cast lasts until
@@ -2937,7 +2963,7 @@ export function enemyEnds(from, e, t) {
  * An `ownSpell` profile (professions.js Profile: its kit casts the spells itself) gives the ability's blackboard (`times`,
  * `hit_interval`).
  * @param {Battle} b @param {Unit} e @param {Swing} sw @param {Unit[]} first the first spell's targets
- * @param {(targets: Unit[], i: number) => void} fire (no target: `noT`; `i`: the spell, 1 …) @param {() => Unit[]} pick
+ * @param {(targets: Unit[], i: number) => void} fire (no target: it whiffs, or ends the cast without `noT`; `i`: the spell, 1 …) @param {() => Unit[]} pick
  */
 function laterEnemySpells(b, e, sw, first, fire, pick) {
   const rec = multiRecordOf(e);
@@ -2953,11 +2979,9 @@ function laterEnemySpells(b, e, sw, first, fire, pick) {
   for (let i = 1; i < at.length; i++) {
     b.after(at[i] - at[0], inCast(b, () => {
       if (!e.alive || e.castCuts !== cuts || e.mode !== mode || !e.castSwing || !stillCasts(b, e) || b.time > end + 1e-6) return;
-      let targets;
-      if (sw.sel === 1 || (sw.sel === 2 && !strikable(first[0]))) {
-        targets = pick();
-      } else targets = first.filter(strikable);
-      if (!targets.length && !sw.noT) { e.castLeft = 0; b._cutAttackStand(e); e.atkStandUntil = -Infinity; return; }
+      const anew = sw.sel === 1 || (sw.sel === 2 && !strikable(first[0]));
+      const targets = anew ? pick() : first.filter(strikable);
+      if (anew && !targets.length && !sw.noT) { e.castLeft = 0; b._cutAttackStand(e); e.atkStandUntil = -Infinity; return; }
       fire(targets, i);
     }), { owner: e, coroutine: true });
   }
