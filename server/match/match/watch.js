@@ -144,6 +144,22 @@ export class MatchWatch {
   }
 
   /**
+   * The enemy list (nextEnemiesFor) of a battle's field `f` for a viewer without one of its own — a spectator seat, an
+   * eliminated human: the followed player's when the field is theirs, else its first player's. The 敌方情报 tab reads it
+   * (public/js/ui/enemyDrawer.js), as it reads the scouted player's in a prep (views.js prepFieldMeta). Null for the others.
+   * @param {string} viewerId @param {MatchField} f
+   * @this {Match}
+   */
+  _followedEnemies(viewerId, f) {
+    const viewer = this.players.get(viewerId) || this.spectators.get(viewerId);
+    if (!viewer || !this._follows(viewer)) return null;
+    const followed = this._watchTargetOf(viewer);
+    const target = this.players.get(/** @type {string} */ (f.players.includes(/** @type {string} */ (followed)) ? followed : f.players[0]));
+    if (!target) return null;
+    try { return this.nextEnemiesFor(target); } catch (e) { this.reportError('nextEnemies', e); return null; }
+  }
+
+  /**
    * A prep phase (回合开始 / 机变 / 休整期): an eliminated human / spectator seat scouts the board of the player it follows
    * — `keep`: a scout it already has this phase stays (a manual pick, a resync). Until 0.2.0 a phase reset dropped it
    * onto its own empty board every round (community report of 2026-10-06, item 56).
@@ -276,7 +292,8 @@ export class MatchWatch {
       // (a field the server runs: its battle is up)
       try { meta = /** @type {Battle} */ (f.battle).fieldMeta(); } catch (e) { this.reportError('fieldMeta', e); return; }
       const bench = this.battleBench(f); // 规程's 整备区 standing still (views.js battleBench)
-      this.sendTo(playerId, { t: 'm.field', ...meta, fieldId: f.fieldId, kind: f.kind, live: !!f.live, ...(bench.length ? { bench } : null) });
+      const enemies = this._followedEnemies(playerId, f);
+      this.sendTo(playerId, { t: 'm.field', ...meta, fieldId: f.fieldId, kind: f.kind, live: !!f.live, ...(bench.length ? { bench } : null), ...(enemies ? { nextEnemies: enemies } : null) });
       try { this.sendTo(playerId, snapFrame(f.fieldId, /** @type {Battle} */ (f.battle).snapshot())); } catch (e) { this.reportError('snapshot', e); }
       return;
     }

@@ -135,8 +135,10 @@ test('fast-forward to `elapsed` before showing; display replicas never report; b
   const start = realStart(7302);
   // observing a running field 20 game s in
   const r = rig();
-  r.net.emit('b.start', { ...start, authoritative: false, watch: true, elapsed: 20 });
+  const nextEnemies = [{ enemyKey: 'enemy_1007_slime', count: 2 }];
+  r.net.emit('b.start', { ...start, authoritative: false, watch: true, elapsed: 20, nextEnemies });
   await r.settle();
+  assert.deepEqual(r.feed.fields[0].nextEnemies, nextEnemies, 'the followed player\'s enemies reach the field on screen (the 敌方情报 tab of a spectator)');
   const e = r.runner._entries.get(start.battleId);
   assert.ok(e.battle.time >= 19.8, `caught up to the field clock (${e.battle.time})`);
   assert.equal(r.feed.fields.length, 1, 'shown once, after the catch-up');

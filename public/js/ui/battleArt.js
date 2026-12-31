@@ -19,6 +19,7 @@ import { uiUrl } from '../assetUrls.js';
 import { data, localAsset } from '../data.js';
 import { t, N_ } from '../../../shared/i18n.js';
 import { useFitLine } from './fitLine.js';
+import { isHiddenRound } from './gameLogic/phases.js';
 /** @import { Bag } from './gameLogic/shared.js' */
 
 /** CSS variable → ui/battle sprite, per dialog. */
@@ -614,7 +615,7 @@ export function bossOpening(phase, pub, solo) {
   if (phase !== 'ROUND_START' || !pub || typeof pub !== 'object') return null;
   const r = Number(pub.round);
   if (!Number.isFinite(r) || r <= 0) return null;
-  if (Number(pub.hiddenRound) === r && Number(pub.bossRound) !== r) return 'hidden';
+  if (isHiddenRound(pub)) return 'hidden';
   if (Number(pub.bossRound) === r) return solo ? 'single' : 'multi';
   return null;
 }

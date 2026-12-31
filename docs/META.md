@@ -233,7 +233,8 @@ a spectator — no PlayerState, a stand-in with `alive: false` — that every wa
 (`_viewers()`: the first field of each battle, the 联防 spec, the first boss field, `g.watch` anything; `addSpectator`
 also resends the state on a join mid-match and each resume); it never gets `m.private` / `m.toast` / `m.unitStats` /
 `m.roundDmg`, is never a field's player or authority, its `b.start` spec omits the players' `contentInfo.funds`
-(`_spectatorSpec`: read by no battle effect), it gets the settlement's `m.result`, and `handle()` answers only its `g.watch` (else `SPECTATOR`).
+(`_spectatorSpec`: read by no battle effect) and carries the followed player's `nextEnemies` (`_followedEnemies`, an
+eliminated human's too: neither has a wave of its own), it gets the settlement's `m.result`, and `handle()` answers only its `g.watch` (else `SPECTATOR`).
 The rest of this section is the legacy server-run mode
 (`SP_COMBAT=server`):
 `g.watch { fieldId }`: any live field during COMBAT / 联防; while no battle field is up (PREP, drafts, SETTLE)

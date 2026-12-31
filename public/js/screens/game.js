@@ -129,6 +129,7 @@ import {
   previewEnemyKey, prepCamera, prepCameraFor, foldCamera, battleCamera, battleSelectedTile, sideCamera, sideCameraOn, selectedTile, deployFoldsShop, deployFieldOf, fieldTile, panelSide, panelSlots, bondPopupPlace, unitLoadout, deployedRecord,
   mergeTarget, modeOffBonds, readyFundsPrompt, readyOverflowPrompt, shopShut, ownerBandId, ownDiyRecord, ownStandIn, handFull, bagFull, isSoloMatch,
   normalizePicksDone,
+  leaderIdOf,
 } from '../ui/gameLogic.js';
 import { toast } from '../ui/toasts.js';
 import { matchToast } from '../ui/matchToast.js';
@@ -472,6 +473,9 @@ function MatchScreen() {
   const scoutPid = watchingOther && field?.prep && typeof field.fieldId === 'string' && field.fieldId.startsWith('n:') ? field.fieldId.slice(2) : null;
   const scoutBandId = scoutPid ? ownerBandId(pub, scoutPid) : null;
   const scoutBandOwner = scoutPid ? (playerName(players.find((p) => p.playerId === scoutPid)?.name) || null) : null;
+  // the 敌方情报 tab: the own coming enemies; a spectator seat or an eliminated player has none, so the followed player's
+  // (views.js prepFieldMeta in a prep, watch.js _followedEnemies in a battle)
+  const drawerEnemies = alive ? priv?.nextEnemies : field?.nextEnemies;
   const personalChoice = !spectator && alive ? normalizePersonalChoice(pub, priv, myId) : null;
   const hasPersonalChoice = !!personalChoice;
   const picksDone = !spectator && alive ? normalizePicksDone(pub, priv, myId) : null; // the own 临界 picks done, a teammate's not
@@ -2027,7 +2031,7 @@ function MatchScreen() {
   const loadArt = loadingArt(getMode(pub?.modeId), pub?.ascension); // the battle loading screen's picture, code and mode name
   // the boss round's opening (ui/battleArt.js BossPrepare): the leader's portrait, and in co-op the players alive with their LP
   const bossNow = bossOpen || isBossPhase(phase);
-  const bossKey = bossOpen === 'hidden' || phase === PHASE.HIDDEN_CORE ? pub?.hiddenBossId || pub?.bossId : pub?.bossId;
+  const bossKey = leaderIdOf(pub);
   const bossRec = bossNow && bossKey ? data.lookup('bosses', bossKey) : null;
   const bossPortrait = bossRec ? enemyIconUrl(data.get('assets'), bossRec.enemyKey) : null;
   const bossTeam = bossNow ? players.filter((p) => p.alive !== false && p.status !== 'left').map((p) => ({
@@ -2125,7 +2129,7 @@ function MatchScreen() {
       <${TileToast} tip=${tileTip} />
 
 
-      ${drawer ? html`<${EnemyDrawer} tab=${drawer} onTab=${setDrawer} pub=${pub} priv=${priv} onClose=${() => setDrawer(null)}
+      ${drawer ? html`<${EnemyDrawer} tab=${drawer} onTab=${setDrawer} pub=${pub} priv=${priv} enemies=${drawerEnemies} onClose=${() => setDrawer(null)}
         bandId=${scoutBandId} bandOwner=${scoutBandOwner}
         onEnemy=${(/** @type {string} */ k, /** @type {number} */ n, /** @type {string | null | undefined} */ grant) => setDetail({ kind: 'enemy', id: k, count: n, grant: grant ?? null, from: 'drawer' })} onChess=${(/** @type {string} */ id) => setDetail({ kind: 'chess', id, foreign: true, from: 'drawer' })} />` : null}
 

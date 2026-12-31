@@ -64,6 +64,19 @@ export const bondLayersPaused = (phase, season) =>
 export const bossRoundOf = (pub, mode) => pub?.bossRound ?? mode?.bossRound ?? pub?.lastRound ?? null;
 
 /**
+ * Whether the match is in its 隐秘核心 round, from the round's start on (its prep included).
+ * @param {{ round?: unknown, bossRound?: unknown, hiddenRound?: unknown } | null | undefined} pub m.public
+ */
+export const isHiddenRound = (pub) => Number(pub?.round) > 0 && Number(pub?.hiddenRound) === Number(pub?.round) && Number(pub?.bossRound) !== Number(pub?.round);
+
+/**
+ * The leader (data/bosses.json bossId) the match meets next or now: the hidden one in the 隐秘核心 round, else the 最终攻势's.
+ * @param {{ round?: unknown, bossRound?: unknown, hiddenRound?: unknown, bossId?: unknown, hiddenBossId?: unknown } | null | undefined} pub m.public
+ * @returns {string | null}
+ */
+export const leaderIdOf = (pub) => /** @type {string | null} */ ((isHiddenRound(pub) && pub?.hiddenBossId) || pub?.bossId || null);
+
+/**
  * Banner shown when a phase starts: { title, sub?, tone } or null.
  * @param {string|null|undefined} phase
  * @param {Pub | null | undefined} pub m.public

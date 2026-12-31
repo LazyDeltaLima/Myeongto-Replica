@@ -125,7 +125,7 @@ import { data as appData } from '../data.js';
  * One battle the runner holds (a b.start, built by prepare()).
  * @typedef {{ battleId: string, fieldId: string, kind: string, spec: Bag, sim: SimModules, battle: SimBattle,
  *   meter: { lp: number }, cursors: unknown[] | null, seq: number, elapsed: number, endReason: string | null,
- *   ready: Promise<void> | null, authoritative: boolean, watch: boolean, own: boolean, speed: number, bench: unknown[] | null,
+ *   ready: Promise<void> | null, authoritative: boolean, watch: boolean, own: boolean, speed: number, bench: unknown[] | null, nextEnemies: unknown[] | null,
  *   members: string[], t0: number, lastProgressAt: number, topSent: string | null, done: boolean, resultSent: boolean,
  *   unitsSent: string | null, unitsAt: number, authUnits: number[][] | null,
  *   authGt: number | null, authGtAt: number, result: Bag | null, delivery: 'pending' | 'delivered' | 'undelivered' | null,
@@ -806,6 +806,7 @@ export function createBattleRunner(deps) {
       // the route preview cursors [{ t, motion, pts }] (render/fxroute.js createBattleCursors)
       routeCursors: Array.isArray(e.cursors) ? e.cursors : [],
       ...(e.bench && e.bench.length ? { bench: e.bench } : null),
+      ...(e.nextEnemies ? { nextEnemies: e.nextEnemies } : null),
     };
     emit('field', field);
     try { store?.patch('match', { field }); } catch { /* ignore */ }
@@ -840,6 +841,7 @@ export function createBattleRunner(deps) {
       existing.authoritative = !!msg.authoritative && !existing.resultSent;
       existing.watch = !!msg.watch;
       existing.bench = Array.isArray(msg.bench) ? msg.bench : existing.bench;
+      existing.nextEnemies = Array.isArray(msg.nextEnemies) ? msg.nextEnemies : existing.nextEnemies;
       // the server still waits for this finished battle's result (lost with the socket, or its answer was): again
       if (msg.authoritative && existing.resultSent) deliver(existing);
       if (!existing.battle) {
@@ -878,6 +880,8 @@ export function createBattleRunner(deps) {
       authoritative: !!msg.authoritative, watch: !!msg.watch, own: !msg.watch, speed,
       // the players' 整备区 standing still on the bench row (规程: b.start `bench`, server views.js battleBench)
       bench: Array.isArray(msg.bench) ? msg.bench : null,
+      // the followed player's coming enemies, for a viewer without its own (server watch.js _followedEnemies)
+      nextEnemies: Array.isArray(msg.nextEnemies) ? msg.nextEnemies : null,
       members: (msg.spec.players || []).map((/** @type {Bag} */ p) => p && p.playerId).filter(Boolean),
       t0: null, lastProgressAt: -Infinity, topSent: null, done: false, resultSent: false,
       // the partner's units last reported and when (progressMsg); a replica's: the rows of the browser or server that runs

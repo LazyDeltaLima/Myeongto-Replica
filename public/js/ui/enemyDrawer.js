@@ -5,8 +5,9 @@
 //              the client's title bars, the legend, 本局禁用干员 grouped by greyed bond (each operator opens its card); a
 //              自定义 match's differences from the official rules, 规程 solo's two core bond groups (read-only). The
 //              battlefield line is gone (maintainer decision 2026-11-18: the board shows it).
-//   敌方情报 — the secondary enemy list: m.private.nextEnemies (icons, names, counts, tags, 特训 faction tags) + this
-//              match's factions and the enemy leader on boss rounds. The primary enemy preview is the pen on the board
+//   敌方情报 — the secondary enemy list: m.private.nextEnemies, for a spectator seat or an eliminated player the followed
+//              player's (m.field nextEnemies) (icons, names, counts, tags, 特训 faction tags) + this match's factions and
+//              the enemy leader (gameLogic leaderIdOf: the hidden one in the 隐秘核心 round). The primary enemy preview is the pen on the board
 //              (the right 🔍▶▶ pans the camera there; tapping an enemy in the pen opens its detail card) — research 09 §6.2.
 // The window is the client's (docs/rules/ui.md 「본판 정보의 맹약·결장 오퍼레이터를 공식 정보 화면 모양으로」, 판 안 서랍): the
 // frame bg_player_info at the top left and the own strategy as mode_info_group (band_info_board, the TEAM ID / INFO
@@ -15,7 +16,7 @@
 
 import { html, Icon, Tabs, MicroLabel } from './components.js';
 import { Img, UnitThumb, BandIcon, RichText, GIcon, withoutNameHead } from './gameComponents.js';
-import { groupEnemies, enemyTypeName, factionTypes, bossRoundOf } from './gameLogic.js';
+import { groupEnemies, enemyTypeName, factionTypes, bossRoundOf, isHiddenRound, leaderIdOf } from './gameLogic.js';
 import { matchInfoModel, MatchInfo } from './matchInfo.js';
 import { grantText } from './ascensionPicks.js';
 import { factionIconUrl } from '../assetUrls.js';
@@ -28,8 +29,8 @@ const TAG = { boss: N_('领袖'), bounty: N_('悬赏'), escort: N_('护卫') };
 
 /** @import { Pub } from './gameLogic/shared.js' */
 /**
- * @typedef {{ nextEnemies?: Array<{ enemyKey: string, count?: number, tag?: string, grant?: string }>, bandId?: string,
- *   [key: string]: unknown }} DrawerPriv  m.private, read for the drawer
+ * @typedef {{ bandId?: string, [key: string]: unknown }} DrawerPriv  m.private, read for the drawer
+ * @typedef {Array<{ enemyKey: string, count?: number, tag?: string, grant?: string }>} DrawerEnemies  a nextEnemies list
  */
 
 /** @param {{ types: string[] }} props */
@@ -42,14 +43,15 @@ function FactionChips({ types }) {
 
 /**
  * A row's 「赋予：…」 tag names the 临界 card whose effect those enemies carry (docs/rules/ui.md 「임계 적 미리보기」).
- * @param {{ pub: Pub | null | undefined, priv: DrawerPriv | null | undefined, onEnemy: (key: string, count: number, grant?: string | null) => void }} props
+ * @param {{ pub: Pub | null | undefined, enemies: DrawerEnemies | null | undefined, onEnemy: (key: string, count: number, grant?: string | null) => void }} props
  */
-function EnemiesTab({ pub, priv, onEnemy }) {
-  const rows = groupEnemies(/** @type {Array<{ enemyKey: string, count?: number, tag?: string, grant?: string }>} */ (priv?.nextEnemies), (k) => data.lookup('enemies', k));
+export function EnemiesTab({ pub, enemies, onEnemy }) {
+  const rows = groupEnemies(/** @type {DrawerEnemies} */ (enemies), (k) => data.lookup('enemies', k));
   const types = factionTypes(pub?.factions);
   const f = data.get('factions')?.types || {};
   const total = rows.reduce((s, r) => s + r.count, 0);
-  const boss = pub?.bossId ? data.lookup('bosses', pub.bossId) : null;
+  const leader = leaderIdOf(pub);
+  const boss = leader ? data.lookup('bosses', leader) : null;
   return html`<div class="edrawer__body">
     <div class="edrawer__sum">
       <span>${tParts('第 {r} 回合，即将迎击 {n} 名敌人', { r: html`<b class="num">${pub?.round ?? '-'}</b>`, n: html`<b class="num">${total}</b>`, count: total })}</span>
@@ -75,7 +77,7 @@ function EnemiesTab({ pub, priv, onEnemy }) {
     ${boss ? html`<div class="eboss">
       <${UnitThumb} kind="enemy" id=${boss.enemyKey} size="md" />
       <div><${MicroLabel}>${t('ENEMY LEADER // 敌方领袖')}</${MicroLabel}><b>${boss.name}</b>
-        <span class="t-lo">${t('第 {r} 回合，最终攻势', { r: bossRoundOf(/** @type {Pub} */ (pub), data.get('config')?.modes?.[(/** @type {Pub} */ (pub)).modeId]) ?? '' })}</span></div>
+        <span class="t-lo">${isHiddenRound(pub) ? t('第 {r} 回合，隐秘核心', { r: pub?.round ?? '' }) : t('第 {r} 回合，最终攻势', { r: bossRoundOf(/** @type {Pub} */ (pub), data.get('config')?.modes?.[(/** @type {Pub} */ (pub)).modeId]) ?? '' })}</span></div>
     </div>` : null}
   </div>`;
 }
@@ -121,18 +123,19 @@ export function InfoTab({ pub, priv, onChess, bandId = null, bandOwner = null })
 
 /**
  * @param {{ tab:'enemies'|'info', onTab:(t:string)=>void, pub: Pub | null | undefined, priv: DrawerPriv | null | undefined,
- *   onClose: () => void, onEnemy:(key:string, count:number, grant?: string | null)=>void, onChess:(id:string)=>void,
+ *   enemies: DrawerEnemies | null | undefined, onClose: () => void, onEnemy:(key:string, count:number, grant?: string | null)=>void, onChess:(id:string)=>void,
  *   bandId?: string|null, bandOwner?: string|null }} props
+ *   enemies: the coming enemies the 敌方情报 tab lists (game.js: the own, or the followed player's)
  *   bandId / bandOwner: while scouting a teammate's prep board, the watched player's 策略 (m.public players[].bandId)
  *   replaces one's own in the 本局信息 tab (game.js scoutBandId; user playtest #2 item 2)
  */
-export function EnemyDrawer({ tab, onTab, pub, priv, onClose, onEnemy, onChess, bandId = null, bandOwner = null }) {
+export function EnemyDrawer({ tab, onTab, pub, priv, enemies, onClose, onEnemy, onChess, bandId = null, bandOwner = null }) {
   const bg = localAsset('ui/battle', 'bg_player_info');
   return html`<div class="edrawer" style=${bg ? `--ed-bg:url("${bg}")` : undefined} role="dialog" aria-label=${tab === 'info' ? t('本局信息') : t('敌方情报')}>
     <div class="edrawer__top">
       <${Tabs} size="sm" value=${tab} onChange=${onTab} items=${[{ id: 'info', label: t('本局信息') }, { id: 'enemies', label: t('敌方情报') }]} />
       <button type="button" class="edrawer__close tapx" aria-label=${t('关闭')} onClick=${onClose}><${Icon} name="close" /></button>
     </div>
-    ${tab === 'info' ? html`<${InfoTab} pub=${pub} priv=${priv} onChess=${onChess} bandId=${bandId} bandOwner=${bandOwner} />` : html`<${EnemiesTab} pub=${pub} priv=${priv} onEnemy=${onEnemy} />`}
+    ${tab === 'info' ? html`<${InfoTab} pub=${pub} priv=${priv} onChess=${onChess} bandId=${bandId} bandOwner=${bandOwner} />` : html`<${EnemiesTab} pub=${pub} enemies=${enemies} onEnemy=${onEnemy} />`}
   </div>`;
 }
