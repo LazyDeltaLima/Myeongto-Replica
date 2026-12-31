@@ -157,7 +157,7 @@ export class BattleDeploy {
     const sk = /** @type {SkillRuntime} */ (u.skill);
     // the born state of every deployment (constants.js BORN_TIME): no attack until it ends, nor a cast of a skill that waits
     // for it (skills.js _born); no block either
-    u.bornUntil = this.time + (born && this.flags.bornTime > 0 ? u.def?.attackAnim?.born ?? this.flags.bornTime : 0);
+    u.bornUntil = this.time + (born && this.flags.bornTime > 0 ? u.def?.bornTime ?? this.flags.bornTime : 0);
     // the battle's unit lists, the client's `UnitManager`: every unit is appended as it is born (`Unit.OnBorn` →
     // `Register`) — `_allUnits`, and an ally `_chars` too (`characters`, the operations pass's order) — and taken out as
     // it is recycled (_unregister: recycleDelay after it ended), the last one moved into its hole (`UnorderedArray

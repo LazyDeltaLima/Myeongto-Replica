@@ -1178,7 +1178,7 @@ upstream v0.2.0 이후 렌더 수정(비공개 비교 기록). 근거는 upstrea
   - 그래서: 스냅숏의 애니메이션 코드 `ANIM.STUN`이 「그 상태에 있음」이다(`snapshot.js animOf`, 두 경우는 `stunWaits`). 화면은 그 코드로만 자세를 정하고(`units.js _baseFromAnim`·
     `_stunPose`), 상태 비트(`UF.STUNNED`·`FROZEN`·`SLEEP`)는 어떤 상태인지와 이펙트·아이콘·방향 전환·시전 단계 클립(`checkCanUseAbilityFlag`)에 쓴다 — 이펙트와 아이콘은 버프가 붙은
     순간 뜬다. 적 모델로 걷는 아군(`walks`)과 적은 걸리자마자다. [화면 미확인]
-  - 등장 상태의 길이는 `bornUntil`이다. 공격하지 않는 소환물은 자료에 제 Born 클립 길이가 없어 1초로 센다(`tokenAttackAnim`).
+  - 등장 상태의 길이는 `bornUntil`이다. 소환물은 자료 `bornTime`(없으면 1초, 등장 클립이 없으면 0)을 읽는다 → `sim.md` 「스킬 범위 발동」.
   - 재발 방지: `test/render/stun-fall.test.js` 「a stun the state machine has not taken yet」.
 - 테스트: `test/render/stun-fall.test.js`(가짜 PIXI). 화면: 렌더 데모(Windows Chrome)에서 오른쪽을 보는 오퍼레이터 3명이 기절 동안 Die 끝 자세로
   눕고 풀리면 Idle로 섬. 위를 보는 오퍼레이터(앞모습 모델로 바꿈)와 실제 판의 기절은 [실제 판 이상 없음 2026-10-28].

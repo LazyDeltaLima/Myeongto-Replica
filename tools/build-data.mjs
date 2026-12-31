@@ -2112,6 +2112,8 @@ function summonRecord(ctx, tokenId, char, variants, produced, ownerTexts = []) {
     ...tokenLifeBar(ctx, tokenId, char, variants),
     // it leaves with its operator (tokenLeaves; server/sim/content/tokens.js installOwnerExit)
     ...tokenLeaves(ctx, tokenId),
+    // its born state's length when not 1 s (tokenBornTime; server/sim/battle/deploy.js)
+    ...tokenBornTime(ctx, tokenId),
     // its prefab's attack clip and ability timing (tokenAttackAnim; server/sim/ai.js attackTiming)
     ...withAttackAnim(attackAnim),
     // how long after its death it leaves the battle's unit list, per prefab mode (recycleDelays; battle/deploy.js recycleDelay)
@@ -4229,6 +4231,38 @@ function enemyRecycle(ctx, row, spineId, key) {
 /** A summon's official default model in data/assets.json (`tokens[id].spineLocal`, else `.spine`), or undefined. */
 const tokenSpine = (ctx, tokenId) => ctx.manifest.tokens?.[tokenId]?.spineLocal ?? ctx.manifest.tokens?.[tokenId]?.spine;
 
+/** tokenSpine for a summon's timing: a skin variant without the local client's default model stops the build. */
+function tokenTimingSpine(ctx, tokenId) {
+  const m = ctx.manifest.tokens?.[tokenId];
+  if (m?.spineVariant && !m.spineLocal) {
+    throw new Error(`tokenTimingSpine: ${tokenId} has only the web skin variant ${m.spineVariant} and no official default model `
+      + '(data/assets.json tokens[id].spineLocal) — a skin must not time the summon (docs/rules/sim.md 「일반 공격 타이밍」): add it to '
+      + 'tools/local-extract/extract.py TOKEN_SPINES, extract it and run node tools/fetch-assets.mjs --local-spines --offline');
+  }
+  return tokenSpine(ctx, tokenId);
+}
+
+/**
+ * How long a summon's born state lasts when not the common 1 s → tokens.json / backups.json `tokens` `bornTime`, in seconds
+ * (server/sim/constants.js BORN_TIME): 0 when its 「Born」 key plays no clip (local-attack-timing.json `tokens[id].born` '', or a
+ * clip its skeleton lacks: `Character.PlayBornAnimationAndEffect` calls `noBornAnimationFallBack`, the state's `_OnLocate`, at
+ * once), that clip's length with the prefab's `_useRealBornTimeFromAnim` (`realBorn`). An unread row, or a clip without a model
+ * to time it, stops the build.
+ */
+function tokenBornTime(ctx, tokenId) {
+  const t = ctx.attackTiming.tokens?.[tokenId];
+  if (typeof t?.born !== 'string') {
+    throw new Error(`tokenBornTime: ${tokenId} has no \`born\` in tools/assets/local-attack-timing.json — read its prefab: `
+      + `tools/local-extract/attack_timing.py --id ${tokenId} (docs/rules/sim.md 「스킬 범위 발동」)`);
+  }
+  if (!t.born) return { bornTime: 0 };
+  const clips = tokenTimingSpine(ctx, tokenId)?.animations;
+  if (!clips || !Object.keys(clips).length) throw new Error(`tokenBornTime: ${tokenId} plays ${t.born} as it is born, and data/assets.json has no model of it`);
+  const len = clips[t.born];
+  if (len == null) return { bornTime: 0 };
+  return t.realBorn ? { bornTime: len } : null;
+}
+
 /**
  * A summon's attack → tokens.json / backups.json `tokens` `attackAnim` { clip, dur, hit, … } as an enemy's: its prefab's Default
  * mode (tools/assets/local-attack-timing.json `tokens`), the clip's length and first OnAttack frame from the official default
@@ -4245,21 +4279,10 @@ function tokenAttackAnim(ctx, tokenId) {
   const t = ctx.attackTiming.tokens?.[tokenId];
   const ab = t?.attack?.[t.modes.indexOf('Default')];
   if (!ab) return null;
-  const m = ctx.manifest.tokens?.[tokenId];
-  if (m?.spineVariant && !m.spineLocal) {
-    throw new Error(`tokenAttackAnim: ${tokenId} has only the web skin variant ${m.spineVariant} and no official default model `
-      + '(data/assets.json tokens[id].spineLocal) — a skin must not time the summon (docs/rules/sim.md 「일반 공격 타이밍」): add it to '
-      + 'tools/local-extract/extract.py TOKEN_SPINES, extract it and run node tools/fetch-assets.mjs --local-spines --offline');
-  }
-  const sp = tokenSpine(ctx, tokenId);
-  // `born`: its prefab's `_useRealBornTimeFromAnim` — the born state lasts the Born clip (the skeleton's Start), not 1 s; a model with no
-  // Born clip has no born state: `PlayBornAnimationAndEffect` calls its `noBornAnimationFallBack`, the state's `_OnLocate`, at once (server/sim/constants.js BORN_TIME)
-  const startClip = sp?.animations?.Start;
-  const born = t.realBorn && typeof startClip === 'number' && startClip > 0 ? { born: startClip }
-    : sp?.animations && Object.keys(sp.animations).length && startClip == null ? { born: 0 } : {};
-  const record = (a, extra = {}) => {
+  const sp = tokenTimingSpine(ctx, tokenId);
+  const record = (a) => {
     const dur = a.anim ? sp?.animations?.[a.anim] : null;
-    const timing = { ...abilityTiming(a), ...abilityFace(a), ...(a.det === 1 ? { det: 1 } : {}), ...extra };
+    const timing = { ...abilityTiming(a), ...abilityFace(a), ...(a.det === 1 ? { det: 1 } : {}) };
     const combat = a.combat ? { combat: record(a.combat) } : {};
     if (!(typeof dur === 'number' && dur > 0)) return { noClip: 1, ...timing, ...combat };
     const h = sp.hits?.[a.anim];
@@ -4269,7 +4292,7 @@ function tokenAttackAnim(ctx, tokenId) {
   const plain = JSON.stringify(record(ab));
   const modes = Object.fromEntries(t.modes.map((name, i) => [name, t.attack[i] ? record(t.attack[i]) : null])
     .filter(([name, r]) => name !== 'Default' && JSON.stringify(r) !== plain));
-  return { ...record(ab, born), ...(Object.values(modes).some(Boolean) ? { mode0: 'Default', modes } : {}) };
+  return { ...record(ab), ...(Object.values(modes).some(Boolean) ? { mode0: 'Default', modes } : {}) };
 }
 
 /**

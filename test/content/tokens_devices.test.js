@@ -1136,17 +1136,17 @@ test('elite numbers: 沙之碑 230 %/1.5 s, 香槟炸弹 170 %, 纸偶 its ATK �
     // last deployed operator = 耀骑士临光 herself (卡西米尔) ⇒ 2 hits
     approx(1e7 - e.hp, 2 * o.s.atk * 1.0, 1e-9, '耀阳 elite burst');
   }
-  // trait (精锐 owner module, isToken): a blocked enemy takes ATK × 1.15; the normal owner's sword hits for ATK
-  // (the sword's range is its own tile: a walker entering it is blocked and bitten)
+  // trait (精锐 owner module, isToken): its strike deals × 1.15 to an enemy anyone blocks; the normal owner's sword has none
   for (const [ownerId, mul] of [['chess_char_6_17_b', 1.15], ['chess_char_6_17_a', 1]]) {
     const hits = [];
-    const h = makeBattle({ defs: { enemies: { enemy_walker: walker({ def: 0, atk: 0 }) } }, kits: { chess_char_6_17_a: genericNoSkill }, units: [{ chessId: ownerId, row: 12, col: 2 }], enemies: [{ key: 'enemy_walker', route: 0, time: 4 }], autoFinish: false, timeLimit: 30 });
+    const h = makeBattle({ defs: { enemies: { enemy_dummy: dummy() } }, kits: { [ownerId]: genericNoSkill }, units: [{ chessId: ownerId, row: 10, col: 6 }], enemies: [{ key: 'enemy_dummy', pos: [10, 6] }], autoFinish: false, timeLimit: 30 });
     h.step();
-    const t = h.b.spawnToken(h.unit(ownerId), TOKEN_IDS.radiantSword, 9, 6);
-    h.b.on('damaged', (c) => { if (c.source === t && c.dmg?.isAttack) hits.push({ amount: c.amount, blocked: c.target.blockedBy === t }); });
-    assert.ok(h.runUntil(() => hits.length > 0, 20), `${ownerId}: the sword bites a blocked walker`);
-    assert.ok(hits[0].blocked);
-    approx(hits[0].amount, t.s.atk * mul, 1e-9, `${ownerId} trait ×atk_scale vs blocked`);
+    const o = h.unit(ownerId), e = h.enemy('enemy_dummy');
+    assert.ok(h.runUntil(() => e.blockedBy === o, 5), `${ownerId} blocks it`);
+    const t = h.b.spawnToken(o, TOKEN_IDS.radiantSword, 10, 7);
+    h.b.on('damaged', (c) => { if (c.source === t) hits.push(c.amount); });
+    assert.ok(h.runUntil(() => hits.length > 0, 1), `${ownerId}: the sword strikes`);
+    approx(hits[0], o.s.atk * t.def.skill.bb.atk_scale * mul, 1e-9, `${ownerId} trait ×atk_scale vs blocked`);
     checkInvariants(h.b);
   }
   {

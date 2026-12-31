@@ -139,7 +139,7 @@ function mineKit(owner, def) {
         const sk = unit.skill;
         const trig = sk?.cast?.trig;
         // its CastSkill's trigger: a ground enemy whose collider touches the prefab's circle (data `cast.trig.r`), searched
-        // every 3 ticks; not cast in the born state (`cast.bornWait`: the mine's Start clip, data attackAnim `born`)
+        // every 3 ticks; not cast in the born state (`cast.bornWait`: the mine's Start clip, data `bornTime`)
         if (!unit.alive || unit.mem.armed || !sk || !trig || !sk.trigDue()) return;
         unit.mem.armed = true;
         const atk = up(owner) ? owner.s.atk : 0; // 触发瞬间实时读取W的攻击力

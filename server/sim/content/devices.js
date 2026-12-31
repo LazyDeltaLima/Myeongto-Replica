@@ -729,7 +729,8 @@ const stormDamage = (battle, u, amount) => {
  * strengthened at once, never damaged, so they stay obstacles (Battle._spawnStageDevices). The storm lasts the
  * battle (blackboard `duration` 1500 s). Not modelled: sand_storm[ally] ON_OWNER_FINISH's card buff (a redeploy-cost
  * rule; this mode has no redeploy) [ASSUMED]; the storm effects (map_desert_03_*, screen_desert_*) are the renderer's.
- * [ASSUMED] the storm acts from the battle's first tick (the client's trap birth time is not modelled).
+ * It acts from the battle's first tick: the trap has an EmptyAnimator, so no born state, and its AUTO skill costs no SP and
+ * attaches its three auras as it is cast (docs/rules/sim.md 「战场#06」).
  * @param {Battle} battle @param {DeviceState} st @param {Unit} u
  */
 function tickStorm(battle, st, u) {

@@ -192,7 +192,7 @@ test('此面向敌 is armed by its cast record: not in its born state (the 0.5 s
   // prefab does not switch during the born state, and its skill ability strikes its `_preDelay` after the cast
   const cast = mineOf(5, false, null).skill.cast;
   assert.deepEqual([cast?.mode, cast?.bornWait, cast?.time, cast?.cd, cast?.pre], ['state', 1, 2, 1.5, 1.5], 'the token skill\'s cast record (tools/build-data.mjs tokenVariant)');
-  assert.equal(BACKUPS.tokens[MINE].attackAnim.born, 0.5, 'its born state lasts its Start clip');
+  assert.equal(BACKUPS.tokens[MINE].bornTime, 0.5, 'its born state lasts its Start clip');
   const { h, u } = field({ skill: 1, flags: { bornTime: 1 } });
   h.spawn('enemy_dummy', { pos: [10, 7] });
   u.skill.gainSp(999);

@@ -101,9 +101,8 @@ test('a battle: the strike of a summon lands its wind-up after the swing that an
   checkInvariants(h.b);
 });
 
-test('a summon whose model has no Born clip has no born state: 医疗探机 alone among those that attack', () => {
-  const tokens = JSON.parse(readFileSync(new URL('../../data/tokens.json', import.meta.url), 'utf8'));
-  assert.equal(tokens.token_10000_silent_healrb.attackAnim.born, 0);
-  const others = Object.values(tokens).filter((t) => t.attackAnim?.born === 0).map((t) => t.tokenId);
-  assert.deepEqual(others, ['token_10000_silent_healrb'], 'no other summon with an attack ability lacks the clip');
+test('a summon whose model has no Born clip has no born state: 医疗探机, and the two a switch ability stands up', () => {
+  const others = Object.values(tokens).filter((t) => t.attackAnim && t.bornTime === 0).map((t) => t.tokenId).sort();
+  // (the 狼群 and the 流形 stand up by a switch ability, whose own second holds their attack: docs/rules/sim.md)
+  assert.deepEqual(others, ['token_10000_silent_healrb', 'token_10028_vigil_wolf', 'token_10030_mlyss_wtrman']);
 });

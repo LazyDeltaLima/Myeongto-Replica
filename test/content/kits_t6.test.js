@@ -1279,6 +1279,7 @@ test('耀骑士临光: S3 summons 耀阳 (90 % true + stun 3 s around it), true 
   h.run(3.5);
   const hits = h.dmg.filter((d) => d.src === u.id && d.attack && d.tgt === e.id && d.t >= tb);
   assert.ok(hits.length && hits.every((d) => d.type === 'true'), 'attacks on the blocked enemy deal true damage');
+  assert.equal(sword.stats.attacks, 0, 'the sword only blocks: its prefab has no normal attack (docs/rules/sim.md 「일반 공격 타이밍」)');
   // talent: redeploy next to the enemy
   h.b.dealDamage(null, u, { amount: 1e9, type: 'true' });
   assert.equal(u.alive, false);

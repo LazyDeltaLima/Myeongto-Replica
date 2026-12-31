@@ -6,7 +6,7 @@ import { Battle } from '../../server/sim/Battle.js';
 import { makeBattle, chessRec, enemyRec, flatStage, hashOf, checkInvariants } from '../helpers/battleHarness.js';
 import { UF, ANIM, BOND_LAYER_CAP } from '../../shared/constants.js';
 import { EV } from '../../shared/protocol.js';
-import { getDefaultSource, spawnsFromTemplate, hasGeneratedData, normAttackAnim } from '../../server/sim/simdata.js';
+import { getDefaultSource, spawnsFromTemplate, hasGeneratedData } from '../../server/sim/simdata.js';
 import { BORN_TIME } from '../../server/sim/constants.js';
 import { readFileSync } from 'node:fs';
 import { LocalBossPool } from '../../server/sim/spec.js';
@@ -565,24 +565,36 @@ test('tokens: spawnToken deploys a token next to its owner; manual token pieces 
   assert.ok(ds.getToken('token_10000_silent_healrb', 'chess_char_2_02_b').stats.atk > ds.getToken('token_10000_silent_healrb', 'chess_char_2_02_a').stats.atk);
 });
 
-test('born state: 1 s after a deployment; a summon whose prefab plays its Born clip at its own speed (`attackAnim.born`) waits out the clip', () => {
-  const clip = (born) => ({ dur: 1, hit: 0.2, ...(born ? { born } : {}) });
-  assert.equal(normAttackAnim(clip(0.666667)).born, 0.666667);
-  assert.equal(normAttackAnim(clip(null)).born, undefined);
+test('born state: 1 s after a deployment; a summon\'s own (`bornTime`): its Born clip at its own speed, or none without the clip', () => {
   const h = makeBattle({ flags: { bornTime: BORN_TIME }, units: [{ chessId: 'chess_char_2_02_a', row: 10, col: 4, uid: 7 }], content: 'generic' });
   h.step();
-  const base = h.b.spawnToken(h.unit(7), 'token_10000_silent_healrb', 11, 4, {});
-  assert.ok(base && Math.abs(base.bornUntil - (h.b.time + BORN_TIME)) < 1e-6, 'a summon without it: the common 1 s');
-  const tokens = JSON.parse(readFileSync(new URL('../../data/tokens.json', import.meta.url), 'utf8'));
-  const shield = h.b.spawnToken(h.unit(7), 'token_10012_rosmon_shield', 12, 4, { def: tokens.token_10012_rosmon_shield });
-  assert.ok(shield, 'spawned');
-  assert.ok(Math.abs(shield.bornUntil - (h.b.time + 0.133333)) < 1e-6, `the clip's 0.133333 s (${shield.bornUntil - h.b.time})`);
+  const ds = getDefaultSource();
+  const born = (id, row) => {
+    const def = ds.getToken(id), t = h.b.spawnToken(h.unit(7), id, row, 5, { def });
+    assert.ok(t, `${id} spawned`);
+    return t.bornUntil - h.b.time;
+  };
+  const near = (id, row, want) => { const s = born(id, row); assert.ok(Math.abs(s - want) < 1e-6, `${id}: ${s} s, not ${want} — docs/rules/sim.md 「스킬 범위 발동」`); };
+  near('token_10017_skadi2_dedant', 9, BORN_TIME);      // (the common 1 s: its prefab plays the clip at the speed of its length)
+  near('token_10012_rosmon_shield', 10, 0.133333);
+  near('token_10019_nearl2_sword', 11, 0.333333);       // (a summon without an attack ability)
+  near('token_10000_silent_healrb', 12, 0);             // (its key table has no Born)
 });
 
-test('data: the summons whose prefab plays the Born clip at its own speed carry its length', () => {
-  const tokens = JSON.parse(readFileSync(new URL('../../data/tokens.json', import.meta.url), 'utf8'));
-  assert.equal(tokens.token_10015_dusk_drgn.attackAnim.born, 0.666667);
-  assert.equal(tokens.token_10012_rosmon_shield.attackAnim.born, 0.133333);
+test('data: a summon carries the length of its born state when it is not the common 1 s, in both seasons', () => {
+  const read = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}`, import.meta.url), 'utf8'));
+  const now = read('tokens.json'), next = read('seasons/act3autochess/tokens.json'), picks = read('backups.json').tokens;
+  for (const [id, want] of Object.entries({
+    token_10015_dusk_drgn: 0.666667, token_10012_rosmon_shield: 0.133333, token_10019_nearl2_sword: 0.333333,
+    token_10028_vigil_wolf: 0,        // (its Start clip is the key ReBorn's, the switch ability's)
+    token_10057_svash2_eagle1: 0,     // (its key table names a Start its model lacks)
+    token_10058_sbell2_icetgt: 0,     // (no model)
+    token_10017_skadi2_dedant: undefined,
+  })) {
+    assert.equal(now[id].bornTime, want, id);
+    assert.equal(next[id].bornTime, want, `${id}, 规程`);
+  }
+  assert.equal(picks.token_10064_wang_stone1.bornTime, 0.333333);
 });
 
 test('displacement helper moves enemies along passable tiles and re-paths', () => {

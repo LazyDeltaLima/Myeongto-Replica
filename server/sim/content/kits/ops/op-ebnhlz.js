@@ -149,7 +149,7 @@ function remnantKit(owner) {
         const sk = t.skill;
         const trig = sk?.cast?.trig;
         // its CastSkill's trigger: a ground enemy whose collider touches the prefab's circle (data `cast.trig.r`), searched
-        // every 3 ticks; not cast in the born state (`cast.bornWait`: data attackAnim `born`)
+        // every 3 ticks; not cast in the born state (`cast.bornWait`: data `bornTime`)
         if (!t.alive || t.mem.flashback || !sk || !trig || !sk.trigDue()) return;
         t.mem.flashback = true;
         const seq = t.deploySeq;

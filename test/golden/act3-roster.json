@@ -1666,7 +1666,7 @@
           "leaks": 2,
           "leaksUncounted": 0,
           "coins": 14,
-          "dmg": 15637976,
+          "dmg": 15637973,
           "bossDmg": 0,
           "heal": 110020,
           "deaths": 5,
@@ -1674,13 +1674,13 @@
         }
       },
       "units": [
-        ["p1",1,"op","chess_char_6_04_b",1,"none",0,0,5,54,4519217,15654,0,130,6],
+        ["p1",1,"op","chess_char_6_04_b",1,"none",0,0,5,54,4519222,15654,0,130,6],
         ["p1",2,"op","chess_char_6_05_b",2,"uniequip_002_nearl2",3612,1,1267,2,95893,12094,0,28,2],
         ["p1",3,"op","chess_char_6_01_b",1,"uniequip_002_thorn2",2795.1,1,8,6,1629869,0,429,77,20],
         ["p1",4,"op","chess_char_6_02_b",2,"uniequip_002_blaze2",3399.9,1,12,9,2243071,9617,10058,298,10],
         ["p1",5,"op","chess_char_6_03_b",2,"uniequip_002_skadi2",4729.02,1,14,5,429408,25665,25856,0,6],
         ["p1",6,"op","chess_char_6_06_b",2,"uniequip_002_whitw2",3559.5,1,4,7,857223,5239,5239,77,3],
-        ["p1",7,"op","chess_char_6_07_b",2,"uniequip_002_phatm2",3244.5,1,1295,4,244746,3345,0,47,3],
+        ["p1",7,"op","chess_char_6_07_b",2,"uniequip_002_phatm2",3244.5,1,1295,4,244749,3345,0,47,3],
         ["p1",8,"op","chess_char_6_08_b",2,"uniequip_003_logos",3980.9,1,1219,9,655700,4081,0,73,3],
         ["p1",9,"op","chess_char_6_09_b",2,"uniequip_002_mantra",2397,1,13,19,1850078,5327,3598,119,3],
         ["p1",10,"op","chess_char_6_10_b",1,"uniequip_002_nymph",3836.7,1,15,19,2864804,11613,11524,140,36],
@@ -1697,8 +1697,8 @@
         ["p1","~5","token","token_10055_phatm2_mndclv",null,null,3,0,0,0,0,0,0,0,null],
         ["p1","~6","token","token_10055_phatm2_mndclv",null,null,3,0,470,0,0,0,0,0,null],
         ["p1","~7","token","token_10055_phatm2_mndclv",null,null,3,0,519,0,0,0,0,0,null],
-        ["p1","~1","token","token_10019_nearl2_sword",null,null,4292.11,0,676,0,7300,1708,0,16,null],
-        ["p1","~2","token","token_10019_nearl2_sword",null,null,6000,1,1399,1,10010,0,0,4,null],
+        ["p1","~1","token","token_10019_nearl2_sword",null,null,4292.11,0,676,0,7291,1708,0,0,null],
+        ["p1","~2","token","token_10019_nearl2_sword",null,null,6000,1,1399,1,10008,0,0,0,null],
         ["p1","~8","token","token_10055_phatm2_mndclv",null,null,3,0,1403,0,0,0,0,0,null],
         ["p1","~9","token","token_10055_phatm2_mndclv",null,null,0,0,1408,0,0,3,0,0,null]
       ],
@@ -1719,12 +1719,12 @@
         "enemy_1422_lrsldr_2": [39,39,0,1,2073668],
         "enemy_1425_lrcmra_2": [30,29,1,41236,7188067],
         "enemy_1439_dslntf_2": [1,1,0,1000,319026],
-        "enemy_2016_csphtm": [1,0,1,26346,659102],
+        "enemy_2016_csphtm": [1,0,1,26346,659099],
         "enemy_2017_csphts": [2,2,0,20,4000],
         "enemy_9031_acrefd": [1,1,0,0,43504]
       },
-      "hooks": [1,175,6252,1168,1168,8946,9487,3636,148,160,97,93,210,30753,1033,97,144,2,1,158,26,116,91],
-      "events": {"atk":1356,"bounty":7,"castHit":20,"deploy":28,"die":158,"dmg":9261,"engage":12,"face":156,"fx":3838,"heal":361,"layer":26,"leak":2,"num":34,"skill":190,"spawn":168,"status":1517,"swing":1327,"text":103,"tplfx":84,"voidHit":150},
+      "hooks": [1,175,6252,1148,1148,8926,9467,3636,148,160,97,93,210,30753,1033,97,144,2,1,158,26,116,91],
+      "events": {"atk":1336,"bounty":7,"castHit":20,"deploy":28,"die":158,"dmg":9241,"engage":10,"face":152,"fx":3838,"heal":361,"layer":26,"leak":2,"num":34,"skill":190,"spawn":168,"status":1517,"swing":1307,"text":103,"tplfx":84,"voidHit":150},
       "fx": {
         "anchor": 6,
         "aoe": 163,
@@ -1768,7 +1768,7 @@
         "whitw2Drones": 720,
         "zone": 420
       },
-      "snaps": "c8dc886d 1c3ad081 1f73dd62 8f106989 f1314f13 0c753ea7 e099fde7 a4a35d1c 67a434aa 92b5ac81 4711b15b 6904ba68 3d088b4b 4971dec8 48dc9b2f d30a2b13 66f37443 567e1394 0ca1a3cd b7818cc8 56ed6e41"
+      "snaps": "c8dc886d 1c3ad081 1f73dd62 8f106989 f1314f13 0c753ea7 e099fde7 a4a35d1c a687b63f 661bf44b 4bbef7f0 9cbea53e f51ed8dd 4da06f6e fa9b74e5 98813b79 6aca24e9 46702836 d5f9cb27 4d0efb64 8b8ab5a5"
     },
     "roster-024": {
       "about": "pass 0 band 7: chess_char_6_15_b chess_char_6_14_b chess_char_6_16_b chess_char_6_20_b chess_char_5_02_b chess_char_5_03_b chess_char_5_04_b chess_char_6_13_b chess_char_6_17_b chess_char_6_18_b chess_char_6_19_b chess_char_5_01_b token_10069_mcnist_mcgraf",

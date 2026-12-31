@@ -460,7 +460,7 @@ export function immuneSet(v, extra = null) {
 
 /**
  * normAttackAnim's record.
- * @typedef {{ dur: number, born?: number, faces?: ClipFaces | null, hit: number | null, max: number, pre: number, wait: boolean, sel: number, noT?: boolean, toPos?: boolean,
+ * @typedef {{ dur: number, faces?: ClipFaces | null, hit: number | null, max: number, pre: number, wait: boolean, sel: number, noT?: boolean, toPos?: boolean,
  *   face: number, begin: number, esc: number, mix?: number, mixEnd?: number, mixFrom?: Record<string, number>, end?: string, clip?: string, det: boolean, cont?: boolean, ranged?: AttackAnim | null, combat?: AttackAnim | null,
  *   sub?: AttackAnim | null, noClip?: boolean, loopAt?: number, mode0?: unknown, modes?: Record<string, AttackAnim | null> }} AttackAnim
  */
@@ -482,13 +482,11 @@ export function normAttackAnim(a) {
   const hit = Number(a.hit);
   const max = Number(a.max);
   const pre = Number(a.pre);
-  const begin = Number(a.begin), esc = Number(a.esc), born = Number(a.born);
+  const begin = Number(a.begin), esc = Number(a.esc);
   return {
     dur,
     // what the clip holds otherwise on the Back model or as the facing-down clip (ai.js clipSide)
     ...(a.faces ? { faces: normFaces(a.faces) } : null),
-    // a summon's born state when not the common 1 s (battle/deploy.js)
-    ...(Number.isFinite(born) && born > 0 ? { born } : {}),
     hit: a.hit != null && Number.isFinite(hit) ? Math.min(dur, Math.max(0, hit)) : null,
     max: a.max == null || !Number.isFinite(max) ? 1 : max < 0 ? Infinity : Math.max(0.1, max),
     pre: Number.isFinite(pre) && pre > 0 ? pre : 0,
@@ -804,6 +802,8 @@ export function normalizeToken(id, t0, ownerChessId = null, variantOverride = nu
     // its attack clip { dur, hit } and ability timing (ai.js attackTiming; a prefab's: tools/build-data.mjs tokenAttackAnim,
     // the enemy-shaped 炎佑 its enemy record's); null = no attack ability known (the strike lands as the swing starts)
     attackAnim: normAttackAnim(t.attackAnim),
+    // its born state's length in seconds, null = the common one (battle/deploy.js; tools/build-data.mjs tokenBornTime)
+    bornTime: Number.isFinite(t0.bornTime) && t0.bornTime >= 0 ? t0.bornTime : null,
     // the model's hit point { F, B } in tiles, where the enemies' shots at it end (tools/build-data.mjs summonRecord), or null
     hitAt: normMount(t0.hitAt),
     // the projectiles its skills' own abilities fire, by skill id (normSkillShots: 铁钳号·原型机's), or null

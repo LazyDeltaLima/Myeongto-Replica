@@ -794,7 +794,8 @@ function radiantSword(bb, raw, def) {
   const scale = num(bb.atk_scale, 0), stun = num(bb.stun, 0);
   return {
     skill: null,
-    trait: blockedScale !== 1 ? { calcMul: (b, u, t) => (t && t.blockedBy ? blockedScale : 1) } : {},
+    // its prefab's `_attack` is an EmptyActiveAbility (trigger NeverTrigger): it never attacks by itself
+    trait: { noAttack: true, ...(blockedScale !== 1 ? { calcMul: (b, u, t) => (t && t.blockedBy ? blockedScale : 1) } : null) },
     install(battle, unit) {
       bindToOwnerSkill(battle, unit, { dying: true });
       onDeploy(battle, unit, () => {

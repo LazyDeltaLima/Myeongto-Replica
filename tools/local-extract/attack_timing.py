@@ -44,7 +44,8 @@ how its walk clip follows its move speed when not the common way ({keep: 1} | {b
 when its root unit has `_useSpineLikeHeightUpdate` (spine_like: that height is drawn along its model's plane), `showHp` /
 `hideHp` 1 when it has `_alwaysShowHp` / `_alwaysHideHp` (enemy_bars: its HP bar at full HP / never). A summon's
 `noModel` 1 = its prefab draws no skeleton (no_model); `hideHp` / `hideSp` 1 = its prefab never shows its HP / SP bar,
-`showHp` 1 = its HP bar shows at full HP too, `modeHide` a mode's own setting of the two hides (token_bars).
+`showHp` 1 = its HP bar shows at full HP too, `modeHide` a mode's own setting of the two hides (token_bars); `born` = the
+clip its 「Born」 key plays, '' for none (born_clip), and `realBorn` 1 when its born state lasts that clip, not 1 s.
 An operator's `animSpeed` = {key: {clip, speed}} of its default skin's key-table rows whose playback speed is not 1
 (anim_keys.py `skin.speed`, as an enemy's `animSpeed` from its prefab animator: anim_speeds).
 
@@ -322,6 +323,7 @@ def token_entries(files):
         sub = [x for x in trees[f] if x[0] == tid or x[0].startswith(tid + '/')]
         e = modes_entry(sub)
         if e:
+            e['born'] = born_clip(sub, tid)
             # its born state lasts its Born clip at its own speed, not the common 1 s (Character.PlayBornAnimationAndEffect)
             if any(d.get('_useRealBornTimeFromAnim') for _, d, _ in sub):
                 e['realBorn'] = 1
@@ -332,6 +334,22 @@ def token_entries(files):
             e.update(token_bars(sub, tid))
             out[tid] = e
     return out
+
+
+def born_clip(sub, root):
+    """The clip a summon's 「Born」 key plays in the mode it is born in (the first of its `_modes`, through that mode's hooker),
+    '' for none: a table without the key (the summons a switch ability stands up play 「ReBorn」), a mode that excludes it, or
+    an animator without a key table (EmptyAnimator). With no clip `Character.PlayBornAnimationAndEffect` ends the born state
+    at once. Whether the model has the clip is the build's to see (tools/build-data.mjs tokenBornTime)."""
+    p = (mode_paths(sub) or [None])[0]
+    key = 'Born'
+    if p:
+        if 'Born' in (mode_hooker(sub, p).get('_excludeAnimKeys') or []):
+            return ''
+        key = mode_renamer(sub, p)({'anim': 'Born'})['anim']
+    if key in (anim_speeds(sub, root) or {}):
+        raise SystemExit(f'{root}: its key table plays {key} at its own speed: carry it to tools/build-data.mjs tokenBornTime first')
+    return (anim_table(sub, root) or {}).get(key, '')
 
 
 def token_bars(sub, root):

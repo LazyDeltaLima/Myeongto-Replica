@@ -11415,14 +11415,14 @@
    "enemy_1328_cbjedi spawn:emit buff_frozen_to_walk → self",
    "enemy_1402_tgshd_2 spawn:cast enemy_tgshd_attack_start_01 → self",
    "enemy_1402_tgshd_2 spawn:cast enemy_tgshd_attack_start_02 → self",
-   "enemy_1509_mousek eskillEnd DriftSand",
    "enemy_1509_mousek spawn:cast mousek_attack_01_start → self",
    "enemy_1509_mousek spawn:cast mousek_skill_01_range → foe",
    "enemy_1509_mousek spawn:cast mousek_skill_01_range_02 → foe",
    "enemy_1509_mousek spawn:cast mousek_skill_01_start → self",
+   "enemy_1509_mousek spawn:cast mousek_skill_02_range → foe",
+   "enemy_1509_mousek spawn:cast mousek_skill_02_start → self",
    "enemy_2010_csdcr spawn:cast enemy_csder_attack_start_01 → self",
    "enemy_2010_csdcr spawn:cast enemy_csder_attack_start_02 → self",
-   "enemy_2010_csdcr spawn:emit buff_frozen_to_walk → self",
    "token_10000_silent_healrb spawn:tokAura common_heal_range_01 → self"
   ],
   "roster-006": [
