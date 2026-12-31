@@ -4,7 +4,8 @@
 // 7 GROUND_CENTER_WITH_ZERO_HEIGHT, 8 MP_SPECIAL_0 … 11 MP_SPECIAL_3, 12 CAMERA, …); the muzzle and special points are
 // Transforms of the operator's battle model (chararts DefaultSkin), most of them following a Spine bone. The table of
 // them per operator is tools/local-extract/char_points.py's public/assets/local/fx/points.json:
-//   { charId: { muzzle | hit | head | sp<N>: { F?: { bone?, rot?, skel?, rz?, at: [x, y] }, B?: … } } }   (`at` skeleton units, y up)
+//   { charId: { muzzle | hit | head | sp<N>: { F?: { bone?, rot?, skel?, rz?, at: [x, y] }, B?: …, D?: … } } }   (`at` skeleton units, y up;
+// F the Front model's, B the Back one's, D the Down one's of a three-faced summon)
 
 /** @import { Projected } from './projection.js' */
 /**
@@ -61,47 +62,69 @@ export function mountSpawn(mount) {
 }
 
 /**
- * Where point `entry` ({ F, B }) is on skeleton `sk` now, in the skeleton's own frame as the Spine runtime gives it
- * (bone.worldX / worldY: y down), or null. The side's bone when the skeleton has it (the other side's next — a model
- * swapping Front ⇄ Back), else that side's fixed spot.
- * @param {{F?: {bone?: string, at?: number[]}, B?: {bone?: string, at?: number[]}}|null|undefined} entry
+ * The model of a unit drawn now, as the points table names its sides: 'B' its Back model, 'D' the Down one of a three-faced
+ * summon (the client reads a point off the face shown: `CharacterAnimator.get_muzzleTransform` → `m_activeFace`,
+ * ThreeFaceAnimator `_down`), else 'F'.
+ * @typedef {'F' | 'B' | 'D'} Side
+ * @param {{ entryBack?: unknown, entryDown?: unknown } | null | undefined} v
+ * @returns {Side}
+ */
+export const drawnFace = (v) => (v?.entryBack ? 'B' : v?.entryDown ? 'D' : 'F');
+
+/**
+ * The records of point `entry` in the order they are looked for on side `face`'s model: that side's own, then the others' (a
+ * model swapping sides still stands on its old skeleton; a side the prefab gives no point of its own).
+ * @template P
+ * @param {{ F?: P, B?: P, D?: P }} entry @param {Side} face
+ * @returns {P[]}
+ */
+export function pointSides(entry, face) {
+  const mine = entry[face], out = mine ? [mine] : [];
+  if (entry.F && entry.F !== mine) out.push(entry.F);
+  if (entry.B && entry.B !== mine) out.push(entry.B);
+  if (entry.D && entry.D !== mine) out.push(entry.D);
+  return out;
+}
+
+/**
+ * Where point `entry` ({ F, B, D }) is on skeleton `sk` now, in the skeleton's own frame as the Spine runtime gives it
+ * (bone.worldX / worldY: y down), or null. The first bone the skeleton has (pointSides), else the side's fixed spot.
+ * @param {{F?: {bone?: string, at?: number[]}, B?: {bone?: string, at?: number[]}, D?: {bone?: string, at?: number[]}}|null|undefined} entry
  * @param {{findBone: (name: string) => ({worldX: number, worldY: number}|null)}|null|undefined} sk
- * @param {boolean} back the Back model is drawn
+ * @param {Side} face the model drawn (drawnFace)
  * @param {{x: number, y: number}} [out]
  */
-export function pointOn(entry, sk, back, out = { x: 0, y: 0 }) {
+export function pointOn(entry, sk, face, out = { x: 0, y: 0 }) {
   if (!entry || !sk) return null;
-  const mine = back ? entry.B || entry.F : entry.F || entry.B;
-  const other = mine === entry.F ? entry.B : entry.F;
-  for (const p of [mine, other]) {
+  const sides = pointSides(entry, face);
+  for (const p of sides) {
     const b = p?.bone ? sk.findBone(p.bone) : null;
     if (b) { out.x = b.worldX; out.y = b.worldY; return out; }
   }
-  const at = mine?.at;
+  const at = sides[0]?.at;
   if (!Array.isArray(at) || !Number.isFinite(at[0]) || !Number.isFinite(at[1])) return null;
   out.x = at[0]; out.y = -at[1];
   return out;
 }
 
 /**
- * The record of point `entry` that holds on skeleton `sk` now, with the bone it follows there: the side's (`back`: the
- * Back model) when the skeleton has its bone, else the other side's (a model swapping Front ⇄ Back), else the side's own
+ * The record of point `entry` that holds on skeleton `sk` now, with the bone it follows there: the first of side `face`'s
+ * order (pointSides) whose bone the skeleton has, else the side's own
  * (a fixed spot, or a bone this skeleton lacks: `bone` null) — the side pointOn takes.
  * @template {{bone?: string}} P
  * @template B
- * @param {{F?: P, B?: P}} entry
+ * @param {{F?: P, B?: P, D?: P}} entry
  * @param {{findBone: (name: string) => B | null}} sk
- * @param {boolean} back
+ * @param {Side} face
  * @returns {{ p: P | undefined, bone: B | null }}
  */
-function sideOf(entry, sk, back) {
-  const mine = back ? entry.B || entry.F : entry.F || entry.B;
-  const other = mine === entry.F ? entry.B : entry.F;
-  for (const p of [mine, other]) {
+function sideOf(entry, sk, face) {
+  const sides = pointSides(entry, face);
+  for (const p of sides) {
     const b = p?.bone ? sk.findBone(p.bone) : null;
     if (b) return { p, bone: b };
   }
-  return { p: mine, bone: null };
+  return { p: sides[0], bone: null };
 }
 
 /**
@@ -118,12 +141,12 @@ function sideOf(entry, sk, back) {
  * Transform's rotation alone (`BoneFollower.DoLateUpdate`) —, no longer null, which kept the effect's own rotation.
  * @param {{F?: {bone?: string, rot?: number, rz?: number}, B?: {bone?: string, rot?: number, rz?: number}}|null|undefined} entry
  * @param {{findBone: (name: string) => ({getWorldRotationX: () => number}|null)}|null|undefined} sk
- * @param {boolean} back
+ * @param {Side} face
  * @returns {number|null}
  */
-export function pointTurn(entry, sk, back) {
+export function pointTurn(entry, sk, face) {
   if (!entry || !sk) return null;
-  const { p, bone } = sideOf(entry, sk, back);
+  const { p, bone } = sideOf(entry, sk, face);
   if (!p) return null;
   if (bone && p.rot === 1) return typeof bone.getWorldRotationX === 'function' ? (-bone.getWorldRotationX() * Math.PI) / 180 : null;
   return ((Number(p.rz) || 0) * Math.PI) / 180;
@@ -138,12 +161,12 @@ export function pointTurn(entry, sk, back) {
  * @param {{F?: {bone?: string, ls?: number}, B?: {bone?: string, ls?: number}}|null|undefined} entry
  * @param {{findBone: (name: string) => ({scaleX: number, scaleY: number, getWorldScaleX?: () => number,
  *   getWorldScaleY?: () => number}|null)}|null|undefined} sk
- * @param {boolean} back
+ * @param {Side} face
  * @returns {number[]|null}
  */
-export function pointScale(entry, sk, back) {
+export function pointScale(entry, sk, face) {
   if (!entry || !sk) return null;
-  const { p, bone: b } = sideOf(entry, sk, back);
+  const { p, bone: b } = sideOf(entry, sk, face);
   if (b) {
     if (/** @type {{ls?: number}} */ (p).ls === 2 && typeof b.getWorldScaleX === 'function') return [b.getWorldScaleX(), /** @type {() => number} */ (b.getWorldScaleY)()];
     return /** @type {{ls?: number}} */ (p).ls ? [Number(b.scaleX), Number(b.scaleY)] : [1, 1];
@@ -164,14 +187,14 @@ export const GRAPHIC_TILT = Object.freeze([-0.25881905, 0, 0, 0.96592583]);
  * board takes its up's y × cos 30°). `facing`: the unit's side (< 0 left).
  * @param {{F?: {bone?: string, rot?: number}, B?: {bone?: string, rot?: number}}|null|undefined} entry
  * @param {{findBone: (name: string) => ({getWorldRotationX: () => number}|null)}|null|undefined} sk
- * @param {boolean} back
+ * @param {Side} face
  * @param {number} facing
  * @returns {number[]}
  */
-export function pointUp(entry, sk, back, facing) {
-  const a = pointTurn(entry, sk, back) ?? 0;
+export function pointUp(entry, sk, face, facing) {
+  const a = pointTurn(entry, sk, face) ?? 0;
   // facing left the point's Transform is turned y 180° with its skeleton (pointFlips): its up's x mirrored
-  return [(facing < 0 && pointFlips(entry, sk, back) ? 1 : -1) * Math.sin(a), Math.cos(a) * (1 - 2 * GRAPHIC_TILT[0] ** 2)];
+  return [(facing < 0 && pointFlips(entry, sk, face) ? 1 : -1) * Math.sin(a), Math.cos(a) * (1 - 2 * GRAPHIC_TILT[0] ** 2)];
 }
 
 /**
@@ -187,11 +210,11 @@ export function pointUp(entry, sk, back, facing) {
  * his bag facing left, 바르카리스 S2's weapon effect on her weapon.
  * @param {{F?: {bone?: string, rot?: number, skel?: number}, B?: {bone?: string, rot?: number, skel?: number}}|null|undefined} entry
  * @param {{findBone: (name: string) => ({getWorldRotationX: () => number}|null)}|null|undefined} sk
- * @param {boolean} back
+ * @param {Side} face
  */
-export function pointFlips(entry, sk, back) {
+export function pointFlips(entry, sk, face) {
   if (!entry || !sk) return false;
-  const { p, bone } = sideOf(entry, sk, back);
+  const { p, bone } = sideOf(entry, sk, face);
   return !!p && ((!!bone && p.rot === 1) || p.skel === 1);
 }
 
@@ -297,11 +320,11 @@ export function takesGraphicTurn(def) {
 /**
  * Whether skeleton `sk` lacks every bone point `entry` follows (an invalid mount point: the client pauses an effect whose
  * FollowMountPoint has _pauseWhenMountPointInvalid). A point at fixed spots only is never invalid.
- * @param {{F?: {bone?: string}, B?: {bone?: string}}|null|undefined} entry
+ * @param {{F?: {bone?: string}, B?: {bone?: string}, D?: {bone?: string}}|null|undefined} entry
  * @param {{findBone: (name: string) => object|null}|null|undefined} sk
  */
 export function boneMissing(entry, sk) {
-  const bones = /** @type {string[]} */ ([entry?.F?.bone, entry?.B?.bone].filter(Boolean));
+  const bones = /** @type {string[]} */ ([entry?.F?.bone, entry?.B?.bone, entry?.D?.bone].filter(Boolean));
   return !!sk && bones.length > 0 && bones.every((b) => !sk.findBone(b));
 }
 

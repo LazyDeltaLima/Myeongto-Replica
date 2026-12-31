@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { boneMissing, mountSpawn, pointKey, pointOn } from '../public/js/render/fxpoints.js';
+import { boneMissing, drawnFace, mountSpawn, pointKey, pointOn } from '../public/js/render/fxpoints.js';
 import { familySource } from './helpers/sourceFamily.js';
 
 const ROOT = new URL('../', import.meta.url);
@@ -53,21 +53,27 @@ test('pointKey: _spawnLocation 2 / 4 → hit / head, 3 / 6 → muzzle, MP_SPECIA
 
 test('pointOn: the drawn side\'s bone, else the other side\'s, else that side\'s fixed spot (y up → the runtime\'s y down)', () => {
   const entry = { F: { bone: 'F_X', at: [10, 20] }, B: { bone: 'B_X', at: [30, 40] } };
-  assert.deepEqual(pointOn(entry, skel({ F_X: [1, -2], B_X: [3, -4] }), false), { x: 1, y: -2 });
-  assert.deepEqual(pointOn(entry, skel({ F_X: [1, -2], B_X: [3, -4] }), true), { x: 3, y: -4 });
-  assert.deepEqual(pointOn(entry, skel({ F_X: [1, -2] }), true), { x: 1, y: -2 }, 'a skeleton swapping sides');
-  assert.deepEqual(pointOn(entry, skel({}), true), { x: 30, y: -40 });
-  assert.deepEqual(pointOn({ F: { at: [5, 6] } }, skel({}), true), { x: 5, y: -6 }, 'a one-sided entry serves both');
-  assert.equal(pointOn(null, skel({}), false), null);
-  assert.equal(pointOn(entry, null, false), null);
+  assert.deepEqual(pointOn(entry, skel({ F_X: [1, -2], B_X: [3, -4] }), 'F'), { x: 1, y: -2 });
+  assert.deepEqual(pointOn(entry, skel({ F_X: [1, -2], B_X: [3, -4] }), 'B'), { x: 3, y: -4 });
+  assert.deepEqual(pointOn(entry, skel({ F_X: [1, -2] }), 'B'), { x: 1, y: -2 }, 'a skeleton swapping sides');
+  assert.deepEqual(pointOn(entry, skel({}), 'B'), { x: 30, y: -40 });
+  assert.deepEqual(pointOn({ F: { at: [5, 6] } }, skel({}), 'B'), { x: 5, y: -6 }, 'a one-sided entry serves both');
+  // a three-faced summon's Down model: its own bones, whichever side a swapping model still stands on
+  const three = { F: { bone: 'F_X', at: [10, 20] }, B: { bone: 'B_X', at: [30, 40] }, D: { bone: 'D_X', at: [50, 60] } };
+  assert.deepEqual(pointOn(three, skel({ F_X: [1, -2], D_X: [5, -6] }), 'D'), { x: 5, y: -6 });
+  assert.deepEqual(pointOn(three, skel({ D_X: [5, -6] }), 'F'), { x: 5, y: -6 });
+  assert.deepEqual(pointOn(three, skel({}), 'D'), { x: 50, y: -60 });
+  assert.deepEqual([{}, { entryBack: true }, { entryDown: true }, null].map(drawnFace), ['F', 'B', 'D', 'F']);
+  assert.equal(pointOn(null, skel({}), 'F'), null);
+  assert.equal(pointOn(entry, null, 'F'), null);
 });
 
 test('비르투오사 stays on her cello: SpecialPoint0 follows F_Weapon_Chord / B_Weapon_Chord (the a5d2e4ba bones)', () => {
   const sp0 = TABLE.char_245_cello?.sp0;
   assert.equal(sp0?.F?.bone, 'F_Weapon_Chord');
   assert.equal(sp0?.B?.bone, 'B_Weapon_Chord');
-  assert.deepEqual(pointOn(sp0, skel({ F_Weapon_Chord: [60, -178] }), false), { x: 60, y: -178 });
-  assert.deepEqual(pointOn(sp0, skel({ B_Weapon_Chord: [-50, -170] }), true), { x: -50, y: -170 });
+  assert.deepEqual(pointOn(sp0, skel({ F_Weapon_Chord: [60, -178] }), 'F'), { x: 60, y: -178 });
+  assert.deepEqual(pointOn(sp0, skel({ B_Weapon_Chord: [-50, -170] }), 'B'), { x: -50, y: -170 });
 });
 
 test('the table\'s fixed spots are skeleton units: 비르투오사\'s Muzzle / SpecialPoint0 = her bones in the Idle pose',
@@ -116,7 +122,7 @@ test('every extracted muzzle / special-point prefab finds its point on our model
       for (const side of ['F', 'B']) {
         const sk = ourSkeleton(cid, side);
         if (!sk) continue;
-        if (!pointOn(entry, sk, side === 'B')) missing.push(`${b}/${n} ${side}`);
+        if (!pointOn(entry, sk, side)) missing.push(`${b}/${n} ${side}`);
         else if (entry[side]?.bone && !sk.findBone(entry[side].bone) && !GAPS.has(`${b}/${n} ${side}`)) missing.push(`${b}/${n} ${side}: no bone ${entry[side].bone}`);
       }
     }
@@ -220,6 +226,7 @@ test('boneMissing: only when the skeleton has none of the point\'s bones (fixed 
   const entry = { F: { bone: 'F_W_Ring' }, B: { bone: 'B_W_Ring' } };
   assert.equal(boneMissing(entry, skel({ B_W_Ring: [0, 0] })), false);
   assert.equal(boneMissing(entry, skel({})), true);
+  assert.equal(boneMissing({ ...entry, D: { bone: 'D_W_Ring' } }, skel({ D_W_Ring: [0, 0] })), false, 'a three-faced summon\'s Down model');
   assert.equal(boneMissing({ F: { at: [1, 2] } }, skel({})), false);
   assert.equal(boneMissing(entry, null), false, 'no skeleton yet: not paused');
 });
@@ -254,6 +261,6 @@ test('a prefab without a muzzle: its foot muzzle is in the render table too, and
   }
   assert.ok(n > 200, `the foot muzzles of the reviewed record (${n})`);
   assert.deepEqual(missing, [], 'move the row (enemy-modes.json points.muzzle = local-enemy-bindings.json\'s)');
-  const p = pointOn(em.enemy_10156_mncrer.points.muzzle, skel({}), false);
+  const p = pointOn(em.enemy_10156_mncrer.points.muzzle, skel({}), 'F');
   assert.ok(p && Math.abs(p.x) === 0 && Math.abs(p.y) === 0, `新手祭司学徒's muzzle is its foot: ${JSON.stringify(p)}`);
 });

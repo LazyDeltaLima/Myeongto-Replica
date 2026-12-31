@@ -8,6 +8,7 @@ import { installFakePixi, fakeViewCtx } from './fakepixi.js';
 import { presetCamera } from '../../public/js/render/projection.js';
 import { spineEntry, hasBackSpine, hasDownSpine } from '../../public/js/assets.js';
 import { faceOf, turnFace } from '../../public/js/render/face-turn.js';
+import { drawnFace } from '../../public/js/render/fxpoints.js';
 
 const M = JSON.parse(readFileSync(new URL('../../data/assets.json', import.meta.url), 'utf8'));
 const BOW = 'token_10026_bgsnow_subbow', CANNON = 'token_10009_weedy_cannon', CRAB = 'token_10027_ironmn_pile3';
@@ -55,7 +56,7 @@ test('every summon with other faces: Back facing up, Down (three-faced) or Front
       const v = await view(id, dir);
       const face = dir === 'UP' && sl.back ? 'back' : dir === 'DOWN' && sl.down ? 'down' : '';
       assert.equal(skelOf(v), want(id, face) + sl.skel, `${id} ${dir} ${why}`);
-      assert.equal(!!v.entryBack, face === 'back', `${id} ${dir}: the effects' Back points`);
+      assert.equal(drawnFace(v), { back: 'B', down: 'D' }[face] ?? 'F', `${id} ${dir}: the side its effects' model points are read on`);
       assert.equal(v.visFacing, dir === 'LEFT' ? -1 : 1);
     }
   }

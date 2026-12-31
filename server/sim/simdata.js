@@ -602,7 +602,7 @@ function normOpShot(s) {
 /**
  * A model point of data/chess.json (a shot's `from`, a unit's `hitAt` — tools/build-data.mjs opMounts / opHitAt) →
  * { F: [du, dv], B: [du, dv], D?: [du, dv], by?, o?: [dx, dy] } in tiles on the model from its frame (du along the Front model's
- * facing, dv up; B the Back model's, the Front one's when the data has none; D the facing-down clip's, played as `by` says) and that frame's place on the board from the root (`o`,
+ * facing, dv up; B the Back model's, the Front one's when the data has none; D the facing-down clip's or the Down model's, shown as `by` says) and that frame's place on the board from the root (`o`,
  * shared/shotFlight.js boardOffset), or null when absent or malformed.
  * @param {DataRec | null | undefined} m
  */

@@ -10,7 +10,8 @@ The points are Transforms of the battle model (chararts/<charId>.ab `DefaultSkin
 sit at a fixed spot of the skeleton. Their local position is in skeleton units × the SkeletonDataAsset `scale` (0.01):
 char_245_cello Front/SpecialPoint0 (0.602, 1.785) = bone F_Weapon_Chord (60.2, 178.5) in the Idle pose.
 
-Writes { charId: { muzzle | hit | head | sp<N>: { F?: point, B?: point } } } with point = { bone?: name, rot?: 1, ls?: 1 | 2, noFlip?: 1, skel?: 1, rz?: deg, sc?: [sx, sy], at: [x, y], fo: [dx, dy] }
+Writes { charId: { muzzle | hit | head | sp<N>: { F?: point, B?: point, D?: point } } } (D: the Down model of a three-faced
+summon, the client's ThreeFaceAnimator `_down`) with point = { bone?: name, rot?: 1, ls?: 1 | 2, noFlip?: 1, skel?: 1, rz?: deg, sc?: [sx, sy], at: [x, y], fo: [dx, dy] }
 (`at` in skeleton units, y up; `bone` the bone it follows, `rot` when it also turns with the bone, `ls` when it takes the
 bone's local scale (2: its world scale), `noFlip` when it does not follow the skeleton's flip; `skel` when it is a child
 of the skeleton's own Transform (Front / Back, not the switcher): the client faces a unit left by turning that Transform
@@ -152,7 +153,7 @@ def char_ids(client):
 
 
 def points_of(path, root=None, env=None, outer=None, frame=True):
-    """{ key: { F|B: point } } of one chararts bundle's DefaultSkin, or None without one; `root`: the animator of that
+    """{ key: { F|B|D: point } } of one chararts bundle's DefaultSkin, or None without one; `root`: the animator of that
     prefab (a token bundle and an owner's skinpack hold many); `env`: the bundle already loaded (UnityPy.load); `outer`:
     the charpack Graphic a chararts model is put under (graphic_frame); `frame` False: no `fo` (a skin model, whose
     Graphic is not read — nothing in the battle reads its points' place)."""
@@ -197,11 +198,11 @@ def points_of(path, root=None, env=None, outer=None, frame=True):
     def name_of(tr):
         return tt(tt(tr)['m_GameObject']['m_PathID'])['m_Name']
 
-    # the two-sided animator keeps one record per side (`_front` / `_back`: muzzlaTransform [sic], hitTransform,
+    # the two-sided animator keeps one record per side (`_front` / `_back`, a ThreeFaceAnimator's `_down` too: muzzlaTransform [sic], hitTransform,
     # headTransform, shadowTransform, specialPoint0…15); the one-sided SingleSpineAnimator (char_1012_skadi2) has the
     # same fields on itself (_muzzleTransform, _hitTransform, _headTransform, _specialPoint0…15), for both sides
     if '_front' in animator:
-        sides = [('F', animator.get('_front') or {}, ''), ('B', animator.get('_back') or {}, '')]
+        sides = [('F', animator.get('_front') or {}, ''), ('B', animator.get('_back') or {}, ''), ('D', animator.get('_down') or {}, '')]
         names = {'muzzle': 'muzzlaTransform', 'hit': 'hitTransform', 'head': 'headTransform'}
     else:
         # (EmptyAnimator / MeshAnimator: no face switcher, the same `_hitTransform`; EmptyAnimator's muzzle is `_muzzle`)
@@ -249,7 +250,7 @@ def points_of(path, root=None, env=None, outer=None, frame=True):
                 pt['fo'] = frame_offset(objs, tt, tt(tr)['m_Father']['m_PathID'], outer)
             for s1 in side:
                 out.setdefault(key, {})[s1] = pt
-    return {k: {s1: v[s1] for s1 in ('F', 'B') if s1 in v} for k, v in out.items()} or None
+    return {k: {s1: v[s1] for s1 in ('F', 'B', 'D') if s1 in v} for k, v in out.items()} or None
 
 
 def is_skeleton(tt, go_mbs, tr):
@@ -409,7 +410,7 @@ def main():
         if pts:
             out[cid] = {k: pts[k] for k in sorted(pts)}
     doc = {'$comment': 'Operator model attach points (chararts DefaultSkin: Muzzle / HitPoint / HeadPoint / SpecialPointN, '
-                       'Front F / Back B): the Spine bone each follows and its spot in skeleton units (y up). Written by '
+                       'Front F / Back B / a three-faced summon\'s Down D): the Spine bone each follows and its spot in skeleton units (y up). Written by '
                        'tools/local-extract/char_points.py from the local client (local patch); the same table goes to '
                        'public/assets/local/fx/points.json for render/fxgame.js (an effect\'s _spawnLocation 3 / 8…).'}
     # one operator per line (a reviewable diff when the client changes)

@@ -2007,7 +2007,7 @@ function tokenBars(ctx, tokenId) {
 function tokenModelSize(ctx, tokenId) {
   const h = ctx.charPoints[tokenId]?.hit;
   if (!h) return {};
-  const scs = [h.F, h.B].filter(Boolean).map((p) => p.sc ?? [MODEL_SCALE_STANDARD, MODEL_SCALE_STANDARD]);
+  const scs = [h.F, h.B, h.D].filter(Boolean).map((p) => p.sc ?? [MODEL_SCALE_STANDARD, MODEL_SCALE_STANDARD]);
   const [sx, sy] = scs[0] ?? [MODEL_SCALE_STANDARD, MODEL_SCALE_STANDARD];
   if (!(sx > 0) || sx !== sy || scs.some((s) => s[0] !== sx || s[1] !== sy)) {
     throw new Error(`tokenModelSize: ${tokenId}: its hit point's frame scale ${JSON.stringify(scs)} (tools/assets/local-char-points.json) `
@@ -4432,16 +4432,16 @@ const mountTiles = (p, sc = null) => {
  * (char_points.py / enemy_bindings.py frame_offset — an operator's or token's FaceSwitcher under the Graphic turned X −30°,
  * 0.189 rows toward the camera; an enemy's Graphic place, 0.2 rows for most walkers, 0 for most flyers). The official
  * flight runs between the two points' map positions, which hold it (shared/shotFlight.js boardOffset, docs/rules/sim.md
- * 「투사체의 출발·도착 점」). `recs`: the point records it was measured on (`{ F?, B? }` of the table); throws on a record
- * without `fo` (a table older than it) or two sides that disagree.
+ * 「투사체의 출발·도착 점」). `recs`: the point records it was measured on (`{ F?, B?, D? }` of the table); throws on a record
+ * without `fo` (a table older than it) or sides that disagree.
  */
 function modelPoint(where, recs, F, B = null) {
-  const fos = [recs?.F, recs?.B].filter(Boolean).map((r) => r.fo);
+  const fos = [recs?.F, recs?.B, recs?.D].filter(Boolean).map((r) => r.fo);
   if (!fos.length || fos.some((f) => !Array.isArray(f) || f.length !== 2 || !f.every(Number.isFinite))) {
     throw new Error(`${where}: a model point without its frame place \`fo\` — run tools/local-extract/char_points.py / enemy_bindings.py again `
       + '(docs/rules/sim.md 「투사체의 출발·도착 점」)');
   }
-  if (fos.some((f) => f[0] !== fos[0][0] || f[1] !== fos[0][1])) throw new Error(`${where}: its Front and Back frames stand apart (${JSON.stringify(fos)}) — read it (modelPoint)`);
+  if (fos.some((f) => f[0] !== fos[0][0] || f[1] !== fos[0][1])) throw new Error(`${where}: its faces' frames stand apart (${JSON.stringify(fos)}) — read it (modelPoint)`);
   const o = fos[0].map((x) => Math.round(x * 1000) / 1000 || 0);
   return { F, ...(B && (B[0] !== F[0] || B[1] !== F[1]) ? { B } : {}), ...(o[0] || o[1] ? { o } : {}) };
 }
@@ -4493,14 +4493,14 @@ function opMounts(ctx, spine, shot, attackAnim) {
 
 /**
  * A posed point (mount-poses.mjs posedSides of entry `p`, skeleton units) → { F, B?, D?, by? } in tiles by the point record's frame scale:
- * `D` its spot in the ability's facing-down clip, when it has one, played as `by` says (shared/faceTurn.js facesDown).
+ * `D` its spot in the ability's facing-down clip or on a three-faced summon's Down model, when it has one, shown as `by` says (shared/faceTurn.js facesDown).
  */
 function poseFrom(ctx, spine, p, row) {
   const point = p.point, pt = ctx.charPoints[spine]?.[point];
   const F = mountTiles(row.F, (pt?.F ?? pt?.B)?.sc), B = row.B ? mountTiles(row.B, (pt?.B ?? pt?.F)?.sc) : null;
   const m = modelPoint(`${spine} ${point}`, pt, F, B);
   // (a posed Back point that lands where the Front one does is still written: the pose table's rows as they were)
-  const D = row.D ? mountTiles(row.D, (pt?.F ?? pt?.B)?.sc) : null;
+  const D = row.D ? mountTiles(row.D, ((p.sides.D.on === 'D' ? pt?.D : null) ?? pt?.F ?? pt?.B)?.sc) : null;
   return { ...m, ...(B && !m.B ? { B } : {}), ...(D ? { D, by: p.sides.D.by } : {}) };
 }
 
@@ -4512,7 +4512,7 @@ function alwaysInvincible(ctx, tokenId) {
 /** Whether a unit's hit point follows a bone (opHitAt has no spot for it). */
 function followsBone(ctx, spine) {
   const h = ctx.charPoints[spine]?.hit;
-  return !!(h?.F?.bone || h?.B?.bone);
+  return !!(h?.F?.bone || h?.B?.bone || h?.D?.bone);
 }
 
 /**
@@ -4530,6 +4530,8 @@ function opHitAt(ctx, spine) {
     throw new Error(`${spine}: ${h ? 'a hit point that follows a bone' : 'no hit point'} in tools/assets/local-char-points.json — `
       + 'tools/local-extract/char_points.py --id ' + spine + ' (docs/rules/sim.md 「투사체의 출발·도착 점」)');
   }
+  const D = h?.D ? face(h.D) : F;
+  if (!D || D[0] !== F[0] || D[1] !== F[1]) throw new Error(`${spine}: its Down model's hit point is not where the Front one's is — not modelled (opHitAt)`);
   return modelPoint(`${spine} hit`, h, F, B);
 }
 

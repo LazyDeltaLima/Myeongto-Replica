@@ -78,7 +78,7 @@ import { wornPrefabs } from './fxstatus.js';
 import { wallTiles } from './fx.js'; // local patch: 余 S3's wall tiles
 import { fxSpec } from './fx.js'; // local patch: the stand-in archetype of a kit fx event (standInOff)
 import { SHOT_HEIGHT } from './fx.js'; // local patch: a trail's start without a muzzle point
-import { boneMissing, heldAt, liftedPoint, loadPoints, mountSpawn, onModelPlane, planePoint, pointFlips, pointKey, pointOn, pointScale, pointTurn, pointUp, screenOffset } from './fxpoints.js'; // local patch: the model points of _spawnLocation 3 / 8…
+import { boneMissing, drawnFace, heldAt, liftedPoint, loadPoints, mountSpawn, onModelPlane, planePoint, pointFlips, pointKey, pointOn, pointScale, pointTurn, pointUp, screenOffset } from './fxpoints.js'; // local patch: the model points of _spawnLocation 3 / 8…
 import { GRAPHIC_TILT, takesGraphicTurn } from './fxpoints.js'; // 2026-10-22: an effect on a unit takes its Graphic's X −30°
 import { STANDARD_PLACE, modelOffset } from './fxpoints.js'; // 2026-10-22: 望's 棋子 model stands at its prefab's place (the ball)
 import { SKIN_EFFECTS_URL, SKIN_POINTS_URL, skinEffect, skinFile, skinShot } from './fxskin.js'; // 2026-11-17: a unit drawn in a skin
@@ -2409,7 +2409,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    */
   const mx = (v) => Number(v.x) + (Number(v.modelDX) || 0);
   /**
-   * The world point of a unit's model point `key` (muzzle, sp0…; its current skeleton's, front or back), or null.
+   * The world point of a unit's model point `key` (muzzle, sp0…; the skeleton's drawn now: front, back or down), or null.
    * @param {View} v
    * @param {{ x: number, y: number, z: number }} out
    */
@@ -2417,7 +2417,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     const entry = ptsOf(v)?.[key] || null;
     const sp = entry && v.actor?.spine, sk = sp?.skeleton;
     if (!sk || !v.screen?.s || !camRef || !sp.scale) return null;
-    const bone = pointOn(entry, sk, !!v.entryBack, boneAt);
+    const bone = pointOn(entry, sk, drawnFace(v), boneAt);
     if (!bone) return null;
     // the bone in the skeleton's own frame times the model's display scale, from the unit's root + body (not through the
     // display tree: an impostor-drawn model renders its skeleton elsewhere, units.js _updateImpostor). The scale is the
@@ -2529,10 +2529,10 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
         get x() { return at().x; }, get y() { return at().y; }, get z() { return at().z; },
         get alive() { return v.alive; }, get remove() { return v.remove; },
         get invalid() { return boneMissing(ptsOf(v)?.[key], v.actor?.spine?.skeleton); },
-        get rot() { return turns ? pointTurn(ptsOf(v)?.[key], v.actor?.spine?.skeleton, !!v.entryBack) : null; },
+        get rot() { return turns ? pointTurn(ptsOf(v)?.[key], v.actor?.spine?.skeleton, drawnFace(v)) : null; },
         // 2026-11-18 (official client, maintainer report): the point's y-180° flip facing left mirrors the effect every frame
-        get flip() { return turns && pointFlips(ptsOf(v)?.[key], v.actor?.spine?.skeleton, !!v.entryBack) ? drawnSide(v) : null; },
-        get scale() { return grows ? pointScale(ptsOf(v)?.[key], v.actor?.spine?.skeleton, !!v.entryBack) : null; },
+        get flip() { return turns && pointFlips(ptsOf(v)?.[key], v.actor?.spine?.skeleton, drawnFace(v)) ? drawnSide(v) : null; },
+        get scale() { return grows ? pointScale(ptsOf(v)?.[key], v.actor?.spine?.skeleton, drawnFace(v)) : null; },
         id: v.id, info: v.info,
       };
     }
@@ -2610,8 +2610,8 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       // 2026-10-25: held, it keeps its screen offset from the unit (fxpoints.js heldAt), not its world offset
       off = hold && !follow && camRef ? screenOffset(camRef, b0, p0) : null;
       if (spawn === 3) {
-        r0 = pointTurn(ptsOf(v)?.[key], v.actor?.spine?.skeleton, !!v.entryBack);
-        f0 = r0 != null && pointFlips(ptsOf(v)?.[key], v.actor?.spine?.skeleton, !!v.entryBack) ? drawnSide(v) : null;
+        r0 = pointTurn(ptsOf(v)?.[key], v.actor?.spine?.skeleton, drawnFace(v));
+        f0 = r0 != null && pointFlips(ptsOf(v)?.[key], v.actor?.spine?.skeleton, drawnFace(v)) ? drawnSide(v) : null;
       }
     };
     const held = () => heldAt(/** @type {Camera} */ (camRef), { x: ex(v), y: ey(v), z: (v.z || 0) + (v.hover || 0) }, /** @type {{ du: number, dv: number }} */ (off), h);
@@ -5680,7 +5680,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       // (fxpoints.js pointUp)
       const ground = tgt && { get x() { return mx(tgt); }, get y() { return tgt.y; }, get z() { return (tgt.z || 0) + (tgt.hover || 0); },
         get alive() { return tgt.alive; }, get remove() { return tgt.remove; }, id: tgt.id };
-      const up = tgt && pointUp(ptsOf(src)?.muzzle, /** @type {View} */ (src).actor?.spine?.skeleton, !!/** @type {View} */ (src).entryBack, drawnSide(src));   // (src: lemuenOn)
+      const up = tgt && pointUp(ptsOf(src)?.muzzle, /** @type {View} */ (src).actor?.spine?.skeleton, drawnFace(src), drawnSide(src));   // (src: lemuenOn)
       // 2026-11-17 (docs/rules/render.md 「스킨 모델 소재」): all of them, and her shells, are hers (the aim projectile's and her
       // buffs' source) — drawn in a skin, the skin's pairs (spawn `hook`; no fake projectile replaces projectile_chr_lemuen_s3_aim)
       for (const n of ['lemuen_skill_03_crosshair_01', 'lemuen_skill_03_trail_01', 'lemuen_skill_03_crosshair_range', 'lemuen_skill_03_crosshair_02']) {

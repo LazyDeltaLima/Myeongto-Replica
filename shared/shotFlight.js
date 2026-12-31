@@ -35,10 +35,10 @@ function shotFacing(dir, dx = 0, dy = 0) {
 
 /**
  * The model side a facing shows: { lr: ±1 (mirrored when −1), back: the Back model }, and for a unit deployed toward `dir` whether the
- * ability that lets a shot go at point `m` plays its facing-down clip (`down`: the point's `by`, on the Front model).
+ * ability that lets a shot go at point `m` plays its facing-down clip, or the model shows its Down face (`down`: the point's `by`).
  * @param {import('./faceTurn.js').FaceState} f @param {ModelPoint | null} [m] @param {string | null} [dir]
  */
-const sideOf = (f, m = null, dir = null) => ({ lr: f.lr < 0 ? -1 : 1, back: f.ud === 'UP', down: !!m?.D && facesDown(m.by, dir, f.dir4) });
+const sideOf = (f, m = null, dir = null) => ({ lr: f.lr < 0 ? -1 : 1, back: f.ud === 'UP', down: !!m?.D && facesDown(m.by, dir, f) });
 
 /**
  * The board offset [dx, dy] (columns, rows) from a unit's root of its model point `m` ({ F: [du, dv], B?: [du, dv], D?: [du, dv],
@@ -59,7 +59,7 @@ export function boardOffset(m, face) {
 
 /**
  * A model point of a unit: { F: [du, dv], B?: [du, dv], o?: [dx, dy] } (boardOffset); a shot's `from` also D: its spot in the ability's
- * facing-down clip, played as `by` says (faceTurn.js facesDown).
+ * facing-down clip or on a three-faced model's Down model, shown as `by` says (faceTurn.js facesDown).
  * @typedef {{ F?: number[], B?: number[], D?: number[], by?: string, o?: number[] }} ModelPoint
  */
 

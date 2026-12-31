@@ -701,7 +701,7 @@ export function clipSide(u, rec, to = u.face, was = u.face?.ud) {
   if (!s || !to) return SIDE;
   if (s.back && was === 'UP') { SIDE.dur = s.back.dur ?? SIDE.dur; SIDE.begin = s.back.begin ?? SIDE.begin; }
   // (a down clip is on the Front skeleton only: playing it turns the model there — `PlayAnimationInternal`)
-  if (s.down && facesDown(s.down.by, u.dir, to.dir4)) SIDE.hit = s.down.hit;
+  if (s.down && facesDown(s.down.by, u.dir, to)) SIDE.hit = s.down.hit;
   else if (to.ud === 'UP' && s.back && s.back.hit !== undefined) SIDE.hit = s.back.hit;
   return SIDE;
 }

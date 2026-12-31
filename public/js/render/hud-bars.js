@@ -78,7 +78,7 @@
 //   While its SP skill casts, the giant panel shows the cast's time left (default_sp_cast_slider) in that row's place.
 //   An enemy's record on our side (炎佑, the walkers) has the same bars — the client's class is Enemy — in the ally blue.
 
-import { loadPoints } from './fxpoints.js'; // the model's head point (the stored-charge mark)
+import { drawnFace, loadPoints, pointSides } from './fxpoints.js'; // the model's head point (the stored-charge mark)
 import { loadedTexture as texOf, textureFailed } from './url-texture.js';
 import { clamp, nowMs } from './util.js';
 
@@ -857,8 +857,8 @@ export const markRingAngle = (t) => -((((t % SKILL_MARK.turn) + SKILL_MARK.turn)
 const wallSec = () => (globalThis.performance?.now?.() ?? Date.now()) / 1000;
 /**
  * The points table of fxpoints.js by the members read here: per model, its head point's place per side.
- * @typedef {{ [model: string]: { head?: { F?: { at?: unknown }, B?: { at?: unknown } } } | undefined }} HeadPoints
- * @typedef {{ info?: { spine?: string | null, defId?: string } | null, entryBack?: unknown, spineReady?: unknown, modelSY?: number,
+ * @typedef {{ [model: string]: { head?: { F?: { at?: unknown }, B?: { at?: unknown }, D?: { at?: unknown } } } | undefined }} HeadPoints
+ * @typedef {{ info?: { spine?: string | null, defId?: string } | null, entryBack?: unknown, entryDown?: unknown, spineReady?: unknown, modelSY?: number,
  *   root?: { y: number } | null, body?: { y?: number } | null }} HeadView the unit view's members read (render/units.js)
  */
 /** @type {HeadPoints | null} */
@@ -871,7 +871,7 @@ loadPoints().then((/** @type {HeadPoints | null} */ p) => { markPoints = p; });
 export function headPointY(v, points = markPoints) {
   const e = v?.info && points?.[/** @type {string} */ (v.info.spine || v.info.defId)]?.head;
   // e is set only for a view (v?.info): the reads below are on that view
-  const side = e && (/** @type {HeadView} */ (v).entryBack ? e.B || e.F : e.F || e.B);
+  const side = e && pointSides(e, drawnFace(v))[0];
   const at = side?.at;
   if (!Array.isArray(at) || !Number.isFinite(at[1]) || !/** @type {HeadView} */ (v).spineReady || !Number.isFinite(/** @type {HeadView} */ (v).modelSY) || !/** @type {HeadView} */ (v).root) return null;
   return /** @type {{ y: number }} */ (/** @type {HeadView} */ (v).root).y + (/** @type {HeadView} */ (v).body?.y || 0) - at[1] * Math.abs(/** @type {number} */ (/** @type {HeadView} */ (v).modelSY));

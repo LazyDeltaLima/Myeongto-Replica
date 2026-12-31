@@ -7,6 +7,7 @@
 // Run: node --test test/content/op_ironmn.test.js
 
 import { test } from 'node:test';
+import { MODEL_PLANE_COS } from '../../shared/shotFlight.js';
 import assert from 'node:assert/strict';
 import { makeBattle, enemyRec } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
@@ -400,6 +401,23 @@ test('铁钳号·原型机\'s skill (5 SP, an enemy in its 3-13, flyers too): �
     assert.ok(rec?.from?.F && rec.speed === 10 && rec.face === 2 && rec.at > 0, `T${tier}: the crab's skill shot record`);
     assert.ok(cast[0].mount === 2 && cast[0].flight > 0, `T${tier}: the shot's point and flight ride the event`);
     assert.equal(h.eventsOf('fx').filter((x) => x[1] === 'aoe' && x[4].skill === 'ironmn:crab')[0]?.[4].src, u.id, `T${tier}: the blast names 白铁`);
+    done(h);
+  }
+});
+
+test('铁钳号·原型机\'s shot leaves the muzzle of the face it shows: the Down model\'s deployed facing down (docs/rules/sim.md 「투사체의 출발·도착 점」 쪽마다 제 클립)', () => {
+  for (const [dir, side, dr, dc] of [['RIGHT', 'F', 0, 2], ['UP', 'B', 2, 0], ['DOWN', 'D', -2, 0]]) {
+    const { h, devs } = field({ tier: 6, elite: true, skill: 2, row: 12, col: 3, pieces: [[10, 5, dir]] });
+    const [c] = devs;
+    const foe = h.spawn('enemy_dummy', { pos: [10 + dr, 5 + dc] });
+    c.skill.gainSp(99);
+    assert.ok(h.runUntil(() => h.eventsOf('fx').some((x) => x[1] === 'kitHit' && x[4].k === 'ironmn:crab'), 2), `${dir}: it shoots`);
+    const o = h.eventsOf('fx').find((x) => x[1] === 'kitHit' && x[4].k === 'ironmn:crab')[4];
+    const { from, speed } = c.def.skillShots.sktok_ironmn_pile3;
+    const p = from[side], hit = foe.hitAt ?? foe.def.hitAt;
+    const to = hit ? [hit.F[0] * (foe.lr < 0 ? -1 : 1) + (hit.o?.[0] ?? 0), hit.F[1] * MODEL_PLANE_COS + (hit.o?.[1] ?? 0)] : [0, 0];
+    const dx = foe.x + to[0] - c.x - p[0] - (from.o?.[0] ?? 0), dy = foe.y + to[1] - c.y - p[1] * MODEL_PLANE_COS - (from.o?.[1] ?? 0);
+    approx(o.flight, Math.hypot(dx, dy) / speed, `${dir}: the flight from its ${side} muzzle`, 1e-3);
     done(h);
   }
 });

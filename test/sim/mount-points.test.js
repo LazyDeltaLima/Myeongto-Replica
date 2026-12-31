@@ -140,6 +140,10 @@ describe('the side a shot leaves from', () => {
     from.by = 'deploy';
     near(u('RIGHT', 'DOWN'), 1, 'turned down: `by` deploy');
     near(u('DOWN', 'UP'), 3, 'deployed down: the down clip turns the model to its front');
+    from.by = 'third';
+    near(u('DOWN', 'DOWN'), 3, 'a three-faced model deployed down shows its Down face');
+    near(u('RIGHT', 'RIGHT'), 1, 'deployed to the side: the Front one');
+    near(u('DOWN', 'UP'), 2, 'turned up: the Back one');
   });
 
   test('every shot from a clip with another side has that side\'s pose in data/', () => {
@@ -167,6 +171,27 @@ describe('the side a shot leaves from', () => {
       assert.notDeepEqual(from.B, from.F, `${id} (${RULE})`);
       assert.ok(tokenModel(read('data/assets.json').tokens[id]).back, id);
     }
+  });
+
+  test('a three-faced summon (the client\'s ThreeFaceAnimator `_down`): every point of its Down model is in the table, and its shots leave that model\'s muzzle', () => {
+    const models = read('data/assets.json').tokens, points = read('tools/assets/local-char-points.json');
+    const three = Object.keys(models).filter((id) => tokenModel(models[id])?.down);
+    assert.ok(three.includes('token_10027_ironmn_pile3'), 'the known one is swept');
+    let shots = 0;
+    for (const id of three) {
+      for (const [k, p] of Object.entries(points[id])) assert.ok(!p.F || p.D, `${id} ${k}: no Down point — tools/local-extract/char_points.py --id ${id} (${RULE})`);
+      for (const d of dataDirs()) for (const f of ['tokens.json', 'backups.json']) {
+        const all = read(`${d}/${f}`), t = (f === 'backups.json' ? all.tokens : all)?.[id];
+        for (const s of Object.values(t?.skillShots ?? {})) {
+          if (!fliesFromPoint(s) || s.mount === 'HIT') continue;
+          shots++;
+          assert.ok(pair(s.from?.D) && s.from.by === 'third', `${d}/${f} ${id}: its shot has no Down pose (${RULE})`);
+          assert.notDeepEqual(s.from.D, s.from.F, id);
+          assert.equal(simdata.normMount(s.from).by, 'third');
+        }
+      }
+    }
+    assert.ok(shots > 0, 'a shot of one was read');
   });
 });
 

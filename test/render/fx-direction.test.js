@@ -118,13 +118,13 @@ test('pointTurn: the bone\'s world rotation (radians, y up) when the point turns
   const sk = { findBone: (n) => (n === 'F_Muzzle' || n === 'B_Muzzle' ? { getWorldRotationX: () => -90 } : null) };
   const entry = { F: { bone: 'F_Muzzle', rot: 1, at: [168, 230] }, B: { bone: 'B_Muzzle', rot: 1, at: [169, 243] } };
   // the runtime's y-down angle −90° is the client's +90° (her fan opens behind her — maintainer 2026-10-08)
-  assert.equal(pointTurn(entry, sk, false), Math.PI / 2);
-  assert.equal(pointTurn(entry, sk, true), Math.PI / 2);
-  assert.equal(pointTurn({ F: { bone: 'F_Muzzle', rot: 0 } }, sk, false), 0, 'a point that does not turn: its own rotation, 0');
-  assert.equal(pointTurn({ F: { at: [0, 400] } }, sk, false), 0, 'a fixed spot');
-  assert.equal(pointTurn({ F: { bone: 'F_Muzzle', rz: 90 } }, sk, false), Math.PI / 2, 'its authored turn (char_points.py `rz`)');
-  assert.equal(pointTurn({ F: { bone: 'F_Gone', rot: 1, rz: -45 } }, sk, false), -Math.PI / 4, 'a bone the skeleton lacks: the Transform keeps its own');
-  assert.equal(pointTurn(entry, null, false), null);
+  assert.equal(pointTurn(entry, sk, 'F'), Math.PI / 2);
+  assert.equal(pointTurn(entry, sk, 'B'), Math.PI / 2);
+  assert.equal(pointTurn({ F: { bone: 'F_Muzzle', rot: 0 } }, sk, 'F'), 0, 'a point that does not turn: its own rotation, 0');
+  assert.equal(pointTurn({ F: { at: [0, 400] } }, sk, 'F'), 0, 'a fixed spot');
+  assert.equal(pointTurn({ F: { bone: 'F_Muzzle', rz: 90 } }, sk, 'F'), Math.PI / 2, 'its authored turn (char_points.py `rz`)');
+  assert.equal(pointTurn({ F: { bone: 'F_Gone', rot: 1, rz: -45 } }, sk, 'F'), -Math.PI / 4, 'a bone the skeleton lacks: the Transform keeps its own');
+  assert.equal(pointTurn(entry, null, 'F'), null);
 });
 
 test('pointUp (2026-11-02, MountPoint.get_faceTo): the point Transform\'s up on the board — the bone\'s turn, its x mirrored facing left (2026-11-18), y × cos 30°', () => {
@@ -132,32 +132,32 @@ test('pointUp (2026-11-02, MountPoint.get_faceTo): the point Transform\'s up on 
   const c30 = Math.cos(Math.PI / 6);
   const at = (deg) => ({ findBone: (n) => (n === 'F_Muzzle' ? { getWorldRotationX: () => deg } : null) });
   const entry = { F: { bone: 'F_Muzzle', rot: 1 } };
-  assert.ok(near(pointUp(entry, at(0), false, 1), [0, c30]), 'an unturned gun: the board\'s y axis');
-  assert.ok(near(pointUp(entry, at(-90), false, 1), [-1, 0]), 'turned +90° (Unity): its up points left');
+  assert.ok(near(pointUp(entry, at(0), 'F', 1), [0, c30]), 'an unturned gun: the board\'s y axis');
+  assert.ok(near(pointUp(entry, at(-90), 'F', 1), [-1, 0]), 'turned +90° (Unity): its up points left');
   // facing left the client turns the skeleton's Transform y 180° (SpineAnimator.FlipSkeletonAnimation): the up's x mirrored
-  assert.ok(near(pointUp(entry, at(-90), false, -1), [1, 0]));
-  assert.ok(near(pointUp(entry, at(0), false, -1), [0, c30]));
-  assert.ok(near(pointUp({ F: { at: [0, 400] } }, at(-90), false, -1), [0, c30]), 'a point that does not turn: the Graphic\'s up');
+  assert.ok(near(pointUp(entry, at(-90), 'F', -1), [1, 0]));
+  assert.ok(near(pointUp(entry, at(0), 'F', -1), [0, c30]));
+  assert.ok(near(pointUp({ F: { at: [0, 400] } }, at(-90), 'F', -1), [0, c30]), 'a point that does not turn: the Graphic\'s up');
   // 2026-12-14: an authored turn (`rz`), mirrored facing left only under the skeleton's Transform (`skel`)
-  assert.ok(near(pointUp({ F: { at: [0, 400], rz: 90 } }, at(0), false, -1), [-1, 0]), 'beside the skeleton: not mirrored');
-  assert.ok(near(pointUp({ F: { at: [0, 400], rz: 90, skel: 1 } }, at(0), false, -1), [1, 0]), 'under the skeleton: mirrored');
-  assert.ok(near(pointUp(entry, null, false, 1), [0, c30]));
+  assert.ok(near(pointUp({ F: { at: [0, 400], rz: 90 } }, at(0), 'F', -1), [-1, 0]), 'beside the skeleton: not mirrored');
+  assert.ok(near(pointUp({ F: { at: [0, 400], rz: 90, skel: 1 } }, at(0), 'F', -1), [1, 0]), 'under the skeleton: mirrored');
+  assert.ok(near(pointUp(entry, null, 'F', 1), [0, c30]));
 });
 
 test('pointFlips (2026-11-18, official client SpineAnimator.FlipSkeletonAnimation; maintainer report: 고프닉 aura on his bag, 바르카리스 S2 weapon effect): an effect copying a turning point\'s rotation is mirrored facing left, the bone\'s turn inside', () => {
   const sk = { findBone: (n) => (n === 'F_FX' ? { getWorldRotationX: () => -106.6 } : null) };
-  assert.equal(pointFlips({ F: { bone: 'F_FX', rot: 1 } }, sk, false), true, 'a BoneFollower following its bone\'s rotation turns with the skeleton\'s y 180°');
-  assert.equal(pointFlips({ F: { bone: 'F_FX', rot: 0 } }, sk, false), false, 'beside the skeleton (the switcher\'s child)');
-  assert.equal(pointFlips({ F: { at: [0, 400] } }, sk, false), false);
+  assert.equal(pointFlips({ F: { bone: 'F_FX', rot: 1 } }, sk, 'F'), true, 'a BoneFollower following its bone\'s rotation turns with the skeleton\'s y 180°');
+  assert.equal(pointFlips({ F: { bone: 'F_FX', rot: 0 } }, sk, 'F'), false, 'beside the skeleton (the switcher\'s child)');
+  assert.equal(pointFlips({ F: { at: [0, 400] } }, sk, 'F'), false);
   // 2026-12-14 (official client BoneFollower.DoLateUpdate: no rotation without followBoneRotation): a child of the
   // skeleton's Transform turns with it all the same (char_points.py / enemy_bindings.py `skel`)
-  assert.equal(pointFlips({ F: { bone: 'F_FX', skel: 1 } }, sk, false), true, 'a BoneFollower without rotation under the skeleton');
-  assert.equal(pointFlips({ F: { at: [0, 400], skel: 1 } }, sk, false), true, 'a fixed spot under the skeleton');
-  assert.equal(pointFlips({ F: { bone: 'F_Gone', rot: 1 } }, sk, false), false, 'a bone the skeleton lacks, beside it');
-  assert.equal(pointFlips(null, sk, false), false);
+  assert.equal(pointFlips({ F: { bone: 'F_FX', skel: 1 } }, sk, 'F'), true, 'a BoneFollower without rotation under the skeleton');
+  assert.equal(pointFlips({ F: { at: [0, 400], skel: 1 } }, sk, 'F'), true, 'a fixed spot under the skeleton');
+  assert.equal(pointFlips({ F: { bone: 'F_Gone', rot: 1 } }, sk, 'F'), false, 'a bone the skeleton lacks, beside it');
+  assert.equal(pointFlips(null, sk, 'F'), false);
   // the cause (docs/rules/fx.md 「마운트 회전」): π − t unmirrored put 고프닉's glint left of his head, not on his bag
   assert.doesNotMatch(SRC, /Math\.PI - t\b/, 'a point\'s turn facing left is a mirror (pointFlips), not π − t — docs/rules/fx.md 「마운트 회전」');
-  assert.match(SRC, /get flip\(\) \{ return turns && pointFlips\(ptsOf\(v\)\?\.\[key\], v\.actor\?\.spine\?\.skeleton, !!v\.entryBack\) \? drawnSide\(v\) : null; \}/);
+  assert.match(SRC, /get flip\(\) \{ return turns && pointFlips\(ptsOf\(v\)\?\.\[key\], v\.actor\?\.spine\?\.skeleton, drawnFace\(v\)\) \? drawnSide\(v\) : null; \}/);
   assert.match(SRC, /if \(f && l\.inst\.unity\) l\.inst\.unity\.scale\.x = Math\.abs\(l\.inst\.unity\.scale\.x\) \* f;/);
   assert.match(SRC, /get flip\(\) \{ return at\.flip; \}/, 'onRootTile passes the flip on');
 });
@@ -165,20 +165,20 @@ test('pointFlips (2026-11-18, official client SpineAnimator.FlipSkeletonAnimatio
 test('pointScale (2026-10-27, BoneFollower.DoLateUpdate): the bone\'s local scale with `ls` 1, its world scale with 2, else 1; null without the bone', () => {
   const bone = { scaleX: 1.4, scaleY: 0.6, getWorldScaleX: () => 0.5, getWorldScaleY: () => 0.25 };
   const sk = { findBone: (n) => (n === 'F_Weapon' ? bone : null) };
-  assert.deepEqual(pointScale({ F: { bone: 'F_Weapon', rot: 1, ls: 1 } }, sk, false), [1.4, 0.6]);
-  assert.deepEqual(pointScale({ F: { bone: 'F_Weapon', ls: 2 } }, sk, false), [0.5, 0.25]);
-  assert.deepEqual(pointScale({ F: { bone: 'F_Weapon', rot: 1 } }, sk, false), [1, 1], 'no followLocalScale');
-  assert.deepEqual(pointScale({ F: { bone: 'F_Weapon2', ls: 1 }, B: { bone: 'F_Weapon', ls: 1 } }, sk, false), [1.4, 0.6], 'the other side\'s bone');
-  assert.equal(pointScale({ F: { at: [0, 400] } }, sk, false), null, 'a fixed spot');
-  assert.equal(pointScale({ F: { bone: 'F_Weapon', ls: 1 } }, null, false), null);
+  assert.deepEqual(pointScale({ F: { bone: 'F_Weapon', rot: 1, ls: 1 } }, sk, 'F'), [1.4, 0.6]);
+  assert.deepEqual(pointScale({ F: { bone: 'F_Weapon', ls: 2 } }, sk, 'F'), [0.5, 0.25]);
+  assert.deepEqual(pointScale({ F: { bone: 'F_Weapon', rot: 1 } }, sk, 'F'), [1, 1], 'no followLocalScale');
+  assert.deepEqual(pointScale({ F: { bone: 'F_Weapon2', ls: 1 }, B: { bone: 'F_Weapon', ls: 1 } }, sk, 'F'), [1.4, 0.6], 'the other side\'s bone');
+  assert.equal(pointScale({ F: { at: [0, 400] } }, sk, 'F'), null, 'a fixed spot');
+  assert.equal(pointScale({ F: { bone: 'F_Weapon', ls: 1 } }, null, 'F'), null);
   // fxgame: a `_followScale` mount reads it as `scale`
-  assert.match(SRC, /get scale\(\) \{ return grows \? pointScale\(ptsOf\(v\)\?\.\[key\], v\.actor\?\.spine\?\.skeleton, !!v\.entryBack\) : null; \}/);
+  assert.match(SRC, /get scale\(\) \{ return grows \? pointScale\(ptsOf\(v\)\?\.\[key\], v\.actor\?\.spine\?\.skeleton, drawnFace\(v\)\) : null; \}/);
 });
 
 test('a mounted effect with _keepOriginRotation 0 turns its root about the board normal every frame', () => {
   assert.match(SRC, /const turns = def\?\.mount && def\.mount\.keepOriginRotation === 0;/);
   // every frame (2026-10-10, official client: FollowMountPoint._FollowMountPoint each LateUpdate) — no first-frame copy
-  assert.match(SRC, /get rot\(\) \{ return turns \? pointTurn\(ptsOf\(v\)\?\.\[key\], v\.actor\?\.spine\?\.skeleton, !!v\.entryBack\) : null; \}/);
+  assert.match(SRC, /get rot\(\) \{ return turns \? pointTurn\(ptsOf\(v\)\?\.\[key\], v\.actor\?\.spine\?\.skeleton, drawnFace\(v\)\) : null; \}/);
   assert.doesNotMatch(SRC, /turn0 \?\?=/);
   assert.match(SRC, /if \(r != null && l\.inst\.nodes\?\.\[0\]\) l\.inst\.nodes\[0\]\.rotation\.set\(0, 0, r\);/);
   // the directional pick runs on every play()

@@ -16,10 +16,10 @@
 // strike lands (server/sim/ai.js attackTiming: the OnAttack frame `hit`, else the end of the clip; `_preDelay` when the ability
 // does not wait for the event), and writes the bone's spot in skeleton units (y up, the Front model facing right) to
 // tools/assets/op-mount-poses.json:
-//   { <spine id>: { "<clip>@<clip seconds>": { muzzle | sp<N>: { F?: [x, y], B?: [x, y] } } } }
+//   { <spine id>: { "<clip>@<clip seconds>": { muzzle | sp<N>: { F?: [x, y], B?: [x, y], D?: [x, y] } } } }
 // Each side is posed in the clip that side plays, at that clip's own strike (shotSides): the Back skeleton's OnAttack frame may
 // be another, a unit facing down may play the ability's down clip (on the Front skeleton) — so a row holds the sides that
-// need that clip and time (F the Front skeleton's, B the Back one's). tools/build-data.mjs reads it into
+// need that clip and time (F the Front skeleton's, B the Back one's, D a three-faced summon's Down one's). tools/build-data.mjs reads it into
 // the shots' `from` (opMounts).
 //
 // The target's end of the flight is its hit point (`Entity.hitMountPoint`). For an enemy whose hit point follows a bone
@@ -42,6 +42,7 @@ import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { multiHitTimes } from '../../server/sim/ai.js';
+import { pointSides } from '../../public/js/render/fxpoints.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const MOUNT_POSES_FILE = 'tools/assets/op-mount-poses.json';
@@ -98,8 +99,9 @@ export function sideClips(clip, role, backRole) {
 
 /**
  * The clip and time each other side of the model lets a shot go at, beside the Front one's `at` { clip, t } → { B?, D? }: B on the Back
- * skeleton (absent when `model` has none or it lacks the clip), D in the facing-down clip on the Front skeleton with `by` (sideClips).
- * `times` { back?, down? }: where that side's strike differs. `model` = { front, back? } of data/assets.json (their `animations`).
+ * skeleton (absent when `model` has none or it lacks the clip), D in the facing-down clip on the Front skeleton with `by` (sideClips),
+ * or in the same clip on the Down skeleton of a three-faced summon (`on` 'D', `by` 'third': shared/faceTurn.js facesDown).
+ * `times` { back?, down? }: where that side's strike differs. `model` = { front, back?, down? } of data/assets.json (their `animations`).
  */
 function shotSides(at, times, model, role, backRole, where) {
   if (!at || !model) return {};
@@ -113,6 +115,11 @@ function shotSides(at, times, model, role, backRole, where) {
     if (clips.size > 1 && by.size > 1) throw new Error(`${where}: facing-down clips ${[...clips].join(' / ')} by ${[...by].join(' / ')} — which one plays is not modelled (shotSides)`);
     out.D = { ...side(has[0][1], times?.down ?? at.t), by: ['deploy', 'face'].filter((w) => by.has(w)).join('+') };
     if (!out.D.by) throw new Error(`${where}: a facing-down clip by ${[...by].join(' / ')} — not modelled (shotSides)`);
+  }
+  if (model.down?.animations?.[at.clip] > 0) {
+    if (out.D) throw new Error(`${where}: a facing-down clip and a Down model — which one shows is not modelled (shotSides)`);
+    out.D = { ...side(at.clip, at.t), on: 'D', by: 'third' };
+    if (model.down.hits?.[at.clip]?.[0] !== model.front.hits?.[at.clip]?.[0]) throw new Error(`${where}: the Down model strikes in ${at.clip} at another time than the Front one — the shot's time is not modelled (shotSides)`);
   }
   return out;
 }
@@ -130,6 +137,9 @@ function ownPose(s, model, role, backRole, where) {
   return { clip: at?.clip ?? null, t: at?.t ?? null, key: at ? poseKey(at.clip, at.t) : null, sides: shotSides(at, s.atBy, model, role, backRole, where) };
 }
 
+/** The skeleton side `side` of a pose entry's `sides` is posed on: the Back one for B, the Front one (its facing-down clip) or the Down one for D. */
+const poseOn = (side, s) => s.on ?? (side === 'D' ? 'F' : side);
+
 /**
  * The posed spots of entry `p` (shotPoses / tokenShotPoses) in the table's rows of its model: { F, B?, D? }, or null when one of
  * them is not there (the table is older than the shots or clips).
@@ -138,10 +148,10 @@ export function posedSides(rows, p) {
   const F = p.key && p.point ? rows?.[p.key]?.[p.point]?.F : null;
   if (!F) return null;
   const out = { F };
-  for (const [side, on] of [['B', 'B'], ['D', 'F']]) {
+  for (const side of ['B', 'D']) {
     const s = p.sides?.[side];
     if (!s) continue;
-    out[side] = rows[s.key]?.[p.point]?.[on];
+    out[side] = rows[s.key]?.[p.point]?.[poseOn(side, s)];
     if (!out[side]) return null;
   }
   return out;
@@ -214,7 +224,7 @@ export function shotPoses(spine, shot, attackAnim, where = spine, model = null) 
  * Every pose a summon's skill shots need (data/tokens.json / backups.json `tokens[id].skillShots`, build-data tokenSkillShots:
  * the projectile its skill's own ability fires — 白铁's 铁钳号·原型机 sktok_ironmn_pile3 —, with the `clip` / `at` it leaves at):
  * [{ point, clip, t, key, sides, where, sid }] for the flying ones from a model point (a HIT one leaves its fixed hit point: no
- * pose). `model`: { front, back? } of its default model (tokenModel).
+ * pose). `model`: { front, back?, down? } of its default model (tokenModel).
  */
 export function tokenShotPoses(skillShots, where = '', model = null) {
   const out = [];
@@ -229,10 +239,10 @@ export function tokenShotPoses(skillShots, where = '', model = null) {
   return out;
 }
 
-/** A summon's default model record (data/assets.json `tokens[id]`: the client's `spineLocal`, else the public `spine`) as { front, back? }. */
+/** A summon's default model record (data/assets.json `tokens[id]`: the client's `spineLocal`, else the public `spine`) as { front, back?, down? }. */
 export function tokenModel(tok) {
   const sp = tok?.spineLocal ?? tok?.spine;
-  return sp ? { front: sp, ...(sp.back ? { back: sp.back } : {}) } : null;
+  return sp ? { front: sp, ...(sp.back ? { back: sp.back } : {}), ...(sp.down ? { down: sp.down } : {}) } : null;
 }
 
 /**
@@ -463,15 +473,16 @@ function loadRuntime() {
 function main() {
   const assets = JSON.parse(readFileSync(join(ROOT, 'data/assets.json'), 'utf8'));
   const points = JSON.parse(readFileSync(join(ROOT, POINTS_FILE), 'utf8'));
-  const need = new Map();   // spine → Map(key → { clip, t, points: Map(point → Set of the skeletons 'F' | 'B' it is posed on) })
+  const need = new Map();   // spine → Map(key → { clip, t, points: Map(point → Set of the skeletons 'F' | 'B' | 'D' it is posed on) })
   const problems = [];
   const want = (spine, p) => {
     if (!p.point) { problems.push(`${p.where}: a mount that is not a model point`); return; }
     if (!p.key) { problems.push(`${p.where}: no clip to pose`); return; }
     const m = need.get(spine) ?? new Map();
     need.set(spine, m);
-    for (const [on, at] of [['F', p], ['B', p.sides.B], ['F', p.sides.D]]) {
+    for (const [side, at] of [['F', p], ['B', p.sides.B], ['D', p.sides.D]]) {
       if (!at) continue;
+      const on = poseOn(side, at);
       const e = m.get(at.key) ?? { clip: at.clip, t: at.t, points: new Map() };
       m.set(at.key, e);
       e.points.set(p.point, (e.points.get(p.point) ?? new Set()).add(on));
@@ -556,10 +567,11 @@ function main() {
     // (a summon: its default model — the client's when the build has it, `spineLocal` and its `back`, as build-data tokenSpine
     // times it —, else the public one)
     const tok = sp ? null : assets.tokens?.[spine];
-    // (its Back model's files are in the group `<group>/back`: tools/assets/spine.mjs)
+    // (its Back / Down model's files are in the group `<group>/back` | `<group>/down`: tools/assets/spine.mjs)
     const local = (name, face = '') => (tok?.spineLocal && name ? localAssets?.groups?.[`${tok.spineLocal.group}${face}`]?.[name]?.path : null);
     const F = skeletonOf(sp ? sp.front?.skel : local(tok?.spineLocal?.skel) ?? tok?.spine?.skel);
     const B = skeletonOf(sp ? sp.back?.skel : local(tok?.spineLocal?.back?.skel, '/back') ?? tok?.spine?.back?.skel);
+    const D = skeletonOf(local(tok?.spineLocal?.down?.skel, '/down'));
     if (!F) { problems.push(`${spine}: no Front skeleton ${F === undefined ? 'on disk (npm run assets)' : 'in data/assets.json'}`); continue; }
     const pts = points[spine];
     const rows = {};
@@ -571,14 +583,13 @@ function main() {
         const pose = (m, face) => {
           if (!m) return null;
           const anim = m.data.findAnimation(e.clip);
-          if (!anim) { problems.push(`${spine}: ${face === 'F' ? 'Front' : 'Back'} skeleton has no clip ${e.clip}`); return null; }
-          // the point's own side first, then the other side's bone (render/fxpoints.js pointOn)
-          const mine = face === 'B' ? entry.B || entry.F : entry.F || entry.B;
-          const other = mine === entry.F ? entry.B : entry.F;
+          if (!anim) { problems.push(`${spine}: ${{ F: 'Front', B: 'Back', D: 'Down' }[face]} skeleton has no clip ${e.clip}`); return null; }
+          // the point's own side first, then the other sides' bones, as the view follows it
+          const sides = pointSides(entry, face), mine = sides[0];
           m.sk.setToSetupPose();
           anim.apply(m.sk, 0, e.t, false, null, 1, MixBlend.setup, MixDirection.mixIn);
           m.sk.updateWorldTransform();
-          const b = [mine, other].map((p) => (p?.bone ? m.sk.findBone(p.bone) : null)).find(Boolean);
+          const b = sides.map((p) => (p?.bone ? m.sk.findBone(p.bone) : null)).find(Boolean);
           if (!b) {
             // a point that follows no bone sits where the prefab put it
             if (!mine?.bone && Array.isArray(mine?.at)) return [round2(mine.at[0]), round2(mine.at[1])];
@@ -587,8 +598,8 @@ function main() {
           }
           return [round2(b.worldX), round2(yDown ? -b.worldY : b.worldY)];
         };
-        const f = on.has('F') ? pose(F, 'F') : null, bk = on.has('B') ? pose(B, 'B') : null;
-        if (f || bk) row[point] = { ...(f ? { F: f } : {}), ...(bk ? { B: bk } : {}) };
+        const f = on.has('F') ? pose(F, 'F') : null, bk = on.has('B') ? pose(B, 'B') : null, dn = on.has('D') ? pose(D, 'D') : null;
+        if (f || bk || dn) row[point] = { ...(f ? { F: f } : {}), ...(bk ? { B: bk } : {}), ...(dn ? { D: dn } : {}) };
       }
       rows[key] = row;
     }
@@ -600,7 +611,7 @@ function main() {
   }
   const head = {
     $comment: 'Where each operator\'s flying shot leaves its default model: the mount point\'s bone posed in the clip each '
-      + 'side plays at its strike, skeleton units (y up, the Front model facing right; F on the Front skeleton, B on the Back one); and where an enemy\'s hit point '
+      + 'side plays at its strike, skeleton units (y up, the Front model facing right; F on the Front skeleton, B on the Back one, D on a three-faced summon\'s Down one); and where an enemy\'s hit point '
       + 'that follows a bone stands in the first frame of each attack clip (enemy prefab keys, `hit`), and where an enemy\'s '
       + 'normal-attack shot leaves its model at the strike of each attack clip (`muzzle` | `sp<N>`). Written by tools/assets/'
       + 'mount-poses.mjs from the public battle Spine models, tools/assets/local-char-points.json and local-enemy-bindings.json; '
