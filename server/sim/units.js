@@ -338,7 +338,7 @@ export class Unit {
       spRecovery: Math.max(0, fin((b.spRecovery + a('spRecoveryFlat')) * m('spRecoveryMul'), 0)),
       spCostFlat: a('spCostFlat'),
       redeployMul: m('redeployMul'),
-      hpRegen: fin((b.hpRecoveryPerSec + a('hpRegen') + a('hpRegenRatio') * maxHp) * Math.max(0, 1 + a('hpRegenPct')), 0),
+      hpRegen: fin((b.hpRecoveryPerSec + a('hpRegen') + a('hpRegenRatio') * maxHp) * Math.max(0, 1 + a('hpRegenPct')) * m('hpRegenMul'), 0),
       shield,
       flags: flags || EMPTY,
     };

@@ -1517,7 +1517,8 @@ test('引星棘刺 S2: with no enemy in range the unit is thrown at the farthest
   const z = u.mem.zones[0];
   assert.ok(z, 'a unit was thrown');
   assert.deepEqual([z.y, z.x], [10, 5]);
-  assert.ok(z.vx > 0 && z.vy === 0, 'drifting away from her');
+  h.run(1);
+  assert.ok(z.x > 5 && z.y === 10, 'drifting away from her');
   clean(h);
 });
 

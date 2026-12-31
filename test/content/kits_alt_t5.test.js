@@ -41,6 +41,8 @@ function sel(h, id, skillId) {
 const bbOf = (u) => u.def.skill.bb;
 const tal = (u, i) => (u.def.raw.talents || []).find((t) => t.index === i)?.bb ?? {};
 const dealt = (h, u, f = () => true) => h.hooksOf('damaged').filter((c) => c.source === u && f(c));
+/** `tagged` of 无来源 damage: `u` has the credit alone. */
+const creditedTag = (h, u, tag, target = null) => h.hooksOf('damaged').filter((c) => c.credit === u && (c.dmg?.tags || []).includes(tag) && (!target || c.target === target));
 const tagged = (h, u, tag, target = null) => dealt(h, u, (c) => (c.dmg?.tags || []).includes(tag) && (!target || c.target === target));
 const heals = (h, u, f = () => true) => h.hooksOf('heal').filter((c) => c.source === u && f(c));
 const attacks = (h, u, f = () => true) => h.hooksOf('attack').filter((c) => c.attacker === u && f(c));
@@ -1399,7 +1401,8 @@ test('引星棘刺 S1 度算浪波: two alchemy units on one ally add their DEF 
   assert.ok(low.hp > low.s.maxHp * 0.3, 'and they restore its HP');
   // one unit runs out: the other's DEF stays
   mute(h, a); mute(h, b);
-  h.run(Math.max(0, za.dur - za.t) + 0.6);
+  assert.ok(h.runUntil(() => !a.mem.zones.includes(za), za.dur), 'it runs out');
+  h.step();
   assert.ok(!a.mem.zones.includes(za) && b.mem.zones.includes(zb), 'the elite\'s unit (7 s) outlasts the normal one (6 s)');
   assert.equal(low.s.def, 100 + bbOf(b).def, 'its DEF stays alone');
   h.run(zb.dur);
@@ -1498,30 +1501,30 @@ test('引星棘刺 S3 “我的海疆”: passive skill range; one area over the
     for (const t of thrown) approx(t[4].life, 0.5 + seas[0].dur, 'its reach effects end as the thrown unit stops, with the area');
     assert.equal(line[0][4].link, undefined, 'no special unit: no link');
     h.run(0.4);
-    assert.equal(tagged(h, u, 'mySea').length, 0, 'nothing before the area reaches (AttachToTarget _delayToStart 0.5)');
+    assert.equal(creditedTag(h, u, 'mySea').length, 0, 'nothing before the area reaches (AttachToTarget _delayToStart 0.5)');
     assert.equal(eIn.findBuff('thorn2:sea'), null, 'no debuff before it reaches');
     h.run(0.4);
     assert.ok(eIn.findBuff('thorn2:sea'), 'inside');
     approx(eIn.s.atk, 100 * (1 + bb.atk));
     approx(eIn.s.def, 100 * (1 + bb.def));
     approx(er.s.res, 50 * (1 + bb.magic_resistance), 'RES −%');
-    const first = tagged(h, u, 'mySea', eIn);
+    const first = creditedTag(h, u, 'mySea', eIn);
     assert.equal(first.length, 1, 'one burn: one area (the units do not each burn)');
     approx(first[0].amount, u.s.atk * bb.atk_scale, 'first burn');
-    assert.equal(tagged(h, u, 'mySea', eEdge).length, 1, 'a collider touching the pushed-out edge');
-    assert.equal(tagged(h, u, 'mySea', eOut).length, 0, 'past the push');
+    assert.equal(creditedTag(h, u, 'mySea', eEdge).length, 1, 'a collider touching the pushed-out edge');
+    assert.equal(creditedTag(h, u, 'mySea', eOut).length, 0, 'past the push');
     assert.ok(eBlk.blockedBy === h.unit('t_d') && eBlkOut.blockedBy === h.unit('t_e'), 'both held by their blockers');
-    assert.equal(tagged(h, u, 'mySea', eBlk).length, 1, 'blocked by an ally in the area (SelectorHitBehaviourWithAllyBlockedEnemy)');
-    assert.equal(tagged(h, u, 'mySea', eBlkOut).length, 0, 'blocked by an ally outside it');
+    assert.equal(creditedTag(h, u, 'mySea', eBlk).length, 1, 'blocked by an ally in the area (SelectorHitBehaviourWithAllyBlockedEnemy)');
+    assert.equal(creditedTag(h, u, 'mySea', eBlkOut).length, 0, 'blocked by an ally outside it');
     mute(h, u);
     h.run(bb.max_stack_cnt * bb.interval);
     approx(eIn.s.atk, 100 * (1 + bb.max_atk), 'max ATK cut');
     approx(eIn.s.def, 100 * (1 + bb.max_def), 'max DEF cut');
     approx(er.s.res, 50 * (1 + bb.max_magic_resistance), 'max RES cut');
-    approx(tagged(h, u, 'mySea', eIn).at(-1).amount, u.s.atk * bb.max_atk_scale, 'max scale');
-    const turns = tagged(h, u, 'mySea', eIn).map((c) => Math.round(c.t * 30));
+    approx(creditedTag(h, u, 'mySea', eIn).at(-1).amount, u.s.atk * bb.max_atk_scale, 'max scale');
+    const turns = creditedTag(h, u, 'mySea', eIn).map((c) => Math.round(c.t * 30));
     assert.deepEqual([...new Set(turns.slice(1).map((t, i) => t - turns[i]))], [30], '30 steps apart (`_ignoreSmallEps`)');
-    assert.equal(tagged(h, u, 'mySea', eIn).length, bb.max_stack_cnt + 1, 'one burn per interval');
+    assert.equal(creditedTag(h, u, 'mySea', eIn).length, bb.max_stack_cnt + 1, 'one burn per interval');
     // projectile_delay_time (+ 心相's extension: t_a… stand in her range) from the reach, 0.5 s after the strike
     const dur = seas[0].dur;
     assert.ok(dur >= bb.projectile_delay_time, 'its time');
@@ -1550,8 +1553,8 @@ test('引星棘刺 S3: three tiles in a row are a 0.325-wide line (the middle on
     const line = h.eventsOf('fx').filter((x) => x[1] === 'seaArea');
     assert.deepEqual(line.map((x) => x[4].pts), [[[3, 10], [7, 10]]], 'the line from end to end (the middle tile dropped)');
     h.run(1);
-    assert.equal(tagged(h, u, 'mySea', eNear).length, 1, '0.25 off the line: the collider (0.1) reaches its half width 0.1625');
-    assert.equal(tagged(h, u, 'mySea', eOff).length, 0, '0.3 off the line: outside');
+    assert.equal(creditedTag(h, u, 'mySea', eNear).length, 1, '0.25 off the line: the collider (0.1) reaches its half width 0.1625');
+    assert.equal(creditedTag(h, u, 'mySea', eOff).length, 0, '0.3 off the line: outside');
     done(h);
   }
 });
@@ -1576,9 +1579,9 @@ test('引星棘刺 S3: her tile alone is a point — the enemies touching it and
     assert.ok(eBlk.blockedBy === u && eOn.blockedBy !== u && eOff.blockedBy !== u, 'she blocks the first only');
     assert.ok(Math.hypot(eBlk.x - u.x, eBlk.y - u.y) > 0.35, 'held off the point (its 0.1 collider does not touch it)');
     assert.ok(Math.hypot(eOn.x - u.x, eOn.y - u.y) <= 0.1, 'the second stands on her tile\'s centre');
-    assert.equal(tagged(h, u, 'mySea', eOn).length, 1, 'its 0.1 collider touches the point');
-    assert.equal(tagged(h, u, 'mySea', eBlk).length, 1, 'blocked by her (her 0.25 collider touches the point)');
-    assert.equal(tagged(h, u, 'mySea', eOff).length, 0, 'neither on the point nor blocked by her');
+    assert.equal(creditedTag(h, u, 'mySea', eOn).length, 1, 'its 0.1 collider touches the point');
+    assert.equal(creditedTag(h, u, 'mySea', eBlk).length, 1, 'blocked by her (her 0.25 collider touches the point)');
+    assert.equal(creditedTag(h, u, 'mySea', eOff).length, 0, 'neither on the point nor blocked by her');
     done(h);
   }
 });
@@ -1887,6 +1890,79 @@ test('module "none": 缇缇 heals 50 % (not 60 %), 乌尔比安 no healing ×1.2
   assert.ok(h.runUntil(() => (thorn.mem.zones || []).length > 0, 5));
   h.run(0.5);
   assert.equal(thorn.findBuff('thorn2:module'), null, 'no ALC-X');
+  done(h);
+});
+
+// thorn2_s2_damage / thorn2_s3_enemy_buff: NoSourceDamage MAGICAL, `_attackType` BUFF, `_setOriginalSource` (docs/rules/sim.md
+// 「쏜즈 더 로드스타의 지속 피해는 무출처」)
+test('引星棘刺 S2 / S3: the damage over time has no source — her damage bonus and penetration do not count, the kill stays hers — and keeps her as its original source', () => {
+  for (const [skill, tag] of [['skchr_thorn2_2', 'alchemy'], ['skchr_thorn2_3', 'mySea']]) {
+    const h = run({
+      defs: { enemies: { enemy_dummy: dummy('enemy_dummy', { res: 50 }) }, chess: { t_a: ally('t_a') } },
+      units: [entry('chess_char_5_15_a', skill, { row: 10, col: 3 }), { chessId: 't_a', row: 10, col: 4 }],
+      enemies: [{ key: 'enemy_dummy', pos: [10, 4] }],
+    });
+    const u = sel(h, 'chess_char_5_15_a', skill), e = h.enemies()[0], bb = bbOf(u);
+    h.b.addBuff(u, { key: 'test:bonus', mods: { dmgDealtMul: 2, resIgnorePct: 1 } });
+    cast(h, u);
+    const ticks = () => creditedTag(h, u, tag, e);
+    assert.ok(h.runUntil(() => ticks().length > 0, 5), `${skill}: a tick`);
+    const [c] = ticks();
+    assert.equal(c.source, null, `${skill}: no source`);
+    assert.ok(c.dmg.originalSource && c.dmg.tags.includes('dot'), `${skill}: its original source, 持续伤害`);
+    approx(c.amount, u.s.atk * bb.atk_scale * (1 - e.s.res / 100), `${skill}: her bonus and penetration do not count`);
+    assert.ok(h.eventsOf('dmg').some((x) => x[5] === u.id || x[6] === u.id), `${skill}: the event still names her`);
+    e.hp = 1;
+    assert.ok(h.runUntil(() => !e.alive, 3));
+    assert.ok(h.hooksOf('kill').some((k) => k.victim === e && k.killer === u), `${skill}: the kill is hers`);
+    done(h);
+  }
+});
+
+test('引星棘刺 S2: each enemy has its own 1 s timer, the first tick a fresh random 0–1 s after its entry; the healing cut, the regeneration and the ticks are on exactly while inside, one per unit', () => {
+  // thorn2_s_2: AssignRandomValueToBB first_trigger_interval = Range(thorn2_autochess_delay_min 0, _max 1); thorn2_s2_heal `disableOverride`
+  const id = 'chess_char_5_15_a';
+  const h = run({
+    defs: { enemies: { g: dummy('g') }, chess: { t_a: ally('t_a') } },
+    units: [entry(id, 'skchr_thorn2_2', { row: 10, col: 3 }), { chessId: 't_a', row: 11, col: 5 }],
+    enemies: [0, 1, 2, 3].map(() => ({ key: 'g', pos: [10, 5] })),
+  });
+  const u = sel(h, id, 'skchr_thorn2_2'), a = h.unit('t_a'), es = h.enemies(), bb = bbOf(u);
+  for (const e of es) h.b.addBuff(e, { key: 'test:regen', mods: { hpRegen: 100 } });
+  cast(h, u);
+  assert.ok(h.runUntil(() => u.mem.zones?.length, 2), 'it reaches');
+  mute(h, u);
+  const z = u.mem.zones[0], t0 = h.b.time - h.b.dt;
+  h.step();
+  for (const e of es) {
+    approx(e.s.healingTakenMul, bb.heal_scale, 'healing cut in the step after the reach');
+    approx(e.s.hpRegen, 100 * (1 + bb.hp_recovery_per_sec), 'HP regeneration cut (HP_RECOVERY_PER_SEC FINAL_SCALER)');
+  }
+  approx(a.s.hpRegen, u.s.atk * bb.hp_recovery_per_sec_ratio_chr, 'the ally regenerates');
+  h.run(2.5);
+  const ticks = es.map((e) => creditedTag(h, u, 'alchemy', e).map((c) => c.t - t0));
+  const first = ticks.map((t) => t[0]);
+  assert.ok(first.every((t) => t >= 0 && t <= 1 + 3 * h.b.dt), `within 0–1 s: ${first}`);
+  assert.ok(new Set(first.map((t) => Math.round(t / h.b.dt))).size > 1, `each its own draw: ${first}`);
+  for (const t of ticks) approx(t[1] - t[0], 1, 'then every 1 s');
+  // out and in again
+  const e = es[0];
+  e.x = 12;
+  h.step(); h.step();
+  assert.equal(e.s.healingTakenMul, 1, 'gone as it leaves');
+  approx(e.s.hpRegen, 100);
+  // a second unit on them: the cuts multiply
+  h.b.removeBuff(u, 'test:mute');
+  u.skill.gainSp(1000);
+  assert.ok(h.runUntil(() => u.mem.zones.length === 2, 15), 'a second unit');
+  h.step();
+  approx(es[1].s.healingTakenMul, bb.heal_scale ** 2, 'one cut per unit');
+  mute(h, u);
+  assert.ok(h.runUntil(() => !u.mem.zones.length, 30), 'both stop');
+  h.step();
+  approx(es[1].s.healingTakenMul, 1, 'all let go');
+  approx(a.s.hpRegen, 0);
+  assert.ok(z.x > 5, 'it drifted away from her');
   done(h);
 });
 

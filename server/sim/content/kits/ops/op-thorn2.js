@@ -8,7 +8,7 @@ import {
   AURA_IV, AURA_DUR, RING1, num, on, talent, talentRec, traitBb, skillGrid, maxCharges, mods, isOp, selectedId, lazySkills,
   instantKind, whileOn, permBuff,
 } from '../shared/tier5.js';
-import { alchemyOut, farthestForward, throwShot, toggleBuff, shotRecord } from '../shared/tier1.js';
+import { alchemyOut, farthestForward, landedArea, throwShot, toggleBuff, shotRecord } from '../shared/tier1.js';
 import { attachPulses, stopSteps, waitTurns } from '../../../projectiles.js';
 import { hypot, roundHalfEven } from '../../../detmath.js';
 /** @import { KitFns } from '../shared/tier1.js' */
@@ -195,10 +195,25 @@ function roadTiles(battle, cnt) {
 /** @type {WeakMap<Battle, Map<number, { set: Set<number>, row: number[], col: number[] }>>} */
 const ROAD_CACHE = new WeakMap();
 
+/** thorn2_autochess_delay_min / _max (EnsureBlackboardDefaultValue, `overrideIfExists`). */
+const DELAY_MIN = 0, DELAY_MAX = 1;
+/** `disableOverride`: one instance per alchemy unit, none replaced. */
+const MANY = 99;
+const EPS = 1e-9;
+/** S2's zone fx is sent again every second, as the unit drifts and grows. */
+const RESEND_FRAMES = 30;
 /**
- * GuardZone: an S1 alchemy unit's zone on an ally's tile, from its reach. `atk`: the ATK cached as it was thrown (see `unitAtk`).
- * @typedef {{ type: 'guard', r: number, c: number, x: number, y: number, t: number, acc: number, dur: number, atk: number,
- *   key: string, defKey?: string }} GuardZone
+ * What her damage over time is: thorn2_s2_damage and thorn2_s3_enemy_buff deal it with NoSourceDamage (MAGICAL, `_attackType`
+ * BUFF, `_setOriginalSource` BUFF_SOURCE; `_ignoreCancelReasonMask` NONE: it can be dodged) — nothing of her stats scales it,
+ * hooks see no source, the kill and the stats stay hers.
+ */
+const DOT = Object.freeze({ type: 'arts', isSkill: true, sourceless: true, originalSource: true, showSource: true, ignoreSelect: true });
+
+/**
+ * An alchemy unit of S1 / S2 from its reach to its stop (`unit.mem.zones`); `key`: its zone fx's and its buffs' on allies.
+ * GuardZone: S1's, on an ally's tile. DriftZone: S2's, where it is now.
+ * @typedef {{ type: 'guard', r: number, c: number, x: number, y: number, dur: number, key: string }} GuardZone
+ * @typedef {{ type: 'drift', x: number, y: number, dur: number, key: string }} DriftZone
  * SeaZone: S3's area while it is out; it works on its own (attachPulses, in the cast).
  * @typedef {{ type: 'sea', anchors: Unit[], area: SeaArea, dur: number }} SeaZone
  */
@@ -209,14 +224,15 @@ const ROAD_CACHE = new WeakMap();
 export default {
   // ---------------------------------------------------------------------------------------------------------------
   // 引星棘刺 — S2 解构涌潮 (instant / 2 charges elite): throws an alchemy unit at the target: for 12/15 s ground enemies
-  // around it get healing ×0.5, take 120/140 % ATK arts per second, allies recover 12/15 % ATK per second; the unit drifts
+  // around it get healing and HP regeneration ×0.5 (a buff per unit: thorn2_s2_heal `disableOverride`, they multiply), take
+  // 120/140 % ATK arts per second, allies recover 12/15 % ATK per second; the unit drifts
   // along the throw direction and its radius grows, both for `remaining_time` s. S1's and S2's unit flies first (`throwUnit`):
   // its area works, and its `projectile_delay_time` runs, from its reach. T1 心相: ATK +10 %, +3 s when another op is in range.
   // T2 视界: allies ASPD +5, enemies −5 (doubled on straight roads ≥ 6 tiles). Module (elite): +0.1 SP/s with a unit out.
   // S1 度算浪波 (instant): an alchemy unit thrown at the ally in her range with the lowest HP ratio: for
   // projectile_delay_time s (+3 s 心相) allies on the landing tile and the 8 around it get DEF +def and recover
   // hp_recovery_per_sec_ratio × ATK per second. The recovery of S1 / S2 ("每秒回复/恢复相当于攻击力…的生命") is 生命回复速度,
-  // an hpRegen buff per alchemy unit set at each 1 s pulse until the next — the wording and blackboard key of 锡人 S2, whose
+  // an hpRegen buff per alchemy unit, on while the ally stands in it — the wording and blackboard key of 锡人 S2, whose
   // PRTS 备注 says "生命恢复的提供方式为增加目标的“生命回复速度”属性，不受治疗加成和禁疗影响" (the only other 炼金师): 不屈者 and
   // 禁疗 units recover too (community report: 炼金单元无法给不屈者等禁疗的干员提供生命恢复; it was a heal up to 0.2.1).
   // S3 “我的海疆”: passive — her range is the skill range; active
@@ -236,9 +252,10 @@ export default {
     // (thorn2_t_1 writes `projectile_delay_time` alone)
     const grow = r0 * num(bb.value), moveFor = num(bb.remaining_time, baseDur);
     const healMul = Math.max(0, num(bb.heal_scale, 1));
+    const regenMul = Math.max(0, 1 + num(bb.hp_recovery_per_sec));   // (HP_RECOVERY_PER_SEC and _BY_MAX_HP_RATIO FINAL_SCALER, the same value)
     // The ATK an alchemy unit works with is hers as it is thrown, kept for its whole life (projectile_chr_thorn2_s1 / _s2 /
     // _s3_polygon each carry `CacheAtkToBBBehaviour`, whose Init stores the owner's ATK as the projectile is made): a buff
-    // she gains or loses later does not reach a unit already out — each zone keeps it as `atk`. ALC-Y `uniequip_003_thorn2`
+    // she gains or loses later does not reach a unit already out. ALC-Y `uniequip_003_thorn2`
     // (CN 2.8.01) 特性 "每次投掷炼金单元的瞬间，攻击力提升至115%": thorn2_e_003[tr] multiplies that cached ATK by atk_up
     // (docs/rules/diy.md 「쏜즈 더 로드스타·르무엔 새 모듈」)
     const atkUp = num(traitBb(chess).atk_up, 1);
@@ -297,22 +314,74 @@ export default {
       b.data.list.push({ steps, until: battle.time + dur + battle.dt / 2 });   // (to the hit that renews it)
       refresh(e, b);
     };
+    /** A zone while it lasts (alchemyOut). @param {Unit} unit @param {GuardZone | DriftZone} z @returns {() => void} its end */
+    const openZone = (unit, z) => {
+      (unit.mem.zones ??= []).push(z);
+      return () => { unit.mem.zones = unit.mem.zones.filter((/** @type {object} */ x) => x !== z); };
+    };
     /**
-     * One tick (AURA_IV) of an S1 guard zone.
-     * @param {Battle} battle @param {Unit} unit @param {GuardZone} z
+     * S1's unit as it reaches: the allies on its tile and the 8 around hold thorns2_s_1[buff] (DEF and 生命回复速度) exactly while
+     * they stand there (AuraHitBehaviour, `_detachBuffsWhenTargetLeave`) — one per unit (`disableOverride`), so two units on one
+     * ally add up (PRTS 度算浪波 备注 「效果均可叠加」, GitHub #388).
+     * @param {Battle} battle @param {Unit} unit @param {GuardZone} z @param {number} atk the ATK cached as it was thrown (unitAtk)
      */
-    const tickGuard = (battle, unit, z) => {
-      const inZone = (/** @type {Unit} */ a) => Math.abs(a.tileR - z.r) <= 1 && Math.abs(a.tileC - z.c) <= 1;
-      const allies = battle.alliesFor(unit).filter(inZone);
-      // one DEF buff per alchemy unit, so two units on one ally add up (+60 +60; PRTS 度算浪波 备注 「效果均可叠加」,
-      // GitHub #388 — one shared key let the last unit's buff replace the other's)
-      z.defKey ??= `thorn2:bastion:${unit.id}:${unit.mem.bastionSeq = (unit.mem.bastionSeq ?? 0) + 1}`;
-      for (const a of allies) battle.addBuff(a, { key: z.defKey, duration: AURA_DUR, mods: mods({ defFlat: num(bb.def) }) });
-      if (z.acc >= 1 - 1e-9) {
-        z.acc -= 1;
-        const regen = z.atk * num(bb.hp_recovery_per_sec_ratio);   // 生命回复速度 (see the header)
-        if (regen > 0) for (const a of allies) battle.addBuff(a, { key: z.key, duration: 1 + 2 * battle.dt, source: unit, mods: { hpRegen: regen } });
-      }
+    const guardArea = (battle, unit, z, atk) => {
+      const buffMods = mods({ defFlat: num(bb.def), hpRegen: atk * num(bb.hp_recovery_per_sec_ratio) });
+      landedArea(battle, {
+        dur: z.dur,
+        look: () => battle.alliesFor(unit).filter((a) => Math.abs(a.tileR - z.r) <= 1 && Math.abs(a.tileC - z.c) <= 1),
+        enter: (a) => battle.addBuff(a, { key: z.key, source: unit, mods: buffMods }),
+        stay() {},
+        leave(a, buff) { if (buff) battle.removeBuff(a, buff); },
+        stop: openZone(unit, z),
+      });
+    };
+    /**
+     * S2's unit as it reaches: it drifts at (`vx`, `vy`) and grows for `remaining_time` s. A ground enemy inside holds thorn2_s_2:
+     * the healing cut, and thorn2_s2_damage whose 1 s timer runs from that enemy's entry — in this mode `AssignRandomValueToBB`
+     * sets its `first_trigger_interval` to the battle random's Range(thorn2_autochess_delay_min, _max) as it starts, so the first
+     * tick comes a fresh 0–1 s after each entry (docs/rules/sim.md 「틴맨 연금 장판은 적마다 타이머」: the same nodes). An ally
+     * inside holds thorn2_s_2[buff][ally], its 生命回复速度. All of it ends as they leave or the unit stops.
+     * @param {Battle} battle @param {Unit} unit @param {DriftZone} z @param {number} atk the ATK cached as it was thrown
+     * @param {number} vx @param {number} vy
+     */
+    const driftArea = (battle, unit, z, atk, vx, vy) => {
+      const x0 = z.x, y0 = z.y, R = battle.rect;
+      let r = r0, f = 0;   // (`f`: landedArea's count of the steps since the reach)
+      landedArea(battle, {
+        dur: z.dur,
+        look: () => {
+          f++;
+          const t = Math.min(f * battle.dt, moveFor);
+          z.x = Math.max(R.c0, Math.min(R.c1, x0 + vx * t));
+          z.y = Math.max(R.r0, Math.min(R.r1, y0 + vy * t));
+          r = r0 + grow * t;
+          if (f % RESEND_FRAMES === 0) battle.fx('zone', { x: z.x, y: z.y, id: unit.id, r, duration: Math.max(0, z.dur - f * battle.dt), key: z.key });
+          return battle.foesInRadius(z.x, z.y, r).filter((e) => !e.isFlying);
+        },
+        enter: (e, n) => ({
+          next: n * battle.dt + DELAY_MIN + (DELAY_MAX - DELAY_MIN) * battle.rng(),
+          cut: battle.addBuff(e, { key: 'thorn2:rot', refresh: 'independent', maxStacks: MANY, source: unit, mods: { healingTakenMul: healMul, hpRegenMul: regenMul } }),
+        }),
+        stay(e, st, n) {
+          if (n * battle.dt < st.next - EPS) return;
+          st.next += 1;
+          battle.dealDamage(unit, e, { ...DOT, amount: atk * num(bb.atk_scale), tags: ['dot', 'zone', 'alchemy'], moment: 'thorn2_s2_damage', k: 'thorn2:s2hit',
+            // thorn2_s2_damage: NoSourceDamage → CreateEffect → AlwaysNext → PlayAudio — a cancelled damage ends the list at the
+            // CreateEffect, before the AlwaysNext: no sound
+            voidK: [] });
+        },
+        leave(e, st) { if (st.cut) battle.removeBuff(e, st.cut); },
+        stop: openZone(unit, z),
+      });
+      const regen = atk * num(bb.hp_recovery_per_sec_ratio_chr);   // 生命回复速度 (see the header)
+      if (regen > 0) landedArea(battle, {
+        dur: z.dur,
+        look: () => battle.alliesInRadius(z.x, z.y, r, null).filter((a) => battle.allySelectable(a, unit)),
+        enter: (a) => battle.addBuff(a, { key: `${z.key}:regen`, source: unit, mods: { hpRegen: regen } }),
+        stay() {},
+        leave(a, buff) { if (buff) battle.removeBuff(a, buff); },
+      });
     };
     return {
       skills: lazySkills({
@@ -331,10 +400,10 @@ export default {
             // — set up as its trigger's (skills.js trigAllyTargets)
             const t = skill.trigAllyTargets(skill.cast?.trig, 1)?.[0];
             if (!t) return;
-            const key = `thorn2:guard:${unit.id}:${unit.mem.zoneSeq = (unit.mem.zoneSeq ?? 0) + 1}`;   // its regen buff ("效果均可叠加")
+            const key = `thorn2:guard:${unit.id}:${unit.mem.zoneSeq = (unit.mem.zoneSeq ?? 0) + 1}`;   // its buff ("效果均可叠加")
             const atk = unitAtk(unit);
             throwUnit(battle, unit, t, 0, { key, r: RING1, dur: num(bb.projectile_delay_time, 6) + extend(battle, unit), onReach: (x, y, dur) => {
-              (unit.mem.zones ??= []).push(/** @type {GuardZone} */ ({ type: 'guard', r: roundHalfEven(y), c: roundHalfEven(x), x, y, t: 0, acc: 0, dur, atk, key }));
+              guardArea(battle, unit, { type: 'guard', r: roundHalfEven(y), c: roundHalfEven(x), x, y, dur, key }, atk);
             } });
           },
         }),
@@ -384,7 +453,7 @@ export default {
               const steps = Math.min(maxSteps, hits++), foes = seaTargets(battle, area);
               for (const e of foes) if (e.alive) seaDebuff(battle, unit, e, steps, iv);
               const amount = atk * ramp(bb.atk_scale, bb.atk_scale_per_interval, bb.max_atk_scale, steps);
-              for (const e of foes) if (e.alive) battle.dealDamage(unit, e, { amount, type: 'arts', isSkill: true, tags: ['skill', 'mySea'], moment: 'thorn2_s3_enemy_buff' });
+              for (const e of foes) if (e.alive) battle.dealDamage(unit, e, { ...DOT, amount, tags: ['dot', 'zone', 'mySea'], moment: 'thorn2_s3_enemy_buff' });
             });
             /** @type {SeaZone} */
             const sea = { type: 'sea', anchors: ops, area, dur };
@@ -467,9 +536,9 @@ export default {
               // it drifts away from her deployment tile ("移动方向始终为远离棘刺部署位置中心的方向"): from where she stood at the throw to
               // where it reached (Thorn2S2AdvancedMovement.DealReached)
               const dx = x - x0, dy = y - y0, len = hypot(dx, dy) || 1;
-              const z = { x, y, vx: (dx / len) * speed, vy: (dy / len) * speed, t: 0, acc: 0, dur, atk, key };
-              (unit.mem.zones ??= []).push(z);
-              return { v: [z.vx, z.vy] };
+              const vx = (dx / len) * speed, vy = (dy / len) * speed;
+              driftArea(battle, unit, { type: 'drift', x, y, dur, key }, atk, vx, vy);
+              return { v: [vx, vy] };
             } });
           },
         }),
@@ -567,39 +636,6 @@ export default {
           if (g) { unit.rangeGrid = g; battle.refreshRange(unit); }
         }
         if (sp > 0) toggleBuff(battle, unit, 'thorn2:module', () => on(unit) && alchemyOut(battle), { spRecoveryFlat: sp });
-        // alchemy units keep working after she falls (they are already thrown)
-        battle.every(AURA_IV, () => {
-          const zones = unit.mem.zones;
-          if (!zones || !zones.length) return;
-          const R = battle.rect;
-          for (const z of zones) {
-            if (z.type === 'sea') continue;
-            z.t += AURA_IV;
-            z.acc += AURA_IV;
-            if (z.type) { tickGuard(battle, unit, z); continue; }
-            const step = Math.max(0, Math.min(AURA_IV, moveFor - (z.t - AURA_IV)));
-            z.x = Math.max(R.c0, Math.min(R.c1, z.x + z.vx * step));
-            z.y = Math.max(R.r0, Math.min(R.r1, z.y + z.vy * step));
-            const r = r0 + grow * Math.min(z.t, moveFor);
-            const foes = battle.foesInRadius(z.x, z.y, r).filter((e) => !e.isFlying);
-            for (const e of foes) battle.addBuff(e, { key: 'thorn2:rot', duration: AURA_DUR, mods: { healingTakenMul: healMul } });
-            if (z.acc >= 1 - 1e-9) {
-              z.acc -= 1;
-              for (const e of foes) battle.dealDamage(unit, e, { amount: z.atk * num(bb.atk_scale), type: 'arts', isSkill: true, tags: ['skill', 'alchemy'], moment: 'thorn2_s2_damage', k: 'thorn2:s2hit',
-                // thorn2_s2_damage: NoSourceDamage → CreateEffect → AlwaysNext → PlayAudio — a cancelled damage ends the list at the
-                // CreateEffect, before the AlwaysNext: no sound
-                voidK: [] });
-              const regen = z.atk * num(bb.hp_recovery_per_sec_ratio_chr);   // 生命回复速度 (see the header)
-              if (regen > 0) {
-                for (const a of battle.alliesInRadius(z.x, z.y, r, null)) {
-                  if (battle.allySelectable(a, unit)) battle.addBuff(a, { key: `${z.key}:regen`, duration: 1 + 2 * battle.dt, source: unit, mods: { hpRegen: regen } });
-                }
-              }
-              battle.fx('zone', { x: z.x, y: z.y, id: unit.id, r, duration: Math.max(0, z.dur - z.t), key: z.key });
-            }
-          }
-          unit.mem.zones = zones.filter((/** @type {{ type?: string, t: number, dur: number }} */ z) => z.type === 'sea' || z.t < z.dur - 1e-9);
-        }, { owner: unit });
       },
     };
   },

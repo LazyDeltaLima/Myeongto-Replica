@@ -89,7 +89,7 @@ test('引星棘刺 ALC-Y uniequip_003_thorn2 特性: her alchemy units work with
     t.skill.gainSp(999, 'test');
     assert.ok(t.skill.activate('manual'), t.skill.id);
     h.run(4);
-    const ticks = h.hooksOf('damaged').filter((c) => c.source === t && (c.dmg?.tags || []).includes('alchemy'));
+    const ticks = h.hooksOf('damaged').filter((c) => c.credit === t && (c.dmg?.tags || []).includes('alchemy'));
     assert.ok(ticks.length >= 2, `${moduleId}: the unit burns (${ticks.length})`);
     const scale = ds.getChess(THORN, { moduleId, skillIndex: 1 }).skill.bb.atk_scale;
     for (const c of ticks) approx(c.amount, t.s.atk * scale * up, `${moduleId}: a burn`);
@@ -133,7 +133,7 @@ test('引星棘刺: each alchemy unit (S1 / S2 / S3) keeps the ATK cached as it 
         : Array.from({ length: bb.max_stack_cnt + 1 }, (_, k) => Math.min(bb.max_atk_scale, bb.atk_scale + k * bb.atk_scale_per_interval));
       const from = (amount, atk) => scales.some((sc) => Math.abs(amount - atk * sc) <= 1e-6 * amount);
       const tag = skillIndex === 1 ? 'alchemy' : 'mySea';
-      const ticks = h.hooksOf('damaged').filter((c) => c.source === t && (c.dmg?.tags || []).includes(tag) && c.t > tBuff);
+      const ticks = h.hooksOf('damaged').filter((c) => c.credit === t && (c.dmg?.tags || []).includes(tag) && c.t > tBuff);
       assert.ok(ticks.filter((c) => from(c.amount, thrown)).length >= 2, `${t.skill.id}: the unit thrown before the buff burns on with the cached ATK (${ticks.map((c) => c.amount)})`);
       for (const c of ticks) assert.ok(from(c.amount, thrown) || from(c.amount, later), `${t.skill.id}: ${c.amount} from a cached ATK`);
     }
@@ -207,7 +207,7 @@ test('引星棘刺 ALC-Y stage 3 (规程): S3 “我的海疆”\'s area takes h
     const links = h.eventsOf('fx').filter((e) => e[1] === 'seaArea').map((e) => e[4].link ?? null);
     const extra = t.mem.thorn2Extra;
     h.run(2);
-    const burns = h.hooksOf('damaged').filter((c) => c.source === t && c.target === foe && (c.dmg?.tags || []).includes('mySea')).length;
+    const burns = h.hooksOf('damaged').filter((c) => c.credit === t && c.target === foe && (c.dmg?.tags || []).includes('mySea')).length;
     done(h);
     return { pts, links, extra, burns };
   };
