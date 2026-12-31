@@ -1023,7 +1023,7 @@ function kitRagingBoar(ab) {
         r.n++; r.next += iv;
         if (at - r.start < wait - 1e-9) continue;   // mhboar_t_predelay still on: the try fails
         r.stacks++;
-        b.addBuff(e, { key: KEY, persist: true, visible: true, mods: { moveMul: 1 + mul * r.stacks }, fxTag: 'buff:mhboar_t[core]' });
+        b.addBuff(e, { key: KEY, persist: true, visible: true, mods: { movePct: mul * r.stacks }, fxTag: 'buff:mhboar_t[core]' });
       }
       // Crash: units entering the aura while it walks on its own
       const now = new Set(areaAllies(b, e, e.x, e.y, MHBOAR_CRASH_RADIUS + ALLY_COLLIDER_RADIUS).filter((u) => b.grid.isLow(u.tileR, u.tileC)));

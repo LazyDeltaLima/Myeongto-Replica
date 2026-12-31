@@ -80,7 +80,7 @@ export default {
               if (!e.alive) continue;
               battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isAttack: true, isSkill: true, tags: ['skill'], k: [] });   // (its sound is the skill's own cue, not the mode's attack impact)
               n++;
-              if (e.alive && dur > 0) battle.addBuff(e, { key: DEBUFF, source: unit, duration: dur, refresh: 'replace', mods: { aspd, moveMul: Math.max(0, 1 + move) }, visible: true, tags: ['skill'] });
+              if (e.alive && dur > 0) battle.addBuff(e, { key: DEBUFF, source: unit, duration: dur, refresh: 'replace', mods: { aspd, movePct: move }, visible: true, tags: ['skill'] });
             }
             const k = Math.min(n, cap);
             if (k > 0 && per) battle.addBuff(unit, { key: ATK, mods: { atkPct: per * k }, data: { stacks: k }, tags: ['skill'] });

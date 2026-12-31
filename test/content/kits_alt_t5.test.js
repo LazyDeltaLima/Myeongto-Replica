@@ -310,7 +310,7 @@ test('烛煌 S2 沸血燎原: BAT +0.9 s, ATK +, 3 targets, −5 % max HP per at
     h.run(1.3);
     const g = e.findBuff(`blaze2:ground:${u.id}`);
     assert.ok(g, 'standing on a burning tile');
-    approx(g.mods.moveMul, 1 + bb.move_speed);
+    approx(g.mods.movePct, bb.move_speed);
     const ground = tagged(h, u, 'blazeGround', e);
     const arts = ground.find((c) => c.type === 'arts'), burn = ground.find((c) => c.type === 'element');
     approx(arts.amount, u.s.atk * bb.atk_scale, 'ground arts');
@@ -320,6 +320,29 @@ test('烛煌 S2 沸血燎原: BAT +0.9 s, ATK +, 3 targets, −5 % max HP per at
     assert.equal(e.findBuff(`blaze2:ground:${u.id}`), null, 'the tiles go out with the skill');
     done(h);
   }
+});
+
+// blaze2_s_2[on_tile] has one override key and no independentCharacterSource: two of them burn and slow an enemy once
+test('烛煌 S2 ×2: one burning-tile buff is on an enemy at a time — its slow and its damage once', () => {
+  const [id] = pair('03');
+  const h = run({
+    defs: { enemies: { enemy_dummy: dummy('enemy_dummy') } },
+    units: [entry(id, 'skchr_blaze2_2', { row: 10, col: 4 }), entry(id, 'skchr_blaze2_2', { row: 9, col: 4 })],
+    enemies: [{ key: 'enemy_dummy', pos: [10, 5] }],
+  });
+  const us = h.allies().filter((x) => x.defId === id);
+  assert.equal(us.length, 2);
+  h.step();
+  for (const u of us) cast(h, u);
+  const e = h.enemies()[0], raw = e.base.moveSpeed * e.base.moveRate, bb = bbOf(us[0]);
+  assert.ok(h.runUntil(() => us.every((u) => e.findBuff(`blaze2:ground:${u.id}`)), 8), 'on both burning tiles');
+  approx(e.s.moveSpeed, Math.max(raw * (1 + bb.move_speed), raw > 0 ? 0.1 : 0), 'slowed once');
+  const ticks = () => us.map((u) => tagged(h, u, 'blazeGround', e).filter((c) => c.type === 'arts').length);
+  const n0 = ticks();
+  h.run(3.05);
+  const n = ticks().map((x, i) => x - n0[i]);
+  assert.ok(n.includes(0) && Math.max(...n) >= 2, `one of the two burns it (${n})`);
+  done(h);
 });
 
 // official: the burning tile's BuffToEnemyTileListener validates the enemy (TargetValidator, advanced options, TARGET_FREE

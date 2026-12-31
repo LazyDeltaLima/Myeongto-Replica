@@ -73,7 +73,7 @@ test('S2: the disc flies 3 tiles ahead hitting every enemy around it on its way 
     assert.ok(discHits(h, edge).length === 1, `${id}: the one beside it too`);
     const slow = on.buffs.find((x) => x.key === 'bdhkgt_s_2');
     assert.ok(slow, `${id}: slowed`);
-    near(slow.mods.moveMul, 1 + b.move_speed, `${id}: move speed`);
+    near(slow.mods.movePct, b.move_speed, `${id}: move speed`);
     const swings = h.hooksOf('damaged').filter((c) => c.source === u && !c.dmg?.tags?.includes('bdhkgt:disc')).length;
     h.run(4.7);
     assert.equal(discHits(h, on).length, 5, `${id}: again 31 turns after the last (_keepAlreadyHitTime 1 s)`);   // (0.3 + 4.7 s: turns 0, 31, 62, 93, 124)

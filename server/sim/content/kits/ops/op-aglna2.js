@@ -532,7 +532,7 @@ export default {
             const keys = unit.rangeKeySet;
             for (const e of battle.enemies) {
               if (!e.alive || e.hidden || !e.isFlying || !keys || !bodyInRange(e, keys)) continue;
-              battle.applyStrongest(e, 'aglna2:airSlow', { duration: MOVE_CHECK * 2, value: slow, mods: (v) => ({ moveMul: 1 - v }), source: unit });
+              battle.applyStrongest(e, 'aglna2:airSlow', { duration: MOVE_CHECK * 2, value: slow, mods: (v) => ({ movePct: -v }), source: unit });
             }
           }
         }, { owner: unit });

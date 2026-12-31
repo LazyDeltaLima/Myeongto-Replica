@@ -127,7 +127,7 @@ const W_T1_HP = 0.5, FLKING_IGNITE_HP = 0.9;
 
 /** @param {AbState} ab @returns {EnemyAbility} */
 function kitDekght(ab) {
-  const rage = { atkPct: T(ab, 'triggerrage.atk') ?? 0, aspd: T(ab, 'triggerrage.attack_speed') ?? 0, moveMul: 1 + (T(ab, 'triggerrage.move_speed') ?? 0) };
+  const rage = { atkPct: T(ab, 'triggerrage.atk') ?? 0, aspd: T(ab, 'triggerrage.attack_speed') ?? 0, movePct: T(ab, 'triggerrage.move_speed') ?? 0 };
   /** @type {EnemyAbility} */
   const partnerRage = {
     otherDeath(c, b, e, a) {
@@ -480,7 +480,7 @@ function kitLeaderMisc(key, ab, e) {
           const reb = e2.mode === 'Reborn' || e2.mode === 'Reborn_Rush';
           const into = reb ? 'Reborn_Rush' : 'Default_Rush';
           if (mode(b, e2, into)) setForm(b, e2, into);
-          b.addBuff(e2, { key: 'ab:rush', duration: rush.bb.duration ?? 0, refresh: 'replace', visible: true, mods: { moveMul: 1 + (rush.bb.move_speed ?? 0) },
+          b.addBuff(e2, { key: 'ab:rush', duration: rush.bb.duration ?? 0, refresh: 'replace', visible: true, mods: { movePct: rush.bb.move_speed ?? 0 },
             onExpire: (/** @type {BuffTick} */ { battle }) => {
               if (!e2.alive || (e2.mode !== 'Reborn_Rush' && e2.mode !== 'Default_Rush')) return;
               const back = e2.mode === 'Reborn_Rush';
@@ -522,7 +522,7 @@ function kitLeaderMisc(key, ab, e) {
         mode(b, e2, 'Fly');   // enemy_balloon_s[fly] SwitchMode 1 for its flight (no attack ability), the first again as it ends
         setForm(b, e2, 'Fly');   // its clips Move_02 / Die_02 (render/units.js FORMS)
         b.addBuff(e2, {
-          key: 'ab:takeoff', duration: s.bb.duration ?? 0, flags: { unblockable: true, float: true, noDisplace: true }, mods: { moveMul: 1 + (s.bb['balloon_s[fly].move_speed'] ?? 0) }, visible: true,
+          key: 'ab:takeoff', duration: s.bb.duration ?? 0, flags: { unblockable: true, float: true, noDisplace: true }, mods: { movePct: s.bb['balloon_s[fly].move_speed'] ?? 0 }, visible: true,
           // its end is balloon_s[fly]'s ON_BUFF_FINISH, whose CreateEffect lays enemy_balloon_land_01_start_* on it (`buff` / `ev`:
           // render/fxgame.js ebuffSwitch, enemy-modes.json `buffEvent`)
           onExpire: (/** @type {BuffTick} */ { battle }) => { if (e2.alive) { mode(battle, e2, null); setForm(battle, e2, null, 'phase', { buff: 'balloon_s[fly]', ev: 1 }); battle.addBuff(e2, { key: 'ab:landing', duration: LANDING, flags: { unblockable: true }, mods: BRAKE }); } },
@@ -667,7 +667,7 @@ function kitLeaderMisc(key, ab, e) {
           b.fx('beam', { x: prev.x, y: prev.y, from: prev.id, to: cur.id, kind: 'chainBuff' });
           const flight = shoot(b, prev, cur, cb.proj, (o) => {
             if (ch.cut || !o || !o.alive) return;
-            b.addBuff(o, { key: 'ab:chainBuff', duration: bb.duration ?? 0, refresh: 'replace', visible: true, mods: { moveMul: 1 + (bb.move_speed ?? 0), aspd: bb.attack_speed ?? 0 } });
+            b.addBuff(o, { key: 'ab:chainBuff', duration: bb.duration ?? 0, refresh: 'replace', visible: true, mods: { movePct: bb.move_speed ?? 0, aspd: bb.attack_speed ?? 0 } });
             hop(o, near(b, e2, o.x, o.y, jump, seen));
           }, { source: e2 });
           ch.end = Math.max(ch.end, b.time + flight);
@@ -758,7 +758,7 @@ function kitUglyThing(ab) {
         /** @type {AttackProfile} */ (e.profile).noAttack = true;
         b.addBuff(e, {
           key: 'ab:pilot', persist: true, visible: true, interval: 1,
-          mods: { moveMul: 1 + run.spd, defFlat: run.def != null ? run.def - e.base.def : 0, resFlat: run.res != null ? run.res - e.base.res : 0 },
+          mods: { moveFlat: run.spd, defFlat: run.def != null ? run.def - e.base.def : 0, resFlat: run.res != null ? run.res - e.base.res : 0 },
           onTick: (/** @type {BuffTick} */ { battle, unit }) => { if (run.dmg > 0) battle.dealDamage(null, unit, { amount: run.dmg, type: 'true', tags: ['enemyAbility', 'pilotBurn'] }); },
         });
       },
@@ -1193,7 +1193,7 @@ function kitTranslator(ab, e) {
   const PRE = { fuchou: 'Mode_Fuchou_Passive', shushi: 'Mode_Shushi_Passive', youling: 'Mode_Youling_Passive' };
   const mods = (/** @type {string} */ pre) => ({
     hpFlat: t(`${pre}.max_hp`), atkFlat: t(`${pre}.atk`), defFlat: t(`${pre}.def`), resFlat: t(`${pre}.magic_resistance`),
-    moveMul: Math.max(0, 1 + t(`${pre}.move_speed`) / (e.def.moveSpeed || 1)), batPct: t(`${pre}.base_attack_time`) / (e.base.bat || 1),
+    moveFlat: t(`${pre}.move_speed`), batPct: t(`${pre}.base_attack_time`) / (e.base.bat || 1),
     massFlat: t(`${pre}.mass_level`),
   });
   const finish = (/** @type {Battle} */ b, /** @type {Unit} */ e2) => {
@@ -1474,6 +1474,6 @@ export const LEADER_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (Ob
     /** @type {AttackProfile} */ (e.profile).noAttack = true;
     mode(b, e, 'Speed');   // enemy_xdpeng_t[switch] SwitchMode 1: no attack ability
     setForm(b, e, 'Speed');   // Skills/switch's Die_3 (the egg breaks), then Idle_2 / Move_2 / Die_2 (render/units.js FORMS)
-    b.addBuff(e, { key: 'ab:noEgg', persist: true, visible: true, mods: { moveMul: 1 + (T(ab, 'speed.move_speed') ?? 0) } });
+    b.addBuff(e, { key: 'ab:noEgg', persist: true, visible: true, mods: { moveMul: T(ab, 'speed.move_speed') ?? 1 } });
   })],
 }));

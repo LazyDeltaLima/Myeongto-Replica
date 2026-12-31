@@ -366,10 +366,10 @@ test('喷气人 飞行模式 = 近地悬浮 + 不可阻挡 + 失衡免疫 (PRTS 
     units: [{ chessId: 't_wall', row: 9, col: 5 }], autoFinish: false, timeLimit: 60,
   });
   h.step();
-  // nearly still (speed × 1e-3), so it stays on the wall's tile; the ratios are its buffs' ΠmoveMul (the attribute
+  // nearly still (speed × 1e-3), so it stays on the wall's tile; the ratios are its buffs' (1 + ΣmovePct) × ΠmoveMul (the attribute
   // itself sits on the 移动速度 floor 0.1 at that speed, units.js MOVE_SPEED_MIN)
   const e = h.spawn(BALLOON, { pos: [9, 5], routeIndex: 0, mods: { speedMul: 1e-3, atkMul: 0 } });
-  const speed = () => aggregateMods(e.buffs).mul.moveMul ?? 1;
+  const speed = () => { const { add, mul } = aggregateMods(e.buffs); return (1 + (add.movePct ?? 0)) * (mul.moveMul ?? 1); };
   const fly = 1 + s.bb['balloon_s[fly].move_speed'];
   assert.ok(h.runUntil(() => !!e.findBuff('ab:takeoff'), s.initCooldown + 1), 'takes off when blocked');
   const t0 = h.b.time;

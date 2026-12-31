@@ -49,20 +49,21 @@ function ascalon(bb, chess, def) {
   const slow = Math.abs(num(t0.move_speed, -0.18)), ratio = num(t0.atk_ratio, 0.1);
   const maxStacks = Math.max(1, num(t0.max_stack_cnt, 3)), dur = num(t0.debuff_duration, 25);
   /** @param {Battle} battle @param {Unit} unit @param {Unit | null | undefined} e */
-  const judge = (battle, unit, e, n = 1) => {
+  const judge = (battle, unit, e, n = 1, pct = false) => {
     if (!e?.alive || e.side !== 'enemy') return;
     for (let i = 0; i < n; i++) {
-      const was = /** @type {BuffRec | null | undefined} */ (e.findBuff?.(dreadKey(unit)))?.stacks ?? 0;
+      const old = /** @type {BuffRec | null | undefined} */ (e.findBuff?.(dreadKey(unit))), was = old?.stacks ?? 0;
+      // −18 % a stack: ascln_t_1 gives it as a FINAL_SCALER, ascln_s_2[enemy]'s spread as a MULTIPLIER (`pct`) — one buff
+      // key, so the buff that made the first stack keeps its kind and the later ones only add stacks to it
+      const mods = old?.mods ?? (pct ? { movePct: -slow } : { moveScaler: -slow });
       const b = battle.addBuff(e, {
         key: dreadKey(unit), duration: dur, refresh: 'stack', stacks: 1, maxStacks, interval: 1, source: unit, visible: true,
-        mods: { moveMul: 1 - slow },
+        mods,
         onTick: ({ unit: t, buff }) => {
           if (!live(unit)) return;
           battle.dealDamage(unit, t, { amount: unit.s.atk * ratio * Math.max(1, buff.stacks || 1), type: 'arts', ignoreSelect: true, noCalc: true, tags: ['dot', 'talent', DREAD_TAG] });   // (ascln_t_1[debuff]: DamageViaAttr)
         },
       });
-      // linear −18 % per stack (not compounding)
-      if (b) { b.mods = { moveMul: Math.max(0.05, 1 - slow * Math.max(1, b.stacks || 1)) }; e.markDirty?.(); }
       // ascln_buff_01, and [max_eff] ascln_buff_02 at max_stack_cnt (render/fxstatus.js STACK_FX)
       if (b && b.stacks !== was) battle.fx('stacks', { x: e.x, y: e.y, id: e.id, src: unit.id, buff: b.key, n: b.stacks, max: maxStacks });
     }
@@ -147,7 +148,7 @@ function ascalon(bb, chess, def) {
           // … and its CreateEffect ascln_skill_02_death_01 on the dead enemy: a moment of the blow that felled it (render: the 'dmg' 9th field)
           battle.hitFx(e, 'ascln_s_2[enemy]', unit);
           for (const v of battle.foesInRadius(e.x, e.y, num(bb.range_radius, 1.3), true)) {
-            if (v !== e && !v.isFlying && canTargetEnemy(unit, v, ANY)) judge(battle, unit, v);
+            if (v !== e && !v.isFlying && canTargetEnemy(unit, v, ANY)) judge(battle, unit, v, 1, true);
           }
         }, { owner: unit });
       }

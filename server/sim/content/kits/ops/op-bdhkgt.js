@@ -72,7 +72,7 @@ export default {
             const live = () => up(unit) && skill.active && skill.activations === seq;
             const [y, x] = discTile(battle, unit);
             const stay = num(b2.projectile_delay_time), radius = num(b2.projectile_range), scale = num(b2.atk_scale);
-            const slowMul = Math.max(0, 1 + num(b2.move_speed)), slowFor = num(b2.slow_down_duration);
+            const slow = num(b2.move_speed), slowFor = num(b2.slow_down_duration);
             // the skill lasts until the disc is gone (it ends it below); a tick's rounding of each wait to spare
             const wait = stopSteps(preDelay) * TICK;
             skill.timeLeft = wait + shotPath(unit, discShot, { x, y }).flight + stay + 1;
@@ -92,7 +92,7 @@ export default {
                 for (const e of b.foesInColliderRadius(shot.x, shot.y, radius)) {
                   if (f < (next.get(e) ?? 0)) continue;
                   next.set(e, f + REHIT_TURNS);
-                  b.addBuff(e, { key: SLOW, source: unit, duration: slowFor, refresh: 'replace', mods: { moveMul: slowMul }, status: 'slow', visible: true, tags: ['skill'] });
+                  b.addBuff(e, { key: SLOW, source: unit, duration: slowFor, refresh: 'replace', mods: { movePct: slow }, status: 'slow', visible: true, tags: ['skill'] });
                   // the disc's `_effectsWhenHit`, whatever the damage comes to: on a cancelled hit too ('voidHit')
                   if (e.alive) b.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', isAttack: true, isSkill: true, tags: ['skill', 'bdhkgt:disc'], moment: DISC, momentOnVoid: true });
                 }

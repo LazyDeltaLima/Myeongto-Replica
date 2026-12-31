@@ -382,7 +382,7 @@ function kitFlameVine(ab) {
 /**
  * 元核孽生者 / 异光体孽生者 (prefab enm_pfb_17, 공식 클라에서 확인). dslntf_tr_1: the first damage taken — or a block by a
  * 赘生甲壳 (`ON_OWNER_BLOCKEE_CHANGED`, the blocker holding `trap_156_dsshell[core]`) — puts it in the 临战 state: move
- * speed × `0.move_speed`, mode `1` (its first mode's Combat is an EmptyActiveAbility: blocked by an operator, it does
+ * speed + `0.move_speed` (MULTIPLIER: 4 = ×5), mode `1` (its first mode's Combat is an EmptyActiveAbility: blocked by an operator, it does
  * not attack until hurt) and the PlayAudio `Awake`. Mode `1` carries two auras: talent `1`'s neural pulse and talent
  * `3`'s dslntf_s_1[block] — on each ally-side unit within `3.range_radius` (its collider met), every category and
  * profession; on a 赘生甲壳 (`[core]`) it takes `3.hp_ratio` of its own max HP as 真实 damage (DamageViaMaxHpRatio reads
@@ -395,7 +395,7 @@ function kitNucleus(ab) {
     if (st.on) return;
     st.on = true;
     // dslntf_tr_1[aura_effect] comes with it (overrideEffectKey enemy_dslntf_buff_03 on it: the buff's `fxTag`)
-    b.addBuff(e, { key: 'ab:combat', persist: true, visible: true, mods: { moveMul: T(ab, '0.move_speed') ?? 1 }, fxTag: 'buff:dslntf_tr_1[aura_effect]' });
+    b.addBuff(e, { key: 'ab:combat', persist: true, visible: true, mods: { movePct: T(ab, '0.move_speed') ?? 0 }, fxTag: 'buff:dslntf_tr_1[aura_effect]' });
     mode(b, e, '1');
     setForm(b, e, '1');   // the view's mode-1 clips (fx 'phase': Skill_Idle / Skill_Move / Skill_Attack)
     // dslntf_tr_1's PlayAudio `Awake` as it switches to mode 1 (sound only)

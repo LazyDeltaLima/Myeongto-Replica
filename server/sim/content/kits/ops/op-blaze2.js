@@ -3,6 +3,7 @@
 
 import { COLS, FATAL_PRIO, TICK } from '../../../constants.js';
 import { bodyInKeys } from '../../../body.js';
+import { leadsGroup } from '../../../buffs.js';
 import {
   AURA_IV, AURA_DUR, num, on, talent, traitBb, skillGrid, batPct, mods, selectedId, lazySkills, instantKind,
   skillRange, burstSpUp, elementHit, whileOn, burstDamageUp,
@@ -25,6 +26,8 @@ const DOWN_IMMUNE = new Set(['stun', 'freeze', 'sleep']);
 const INV_FLAGS = { undying: true, invulnerable: true, disarm: true, silence: true, noHeal: true, healFree: true, isolated: true };
 /** 烛煌 S3's bolt (its collider's radius is the splash around the target: PRTS 技能3 备注 "攻击溅射半径1.7"). */
 const S3_SHOT = 'projectile_chr_blaze2_s3';
+/** The client buff of S2's burning tile on an enemy (its slow and its damage), one override key. */
+const ON_TILE = 'blaze2_s_2[on_tile]';
 
 /** @type {KitFns} */
 export default {
@@ -65,8 +68,10 @@ export default {
       // an enemy that is only ALLY_TARGET_FREE in the client would burn there and is spared here — as critic.js bothSidesAt]
       for (const e of battle.enemies) {
         if (!e.alive || e.hidden || e.isFlying || e.s.flags.untargetable || !bodyInKeys(e, tiles)) continue;
-        battle.addBuff(e, { key: `blaze2:ground:${unit.id}`, duration: AURA_DUR, mods: { moveMul: Math.max(0, 1 + num(bb.move_speed)) } });
-        if (!dmgTick) continue;
+        // blaze2_s_2[on_tile] (its slow [slow] and its damage) has one override key and no independentCharacterSource: of
+        // several 烛煌's on one enemy the first is on (equal priorities)
+        const b = battle.addBuff(e, { key: `blaze2:ground:${unit.id}`, duration: AURA_DUR, group: ON_TILE, mods: { movePct: num(bb.move_speed) } });
+        if (!dmgTick || !b || !leadsGroup(e.buffs, b)) continue;
         const d = battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'arts', isSkill: true, tags: ['skill', 'blazeGround'] });
         if (d > 0 && e.alive) battle.dealDamage(unit, e, { type: 'element', element: 'burn', amount: d * num(bb.element_damage_scale), tags: ['skill', 'blazeGround'] });
       }

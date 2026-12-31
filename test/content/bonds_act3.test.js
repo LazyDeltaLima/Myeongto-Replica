@@ -1055,13 +1055,13 @@ test('规程 萨尔贡 6: a member\'s skill start lays 流沙 on the nearest gro
   const slow = Math.min(bb[`${pre}[slow].slow_max`], bb[`${pre}[slow].slow_base`] + bb[`${pre}[slow].slow_per_stack`] * L);
   const { h, s0, e, pid } = run(6);
   const buff = () => e.findBuff(`bond:sargon:sand:${pid}`);
-  close(buff()?.mods.moveMul, 1 - 2 * slow, 1e-9, '迟钝 ×2 while the member casts');
+  close(buff()?.mods.movePct, -2 * slow, 1e-9, '迟钝 ×2 while the member casts');
   h.run(1.05);
   const second = tagged(h, 'bond:sargon:sand');
   close(second.at(-1)?.amount, bb[`${pre}[mag_damage_2].magic_damage_base`] + bb[`${pre}[mag_damage_2].magic_damage_per_stack`] * L, 1e-6, '1 s arts while casting');
   h.b.emit('skillEnd', { unit: s0, skill: null, reason: 'test' });
   h.step();
-  close(buff()?.mods.moveMul, 1 - slow, 1e-9, '迟钝 once the skill ends');
+  close(buff()?.mods.movePct, -slow, 1e-9, '迟钝 once the skill ends');
   const before = tagged(h, 'bond:sargon:sand').length;
   h.run(4);
   const hits = tagged(h, 'bond:sargon:sand').slice(before);

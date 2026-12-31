@@ -70,7 +70,7 @@ function kitNscola(ab) {
       if (held(e) || e.blockedBy) a.n = 0;
       else if (a.n < max) a.n++;
       if (e.blockedBy) return;
-      if (a.n > 0 && ms > 0) b.addBuff(e, { key: 'ab:nscola', mods: { moveMul: 1 + ms * a.n }, persist: true });
+      if (a.n > 0 && ms > 0) b.addBuff(e, { key: 'ab:nscola', mods: { movePct: ms * a.n }, persist: true });
       else b.removeBuff(e, 'ab:nscola');
     },
   }];

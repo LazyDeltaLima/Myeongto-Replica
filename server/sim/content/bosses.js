@@ -1341,7 +1341,7 @@ export function setEchoForm(b, echo, form, hit = false) {
   ab.strikes = 0;
   // gold (Passion): ASPD +`1.attack_speed`; dark (Depression): ATK +`2.atk`, move speed +`2.move_speed` (official prefab
   // Modes/Depression Talents/2: MOVE_SPEED, MULTIPLIER +0.2 — until 2026-10-14 it was −20 %)
-  const mods = form === 'gold' ? { aspd: T(ab, '1.attack_speed') ?? 0 } : { atkPct: T(ab, '2.atk') ?? 0, moveMul: 1 + (T(ab, '2.move_speed') ?? 0) };
+  const mods = form === 'gold' ? { aspd: T(ab, '1.attack_speed') ?? 0 } : { atkPct: T(ab, '2.atk') ?? 0, movePct: T(ab, '2.move_speed') ?? 0 };
   b.addBuff(echo, { key: 'boss:echoForm', persist: true, visible: true, mods });
   // the model's form: the prefab mode Depression draws its own clip set (render/units.js FORMS), Passion the first one.
   // The mode itself (its attack Attack_B; acdums_t_1: SwitchMode on the last of `hit_times_to_switch` hits, `_restartFSM`

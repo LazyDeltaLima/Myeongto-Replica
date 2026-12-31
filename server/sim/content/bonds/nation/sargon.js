@@ -23,7 +23,7 @@ import * as S from '../../support/index.js';
 import * as items from '../../items.js';
 import { COLS, ROWS, TICK } from '../../../constants.js';
 import { num, reached } from '../shared.js';
-import { slowMods } from '../../../buffs.js';
+import { autoPriority, slowMods, SLOW_DOWN } from '../../../buffs.js';
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BondInstaller, BondTemplate, BondBb, BuffRec } from '../shared.js' */
@@ -259,7 +259,8 @@ function installSand(battle, pid, bb, members) {
       if (v !== s.slow) {
         s.slow = v;
         const cur = /** @type {BuffRec | null} */ (e.findBuff(key));
-        if (cur) { cur.mods = slowMods(v); e.markDirty(); } else battle.addBuff(e, { key, mods: slowMods(v), status: 'slow', fxTag: SAND_SLOW_FX });
+        if (cur) { cur.mods = slowMods(v); cur.groupPrio = autoPriority(v); e.markDirty(); }
+        else battle.addBuff(e, { key, mods: slowMods(v), group: SLOW_DOWN, groupPrio: autoPriority(v), status: 'slow', fxTag: SAND_SLOW_FX });
       }
       if (t >= s.nextMag - 1e-9) {
         s.nextMag += Math.max(TICK, part(bb, 'mag_damage', 'interval', 5));

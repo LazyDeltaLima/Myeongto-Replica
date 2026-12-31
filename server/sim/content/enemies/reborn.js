@@ -443,7 +443,7 @@ function kitShellEater(ab) {
  * will breed — `0.enemy_1` with `0.prob1`, else `0.enemy_2` with `0.prob2`, else `0.enemy_3` — and puts on the matching
  * dsfull_tr_1[derived][1] / [2] / [3] (their overrideEffectKey enemy_dsfull_buff_01 / _04 / none show which: the buff's
  * `fxTag`); knocked out (that buff's ON_OWNER_KILLED, no death-reason check), that monster where it fell, on its route,
- * whose move speed × (1 + `0.move_speed`) for good (dsfull_tr_1[speed_up], MOVE_SPEED MULTIPLIER).
+ * whose move speed gets +`0.move_speed` for good (dsfull_tr_1[speed_up], MOVE_SPEED MULTIPLIER).
  * @type {AbKit}
  */
 function kitBreeder(ab) {
@@ -460,7 +460,7 @@ function kitBreeder(ab) {
       if (!key) return;
       // dsfull_tr_1[derived]: `_passableMask` NONE (any tile), `_randomOffsetBound` 0
       for (const o of spawnChildren(b, e, key, n, { route: remainingRoute(e), pos: [e.y, e.x], spot: { bound: 0, walk: false } })) {
-        b.addBuff(o, { key: 'ab:dsfullSpeed', persist: true, visible: true, mods: { moveMul: 1 + spd } });
+        b.addBuff(o, { key: 'ab:dsfullSpeed', persist: true, visible: true, mods: { movePct: spd } });
       }
     },
   }];

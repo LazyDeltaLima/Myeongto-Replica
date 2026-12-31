@@ -102,7 +102,7 @@ test('S2 慈悲愿景: one blast on every enemy of her range (arts, debuff), ATK
     for (const [i, e] of foes.entries()) assert.ok(e.hp <= hp[i] - atk0 * bb.atk_scale + 1e-6, `${id}: foe ${i} blasted`);
     const d = foes[0].findBuff('amiya3_s_2[debuff]');
     assert.equal(d?.mods.aspd, bb['amiya3_s_2[debuff].attack_speed'], `${id}: ASPD down`);
-    approx(d.mods.moveMul, 1 + bb['amiya3_s_2[debuff].move_speed'], `${id}: move down`);
+    approx(d.mods.movePct, bb['amiya3_s_2[debuff].move_speed'], `${id}: move down`);
     approx(u.findBuff('amiya3_s_2[atk]').mods.atkPct, bb.atk * bb.max_stack_cnt, `${id}: 7 hit, capped at max_stack_cnt`);
     // the mode after it: true damage, two targets at once
     const trueHits = new Map();

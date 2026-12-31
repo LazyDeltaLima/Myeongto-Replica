@@ -215,15 +215,14 @@ describe('望 kit — maintainer decisions 2026-10-07 (op-wang.js)', () => {
         const b = e.buffs.find((x) => x.key === 'wang:slow');
         if (!b) continue;
         most = Math.max(most, b.data.list.length);
-        // (speed 0: no floor to raise) the stage = max(0, 1 + Σ)
-        if (Math.abs(b.mods.moveMul - Math.max(0, 1 + b.data.list.reduce((n, x) => n + x.v, 0))) > 1e-9) okMul = false;
+        if (Math.abs(b.mods.movePct - b.data.list.reduce((n, x) => n + x.v, 0)) > 1e-9) okMul = false;
       }
     });
     // (each return re-arms 30 frames after its link: client `_tokenStoneExplodeDelay`)
     for (let i = 0; i < 15 * 30; i++) { h.b.players[0].dp = 99; h.step(1); }
     assert.ok(trapHitsFrom(h, 9, 6) >= 6, `the 9,6 stone went off again and again (${trapHitsFrom(h, 9, 6)})`);
     assert.ok(most >= 2, `an enemy carried ≥ 2 stacks at once (${most})`);
-    assert.ok(okMul, 'stage = max(0, 1 + Σ move_speed)');
+    assert.ok(okMul, 'its MULTIPLIER = Σ move_speed');
     assert.equal(h.hooksOf('statusApplied').filter((x) => x.status === 'slow').length, 0, 'no applyStatus slow');
   });
 

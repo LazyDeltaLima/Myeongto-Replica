@@ -258,7 +258,7 @@ function kitRush(ab, { prefix = 'rush.dlancer_t[trigger]', scaleKey = 'firstatta
       a.acc += dt;
       let grew = false;
       while (a.acc >= iv - 1e-9 && a.tries < max) { a.acc -= iv; a.tries++; a.n++; grew = true; }
-      if (grew) b.addBuff(e, { key: 'ab:rush', mods: { moveMul: 1 + ms * a.n }, persist: true, ...(fxTag ? { visible: true, fxTag } : {}) });
+      if (grew) b.addBuff(e, { key: 'ab:rush', mods: { movePct: ms * a.n }, persist: true, ...(fxTag ? { visible: true, fxTag } : {}) });
     },
     struck(c, b, e, a) {
       if (!a.on) return;
@@ -344,7 +344,7 @@ function kitBus(ab, { camel = true } = {}) {
   const slow = (/** @type {Battle} */ b, /** @type {Unit} */ e, /** @type {BusAb} */ a) => {
     if (!camel) return;
     if (a.stacks <= 0) b.removeBuff(e, 'ab:bus');
-    else b.addBuff(e, { key: 'ab:bus', persist: true, mods: { moveMul: Math.min(1, Math.max(0, 1 + a.stacks * per)) } });
+    else b.addBuff(e, { key: 'ab:bus', persist: true, mods: { movePct: a.stacks * per } });
     // enemy_mntrjn_mark: the Spine skin by the stack count — default, Half (half_cnt), Full (max_cnt) — as the model form
     // 'half' / 'full' (render/units.js SKIN_FORMS); a silent 'phase' fx (render/fx/kinds.js SILENT_PHASES)
     const form = max > 0 && a.stacks >= max ? 'full' : a.stacks >= half ? 'half' : null;
@@ -861,7 +861,9 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
     // castStrikeAt): the skill's mode Run for good (its attack Attack_B) and the run
     atCastEvent(b, e, ab.sk.StartRun, () => {
       mode(b, e, 'Run');
-      b.addBuff(e, { key: 'ab:run', duration: s.block_free_time ?? 0, mods: { moveMul: 1 + (s.move_speed ?? 0) }, flags: { unblockable: true }, visible: true });
+      // its two buffs: trslim_t[block_free] for `block_free_time`, trslim_t[skill] (MOVE_SPEED FINAL_SCALER, INFINITY) for good
+      b.addBuff(e, { key: 'ab:run', duration: s.block_free_time ?? 0, flags: { unblockable: true }, visible: true });
+      b.addBuff(e, { key: 'ab:runSpeed', persist: true, mods: { moveMul: s.move_speed ?? 1 } });
     });
   }, { cond: (b, e) => e.hpRatio < 0.5 })],
   enemy_10027_vtsk: (ab) => [                                        // “帝国的甲胄” · entrance barrage around the highest-HP unit; ranged ×0.8; 3-hit charge attack

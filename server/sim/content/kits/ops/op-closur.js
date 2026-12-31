@@ -67,7 +67,7 @@ import { stepOf, STEP_PER_TICK } from '../shared/bounds.js';
 import { deckBuff, tacticalPoint } from '../shared/tier3.js';
 import { COLS, TAC_EXITS } from '../../../constants.js';
 import { isCharacter } from '../../../targeting.js';
-import { slowMods } from '../../../buffs.js';
+import { slowMods, SLOW_DOWN } from '../../../buffs.js';
 /** @import { KitFns, KitSpec } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -102,7 +102,7 @@ function slowdownStack(battle, unit, e, { step, maxStacks, cap, duration }) {
   const cur = e.mem[key];
   const n = Math.min(Math.max(1, Math.floor(maxStacks) || 1), (cur && cur.until > battle.time + 1e-9 ? cur.n : 0) + 1);
   e.mem[key] = { n, until: battle.time + duration };
-  battle.applyStrongest(e, SLOWDOWN, { duration, value: Math.min(cap > 0 ? cap : Infinity, step * n), source: unit, mods: slowMods });
+  battle.applyStrongest(e, SLOWDOWN, { duration, value: Math.min(cap > 0 ? cap : Infinity, step * n), source: unit, mods: slowMods, group: SLOW_DOWN });
 }
 
 /**

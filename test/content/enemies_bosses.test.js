@@ -844,13 +844,13 @@ test(`${nm('enemy_1275_dwlock_2')}: apoptosis on hit; DeathEye channels arts dam
 });
 
 for (const key of ['enemy_1439_dslntf', 'enemy_1439_dslntf_2']) {
-  test(`${nm(key)}: first damage ⇒ combat state (move ×${tb(key, '0.move_speed')}) and a neural pulse around it every s`, () => {
+  test(`${nm(key)}: first damage ⇒ combat state (move ×${1 + tb(key, '0.move_speed')}) and a neural pulse around it every s`, () => {
     const h = arena({ units: [{ chessId: 't_wall', row: 10, col: 5 }] });
     h.step();
     const e = put(h, key, [10, 7], { move: true });
     const v0 = e.s.moveSpeed;
     h.b.dealDamage(null, e, { amount: 1, type: 'true' });
-    approx(e.s.moveSpeed, v0 * tb(key, '0.move_speed'));
+    approx(e.s.moveSpeed, v0 * (1 + tb(key, '0.move_speed')), 1e-9, 'dslntf_tr_1[take_damage]: a MULTIPLIER');
     h.run(1.05);
     approx(h.unit('t_wall').elem.neural, e.s.atk * tb(key, '1.ep_damage_ratio'), 1e-6);
   });
@@ -1755,7 +1755,7 @@ test(`${nm(DL)}: a layer of move speed +${tb(DL, 'rush.dlancer_t[trigger].move_s
   h.run(14);
   const max = tb(DL, 'rush.dlancer_t[trigger].trig_cnt');
   assert.equal(p.mem.ab.list[0].n, max);
-  approx(p.findBuff('ab:rush').mods.moveMul, dlMul(max), 1e-9, 'capped at 25 layers');
+  approx(1 + p.findBuff('ab:rush').mods.movePct, dlMul(max), 1e-9, 'capped at 25 layers');
 });
 
 test(`${nm(DL)}: a stun or a 束缚 ends the acceleration — its speed back to the base, building up again only afterwards; a slow, a freeze or a sleep does not`, () => {
@@ -2262,7 +2262,7 @@ test(`${nm(YMTRO)}: knocked out, it drops its passengers on the centre of its ti
   assert.equal(o.route.legIdx, idx);
 });
 
-test(`${nm('enemy_10001_trslim')}: below half HP it runs (move ×${1 + skb('enemy_10001_trslim', 'StartRun').bb.move_speed}, unblockable ${skb('enemy_10001_trslim', 'StartRun').bb.block_free_time} s)`, () => {
+test(`${nm('enemy_10001_trslim')}: below half HP it runs for good (move ×${skb('enemy_10001_trslim', 'StartRun').bb.move_speed}), unblockable ${skb('enemy_10001_trslim', 'StartRun').bb.block_free_time} s`, () => {
   const h = arena();
   h.step();
   const e = put(h, 'enemy_10001_trslim', [10, 7], { move: true });
@@ -2272,7 +2272,10 @@ test(`${nm('enemy_10001_trslim')}: below half HP it runs (move ×${1 + skb('enem
   assert.ok(!e.s.flags.unblockable, 'not before its Skill_Begin clip has played (no attack event: the end of the cast)');
   h.run(strikeOf(e, 'StartRun'));
   assert.ok(e.s.flags.unblockable);
-  approx(e.s.moveSpeed, v * (1 + skb('enemy_10001_trslim', 'StartRun').bb.move_speed));
+  approx(e.s.moveSpeed, v * skb('enemy_10001_trslim', 'StartRun').bb.move_speed);   // trslim_t[skill]: a FINAL_SCALER, INFINITY
+  h.run(skb('enemy_10001_trslim', 'StartRun').bb.block_free_time + 0.1);
+  assert.ok(!e.s.flags.unblockable, 'blockable again');
+  approx(e.s.moveSpeed, v * skb('enemy_10001_trslim', 'StartRun').bb.move_speed, 1e-9, 'still running');
 });
 
 test(`${nm('enemy_10027_vtsk')}: entrance barrage (${skb('enemy_10027_vtsk', 'Appear').bb.times} hits on the highest-HP unit); ranged hits ×0.8; charged triple attack only when blocked`, () => {
@@ -3388,7 +3391,7 @@ test('失衡: 弧光锋卫 bleeds every 0.066 s while unbalanced; 冒失的小�
   assert.equal(statuses(h, g.id, 'stun').length, 1);
   approx(statuses(h, g.id, 'stun')[0].duration, tb('enemy_10112_ymgds', 'StunAfterUnbalance.stun'));
   assert.ok(p.s.flags.unblockable);
-  assert.equal(p.findBuff('ab:noEgg').mods.moveMul, 1 + tb('enemy_10141_xdpeng_2', 'speed.move_speed'));
+  assert.equal(p.findBuff('ab:noEgg').mods.moveMul, tb('enemy_10141_xdpeng_2', 'speed.move_speed'), 'a FINAL_SCALER ≥ 0 is the factor itself');
   assert.ok(p.profile.noAttack, '拥霜羽兽 失去蛋的模式: 不进行普通攻击 (no attack, so no stand for its clip)');
   assert.equal(typeof p.profile.canTarget === 'function' && p.profile.canTarget({ isFlying: true }), false, '拥霜羽兽: 不会攻击飞行单位');
   h.run(0.8);
@@ -3813,7 +3816,7 @@ test('leader summons take the round\'s enemy effects (flags.enemyScale): HP — 
     assert.ok(u, msg);
     const d = E[u.defId].stats;
     approx(u.base.atk, d.atk * 1.5, 1e-9, `${msg}: ATK`);
-    approx(u.base.moveSpeed, d.moveSpeed * 1.15, 1e-9, `${msg}: speed`);
+    approx(u.base.moveSpeed * u.base.moveRate, d.moveSpeed * 1.15, 1e-9, `${msg}: speed`);
   };
   for (const [key, tpl] of [['enemy_9013_acstmk', 'act1autochess_h07_01'], ['enemy_9013_acstmk_2', 'act1autochess_h08_01']]) {
     const h = bossArena({ flags: { enemyScale }, units: [{ chessId: 't_wall', row: 10, col: 6 }], setup: setTpl(tpl) });
@@ -4197,6 +4200,7 @@ test('假想敌：铳 最终之罚: charges at the highest-DEF ground unit, tram
   const h = bossArena({ units: [{ chessId: 't_wall', row: 10, col: 5 }, { chessId: 't_wall2', row: 10, col: 7 }], chess: { t_wall: WALL('t_wall', { def: 300 }) } });
   h.step();
   const e = put(h, 'enemy_9017_achunt', [3, 10], { tag: 'boss' });
+  e.base.moveSpeed = 0; e.base.moveRate = 1; e.markDirty();   // it stands but for the charge's +move_speed
   const s = skb('enemy_9017_achunt', '1');
   h.run(s.initCooldown + 0.1);
   assert.ok(h.eventsOf('fx').some((f) => f[1] === 'charge' && f[4].kind === 'finalPenance'));

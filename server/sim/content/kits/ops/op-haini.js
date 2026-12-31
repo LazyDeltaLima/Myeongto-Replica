@@ -29,7 +29,7 @@ export default {
             unit.mem.hainiMul = 1;
             unit.mem.hainiStage = 0;
             if (!unit.mem.hainiSlow) {
-              unit.mem.hainiSlow = aura(battle, unit, { key: 'skill:haini_slow', side: 'enemy', interval: 0, tiles: () => unit.rangeKeySet, filter: isNormalEnemy, mods: { moveMul: Math.max(0, 1 + slow) } });
+              unit.mem.hainiSlow = aura(battle, unit, { key: 'skill:haini_slow', side: 'enemy', interval: 0, tiles: () => unit.rangeKeySet, filter: isNormalEnemy, mods: { movePct: slow } });
             }
             unit.mem.hainiSlow();
           },

@@ -73,8 +73,10 @@ export const WEAK = 'weak[bonus]';
  * @param {number} value
  */
 export const autoPriority = (value) => Math.round(Math.abs(value) * 1000);
-/** 迟钝 v (the official slow_down template): move speed ×(1 − v), attack interval ×1 / (1 − v). @param {number} v */
-export const slowMods = (v) => ({ moveMul: Math.max(0, 1 - v), batPct: v < 0.99 ? v / (1 - v) : 99 });
+/** The override group of 迟钝: the client's slow_down buffs share one override key, priority by `slow_down` — one is on at a time. */
+export const SLOW_DOWN = 'slow_down';
+/** 迟钝 v (the client's slow_down template): MOVE_SPEED and ATTACK_SPEED −v, both MULTIPLIER (summed with the other percentages). @param {number} v */
+export const slowMods = (v) => ({ movePct: -v, aspdPct: -v });
 
 /**
  * Status catalogue: key → template. `value` semantics per status are documented inline. Effects follow the official
@@ -302,7 +304,9 @@ export function aggregateMods(buffs) {
         const v = m[k];
         if (typeof v !== 'number' || !Number.isFinite(v)) continue;
         if (k === 'shield') continue;
-        if (k.endsWith('Mul')) mul[k] = (mul[k] ?? 1) * (st === 1 ? v : powi(v, st));
+        // the client's FINAL_SCALER of a stacked buff: value × stacks, then a negative one is 1 + it (ProcessFinalScaler)
+        if (k === 'moveScaler') { const x = v * st; mul.moveMul = (mul.moveMul ?? 1) * (x < 0 ? Math.max(0, 1 + x) : x); }
+        else if (k.endsWith('Mul')) mul[k] = (mul[k] ?? 1) * (st === 1 ? v : powi(v, st));
         else if ((k === 'dodgePhys' || k === 'dodgeArts') && v > 0) {
           const p = Math.min(1, v);
           const d = dodge[k];

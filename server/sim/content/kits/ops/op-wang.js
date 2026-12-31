@@ -80,7 +80,6 @@ import { enemyStealthed } from '../../../targeting.js';
 import { DEPLOY_REFUSED_TILES } from '../../../grid.js';
 import { talentBb } from '../shared/tier1.js';
 import { ownVariant } from '../../tokens.js';
-import { powi } from '../../../detmath.js';
 import { live, selectedSkill, skillGridOf, ANY } from '../shared/tier6.js';
 import { finite as num } from '../../../../../shared/values.js';
 /** @import { KitFns, KitFn, KitSpec, Grid, Bb } from '../shared/tier1.js' */
@@ -745,16 +744,14 @@ function wangStone(bb, raw, def) {
 }
 
 const WANG_SLOW_KEY = 'wang:slow';
-/** 连星's move speed floor (PRTS S2 备注 「移动速度存在0.1数值下限」; PRTS 数值范围 移动速度 min 0.1). */
-const WANG_SLOW_FLOOR = 0.1;
 /**
  * 连星's slow (maintainer decision 2026-10-07, W7): client BT wang_stone2_s — MOVE_SPEED `MULTIPLIER` with `disableOverride`
  * (every trigger its own modifier) — and PRTS S2 备注 「移动速度降低为直接乘算，可无限叠加，每层独立计时（但移动速度存在0.1数值
  * 下限）」: every application is its own stack with its own timer, none replaces another. 直接乘算 = PRTS 属性基本公式's
  * (1 + D_t) stage, whose percentages add up (「除最终乘算为变化数值之间相乘外，其余均为相加」; research/battle-mechanics-reference.md):
- * the stage is max(0, 1 + Σ move_speed), e.g. 0.6 / 0.2 / 0 for 1 / 2 / 3 stacks of −0.4 — upstream's addSlow model. The
- * floor: the enemy's move speed never drops under 0.1 through it (the stage is raised to 0.1 ÷ the speed the other effects
- * leave; nothing to raise when they stop it outright). One buff per enemy holds the stacks (`data.list`); shown as 'slow'.
+ * the stage is max(0, 1 + Σ move_speed), e.g. 0.6 / 0.2 / 0 for 1 / 2 / 3 stacks of −0.4, summed with the other
+ * MULTIPLIERs on the enemy (`movePct`). The floor 0.1 is every walker's (units.js moveSpeedOf). One buff per enemy holds
+ * the stacks (`data.list`); shown as 'slow'.
  * Exported for the tests.
  * @param {Battle} battle @param {Unit} src @param {Unit} e @param {number} value @param {number} duration
  */
@@ -765,22 +762,13 @@ export function addWangSlow(battle, src, e, value, duration) {
     const now = battle.time;
     b.data.list = b.data.list.filter((/** @type {WangSlowStack} */ x) => x.until > now + 1e-9);
     if (!b.data.list.length) { battle.removeBuff(unit, b); return; }
-    const stage = Math.max(0, 1 + b.data.list.reduce((/** @type {number} */ a, /** @type {WangSlowStack} */ x) => a + x.v, 0));
-    // the speed the other effects leave: (base + Σ moveFlat) × Π moveMul of the other buffs
-    let flat = num(unit.base.moveSpeed, 0), mul = 1;
-    for (const o of /** @type {BuffRec[]} */ (unit.buffs)) {
-      if (o === b || !o.mods) continue;
-      if (typeof o.mods.moveFlat === 'number') flat += o.mods.moveFlat * o.stacks;
-      if (typeof o.mods.moveMul === 'number') mul *= powi(o.mods.moveMul, o.stacks);
-    }
-    const others = flat * mul;
-    const m = others > 1e-9 ? Math.max(stage, Math.min(1, WANG_SLOW_FLOOR / others)) : stage;
-    if (b.mods?.moveMul !== m) { b.mods = { moveMul: m }; unit.markDirty(); }
+    const sum = b.data.list.reduce((/** @type {number} */ a, /** @type {WangSlowStack} */ x) => a + x.v, 0);
+    if (b.mods?.movePct !== sum) { b.mods = { movePct: sum }; unit.markDirty(); }
   };
   /** @type {BuffRec | null | undefined} */
   let b = /** @type {BuffRec[]} */ (e.buffs).find((x) => x.key === WANG_SLOW_KEY);
   if (!b) {
-    b = battle.addBuff(e, { key: WANG_SLOW_KEY, status: 'slow', source: src, tags: ['skill'], data: { list: [] }, mods: { moveMul: 1 },
+    b = battle.addBuff(e, { key: WANG_SLOW_KEY, status: 'slow', source: src, tags: ['skill'], data: { list: [] }, mods: { movePct: 0 },
       onTick: ({ unit, buff }) => refresh(unit, buff) });
   }
   if (!b) return null;

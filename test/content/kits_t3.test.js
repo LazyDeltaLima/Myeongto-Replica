@@ -383,7 +383,7 @@ test('3_09 海霓: 测绘器材 fragile on non-elite enemies; 阻滞性显色剂
   approx(u.s.atk, u.base.atk * (1 + bb.atk));
   assert.equal(effectiveProfile(u).maxTargets, bb['attack@max_target']);
   const slow = `skill:haini_slow:${u.id}`;
-  approx(n.findBuff(slow).mods.moveMul, 1 + bb['attack@move_speed']);
+  approx(n.findBuff(slow).mods.movePct, bb['attack@move_speed']);
   assert.equal(el.findBuff(slow), null);
   h.run(2);
   assert.ok(h.hooksOf('attack').some((c) => c.attacker === u && c.targets.length === 2), 'attacks two targets');

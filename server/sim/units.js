@@ -6,8 +6,11 @@
 //   res           = clamp((base + Σflat) × Πmul, 0, 100)
 //   aspd          = clamp(base + Σaspd, 20, 600)          (base is 100 for almost everyone; floor 20 = PRTS 数值范围)
 //   interval      = bat × (1 + ΣbatPct) × 100 / aspd      (ΣbatPct floored at −0.9)
-//   moveSpeed     = (base + ΣmoveFlat) × ΠmoveMul          (tiles/s = moveSpeed × MOVE_SCALE; floor 0.1 = PRTS 数值范围
-//                                                          when base > 0 and no noMove state — MOVE_SPEED_MIN)
+//   moveSpeed     = (base + ΣmoveFlat) × (moveRate + ΣmovePct) × ΠmoveMul   (movePct = the client's MULTIPLIER, summed;
+//                                                          moveMul = its FINAL_SCALER, multiplied; moveRate = the round's
+//                                                          speed multiplier, a MULTIPLIER too, 0 = held. tiles/s = moveSpeed ×
+//                                                          MOVE_SCALE; floor 0.1 = PRTS 数值范围 when base > 0 and no
+//                                                          noMove state — MOVE_SPEED_MIN)
 //   massLevel     = max(0, base + ΣmassFlat)                (重量: displacement, 浮空 halving; 失重 = massFlat −1)
 // Changing maxHp keeps the HP ratio. The sim keeps floats; rounding happens only in snapshots.
 
@@ -26,9 +29,9 @@ const EMPTY = Object.freeze({});
 /** Aggregates can overflow (huge stacked *Mul mods → Infinity) — fall back to `d` so no stat is ever non-finite. */
 /** @param {number} v @param {number} d */
 const fin = (v, d) => (Number.isFinite(v) ? v : d);
-/** 移动速度 after its mods: never below MOVE_SPEED_MIN for a unit that walks (base > 0) unless a noMove state holds it. */
-/** @param {{ moveSpeed: number }} b @param {number} v @param {{ noMove?: unknown } | null | undefined} flags */
-const moveSpeedOf = (b, v, flags) => (b.moveSpeed > 0 && !(flags && flags.noMove) ? Math.max(MOVE_SPEED_MIN, v) : Math.max(0, v));
+/** 移动速度 after its mods: never below MOVE_SPEED_MIN for a unit that walks (base and spawn rate > 0) unless a noMove state holds it. */
+/** @param {{ moveSpeed: number, moveRate: number }} b @param {number} v @param {{ noMove?: unknown } | null | undefined} flags */
+const moveSpeedOf = (b, v, flags) => (b.moveSpeed > 0 && b.moveRate > 0 && !(flags && flags.noMove) ? Math.max(MOVE_SPEED_MIN, v) : Math.max(0, v));
 
 /**
  * A swing whose strike is not reached yet (ai.js startSwing, the enemies' swing): the time to its strike, its targets
@@ -112,7 +115,7 @@ export class Unit {
     this.slid = 0;       // tiles it has been pushed and pulled so far (battle/displacement.js _slideBody)
     this.wallHits = 0;   // how many of its 失衡 slides touched high ground (battle/displacement.js _slideBody)
     this.base = {
-      maxHp: 1, atk: 0, def: 0, res: 0, aspd: 100, bat: 1, blockCnt: 0, moveSpeed: 0, spRecovery: 1,
+      maxHp: 1, atk: 0, def: 0, res: 0, aspd: 100, bat: 1, blockCnt: 0, moveSpeed: 0, moveRate: 1, spRecovery: 1,
       tauntLevel: 0, massLevel: 0, hpRecoveryPerSec: 0, cost: 0, respawnTime: 0, rangeRadius: 0,
       ...(init.base || {}),
     };
@@ -308,7 +311,7 @@ export class Unit {
       maxHp, atk, def, res, aspd, bat, baseMaxHp, baseAtk, baseDef,
       interval: (bat * 100) / aspd,
       blockCnt: Math.max(0, fin(Math.round(b.blockCnt + a('blockCnt')), 0)),
-      moveSpeed: moveSpeedOf(b, fin((b.moveSpeed + a('moveFlat')) * m('moveMul'), fin(b.moveSpeed, 0)), flags),
+      moveSpeed: moveSpeedOf(b, fin((b.moveSpeed + a('moveFlat')) * (b.moveRate > 0 ? Math.max(0, b.moveRate + a('movePct')) : 0) * m('moveMul'), fin(b.moveSpeed, 0)), flags),
       rangeExtend: Math.max(0, Math.round(a('rangeExtend'))),
       // 阻挡半径倍率 − 1 (PRTS 数值范围 BLOCK_RADIUS_SCALE "影响阻挡模式为飞行阻挡的单位的阻挡半径"): Battle._searchBlockees
       blockRadiusScale: Math.max(0, fin(a('blockRadiusScale'), 0)),

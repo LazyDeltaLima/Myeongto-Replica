@@ -66,7 +66,7 @@ import { parseNum as num } from '../../../shared/values.js';
  * @typedef {{ alias?: string, active?: boolean, name?: string, stats?: Record<string, number>, rangeTiles?: unknown[],
  *   skill?: { bb?: Record<string, unknown>, desc?: string, description?: string }, [field: string]: unknown }} StageDeviceRaw
  * @typedef {{ fx: number, fy: number, dir: string, bb: Record<string, unknown> }} Flow
- * @typedef {{ d: StageDevice, dir: string, damage: number, atkMul: number, moveMul: number, interval: number }} Storm
+ * @typedef {{ d: StageDevice, dir: string, damage: number, atkMul: number, movePct: number, interval: number }} Storm
  * @typedef {{ alias: string | null, x: number, y: number, lane: Set<number>, far: number, atk: number, every: number,
  *   sp: number, pax: Unit | null, marked: Unit | null, shells: Projectile[], d: StageDevice, hp: number, unit: Unit | null, dying: boolean }} Cannon
  * @typedef {{ byPlayer: Map<string, Map<string, boolean>>, global: Map<string, boolean>, terrain: Uint8Array,
@@ -500,7 +500,7 @@ function tickMire(battle, st, u) {
   m.mireTriggers = due;
   if (n === m.mireStacks) return;
   m.mireStacks = n;
-  battle.addBuff(u, { key: BUFF[TERRAIN.mire], refresh: 'replace', mods: enemy ? { aspd: M.aspdPer * n, moveMul: Math.max(0, 1 + M.movePer * n) } : { aspd: M.aspdPer * n } });
+  battle.addBuff(u, { key: BUFF[TERRAIN.mire], refresh: 'replace', mods: enemy ? { aspd: M.aspdPer * n, movePct: M.movePer * n } : { aspd: M.aspdPer * n } });
 }
 
 /**
@@ -575,7 +575,8 @@ function tickAirflowEnemy(battle, st, e) {
   if (!(mul >= 0)) mul = 0;
   if (mul === (e.mem.airMul ?? 1)) return;
   e.mem.airMul = mul;
-  if (mul !== 1) battle.addBuff(e, { key: AIRFLOW, refresh: 'replace', mods: { moveMul: mul } });
+  // blower_s[speed]: [equal] a MULTIPLIER (+0.5), [opposite] a FINAL_SCALER (−0.5 = ×0.5)
+  if (mul !== 1) battle.addBuff(e, { key: AIRFLOW, refresh: 'replace', mods: mul > 1 ? { movePct: mul - 1 } : { moveMul: mul } });
   else battle.removeBuff(e, AIRFLOW);
 }
 
@@ -647,7 +648,7 @@ function buildStorm(battle, st) {
     st.storms.push({
       d, dir: normDir(d.dir ?? d.raw?.dir, 'DOWN'),
       damage: num(bb.damage, STORM_BB.damage), atkMul: Math.max(0, 1 + num(bb.atk, STORM_BB.atk)),
-      moveMul: Math.max(0, 1 + num(bb['sand_storm[enemy].move_speed'], STORM_BB['sand_storm[enemy].move_speed'])),
+      movePct: num(bb['sand_storm[enemy].move_speed'], STORM_BB['sand_storm[enemy].move_speed']),
       interval: interval > 0 ? interval : STORM_BB.interval,
     });
   }
@@ -750,7 +751,7 @@ function tickStorm(battle, st, u) {
     stormDamage(battle, u, s.damage);
     // fxTag: the storm's direction — the client's SwitchDirection picks the buff's effect by it (render/fxstatus.js)
     if (u.alive && !u.findBuff(key)) battle.addBuff(u, { key, mods: { atkMul: s.atkMul }, visible: true, fxTag: s.dir });
-  } else if (!u.findBuff(key)) battle.addBuff(u, { key, mods: { moveMul: s.moveMul }, visible: true });
+  } else if (!u.findBuff(key)) battle.addBuff(u, { key, mods: { movePct: s.movePct }, visible: true });
 }
 
 // ---------------------------------------------------------------------------------------------------------------
