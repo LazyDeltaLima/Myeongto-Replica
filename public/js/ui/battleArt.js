@@ -61,7 +61,10 @@ const ART = Object.freeze({
     '--se-win': 'icon_win_boss', '--se-win-sp': 'icon_win_boss_sp', '--se-back': 'icon_boss_back', '--se-sp': 'icon_boss_sp_large',
     '--se-info': 'boss_bg_normal', '--se-info-sp': 'boss_bg_sp', '--se-tiny': 'icon_boss_tiny', '--se-tiny-sp': 'icon_boss_sp_tiny',
     '--se-clear': 'boss_clear', '--se-clear-sp': 'boss_clear_sp', '--se-link1': 'img_link_01', '--se-link2': 'img_link_02', '--se-linkout': 'img_link_out',
-    '--se-shadow': 'img_shadow', '--se-screen': 'img_screen_line',
+    '--se-shadow': 'img_shadow', '--se-screen': 'img_screen_line', '--se-dside': 'dec_line_side', '--se-num': 'dec_text_side_num',
+    '--se-up1': 'dec_text_upper_left_01', '--se-up2': 'dec_text_upper_left_02', '--se-lower': 'dec_text_lower_corner', '--se-lower2': 'dec_text_lower_left',
+    '--se-tiny1': 'dec_tiny_text_01', '--se-tiny2': 'dec_tiny_text_02', '--se-proto': 'dec_stronghold_protocol', '--se-cross': 'img_dec_cross', '--se-cross2': 'img_dec_cross_2',
+    '--se-check': 'dec_right_2', '--se-tri': 'dec_triangle', '--se-tri-line': 'dec_triangle_line', '--se-ray': 'dec_line', '--se-icon-sp': 'icon_boss_sp_white',
   },
   dead: {
     '--sd-bg': 'bg_type_01', '--sd-side': 'dec_line_side', '--sd-up1': 'dec_text_upper_left_01', '--sd-up2': 'dec_text_upper_left_02',
@@ -128,6 +131,12 @@ export function preloadBattleArt(kinds) {
   }
 }
 
+/** The effect sprites of the shared bundle (local extraction ui/fxcommon) as a style: a missing one leaves its light undrawn, not the window. */
+export function fxVars() {
+  return [['--fx-sheet', 'img_fx_light_sheet_soft'], ['--fx-sweep', 'img_uifx_sweep_02'], ['--fx-sheen', 'img_uifx_basicmask_05']]
+    .map(([name, key]) => [name, localAsset('ui/fxcommon', key)]).filter(([, u]) => u).map(([name, u]) => `${name}:url("${u}")`).join(';');
+}
+
 /**
  * Position of a prefab RectTransform inside its parent (centre anchors): x, y = anchoredPosition (y up), w, h = size.
  * @param {number} x @param {number} y @param {number} w @param {number} h
@@ -153,6 +162,13 @@ function maskBox(x, y, w, h, [pl, pb, pr, pt]) {
   const cx = x + (pl - pr) / 2; const cy = y + (pb - pt) / 2;
   return { style: `${box(cx, cy, vw, vh)};overflow:hidden`, dx: x - cx, dy: y - cy };
 }
+
+/** img_dec_cross: a 9-slice of four marks, one element a corner (a stretched picture would widen them). @param {string} cls @param {string} b */
+const corners = (cls, b) => html`<i class=${cls} style=${b} aria-hidden="true"><i></i><i></i><i></i><i></i></i>`;
+/** dese_lower: a 9-slice of a left and a right read-out. @param {string} cls */
+const lower = (cls) => html`<i class=${cls} style="left:calc(var(--pu) * 32.44);right:calc(var(--pu) * 27.56);bottom:calc(var(--pu) * 19);height:calc(var(--pu) * 60)"><i></i><i></i></i>`;
+/** The light lines that run out from the middle, laid out where they end. @param {number} y */
+const lightLines = (y) => html`<i class="bse__line is-l" style=${box(-486.715 + 9.6, y, 19.2, 2)}></i><i class="bse__line is-r" style=${box(486.715 - 9.6, y, 19.2, 2)}></i>`;
 
 /**
  * Hook: after `on` turns false the element stays `ms` longer (its fade-out); returns [mounted, leaving].
@@ -743,6 +759,10 @@ export const ENDINGS = Object.freeze({
   GAME_OVER: { ms: 2100, sfx: 'disconnect' },
 });
 
+/** panel_win_all_boss group_line: each ray's inner end, length and turn. */
+const RAYS = Object.freeze([[-44.3, 12.3, 280, 16.3], [4.73, 19, 171.72, 52.6], [1.61, 7.96, 156.65, 128.1], [54.41, 10.67, 197.91, 157], [10.4, 17.6, 132, 228.1]]);
+const decTiny = () => html`<i class="bse__tiny2" style=${at(0.5, 0, 0, 42.4, 210, 8)}></i>`;
+
 /**
  * The ending panel (settle_ending_dialog → panel_win_first_boss / panel_lose_break_one_boss / panel_win_all_boss /
  * panel_lose_all_out). KR: 「위수 성공!」 (已击败首个领袖！ — both the leader-only win and the hidden-core loss share the
@@ -760,39 +780,65 @@ export function SettleEnding({ status, portrait = null, onDone }) {
     <i class="bse__infobg" style=${box(0, sp ? -4 : 0, 122, 122)}></i>
     ${portrait && !sp ? html`<i class="bse__portrait" style=${`${box(0, 0, 60, 60)};background-image:url("${portrait}")`}></i>` : null}
     <i class="bse__tiny" style=${sp ? box(0, -21.8, 80, 80) : box(0, -21.8, 52, 52)}></i>
-    ${cleared ? html`<i class="bse__clear" style=${box(18.7, 22.6, 47, 49)}></i>` : null}
+    ${cleared ? html`<i class="bse__clear" style=${box(18.7, 22.6, 47, 49)}></i><i class="bse__sweep" style=${box(52.3 - 25.1, 23.4, 50.2, 3.1)}></i><i class="bse__sheen" style=${box(41.6 - 25.1, 23.4, 50.2, 13.21)}></i>` : null}
   </i>`;
+  /** group_dec_back: the side lines (their inner ends and widths), the numbers and the read-outs. @param {number} xl @param {number} wl @param {number} xr @param {number} wr @param {number} y @param {number} yn @param {unknown} more */
+  const dec = (xl, wl, xr, wr, y, yn, more) => html`<i class="bse__dec" style=${box(0, 8.8, 960, 340)}>
+    <i class="bse__side is-l" style=${at(0, 0.5, xl - wl / 2, y, wl, 25)}></i><i class="bse__side is-r" style=${at(1, 0.5, xr + wr / 2, y, wr, 25)}></i>
+    <i class="bse__num is-l" style=${at(0, 0.5, 40, yn, 12, 67)}></i><i class="bse__num is-r" style=${at(1, 0.5, -45, yn, 12, 67)}></i>
+    <i class="bse__up1" style=${at(0, 1, 75.84, -34.45, 72, 13)}></i>${lower('bse__lower')}<i class="bse__lower2" style=${at(0, 0, 199, 33.9, 144, 22)}></i>
+    <i class="bse__px" style=${at(1, 1, -42.22, -38.27, 8, 8)}></i>${more}</i>`;
+  /** The check on the beaten leader. @param {number} x @param {number} y @param {number} d the disc @param {number} yc @param {number} w @param {number} h the check */
+  const check = (x, y, d, yc, w, h) => html`<i class="bse__disc" style=${box(x, 8.8 + y, d, d)}></i><i class="bse__check" style=${box(x, 8.8 + yc, w, h)}></i>`;
+  /** full_line_mask under its scan lines. @param {unknown} inner @param {number} h */
+  const flash = (inner, h = 372) => html`<i class="bse__flash" style=${box(0, h === 372 ? -2 : 3.5, 1000, h)} aria-hidden="true">${inner}</i>`;
   let body;
   if (status === 'GAME_OVER') {
     const mk = maskBox(0, 0, 1000, 520, [0, 140, 0, 133]);
-    body = html`<div class="bse__mask" style=${mk.style}><i class="bse__plate is-1" style=${box(mk.dx, mk.dy - 22.5, 1008, 520)}></i></div>
+    body = html`<div class="bse__mask" style=${mk.style}><i class="bse__plate is-1" style=${box(mk.dx, mk.dy - 22.5, 1008, 520)}></i>
+        <i class="bse__dec" style=${box(mk.dx, mk.dy + 5, 960, 250)}>
+          <i class="bse__side is-l" style=${at(0, 0.5, 170 - 112.5, -1.3, 225, 25)}></i><i class="bse__side is-r" style=${at(1, 0.5, -170 + 112.5, -1.3, 225, 25)}></i>
+          <i class="bse__up1" style=${at(0, 1, 75.84, -34.45, 72, 13)}></i><i class="bse__up2" style=${at(0, 1, 75.84, -87.6, 80, 44)}></i>${lower('bse__lower')}
+        </i>${lightLines(mk.dy + 4.2)}</div>
+      ${corners('bse__cross', box(-5, 8.8, 656, 203))}${corners('bse__cross is-x', box(-5, 8.8, 656, 203))}
       <div class="bse__main" style=${box(0, 0, 1280, 720)}>
       <i class="bse__links" style=${box(-101, 8.8 - 4.2, 760, 450)}>
         ${[-104, -52, 0, 52, 104].map((x, k) => html`<i key=${k} class="bse__link" style=${`${box(x, 0, 40, 296)};opacity:${[0.2, 0.4, 1, 0.4, 0.2][k]}`}><i class="is-1"></i><i class="is-2"></i><i class="is-out"></i></i>`)}
       </i>
       <i class="bse__shadow" style=${box(215.7, 8.8 - 13.5, 430, 166)}></i>
       <b class="bse__text is-fail" style=${box(163.4, 8.8, 250, 66.7)}>${t('模拟中断')}</b>
-      </div>`;
+      ${i('bse__tiny1', box(160, 8.8 + 41.5, 133, 8))}${i('bse__proto', box(163.4, 8.8 - 45.2, 188, 20))}
+      </div>${flash(html`<i class="bse__flood" style=${box(-8.2, 28.5 - 3.5, 1000, 520)}></i>`, 247)}`;
   } else if (status === 'HIDE_BOSS_WIN') {
     const mk = maskBox(0, 0, 1000, 520, [0, 72, 0, 76]);
-    body = html`<div class="bse__mask" style=${mk.style}><i class="bse__plate is-1" style=${box(mk.dx + 4.6, mk.dy, 1008, 520)}><i class="bse__fx" style=${box(-4.6, -5.1, 946, 433)}></i></i></div>
-      <i class="bse__win" style=${box(-68, 8.8 + 22.5, 240, 240)}></i><i class="bse__win is-sp" style=${box(72, 8.8 + 21.1, 240, 240)}></i>
+    body = html`<div class="bse__mask" style=${mk.style}><i class="bse__plate is-1" style=${box(mk.dx + 4.6, mk.dy, 1008, 520)}><i class="bse__fx" style=${box(-4.6, -5.1, 946, 433)}></i></i>
+        <i class="bse__tri" style=${box(mk.dx, mk.dy + 41.3, 179, 155)}></i>
+        <i class="bse__tris" style=${box(mk.dx, mk.dy + 41.3, 179, 155)}><i style=${at(0, 1, 12, -43.4, 191, 18)}></i><i style=${at(1, 1, -12, -43.4, 191, 18)}></i><i style=${at(0.5, 0, 0, -24, 191, 18)}></i></i></div>
+      ${dec(223.64, 225, -243.64, 225, 19, 2, html`<i class="bse__up1 is-hot" style=${at(0, 0.5, 282, 17.7, 68.8, 12.42)}></i><i class="bse__up1 is-hot" style=${at(1, 0.5, -293.2, 17.7, 68.8, 12.42)}></i>
+        <i class="bse__tiny1" style=${box(0, 118.5, 133, 8)}></i>
+        <i class="bse__rays" style="inset:0">${RAYS.map(([x, y, w, z], k) => html`<i key=${k} class="bse__ray" style=${`${box(x - w / 2, y, w, 12)};transform:rotate(${-z}deg)`}><i style=${at(0, 0.5, 0, 0, 6, 2)}></i></i>`)}</i>`)}
+      <i class="bse__win" style=${box(-68, 8.8 + 22.5, 240, 240)}><i class="bse__glow" style=${box(0, 0, 134, 134)}></i></i><i class="bse__win is-sp" style=${box(72, 8.8 + 21.1, 240, 240)}><i class="bse__glow" style=${box(-1.5, 2, 175, 175)}></i></i>
+      ${check(0, -42.2, 30, -43, 22.2, 18)}${corners('bse__cross', box(0, 24.47, 338, 203))}
+      ${flash(html`<i class="bse__bar is-2" style=${box(385, -5 + 2, 65, 330)}></i><i class="bse__bar is-1" style=${box(-395.1, -5 + 2, 65, 330)}></i><i class="bse__flood" style=${box(-8.2, 28.5 + 2, 1000, 520)}></i>${lightLines(25.91 + 2)}`)}
       ${info(-166.5, 28.8, false, true)}${info(166.5, 28.8, true, true)}
       <b class="bse__text is-all" style=${box(0, 8.8 - 95.6, 600, 116)}>${t('已击败全部领袖！')}</b>`;
   } else {
     const fail = status === 'HIDE_BOSS_FAIL';
     const mk = maskBox(0, 0, 1000, 520, [0, 52, 0, 52]);
     body = html`<div class="bse__mask" style=${mk.style}><i class="bse__plate is-2" style=${box(mk.dx + 4.6, mk.dy, 1009, 417)}></i></div>
+      ${fail ? dec(239.58, 336, -239.58, 352, 32.4, 20.11, decTiny()) : dec(289.02, 336, -289.02, 352, 32.4, 20.11, decTiny())}
       ${fail ? html`<i class="bse__back" style=${box(88, 8.8 + 36.3, 400, 391)}></i><i class="bse__sp" style=${box(88, 8.8 + 46.3, 200, 200)}></i>
-        <i class="bse__boss" style=${box(-88, 8.8 + 45.7, 155.5, 155.5)}></i>${info(-37.5, -4.3, false, true)}${info(151.6, -4.3, true, false)}`
-        : html`<i class="bse__boss" style=${box(0, 8.8 + 40, 220, 220)}></i>${info(133.5, 45, false, true)}`}
+        <i class="bse__boss" style=${box(-88, 8.8 + 45.7, 155.5, 155.5)}><i class="bse__glow"></i></i>${check(-88, 39.7, 40, 37.3, 31.84, 25.81)}${corners('bse__cross', box(0, 43, 602.2, 236.4))}
+        ${flash(lightLines(41 + 2))}${info(-37.5, -4.3, false, true)}${info(151.6, -4.3, true, false)}`
+        : html`<i class="bse__boss" style=${box(0, 8.8 + 40, 220, 220)}><i class="bse__glow"></i></i>${check(0, 32.8, 55.3, 30.3, 37, 30)}${corners('bse__cross', box(0, 43, 388, 226))}
+        ${flash(lightLines(41 + 2))}${info(133.5, 45, false, true)}`}
       <b class="bse__text" style=${box(0, 8.8 - 93, 600, 68.9)}>${t('已击败首个领袖！')}</b>`;
   }
-  return html`<div class=${['bart', 'bse', `is-${status.toLowerCase()}`, art.cls].filter(Boolean).join(' ')} style=${art.style}
+  return html`<div class=${['bart', 'bse', `is-${status.toLowerCase()}`, art.cls].filter(Boolean).join(' ')} style=${`${art.style};${fxVars()}`}
       role="status" aria-live="polite">
     <i class="bse__blk" aria-hidden="true"></i>
     <div class="bart__c" style=${box(0, 0, 1280, 720)}>${body}
-      <i class="bse__screen" style=${box(0, 0, 1000, 520 - 148)} aria-hidden="true"></i>
+      <i class="bse__screen" style=${status === 'GAME_OVER' ? box(0, 3.5, 1000, 247) : box(0, -2, 1000, 372)} aria-hidden="true"></i>
     </div>
   </div>`;
 }
@@ -830,19 +876,19 @@ export function SelfDead({ onWatch, onExit }) {
   return html`<div class=${['bart', 'bsd', art.cls, picked && 'is-leaving'].filter(Boolean).join(' ')} style=${art.style} role="dialog" aria-modal="true" aria-label=${t('防线已被突破')}>
     <i class="bsd__blk" aria-hidden="true"></i>
     <div class="bart__c" style=${box(0, 0, 1280, 720)}>
-      <div class="bsd__mask" style=${deadMask.style} aria-hidden="true"><i class="bsd__plate" style=${box(deadMask.dx, deadMask.dy - 22.5, 1008, 520)}></i></div>
+      <div class="bsd__mask" style=${deadMask.style} aria-hidden="true"><i class="bsd__plate" style=${box(deadMask.dx, deadMask.dy - 22.5, 1008, 520)}></i>${lightLines(deadMask.dy + 4.2)}</div>
       <i class="bsd__dec" style=${box(0, 5, 960, 250)} aria-hidden="true">
         <i class="bsd__side" style=${at(0, 0.5, 170 - 112.5, -1.3, 225, 25)}></i><i class="bsd__side is-r" style=${at(1, 0.5, -170 + 112.5, -1.3, 225, 25)}></i>
-        <i class="bsd__up1" style=${at(0, 1, 75.84, -34.45, 72, 13)}></i><i class="bsd__up2" style=${at(0, 1, 75.84, -87.6, 80, 44)}></i>
+        <i class="bsd__up1" style=${at(0, 1, 75.84, -34.45, 72, 13)}></i><i class="bsd__up2" style=${at(0, 1, 75.84, -87.6, 80, 44)}></i>${lower('bsd__lower')}
       </i>
-      ${i('bsd__cross', box(0, 8.8, 552, 203))}
+      ${corners('bsd__cross', box(0, 8.8, 552, 203))}
       <div class="bsd__main" style=${box(0, 8.8, 460, 140)}>
         ${i('bsd__shadow', box(103, -13.5, 430, 166))}${i('bsd__shadow is-icon', box(-103.8, 0.7, 150, 186))}
         <b class="bsd__text" style=${box(-43.3 + 125, 7.9, 250, 66.7)}>${t('防线已被突破')}</b>
         ${i('bsd__tiny', box(45.3, 49.6, 133, 8))}${i('bsd__sp', box(49.2, -36.9, 188, 20))}
         <i class="bsd__face is-2" style=${box(-103.9, 12.8, 73, 74)} aria-hidden="true">${i('bsd__i2', box(0, 0, 61, 61))}${i('bsd__i3', box(0, 0, 39, 26))}</i>
         <i class="bsd__face is-1" style=${box(-103.9, 12.8, 80, 80)} aria-hidden="true">${i('bsd__i1', box(0, 0, 73, 74))}${i('bsd__i4', box(0, 0, 39, 43))}</i>
-        ${i('bsd__itext', box(-103.9, -40.3, 74, 21))}
+        ${i('bsd__itext', box(-103.9, -40.3, 74, 21))}${i('bsd__wipe is-1', box(-103.9, -34.65, 74, 8.22))}${i('bsd__wipe is-2', box(-103.9 + 22.13 - 29.565, -46.4, 59.13, 8.22))}
       </div>
       <button type="button" class="bsd__btn is-cont" style=${box(-170, -188, 250, 86)} onClick=${() => setPicked((p) => p || 'watch')}>
         <i class="bsd__btnbg" style=${box(0, -5, 216, 62)}></i><span class="bsd__btntext" ref=${contRef} style=${box(30, 0, 132, 45)}>${cont}</span>
@@ -850,7 +896,8 @@ export function SelfDead({ onWatch, onExit }) {
       <button type="button" class="bsd__btn is-end" style=${box(170, -188, 250, 86)} onClick=${() => setPicked((p) => p || 'exit')}>
         <i class="bsd__btnbg" style=${box(0, -5, 218, 62)}></i><span class="bsd__btntext" ref=${exitRef} style=${box(30, 0, 132, 45)}>${exit}</span>
       </button>
-      <i class="bse__screen" style=${box(0, 0, 1000, 520 - 273)} aria-hidden="true"></i>
+      <i class="bse__flash" style=${box(0, 3.5, 1000, 247)} aria-hidden="true"><i class="bse__flood" style=${box(-8.2, 25, 1000, 520)}></i></i>
+      <i class="bse__screen" style=${box(0, 3.5, 1000, 247)} aria-hidden="true"></i>
     </div>
   </div>`;
 }

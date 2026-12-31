@@ -30,6 +30,13 @@ test('every window stays as long as its official clip', () => {
   assert.equal([...roots.keys()].length, 15, 'every window of the table has its rule');
 });
 
+test('the figures repeat their official emoji loops, 1 s without end', () => {
+  for (const sel of ['.parb.is-start .parb__blank.is-5', '.parb.is-start .parb__head', '.prb.is-perfect .prb__spark.is-2', '.prb.is-miss .prb__head', '.bhelp .bhelp__fig.is-1']) {
+    const rule = css.split('\n').find((l) => l.includes(sel) && l.includes('{ animation: 1s ') && l.includes(' infinite;'));
+    assert.ok(rule, `${sel} — ${RULE}`);
+  }
+});
+
 test('every name a rule plays is a keyframes block, and every part it moves is drawn', () => {
   const blocks = new Set([...css.matchAll(/@keyframes ([\w-]+)/g)].map((m) => m[1]));
   const played = [...css.matchAll(/animation-name: ([^;]+);/g)].flatMap((m) => m[1].split(', '));

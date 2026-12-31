@@ -109,10 +109,8 @@
 .bhelp__frame.is-r { transform: scaleX(-1); }
 .bhelp__text1 { -webkit-mask: var(--ba-text1) center / 100% 100% no-repeat; mask: var(--ba-text1) center / 100% 100% no-repeat; }
 .bhelp__text2 { -webkit-mask: var(--ba-text2) center / 100% 100% no-repeat; mask: var(--ba-text2) center / 100% 100% no-repeat; }
-.bhelp__fig { background-position: center bottom; background-size: contain; background-repeat: no-repeat; transform-origin: 50% 100%;
-  animation: bhelp-bob 1s steps(2, jump-none) infinite; } /* help_battle_dialog_emoji_loop (1 s) [추정: a two-step bob] */
-.bhelp__fig.is-1 { background-image: var(--ba-emoji1); } .bhelp__fig.is-2 { background-image: var(--ba-emoji2); animation-delay: -.5s; }
-@keyframes bhelp-bob { 50% { transform: translateY(calc(var(--pu) * -3)); } }
+.bhelp__fig { background: center / 100% 100% no-repeat; }
+.bhelp__fig.is-1 { background-image: var(--ba-emoji1); } .bhelp__fig.is-2 { background-image: var(--ba-emoji2); }
 .bhelp__title { display: flex; align-items: center; white-space: nowrap; font-family: var(--font-cjk); font-weight: 900; font-size: calc(var(--pu) * 40);
   color: #ffaa24; letter-spacing: .04em; line-height: 1; }
 .bhelp__right { overflow: hidden; }
@@ -340,6 +338,63 @@
 .bse__link .is-out { top: 0; height: 100%; background-image: var(--se-linkout); }
 .bse__link .is-1 { top: 0; height: calc(var(--pu) * 128); background-image: var(--se-link1); }
 .bse__link .is-2 { bottom: 0; height: calc(100% - var(--pu) * 110.92); background-image: var(--se-link2); }
+/* group_dec_back: the side lines (9-sliced 6 / 126, the left one mirrored), the numbers, the read-outs in the plate's own colour */
+.bse { --tone: #000; --tone2: #d14f00; }
+.bse.is-hide_boss_win { --tone: #0d7b7b; --tone2: #0d7b7b; } .bse.is-game_over { --tone: #a61f1f; --tone2: #a61f1f; }
+.bse__side { box-sizing: border-box; border-style: solid; border-color: transparent; border-width: 0 1px; border-image: var(--se-dside) 0 126 0 6 fill / 0 calc(var(--pu) * 126) 0 calc(var(--pu) * 6); }
+.bse:is(.is-norm_boss_win, .is-hide_boss_fail) .bse__side { filter: brightness(0); }
+.bse__side.is-l { transform: scaleX(-1); }
+.bse__num { background: var(--se-num) center / 100% 100% no-repeat; }
+.bse__up1, .bse__up2, .bse__lower2 { background: var(--tone); } .bse__lower2 { background: var(--tone2); } .bse__up1.is-hot { background: #ff4217; }
+.bse__up1 { -webkit-mask: var(--se-up1) center / 100% 100% no-repeat; mask: var(--se-up1) center / 100% 100% no-repeat; }
+.bse__up2 { -webkit-mask: var(--se-up2) center / 100% 100% no-repeat; mask: var(--se-up2) center / 100% 100% no-repeat; }
+.bse__lower2 { -webkit-mask: var(--se-lower2) center / 100% 100% no-repeat; mask: var(--se-lower2) center / 100% 100% no-repeat; }
+.bse__px { background: var(--tone); opacity: .6; }
+.bse__tiny1 { background: var(--se-tiny1) center / 100% 100% no-repeat; } .bse__tiny2 { background: var(--se-tiny2) center / 100% 100% no-repeat; }
+.bse__proto { background: var(--se-proto) center / 100% 100% no-repeat; }
+/* dese_lower (220 × 60, 9-sliced 96 / 96): its two ends keep their size; the picture lacks the sprite's margin (5 left and right) */
+.bse__lower { color: var(--tone2); --lower: var(--se-lower); }
+.bsd__lower { color: #a61f1f; --lower: var(--sd-lower); }
+:is(.bse__lower, .bsd__lower) > i { top: 0; bottom: 0; left: 0; width: calc(var(--pu) * 96); background: currentColor;
+  -webkit-mask: var(--lower) calc(var(--pu) * 5.08) 0 / calc(var(--pu) * 209.87) calc(var(--pu) * 58.85) no-repeat; mask: var(--lower) calc(var(--pu) * 5.08) 0 / calc(var(--pu) * 209.87) calc(var(--pu) * 58.85) no-repeat; }
+:is(.bse__lower, .bsd__lower) > i + i { left: auto; right: 0; -webkit-mask-position: calc(100% - var(--pu) * 5.05) 0; mask-position: calc(100% - var(--pu) * 5.05) 0; }
+/* img_dec_cross / _2 (128, 9-sliced 52): a mark in each corner, 20 in from the edges */
+.bse__cross, .bsd__cross { --cross: var(--se-cross); --in: calc(var(--pu) * 20.08); color: #000; }
+.bse.is-hide_boss_win .bse__cross, .bse.is-game_over .bse__cross, .bsd__cross { color: #8e280c; }
+.bsd__cross { --cross: var(--sd-cross); opacity: .7; }
+.bse__cross.is-x { --cross: var(--se-cross2); --in: calc(var(--pu) * 20.5); }
+.bse.is-hide_boss_fail .bse__cross { transform: scale(.8); }
+.bse.is-game_over .bse__cross.is-x { opacity: 0; }
+:is(.bse__cross, .bsd__cross) > i { width: calc(var(--pu) * 52); height: calc(var(--pu) * 52); background: currentColor;
+  -webkit-mask: var(--cross) var(--in) var(--in) / calc(var(--pu) * 87.85) calc(var(--pu) * 87.85) no-repeat; mask: var(--cross) var(--in) var(--in) / calc(var(--pu) * 87.85) calc(var(--pu) * 87.85) no-repeat; }
+:is(.bse__cross, .bsd__cross) > :nth-child(1) { left: 0; top: 0; }
+:is(.bse__cross, .bsd__cross) > :nth-child(2) { right: 0; top: 0; -webkit-mask-position: calc(100% - var(--in)) var(--in); mask-position: calc(100% - var(--in)) var(--in); }
+:is(.bse__cross, .bsd__cross) > :nth-child(3) { left: 0; bottom: 0; -webkit-mask-position: var(--in) calc(100% - var(--in)); mask-position: var(--in) calc(100% - var(--in)); }
+:is(.bse__cross, .bsd__cross) > :nth-child(4) { right: 0; bottom: 0; -webkit-mask-position: calc(100% - var(--in)) calc(100% - var(--in)); mask-position: calc(100% - var(--in)) calc(100% - var(--in)); }
+/* the check on the beaten leader: an orange disc and the black mark */
+.bse__disc { border-radius: 50%; background: #f25e0c; } .bse.is-hide_boss_win .bse__disc { background: #cf2a00; }
+.bse__check { background: var(--se-check) center / 100% 100% no-repeat; }
+/* lights that are gone at rest: the leader's mark flashing, the stamp's sweep, the lines from the middle, the red flood */
+.bse__glow, .bse__sweep, .bse__sheen, .bse__line, .bse__flood { opacity: 0; }
+.bse__glow { inset: 0; background: #ff3717; }
+.bse__win .bse__glow { inset: auto; background: #c53700; mix-blend-mode: plus-lighter; -webkit-mask: var(--se-icon) center / contain no-repeat; mask: var(--se-icon) center / contain no-repeat; }
+.bse__win.is-sp .bse__glow { background: #0d5436; -webkit-mask: var(--se-icon-sp) center / contain no-repeat; mask: var(--se-icon-sp) center / contain no-repeat; }
+.bse__sweep, .bse__sheen { background: #ff7110; } .bse__info.is-sp :is(.bse__sweep, .bse__sheen) { background: #ff2e2d; }
+.bse__sheen { mix-blend-mode: plus-lighter; mask: var(--fx-sheen, linear-gradient(#000, #000)) center / 100% 100% no-repeat luminance; }
+.bse__flash { overflow: hidden; }
+/* the masks' softness (RectMask2D 88 × 86, 66 in the two red windows): the edge fades over half of it, which hides the grey rim of bg_type_01 */
+.bse__mask, .bsd__mask, .bse__flash, .bse__screen { --soft: calc(var(--pu) * 43); -webkit-mask: linear-gradient(90deg, transparent, #000 calc(var(--pu) * 44), #000 calc(100% - var(--pu) * 44), transparent), linear-gradient(transparent, #000 var(--soft), #000 calc(100% - var(--soft)), transparent); -webkit-mask-composite: source-in; mask: linear-gradient(90deg, transparent, #000 calc(var(--pu) * 44), #000 calc(100% - var(--pu) * 44), transparent), linear-gradient(transparent, #000 var(--soft), #000 calc(100% - var(--soft)), transparent); mask-composite: intersect; }
+.bse.is-game_over :is(.bse__mask, .bse__flash, .bse__screen), .bsd :is(.bsd__mask, .bse__flash, .bse__screen) { --soft: calc(var(--pu) * 33); }
+.bse__line { background: #ffba66; }
+.bse__flood { background: #ff4642; }
+/* 模拟 won whole: the triangle over the plate, its three bars, two dark bars across, the rays */
+.bse__tri { background: var(--se-tri) center / 100% 100% no-repeat; }
+.bse__tris > i { background: #037b78; opacity: .2; -webkit-mask: var(--se-tri-line) center / 100% 100% no-repeat; mask: var(--se-tri-line) center / 100% 100% no-repeat; }
+.bse__tris > :nth-child(1) { transform: rotate(-60deg); } .bse__tris > :nth-child(2) { transform: rotate(60deg); }
+.bse__bar { background: #000; opacity: .2; transform: rotate(30deg); } .bse__bar.is-2 { transform: rotate(-30deg); }
+.bse__rays { opacity: .6; }
+.bse__ray { transform-origin: 100% 50%; box-sizing: border-box; border-style: solid; border-color: transparent; border-width: 0 1px; border-image: var(--se-ray) 0 106 0 26 fill / 0 calc(var(--pu) * 106) 0 calc(var(--pu) * 26); }
+.bse__ray > i { background: #ff2700; opacity: 0; mix-blend-mode: plus-lighter; }
 .bse__screen { background: var(--se-screen) 0 0 / calc(var(--pu) * 4) calc(var(--pu) * 4) repeat; opacity: .16; mix-blend-mode: screen; }
 
 /* ---- the viewer is out (self_dead_dialog, battle_lose_you_out_show 1.85 s) -------------------------------------------- */
@@ -350,7 +405,6 @@
 .bsd__up1, .bsd__up2 { background: #a61f1f; }
 .bsd__up1 { -webkit-mask: var(--sd-up1) center / 100% 100% no-repeat; mask: var(--sd-up1) center / 100% 100% no-repeat; }
 .bsd__up2 { -webkit-mask: var(--sd-up2) center / 100% 100% no-repeat; mask: var(--sd-up2) center / 100% 100% no-repeat; }
-.bsd__cross { box-sizing: border-box; background: rgba(142, 40, 12, .7); -webkit-mask: var(--sd-cross) center / 100% 100% no-repeat; mask: var(--sd-cross) center / 100% 100% no-repeat; }
 .bsd__shadow { background: var(--sd-shadow) center / 100% 100% no-repeat; }
 .bsd__text { display: flex; align-items: center; white-space: nowrap; font-family: var(--font-cjk); font-weight: 900; font-size: calc(var(--pu) * 40);
   color: #e82727; line-height: 1; }
@@ -362,6 +416,7 @@
 .bsd__i4 { background: var(--sd-i4) center / 100% 100% no-repeat; }
 /* the face breaks: icon_02 / icon_03 blink out and icon_01 / icon_04 come in over them, larger */
 .bsd__itext { background: var(--sd-itext) center / 100% 100% no-repeat; }
+.bsd__wipe { background: #939393; opacity: 0; } /* icon_text/sprite_01, _02: the bars that uncover the caption */
 .bsd__btn { position: absolute; padding: 0; border: 0; background: none; cursor: pointer; }
 .bsd__btn:hover { filter: brightness(1.12); }
 .bsd__btnbg { background: var(--sd-cont) center / 100% 100% no-repeat; }

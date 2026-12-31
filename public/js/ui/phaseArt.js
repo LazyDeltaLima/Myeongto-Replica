@@ -29,7 +29,7 @@ import { uiUrl } from '../assetUrls.js';
 import { data, localAsset } from '../data.js';
 import { PHASE } from '../../../shared/constants.js';
 import { t, tParts } from '../../../shared/i18n.js';
-import { at, box, i, usePlay } from './battleArt.js';
+import { at, box, fxVars, i, usePlay } from './battleArt.js';
 
 const ROUND = Object.freeze({
   '--pa-bg': 'roundStartDialog/round_bg',
@@ -152,7 +152,7 @@ export function RoundStartBanner({ round, gold = null, watching = false, remain 
             ${i('parb__body', box(10.1, -20.1, 32.2, 37.9))}${i('parb__hand', box(36, -21.6, 19.5, 14.6))}
             <i class="parb__clip" style=${box(-27.7, -15.2, 38.9, 52.3)}>${i('parb__book', box(0.5, 1.6, 29.7, 41.2))}</i>
           </div>
-          ${BLANKS.map(([x, y], k) => html`<i key=${k} class="parb__blank" style=${`${box(x, y, 8, 8)};--k:${k}`}></i>`)}
+          ${BLANKS.map(([x, y], k) => html`<i key=${k} class=${`parb__blank is-${k + 1}`} style=${box(x, y, 8, 8)}></i>`)}
         </div>
         ${i('parb__text1', box(-5.6, -60.9, 56.2, 7.2))}${i('parb__text2', box(-6.2, -67.8, 43.2, 4.1))}
       </div>
@@ -173,8 +173,10 @@ export function RoundStartBanner({ round, gold = null, watching = false, remain 
         <i class="parb__glow" style=${box(0, -15, 112, 32.5)} aria-hidden="true"></i>
         ${DOTS.map(([x, y, d], k) => html`<i key=${k} class="parb__dot" style=${`${box(27 + x, -13 + y, 4, 4)};--d:${d}s`} aria-hidden="true"></i>`)}
       </div>`}
-      ${Number.isFinite(remain) && /** @type {number} */ (remain) > 0 ? html`<div class="parb__remain" style=${`${box(0, 91.6, 322, 64)};${remainBg()}`}>
-        <span class="parb__remain-text">${tParts('剩余 {n} 回合', { n: html`<b>${remain}</b>` })}</span></div>` : null}
+      ${Number.isFinite(remain) && /** @type {number} */ (remain) > 0 ? html`<div class="parb__remain" style=${`${box(0, 91.6, 322, 64)};${remainBg()};${fxVars()}`}>
+        ${i('parb__light is-2', box(0, 0, 800, 48))}
+        <span class="parb__mask" style=${box(36, 0, 140, 30)}><span class="parb__remain-text">${tParts('剩余 {n} 回合', { n: html`<b>${remain}</b>` })}</span></span>
+        ${i('parb__light is-1', box(0, 0, 780, 36))}</div>` : null}
     </div>
   </div>`;
 }
@@ -240,7 +242,7 @@ export function BattleEndBanner({ perfect, lost = 0, onDone }) {
           ${perfect ? html`
             ${i('prb__head', box(-26.8, 2.5, 62, 62))}
             ${i('prb__sword', box(7.1 + 28.4, -28.8 + 31.3, 56.8, 62.6))}
-            ${i('prb__spark', box(6.1, 32.3 + 8.3, 4.7, 16.6))}${i('prb__spark is-2', box(11.2, 30.9 + 8.3, 4.7, 16.6))}${i('prb__spark is-3', box(13.1, 25 + 8.3, 4.7, 16.6))}`
+            ${i('prb__spark is-1', box(6.1, 32.3 + 8.3, 4.7, 16.55))}${i('prb__spark is-2', box(11.2, 30.9 + 8.3, 4.7, 16.55))}${i('prb__spark is-3', box(13.1, 25 + 8.3, 4.7, 16.55))}`
           : html`
             ${i('prb__body', box(5.1, -16.2, 28, 30))}${i('prb__head is-miss', box(5.1, 20.5, 67, 51))}
             ${i('prb__hand', box(29.6, -15.5, 16, 8))}${i('prb__sword is-down', box(-24.5 - 28.4, -31.2 + 31.3, 56.8, 62.6))}`}

@@ -11,6 +11,7 @@ sampled at 60 frames a second. A value is written relative to the window's shown
 laid out in that pose:
   x y → translate    s → scale    w h → width / height with the margin that keeps the pivot    cg a → opacity
   rgb → a colour property, or `filter: brightness` on a picture
+A window with 'loop' is a clip its AnimationWrapper repeats (the figures' emoji loops): its rules run without end.
 --check compares the file with what the clips give and writes nothing."""
 import argparse
 import re
@@ -79,8 +80,9 @@ def boss(kind, dialog, clip, extra):
 
 
 def info(sel, node):
-    """The leader's portrait disc: it pops in, the 「cleared」 stamp slides on."""
-    return [(sel, node, 'cg'), (sel, f'{node}/bg', 'cg s'), (f'{sel} .bse__clear', f'{node}/clear', 'x a')]
+    """The leader's portrait disc: it pops in, the 「cleared」 stamp slides on behind its light."""
+    return [(sel, node, 'cg'), (sel, f'{node}/bg', 'cg s'), (f'{sel} .bse__clear', f'{node}/clear', 'x a'),
+            (f'{sel} .bse__sweep', f'{node}/desc_02', 'x w a', {'abs': 1, 'rest': {'x': 52.3, 'w': 50.2}}), (f'{sel} .bse__sheen', f'{node}/desc_03', 'a', {'abs': 1})]
 
 
 def ending(cls, dialog, clip, peak, extra):
@@ -91,14 +93,37 @@ def ending(cls, dialog, clip, peak, extra):
 LINKS = [r for k in range(1, 6) for r in (
     (f'.bse__link:nth-child({k})', f'group_main/group_link_desc/link_0{k}', 'x y h cg', {'abs': 1}),
     (f'.bse__link:nth-child({k}) .is-1', f'group_main/group_link_desc/link_0{k}/desc_1', 'y'))]
-DEAD = [('', '', 'cg'), ('.bsd__mask', 'bg_mask', 'h s'), ('.bsd__cross', 'dec_cross', 'w h a'), ('.bsd__main', 'group_main', 'cg x'),
+DEAD = [('', '', 'cg'), ('.bsd__mask', 'bg_mask', 'h s'), ('.bsd__cross', 'dec_cross', 'w h a rgb', {'abs': 1, 'rgb': 'color'}), ('.bsd__main', 'group_main', 'cg x'),
         ('.bsd__text', 'group_main/text_desc', 'x'), ('.bse__screen', 'full_line_mask', 'h'),
-        ('.bsd__btn.is-cont', 'btn_continue', 'cg y'), ('.bsd__btn.is-end', 'btn_end', 'cg y')]
+        ('.bsd__btn.is-cont', 'btn_continue', 'cg y'), ('.bsd__btn.is-end', 'btn_end', 'cg y'),
+        ('.bse__flash', 'full_line_mask', 'h'), ('.bse__flood', 'full_line_mask/img_add', 'a', {'abs': 1})]
 ROUND = [('', 'container', 'cg'), ('.parb__bg', 'container/bg', 'h a'), ('.parb__line', 'container/bg/line', 'a'),
          *left_panel('.parb__left', 'container/panel_left', '.parb__emoji'),
          ('.parb__box:not(.is-money)', 'container/panel_round', 'cg'), ('.parb__box.is-money', 'container/panel_sources', 'cg'),
          ('.parb__box::before', 'container/panel_round/bg', 'h'),
-         ('.parb__remain', 'container/round_countdown', 'y cg'), ('.parb__remain::before', 'container/round_countdown/bg', 'w x', {'size': 'scale'})]
+         ('.parb__remain', 'container/round_countdown', 'y cg'), ('.parb__remain::before', 'container/round_countdown/bg', 'w x', {'size': 'scale'}),
+         ('.parb__mask', 'container/round_countdown/mask', 'x w'),
+         *[(f'.parb__light.is-{k}', f'container/round_countdown/light_{k}', 'w a', {'abs': 1}) for k in (1, 2)]]
+
+
+def lines(sel, node):
+    """The two light lines that run out from the middle: gone at rest, so they are laid out where they end."""
+    return [(f'{sel}.is-{s[0]}', f'{node}/line_{s}', 'x w rgb a', {'abs': 1, 'rgb': 'background-color', 'rest': {'x': x, 'w': 19.2}}) for s, x in (('left', -486.715), ('right', 486.715))]
+
+
+def read_outs(p, dec):
+    return [*[(f'{p}up{k}', f'{dec}/dese_upper_0{k}', 'rgb', {'rgb': 'background-color'}) for k in (1, 2)], (f'{p}lower', f'{dec}/dese_lower', 'rgb', {'rgb': 'color'})]
+
+
+DEC = 'group_dec_back'
+# the plate's read-outs of the endings, the check on the beaten leader and the cross round it
+BACK = [('.bse__dec', DEC, 'cg w h'), *[(f'.bse__side.is-{s[0]}', f'{DEC}/side_line_{s}', 'x w a') for s in ('left', 'right')],
+        *[(f'.bse__num.is-{s[0]}', f'{DEC}/dec_num_{s}', 'x a') for s in ('left', 'right')],
+        ('.bse__disc', 'group_main', 'cg'), ('.bse__disc', 'group_main/dec_right_bg', 'w h a rgb', {'rgb': 'background-color'}),
+        ('.bse__check', 'group_main', 'cg'), ('.bse__check', 'group_main/dec_right', 'a'),
+        ('.bse__cross', 'dec_cross', 'w h a rgb', {'abs': 1, 'rgb': 'color'}),
+        ('.bse__flash', 'full_line_mask', 'h'), *lines('.bse__line', 'full_line_mask')]
+ROUND_FIG = 'container/panel_left/emoji/main/stencil_emoji'
 MEMBER = 'group_team/panel_mumber_01'
 
 WINDOWS = {
@@ -109,9 +134,19 @@ WINDOWS = {
         ('.parb__plus', 'container/panel_sources/group_sources/plus', 'x a'), ('.parb__gold', 'container/panel_sources/group_sources/icon', 'x'),
         ('.parb__count', 'container/panel_sources/group_sources/text_num', 'a')]},
     'ro': {'root': '.parb.is-start.is-leaving', 'dialog': 'round_start_dialog', 'clips': [('round_start_dialog_out', 0)], 'peak': 0, 'map': ROUND},
+    'rl': {'root': '.parb.is-start', 'dialog': 'round_start_dialog', 'clips': [('round_start_dialog_emoji_loop', 0)], 'peak': 0, 'loop': True, 'map': [
+        *[(f'.parb__blank.is-{k}', f'container/panel_left/emoji/blank_0{k}', 'y') for k in range(1, 6)],
+        ('.parb__clip', f'{ROUND_FIG}/book_mask', 'y'), ('.parb__head', f'{ROUND_FIG}/head', 'y')]},
     # round_result_dialog: one clip a state
     'rp': result('.prb.is-perfect', 'round_result_dialog_perfect', 'panel_perfect'),
     'rm': result('.prb.is-miss', 'round_result_dialog_miss', 'panel_miss'),
+    'pl': {'root': '.prb.is-perfect', 'dialog': 'round_result_dialog', 'clips': [('round_result_dialog_perfect_emoji_loop', 0)], 'peak': 0, 'loop': True, 'map': [
+        ('.prb__sword', 'panel_perfect/panel_left/emoji/sword', 'y'),
+        *[(f'.prb__spark.is-{k}', f'panel_perfect/panel_left/emoji/line_0{k}', 'h', {'rest': {'h': 16.55}}) for k in (1, 2, 3)]]},
+    'ml': {'root': '.prb.is-miss', 'dialog': 'round_result_dialog', 'clips': [('round_result_dialog_miss_emoji_loop', 0)], 'peak': 0, 'loop': True, 'map': [
+        ('.prb__head', 'panel_miss/panel_left/emoji/head', 'y'), ('.prb__sword', 'panel_miss/panel_left/emoji/sword', 'y')]},
+    'hl': {'root': '.bhelp', 'dialog': 'help_battle_dialog', 'clips': [('help_battle_dialog_emoji_loop', 0)], 'peak': 0, 'loop': True, 'map': [
+        ('.bhelp__fig.is-1', 'container/panel_left/emoji/left', 'h'), ('.bhelp__fig.is-2', 'container/panel_left/emoji/right', 'h')]},
     'hb': {'root': '.bhelp', 'dialog': 'help_battle_dialog', 'clips': [('help_battle_dialog', 0)], 'peak': 1.5, 'map': [
         ('', 'container', 'cg'), ('.bhelp__bg', 'container/bg', 'h'),
         *[(f'.bhelp__blanks > :nth-child({k + 1})', f'container/bg/panel_blank/blank_0{k + 1}', 'cg', {'base': a}) for k, a in enumerate(DOTS)],
@@ -152,24 +187,39 @@ WINDOWS = {
                ('.bbp__screen', 'full_line_mask', 'h')]},
     'e1': ending('norm_boss_win', 'panel_win_first_boss', 'battle_win_first_boss', 1.5, [
         ('.bse__plate', 'bg_mask/bg', 'y s rgb', {'rgb': 'brightness'}), ('.bse__boss', 'group_main', 'cg'), ('.bse__boss', 'group_main/icon_boss_large', 'a s'),
-        ('.bse__text', 'group_main', 'cg'), ('.bse__text', 'group_main/text_desc', 'a y s'), *info('.bse__info', 'boss_info')]),
+        ('.bse__text', 'group_main', 'cg'), ('.bse__text', 'group_main/text_desc', 'a y s'), *info('.bse__info', 'boss_info'),
+        *BACK, ('.bse__glow', 'group_main/icon_boss_large/img_glow', 'a', {'abs': 1})]),
     'e2': ending('hide_boss_fail', 'panel_lose_break_one_boss', 'battle_lose_break_one_boss', 1.5, [
         ('.bse__plate', 'bg_mask/bg', 'y s rgb', {'rgb': 'brightness'}), ('.bse__back', 'group_main', 'cg'), ('.bse__back', 'group_main/icon_back', 'a s'),
         ('.bse__sp', 'group_main', 'cg'), ('.bse__sp', 'group_main/icon_boss_sp', 'a s'), ('.bse__boss', 'group_main', 'cg'), ('.bse__boss', 'group_main/icon_boss', 'a s'),
         ('.bse__text', 'group_main', 'cg'), ('.bse__text', 'group_main/text_desc', 'a y s'),
-        *info('.bse__info:not(.is-sp)', 'boss_info'), ('.bse__info.is-sp', 'boss_info_sp', 'cg'), ('.bse__info.is-sp', 'boss_info_sp/bg', 'cg s')]),
+        *info('.bse__info:not(.is-sp)', 'boss_info'), ('.bse__info.is-sp', 'boss_info_sp', 'cg'), ('.bse__info.is-sp', 'boss_info_sp/bg', 'cg s'),
+        *BACK, ('.bse__glow', 'group_main/icon_boss/img_glow', 'a', {'abs': 1})]),
     'e3': ending('hide_boss_win', 'panel_win_all_boss', 'battle_win_all_boss', 2.6, [
         ('.bse__plate', 'bg_mask/bg', 'y s rgb', {'rgb': 'brightness'}), ('.bse__fx', 'bg_mask/bg/effect', 'a'),
         ('.bse__win:not(.is-sp)', 'group_main', 'cg'), ('.bse__win:not(.is-sp)', 'group_main/icon_boss_normal', 'a x s'),
         ('.bse__win.is-sp', 'group_main', 'cg'), ('.bse__win.is-sp', 'group_main/icon_boss_sp', 'a x s'),
         ('.bse__text', 'group_main', 'cg'), ('.bse__text', 'group_main/img_text_win_all', 'a y s'),
-        *info('.bse__info:not(.is-sp)', 'boss_info'), *info('.bse__info.is-sp', 'boss_info_sp')]),
+        *info('.bse__info:not(.is-sp)', 'boss_info'), *info('.bse__info.is-sp', 'boss_info_sp'),
+        *BACK, ('.bse__flood', 'full_line_mask/img_add', 'a rgb', {'abs': 1, 'rgb': 'background-color'}),
+        ('.bse__win:not(.is-sp) .bse__glow', 'group_main/icon_boss_normal/img_glow', 'a', {'abs': 1}), ('.bse__win.is-sp .bse__glow', 'group_main/icon_boss_sp/img_glow', 'a', {'abs': 1}),
+        *[(f'.bse__bar.is-{k}', f'full_line_mask/dec_0{k}', 'x y a', {'abs': 1}) for k in (1, 2)],
+        ('.bse__tri', 'bg_mask/dec_triangle', 'a s'), ('.bse__tris', 'bg_mask/root_scale', 's'),
+        *[(f'.bse__tris > :nth-child({k})', f'bg_mask/root_scale/dec_triangle_0{k}', 'w a', {'abs': 1}) for k in (1, 2, 3)],
+        ('.bse__rays', f'{DEC}/group_line', 'cg', {'abs': 1}),
+        *[r for k in range(1, 6) for r in ((f'.bse__ray:nth-child({k})', f'{DEC}/group_line/line_{k}', 'w'),
+                                           (f'.bse__ray:nth-child({k}) > i', f'{DEC}/group_line/line_{k}/dec_0{k}', 'x w a', {'abs': 1, 'rest': {'x': 0, 'w': 6}}))]]),
     'e4': ending('game_over', 'panel_lose_all_out', 'battle_lose_all_out', 1.5, [
         ('.bse__plate', 'bg_mask/bg', 's'), ('.bse__main', 'group_main', 'cg x'), ('.bse__links', 'group_main/group_link_desc', 'cg x'), *LINKS,
-        ('.bse__text', 'group_main/text_desc', 'x')]),
+        ('.bse__text', 'group_main/text_desc', 'x'),
+        ('.bse__dec', f'bg_mask/{DEC}', 'cg w h'), *read_outs('.bse__', f'bg_mask/{DEC}'),
+        ('.bse__cross', 'dec_cross', 'w h'), ('.bse__cross:not(.is-x)', 'dec_cross', 'a rgb', {'abs': 1, 'rgb': 'color'}),
+        ('.bse__cross.is-x', 'dec_cross/dec_cross_2', 'a rgb', {'abs': 1, 'rgb': 'color'}),
+        ('.bse__flash', 'full_line_mask', 'h'), ('.bse__flood', 'full_line_mask/img_add', 'a', {'abs': 1}), *lines('.bse__line', 'bg_mask')]),
     'ds': {'root': '.bsd', 'dialog': 'self_dead_dialog', 'clips': [('battle_lose_you_out_show', 0)], 'peak': 9, 'map': [
         *DEAD, ('.bsd__plate', 'bg_mask/bg', 's'), ('.bsd__dec', 'bg_mask/group_dec_back', 'cg w h'),
-        *[(f'.bsd__up{k}', f'bg_mask/group_dec_back/dese_upper_0{k}', 'rgb', {'rgb': 'background-color'}) for k in (1, 2)],
+        *read_outs('.bsd__', 'bg_mask/group_dec_back'), *lines('.bse__line', 'bg_mask'),
+        *[(f'.bsd__wipe.is-{k}', f'group_main/icon_text/sprite_0{k}', 'w a', {'abs': 1, 'rest': {'w': w}}) for k, w in ((1, 74), (2, 59.13))],
         ('.bsd__shadow.is-icon', 'group_main/icon_shadow', 'a'), ('.bsd__face.is-2', 'group_main/icon_2', 'cg x', {'abs': 1}),
         ('.bsd__i2', 'group_main/icon_2/bg', 'w h', {'peak': 0, 'size': 'scale'}), ('.bsd__i3', 'group_main/icon_2/face', 'a', {'abs': 1}),
         ('.bsd__face.is-1', 'group_main/icon_1_mask', 'cg w h'), ('.bsd__i4', 'group_main/icon_1_mask/face', 'a s'), ('.bsd__itext', 'group_main/icon_text', 'x a')]},
@@ -428,7 +478,7 @@ def build(win, spec, w):
                 c, rest, _ = pair(ch)
                 k = 'wh'.index(ch)
                 pad = nodes[node].get('pad', (0, 0))[k]
-                css, margin, pivot = ('width', 'margin-left', nodes[node]['pivot'][0]) if k == 0 else ('height', 'margin-top', 1 - nodes[node]['pivot'][1])
+                css, margin, pivot = ('width', 'margin-left', 1 - nodes[node]['pivot'][0] if nodes[node]['s'][0] < 0 else nodes[node]['pivot'][0]) if k == 0 else ('height', 'margin-top', 1 - nodes[node]['pivot'][1])
                 # a size the prefab gives as an offset from its parent's: the keys move ours by the same amount
                 add(sel, node, css, [c], lambda v: f'{css}: calc(var(--pu) * {num(max(0, v[0] - pad), 2)}); {margin}: {pu((rest - v[0]) * pivot)};')
         for ch in ('cg', 'a', 'act'):
@@ -476,7 +526,7 @@ def main():
         for sel, names in rules.items():
             groups.setdefault(tuple(names), []).append(f'{root} {sel}'.strip())
         for names, sels in groups.items():
-            out.append(f"{', '.join(sels)} {{ animation: {num(total)}s {EASE} both; animation-name: {', '.join(names)}; }}")
+            out.append(f"{', '.join(sels)} {{ animation: {num(total)}s {EASE} {'infinite' if spec.get('loop') else 'both'}; animation-name: {', '.join(names)}; }}")
         out += [*frames, '']
     out.append('@media (prefers-reduced-motion: reduce) { :is(.parb, .bart), :is(.parb, .bart) *, :is(.parb, .bart) *::before { animation: none !important; } }')
     text = '\n'.join(out) + '\n'

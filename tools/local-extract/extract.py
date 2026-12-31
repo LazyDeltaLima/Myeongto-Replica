@@ -113,7 +113,8 @@ JOBS = [
      r'^(img_bond_item_bkg|img_left_bond_icon_bkg|img_list_item_bkg|img_item_bkg_selected|img_left_bkg)$'),
     # the shop's special-refresh stars (autochessbattle root_layout/root_fx/particle_ctrl, material m_particle_star —
     # ui/shopBar.js RollFx, docs/rules/ui.md 「상점 화면」)
-    ('arts/ui/[uc]fxcommon.ab', 'ui/fxcommon', {'Texture2D'}, r'^img_uifx_star_4$'),
+    # and the lights of the battle windows (ui/battleArt.js fxVars: the boss trailer's two, the 「cleared」 stamp's sweep)
+    ('arts/ui/[uc]fxcommon.ab', 'ui/fxcommon', {'Texture2D'}, r'^(img_uifx_star_4|img_uifx_sweep_02|img_fx_light_sheet_soft|img_uifx_basicmask_05)$'),
     *[(f'ui/emoticon/theme/[uc]{theme}.ab', f'emoticon/{sub}', {'Sprite'}, BATTLE_EMOTE) for theme, sub in EMOTE_THEMES],
     ('arts/guidebookpages/[pack]autochess.ab', 'guide', {'Sprite', 'Texture2D'}),
     ('battle/prefabs/[uc]projectiles.ab', 'projectiles', {'Sprite', 'Texture2D'}),

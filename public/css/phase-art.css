@@ -33,10 +33,8 @@
 .parb__emoji, .prb__emoji { overflow: hidden; } /* a RectMask2D, which the clips open and close */
 .parb__head { background: var(--pa-head) center / 100% 100% no-repeat; }
 .parb__body { background: var(--pa-body) center / 100% 100% no-repeat; }
-.parb__hand { background: var(--pa-hand) center / 100% 100% no-repeat; transform-origin: 0 50%; animation: parb-wave .5s ease-in-out .2s 2 alternate; }
-@keyframes parb-wave { to { transform: rotate(-14deg); } }
-.parb__blank { background: #1aad88; animation: parb-float 1.2s ease-in-out calc(var(--k) * -.23s) infinite alternate; }
-@keyframes parb-float { to { transform: translateY(calc(var(--pu) * -4)); } }
+.parb__hand { background: var(--pa-hand) center / 100% 100% no-repeat; }
+.parb__blank { background: #1aad88; }
 .parb__text1 { background: var(--pa-text1) center / 100% 100% no-repeat; }
 .parb__text2 { background: var(--pa-text2) center / 100% 100% no-repeat; }
 /* [回合] / [获得] boxes: round_left_bg 9-sliced (4 / 6 / 6 / 8), the bracket halves round_frame (#969696 · 60 %, gold #ffb135 · 60 %) */
@@ -73,11 +71,16 @@
 .parb__dot { background: #ffc21a; opacity: 0; animation: parb-dot 1s ease-out calc(.833s + var(--d)) both; } /* ui_particle switches on at 0.833 s */
 @keyframes parb-dot { 0% { opacity: 0; transform: translateY(calc(var(--pu) * 6)); } 30% { opacity: .9; } 100% { opacity: 0; transform: translateY(calc(var(--pu) * -10)); } }
 /* the boss trailer line (round_countdown, 2026-10-10): round_countdown_bg 322 × 64 (9-sliced; dark pill without the local
-   art), 剩余 N 回合 20 #a6a6a6 with the number #ff682d, opening out from the middle (round_start_dialog_in 0.1–0.47 s) */
-.parb__remain { display: flex; align-items: center; justify-content: center; isolation: isolate; }
+   art), 剩余 N 回合 20 #a6a6a6 with the number #ff682d in the mask right of the plate's icon, two additive lights over and
+   under the plate that are lit only while it opens */
+.parb__remain { isolation: isolate; }
+.parb__mask { overflow: hidden; }
+.parb__light { opacity: 0; mix-blend-mode: plus-lighter; }
+.parb__light.is-2 { z-index: -2; background: #ff3e00; -webkit-mask: var(--fx-sheet, linear-gradient(transparent, transparent)) center / 100% 100% no-repeat; mask: var(--fx-sheet, linear-gradient(transparent, transparent)) center / 100% 100% no-repeat; }
+.parb__light.is-1 { background: #ff540b; -webkit-mask: var(--fx-sweep, linear-gradient(transparent, transparent)) center / 100% 100% no-repeat; mask: var(--fx-sweep, linear-gradient(transparent, transparent)) center / 100% 100% no-repeat; }
 .parb__remain::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--pa-remain, none) center / 100% 100% no-repeat; }
 .parb__remain:not([style*="--pa-remain"])::before { background: radial-gradient(closest-side, rgba(20, 20, 20, .85), transparent); }
-.parb__remain-text { position: static; white-space: nowrap; font-size: calc(var(--pu) * 20); color: #a6a6a6; font-weight: 500; }
+.parb__remain-text { left: 0; width: calc(var(--pu) * 140); height: 100%; display: flex; align-items: center; justify-content: center; white-space: nowrap; font-size: calc(var(--pu) * 20); color: #a6a6a6; font-weight: 500; }
 .parb__remain-text b { color: #ff682d; font-weight: 700; margin: 0 .2em; }
 @media (prefers-reduced-motion: reduce) { .pcturn, .pcturn * { animation: none !important; } }
 
@@ -349,9 +352,9 @@
 /* the sword sprite is white, tinted #39d3a5 (perfect) / #1aad88 (miss, mirrored); its pivot is the hilt end */
 .prb__sword { background: #39d3a5; -webkit-mask: var(--pr-sword) center / 100% 100% no-repeat; mask: var(--pr-sword) center / 100% 100% no-repeat;
   transform-origin: 0 100%; }
-.prb__sword.is-down { background: #1aad88; transform: scaleX(-1); transform-origin: 100% 100%; }
-.prb__spark { background: #39d3a5; transform-origin: 50% 100%; transform: rotate(-30deg); }
-.prb__spark.is-2 { transform: rotate(-60deg); } .prb__spark.is-3 { transform: rotate(-90deg); height: calc(var(--pu) * 10) !important; }
+.prb__sword.is-down { background: #1aad88; transform: rotate(24.2deg) translateX(-100%) scaleX(-1); transform-origin: 100% 100%; } /* scale −1, turned −24.2° about its hilt */
+.prb__spark { background: #39d3a5; transform-origin: 50% 100%; }
+.prb__spark.is-2 { transform: rotate(45deg); } .prb__spark.is-3 { transform: rotate(90deg); }
 .prb__body { background: #1aad88; -webkit-mask: var(--pr-body) center / 100% 100% no-repeat; mask: var(--pr-body) center / 100% 100% no-repeat; }
 .prb__hand { background: #1aad88; }
 .prb__title { display: flex; align-items: center; justify-content: center; white-space: nowrap; font-size: calc(var(--pu) * 40); font-weight: 900;
