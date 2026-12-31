@@ -2975,12 +2975,20 @@ test(`${nm('enemy_2005_axetro')}: stacking ATK/ASPD while attacking, reset after
   assert.ok(!e.findBuff('ab:axeStack'));
 });
 
-test(`${nm('enemy_2008_flking')}: operators' ATK and DEF are halved while it lives; periodic barrier`, () => {
-  const h = arena({ units: [{ chessId: 't_gun', row: 12, col: 3 }] });
+test(`${nm('enemy_2008_flking')}: a periodic barrier, and no weakening of the field`, () => {
+  // its handbook text's weakening (ATK, DEF, DP recovery, redeploy time) is runes of its own stage (level_rogue2_b-10), which no
+  // level of this mode has (docs/rules/sim.md 「'툼스톤'의 전장 약화」)
+  const h = arena({ units: [{ chessId: 't_gun', row: 12, col: 3 }], flags: { dpInit: 0 } });
   h.step();
+  const g = h.unit('t_gun'), before = [g.s.atk, g.s.def, g.s.redeployMul];
   const e = put(h, 'enemy_2008_flking', [10, 7]);
-  h.run(0.6);
-  approx(h.unit('t_gun').s.atk, CHESS.t_gun.stats.atk * 0.5);
+  e.profile.noAttack = true;
+  const t0 = h.b.time, dp0 = h.b.getPlayer('p1').dp;
+  h.run(5);
+  assert.deepEqual([g.s.atk, g.s.def, g.s.redeployMul], before);
+  approx(h.b.getPlayer('p1').dp - dp0, h.b.flags.dpPerSec * (h.b.time - t0), 0.02);
+  h.b.kill(g, null);
+  approx(g.respawnAt - h.b.time, g.base.respawnTime, 1e-6);
   h.run(skb('enemy_2008_flking', 'refreshshield').initCooldown);
   assert.ok(e.findBuff('ab:tombShield'));
 });
@@ -3111,18 +3119,6 @@ test(`${nm('enemy_1513_dekght_2')}: 爆炸箭 — 3 targets, ${skb('enemy_1513_d
   h.run(s.bb['dekght_2[aoe].interval']);
   approx(h.unit('t_wall').stats.taken, e.s.atk * s.bb['dekght_2[aoe].atk_scale']);
   assert.equal(h.unit('t_wall4').stats.taken, 0, 'out of range');
-});
-
-test(`${nm('enemy_2008_flking')}: redeploy time doubled and DP recovery halved while it lives`, () => {
-  const h = arena({ units: [{ chessId: 't_wall', row: 10, col: 6 }], flags: { dpInit: 0 } });
-  h.step();
-  const e = put(h, 'enemy_2008_flking', [10, 8]);
-  e.profile.noAttack = true;
-  h.run(10);
-  approx(h.b.getPlayer('p1').dp, 5, 0.02);
-  const w = h.unit('t_wall');
-  h.b.kill(w, null);
-  approx(w.respawnAt - h.b.time, 2 * w.base.respawnTime, 1e-6);
 });
 
 test(`${nm('enemy_2048_smgrd')}: 【国度】 covers the 8 tiles around it (diagonals included)`, () => {
@@ -5770,7 +5766,7 @@ test(`${nm('enemy_2008_flking')}: unblocked, a ranged attack at ${tb('enemy_2008
   h.run(1);
   const { main, target, splash } = splashOf(h, e);
   const scale = tb('enemy_2008_flking', 'atkdown.atk_scale');
-  approx(main.amount, e.s.atk * scale);                     // (the walls' DEF is 0, halved by its own aura)
+  approx(main.amount, e.s.atk * scale);                     // (the walls' DEF is 0)
   const box = h.allies().filter((u) => u !== target && Math.max(Math.abs(u.tileR - target.tileR), Math.abs(u.tileC - target.tileC)) <= 1);
   assert.ok(box.length >= 1);
   for (const u of box) assert.ok(splash.some((c) => c.target === u), `${u.defId} in the 3×3`);

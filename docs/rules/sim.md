@@ -4111,7 +4111,6 @@ upstream v0.2.4 뒤 버그 수정 커밋 중 우리에게도 같은 버그가 �
   `mainTarget`). 이유는 안 가린다(`Buff.OnOwnerFinish`가 어떤 이유든 `ON_OWNER_FINISH`를 돌림). 코드 `devices.js stormLeave`.
   소환물도 카드가 같은 타이머를 쓴다(`TokenCard.OnRecycle`이 `Card.OnRecycle`을 부름). 그래서 소환물의 재배치 대기도 오퍼레이터와 함께
   `Battle.redeployTime`(기본 재배치 시간 × 지닌 배율) 하나를 읽는다. 전에는 키트마다 기본 시간만 읽었다. 폭풍을 안 받는 TRAP_OR_ITEM 소환물(스카디의 시본 등)은 그대로다.
-  같은 까닭으로 '툼스톤'의 「재배치 시간 2배」도 이제 소환물의 대기에 든다 [추정·미조사: 적 설명문만 읽은 것이고, 그 적의 프리팹에는 약화 효과가 없다].
   시험 `tokens_devices.test.js` 「沙尘暴: an operator that leaves …」·「沙尘暴: a summon that leaves …」, `custom-first-half.test.js` 보스 필드.
 - 연출(`map_desert_03_*`·`buff_desert_01`·`map_desert_02_*`·`screen_desert_*`)은 렌더 몫 → `fx.md` 「战场#06 沙尘暴 연출」
   (sim은 오퍼레이터 버프의 `fxTag`에 폭풍 방향, `fieldMeta().storm`에 폭풍이 부는 열 범위만 싣는다).
@@ -4119,7 +4118,7 @@ upstream v0.2.4 뒤 버그 수정 커밋 중 우리에게도 같은 버그가 �
   `test/match/custom-first-half.test.js`(실제 판 경로: 일반 필드 적 감속, 보스 필드 윗줄 6개). golden: 코퍼스가 모든 전장을 돌아가며 써서 m06 시나리오가
   움직임 — roster-006·roster-028, bond-indomShip-high·bond-miraShip-low·bond-skillfulShip-high·bond-visiShip-low, boss-boss_1-solo·boss-boss_7-pair,
   standin-06, diy-006(폭풍). 떠날 때의 재배치 시간(2027-01-01)으로 움직인 것은 roster-028, bond-visiShip-low, standin-06, diy의 m06 아홉과, 툼스톤이 나오는
-  act3-roster-021·037(소환물의 대기); 커스텀 판 custom-coop2-HARD-11-flow·custom-solo-ABYSS-12-battle-boosted는 규칙 기록에 `stages.firstHalf: false`만 늚.
+  act3-roster-021·037(소환물의 대기 — 그 약화는 뒤에 뺌, 아래 「'툼스톤'의 전장 약화는 이 모드에 없다」); 커스텀 판 custom-coop2-HARD-11-flow·custom-solo-ABYSS-12-battle-boosted는 규칙 기록에 `stages.firstHalf: false`만 늚.
 
 ## 突袭 AUTO 스킬도 준비되면 점프 (2026-10-19, 관리자 결정 「공식 녹화대로」)
 
@@ -4173,6 +4172,21 @@ AUTO 스킬은 스킬 시작(`[trig]`) 경로뿐이었다. 瑕光 S1(`skchr_blem
   돌아와 문 때 회복. DP·×atk_scale·처치 DP는 그대로.
 - 테스트 `test/content/kits_alt_t3.test.js`(시전 때 회복 없음, 첫 물기에 hp_ratio, 둘째 물기엔 없음). golden: roster-039·040(선물 물기 전에 판이 끝나
   회복이 사라짐; 승패 그대로), 그 밖은 같은 날의 새 표시 이벤트 'wolfCount'·'wolfTacEnd' 수만(rules/fx.md 「伺夜 늑대 무리」).
+
+## '툼스톤'의 전장 약화는 이 모드에 없다 (2027-01-01, 공식 표와 클라 프리팹으로 확인)
+
+적 '툼스톤'(`enemy_2008_flking`)의 설명문은 아군 전체의 공격력·방어력 절반, 코스트 회복 절반, 재배치 시간 2배를 적지만, 그 약화는 적의 능력이 아니라
+원래 나오는 통합전략 스테이지의 규칙이다. 전에는 설명문대로 네 가지를 모두 넣었고, 이제 뺐다.
+
+- 프리팹(EN·CN 같음): 공격 넷, 보호막(`RefreshShield`), 원거리 공격 배율(`Talents/AtkDown`), 모드 전환(`Talents/Ignite`), 몸 이펙트를 다는 빈 버프 넷
+  (`PassiveEffect`)뿐이다. 적 표의 블랙보드도 `atkdown.atk_scale` 0.4와 보호막 `hp_ratio` 0.1뿐이다.
+- 약화의 출처: 스테이지 `level_rogue2_b-10`의 룬 `char_attribute_mul`(`atk`·`def` 0.5)·`char_respawntime_mul`(`scale` 2)과 `options.costIncreaseTime` 2.
+  PRTS도 「지도 효과이고 적의 능력이 아니다」라고 적는다.
+- 이 모드의 레벨 파일(상반기·하반기·규정)은 모두 `costIncreaseTime` 1이고 전역 버프가 없다. 룬은 갈대 칸(act2 m03), 환경 장치(act1 m07), 대포
+  `trap_196_cnnon`(act3 m10)의 것뿐이다. `activity_table`에서 이 적을 가리키는 것은 현상 수배(적 추가와 자금)와 무작위 적 목록뿐이고 약화 효과가 없다.
+- 남은 것: 주기적인 보호막, 막히지 않았을 때 공격력 40%의 원거리 범위 공격, HP 90% 아래의 모드 전환. 정보 창의 설명문은 공식 문구라 그대로 둔다.
+- 코드 `content/enemies/leaders.js` `enemy_2008_flking`. golden은 이 적이 나오는 roster-003·027, act3-roster-021·037만 움직였다.
+  재발 방지: `test/content/enemies_bosses.test.js` 「a periodic barrier, and no weakening of the field」.
 
 ## 리더 방벽 층 셋 — 층마다 블랙보드 양 전부 (2026-10-21, 관리자 결정 2026-10-21 「공식 클라에서 확인되면 시뮬을 맞춤」)
 

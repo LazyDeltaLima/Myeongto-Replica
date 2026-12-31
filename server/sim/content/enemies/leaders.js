@@ -543,26 +543,16 @@ function kitLeaderMisc(key, ab, e) {
         tick(b, e2, /** @type {EnemyAbility & { last?: number | null }} */ a) { if (a.last != null && b.time - a.last >= (T(ab, 'checker.delay') ?? 4)) { a.last = null; b.removeBuff(e2, 'ab:axeStack'); } },
       }];
     case 'enemy_2008_flking': {
-      // 使全战场我方所有单位攻击力、防御力减半 (text; the blackboard's atkdown.atk_scale is not the halving),
-      // 部署费用回复速度减半，再部署时间加倍; 周期性地添加正比于自身最大生命值的伤害防护屏障. The halving is a map effect
-      // (PRTS “墓碑” "※文字描述中的削弱实际属于地图效果，不属于敌人本身的能力"): every ally, 隐匿 / airborne ones included
+      // 周期性地添加正比于自身最大生命值的伤害防护屏障. The rest of its handbook text (every ally's ATK and DEF halved, DP recovery halved,
+      // redeploy time doubled) is no ability of the enemy: the prefab has none, and its own stage level_rogue2_b-10 does it with
+      // runes (char_attribute_mul, char_respawntime_mul) and options.costIncreaseTime 2. No level of this mode has any of
+      // them, so it does not weaken the field here (docs/rules/sim.md 「'툼스톤'의 전장 약화」)
       const s = ab.sk.refreshshield;
       // its attack — PRTS “墓碑” 天赋: "自身造成的远程途径伤害的攻击倍率降低至40%" (the blackboard's atkdown.atk_scale), "未被阻挡时会
       // 进行远程攻击，对目标及其周围八格内的所有我方单位造成物理伤害，不会攻击飞行单位" ("可溅射飞行单位"); blocked, a melee hit at
       // 100 %. Until 0.1.3: a single-target hit at 100 % either way.
       // its talent Ignite: the prefab's mode Ignite (the same attacks) at FLKING_IGNITE_HP, restarting the state machine (lowHpMode)
-      return [lowHpMode(FLKING_IGNITE_HP, 'Ignite'), noAirTargets(), splashAttack({ scale: T(ab, 'atkdown.atk_scale') ?? 1, tiles: 1 }), {
-        iv: 0.5,
-        tick(b) {
-          for (const u of b.allies()) {
-            auraBuff(b, u, 'ab:tombstone', 0.5, { atkMul: 0.5, defMul: 0.5 }, null, true);
-            // persistent so it still counts when the unit falls (the redeploy timer is set at death)
-            b.addBuff(u, { key: 'ab:tombRedeploy', duration: 0.6, refresh: 'replace', persist: true, mods: { redeployMul: 2 } });
-          }
-        },
-      }, {
-        tick(b, e2, a, dt) { for (const p of b.players) b.addDp(p.playerId, -0.5 * b.flags.dpPerSec * dt); },
-      }, skill(s, (b, e2) => {
+      return [lowHpMode(FLKING_IGNITE_HP, 'Ignite'), noAirTargets(), splashAttack({ scale: T(ab, 'atkdown.atk_scale') ?? 1, tiles: 1 }), skill(s, (b, e2) => {
         // enemy_flking_shiled: FinishBuffsById of the standing flking_shield[core], then a new one — template shield_all (every
         // damage type; a hit taken whole plays the default block effect), INFINITY, its overrideEffectKey on the body
         b.finishBuff(e2, 'ab:tombShield');
@@ -1436,7 +1426,7 @@ export const LEADER_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (Ob
   enemy_2003_rockman: (ab, e) => kitLeaderMisc('enemy_2003_rockman', ab, e), // 迷路的巨像 · long-stun boulder on a non-stunned unit
   enemy_2004_balloon: (ab, e) => kitLeaderMisc('enemy_2004_balloon', ab, e), // 喷气人 · takes off when blocked: 7 s hovering, unblockable, 失衡免疫
   enemy_2005_axetro: (ab, e) => kitLeaderMisc('enemy_2005_axetro', ab, e),   // “遗弃者” · attack stacks, reset after 4 s idle
-  enemy_2008_flking: (ab, e) => kitLeaderMisc('enemy_2008_flking', ab, e),   // “墓碑” · operators' ATK/DEF halved; periodic barrier
+  enemy_2008_flking: (ab, e) => kitLeaderMisc('enemy_2008_flking', ab, e),   // “墓碑” · 40 % ranged splash; periodic barrier
   enemy_2048_smgrd: (ab, e) => kitLeaderMisc('enemy_2048_smgrd', ab, e),     // “邪魔的利刃” · 国度 ASPD-down around it, ×2.5 inside
   enemy_2050_smsha: (ab, e) => kitLeaderMisc('enemy_2050_smsha', ab, e),     // 陷落雪祀 · cold + 3-target chain
   enemy_2052_smgia: (ab, e) => kitLeaderMisc('enemy_2052_smgia', ab, e),     // 纠缠藤蔓 · every 3rd attack stuns 15 s; fragile after terrain damage
