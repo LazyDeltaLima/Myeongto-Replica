@@ -29,8 +29,6 @@ const slimeWaves = (a, b) => [{ key: 'enemy_1007_slime', route: 0, count: a, int
  * content error. Keyed `<season> <base chess id> S<n>`; an entry that passes again fails the sweep.
  */
 const FAILS = {
-  'act3autochess chess_char_1_19_a S2': '地灵: no hand-written spec for this skill (the generic one plays)',
-  'act3autochess chess_char_2_19_a S1': '瑰盐: no hand-written spec for this skill (the generic one plays)',
   'act3autochess chess_char_3_02_a S1': '卡涅利安: neither damage nor heal in this arena (cause not looked into)',
   'act3autochess chess_char_3_19_a S2': '罗比菈塔: neither damage nor heal in this arena (cause not looked into)',
   'act3autochess chess_char_3_21_a S2': '凯瑟琳: neither damage nor heal in this arena (cause not looked into)',

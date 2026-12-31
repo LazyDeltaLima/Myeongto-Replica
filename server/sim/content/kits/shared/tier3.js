@@ -160,6 +160,19 @@ const WALK_ONLY = Object.freeze({ canHitFly: false }), ANY_MOTION = Object.freez
 /** The client's automatic priority of a buff with these mods: the sum of |attribute change| (buffs.js autoPriority). @param {Bb} mods */
 const modsPriority = (mods) => autoPriority(Object.entries(mods).reduce((n, [k, v]) => n + Math.abs(k.endsWith('Mul') ? num(v, 1) - 1 : num(v)), 0));
 /**
+ * The own trigger of an aura's buff, as its `onTick`: `run(x)` on the wearer every `every` s, counted only while the buff is the
+ * one of its override group that counts (buffs.js leadsGroup). auraFirst() sets when the first one comes.
+ * @param {{ every: number, run: (x: Unit) => unknown }} tick
+ */
+const auraTick = ({ every, run }) => (/** @type {{ unit: Unit, buff: BuffRec, dt: number }} */ { unit: x, buff, dt }) => {
+  if (!leadsGroup(x.buffs, buff)) return;
+  buff._acc += dt;
+  while (buff._acc >= every - 1e-9) { buff._acc -= every; run(x); }
+};
+/** The first trigger of the fresh buff `b` comes `first` s after it is on (default: after one `every`; 0 = in its first tick). @param {BuffRec | null | undefined} b @param {{ every: number, first?: number }} tick */
+const auraFirst = (b, { every, first }) => { if (b && first != null) b._acc = every - first; };
+
+/**
  * Tile aura (the client's AuraAbility): every `interval` s (0 ⇒ call the returned update() yourself, e.g. from a skill
  * onTick) buffs the units of `side` standing on `tiles()` (filter/mods per unit, mods null ⇒ skipped) and drops the buff from
  * units that left. When the source leaves the field every buff goes at once (`_removeBuffWhenAbilityDetached`, on in every aura of these
@@ -170,7 +183,7 @@ const modsPriority = (mods) => autoPriority(Object.entries(mods).reduce((n, [k, 
  * sources' all count; without it they are one override group (`group`, default the key): only the strongest counts.
  * `self: false`: not the source itself (`_selfOption` EXCLUDE). `visible`: the units wearing it send its key to the view (an
  * aura whose client buff has an effect). `tick`: the buff's own trigger, `run(x)` on its wearer `first` s after it is on, then
- * every `every` s (the client buff's `firstTriggerInterval`, `triggerInterval`).
+ * every `every` s (the client buff's `firstTriggerInterval`, `triggerInterval`), counted only while it is the one of its group that counts.
  * @param {Battle} battle @param {Unit} unit
  * @param {{ key: string, side: string, tiles: () => Iterable<number> | Set<number> | null | undefined, interval?: number,
  *   active?: () => unknown, filter?: (x: Unit) => unknown, mods: Bb | null | ((x: Unit) => Bb | null), visible?: boolean, independent?: boolean, group?: string,
@@ -186,7 +199,7 @@ function aura(battle, unit, o) {
   const iv = o.interval ?? 0.2;
   const dur = Math.max(iv * 2, 0.1) + 0.05;
   const drop = (/** @type {Unit} */ x) => { battle.removeBuff(x, key); };
-  const onTrigger = (/** @type {{ unit: Unit }} */ c) => o.tick?.run(c.unit);
+  const onTick = o.tick ? auraTick(o.tick) : null;
   const update = () => {
     /** @type {Set<Unit>} */
     const next = new Set();
@@ -210,8 +223,8 @@ function aura(battle, unit, o) {
         if (!mods) continue;
         const fresh = o.tick && !x.findBuff(key);
         const b = battle.addBuff(x, { key, duration: dur, refresh: 'extend', mods, source: unit, group, groupPrio: group ? modsPriority(mods) : 0, visible: !!o.visible, tags: ['aura'],
-          ...(o.tick ? { interval: o.tick.every, onTick: onTrigger } : null) });
-        if (b && o.tick && fresh) b._acc = o.tick.every - o.tick.first;
+          ...(onTick ? { onTick } : null) });
+        if (o.tick && fresh) auraFirst(b, o.tick);
         next.add(x);
       }
     }
@@ -313,17 +326,12 @@ function globalAura(battle, unit, o) {
   /** The allies whose buff a `unique` group refused. @type {Set<Unit>} */
   const refused = new Set();
   const takes = (/** @type {Unit} */ a) => battle.allySelectable(a, unit, o.opts) && o.takes(a);
-  const onTick = (/** @type {{ unit: Unit, buff: BuffRec, dt: number }} */ { unit: a, buff, dt }) => {
-    const { every, run } = /** @type {NonNullable<typeof o.tick>} */ (o.tick);
-    if (!leadsGroup(a.buffs, buff)) return;
-    buff._acc += dt;
-    while (buff._acc >= every - 1e-9) { buff._acc -= every; run(a); }
-  };
+  const onTick = o.tick ? auraTick(o.tick) : null;
   const deal = (/** @type {Unit} */ a) => {
     if (a.side !== 'ally' || !alive(a) || a.kind === 'device' || a.findBuff(key) || refused.has(a) || !takes(a)) return;
     if (o.unique && /** @type {BuffRec[]} */ (a.buffs).some((b) => b.group === group)) { refused.add(a); return; }
-    const b = battle.addBuff(a, { key, mods: o.mods ? { ...o.mods } : null, source: unit, group, groupPrio, tags: o.tags ?? ['aura'], ...(o.tick ? { onTick } : null), ...o.buff });
-    if (b && o.tick?.first != null) b._acc = o.tick.every - o.tick.first;
+    const b = battle.addBuff(a, { key, mods: o.mods ? { ...o.mods } : null, source: unit, group, groupPrio, tags: o.tags ?? ['aura'], ...(onTick ? { onTick } : null), ...o.buff });
+    if (o.tick) auraFirst(b, o.tick);
   };
   const look = () => {
     for (const a of battle.allies()) {

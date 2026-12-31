@@ -103,9 +103,9 @@ export function begun(h, u, max = 3) {
   spellNow(u.skill);
 }
 
-/** Real match path: a 规程 match buys, places and fights the piece (`id`) of that season's data (ACT3_ON_BASE_FIELD): no handler error. */
-export async function realMatch(id, charId) {
-  const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }];
+/** Real match path: a 规程 match buys, places and fights the piece (`id`) of that season's data (ACT3_ON_BASE_FIELD): no handler error. `skill`: the player's loadout picks it (default: the piece's own). */
+export async function realMatch(id, charId, { skill = null } = {}) {
+  const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true, ...(skill == null ? {} : { loadout: { [ACT3.chess[id].baseId]: { skill } } }) }];
   const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 5, data: ACT3_ON_BASE_FIELD, season: 'act3autochess' }).start();
   h.toPrep(3, { band: 'band_amiya' });
   const m = h.m, ps = h.ps('p_0');

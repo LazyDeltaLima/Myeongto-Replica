@@ -6636,6 +6636,18 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
 - **산크타 믹사파라토(`char_4194_rmixer`)의 탄약 채우기** (2026-12-26, 공식 클라에서 확인): 재능 둘은 자신에게만 걸리는 버프라 오라가 없다. S1은 선택자(`AdvancedSelectorWithValidatorFilter`), S3는 버프 템플릿의 `CreateBuffInRange`(필드 전체)로 라테라노 오퍼레이터를 고르는데 둘 다 플레이어 쪽을 안 본다: 다른 사람의 오퍼레이터의 탄약도 채운다(전: 자기 플레이어만). 고립인 오퍼레이터는 S1은 못 고르고 S3는 고른다.
 - 재발 방지: `test/content/kit_auras.test.js`, `test/sim/feedback1e-aoe.test.js`(카넬리안 표식), `test/content/standin_acmedc.test.js`(Touch S2), `test/content/op_ethan.test.js`, `test/content/op_dminon.test.js`, `test/local-patch-diy-ascln.test.js`(A1)
 
+### 어스스피릿 S2와 로즈솔트 S1 (2026-12-31, 공식 클라에서 확인)
+
+규정에서 고를 수 있는데 키트에 없어 근사로 싸우던 스킬 둘을 공식 프리팹대로 썼다. 코드: `op-skgoat.js`, `op-rosesa.js`.
+
+- **어스스피릿(`char_183_skgoat`) S2 「모래 늪」**(`skchr_skgoat_2`): 스킬 동안 공격하지 않는다(`slow3_s_2[self]`의 무장 해제). 범위 안의 고를 수 있는 적 모두에게(공중 적도) 오라 버프 `slow3_s_2[aura]`가 붙고, 적마다 붙은 다음 틱에 한 번, 그 뒤 `interval`초마다 정지를 준다(`waitFirstTriggerInterval` 꺼짐). 범위를 나가거나 스킬이 끝나면 멈춘다. 전: 시작할 때 한 번만 줬다.
+  - 정지 길이: 재능 「지질 탐사」가 없으면 스킬의 `sluggish`(0.8초), 있으면 그 값이 특성 + 재능으로 바뀐다(캐릭터 프리팹의 `UnitDataFlowConfig`, 둘째 스킬에만: 두 출처의 합을 스킬 블랙보드에 덮어씀). 그래서 평타의 정지와 같은 길이고 모듈도 든다.
+  - 어스스피릿 둘이 한 적을 보면 한 덮어쓰기 묶음이라(`independentCharacterSource` 없음) 먼저 건 버프의 박자만 돌고, 그것이 빠지면 다음 것이 이어 돈다. 이제 `aura()`의 `tick`도 `globalAura()`처럼 묶음에서 켜진 버프만 시간이 간다(둘이 같은 함수 `auraTick`을 씀).
+- **로즈솔트(`char_4163_rosesa`) S1 「최상의 응급약」**(`skchr_rosesa_1`): 다음 치료(대상 셋) 한 번이 공격력 × `heal_scale`. 충전은 이 등급에서 1번이다. S2의 피해 미루기는 S2를 골랐을 때만 건다.
+- **로즈솔트의 나머지**(같은 프리팹): 재능 「최고의 약초 의사」의 받는 치료 증가는 범위 오라라 로즈솔트가 떠나는 순간 빠지고(전: 0.25초까지 남음), 둘이면 둘 다 센다(`disableOverride`). S2 「절묘한 장기효과약」은 고립(孤立)인 아군의 피해를 미루지 않는다. 둘이 S2를 쓰면 저마다 제 배율이 덜어 낸 만큼을 유실로 준다(전: 먼저 센 쪽의 몫이 모자라 피해 일부가 사라짐).
+
+재발 방지: `test/content/kits_loadouts.test.js`(모든 시즌의 고를 수 있는 스킬에 키트 스펙이 있는지), `test/content/op_skgoat.test.js`, `test/content/op_rosesa.test.js`.
+
 ## 타격의 버프는 그 피해보다 먼저 붙는다 (2026-12-25, 공식 클라에서 확인)
 
 - 능력의 `_activeBuffs`(덧붙은 `_additiveActiveBuffs` 포함)는 대상마다 피해보다 먼저 붙는다: `AbilityStandard.OnCastOnTarget`이 버프 → 피해 차례이고, 투사체는
