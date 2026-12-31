@@ -4097,7 +4097,7 @@ upstream v0.2.4 뒤 버그 수정 커밋 중 우리에게도 같은 버그가 �
   토석 구조물 28개는 모두 `mainSkillLvl` 2 = 「风沙掩体」 2레벨(시작 SP 10 = 필요 SP 10) → 시작하자마자 강화. 그래서 지금처럼 HP 없는 지면 장애물(`_spawnStageDevices`)로 둔다.
 - **맵 카드** 模拟战场演变·模式八(`map_m06_1`, `trap_036_storm#1/#2` 0): 폭풍 장치는 필드 밖 (18,0)이라 어느 절반에도 없으므로, 유닛이 선 절반의 플레이어 카드를 따른다
   (다른 맵 카드처럼 자기 절반만) **[ASSUMED]**.
-- **[ASSUMED]**: 폭풍은 전투 첫 틱부터(장치 등장 시간 무시). `sand_storm[ally]` `ON_OWNER_FINISH`의 카드
+- **[ASSUMED·미조사]**: 폭풍은 전투 첫 틱부터(장치 등장 시간 무시). `sand_storm[ally]` `ON_OWNER_FINISH`의 카드
   버프(재배치 비용 계열)는 이 모드에 재배치가 없어 뺌. 연출(`map_desert_03_*`·`buff_desert_01`·`map_desert_02_*`·`screen_desert_*`)은 렌더 몫 → `fx.md` 「战场#06 沙尘暴 연출」
   (sim은 오퍼레이터 버프의 `fxTag`에 폭풍 방향, `fieldMeta().storm`에 폭풍이 부는 열 범위만 싣는다).
 - 코드 `server/sim/content/devices.js`(`buildStorm`·`stormSheltered`·`tickStorm`). 테스트 `test/content/tokens_devices.test.js` 「沙尘暴」 2건,
