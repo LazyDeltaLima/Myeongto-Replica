@@ -106,7 +106,8 @@ export class MatchSettle {
       for (const b of ps.bounties) b.roundsLeft--;
       ps.bounties = ps.bounties.filter((b) => b.roundsLeft > 0);
       this._charDamageTickers(ps, r);
-      this._battleResultLayers(ps, r, { result: r, lpLoss: loss, perfect: counted === 0 && r.perfect !== false, unite: uniteResult || null });
+      this._battleResultLayers(ps, r, { result: r, lpLoss: loss, perfect: counted === 0 && r.perfect !== false,
+        saved: uniteRan && plan.leakers.includes(ps) && loss === 0, unite: uniteResult || null });
     }
     // the balance log's rows, before an elimination clears a board (roundLog.js)
     const rows = this.onRoundFn ? roundRows(this) : [];

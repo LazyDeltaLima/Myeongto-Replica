@@ -195,6 +195,28 @@ test('ASPD for all: what the round spent, the perfect battles since the pick', (
   m.dispose();
 });
 
+test('Friston.P in co-op: a battle whose leaks the 联防 all stopped counts, one with an enemy through or a mate\'s perfect one does not', () => {
+  const why = 'docs/rules/sim.md 「임계의 유물」 「Friston.P」: server/match/match/settle.js `saved`';
+  const strong = Object.values(DATA.chess).filter((c) => c.visible && c.isGolden && !c.isDiy && c.tier >= 5).slice(0, 8).map((c) => c.chessId);
+  // [who leaks, the helper has a board, the LP both lose, what p_0's and p_1's relics count]
+  for (const [leaker, defended, losses, counts] of [['p_0', true, [0, 0], [1, 1]], ['p_0', false, [3, 0], [0, 1]], ['p_1', false, [0, 3], [1, 0]]]) {
+    const h = makeMatch({ ...SOLO, mode: 'coop', humans: 2, bots: 0 }).start(), { m } = h, pids = ['p_0', 'p_1'];
+    h.drive(() => m.phase === 'PREP' && m.round === 2);
+    const waveFor = m.waveFor;
+    m.waveFor = function (ps) { const w = waveFor.call(this, ps); return w ? { ...w, spawns: ps.playerId === leaker ? [{ ...w.spawns[0], count: 3 }] : [], actions: [] } : w; };
+    for (const pid of pids) { m.takeRelic(h.ps(pid), ascensionRelic(FRISTON)); clear(h.ps(pid)); }
+    const helper = h.ps(leaker === 'p_0' ? 'p_1' : 'p_0');
+    if (defended) for (const c of strong) give(m, helper, c, 'board', legalTileFor(m, helper, c));
+    h.drive(() => m.phase === 'SETTLE' && m.round === 2);
+    assert.equal(m.lastResults.get(leaker).leaked.length, 3, 'the own battle leaked');
+    assert.ok(m.uniteResultView, 'the 联防 ran');
+    assert.deepEqual(pids.map((p) => m.roundLossesView[p]), losses);
+    assert.deepEqual(pids.map((p) => h.ps(p).relics.find((r) => r.id === FRISTON).perfects ?? 0), counts, why);
+    assert.equal(h.ps(leaker).stats.perfectRounds, h.ps(helper.playerId).stats.perfectRounds - 1, 'the leaker\'s battle is still not a perfect one');
+    m.dispose();
+  }
+});
+
 test('《杜林地上环游记》: the first leaks of a battle cost no LP — a browser\'s result may say so for that many, not more', () => {
   const free = V(DURIN).leaks;
   for (const [n, loss] of [[free + 2, 2], [free, 0]]) {

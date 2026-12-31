@@ -1095,11 +1095,11 @@ export const PREP_RELICS = Object.freeze({
       ev.lp = valuesOf(ctx).lp;
     },
   },
-  // Friston.P
+  // Friston.P: a battle whose leaks the 联防 all stopped counts as a perfect one (maintainer decision 2026-12-31)
   rogue_3_relic_fight_29: {
     onBattleResult: (ctx, ev) => {
       const held = heldOf(ctx);
-      if (ev.perfect) held.perfects = Math.min(valuesOf(ctx).max, count(held.perfects) + 1);
+      if (ev.perfect || ev.saved) held.perfects = Math.min(valuesOf(ctx).max, count(held.perfects) + 1);
     },
   },
   // 仇名录: the own battle's, 联防's and the leaders' fields'

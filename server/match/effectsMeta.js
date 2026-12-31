@@ -667,7 +667,8 @@ export function offerLabel(gd, source) {
  * @typedef {{ amount: number, reason: string, total: number }} SpendEv
  * @typedef {{ input: PlayerBattleInput, kind: string, round: number, spawns?: Array<SpawnSpec | null>, routes?: (WaveRoute | null)[] | null, side?: string | null,
  *   preview?: boolean }} BattleStartEv
- * @typedef {{ result: PlayerResult & { bandChestsGone?: string[] }, lpLoss: number, perfect: boolean, unite?: BattleResult | null, boss?: boolean }} BattleResultEv
+ * @typedef {{ result: PlayerResult & { bandChestsGone?: string[] }, lpLoss: number, perfect: boolean, saved?: boolean, unite?: BattleResult | null, boss?: boolean }} BattleResultEv
+ *   `saved`: the own battle leaked, and the 联防 let none of it through
  * @typedef {{ card: ChoiceCard & { id: string }, family: unknown, picker: string, forTeammate: boolean }} ChoicePickEv
  * @typedef {{ item: Piece, target: Piece, golden: boolean, consumed: boolean, keep?: boolean, error?: string | null, detail?: unknown }} EquipEv
  * @typedef {{ item: Piece, row: number, col: number, dir: string, targets: Piece[], error: string | null, detail?: unknown, used: boolean }} ArtEv

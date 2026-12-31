@@ -2450,7 +2450,7 @@
   "“时光之末”": "'End of Times'",
   "仅一次，最终攻势前目标生命值归零时不会被淘汰，目标生命值变为{lp}": "Once only: when your LP would reach 0 before the Final Assault, you stay in with {lp} LP",
   "Friston.P": "Friston.P",
-  "本局中每次达成完美作战，所有我方单位攻击速度+{aspd}（最多{max}次）": "All allied units: ASPD +{aspd} for every Perfect Battle this match (up to {max} times)",
+  "本局中每次达成完美作战，或漏掉的敌人在联防中被全部拦下，所有我方单位攻击速度+{aspd}（最多{max}次）": "All allied units: ASPD +{aspd} for every battle this match that is a Perfect Battle or whose leaked enemies are all stopped in Unite (up to {max} times)",
   "一份演讲稿": "Draft of a Speech",
   "每回合最先购买的{count}名干员，购买价格-{cost}（最低为0）": "The first {count} operators you buy every round cost {cost} less (at least 0)",
   "立体艺术装置": "Three-Dimensional Art Display",
