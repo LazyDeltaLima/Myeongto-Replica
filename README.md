@@ -4,7 +4,7 @@
 
 [sganggs/Stronghold-Protocol](https://github.com/sganggs/Stronghold-Protocol) v0.2.0에서 갈라져 나온 **한국어 하드 포크**입니다.
 
-![version](https://img.shields.io/badge/version-2.2.1-2ea44f)
+![version](https://img.shields.io/badge/version-2.2.2-2ea44f)
 ![license](https://img.shields.io/badge/code%20license-GPL--3.0--or--later-blue)
 ![node](https://img.shields.io/badge/node-22%20%7C%2024-339933)
 
@@ -32,7 +32,7 @@ English summary: [below](#english) · 中文说明：[见下](#中文)
 - **임계**(공식에 없는 규칙 모드). 맹약 시즌의 초월보다 어려운 1~10단계이며, 한 단계를 클리어하면 다음 단계가 열립니다. 4·7·10라운드의 휴식 기간 전에 적 강화 카드와 유물을 하나씩 고릅니다. 규칙은 [docs/rules/ui.md](docs/rules/ui.md)에 있습니다.
 - **원본과의 관계.** 2026-10-07에 v0.2.0을 병합한 것이 마지막입니다. 그 뒤로는 원본의 버그 수정과 기능을 골라서 손으로 옮겨 옵니다([docs/rules/upstream.md](docs/rules/upstream.md)).
 
-현재 버전은 **2.2.1**이며 타이틀 화면 아래에 `v2.2.1 / WEB SIMULATION`으로 표시됩니다. 버전 번호는 이 저장소가 따로 매깁니다. 완성본 zip(Releases)은 배포하지 않으므로 소스에서 실행합니다.
+현재 버전은 **2.2.2**이며 타이틀 화면 아래에 `v2.2.2 / WEB SIMULATION`으로 표시됩니다. 버전 번호는 이 저장소가 따로 매깁니다. 완성본 zip(Releases)은 배포하지 않으므로 소스에서 실행합니다.
 
 ## 실행하기
 
