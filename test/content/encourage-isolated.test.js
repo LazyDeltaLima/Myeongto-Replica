@@ -4,7 +4,8 @@
 // 生命回复速度 (checked against the official client). 浊心斯卡蒂's 捕食习性 (skadi2_t_2, also ignoreAllyTargetFree) counts a 孤立
 // operator; her module 蜕化的残迹 counts the operators of her range plus those its seaborns' token_mark reached first — never a
 // 孤立 one (no ignoreAllyTargetFree). A summon of category TRAP_OR_ITEM (its prefab root's `_category` 2: 斯卡蒂的海嗣) gets
-// no 鼓舞 even so: the official target check tests the category before the advanced options.
+// no 鼓舞 even so: the official target check tests the category before the advanced options. What a 鼓舞 adds is a 最终加算
+// (docs/rules/sim.md 「고무는 최종 가산」).
 // Run: node --test test/content/encourage-isolated.test.js
 
 import { test } from 'node:test';
@@ -169,4 +170,23 @@ test('real match path (Match board → buildBattleSpec → createBattleFromSpec)
   assert.ok(!u.s.flags.trapCategory, 'an operator is DEFAULT');
   assert.equal(b.errors.length, 0);
   m.dispose?.();
+});
+
+test('鼓舞 is a 最终加算 (atk_to_atk / def_to_def / hp_to_hp [final_addition]): the target\'s % leaves it alone, its 最终乘算 multiplies it, at once', () => {
+  for (const [chessId, skillIndex, stats] of [['chess_char_6_04_a', 1, ['atk', 'def']], ['chess_char_4_25_a', 1, ['atk']], ['chess_char_4_25_a', 2, ['maxHp']]]) {
+    const { h, u, ok } = bardField(chessId, skillIndex);
+    assert.ok(u.skill.activate('test', { free: true }), `${chessId} S${skillIndex + 1} on`);
+    h.run(1.1);
+    for (const stat of stats) {
+      const mod = stat === 'maxHp' ? 'hp' : stat, key = stat === 'atk' ? 'inspire' : `inspire:${mod}`;
+      const val = ok.findBuff(key).data.val, why = `${chessId} ${stat} (docs/rules/sim.md 「고무는 최종 가산」)`;
+      const near = (want) => assert.ok(Math.abs(ok.s[stat] - want) < 1e-6 * want, `${why}: ${ok.s[stat]}, not ${want}`);
+      near(ok.base[stat] + val);
+      // no pulse of the aura between the buff and the reading
+      h.b.addBuff(ok, { key: 'test:up', mods: { [`${mod}Pct`]: 1, [`${mod}Mul`]: 1.5 } });
+      near((ok.base[stat] * 2 + val) * 1.5);
+      h.b.removeBuff(ok, 'test:up');
+    }
+    done(h);
+  }
 });

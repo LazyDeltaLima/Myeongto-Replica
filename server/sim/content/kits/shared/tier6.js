@@ -25,7 +25,7 @@
 //  6_03 余       the fire wall is her column; "crossing" = source and target on opposite sides of it; bullet clearing =
 //                cancelling a ranged enemy hit that crosses it; talent 2 given to all ops = each op regenerates itself
 //                (elite: and gets the ×1.14 arts vs burning targets); 庇护 = phys/arts taken ×(1−0.25).
-//  6_04 浊心斯卡蒂 S3 HP drain is non-lethal (like the geek drain); 鼓舞 = flat ATK added after the target's multipliers;
+//  6_04 浊心斯卡蒂 S3 HP drain is non-lethal (like the geek drain); 鼓舞 = a 最终加算 (tier1.js inspire);
 //                海嗣 is inert (no attack) and only extends her aura (and her DEFAULT trigger); it expires after its
 //                duration and is re-summoned after its redeploy time when DP ≥ its cost (auto-redeploy emulation).
 //  6_05 异客     storm zone = range x-1 (the 13-tile diamond) around the tile of the target's centre (PRTS S3 备注);

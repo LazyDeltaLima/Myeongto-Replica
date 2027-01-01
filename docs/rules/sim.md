@@ -1709,6 +1709,14 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
 - 기본 능력치를 읽는 내용은 고쳐 쓴 값 `s.baseAtk`·`s.baseDef`·`s.baseMaxHp`를 읽는다: 에기르(맹약)가 삼키는 공격력에는 먹힌 말의 특질과 보유 등급이 들어 있고(`AssignAttributeRawDataIntoBlackboard`), 최종 가산이라 먹은 말의 배율은 거기에 곱해지지 않는다. 뮤엘시스의 유동체는 고쳐 쓴 값을 복사한다(카드 스냅숏, `ModifyAttributeRawDataByEntity`). 복사가 유동체의 원래 값을 덮어쓰므로, 유동체 자신에게 걸린 기본값 배율(임계의 최대 HP·방어력 유물)은 복사한 뒤로 곱하지 않는다(`Unit.baseCopied`; 안 그러면 원본의 몫과 두 번 곱해진다). 필드를 떠난 골든글로우와 리의 폭발도 `s.baseAtk`를 그대로 쓴다.
 - 재발 방지: `test/match/base-attribute-runes.test.js`.
 
+## 고무는 최종 가산 (2027-01-01, 공식 클라에서 확인)
+
+- 규칙: 고무(鼓舞)가 주는 공격력·방어력·최대 HP는 **최종 가산**이다 — 대상의 능력치 = ((기본 + 고정값) × (1 + %의 합) + 고무) × 최종 배율. 대상의 % 증가는 고무에 안 걸리고, 대상의 최종 배율은 고무에도 걸린다. 전에는 고무를 걸 때의 %와 최종 배율로 값을 나눠 고정값에 넣어서, 최종 배율이 고무에 안 걸렸고 대상의 %가 바뀌면 다음 갱신까지 값이 어긋났다.
+- 근거: 버프 템플릿 `atk_to_atk`·`def_to_def`·`hp_to_hp` `[final_addition]`이 거는 버프 `encourage[atk]`·`[def]`·`[max_hp]`의 능력치 줄은 `FINAL_SCALER`에 `fetchBaseValueFromSourceEntity`이고, `Buff._LoadAttributesModifier`가 그 조합을 준 이의 지금 능력치 × 비율로 바꿔 최종 가산 칸(`m_attributeFinalAdditions`)에 넣는다. 식은 `Attributes._CalculateAttributeValue`. 이 플래그를 쓰는 템플릿은 표 전체에서 이 셋뿐이다.
+- 받는 이·대상 고르기(孤立 아군도 받음)는 아래 「치료 금지와 孤立」의 고무 불릿.
+- 코드: `server/sim/content/kits/shared/tier1.js inspire` 하나 — 시빌라이트 에테르나 S2·S3, 스카디 더 커럽팅 하트 S2·S3와 시본(범용 키트의 시본은 `tokens.js`). 최대 HP의 최종 가산 칸은 `hpFinal`(`units.js _recalc`).
+- 재발 방지: 원인 제거 — 고무는 `inspire`로만 건다. 식의 시험은 `test/content/encourage-isolated.test.js` 「鼓舞 is a 最终加算」, `test/content/kits_alt_t4.test.js`의 시빌라이트 에테르나 고무 둘.
+
 ## 일반 공격 타이밍 (2026-10-10, 관리자 결정 「동작 변경 모두 공식이랑 동일하게」)
 오퍼레이터·적의 일반 공격을 EN 공식 클라(관리자 노트)대로 맞췄다. 코드 `server/sim/ai.js` `attackTiming`·`updateAlly`·`enemyAttack`,
 데이터 `tools/local-extract/attack_timing.py` → `tools/assets/local-attack-timing.json` → `tools/build-data.mjs` `opAttackAnim`·`enemyAttackAnim` →

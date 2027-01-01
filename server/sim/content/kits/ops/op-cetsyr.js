@@ -4,17 +4,15 @@
 import { COLS, TICK, ALLY_COLLIDER_RADIUS } from '../../../constants.js';
 import { hypot, sin, cos } from '../../../detmath.js';
 import { canTargetEnemy } from '../../../targeting.js';
-import { aggregateMods } from '../../../buffs.js';
 import {
   AURA, AURA_DUR, num, tbb, moduleBb, grid, enemyHasTag, whileDeployed, toggleBuff, skillActive, isSel, alt,
   withDefaults,
 } from '../shared/tier4.js';
-import { shotCollider } from '../shared/tier1.js';
+import { shotCollider, inspire } from '../shared/tier1.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { Profile } from '../../../professions.js' */
-/** @import { BuffRec } from '../../bonds/shared.js' */
 
 /** 魔王 T1 微尘: the mote's projectile, whose collider's radius is its collision radius (PRTS 备注 0.4; S1's, S2's and S3's have the same circle); orbit radius / speed come from the talent bb. */
 const MOTE_SHOT = 'projectile_chr_cetsyr_talent';
@@ -77,24 +75,6 @@ function echoOf(battle, unit) {
  */
 const ENCOURAGE_OPTS = Object.freeze({ ignoreAllyTargetFree: true });
 
-/**
- * 鼓舞 (ba.inspire "获得额外附加的基础属性加成（同类属性取最高）"): +`val` ATK (or max HP) on top of the target's own
- * percentage multipliers (the flat mod is compensated, so an ATK+% skill does not scale it), the strongest source wins
- * (the ATK key `inspire` is shared with 浊心斯卡蒂's 鼓舞); units flagged `mem.noInspire` (bards: 自身不受鼓舞影响) never
- * receive it. Refreshed by an aura: lapses within AURA_DUR once the source stops.
- * @param {Battle} battle @param {Unit} target @param {number} val @param {Unit} src @param {'atk' | 'hp'} [stat]
- */
-function inspire(battle, target, val, src, stat = 'atk') {
-  if (!(val > 0) || !target || !target.alive || target.mem?.noInspire) return;
-  const key = stat === 'hp' ? 'inspire:hp' : 'inspire';
-  const cur = /** @type {BuffRec | null} */ (target.findBuff(key));
-  if (cur && cur.data && cur.data.src !== src.id && cur.data.val > val && cur.timeLeft > 1e-6) return;
-  const { add, mul } = aggregateMods(/** @type {BuffRec[]} */ (target.buffs).filter((b) => b.key !== key));
-  const f = stat === 'hp' ? Math.max(0, 1 + (add.hpPct ?? 0)) * (mul.hpMul ?? 1) : Math.max(0, 1 + (add.atkPct ?? 0)) * (mul.atkMul ?? 1);
-  const flat = f > 1e-6 ? val / f : val;
-  battle.addBuff(target, { key, mods: stat === 'hp' ? { hpFlat: flat } : { atkFlat: flat }, duration: AURA_DUR, source: src, visible: true, data: { src: src.id, val } });
-}
-
 export default withDefaults({
   // ===== 魔王 (bard) S3 编织重构现世 — wider range, trait 65 %, motes stay, 鼓舞 +65 % of her max HP, HP redistribution
   //       S1 往昔萦绕身旁 (SP_FULL toggle, 持续时间无限: trait 20 %/28 %, motes respawn in `talent_cool_down` s); S2 明日渺远不及
@@ -126,7 +106,7 @@ export default withDefaults({
               battle.fx('reweave', { x: unit.x, y: unit.y, id: unit.id, n: unit.mem.motes.length });
             },
             onTick({ battle, unit }) { // 鼓舞: other allies in range ATK + x % of her ATK
-              for (const a of battle.alliesInGrid(unit, ENCOURAGE_OPTS)) if (a !== unit) inspire(battle, a, unit.s.atk * num(bb['attack@atk'], 0.65), unit);
+              for (const a of battle.alliesInGrid(unit, ENCOURAGE_OPTS)) if (a !== unit) inspire(battle, a, unit.s.atk * num(bb['attack@atk'], 0.65), unit, 'atk', AURA_DUR);
             },
             onEnd({ battle, unit }) {
               newMotes(unit, baseCnt, orbitOf(battle.time, baseCnt, AFTER_S2_SPD, num(bb.outside_radius, 2), INSIDE_RADIUS));
@@ -143,7 +123,7 @@ export default withDefaults({
             battle.fx('reweave', { x: unit.x, y: unit.y, id: unit.id });
           },
           onTick({ battle, unit, dt }) {
-            for (const a of battle.alliesInGrid(unit, ENCOURAGE_OPTS)) if (a !== unit) inspire(battle, a, unit.s.maxHp * num(bb.max_hp, 0.65), unit, 'hp');
+            for (const a of battle.alliesInGrid(unit, ENCOURAGE_OPTS)) if (a !== unit) inspire(battle, a, unit.s.maxHp * num(bb.max_hp, 0.65), unit, 'hp', AURA_DUR);
             unit.mem.redist += dt;
             if (unit.mem.redist + 1e-9 < redistIv) return;
             unit.mem.redist -= redistIv;

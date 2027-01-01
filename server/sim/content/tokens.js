@@ -105,6 +105,7 @@ import { hypot } from '../detmath.js';
 import { stopSteps } from '../projectiles.js';
 import { atPotential } from '../../../shared/potential.js';
 import { hasPower } from './kits/shared/powers.js';
+import { inspire } from './kits/shared/tier1.js';
 import { parseNum as num } from '../../../shared/values.js';
 
 /** @import { Battle } from '../Battle.js' */
@@ -738,7 +739,7 @@ function seaborn(bb, raw, def) {
   const life = num(talentBb(def, 'duration').duration, 0);
   const healRatio = num(def?.traitBb?.['attack@atk_to_hp_recovery_ratio'], 0);
   const dmgScale = num(bb.atk_scale, 0);
-  const inspire = num(bb.atk, 0);
+  const inspireRatio = num(bb.atk, 0);
   return {
     skill: null,
     trait: { noAttack: true },
@@ -757,10 +758,10 @@ function seaborn(bb, raw, def) {
         const skillOn = !!(o && o.alive && o.skill && o.skill.active && o.skill.kind !== 'passive');
         if (skillOn) {
           for (const e of enemiesOnKeys(battle, keys)) battle.dealDamage(unit, e, { amount: atk * dmgScale, type: 'true', isSkill: true, canDodge: false, expect: { atk }, tags: ['seaborn'] });
-          if (inspire > 0) { // sktok_skadi2_2 / _3: the 鼓舞 validator has ignoreAllyTargetFree (docs/rules/sim.md 「치료 금지와 孤立」)
+          if (inspireRatio > 0) { // sktok_skadi2_2 / _3: the 鼓舞 validator has ignoreAllyTargetFree (docs/rules/sim.md 「치료 금지와 孤立」)
             for (const a of battle.alliesInGrid(unit, { ignoreAllyTargetFree: true })) {
               if (a === unit || a === o) continue; // 自身不受鼓舞影响
-              battle.addBuff(a, { key: `inspire:${o.id}`, duration: 1.25, refresh: 'replace', mods: { atkFlat: atk * inspire }, source: unit });
+              inspire(battle, a, atk * inspireRatio, o, 'atk', 1.25);
             }
           }
         } else if (healRatio > 0) {

@@ -1409,12 +1409,11 @@ test('魔王 S2 明日渺远不及: 6 motes that hit the enemies they touch (tru
     const insp = hs.findBuff('inspire');
     assert.ok(insp, '鼓舞');
     approx(insp.data.val, u.s.atk * bb['attack@atk'], 1e-6);
-    // 鼓舞 is added on top of the target's ATK multipliers: an ATK +100 % buff does not double it
-    h.b.addBuff(hs, { key: 'test:atkUp', mods: { atkPct: 1 } });
-    h.step();
+    // 鼓舞 is a 最终加算: an ATK +100 % buff does not double it, a 最终乘算 does
+    h.b.addBuff(hs, { key: 'test:atkUp', mods: { atkPct: 1, atkMul: 2 } });
     const { add, mul } = aggregateMods(hs.buffs.filter((x) => x.key !== 'inspire'));
-    const own = (hs.base.atk + (add.atkFlat ?? 0)) * (1 + (add.atkPct ?? 0)) * (mul.atkMul ?? 1);
-    approx(hs.s.atk, own + u.s.atk * bb['attack@atk'], 1e-6, `${id}: final ATK = own ATK + 鼓舞`);
+    const own = (hs.base.atk + (add.atkFlat ?? 0)) * (1 + (add.atkPct ?? 0));
+    approx(hs.s.atk, (own + u.s.atk * bb['attack@atk']) * mul.atkMul, 1e-6, `${id}: ATK = (own ATK + 鼓舞) × its 最终乘算`);
     h.b.removeBuff(hs, 'test:atkUp');
     h.runUntil(() => !u.skill.active, 40);
     assert.equal(u.mem.motes.length, D(id, 1).talents[0].bb.cnt, 'cap back to normal');
@@ -1478,11 +1477,11 @@ test('魔王 鼓舞: strongest source wins (never summed), a bard never receives
   const h3 = battle([U(el, 10, 4), U('chess_char_4_17_a', 10, 5)]);
   h3.step();
   const m = h3.unit(el), t = h3.unit('chess_char_4_17_a');
-  h3.b.addBuff(t, { key: 'test:hpUp', mods: { hpPct: 0.5 } });
+  h3.b.addBuff(t, { key: 'test:hpUp', mods: { hpPct: 0.5, hpMul: 1.2 } });
   assert.ok(castNow(m.skill, 'test', { free: true }));
   h3.run(0.3);
   const { add, mul } = aggregateMods(t.buffs.filter((x) => x.key !== 'inspire:hp'));
-  approx(t.s.maxHp, (t.base.maxHp + (add.hpFlat ?? 0)) * (1 + (add.hpPct ?? 0)) * (mul.hpMul ?? 1) + m.s.maxHp * D(el).skill.bb.max_hp, 1e-6, 'max HP + 鼓舞');
+  approx(t.s.maxHp, ((t.base.maxHp + (add.hpFlat ?? 0)) * (1 + (add.hpPct ?? 0)) + m.s.maxHp * D(el).skill.bb.max_hp) * mul.hpMul, 1e-6, 'max HP + 鼓舞');
   checkInvariants(h.b);
 });
 

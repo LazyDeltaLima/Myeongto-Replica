@@ -1,10 +1,10 @@
 // server/sim/content/kits/ops/op-skadi2.js — 浊心斯卡蒂 (char_1012_skadi2) kit, tier 6.
 // Conventions of the tier-6 kits: ../shared/tier6.js; kit contract and rules: ../README.md.
 
-import { aggregateMods } from '../../../buffs.js';
 import { COLS } from '../../../constants.js';
 import { bardRegen } from '../../../professions.js';
 import { hasPower } from '../shared/powers.js';
+import { inspire } from '../shared/tier1.js';
 import {
   num, bv, tbb, moduleBb, live, enemiesIn, isTok, onDefaultSkill, selectedSkill, aura,
 } from '../shared/tier6.js';
@@ -26,23 +26,8 @@ const ALL_ALLIES = Object.freeze({ ignoreAllyTargetFree: true });
 /** 深海猎人: the group tag `abyssal` (skadi2_t_2 CheckCharacterGroupTag). @param {Unit} a */
 const isAbyssal = (a) => hasPower(a, 'abyssal');
 
-/**
- * 鼓舞 (ba.inspire "获得额外附加的基础属性加成（同类属性取最高）"): +`val` ATK after the target's own multipliers (flat
- * compensated), strongest source wins. Units flagged `mem.noInspire` (浊心斯卡蒂 "自身不受鼓舞影响") never receive it.
- * @param {Battle} battle @param {Unit} target @param {number} val @param {Unit} src @param {'atk' | 'def'} [stat]
- */
-function inspire(battle, target, val, src, stat = 'atk') {
-  if (!(val > 0) || !live(target) || target.mem.noInspire) return;
-  const key = stat === 'def' ? 'inspire:def' : 'inspire';
-  const cur = /** @type {BuffRec | null} */ (target.findBuff(key));
-  if (cur && cur.data && cur.data.src !== src.id && cur.data.val > val && cur.timeLeft > 0.1) return;
-  const { add, mul } = aggregateMods(/** @type {BuffRec[]} */ (target.buffs).filter((b) => b.key !== key));
-  const f = stat === 'def'
-    ? Math.max(0, 1 + (add.defPct ?? 0)) * (mul.defMul ?? 1)
-    : Math.max(0, 1 + (add.atkPct ?? 0)) * (mul.atkMul ?? 1);
-  const flat = f > 1e-6 ? val / f : val;
-  battle.addBuff(target, { key, mods: stat === 'def' ? { defFlat: flat } : { atkFlat: flat }, duration: 0.75, refresh: 'replace', source: src, visible: true, data: { src: src.id, val } });
-}
+/** Her 鼓舞's life past the last pulse, s. */
+const INSPIRE_DUR = 0.75;
 
 // ------------------------------------------------------------------------------------------------------------------
 // 浊心斯卡蒂 chess_char_6_04 (吟游者) — S3 "潮涌，潮枯"; 远古血亲 (海嗣); 捕食习性; module 蜕化的残迹
@@ -109,7 +94,7 @@ function skadi2(bb, chess, def) {
           const on = !!(sk && sk.active);
           if (on && isDef) {
             const val = unit.s.atk * num(bb.atk);
-            for (const a of covered(battle, unit, toks, ALL_ALLIES)) if (a !== unit) inspire(battle, a, val, unit);
+            for (const a of covered(battle, unit, toks, ALL_ALLIES)) if (a !== unit) inspire(battle, a, val, unit, 'atk', INSPIRE_DUR);
             if (n % 2 === 0) {
               const dmg = unit.s.atk * num(bb.atk_scale);
               if (dmg > 0) for (const src of [unit, ...toks]) for (const e of enemiesIn(battle, src)) {
@@ -122,7 +107,7 @@ function skadi2(bb, chess, def) {
           }
           if (on && sid === 'skchr_skadi2_2') {
             const va = unit.s.atk * num(bb.atk), vd = unit.s.def * num(bb.def);
-            for (const a of covered(battle, unit, toks, ALL_ALLIES)) if (a !== unit) { inspire(battle, a, va, unit); inspire(battle, a, vd, unit, 'def'); }
+            for (const a of covered(battle, unit, toks, ALL_ALLIES)) if (a !== unit) { inspire(battle, a, va, unit, 'atk', INSPIRE_DUR); inspire(battle, a, vd, unit, 'def', INSPIRE_DUR); }
           }
           // the trait over her range ∪ the 海嗣' ranges, refreshed every pulse (it lapses 0.75 s after the last one)
           const v = unit.s.atk * (on ? skillRatio : num(unit.profile?.auraRatio, auraRatio));

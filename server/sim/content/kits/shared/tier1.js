@@ -809,3 +809,23 @@ export function batMod(v, chess = null, desc = '') {
 }
 /** "周围8格" = Chebyshev ring 1 ⇒ Euclidean radius covering the 8 neighbours. */
 export const RING1 = 1.5;
+
+/** The stats a 鼓舞 raises: its buff's key and the stat's 最终加算 mod. */
+const INSPIRE = Object.freeze({
+  atk: Object.freeze({ key: 'inspire', mod: 'atkFinal' }), def: Object.freeze({ key: 'inspire:def', mod: 'defFinal' }), hp: Object.freeze({ key: 'inspire:hp', mod: 'hpFinal' }),
+});
+
+/**
+ * 鼓舞 (ba.inspire "获得额外附加的基础属性加成（同类属性取最高）"): +`val` ATK, DEF or max HP as a 最终加算 (the client's templates
+ * atk_to_atk / def_to_def / hp_to_hp [final_addition]: after the target's percentages, inside its 最终乘算), the strongest source of each
+ * stat alone. A unit flagged `mem.noInspire` (the client's immune_to_encourage, a bard's "自身不受鼓舞影响") never receives it. The
+ * caller's aura gives it again before `duration` runs out. docs/rules/sim.md 「고무는 최종 가산」
+ * @param {Battle} battle @param {Unit | null | undefined} target @param {number} val @param {Unit} src
+ * @param {'atk' | 'def' | 'hp'} stat @param {number} duration
+ */
+export function inspire(battle, target, val, src, stat, duration) {
+  if (!(val > 0) || !target || !up(target) || target.mem.noInspire) return;
+  const { key, mod } = INSPIRE[stat], cur = /** @type {BuffRec | null} */ (target.findBuff(key));
+  if (cur?.data && cur.data.src !== src.id && cur.data.val > val && cur.timeLeft > 1e-6) return;
+  battle.addBuff(target, { key, mods: { [mod]: val }, duration, source: src, visible: true, data: { src: src.id, val } });
+}

@@ -630,8 +630,8 @@ physDealtMul, artsDealtMul, dmgTakenMul, physTakenMul, artsTakenMul, trueTakenMu
 elementalTakenMul (元素脆弱: 元素伤害), healingDealtMul, healingTakenMul, atkScaleMul, spRecovery, spCostFlat, redeployMul,
 hpRegen, shield, flags{…}`.
 
-Aggregation: `ATK/DEF/maxHp = (base + Σflat) × (1 + Σpct) × Πmul`, for ATK and DEF with the 最终加算 `ΣatkFinal` / `ΣdefFinal`
-after the percentages: `ATK = ((base + ΣatkFlat) × (1 + ΣatkPct) + ΣatkFinal) × ΠatkMul` (DEF alike), `base` being the base attribute × the 练度 `cultMul`, the char_attribute_mul 特质 and `ΠatkBaseMul` / `ΠdefBaseMul` / `ΠhpBaseMul` (its rewrite before the battle: "Which bucket" below; `s.baseAtk` / `s.baseDef` / `s.baseMaxHp`); `res = clamp((base × ΠresBaseMul + ΣresFlat) × ΠresMul, 0, 100)`;
+Aggregation: `ATK/DEF/maxHp = (base + Σflat) × (1 + Σpct) × Πmul`, with the 最终加算 `ΣatkFinal` / `ΣdefFinal` / `ΣhpFinal`
+after the percentages: `ATK = ((base + ΣatkFlat) × (1 + ΣatkPct) + ΣatkFinal) × ΠatkMul` (DEF and max HP alike), `base` being the base attribute × the 练度 `cultMul`, the char_attribute_mul 特质 and `ΠatkBaseMul` / `ΠdefBaseMul` / `ΠhpBaseMul` (its rewrite before the battle: "Which bucket" below; `s.baseAtk` / `s.baseDef` / `s.baseMaxHp`); `res = clamp((base × ΠresBaseMul + ΣresFlat) × ΠresMul, 0, 100)`;
 `hpRegen = (base + ΣhpRegen + ΣhpRegenRatio × maxHp) × (1 + ΣhpRegenPct) × ΠhpRegenMul`;
 `aspd = clamp((base + Σaspd) × (1 + ΣaspdPct), 20, 600)` (floor 20: PRTS 数值范围 ATTACK_SPEED 默认下限; user playtest #6); `interval = bat × (1 + ΣbatPct) × 100 / aspd`; `moveSpeed = (base + ΣmoveFlat) × max(0, speedMul + ΣmovePct) × ΠmoveMul` (`speedMul` = the spawn's round multiplier; docs/rules/sim.md 「이동 속도의 칸」), floored at 0.1 for a unit that walks (base > 0) and is not held by a `noMove` state (PRTS 数值范围 MOVE_SPEED; docs/rules/sim.md 「이동 속도 하한 0.1」);
 tiles/s = `moveSpeed × MOVE_SCALE (0.5)`. A maxHp change keeps the HP ratio. Elite stats (module included) come from data.
@@ -700,7 +700,7 @@ mods, flags, onTick(ctx), interval, onExpire(ctx), onRemove(ctx), tags, shield, 
   skills, heals, kills, damage dealt or taken, statuses, blocking: `battle._buffCheck`). A buff that runs out ends at that tick-end
   check too (`onExpire` after the unit's other buffs ticked; docs/rules/sim.md 「버프 끝 표시와 다음 버프 검사」).
 
-**Mod keys** — additive: `atkFlat atkPct atkFinal defFlat defPct defFinal hpFlat hpPct resFlat aspd aspdPct batPct blockCnt rangeExtend
+**Mod keys** — additive: `atkFlat atkPct atkFinal defFlat defPct defFinal hpFlat hpPct hpFinal resFlat aspd aspdPct batPct blockCnt rangeExtend
 defIgnoreFlat defIgnorePct resIgnoreFlat resIgnorePct dodgePhys dodgeArts spRecoveryFlat maxTargets taunt hpRegen
 hpRegenRatio hpRegenPct spCostFlat moveFlat movePct massFlat blockRadiusScale` (重量 levels: 失重 = `massFlat: −1`; never edit `base.massLevel`;
 `blockRadiusScale` = 阻挡半径倍率 − 1, the air-block radius of §1.2);

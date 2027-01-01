@@ -1,8 +1,8 @@
 // server/sim/units.js — Unit model (operators, tokens, enemies, devices) and stat aggregation (DESIGN §5.2).
 //
 // Aggregation (recomputed lazily whenever buffs change — `unit.markDirty()`):
-//   ATK/DEF/maxHp = (base × ΠbaseMul + Σflat) × (1 + Σpct) × Πmul   (ΠbaseMul = the base attribute rewritten before the
-//                                                          battle: the 练度 `cultMul`, the 特质, the 临界 relics)
+//   ATK/DEF/maxHp = ((base × ΠbaseMul + Σflat) × (1 + Σpct) + Σfinal) × Πmul   (ΠbaseMul = the base attribute rewritten
+//                                                          before the battle: the 练度 `cultMul`, the 特质, the 临界 relics)
 //   res           = clamp((base + Σflat) × Πmul, 0, 100)
 //   aspd          = clamp(base + Σaspd, 20, 600)          (base is 100 for almost everyone; floor 20 = PRTS 数值范围)
 //   interval      = bat × (1 + ΣbatPct) × 100 / aspd      (ΣbatPct floored at −0.9)
@@ -298,10 +298,10 @@ export class Unit {
       }
       baseMaxHp *= m('hpBaseMul'); baseAtk *= m('atkBaseMul'); baseDef *= m('defBaseMul');
     }
-    const maxHp = Math.max(1, fin((baseMaxHp + a('hpFlat')) * Math.max(0, 1 + a('hpPct')) * m('hpMul'), bHp));
-    // PRTS 游戏数据基础 属性基本公式 A_f = F_t[(A + D_p)(1 + D_t) + F_p]: `atkFinal` / `defFinal` are the 最终加算
+    const maxHp = Math.max(1, fin(((baseMaxHp + a('hpFlat')) * Math.max(0, 1 + a('hpPct')) + a('hpFinal')) * m('hpMul'), bHp));
+    // PRTS 游戏数据基础 属性基本公式 A_f = F_t[(A + D_p)(1 + D_t) + F_p]: `atkFinal` / `defFinal` / `hpFinal` are the 最终加算
     // (FINAL_ADDITION) — added after the percentages, inside the Πmul (阿戈尔's devoured base ATK, DESIGN §24.7; 娜仁图亚's
-    // stolen ATK / DEF)
+    // stolen ATK / DEF, 鼓舞)
     const atk = Math.max(0, fin(((baseAtk + a('atkFlat')) * Math.max(0, 1 + a('atkPct')) + a('atkFinal')) * m('atkMul'), fin(b.atk, 0)));
     const def = Math.max(0, fin(((baseDef + a('defFlat')) * Math.max(0, 1 + a('defPct')) + a('defFinal')) * m('defMul'), fin(b.def, 0)));
     const res = clamp(fin((b.res * m('resBaseMul') + a('resFlat')) * m('resMul'), fin(b.res, 0)), 0, 100);
