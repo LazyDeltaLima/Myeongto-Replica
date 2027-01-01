@@ -1166,7 +1166,7 @@
   에기르 맹약 `bond_aegir_eat_01`, 증원·M3 고치 갑옷·골리앗 투구·증기의 마음 `map_act1autochess_reinforce_02`, 쉐라그 맹약 `map_snow_left_2_right`(화면 위치), 시라쿠사 맹약
   `common_071_bond_siracusa_hit_01`(ON_OUTPUT_DAMAGE, 적에게).
 - sim이 그 순간 상태 이벤트 `['tplfx', 대상 id | null, 프리팹 키, 출처 id | null]`을 낸다(`docs/SIM.md` 이벤트 표). → `fxgame.js tplFx`: 추출 목록에서 이름으로 찾고(대소문자 무시,
-  `bond`·`map`·`common`·`buff` 번들 먼저), 대상이 있으면 그 유닛에 붙여(프리팹 `_spawnLocation`; 유닛이 쥔 것만 따라가고 대상 사망 때 끔 — 2026-12-27, 「한 번 뜨는 열 장」; 같은 순간 사라지는 유닛 — 에기르 맹약에 먹힌
+  `bond`·`map`·`common`·`buff` 번들 먼저), 대상이 있으면 그 유닛에 붙여(프리팹 `_spawnLocation`; 유닛이 쥔 것만 따라가고 대상 사망 때 끔 — 2026-12-27, 「한 번 뜨는 열한 장」; 같은 순간 사라지는 유닛 — 에기르 맹약에 먹힌
   오퍼레이터 — 은 그 자리에), 대상이 null이면 화면 가운데가 땅에 닿는 점에(2026-11-17 공식 클라에서 확인: `CreateEffectAtScreenPos`는 화면
   너비 × `_screenWidthRatio`·높이 × `_screenheightRatio`를 `Map.GetMapPosByScreenPos`로 맵 위치로 바꿔 높이 0·출처 없이 만든다; 위수 협의 템플릿에서 이
   노드는 쉐라그 맹약 하나, 0.5·0.5 — `fxgame.js fieldMiddle`이 카메라의 화면 중심을 땅으로 되돌리고, 프레임이 카메라를 주기 전엔 필드 가운데). 방향은 대상의 그려진 좌우(`efacing`) — 공식(2026-11-17
@@ -5517,7 +5517,7 @@ CN 11-08 갱신으로 바뀐 이펙트 번들 중 우리 추출물(EN)이 있는
 
 ## 임계 유물의 이펙트 (2026-12-26, 관리자 결정 2026-12-26)
 
-공식 위수 협의에는 유물이 없다. 임계 유물(sim.md 「임계의 유물」)이 전투에서 띄우는 그림은 통합전략의 같은 소장품이 띄우는 것이고, 원본에 이펙트가 없는 유물(무용수 인형 포함)은 비워 둔다. 여러 유닛에 계속 도는 것도 휴대폰에서 줄이지 않고 원본대로 유닛마다 그린다. 이펙트가 있는 24장을 모두 그린다: 배치된 내내 도는 다섯 장(아래 표), 버프가 있는 동안 도는 아홉 장(「버프와 함께 도는 아홉 장」), 그 순간 한 번 뜨는 열 장(「한 번 뜨는 열 장」).
+공식 위수 협의에는 유물이 없다. 임계 유물(sim.md 「임계의 유물」)이 전투에서 띄우는 그림은 통합전략의 같은 소장품이 띄우는 것이고, 원본에 이펙트가 없는 유물(무용수 인형 포함)은 비워 둔다. 여러 유닛에 계속 도는 것도 휴대폰에서 줄이지 않고 원본대로 유닛마다 그린다. 이펙트가 있는 25장을 모두 그린다: 배치된 내내 도는 다섯 장(아래 표), 버프가 있는 동안 도는 아홉 장(「버프와 함께 도는 아홉 장」), 그 순간 한 번 뜨는 열한 장(「한 번 뜨는 열한 장」).
 
 | 유물 | 프리팹 | 누구에게 | 원본의 길 (공식 클라에서 확인) |
 |---|---|---|---|
@@ -5541,7 +5541,7 @@ CN 11-08 갱신으로 바뀐 이펙트 번들 중 우리 추출물(EN)이 있는
 |---|---|---|---|
 | 디자이너의 자 `rogue_5_relic_legacy_144`·'아츠 킬러' `rogue_5_relic_legacy_145` | `rogue_2_relic_fight_136_buff` | 회피한 유닛에게 6초, 다시 회피하면 늘어남 | `rogue_2_attr_up[evade]`(두 유물이 버프 하나) |
 | 얼어붙은 몸 `rogue_3_relic_fight_4` | `rogue_3_relic_fight_4_buff` | HP에 대미지를 받은 근거리 오퍼레이터에게 5초, 다시 맞으면 늘어남 | `rogue_3_atk_speed_boost`(EXTEND) |
-| 프로텍터 - 임시요새 `rogue_2_relic_fight_133` | `rogue_2_relic_fight_133_buff` | 근거리 오퍼레이터에게(원본은 디펜더만) 배치마다 15초 | 전역 버프 `rogue_2_attr_up[limited][effect]` 프리팹의 `overrideEffectKey` |
+| 프로텍터 - 임시요새 `rogue_2_relic_fight_133` | `rogue_2_relic_fight_133_buff` | 근거리 오퍼레이터에게(원본은 디펜더만) 배치마다 20초 | 전역 버프 `rogue_2_attr_up[limited][effect]` 프리팹의 `overrideEffectKey` |
 | 린수비늘 방패 `rogue_3_relic_fight_13` | `rogue_3_relic_fight_13_buff` | 원거리 유닛에게, 막을 횟수가 남은 동안 | `rogue_3_damage_block[stack]`이 거는 `rogue_3_blockDmg_effect` |
 | 암초 슈트 `rogue_2_relic_fight_132` | `rogue_2_relic_fight_132_buff` | 원거리 유닛에게, 저지하지 않는 동안(0.2초마다 봄) | `rogue_2_camouflage` |
 | 유기농 통조림 `rogue_1_relic_q29`·시라쿠사인의 분노 `rogue_1_relic_q31` | `relic_1_q15_buff_01_start` | 스킬을 쓴 오퍼레이터에게 1초 | `[g]atk_up_on_skill_start` |
@@ -5554,18 +5554,18 @@ CN 11-08 갱신으로 바뀐 이펙트 번들 중 우리 추출물(EN)이 있는
 - **부담**(8인 협동 보스전의 한 전장, 오퍼레이터 24명, 두 사람이 아홉 장과 살생부·'칼춤'·얼음 숫돌을 모두 듦, Windows Chrome, 2배속 25초씩 번갈아 두 번): 데스크톱 높음은 이펙트 갱신 0.98 → 1.46 ms, 그리기 1.62 → 2.46 ms, 그리기 호출 253 → 412번, 초당 111~129프레임. 휴대폰 크기 중간 품질(CPU 4배 느리게)은 갱신 5.15 → 6.25 ms, 그리기 7.59 → 10.30 ms, 호출 220 → 371번, 초당 28.2 → 24.6프레임. 늘어난 시간의 거의 전부는 살생부 24개가 상한에 안 잘리게 된 몫이고, 아홉 장이 더한 것은 호출 28번쯤이다. 두 사람이 모두 살생부의 이펙트를 켜야(잴 때 500마리, 지금은 250마리) 나오는 경우라 휴대폰에서도 줄이지 않는다(관리자 결정 2026-12-27).
 - 재발 방지: `test/render/relic-fx.test.js`(실제 매치 경로로 유물마다의 시작과 끝, 고정, 추출물), `test/render/status-buff-fx.test.js`(위장). [화면 미확인]
 
-### 한 번 뜨는 열 장 (2026-12-27, 공식 클라에서 확인)
+### 한 번 뜨는 열한 장 (2026-12-27, 공식 클라에서 확인)
 
 | 유물 | 프리팹 | 언제·어디에 | 원본의 길 |
 |---|---|---|---|
 | 마리오네트 `rogue_1_relic_q24`·'동심 저격 인형' `rogue_1_relic_q25` | `relic_1_q20_attack_01_hit` | 기절·빙결·속박된 적의 몸에, 1초마다의 피해 뒤. 취소된 피해(무적·회피·보호막이 다 막음)에는 없음. 두 장이면 둘 | `periodic_damage[stun&frozen&unmovable]`의 피해 노드 다음 `CreateEffect` |
 | 넝쿨 포격수 `rogue_3_relic_fight_30` | `rogue_3_relic_fight_30` | 쓰러진 공중 적의 자리(나는 높이)에 하나, 주변에 적이 없어도. 우리 효과가 발동할 때만(주인의 유닛이 쓰러뜨림) | 같은 이름 템플릿 ON_OWNER_KILLED의 `CreateEffect`(누가 쓰러뜨렸든) |
-| 목 조르는 손 `rogue_2_relic_fight_82` | `relic_1_p51_attack_01_hit` | 즉사하는 적의 몸에 | `rogue_2_extra_damage[pure]`가 거는 버프 `pure_damage`의 `overrideEffectKey`, IMMEDIATELY → 곧바로 `FinishMe` |
+| 목 조르는 손 `rogue_2_relic_fight_82`·궤멸의 손 `rogue_3_relic_hand_3` | `relic_1_p51_attack_01_hit` | 즉사하는 적의 몸에 | `rogue_2_extra_damage[pure]`가 거는 버프 `pure_damage`의 `overrideEffectKey`, IMMEDIATELY → 곧바로 `FinishMe` |
 | '헌신' `rogue_3_relic_fight_2` | `rogue_3_relic_fight_2_hit` | 덤 피해를 받는 적의 몸에 | `rogue_3_extraDamage[afterAttack]`가 거는 버프의 `overrideEffectKey`, LIMITED 0.5초 |
 | '초점' `rogue_1_relic_n16` | `relic_1_n16_attack_01_start`·`relic_1_n16_attack_01_range` | 고른 적에게, 배치 때 둘 다(피해는 0.667초 뒤) | 능력 `rogue_1_random_damage_on_born`의 `_castTargetEffects`(ON_CAST_START) |
 | 강하 약탈 장치 `rogue_6_relic_artifact_6` | `rogue_6_relic_artifact_6_start`·`rogue_6_relic_artifact_6_hit` | start는 고른 적의 칸 바닥에 배치 때, hit은 0.2초 뒤 **맞은 적마다** | 능력의 `_castTargetEffects` / `AOEDamage` `_hitEffectKey`: 대상마다 피해를 준 뒤 결과를 안 보고 만듦 |
 | '글로리 팩' `rogue_2_relic_fight_147` | `bslime_die_01_start` | 쓰러진 아군의 자리에 하나(맞은 적은 공용 기절) | 투사체 `projectile_rogue_2_boom`의 `_effectsToTargetWhenStart` |
-| '미니 그란파로' `rogue_2_relic_fight_125` | `relic_1_sp06_attack_01_range` | 방어 포인트에 들어간 그 적의 자리 바닥에 하나(맞은 적마다가 아님) | `stun_on_reach_exit` ON_OWNER_REACH_EXIT의 `CreateEffect`(BUFF_OWNER) |
+| '미니 그란파로' `rogue_2_relic_fight_125` | `relic_1_sp06_attack_01_range` | 방어 포인트에 들어간 그 적의 자리 바닥에 하나(맞은 적마다가 아님). 리더전의 주기 발동은 리더의 자리에(sim.md 「임계의 유물」) | `stun_on_reach_exit` ON_OWNER_REACH_EXIT의 `CreateEffect`(BUFF_OWNER) |
 | '더 샤드의 기억' `rogue_2_relic_fight_126` | `relic_1_sp07_attack_01_range` | 〃 | `damage_on_reach_exit`, 〃 |
 
 - **길**: `server/sim/content/relics.js`가 그 순간 `tplfx` 사건(`content/support tplFx`, 위 「위수 협의 템플릿 이펙트」)을 낸다. 버프의 제 이펙트(`overrideEffectKey`)는 피해보다 먼저, 피해 노드 다음의 `CreateEffect`는 피해 뒤에 낸다. 피해·난수·차례는 그대로다. 피해의 `moment`는 오퍼레이터의 키트 계획으로 찾는 길이라 쓰지 않는다.

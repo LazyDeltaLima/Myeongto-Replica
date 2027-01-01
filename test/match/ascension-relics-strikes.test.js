@@ -9,6 +9,7 @@ import { bondLayers, isCoreBond } from '../../server/sim/content/support/index.j
 import { DATA } from './harness.js';
 import { atPrep, battleOf, hold, melee, near, normalSpec, opsOf, ranged } from './ascension-relics-board.js';
 
+const DOODLE = 'rogue_4_relic_fight_30', OUTBURST = 'rogue_3_relic_hand_3';
 const SPRING = 'rogue_5_relic_fight_16', CHARCOAL = 'rogue_5_relic_blockg_3', GRANFARO = 'rogue_2_relic_fight_125',
   SHARD = 'rogue_2_relic_fight_126', DOLL = 'rogue_1_relic_q25', PUPPET = 'rogue_1_relic_q24', VINE = 'rogue_3_relic_fight_30', FOCUS = 'rogue_1_relic_n16',
   COMBO = 'rogue_2_relic_fight_147', RAIDER = 'rogue_6_relic_artifact_6', DEVOTION = 'rogue_3_relic_fight_2',
@@ -61,7 +62,25 @@ test('“小格兰法洛” and “碎片大厦的回忆”: every enemy of the 
   done();
 });
 
-test('“碎片大厦的回忆”, “童趣玩偶” and 悬丝傀儡: the layers of the top core bond, live; a helper-less holder\'s from the spec', () => {
+test('a leaders\' round: “小格兰法洛”, “碎片大厦的回忆” and 妙用涂鸦 by the clock too, the first after a whole period; not in another battle', () => {
+  for (const kind of ['boss', 'hidden', 'normal']) {
+    const { b, ops, foe, done } = begun([GRANFARO, SHARD, DOODLE], { spec: { kind } });
+    idle(ops);
+    const e = foe(14, 3), t0 = b.time, goal = [], stuns = [], sp = [];
+    b.on('hit', ({ target, dmg }) => { if (dmg.tags?.includes('relic:goal')) { goal.push(b.time - t0); assert.ok(target === e); } });
+    for (let was = false; b.time < t0 + V(DOODLE).every + 1;) {
+      b.step();
+      const on = !!has(e, 'stun');
+      if (on && !was) stuns.push(b.time - t0);
+      was = on;
+    }
+    const due = kind === 'normal' ? [] : Array.from({ length: V(DOODLE).every / V(SHARD).every }, (_, i) => (i + 1) * V(SHARD).every);
+    for (const at of [goal, stuns]) { assert.equal(at.length, due.length, kind); at.forEach((t, i) => assert.ok(Math.abs(t - due[i]) < 0.1, `${kind}: ${t}, not ${due[i]}`)); }
+    done();
+  }
+});
+
+test('“碎片大厦的回忆”, “童趣玩偶” and 悬丝傀儡: the layers of the top bond, core or add-on, live; a helper-less holder\'s from the spec', () => {
   const { m, ps, b, ops, foe, done } = begun([SHARD, DOLL, PUPPET]);
   idle(ops);
   const me = b.getPlayer(ps.playerId), id = [...Object.keys(DATA.bonds)].find((x) => isCoreBond(x, b));
@@ -82,9 +101,17 @@ test('“碎片大厦的回忆”, “童趣玩偶” and 悬丝傀儡: the laye
   }
   b.leak(out);
   near(goal[0].amount, V(SHARD).dmg * (1 + V(SHARD).layer * 200), 'at the goal');
+  // an add-on bond above it counts, one that is not active does not
+  const [addon, off] = Object.keys(DATA.bonds).filter((x) => !isCoreBond(x, b));
+  me.bonds[addon] = { ...me.bonds[addon], active: true, layers: 300 };
+  me.bonds[off] = { ...me.bonds[off], active: false, layers: 900 };
+  goal.length = 0;
+  b.leak(foe(14, 5));
+  near(goal[0].amount, V(SHARD).dmg * (1 + V(SHARD).layer * 300), 'the add-on bond\'s');
   // what a 联防 battle without the holder's board reads
-  ps.bonds[id] = { ...ps.bonds[id], active: true, layers: 70 };
-  for (const k of Object.keys(ps.bonds)) if (k !== id) ps.bonds[k] = { ...ps.bonds[k], active: false };
+  for (const k of Object.keys(ps.bonds)) ps.bonds[k] = { ...ps.bonds[k], active: false };
+  ps.bonds[id] = { ...ps.bonds[id], active: true, layers: 40 };
+  ps.bonds[addon] = { ...ps.bonds[addon], active: true, layers: 70 };
   assert.deepEqual(m.relicFlags([ps]).relics[ps.playerId].map((r) => r.layers), [70, 70, 70]);
   done();
 });
@@ -215,8 +242,8 @@ test('“奉献”: a ranged operator\'s attack or heal strikes one enemy in its
   done();
 });
 
-test('扼喉之手: a ranged operator\'s damage that leaves less than the share knocks the enemy out; not a leader', () => {
-  const { b, ops, foe, done } = begun([THROAT]);
+for (const id of [THROAT, OUTBURST]) test(`${ascensionRelic(id).name}: a ranged operator's damage that leaves less than the share knocks the enemy out; not a leader`, () => {
+  const { b, ops, foe, done } = begun([id]);
   idle(ops);
   const r = ops.find(ranged), k = ops.find(melee), hit = (u, e) => b.dealDamage(u, e, { amount: 1, type: 'true', canDodge: false });
   const low = (e, share) => { e.hp = e.s.maxHp * share + 1; return e; };
@@ -263,9 +290,9 @@ test('黑夜披肩 / 红日冠冕: ×3 for the first damage of each operator on 
   }
 });
 
-test('whole battles with all fourteen: no error, and each of the damaging ones does something', () => {
+test('whole battles with all fifteen: no error, and each of the damaging ones does something', () => {
   const { m, ps } = atPrep();
-  hold(ps, SPRING, CHARCOAL, GRANFARO, SHARD, DOLL, PUPPET, VINE, FOCUS, COMBO, RAIDER, DEVOTION, THROAT, SHAWL, CROWN);
+  hold(ps, SPRING, CHARCOAL, GRANFARO, SHARD, DOLL, PUPPET, VINE, FOCUS, COMBO, RAIDER, DEVOTION, THROAT, OUTBURST, SHAWL, CROWN);
   const b = battleOf(normalSpec(m, ps)), tags = new Set();
   b.on('hit', ({ dmg }) => { for (const t of dmg.tags ?? []) if (String(t).startsWith('relic:')) tags.add(t); });
   while (!b.finished && b.time < 300) b.step();

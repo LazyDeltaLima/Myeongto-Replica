@@ -19,7 +19,7 @@ import { ASCENSION_GRADES } from './ascensionCards.js';
  * `values`: the numbers of the effect, as magnitudes — the description says which way each goes. A ratio is a fraction
  * (0.15 = 15 %). A ratio of the operators' ATK / DEF / Max HP whose text says 最终 (`atkFinal` where a record has both)
  * multiplies the final value, the relics' of them added up; every other one adds up in the ordinary percentage. `t` seconds, `radius` / `dist` / `from` / `to` tiles, `max` the cap of what
- * adds up. `members`: what the relic adds to the member count of `bond` (server/match/bondsMeta.js `relicMembers`).
+ * adds up, `every` the seconds between two of what also runs by the clock in the leaders' rounds. `members`: what the relic adds to the member count of `bond` (server/match/bondsMeta.js `relicMembers`).
  * `bond`: the id of the bond the description names for `members` (MEMBERS_BOND, the one place that says which: the
  * server's handler and the bond popup's relic row read it here), null for a relic without `members`.
  * `weakensEnemies`: ENEMY_RELIC_COOP_NOTE holds for it.
@@ -48,7 +48,7 @@ const TEXT = Object.freeze({
   RANGED_ATK: N_('所有我方远程单位最终攻击力+{atk}%'),
   SKILL_ATK: N_('所有干员释放技能后{t}秒内最终攻击力+{atkFinal}%'),
   SKILL_END_SP: N_('干员的技能结束时，回复{sp}点技力'),
-  STATUS_DAMAGE: N_('处于晕眩、冻结、束缚的敌人每秒受到{dmg}点法术伤害，层数最高的核心盟约每有1层，该伤害+{layer}%'),
+  STATUS_DAMAGE: N_('处于晕眩、冻结、束缚的敌人每秒受到{dmg}点法术伤害，层数最高的已激活盟约每有1层，该伤害+{layer}%'),
 });
 
 /** The bond a description's `members` counts for (【坚守】 = steadShip, 【助力】 = deputShip), by the description that names it. @type {Map<string, string>} */
@@ -88,11 +88,11 @@ const TABLE = {
     rogue_6_relic_fight_6: [N_('渴血钳兽'), N_('干员击倒敌人时，回复相当于最大生命值{heal}%的生命值'), { heal: 0.1 }],
     rogue_1_relic_q26: [N_('投币玩具'), TEXT.SPENT_ASPD, { funds: 3, aspd: 3 }],
     rogue_2_relic_fight_138: [N_('疗养体验卡'), TEXT.DEPLOY_ASPD, { t: 15, aspd: 40 }],
-    rogue_1_relic_sp05: [N_('涌动之餐'), N_('所有我方单位受到的治疗和生命回复效果+{heal}%，受到的元素损伤-{elem}%'), { heal: 0.3, elem: 0.3 }],
+    rogue_1_relic_sp05: [N_('涌动之餐'), N_('所有我方单位受到的治疗和生命回复效果+{heal}%，受到的元素损伤-{elem}%'), { heal: 0.4, elem: 0.3 }],
     rogue_1_relic_n09: [N_('皇族金胸针'), N_('所有我方单位法术抗性+{res}，每次部署后抵挡{hits}次伤害'), { res: 15, hits: 1 }],
     rogue_1_relic_q13: [N_('《第二经济改革法》'), N_('所有干员初始技力+{sp}'), { sp: 18 }],
     rogue_6_relic_fight_9: [N_('战术背心'), N_('战斗开始时，干员获得相当于最大生命值{shield}%的屏障，持续{t}秒；拥有屏障的干员造成的伤害+{dmg}%'), { shield: 0.15, t: 20, dmg: 0.4 }],
-    rogue_3_relic_fight_30: [N_('藤蔓炮手'), N_('空中敌人被击倒时，对其周围的敌人造成相当于击倒者攻击力{atk}%的物理伤害'), { atk: 3, radius: 1.7 }],
+    rogue_3_relic_fight_30: [N_('藤蔓炮手'), N_('空中敌人被击倒时，对其周围的敌人造成相当于击倒者攻击力{atk}%的物理伤害'), { atk: 5, radius: 1.7 }],
     rogue_1_relic_r11: [N_('古旧钱币'), TEXT.FUNDS, { funds: 4 }],
     rogue_1_relic_r30: [N_('幸运硬币'), N_('每回合开始时额外获得{funds}资金'), { funds: 1 }],
     rogue_1_relic_n17: [N_('罗德岛战术电台'), N_('晋升奖励的可选干员变为{choices}名'), { choices: 4 }],
@@ -103,11 +103,11 @@ const TABLE = {
     rogue_6_relic_fight_2: [N_('黑夜披肩'), N_('近战干员对每个敌人首次造成的伤害提升至{dmg}%'), { dmg: 3 }],
     rogue_3_relic_fight_4: [N_('冰结的躯壳'), N_('近战干员受到伤害后{t}秒内攻击速度+{aspd}'), { t: 5, aspd: 40 }],
     rogue_1_relic_n05: [N_('女皇之愿'), N_('所有我方单位物理与法术闪避+{dodge}%'), { dodge: 0.15 }],
-    rogue_3_relic_fight_2: [N_('“奉献”'), N_('远程干员攻击或治疗时，对攻击范围内随机一名敌人造成相当于攻击力{atk}%的法术伤害'), { atk: 0.15 }],
-    rogue_2_relic_fight_133: [N_('铁卫-临时要塞'), N_('近战干员部署后{t}秒内攻击力与防御力+{stat}%，阻挡数+{block}'), { t: 15, stat: 1, block: 1 }],
+    rogue_3_relic_fight_2: [N_('“奉献”'), N_('远程干员攻击或治疗时，对攻击范围内随机一名敌人造成相当于攻击力{atk}%的法术伤害'), { atk: 0.2 }],
+    rogue_2_relic_fight_133: [N_('铁卫-临时要塞'), N_('近战干员部署后{t}秒内攻击力与防御力+{stat}%，阻挡数+{block}'), { t: 20, stat: 1, block: 1 }],
     rogue_5_relic_custog_8: [N_('“见花”'), N_('干员释放技能时，获得相当于最大生命值{shield}%的屏障，持续{t}秒（不可叠加）'), { shield: 0.15, t: 10 }],
     rogue_3_relic_book_5: [N_('铁卫-垒沙'), N_('场上每有1名近战干员，所有我方单位受到的物理伤害-{phys}%（最多计{max}名）'), { phys: 0.03, max: 8 }],
-    rogue_4_relic_fight_30: [N_('妙用涂鸦'), N_('每次有敌人进入目标点时，所有干员回复{sp}点技力'), { sp: 20 }],
+    rogue_4_relic_fight_30: [N_('妙用涂鸦'), N_('每次有敌人进入目标点时，所有干员回复{sp}点技力，领袖战中每{every}秒也会发动一次'), { sp: 20, every: 60 }],
     rogue_3_relic_fight_13: [N_('鳞皮壳盾'), N_('我方远程单位每次部署时获得护盾，可抵挡{hits}次伤害'), { hits: 2 }],
     rogue_1_relic_n16: [N_('“聚焦”'), N_('战斗开始后每次部署我方单位时，对随机一名敌人及其周围造成相当于该单位攻击力{atk}%的法术伤害'), { atk: 5, radius: 1.5 }],
     rogue_2_relic_fight_147: [N_('“荣耀套餐”'), N_('我方单位被击倒时，周围4格的敌人晕眩{t}秒'), { t: 6, radius: 1.25 }],
@@ -123,10 +123,10 @@ const TABLE = {
     rogue_1_relic_a08: [N_('镶金骨骰'), TEXT.ENEMY_HP, { hp: 0.1 }],
     rogue_5_relic_fight_2: [N_('《拳经三问》'), N_('干员每次释放技能，自身攻击力+{atk}%（最多{max}次，退场后清零）'), { atk: 0.05, max: 40 }],
     rogue_5_relic_fight_17: [N_('墙眼'), N_('干员受到来自自身攻击范围外的物理与法术伤害-{dmg}%'), { dmg: 0.3 }],
-    rogue_2_relic_fight_125: [N_('“小格兰法洛”'), N_('每次有敌人进入目标点时，场上所有敌人晕眩{t}秒'), { t: 5 }],
+    rogue_2_relic_fight_125: [N_('“小格兰法洛”'), N_('每次有敌人进入目标点时，场上所有敌人晕眩{t}秒，领袖战中每{every}秒也会发动一次'), { t: 5, every: 10 }],
     rogue_1_relic_q08: [N_('《杜林地上环游记》'), N_('每场战斗中，最先进入目标点的{leaks}名敌人不扣除目标生命值'), { leaks: 3 }],
     rogue_6_relic_fight_8: [N_('种植者保单'), N_('干员{t}秒内未受到伤害时，获得相当于最大生命值{shield}%的屏障'), { t: 5, shield: 0.15 }],
-    rogue_2_relic_fight_141: [N_('紧急活性剂'), N_('干员生命值越低，攻击速度越高，生命值为{hp}%时达到最大（+{aspd}）'), { hp: 0.3, aspd: 60 }],
+    rogue_2_relic_fight_141: [N_('紧急活性剂'), N_('干员生命值越低，攻击速度越高，生命值为{hp}%时达到最大（+{aspd}）'), { hp: 0.3, aspd: 100 }],
     rogue_6_relic_fight_15: [N_('止痛片'), N_('干员生命值越低，自然回复技能的技力回复速度越高，生命值为{hp}%时达到最大（+{sp}/秒）'), { hp: 0.3, sp: 2 }],
     rogue_6_relic_fight_24: [N_('特种作战防暴盾'), N_('被阻挡的敌人造成的伤害-{dmg}%'), { dmg: 0.3 }],
     rogue_1_relic_a31: [N_('演出用香水'), TEXT.REGEN, { regen: 0.01 }],
@@ -141,7 +141,7 @@ const TABLE = {
     rogue_1_relic_m06: [N_('眼熟的雕像'), N_('敌人攻击速度-{aspd}'), { aspd: 15 }],
     rogue_3_relic_book_6: [N_('残弩-连珠'), N_('场上每有1名远程干员，所有我方单位攻击速度+{aspd}（最多计{max}名）'), { aspd: 4, max: 8 }],
     rogue_1_relic_a12: [N_('军团护心镜'), TEXT.DEF_MEMBERS, { def: 0.12, members: 1 }],
-    rogue_1_relic_q25: [N_('“童趣玩偶”'), TEXT.STATUS_DAMAGE, { dmg: 1400, layer: 0.015 }],
+    rogue_1_relic_q25: [N_('“童趣玩偶”'), TEXT.STATUS_DAMAGE, { dmg: 2000, layer: 0.015 }],
     rogue_1_relic_a07: [N_('迷迭香之拥'), TEXT.ENEMY_DEF, { def: 0.3 }],
     rogue_1_relic_r13: [N_('无瑕宝玉'), TEXT.FUNDS, { funds: 8 }],
     rogue_2_relic_fight_155: [N_('断杖-破解'), N_('场上每有1名远程干员，敌人法术抗性-{res}'), { res: 4 }],
@@ -164,7 +164,7 @@ const TABLE = {
     rogue_1_relic_m10: [N_('“刀舞”'), N_('每场战斗开始时，随机一名干员最终攻击力与最终最大生命值+{stat}%'), { stat: 1 }],
     rogue_3_relic_fight_6: [N_('“永夜的窥视”'), N_('所有干员最终攻击力+{atk}%，攻击速度+{aspd}，但每秒流失{drain}点生命值'), { atk: 0.25, aspd: 25, drain: 25 }],
     rogue_2_relic_fight_42: [N_('“海洋的脉搏”'), N_('所有我方单位攻击速度+{aspd}，敌人攻击速度-{enemyAspd}'), { aspd: 15, enemyAspd: 10 }],
-    rogue_2_relic_fight_126: [N_('“碎片大厦的回忆”'), N_('每次有敌人进入目标点时，对场上所有敌人造成{dmg}点真实伤害，层数最高的核心盟约每有1层，该伤害+{layer}%'), { dmg: 3000, layer: 0.015 }],
+    rogue_2_relic_fight_126: [N_('“碎片大厦的回忆”'), N_('每次有敌人进入目标点时，对场上所有敌人造成{dmg}点真实伤害，领袖战中每{every}秒也会发动一次；层数最高的已激活盟约每有1层，该伤害+{layer}%'), { dmg: 5000, layer: 0.015, every: 10 }],
     rogue_5_relic_legacy_162: [N_('得胜琴'), N_('本局中每失去1点目标生命值，所有干员最终攻击力+{atkFinal}%（最多+{max}%）'), { atkFinal: 0.03, max: 0.6 }],
     rogue_1_relic_a28: [N_('“璀璨悲泣”'), TEXT.ENEMY_ARTS, { arts: 0.4 }],
     rogue_1_relic_a04: [N_('教母的信物'), TEXT.ENEMY_ATK, { atk: 0.17 }],
@@ -178,7 +178,7 @@ const TABLE = {
     rogue_1_relic_q17: [N_('迷梦香精'), TEXT.SP_RECOVERY, { sp: 0.5 }],
     rogue_1_relic_a25: [N_('“复仇者”'), TEXT.ENEMY_PHYS, { phys: 0.35 }],
     rogue_1_relic_q32: [N_('“文明的存续”'), N_('敌人受到的真实伤害+{pure}%'), { pure: 1.5 }],
-    rogue_5_relic_blockg_2: [N_('老者面'), N_('干员每秒对自身阻挡的敌人造成相当于攻击力{atk}%的法术伤害，这些敌人的攻击有{miss}%概率落空'), { atk: 1.5, miss: 0.15 }],
+    rogue_3_relic_hand_3: [N_('溃决之手'), N_('敌人生命值越低，远程干员对其造成的伤害越高，生命值为{hp}%时达到最大（+{dmg}%）；远程干员的攻击会直接击倒生命值低于{hp}%的敌人（领袖与频次敌人除外）'), { dmg: 0.5, hp: 0.2 }],
     rogue_6_relic_artifact_7: [N_('仇名录'), N_('所有干员最终攻击力+{atkFinal}%；本局中干员每击倒1名敌人，所有干员攻击力+{atk}%（最多+{max}%）'), { atkFinal: 0.02, atk: 0.004, max: 1 }],
     rogue_1_relic_a10: [N_('《大静谧》'), TEXT.ENEMY_HP, { hp: 0.2 }],
     rogue_4_relic_fight_20: [N_('无惧之刃'), N_('战斗开始时，阶级最高的一名干员（阶级相同时取战斗开始时攻击力最高者）最终攻击力与防御力+{stat}%'), { stat: 0.5 }],

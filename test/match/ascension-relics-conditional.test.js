@@ -5,7 +5,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ascensionRelic } from '../../shared/ascensionRelics.js';
 import { COLS } from '../../server/sim/constants.js';
-import { castMisses } from '../../server/sim/damage.js';
 import { legalTiles, placeClass } from '../../server/match/board.js';
 import { frontOf } from '../../server/sim/dir.js';
 import { DATA, give, legalTileFor } from './harness.js';
@@ -14,7 +13,7 @@ import { atPrep, battleOf, hold, melee, modsOf, near, normalSpec, opsOf, ranged 
 const THREAD = 'rogue_5_relic_legacy_158', TORCH = 'rogue_3_relic_fight_20', HORN = 'rogue_3_relic_fight_19', ALONE = 'rogue_4_relic_book_5',
   GEORGE = 'rogue_2_relic_fight_140', AGENT = 'rogue_2_relic_fight_141', COCOA = 'rogue_6_relic_fight_14', PILLS = 'rogue_6_relic_fight_15',
   SAND = 'rogue_3_relic_book_5', SASH = 'rogue_1_relic_q33', BANGLE = 'rogue_5_relic_legacy_154', RIDGE = 'rogue_5_relic_legacy_156', WALLEYE = 'rogue_5_relic_fight_17',
-  RIOT = 'rogue_6_relic_fight_24', ELDER = 'rogue_5_relic_blockg_2',
+  RIOT = 'rogue_6_relic_fight_24', OUTBURST = 'rogue_3_relic_hand_3',
   JUJUBE = 'rogue_5_relic_blockg_1', VEST = 'rogue_6_relic_fight_9', CHAINSAW = 'rogue_6_relic_legacy_123', SCOPE = 'rogue_1_relic_n14';
 const V = (id) => ascensionRelic(id).values;
 const modOf = (u, id) => u.buffs.find((x) => x.key === `relic:${id}`)?.mods ?? null;
@@ -289,48 +288,6 @@ test('墙眼 and 特种作战防暴盾: what an enemy out of the operator\'s ran
   m.dispose();
 });
 
-test('老者面: 150 % ATK Arts a second to the enemies an operator blocks, whose attacks miss 15 % of the time', () => {
-  const { m, ps } = atPrep();
-  const { b, ops, e } = fight(m, ps, [ELDER]);
-  const v = V(ELDER), u = ops.find(melee);
-  const got = [];
-  b.on('hit', ({ source, target, dmg }) => { if (dmg.tags.includes('relic:blocked')) got.push([source, target, dmg.amount, dmg.type, dmg.isAttack, b.time]); });
-  /** @type {Map<string, number>} */
-  const since = new Map();
-  b.on('blocked', ({ blocker, enemy }) => { since.set(`${blocker.id}:${enemy.id}`, b.time); });
-  // the wave itself: whoever blocks deals it, once a second
-  while (got.length < 6 && b.time < 90) b.step();
-  assert.ok(got.length >= 6, 'somebody blocked');
-  for (const [source, , amount, type, isAttack] of got) { assert.ok(amount > 0 && source.kind === 'op'); assert.deepEqual([type, isAttack], ['arts', false]); }
-  const pairs = new Map();
-  for (const [s, t, , , , time] of got) { const k = `${s.id}:${t.id}`; const gap = time - (pairs.get(k) ?? since.get(k)); assert.ok(gap > 1 - 1 / 30 - 1e-6 && gap < 1 + 2 / 30, `a second after the block, then once a second: ${gap}`); pairs.set(k, time); }
-  // every enemy from its own block on, one that cannot be selected too; nothing once it is let go
-  const f = fight(m, ps, [ELDER]), by = f.ops.find(melee), at = [];
-  f.b.on('hit', ({ target, dmg }) => { if (target === f.e && dmg.tags.includes('relic:blocked')) { at.push(Math.round((f.b.time - t0) * 100) / 100); dmg.amount = 0; } });
-  const t0 = f.b.time, step = (s) => { for (let i = 0; i < Math.round(s * 30); i++) { f.b.time += 1 / 30; f.b.emit('tick', { dt: 1 / 30 }); } };
-  f.b.addBuff(f.e, { key: 'test:stealth', flags: { stealth: true } });
-  step(0.4);
-  f.e.blockedBy = by;
-  f.b.emit('blocked', { blocker: by, enemy: f.e });
-  step(2.3);
-  f.e.blockedBy = null;
-  step(2);
-  assert.deepEqual(at, [1.4, 2.4]);
-  // the misses: nothing for an enemy nobody blocks (one roll per attack: test/content/enemy_cancelled_attack.test.js)
-  const foe = e.alive ? e : b.enemies.find((x) => x.alive);
-  const misses = (/** @type {any} */ blockedBy, /** @type {number} */ roll) => {
-    let n = 0;
-    foe.blockedBy = blockedBy;
-    for (let i = 0; i < 2000; i++) if (castMisses(b, foe, roll)) n++;
-    return n / 2000;
-  };
-  assert.ok(foe);
-  assert.ok(Math.abs(misses(u, 1) - v.miss) < 0.04);
-  assert.ok(Math.abs(misses(u, 2) - v.miss) < 0.04);
-  assert.equal(misses(null, 1), 0);
-  m.dispose();
-});
-
 /** What the relic `id` makes of a hit, by its type: the calculated value in the holder's battle ÷ the one without it. `put(field)`: the state of both fields. */
 function scales(m, ps, id, put, back = false) {
   const [f, bare] = [[id], []].map((ids) => fight(m, ps, ids));
@@ -377,6 +334,28 @@ test('Blaze的电锯 and Scout的狙击镜: every type of damage, linear in the 
     const allies = b.on('hit', ({ target, dmg }) => { if (target === ops[1]) near(dmg.mul, 1, 'damage to its own side'); }, { priority: -1000 });
     taken(b, ops[i], ops[1], { amount: 1 });
     b.off(allies);
+  }
+  m.dispose();
+});
+
+test('溃决之手: every type of a ranged operator\'s damage, linear in the HP the enemy has lost, the most from 20 % down; not a melee one\'s', () => {
+  const { m, ps } = atPrep();
+  const v = V(OUTBURST), fields = [[OUTBURST], []].map((ids) => fight(m, ps, ids));
+  const ratio = (who, share, type) => {
+    const [a, z] = fields.map(({ b, ops, e }) => {
+      e.hp = e.s.maxHp * share;
+      let mul = 0;
+      const seen = b.on('hit', ({ dmg }) => { mul = dmg.mul; dmg.cancel = true; }, { priority: -1000, calc: true });
+      b.dealDamage(ops.find(who), e, { amount: 1, type, canDodge: false });
+      b.off(seen);
+      assert.ok(mul > 0);
+      return mul;
+    });
+    return a / z;
+  };
+  for (const type of ['phys', 'arts', 'true']) for (const [share, part] of [[1, 0], [0.6, 0.5], [v.hp, 1], [0.05, 1]]) {
+    near(ratio(ranged, share, type), 1 + v.dmg * part, `${type} at ${share}`);
+    near(ratio(melee, share, type), 1, 'a melee operator');
   }
   m.dispose();
 });

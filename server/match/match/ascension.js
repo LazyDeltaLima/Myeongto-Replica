@@ -175,7 +175,7 @@ export class MatchAscension {
    * @this {Match}
    */
   offerRelicChoice(ps, grade, refused) {
-    const facts = { shopLevel: ps.shop.level, maxShopLevel: this.gd.maxShopLevel };
+    const facts = { shopLevel: ps.shop.level, maxShopLevel: this.gd.maxShopLevel, relics: ps.relics.map((h) => h.id) };
     const pool = this.ascensionRelics().filter((r) => r.grade === grade && !ps.relics.some((h) => h.id === r.id) && !refused?.includes(r.id) && !RELIC_USELESS[r.id]?.(facts));
     if (!pool.length) return false;
     const cards = this._ascensionRng(ps, `relics:${this.round}${refused ? ':reroll' : ''}`).shuffle(pool).slice(0, RELIC_OFFER_SIZE);

@@ -19,7 +19,7 @@
 import { ascensionRelic } from '../../../shared/ascensionRelics.js';
 import { atRootTile } from '../body.js';
 import { BUFF_PRIO, COLS, FATAL_PRIO, TICK } from '../constants.js';
-import { cutHitRate, hasHp, isHpLoss, onAttackOrSkill } from '../damage.js';
+import { hasHp, isHpLoss, onAttackOrSkill } from '../damage.js';
 import { hypot } from '../detmath.js';
 import { ENEMY_RECORD, PROF_BITS, absoluteRangeKeys, canTargetEnemy, missesGlobalBuffs } from '../targeting.js';
 import { N8, activeBondIds, bondLayers, bondMembers, directMods, isCoreBond, isGroundOp, isOp, onField, passiveBuff, playerOps, tierOf, tplFx } from './support/index.js';
@@ -181,23 +181,24 @@ const randomOp = (mods) => (/** @type {Battle} */ battle, /** @type {Holding} */
   showsOn(battle, h, (u) => u === unit);
   return unit;
 };
+const HAND_OF_CHOKER = 'rogue_2_relic_fight_82', HAND_OF_OUTBURST = 'rogue_3_relic_hand_3';
 /**
  * The relics a player is not offered because they would do nothing for that player (maintainer decision 2026-12-24):
- * id → true when it is so. 维多利亚“废铁”勋章: no level left to buy.
- * @type {Readonly<Record<string, (p: { shopLevel: number, maxShopLevel: number }) => boolean>>}
+ * id → true when it is so, by what the match says of the player (`relics`: the ids it holds). 维多利亚“废铁”勋章: no level
+ * left to buy. 扼喉之手: 溃决之手 knocks out the same enemies.
+ * @type {Readonly<Record<string, (p: { shopLevel: number, maxShopLevel: number, relics: readonly string[] }) => boolean>>}
  */
 export const RELIC_USELESS = Object.freeze({
+  [HAND_OF_CHOKER]: ({ relics }) => relics.includes(HAND_OF_OUTBURST),
   rogue_1_relic_r33: ({ shopLevel, maxShopLevel }) => shopLevel >= maxShopLevel,
 });
 
 /** “刀舞” / 凝冰砥石 / 生还者合约: which operator is not known before the battle — the stats preview leaves them out (Match.relicFlags). */
 export const RANDOM_RELICS = ['rogue_1_relic_m10', 'rogue_3_relic_fight_8', 'rogue_2_relic_fight_158'];
 
-/** Of a player's bond states the active core bond with the most layers (ties: data order), null for none. @param {Record<string, { active?: boolean, layers?: number }> | null | undefined} bonds @param {Parameters<typeof isCoreBond>[1]} scope */
-const topCoreOf = (bonds, scope) => Object.keys(bonds ?? {}).filter((id) => bonds?.[id]?.active && isCoreBond(id, scope))
-  .reduce((/** @type {string | null} */ best, id) => (best === null || (bonds?.[id].layers ?? 0) > (bonds?.[best].layers ?? 0) ? id : best), null);
-/** The holder's. @param {Battle} battle @param {string} pid */
-const topCoreBond = (battle, pid) => topCoreOf(battle.getPlayer(pid)?.bonds, battle);
+/** The holder's active core bond with the most layers (ties: data order), null for none. @param {Battle} battle @param {string} pid */
+const topCoreBond = (battle, pid) => activeBondIds(battle, pid).filter((id) => isCoreBond(id, battle))
+  .reduce((/** @type {string | null} */ best, id) => (best === null || bondLayers(battle, pid, id) > bondLayers(battle, pid, best) ? id : best), null);
 
 /**
  * A relic whose modifiers follow the state of each operator (`who`: unit) of the holder: `mods(values, x)` while `state(unit,
@@ -406,15 +407,28 @@ const hasStatus = (u, ...keys) => /** @type {Buff[]} */ (u.buffs).some((x) => ke
 const isLeader = (e) => e.isBoss || e.def?.rank === 'BOSS';
 /** Every enemy is taken, the flying ones too. */
 const ANY = Object.freeze({ canHitFly: true });
-/** The relics whose fixed damage grows with the layers of the holder's top core bond. */
+/** The most layers an active bond has, core or add-on (maintainer decision 2027-01-01), 0 for none. @param {Record<string, { active?: boolean, layers?: number }> | null | undefined} bonds */
+const mostLayers = (bonds) => Object.values(bonds ?? {}).reduce((n, b) => (b?.active ? Math.max(n, count(b.layers)) : n), 0);
+/** The relics whose fixed damage grows with the layers of the holder's top bond. */
 const LAYER_RELICS = ['rogue_1_relic_q24', 'rogue_1_relic_q25', 'rogue_2_relic_fight_126'];
 /** `values.dmg` + `values.layer` of it per layer now; in 联防 a holder without a board has the layers of its last (battleHeld). @param {Battle} battle @param {Holding} h */
-const layeredDamage = (battle, { playerId, player, relic: { values: v }, held }) => {
-  const bond = player ? topCoreBond(battle, playerId) : null;
-  return v.dmg * (1 + v.layer * (player ? (bond ? bondLayers(battle, playerId, bond) : 0) : count(held.layers)));
-};
-/** What 扼喉之手 deals (`damage` of the collectible's buff). */
+const layeredDamage = (battle, { playerId, player, relic: { values: v }, held }) =>
+  v.dmg * (1 + v.layer * (player ? mostLayers(battle.getPlayer(playerId)?.bonds) : count(held.layers)));
+/** What 扼喉之手 / 溃决之手 deal (`damage` of the collectible's buff). */
 const EXECUTION = 999999;
+/**
+ * 扼喉之手 / 溃决之手: the HP after any damage of a ranged operator's (ON_AFTER_OUTPUT_DAMAGE, no filter); a stopped hit has
+ * none. The leaders and the 频次 enemies are left out (maintainer's).
+ * @param {Battle} battle @param {Holding} h
+ */
+const executes = (battle, h) => {
+  battle.on('damaged', ({ source: u, target: e, amount, dmg }) => {
+    if (!u || !isRangedOp(u) || u.ownerId !== h.playerId || e.side !== 'enemy' || !(amount > 0) || !dmg || dmg.type === 'element' || isHpLoss(dmg)) return;
+    if (isLeader(e) || e.s.flags.hitCount || e.s.flags.hitCountArts || !hasHp(e) || e.hpRatio >= h.relic.values.hp) return;
+    tplFx(battle, e, 'relic_1_p51_attack_01_hit', u); // of the buff whose start deals the damage
+    battle.dealDamage(u, e, { amount: EXECUTION, type: 'true', canDodge: false, sourceless: true, tags: ['execute', 'relic:execute'] });
+  });
+};
 
 /**
  * 悬丝傀儡 / “童趣玩偶”: a look a second from the enemy's spawn on; 晕眩 / 冻结 / 束缚 themselves (STUNNED, FROZEN, UNMOVABLE), not
@@ -466,18 +480,33 @@ function itsEnemies(battle, h) {
   return set;
 }
 /**
- * `fn(enemy, battle, holding)` for every enemy on the field as one reaches the goal (an unharmful one does not count). The
- * selection is the enemies' own side's (the source is the enemy that left), so 隐匿 and 无法选中 hide nobody. The effect
- * `shows` is one, where the enemy reached the goal.
+ * `fn()` every `values.every` s of a leaders' round, the first a whole period after the battle begins: the relics of
+ * onGoal and 妙用涂鸦, since few enemies reach the goal there (maintainer decision 2027-01-01; 集成战略 has no such rule).
+ * @param {Battle} battle @param {Holding} h @param {() => void} fn
+ */
+function everyInLeaderRound(battle, h, fn) {
+  if (battle.kind !== 'boss' && battle.kind !== 'hidden') return;
+  const { every } = h.relic.values;
+  let next = Infinity;
+  battle.on('battleStart', () => { next = battle.time + every; });
+  battle.on('tick', () => { if (battle.time >= next - 1e-6) { next += every; fn(); } });
+}
+/**
+ * `fn(enemy, battle, holding)` for every enemy on the field as one reaches the goal (an unharmful one does not count), and
+ * by the clock in a leaders' round. The selection is the enemies' own side's (the source is the enemy that left), so
+ * 隐匿 and 无法选中 hide nobody. The effect `shows` is one: where the enemy reached the goal; by the clock at the leader, or
+ * at an enemy it struck while no leader stands there.
  * @param {(e: Unit, battle: Battle, h: Holding) => void} fn @param {string} shows
  */
 const onGoal = (fn, shows) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
   const its = itsEnemies(battle, h);
-  battle.on('enemyLeak', ({ enemy }) => {
-    if (!its.has(enemy)) return;
-    for (const e of battle.enemies.filter((x) => x.alive && x.deployed && !x.hidden)) fn(e, battle, h);
-    tplFx(battle, enemy, shows, enemy);
-  });
+  const strike = (/** @type {Unit | null} */ left) => {
+    const on = battle.enemies.filter((x) => x.alive && x.deployed && !x.hidden), at = left ?? on.find(isLeader) ?? on[0];
+    for (const e of on) fn(e, battle, h);
+    if (at) tplFx(battle, at, shows, at);
+  };
+  battle.on('enemyLeak', ({ enemy }) => { if (its.has(enemy)) strike(enemy); });
+  everyInLeaderRound(battle, h, () => strike(null));
 };
 /**
  * “聚焦” / 垂降劫掠装置: every deployment after the opening one (ON_OWNER_POST_BORN: a summon `back` from its 战术点形态 has none) picks a random enemy; `delay` s later (the ability's
@@ -803,27 +832,11 @@ export const BATTLE_RELICS = Object.freeze({
   // Blaze的电锯 / Scout的狙击镜: linear, the most on the spot and none from `dist` tiles on / none up to `from` and the most from `to` on
   rogue_6_relic_legacy_123: dealtByDistance((d, v) => 1 - d / v.dist),
   rogue_1_relic_n14: dealtByDistance((d, v) => (d - v.from) / (v.to - v.from)),
-  // 老者面: 持续伤害, no attack of the operator's, from a buff each enemy holds while it is blocked — a second after the block,
-  // then every second, one that cannot be selected too (PeriodicDamageViaAtkToBlockees[Magic]). The miss is a 命中率 cut
-  // (damage.js cutHitRate)
-  rogue_5_relic_blockg_2(battle, h) {
-    const v = h.relic.values;
-    /** @type {Map<Unit, { by: Unit, at: number }>} */
-    const held = new Map(); // the blocked enemies: by whom, and when the next damage comes
-    battle.on('blocked', (/** @type {{ blocker: Unit, enemy: Unit }} */ { blocker, enemy }) => {
-      if (isOp(blocker) && blocker.ownerId === h.playerId) held.set(enemy, { by: blocker, at: battle.time + 1 });
-    });
-    battle.on('tick', () => {
-      for (const [e, x] of held) {
-        if (!e.alive || e.blockedBy !== x.by) held.delete(e);
-        else if (battle.time >= x.at - 1e-6) {
-          x.at += 1;
-          battle.dealDamage(x.by, e, { amount: x.by.s.atk * v.atk, type: 'arts', noCalc: true, tags: ['dot', 'relic:blocked'] });
-        }
-      }
-    });
-    const chanceOf = (/** @type {Unit} */ e) => (isOp(e.blockedBy) && e.blockedBy?.ownerId === h.playerId ? v.miss : null);
-    cutHitRate(battle, chanceOf);
+  // 溃决之手: the more HP the enemy has lost the more damage of any type, nothing at full HP and the most from `hp` down
+  // (DamageScaleAccordingToHpRatio on ON_OUTPUT_DAMAGE: the HP before the hit); and what 扼喉之手 does
+  [HAND_OF_OUTBURST](battle, h) {
+    dealtBy(isRangedOp, (u, e, v) => (e.side === 'enemy' ? 1 + v.dmg * hpLost(e, v) : 1), true)(battle, h);
+    executes(battle, h);
   },
   ...Object.fromEntries(SKILL_ATK.map((id) => [id, skillAtk])),
   rogue_5_relic_legacy_144: dodgeAtk('dodgePhys'), rogue_5_relic_legacy_145: dodgeAtk('dodgeArts'),
@@ -893,8 +906,10 @@ export const BATTLE_RELICS = Object.freeze({
     battle.on('rejoin', ({ unit }) => { battle.removeBuff(unit, key); });
   },
   // 妙用涂鸦: whoever's enemy it is [ASSUMED·자료 없음: on a field of two — the text says 每次有敌人]
-  rogue_4_relic_fight_30(battle, { playerId, relic }) {
-    battle.on('enemyLeak', () => { for (const u of playerOps(battle, playerId)) if (onField(u)) u.skill?.gainSp(relic.values.sp, 'relic'); });
+  rogue_4_relic_fight_30(battle, h) {
+    const give = () => { for (const u of playerOps(battle, h.playerId)) if (onField(u)) u.skill?.gainSp(h.relic.values.sp, 'relic'); };
+    battle.on('enemyLeak', give);
+    everyInLeaderRound(battle, h, give);
   },
 
   // 皇族金胸针: the RES is written before the battle; the hit it stops is a global buff's, a new one at every deployment
@@ -964,16 +979,7 @@ export const BATTLE_RELICS = Object.freeze({
       battle.dealDamage(u, e, { amount: u.s.atk * h.relic.values.atk, type: 'arts', sourceless: true, tags: ['addition', 'relic:devotion'] });
     });
   },
-  // 扼喉之手: the HP after any damage of the operator's (ON_AFTER_OUTPUT_DAMAGE, no filter); a stopped hit has none. The leaders
-  // and the 频次 enemies are left out (maintainer's)
-  rogue_2_relic_fight_82(battle, h) {
-    battle.on('damaged', ({ source: u, target: e, amount, dmg }) => {
-      if (!u || !isRangedOp(u) || u.ownerId !== h.playerId || e.side !== 'enemy' || !(amount > 0) || !dmg || dmg.type === 'element' || isHpLoss(dmg)) return;
-      if (isLeader(e) || e.s.flags.hitCount || e.s.flags.hitCountArts || !hasHp(e) || e.hpRatio >= h.relic.values.hp) return;
-      tplFx(battle, e, 'relic_1_p51_attack_01_hit', u); // of the buff whose start deals the damage
-      battle.dealDamage(u, e, { amount: EXECUTION, type: 'true', canDodge: false, sourceless: true, tags: ['execute', 'relic:execute'] });
-    });
-  },
+  [HAND_OF_CHOKER]: executes,
   rogue_6_relic_fight_2: firstHit(isGroundOp), rogue_6_relic_fight_1: firstHit(isRangedOp),
 
   // “断剑”
@@ -1113,21 +1119,15 @@ export const PREP_RELICS = Object.freeze({
   rogue_5_relic_legacy_162: { onLpLost: (ctx, ev) => { const held = heldOf(ctx); held.lost = count(held.lost) + ev.lp; } },
 });
 
-/** The layers of the player's active core bond with the most, those of its own battle of the round too. @param {PlayerState} ps */
-const topLayers = (ps) => {
-  const bonds = ps.bondsView(), bond = topCoreOf(bonds, { data: ps.m.ds });
-  return bond ? count(bonds[bond].layers) : 0;
-};
-
 /**
  * What a battle gets of a held relic (Match.relicFlags): the record, and for the relics that read it what the round spent,
- * the layers of the player's top core bond (for 联防 without a board there) and the knock-outs of the round's battle that is over but not settled (`fought`, for 联防).
+ * the layers of the player's top bond, those of its own battle of the round too (for 联防 without a board there) and the knock-outs of the round's battle that is over but not settled (`fought`, for 联防).
  * @param {PlayerState} ps @param {HeldRelic} held @param {unknown} [fought] @returns {HeldRelic}
  */
 export const battleHeld = (ps, held, fought = null) => ({
   ...held,
   ...(SPENT_RELICS.includes(held.id) ? { spent: ps.round.spent } : null),
-  ...(LAYER_RELICS.includes(held.id) ? { layers: topLayers(ps) } : null),
+  ...(LAYER_RELICS.includes(held.id) ? { layers: mostLayers(ps.bondsView()) } : null),
   ...(fought && held.id === GRUDGES ? { kills: count(held.kills) + opKills(fought) } : null),
 });
 

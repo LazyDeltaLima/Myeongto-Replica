@@ -47,7 +47,7 @@ test('the table: 130 relics, three grades, names of their own, texts whose numbe
     }
   }
   const text = (id) => format(ascensionRelic(id).desc, relicDescParams(ascensionRelic(id)));
-  assert.equal(text('rogue_1_relic_q25'), '处于晕眩、冻结、束缚的敌人每秒受到1400点法术伤害，层数最高的核心盟约每有1层，该伤害+1.5%');
+  assert.equal(text('rogue_1_relic_q25'), '处于晕眩、冻结、束缚的敌人每秒受到2000点法术伤害，层数最高的已激活盟约每有1层，该伤害+1.5%');
   assert.equal(text('rogue_6_relic_artifact_7'), '所有干员最终攻击力+2%；本局中干员每击倒1名敌人，所有干员攻击力+0.4%（最多+100%）');
 });
 

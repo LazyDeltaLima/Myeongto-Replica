@@ -89,6 +89,17 @@ test('维多利亚“废铁”勋章: every level from the pick on, and no offer
   }
 });
 
+test('扼喉之手: no offer to a player who holds 溃决之手, which knocks out the same enemies', () => {
+  const THROAT = 'rogue_2_relic_fight_82', OUTBURST = 'rogue_3_relic_hand_3';
+  for (const held of [[], [OUTBURST]]) {
+    const o = atPick(THROAT), p = o.ps('p_0');
+    p.relics = held.map((id) => ({ id, round: 4 }));
+    assert.equal(o.m.handle('p_0', { t: 'g.choice', idx: ascensionRelic(THROAT).grade - 1, choiceId: p.personalChoice.id }).ok, true);
+    assert.equal(p.personalChoice?.kind === 'relic' && p.personalChoice.cards.some((c) => c.id === THROAT), !held.length, `holding ${held}`);
+    o.m.dispose();
+  }
+});
+
 test('幸运硬币: one more each round start', () => {
   const funds = [null, LUCKY].map((relic) => {
     const h = atPick(relic);

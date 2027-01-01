@@ -256,6 +256,7 @@ const WALKER = 'enemy_1000_gopro_2', FLYER = 'enemy_1005_yokai';
 const ONCE = {
   rogue_1_relic_q24: [['relic_1_q20_attack_01_hit', 'relic']], rogue_1_relic_q25: [['relic_1_q20_attack_01_hit', 'relic']],
   rogue_3_relic_fight_30: [['rogue_3_relic_fight_30', 'rogue']], rogue_2_relic_fight_82: [['relic_1_p51_attack_01_hit', 'relic']],
+  rogue_3_relic_hand_3: [['relic_1_p51_attack_01_hit', 'relic']],
   rogue_3_relic_fight_2: [['rogue_3_relic_fight_2_hit', 'rogue']],
   rogue_1_relic_n16: [['relic_1_n16_attack_01_start', 'relic'], ['relic_1_n16_attack_01_range', 'relic']],
   rogue_2_relic_fight_147: [['bslime_die_01_start', 'bslime']],
@@ -265,10 +266,11 @@ const ONCE = {
 const nameOf = (id, i = 0) => ONCE[id][i][0];
 
 /** The holder's battle after its opening deployment, its operators idle and the wave a minute later; `shots(f)`: the effects `f` sets off, [unit id, prefab]…. */
-function field(...ids) {
+const field = (...ids) => fieldOf('normal', ...ids);
+function fieldOf(kind, ...ids) {
   const { m, ps } = atPrep();
   hold(ps, ...ids);
-  const spec = JSON.parse(JSON.stringify(normalSpec(m, ps)));
+  const spec = { ...JSON.parse(JSON.stringify(normalSpec(m, ps))), kind };
   for (const x of spec.spawns) x.time += 60;
   const b = createBattleFromSpec(spec, new DataSource(DATA, null), { recordEvents: true, quiet: true });
   let on = false;
@@ -300,6 +302,17 @@ test('“小格兰法洛” / “碎片大厦的回忆”: one on the enemy at t
   assert.deepEqual(shots(() => b.leak(out[0], { unharmful: true })), []);
   const both = (e) => [[e.id, nameOf('rogue_2_relic_fight_125')], [e.id, nameOf('rogue_2_relic_fight_126')]];
   assert.deepEqual(shots(() => b.leak(out[1])), both(out[1]));
+  done();
+});
+
+test('… by the clock in a leaders\' round: one at the leader, at another enemy without one, none on an empty field', () => {
+  const { b, foe, later, shots, done } = fieldOf('boss', 'rogue_2_relic_fight_126'), n = nameOf('rogue_2_relic_fight_126');
+  assert.deepEqual(shots(() => later(10.1)), []);
+  const e = foe(14, 3);
+  assert.deepEqual(shots(() => later(10)), [[e.id, n]]);
+  const leader = foe(14, 8);
+  leader.isBoss = true;
+  assert.deepEqual(shots(() => later(10)), [[leader.id, n]]);
   done();
 });
 
