@@ -401,7 +401,7 @@
     도착하면 `MovementSwitchControllerOblvns`가 3.0칸/s로 `passby_delay` 0.5초 미끄러진 뒤 멈춤 — 2026-10-10 확인. 클라 히트 검사는 0.1초 주기의
     `SelectorHitBehaviour`(2026-10-31 공식 클라에서 확인: 루트 컴포넌트의 필드가 그 클래스와 같음)이고 `_hitPasserby` 0이라 도착한 뒤에만 타이머가
     돈다 → 자유 비행 중에는 안 맞는다). **0.1** — 추적 이동 `AdvancedMovement.DoCheckReachedInternal`이 대상 위치
-    0.1 안이면 도착(2026-10-10, 관리자 결정; 그 전 0.2 [추정], `projectiles.js REACH`). 화면: `fx.md`의 사키코 음표.
+    0.1 안이면 도착(2026-10-10, 관리자 결정; 그 전 0.2, `projectiles.js REACH`). 화면: `fx.md`의 사키코 음표.
     음표 프리팹마다 있는 이동 `Emtpy`(속도 0.1 → 2.0)는 쓰이지 않는다(2026-10-31 공식 클라에서 확인): 이동 목록 0번(상태 NONE)이고,
     `MovementSwitchControllerOblvns.Init`이 곧바로 1번(추적 `ToTraceTarget`)이나 2번(자유 비행)으로 바꾸며, 대상을 잃으면 2번, 맞힌 뒤는 미끄러짐.
   - 아스카론: 사망 구금 중첩(이동 −18%/중첩, 현재 공격력 10%/초), S2 둔화·처치 시 확산, S3 범위 내 적 명중률 −30%(회피 시 회복).
