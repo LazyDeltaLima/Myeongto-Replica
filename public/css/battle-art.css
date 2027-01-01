@@ -259,18 +259,16 @@
 .bbp__warn { background: var(--bb-warn) center / 100% 100% no-repeat; }
 .bbp__warn > i { background: var(--bb-warn-glow) center / 100% 100% no-repeat; } .bbp__warn.is-3 { opacity: .5; }
 .bbp__wtext { background: var(--bb-warn-text) center / 100% 100% no-repeat; }
-/* the rings (an ext sprite: soft magenta circles at 20 / 10 / 10 %, 30 % in the hidden round) [추정: their look] */
-.bbp__rings { border-radius: 50%; box-shadow: inset 0 0 0 calc(var(--pu) * 2) rgba(252, 0, 255, .1), 0 0 0 calc(var(--pu) * -42) rgba(254, 0, 255, .1);
-  background: radial-gradient(closest-side, transparent 58%, rgba(238, 0, 255, .14) 60%, transparent 63%, transparent 70%, rgba(254, 0, 255, .08) 71.5%, transparent 74%); }
-.bbp.is-hidden .bbp__rings { filter: brightness(2.2); }
 .bbp__main { transform-origin: 50% 50%; }
 .bbp__frame { border-style: solid; border-color: transparent; border-width: 1px 0; box-sizing: border-box;
   border-image: var(--bb-frame) 6 0 fill / calc(var(--pu) * 6) 0; }
 .bbp__frame.is-r { transform: scaleX(-1); }
-.bbp__icon { background: #e6612c; -webkit-mask: var(--bb-icon) center / contain no-repeat; mask: var(--bb-icon) center / contain no-repeat;
-  filter: drop-shadow(0 0 calc(var(--pu) * 12) rgba(230, 97, 44, .55)); }
+/* the extracted picture is cut to its opaque part: its place in the icon's square, as in .bse__boss */
+.bbp__iconpic, .bbp__sppic { inset: 0; }
+.bbp__iconpic { background: #e6612c; -webkit-mask: var(--bb-icon) 48% 42.9% / 88.57% 96.81% no-repeat; mask: var(--bb-icon) 48% 42.9% / 88.57% 96.81% no-repeat; }
 .bbp.is-hidden .bbp__icon { opacity: 0; } /* the leader's mark gives way to the hidden core's at 0.65 s */
-.bbp__spicon { background: var(--bb-sp-icon) center / contain no-repeat; }
+.bbp__sppic { background: var(--bb-sp-icon) center / contain no-repeat; } .bbp__spicon.is-fx .bbp__sppic { display: none; }
+.bbp__goutbox { inset: 0; } .is-r .bbp__goutbox { transform: scaleX(-1); }
 .bbp__doctext { background: var(--bb-doctext) center / 100% 100% no-repeat; }
 .bbp__doc { background: #d24529; -webkit-mask: var(--bb-line) center / 100% 100% no-repeat; mask: var(--bb-line) center / 100% 100% no-repeat; }
 .bbp__dblank, .bbp__dframe { position: absolute; top: 50%; }
@@ -284,7 +282,8 @@
 .bbp__infoshade { background: #000; -webkit-mask: var(--fx-glow, linear-gradient(transparent, transparent)) center / 100% 100% no-repeat; mask: var(--fx-glow, linear-gradient(transparent, transparent)) center / 100% 100% no-repeat; }
 .bbp__infobg { background: var(--bb-info) center / 100% 100% no-repeat; }
 .bbp__info.is-sp .bbp__infobg { background-image: var(--bb-sp-info); }
-.bbp__portrait { border-radius: 50%; background: center / cover no-repeat; }
+/* mat_boss_img_mask: the portrait's alpha = (img_uifx_basicmask_07 − _AmountA .024) ÷ _BorderWidthA .33, on that round picture a straight fall */
+.bbp__portrait, .bse__portrait { background: center / cover no-repeat; -webkit-mask: radial-gradient(closest-side, #000 68%, transparent 93.5%); mask: radial-gradient(closest-side, #000 68%, transparent 93.5%); }
 .bbp__tiny { background: var(--bb-tiny) center / 100% 100% no-repeat; }
 .bbp__info.is-sp .bbp__tiny { background-image: var(--bb-sp-tiny); }
 /* panel_desc/shadow: the title's own width + 186 (an unseen copy of the title sets it), 9-sliced 123 / 123 */
@@ -294,7 +293,9 @@
 .bbp__small, .bbp__big { display: flex; align-items: center; justify-content: center; white-space: nowrap; font-family: var(--font-cjk); line-height: 1.1; }
 .bbp__small { font-weight: 900; font-size: calc(var(--pu) * 18); color: #fefefe; }
 .bbp__big { font-weight: 900; font-size: calc(var(--pu) * 32); color: #ec6b38; }
-.bbp.is-multi .bbp__big { color: #22e8bd; }
+/* wrapped in a 228 box, Unity's line height of this font (1.448) at its line spacing .7; the Korean title fills the first line to within
+   1 unit, so even lines keep its break the same at every size [ASSUMED: engine internals, which word the client breaks at] */
+.bbp.is-multi .bbp__big { color: #22e8bd; white-space: normal; word-break: keep-all; text-wrap: balance; text-align: center; line-height: 1.014; } .bbp.is-multi .bbp__big > span { max-height: calc(var(--pu) * 68.9); }
 .bbp.is-hidden .bbp__small { font-weight: 500; font-size: calc(var(--pu) * 19); color: #a0b2b3; }
 .bbp.is-hidden .bbp__big { font-size: calc(var(--pu) * 34); color: #09d7e3; }
 .bbp__screen { background: var(--bb-screen) 0 0 / calc(var(--pu) * 4) calc(var(--pu) * 4) repeat; opacity: .16; mix-blend-mode: screen; }
@@ -345,7 +346,6 @@
 .wfx-ps { position: absolute; pointer-events: none; }
 .bse__infobg { background: var(--se-info) center / 100% 100% no-repeat; }
 .bse__info.is-sp .bse__infobg { background-image: var(--se-info-sp); }
-.bse__portrait { border-radius: 50%; background: center / cover no-repeat; }
 .bse__tiny { background: var(--se-tiny) center / 100% 100% no-repeat; }
 .bse__info.is-sp .bse__tiny { background-image: var(--se-tiny-sp); }
 .bse__clear { background: var(--se-clear) center / 100% 100% no-repeat; }

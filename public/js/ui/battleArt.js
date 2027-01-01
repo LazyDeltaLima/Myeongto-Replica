@@ -18,7 +18,7 @@ import { modeGrade } from '../../../shared/seasons.js';
 import { uiUrl } from '../assetUrls.js';
 import { data, localAsset } from '../data.js';
 import { t, N_ } from '../../../shared/i18n.js';
-import { useFitLine } from './fitLine.js';
+import { useFitLine, fitLinesRef } from './fitLine.js';
 import { isHiddenRound } from './gameLogic/phases.js';
 import { WindowFx, WindowParticles } from './windowFx.js';
 /** @import { Bag } from './gameLogic/shared.js' */
@@ -635,6 +635,9 @@ const TEAMS = Object.freeze({
     [-7.57, 0, '4b', -18.12, 0, 269.24, 48, 10, 206, .459, -19], [-45.87, 0, '4a', -18.12, 0, 269.24, 124, 9, 213, 1, -52.18, -58.9]] },
 });
 
+/** The co-op title wraps in its official 228 × 68.9 box: two lines in Korean; one that needs more goes down in size. */
+const fitTeamTitle = fitLinesRef('.bbp.is-multi .bbp__big > span', { sizes: 32 });
+
 /** The team's LP counted up from 0 as its frame fills (`_totalHpAnimDelay` 0.8 s, `_totalHpAnimDuration` 0.36 s, DOTween's default OutQuad). @param {{ total: number }} props */
 function TotalLp({ total }) {
   const ref = useRef(/** @type {HTMLElement | null} */ (null));
@@ -706,6 +709,9 @@ export function BossPrepare({ kind, portrait = null, team = [], onDone }) {
     <i class="bbp__dblank"></i><i class="bbp__dframe"><i></i></i></i>`;
   const nums = (/** @type {'l' | 'r'} */ side) => html`<i class=${`bbp__num is-${side}`} style=${side === 'l' ? at(0, 0.5, 40, 1.9, 12, 67) : at(1, 0.5, -45, 1.6, 12, 67)}><i></i><i></i><i></i></i>`;
   const title = multi ? t('合力迎击领袖！') : hidden ? t('挑战失败不影响胜利结算') : t('迎击首领敌人');
+  const fx = multi ? 'm' : hidden ? 'h' : 's'; // the window's parts in ui/windowFxData.js
+  const rings = (/** @type {number} */ x, /** @type {number} */ y) => [180, 210, 294].map((d, k) => html`<i key=${`ring${k}`} class=${`bbp__ring is-${k + 1}`} style=${box(x, y, d, d)} aria-hidden="true">
+    <${WindowFx} id=${`${fx}-round${k + 1}`} />${k === 2 ? html`<${WindowFx} id=${`${fx}-radd`} />` : null}</i>`);
   const plateMask = maskBox(-5.2, -20.1, 1000, 520, [0, 52, 0, 52]);
   return html`<div class=${['bart', 'bbp', `is-${kind}`, art.cls].filter(Boolean).join(' ')} style=${`${art.style};${fxVars()}`}
       role="status" aria-live="polite" aria-label=${hidden ? `${t('隐藏回合已解锁')}${t('，')}${title}` : `${t('决战回合')}${t('，')}${title}`}>
@@ -727,13 +733,13 @@ export function BossPrepare({ kind, portrait = null, team = [], onDone }) {
           <i class="bbp__warn is-2" style=${`${box(206.1, 38.5, 51, 44)};transform:scale(.72)`}><i style=${box(-0.6, -0.6, 73, 67)}></i></i>
           <i class="bbp__warn is-3" style=${`${box(-176.6, -46.4, 51, 44)};transform:scale(.49)`}><i style=${box(-0.6, -0.6, 73, 67)}></i></i>` : null}
       </i>
-      ${multi ? null : html`<i class="bbp__rings" style=${box(-98.8 + 97.5, 12 - 1.6, 294, 294)} aria-hidden="true"></i>`}
+      ${multi ? null : rings(-98.8 + 97.5, 12 - 1.6)}
       ${multi ? html`<div class=${wide ? 'bbp__team is-8' : 'bbp__team'} style=${box(-96, 8.8, 585.42, 340)}>
-        <i class="bbp__rings" style=${box(RING, -1.6, 294, 294)} aria-hidden="true"></i>
+        ${rings(RING, -1.6)}
         ${sides.map((list, r) => { if (!list.length) return null; const n = Math.min(4, list.length); const tm = TEAMS[n]; return html`<div key=${r} class=${`bbp__col is-${n}`}>
           <i class="bbp__bloods" style=${`${box(mx(-77.5, r), -11.33, 253.47, 277.33)}${r ? ';transform:scaleX(-1)' : ''}`} aria-hidden="true">
             ${tm.lines.map(([y, flip, img, x, ly, w, hh, sl, sr, op, ...dots], k) => html`<i key=${k} class=${`bbp__blood is-${n === 1 ? 2 : k + 1}`} style=${`${box(53.6, y, 233, 120)}${flip ? ';transform:scaleY(-1)' : ''}`}>
-              <i class="bbp__bline" style=${`${box(x, ly, w, hh)};--sl:${sl};--sr:${sr};border-image-source:var(--bb-line${img});opacity:${op}`}></i>
+              <i class="bbp__bline" style=${`${box(x, ly, w, hh)};--sl:${sl};--sr:${sr};border-image-source:var(--bb-line${img});opacity:${op}`}></i><${WindowFx} id=${`m${n === 1 ? 3 : n}-line${n === 1 ? 2 : k + 1}`} style=${box(x, ly, w, hh)} />
               ${dots.map((dy, d) => html`<i key=${d} class="bbp__bdot" style=${`${box(tm.dotX, dy, 7, 5)};opacity:${op}`}></i>`)}</i>`)}
           </i>
           ${list.map((m, k) => html`<div key=${m.id} class=${`bbp__member is-${n === 1 ? 2 : k + 1}${r ? ' is-r' : ''}`} style=${box(mx(-199.5, r), tm.ys[k] ?? 0, 150, 70)}>
@@ -741,6 +747,7 @@ export function BossPrepare({ kind, portrait = null, team = [], onDone }) {
             ${m.mine ? html`<i class="bbp__mine" style=${box(r ? 64.7 : -64.7, 23.4, 28, 28)} aria-hidden="true"></i>` : null}
             <span class="bbp__plp" style=${box(r ? -46.9 : 46.9, 3.3, 100, 34.6)}><i class="bbp__plpshade" style=${box(r ? 12.3 : -12.3, -2.5, 83, 38)} aria-hidden="true"></i>
               <i class="bbp__plpicon" style=${box(r ? 37.5 : -37.5, 1.7, 10, 16)} aria-hidden="true"></i><b class="num" style=${box(r ? -19.8 : 19.8, 1.7, 100, 24.84)}>${Math.max(0, Math.trunc(Number(m.lp) || 0))}</b></span>
+            <i class="bbp__goutbox" aria-hidden="true"><${WindowFx} id="m-out" className="bbp__gout" style=${box(31.12, 3.9, 94.91, 22.25)} /></i>
           </div>`)}</div>`; })}
         <div class="bbp__middle" style=${box(RING, -1.6, 97, 97)}>
           <i class="bbp__bring" style=${box(0, 0, 72, 71)}></i><i class="bbp__bmask" style=${box(1.3, 0, 100, 100)}></i><i class="bbp__bfill" style=${box(1.3, 0, 100, 100)}></i>
@@ -752,7 +759,9 @@ export function BossPrepare({ kind, portrait = null, team = [], onDone }) {
       </div>` : null}
       <div class="bbp__main" style=${`${box(mainX, mainY, 460, 380)};transform:scale(1.09)`}>
         ${i('bbp__frame', box(-114.8, 34.41, 9, 70.97))}${i('bbp__frame is-r', box(110.8, 34.41, 9, 70.97))}
-        ${hidden ? i('bbp__spicon', box(1.33, 52.9, 331.24, 236.6)) : null}${i('bbp__icon', box(0, 40, 220, 220))}
+        
+        <i class="bbp__icon" style=${box(0, 40, 220, 220)} aria-hidden="true"><i class="bbp__iconpic"></i><${WindowFx} id=${`${fx}-icon`} />${hidden ? null : html`<${WindowFx} id=${`${fx}-iadd`} />`}</i>
+        ${hidden ? html`<i class="bbp__spicon" style=${box(1.33, 52.9, 331.24, 236.6)} aria-hidden="true"><i class="bbp__sppic"></i><${WindowFx} id="h-sp" /><${WindowFx} id="h-spadd" /></i>` : null}
         ${multi ? i('bbp__doctext', box(0, -79, 98, 10)) : html`${doc('l')}${doc('r')}`}
         ${i('bbp__num0 is-1', multi ? box(-107, 58.3, 9, 7) : hidden ? box(155.1, 49.6, 9, 7) : box(130.4, 81.3, 9, 7))}${hidden ? i('bbp__num0 is-2', box(-196.8, -37.1, 9, 7)) : null}
       </div>
@@ -761,6 +770,7 @@ export function BossPrepare({ kind, portrait = null, team = [], onDone }) {
         <div class="bbp__infobody"><i class="bbp__infobg" style=${box(0, hidden ? -4 : 0, 122, 122)}></i>
           ${portrait ? html`<i class="bbp__portrait" style=${`${box(0, 0, 60, 60)};background-image:url("${portrait}")`}></i>` : null}
           <i class="bbp__tiny" style=${hidden ? box(0, -17.8 - 4, 80, 80) : box(0, -21.8, 52, 52)}></i></div>
+        <i class="bbp__clearfx" style=${box(0, 0, 120, 120)} aria-hidden="true"><${WindowFx} id=${`${fx}-clear`} /></i>
       </div>
       <div class="bbp__desc" style=${box(0, multi ? -14.7 : hidden ? -86.9 : -105.3, 600, 100)}>
         ${multi ? null : html`<i class="bbp__shadow" style=${`top:calc(50% - var(--pu) * ${(hidden ? -13.8 : 8.2) + 106})`} aria-hidden="true"><i class="bbp__big">${hidden ? t('隐藏回合已解锁') : title}</i></i>`}
@@ -769,8 +779,9 @@ export function BossPrepare({ kind, portrait = null, team = [], onDone }) {
           <span class="bbp__small" style=${box(0, -33.4, 600, 27.3)}>${title}</span>`
         : html`
           <span class="bbp__small" style=${box(0, multi ? -58.3 : 32.5, 600, 27.3)}>${t('决战回合')}</span>
-          <b class="bbp__big" style=${box(0, multi ? -93 : 0, 600, 40)}>${title}</b>`}
+          <b class="bbp__big" style=${multi ? box(0, -106, 228, 68.9) : box(0, 0, 600, 40)}>${multi ? html`<span key=${title} ref=${fitTeamTitle}>${title}</span>` : title}</b>`}
       </div>
+      ${multi ? null : html`<${WindowFx} id=${`${fx}-color`} style=${box(0, 0.21, 960.25, 357.18)} />`}${hidden ? html`<${WindowFx} id="h-mosaic" style=${box(0, 0.21, 960.25, 357.18)} />` : null}
       <i class="bbp__screen" style=${box(0, -2, 1000, 520 - 148)} aria-hidden="true"></i>
     </div>
   </div>`;

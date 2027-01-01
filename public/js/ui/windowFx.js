@@ -1,6 +1,7 @@
 // The parts of the battle windows (ui/phaseArt.js, ui/battleArt.js) that the official prefab draws with a material's own shader or
 // a particle system, where a CSS rule cannot: the lights that run over the leader's icon, the ring that bursts from it, the
-// flowing plate of the full clear, the glow and the gold pixels of the round start's funds (docs/rules/ui.md 「공식 창이 뜨고 닫히는 모습」).
+// flowing plate of the full clear, the glow and the gold pixels of the round start's funds, the boss openings' rings, their mark that
+// burns in and the light that runs down the players' blood lines (docs/rules/ui.md 「공식 창이 뜨고 닫히는 모습」).
 // Which part is which node, its colours, curves and material values: ui/windowFxData.js, generated from the client by
 // tools/local-extract/window_clips.py (its FX and PARTICLES tables) — a new part is a row there and a <WindowFx id=…> here.
 //
@@ -33,8 +34,9 @@ import { WINDOW_FX } from './windowFxData.js';
 /** @import { PsSystem } from './prefab/particles.js' */
 
 /**
- * @typedef {{ mat: string, color: number[], tex?: string, group?: number, len: number, still: number, span?: number[], css?: number,
+ * @typedef {{ mat: string, color: number[], tex?: string, slice?: number[], group?: number, len: number, still: number, span?: number[], css?: number,
  *   zoom?: number, curves: Record<string, CurveKey[]> }} WindowFxPart  color: the graphic's own; group: its CanvasGroup's alpha; tex: its picture;
+ *   slice: a picture sliced in width (ui/uiMaterial.js);
  *   still: the shown pose's time; span: when its alpha is above 0 (s); css: CSS moves its alpha; zoom: the most CSS scales it up;
  *   curves: `r` `g` `b` `a` and the material values a clip moves
  * @typedef {{ materials: NonNullable<FilmLike['materials']>, sprites: Record<string, Record<string, unknown>>, parts: Record<string, WindowFxPart>,
@@ -50,18 +52,19 @@ const textureUrl = (name) => FOLDERS.map((g) => localAsset(g, name)).find(Boolea
 export function windowFxPicture(id) {
   const part = WINDOW_FX.parts[id];
   const film = /** @type {FilmLike} */ (/** @type {unknown} */ (WINDOW_FX));
-  const mat = part ? graphicMaterial(film, { color: part.color, sprite: part.tex || null, mat: part.mat }) : null;
+  const mat = part ? graphicMaterial(film, { color: part.color, sprite: part.tex || null, mat: part.mat, slice: part.slice }) : null;
   return mat ? { part, mat } : null;
 }
 
 const RGBA = ['r', 'g', 'b', 'a'];
 /**
- * A part's vertex colour (written into `vc`) and material values at clip time t.
+ * A part's vertex colour (written into `vc`; 8 bits a channel, as the client's mesh holds it: a dissolve's threshold is read from
+ * it) and material values at clip time t.
  * @param {WindowFxPart} part @param {number} t seconds @param {number[]} [vc]
  * @returns {{ vc: number[], values: [string, number][] }}
  */
 export function fxPartAt(part, t, vc = [0, 0, 0, 0]) {
-  for (let i = 0; i < 4; i++) { const k = part.curves[RGBA[i]]; vc[i] = k ? evalCurve(k, t) : part.color[i]; }
+  for (let i = 0; i < 4; i++) { const k = part.curves[RGBA[i]]; vc[i] = Math.round(255 * Math.min(1, Math.max(0, k ? evalCurve(k, t) : part.color[i]))) / 255; }
   vc[3] *= part.group ?? 1;
   return { vc, values: Object.entries(part.curves).filter(([k]) => k.length > 1).map(([k, keys]) => [k, evalCurve(keys, t)]) };
 }

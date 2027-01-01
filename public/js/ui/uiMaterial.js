@@ -5,7 +5,7 @@
 //   ui  no material (UI/Default): the picture × the vertex colour, alpha blended
 //   dd  Torappu/UI/Dissolve/UI-DoubleDissolve-Tex: dN = _DissolveTexN.r at uv0 · _STN.xy + _STN.zw (1 − dN when
 //       _RevertN > 0); threshold N = 2 · vertex R (first) / G (second) − 1 when _ImageControl > 0, else _DissolveNClip;
-//       mN = smoothstep(saturate((dN − threshold) ÷ _DissolveNSmooth)); main = the picture · _ColIntensity (all four);
+//       mN = smoothstep(saturate((dN − threshold) ÷ _DissolveNSmooth)) (a step where that is 0); main = the picture · _ColIntensity (all four);
 //       rgb = main.rgb · (_ImageControl > 0 ? _Color.rgb : vertex rgb), a = m1 · m2 · main.a · vertex α (_Color.a not
 //       read); blend SrcAlpha / _Dst (1 additive, 10 alpha)
 //   ab  Torappu/UI/AlphaBlend: c = the picture · vertex colour · _TintColor; dropped where c.a < 0.001; rgb = 2 · c.rgb,
@@ -23,11 +23,11 @@
 //       rgb = 2 · rgb, a = α · _Opacity · left, dropped under 0.001; blend SrcAlpha / _DstBlend
 //   sc  Torappu/UI/Shape/ShapeCircle (without its _AdditionMap): r = |uv0 − 0.5|; e(x, w) = smoothstep(saturate((x − r) ÷ w));
 //       a = saturate(e(_OutStep, _OutSmooth) − e(_InStep, _InSmooth)) in the vertex colour; alpha blended
-// cd, ds and sc wrap their textures in the shader (each axis its own way; the others need both alike), and read a picture cut
-// to its opaque part at its place in the texture (the sprite's `crop`), transparent outside it.
+// cd, ds and sc wrap their textures in the shader (each axis its own way; the others need both alike). They and dd read a
+// picture cut to its opaque part at its place in the texture (the sprite's `crop`), transparent outside it.
 // uv0 is the vertex uv: a RawImage's and a sprite-less Image's (0, 0) … (1, 1) over the rect, a sprite's place in its
 // texture (the film's `uv` of the sprite, absent: the whole texture); a tiled Image (type 2) repeats its sprite at the
-// sprite's size from the bottom left. The vertex colour is the Graphic's colour × the CanvasGroup alphas above it.
+// sprite's size from the bottom left; one sliced in width (`slice`, dd only) keeps its two ends. The vertex colour is the Graphic's colour × the CanvasGroup alphas above it.
 // Unity writes the shader's output to an 8-bit target, so colour and alpha are each saturated before the blend; here
 // the output is premultiplied for PIXI (NORMAL = One / OneMinusSrcAlpha, ADD = One / One) with the same saturation. On a
 // canvas that lies over the page (`over`: the Spine canvas) an additive layer's alpha is its light's brightest channel —
@@ -50,11 +50,12 @@ export const SHAPE_CIRCLE = 'Torappu/UI/Shape/ShapeCircle';
 
 /**
  * An Image of a film (season_ui.py screen_film), the fields read; a RawImage has only `color` and `mat`.
- * @typedef {{ type?: number, color: number[], sprite?: string | null, mat?: string }} FilmGraphic
+ * @typedef {{ type?: number, color: number[], sprite?: string | null, mat?: string, slice?: number[] }} FilmGraphic  `slice`: where its left
+ *   and right ends stop over the rect, then over the sprite (fractions of the width)
  * @typedef {FxSlot & { thr: number, smooth: number, revert: number }} DdCut
  * @typedef {{ kind: 'ui', add: false, main: FxSlot, uv: number[], tile: number[] | null }} UiParams  `tile`: the sprite's
  *   size (units) when it repeats
- * @typedef {{ kind: 'dd', add: boolean, main: FxSlot, uv: number[], tile: null, d1: DdCut, d2: DdCut, imageControl: boolean,
+ * @typedef {{ kind: 'dd', add: boolean, main: FxSlot, uv: number[], tile: null, d1: DdCut, d2: DdCut, slice: number[] | null, imageControl: boolean,
  *   colIntensity: number, color: number[] }} DdParams
  * @typedef {{ kind: 'ab', add: boolean, main: FxSlot, uv: number[], tile: null, tint: number[] }} AbParams
  * @typedef {{ tex: string | null, st: number[], speed: number[], wraps: number[] }} WrapSlot  `wraps`: 0 repeat, 1 clamp per axis
@@ -125,13 +126,15 @@ export function graphicMaterial(film, g, raw = false) {
   if (tile && !(tile[0] > 0 && tile[1] > 0)) return null;
   const uv = s?.uv || ID;
   const main = picture(sprite, tile ? 0 : 1);
+  const crop = /** @type {{ crop?: number[] } | null | undefined} */ (s)?.crop;
+  if (crop && !tile) main.st = [uv[0] / crop[0], uv[1] / crop[1], (uv[2] - crop[2]) / crop[0], (uv[3] - crop[3]) / crop[1]];
   const m = g.mat ? film.materials?.[g.mat] : null;
   if (!g.mat) return { kind: 'ui', add: false, main, uv, tile };
   if (m && !tile && (m.keywords || []).every((k) => k === '_ADDITIONMAPMOVETYPE_TILE')) {
     const cut = cutMaterial(film, m, sprite);
     if (cut) return cut;
   }
-  if (!m || (m.keywords || []).length || tile) return null;
+  if (!m || (m.keywords || []).length || tile || (g.slice && m.shader !== DOUBLE_DISSOLVE)) return null;
   const f = m.floats || {}, c = m.colors || {};
   const num = (/** @type {string} */ k, d = 0) => (Number.isFinite(f[k]) ? f[k] : d);
   if (m.shader === FX_COMMON) return fxCommonParams(film, g.mat, sprite);
@@ -145,14 +148,14 @@ export function graphicMaterial(film, g, raw = false) {
       const wrap = ts?.wrap || [];
       if (t?.tex && (!ts || wrap[0] !== wrap[1] || (wrap[0] !== 0 && wrap[0] !== 1))) return null;
       const smooth = num(`_Dissolve${i}Smooth`, 1);
-      if (!(smooth > 0)) return null;
+      if (!(smooth >= 0)) return null;
       return { tex: t?.tex || null, st: t?.tex ? [t.scale[0], t.scale[1], t.offset[0], t.offset[1]] : [1, 1, 0, 0], speed: [0, 0],
         wrap: t?.tex ? wrap[0] : 1, filter: ts?.filter ?? 1, thr: num(`_Dissolve${i}Clip`), smooth, revert: num(`_Revert${i}`) > 0 ? 1 : 0 };
     };
     const d1 = cut(1), d2 = cut(2);
     if (!d1 || !d2) return null;
     const col = c._Color || [1, 1, 1, 1];
-    return { kind: 'dd', add: dst === 1, main, uv, tile: null, d1, d2, imageControl: num('_ImageControl') > 0,
+    return { kind: 'dd', add: dst === 1, main, uv, tile: null, d1, d2, slice: g.slice || null, imageControl: num('_ImageControl') > 0,
       colIntensity: num('_ColIntensity', 1), color: [col[0], col[1], col[2]] };
   }
   if (m.shader === ALPHA_BLEND) {
@@ -176,6 +179,8 @@ export function materialTextures(p) {
 export const materialMoves = (p) => (p.kind === 'fx' ? fxMoves(p)
   : (p.kind === 'cd' || p.kind === 'ds') && [p.main, p.dis, p.mask].some((s) => s.speed[0] !== 0 || s.speed[1] !== 0));
 
+/** 1 ÷ a dissolve's smoothness, a step for 0 (1 ÷ 0 · 0 is no number, which the client's saturate makes 0) @param {DdCut} d */
+const invSmooth = (d) => (d.smooth > 0 ? 1 / d.smooth : 1e6);
 /** smoothstep(saturate(x)) @param {number} x */
 const smooth01 = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
 
@@ -233,10 +238,15 @@ function cutPixel(p, vc, u0, v0, sample, time) {
  * @returns {number[]} [r, g, b, a] (straight, not yet saturated)
  */
 export function materialPixel(p, vc, u, v, sample, time = 0) {
+  if (p.kind === 'dd' && p.slice) {
+    const [x0, x1, s0, s1] = p.slice;
+    u = u < x0 ? u / x0 * s0 : u > x1 ? s1 + (u - x1) / (1 - x1) * (1 - s1) : s0 + (u - x0) / (x1 - x0) * (s1 - s0);
+  }
   const u0 = u * p.uv[0] + p.uv[2], v0 = v * p.uv[1] + p.uv[3];
   if (p.kind === 'fx') return fxPixel(p, vc, u0, v0, null, sample, time);
   if (p.kind === 'cd' || p.kind === 'ds' || p.kind === 'sc') return cutPixel(p, vc, u0, v0, sample, time);
-  const mt = p.main.tex ? sample(p.main.tex, u, v) : [1, 1, 1, 1]; // (not tiled: the picture over the rect)
+  const [sx, sy, ox, oy] = p.main.st, cx = u * sx + ox, cy = v * sy + oy;
+  const mt = !p.main.tex ? [1, 1, 1, 1] : cx < 0 || cy < 0 || cx > 1 || cy > 1 ? [0, 0, 0, 0] : sample(p.main.tex, cx, cy); // (not tiled)
   if (p.kind === 'ui') return mt.map((x, i) => x * vc[i]);
   if (p.kind === 'ab') {
     const c = mt.map((x, i) => x * vc[i] * p.tint[i]);
@@ -247,7 +257,7 @@ export function materialPixel(p, vc, u, v, sample, time = 0) {
     let x = d.tex ? sample(d.tex, u0 * d.st[0] + d.st[2], v0 * d.st[1] + d.st[3])[0] : 1;
     if (d.revert) x = 1 - x;
     const thr = p.imageControl ? 2 * vcc - 1 : d.thr;
-    return smooth01((x - thr) / d.smooth);
+    return smooth01((x - thr) * invSmooth(d));
   };
   const k = p.colIntensity;
   const col = p.imageControl ? p.color : vc;
@@ -318,6 +328,7 @@ uniform vec4 uD1St;
 uniform vec4 uD2St;
 uniform vec4 uCut;
 uniform vec4 uRev;
+uniform vec4 uSlice;
 uniform vec4 uColor;
 float dm(sampler2D t, vec2 uv, vec4 st, float thr, float inv, float rev) {
   float d = texture2D(t, im(uv * st.xy + st.zw)).r;
@@ -326,8 +337,14 @@ float dm(sampler2D t, vec2 uv, vec4 st, float thr, float inv, float rev) {
   return k * k * (3.0 - 2.0 * k);
 }
 vec4 shade() {
-  vec2 uv0 = vF * uUv.xy + uUv.zw;
-  vec4 mt = texture2D(uMain, im(vF * uMainSt.xy + uMainSt.zw)) * uRev.z;
+  // uSlice: (left end, right end) over the rect, over the sprite; (0, 1, 0, 1) not sliced
+  float x = vF.x;
+  vec2 f = vec2(x < uSlice.x ? x / uSlice.x * uSlice.z : x > uSlice.y ? uSlice.w + (x - uSlice.y) / (1.0 - uSlice.y) * (1.0 - uSlice.w)
+    : uSlice.z + (x - uSlice.x) / (uSlice.y - uSlice.x) * (uSlice.w - uSlice.z), vF.y);
+  vec2 uv0 = f * uUv.xy + uUv.zw;
+  vec2 c = f * uMainSt.xy + uMainSt.zw;
+  vec2 s = step(vec2(0.0), c) * step(c, vec2(1.0));
+  vec4 mt = texture2D(uMain, im(c)) * (uRev.z * s.x * s.y);
   float a = dm(uD1, uv0, uD1St, uCut.x, uCut.y, uRev.x) * dm(uD2, uv0, uD2St, uCut.z, uCut.w, uRev.y) * mt.a * uColor.a;
   return vec4(mt.rgb * uColor.rgb, a);
 }`;
@@ -509,7 +526,7 @@ export function uiLayer(P, p, image, over = false) {
   };
   const uNode = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
   const uColor = new Float32Array([1, 1, 1, 0]);
-  const uMainSt = new Float32Array([1, 1, 0, 0]);
+  const uMainSt = new Float32Array(p.main.st);
   /** @type {Record<string, unknown>} */
   let u;
   /** @type {(vc: ArrayLike<number>, time: number, offY: number | null) => void} */
@@ -526,9 +543,9 @@ export function uiLayer(P, p, image, over = false) {
     u = f.u;
     colour = (vc, time, offY) => f.set(/** @type {number[]} */ (vc), time, offY);
   } else if (p.kind === 'dd') {
-    const uCut = new Float32Array([p.d1.thr, 1 / p.d1.smooth, p.d2.thr, 1 / p.d2.smooth]);
+    const uCut = new Float32Array([p.d1.thr, invSmooth(p.d1), p.d2.thr, invSmooth(p.d2)]);
     u = { uMain: tex(p.main), uD1: tex(p.d1), uD2: tex(p.d2), uUv: new Float32Array(p.uv), uMainSt, uD1St: new Float32Array(p.d1.st),
-      uD2St: new Float32Array(p.d2.st), uCut, uRev: new Float32Array([p.d1.revert, p.d2.revert, p.colIntensity, 0]), uColor };
+      uD2St: new Float32Array(p.d2.st), uCut, uSlice: new Float32Array(p.slice || [0, 1, 0, 1]), uRev: new Float32Array([p.d1.revert, p.d2.revert, p.colIntensity, 0]), uColor };
     colour = (vc) => {
       if (p.imageControl) { uCut[0] = 2 * vc[0] - 1; uCut[2] = 2 * vc[1] - 1; }
       for (let i = 0; i < 3; i++) uColor[i] = p.imageControl ? p.color[i] : vc[i];

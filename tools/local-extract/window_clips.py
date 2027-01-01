@@ -94,9 +94,13 @@ def boss_docs():
     return out
 
 
+def rings(group):
+    return [(f'.bbp__ring.is-{k}', f'{group}/round_0{k}', 'cg s') for k in (1, 2, 3)]
+
+
 def boss(kind, dialog, clip, extra):
     return {'root': f'.bbp.is-{kind}', 'dialog': dialog, 'clips': [(clip, 0)], 'peak': 2.36, 'map': [
-        ('', '', 'cg'), ('.bbp__mask', 'bg_mask', 'h s'), *BOSS_DEC, ('.bbp__rings', 'group_round/round_02', 'cg s'),
+        ('', '', 'cg'), ('.bbp__mask', 'bg_mask', 'h s'), *BOSS_DEC, *rings('group_round'),
         ('.bbp__main', 'group_main', 'cg'), ('.bbp__frame:not(.is-r)', 'group_main/frame_left', 'x h a'), ('.bbp__frame.is-r', 'group_main/frame_right', 'x h a'),
         *boss_docs(), ('.bbp__shadow', 'panel_desc/shadow', 'a'), ('.bbp__small', 'panel_desc/text_title', 'a'),
         ('.bbp__big', 'panel_desc/text_desc', 'y a s'), ('.bbp__screen', 'full_line_mask', 'h'), *extra]}
@@ -188,10 +192,11 @@ WINDOWS = {
         ('.bgs__mask', 'container/text_mask', 'w cg')]},
     'bs': boss('single', 'single_boss_prepare_dialog', 'panel_single_boss_start_in', [
         ('.bbp__plate', 'bg_mask/bg', 'y s rgb', {'rgb': 'brightness'}), ('.bbp__icon', 'group_main/icon_boss_large', 'cg s'),
-        ('.bbp__info', 'boss_info', 'cg'), ('.bbp__infobody', 'boss_info/bg', 'cg s'), ('.bbp__infoshade', 'boss_info/shadow', 'a'), *boss_nums(.4, 1)]),
+        ('.bbp__info', 'boss_info', 'cg'), ('.bbp__infobody', 'boss_info/bg', 'cg s'), ('.bbp__infoshade', 'boss_info/shadow', 'a'), ('.bbp__clearfx', 'boss_info/desc_01', 's', {'rest': {'s': 1}}), *boss_nums(.4, 1)]),
     'bh': boss('hidden', 'hidden_boss_prepare_dialog', 'panel_boss_sp_start_in', [
         ('.bbp__plate:not(.is-sp)', 'bg_mask/bg', 'y s act', {'abs': 1}), ('.bbp__plate.is-sp', 'bg_mask/bg_sp', 'act'), ('.bbp__icon', 'group_main/icon_boss_large', 'cg act s', {'abs': 1}),
-        ('.bbp__spicon', 'group_main/icon_boss_sp', 'rgb', {'rgb': 'brightness'}),
+        ('.bbp__sppic', 'group_main/icon_boss_sp', 'rgb', {'rgb': 'brightness'}),  # without WebGL
+        ('.bbp__clearfx', 'boss_info_sp/desc_01', 's', {'rest': {'s': 1}}),
         ('.bbp__info', 'boss_info_sp', 'cg'), ('.bbp__infobody', 'boss_info_sp/bg', 'cg s'), ('.bbp__infoshade', 'boss_info_sp/shadow', 'a'),
         ('.bbp__warn.is-1', 'group_dec_back/group_warning/icon_01', 'a s'), ('.bbp__warn.is-2', 'group_dec_back/group_warning/icon_02', 'cg s'),
         ('.bbp__warn.is-3', 'group_dec_back/group_warning/icon_03', 'cg s', {'base': .5}),
@@ -201,7 +206,7 @@ WINDOWS = {
     'bm': {'root': '.bbp.is-multi', 'dialog': 'multi_boss_prepare_dialog', 'len': 3.8, 'peak': 2.75,
            'clips': [('panel_team_boss_start_in_01', 0), ('panel_team_boss_start_in_02', 1.4), ('panel_team_boss_start_out', 2.8)], 'map': [
                ('', '', 'cg'), ('.bbp__mask', 'bg_mask', 'h s'), ('.bbp__plate', 'bg_mask/bg', 'y s rgb', {'rgb': 'brightness'}), *BOSS_DEC,
-               ('.bbp__rings', 'group_team/round_02', 'cg s'), ('.bbp__team:not(.is-8)', 'group_team', 'x cg'),
+               *rings('group_team'), ('.bbp__team:not(.is-8)', 'group_team', 'x cg'),
                *team(4, 'group_team'), *team(3, 'group_team_03'), *team(2, 'group_team_02'), *team(1, 'group_team_03', 2),
                ('.bbp__middle', f'{MIDDLE}/container_mask', 'w h'), ('.bbp__bmask', f'{MIDDLE}/container_mask/mask', 'a', {'base': .8, 'peak': 0}),
                ('.bbp__bfill', f'{MIDDLE}/container_mask/blood', 'fill'), ('.bbp__bicon', f'{MIDDLE}/container_mask/icon', 'rgb', {'rgb': 'background-color'}),
@@ -209,12 +214,12 @@ WINDOWS = {
                *[(f'.bbp__cross.is-{k}', f'group_team/panel_cross/cross_0{k}', 'x y a') for k in range(1, 5)],
                ('.bbp__main', 'group_main', 'cg'), ('.bbp__frame:not(.is-r)', 'group_main/frame_left', 'x a'), ('.bbp__frame.is-r', 'group_main/frame_right', 'x a'),
                ('.bbp__icon', 'group_main/icon_boss_large', 'cg s'), ('.bbp__doctext', 'group_main/doc_text', 'a'),
-               ('.bbp__info', 'boss_info', 'cg'), ('.bbp__infobody', 'boss_info/bg', 'cg s'),
+               ('.bbp__info', 'boss_info', 'cg'), ('.bbp__infobody', 'boss_info/bg', 'cg s'), ('.bbp__clearfx', 'boss_info/desc_01', 's', {'rest': {'s': 1}}),
                ('.bbp__small', 'panel_desc/text_title', 'a'), ('.bbp__big', 'panel_desc/text_desc', 'y a s'),
                ('.bbp__screen', 'full_line_mask', 'h')]},
     # each card's LP runs off into its blood line (`_playerHpAnimDelay` 0.55 s)
     'bp': {'root': '.bbp.is-multi', 'dialog': 'boss_prepare_player_item', 'len': 3.8, 'peak': 0, 'clips': [('panel_team_boss_player_show', .55)],
-           'map': [('.bbp__plp', 'view_root/group_blood', 'cg')]},
+           'map': [('.bbp__plp', 'view_root/group_blood', 'cg'), ('.bbp__gout', 'view_root/glow_out', 'x h')]},
     'e1': ending('norm_boss_win', 'panel_win_first_boss', 'battle_win_first_boss', 1.5, [
         *PLATE, ('.bse__boss', 'group_main', 'cg'), ('.bse__boss', 'group_main/icon_boss_large', 's'), ('.bse__icon', 'group_main/icon_boss_large', 'a'),
         ('.bse__ring', 'group_main', 'cg'), ('.bse__ring', 'group_main/img_shape_circle', 'w h', {'rest': {'w': 280, 'h': 280}}), ('.bse__clearfx', 'boss_info/desc_01', 's', {'rest': {'s': 1}}),
@@ -257,6 +262,13 @@ WINDOWS = {
     'dh': {'root': '.bsd.is-leaving', 'dialog': 'self_dead_dialog', 'clips': [('battle_lose_you_out_hide', 0)], 'peak': 0, 'map': DEAD},
 }
 
+def boss_fx(p, win, group, info, **nodes):
+    """The parts the boss openings share (ids `p`-…): the rings, the light on the leader's portrait; `nodes`: their own."""
+    rows = {**{f'round{k}': f'{group}/round_0{k}' for k in (1, 2, 3)}, 'radd': f'{group}/round_03/round_add', 'clear': f'{info}/desc_01', **nodes}
+    return {f'{p}-{k}': (win, node, {}) for k, node in rows.items()}
+
+
+LEADER = 'group_main/icon_boss_large'
 # part id → (window of WINDOWS, node, options). 'css': CSS moves the node's alpha (the element stands for the picture too).
 FX = {
     'glow': ('rs', 'container/panel_sources/glow', {}),
@@ -266,6 +278,13 @@ FX = {
     'e3-win': ('e3', 'group_main/icon_boss_normal', {'css': 1}), 'e3-win-sp': ('e3', 'group_main/icon_boss_sp', {'css': 1}),
     'e3-add': ('e3', 'group_main/icon_boss_normal/icon_add', {}), 'e3-add-sp': ('e3', 'group_main/icon_boss_sp/icon_add', {}),
     'e3-clear': ('e3', 'boss_info/desc_01', {}), 'e3-clear-sp': ('e3', 'boss_info_sp/desc_01', {}),
+    **boss_fx('s', 'bs', 'group_round', 'boss_info', icon=f'{LEADER}/icon_boss', iadd=f'{LEADER}/icon_boss_add', color='color'),
+    **boss_fx('h', 'bh', 'group_round', 'boss_info_sp', icon=f'{LEADER}/icon_boss', spadd='group_main/icon_boss_sp/icon_add', color='color', mosaic='color_mosaic'),
+    'h-sp': ('bh', 'group_main/icon_boss_sp', {'css': 1}),
+    **boss_fx('m', 'bm', 'group_team', 'boss_info', icon=f'{LEADER}/icon_boss', iadd=f'{LEADER}/icon_boss_add'),
+    # the light that runs down a player's blood line, in each team size's layout
+    **{f'm{n}-line{k}': ('bm', f"group_team{'' if n == 4 else f'_0{n}'}/blood_line/blood_line_0{k}/add", {}) for n in (4, 3, 2) for k in range(1, n + 1)},
+    'm-out': ('bp', 'view_root/glow_out', {}),
 }
 # id → (dialog, node). The five points of the rays are one system.
 PARTICLES = {'dot': ('round_start_dialog', 'container/panel_sources/ui_particle/dot'),
@@ -400,6 +419,22 @@ def curves(clip):
         for ax in 'xy':
             out[cv['path'], 's' + ax] = [(k['time'], k['value'][ax], k['inSlope'][ax], k['outSlope'][ax]) for k in cv['curve']['m_Curve']]
     return out
+
+
+def joined(clips):
+    """One curve over clips that follow one another: [(offset, keys [t, v, in slope, out slope])]; a value holds to the next clip."""
+    out = []
+    for off, keys in clips:
+        if out:
+            out[-1] = [*out[-1][:3], None]
+            if keys[0][0] > 0:
+                out.append([round(off, 5), keys[0][1], None, 0.0])
+                keys = [[keys[0][0], keys[0][1], 0.0, keys[0][3]], *keys[1:]]
+            else:
+                keys = [[*keys[0][:2], None, keys[0][3]], *keys[1:]]
+        out += [[round(off + k[0], 5), *k[1:]] for k in keys] if off else keys
+    # what stays as it is says nothing more
+    return [k for i, k in enumerate(out) if not (i and len(clips) > 1 and k[1] == out[i - 1][1] and all(x[1] == k[1] for x in out[i:]))]
 
 
 def length(clip):
@@ -574,6 +609,13 @@ def fx_data(game, cab_index, w):
                                          'crop': [t.width / tx.m_Width, t.height / tx.m_Height, t.x / tx.m_Width, t.y / tx.m_Height],
                                          'wrap': [tx.m_TextureSettings.m_WrapU, tx.m_TextureSettings.m_WrapV]})
     r4 = lambda v: [round(x, 4) for x in v]  # noqa: E731
+    # the shared effect pictures are on the page as whole textures: a sprite's place in its own
+    whole = {}
+    for o in UnityPy.load(str(client_path.bundle(game, 'arts/ui/[uc]fxcommon.ab'))).objects:
+        if o.type.name == 'Sprite':
+            d = o.read()
+            tx, r, t, off = d.m_RD.texture.read(), d.m_Rect, d.m_RD.textureRect, d.m_RD.textureRectOffset
+            whole[d.m_Name] = r4([r.width / tx.m_Width, r.height / tx.m_Height, round(t.x - off.x) / tx.m_Width, round(t.y - off.y) / tx.m_Height])
 
     def texture(film, name):
         key = name[4:] if name.startswith('tex_') else name
@@ -582,8 +624,10 @@ def fx_data(game, cab_index, w):
         s = film['sprites'][name]
         p = places.get(key)
         # a picture the page has is cut to its opaque part: `crop` is that part's place in the texture
-        sprites[key] = {'wrap': p['wrap'], 'uv': r4(p['uv']), 'crop': r4(p['crop'])} if p else {'wrap': s['wrap']}
-        if not p and s['filter'] != 1:
+        sprites[key] = {'wrap': p['wrap'], 'uv': r4(p['uv']), 'crop': r4(p['crop'])} if p else {'wrap': s.get('wrap', [1, 1])}
+        if not p and whole.get(key, [1, 1, 0, 0]) != [1, 1, 0, 0]:
+            sprites[key].update(uv=whole[key], crop=[1, 1, 0, 0])
+        if not p and s.get('filter', 1) != 1:
             sprites[key]['filter'] = s['filter']
         return key
 
@@ -611,19 +655,28 @@ def fx_data(game, cab_index, w):
         pic = g.get('sprite') or g.get('tex')
         if pic:
             part['tex'] = texture(film, pic)
-        clip = film['clips'][spec['clips'][0][0]]
-        part['len'], part['still'] = clip['length'], min(spec['peak'], clip['length'])
+            border = film['sprites'][pic].get('border') or [0] * 4
+            if g.get('type') == 1 and any(border):
+                if border[1] or border[3]:
+                    sys.exit(f'{pid}: a sprite sliced in height')
+                w1, w0 = n['size'][0], film['sprites'][pic]['w']
+                part['slice'] = r4([border[0] / w1, 1 - border[2] / w1, border[0] / w0, 1 - border[2] / w0])
+        runs = [(off, film['clips'][c]) for c, off in spec['clips']]
+        total = spec.get('len') or max(off + c['length'] for off, c in runs)
+        part['len'], part['still'] = total, min(spec['peak'], total)
         # the material values a clip moves go through the node's wrapper component
         wrap = next((s['fields'] for s in n.get('scripts', []) if 'MatAnimWrapper' in (s['class'] or '')), {})
         rest = {f['name']: f for f in wrap.values() if isinstance(f, dict) and f.get('enable')}
         for name, f in rest.items():
             if 'tiling' in f:
                 mats[g['mat']]['textures'][name].update(scale=[f['tiling'][a] for a in 'xy'], offset=[f['offset'][a] for a in 'xy'])
-        curves, zoom = {}, 1
-        for cv in clip['curves']:
-            if '/'.join(x for x in (clip['owner'], cv['p']) if x) != path:
-                continue
-            a, keys = cv['a'], cv['k']
+        curves, zoom, chans = {}, 1, {}
+        for off, clip in runs:
+            for cv in clip['curves']:
+                if '/'.join(x for x in (clip['owner'], cv['p']) if x) == path:
+                    chans.setdefault(cv['a'], []).append((off, cv['k']))
+        for a, sets in chans.items():
+            keys = [k for _, ks in sets for k in ks] if a == 'scale' else joined(sets)
             if a == 'scale':
                 zoom = max(zoom, *(k[1][0] / n['scale'][0] for k in keys))
             elif a == 'm_SizeDelta.x':
@@ -633,12 +686,12 @@ def fx_data(game, cab_index, w):
             elif a.split('.')[0] in wrap:
                 f = wrap[a.split('.')[0]]
                 curves[f['name'] + a[a.index('.'):].replace('.floatValue', '')] = keys
-            elif not a.startswith(('m_AnchoredPosition', 'm_SizeDelta')):
+            elif not a.startswith(('m_AnchoredPosition', 'm_SizeDelta', 'm_Alpha')):  # css/window-clips.css moves these
                 sys.exit(f'{pid}: a curve of {a} (windowFx.js draws none)')
         alpha = curves.get('a')
         if alpha:
             on = [k for k, key in enumerate(alpha) if key[1] > 0]
-            part['span'] = [alpha[max(0, on[0] - 1)][0] if on[0] else 0, alpha[on[-1] + 1][0] if on[-1] + 1 < len(alpha) else clip['length']]
+            part['span'] = [alpha[max(0, on[0] - 1)][0] if on[0] else 0, alpha[on[-1] + 1][0] if on[-1] + 1 < len(alpha) else total]
         if opt.get('css'):
             curves.pop('a', None)
             part['css'] = 1
