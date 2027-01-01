@@ -266,8 +266,8 @@ export class GameData {
   }
 
   /**
-   * A round's multipliers (baseEnemyScale's shape) with a 临界 fold on top: HP / ATK / speed and the 补给线 share times
-   * the fold's, its attack speed added.
+   * A round's multipliers (baseEnemyScale's shape) with a 临界 fold on top: HP / ATK and the 补给线 share times the
+   * fold's, its move speed increase and attack speed added (as the fold adds them: shared/ruleset.js enemyEffectStep).
    * @param {ReturnType<GameData['baseEnemyScale']>} o @param {import('../../shared/ruleset.js').EnemyFold | null | undefined} f
    */
   _withAscension(o, f) {
@@ -275,7 +275,7 @@ export class GameData {
     const supply = (o.supplyHpMul ?? 1) * f.supplyHp;
     const aspdAdd = (o.aspdAdd ?? 0) + f.aspdAdd;
     return {
-      hpMul: o.hpMul * f.hp, atkMul: o.atkMul * f.atk, speedMul: o.speedMul * f.speed,
+      hpMul: o.hpMul * f.hp, atkMul: o.atkMul * f.atk, speedMul: o.speedMul + (f.speed - 1),
       ...(supply !== 1 ? { supplyHpMul: supply } : {}),
       ...(aspdAdd !== 0 ? { aspdAdd } : {}),
     };

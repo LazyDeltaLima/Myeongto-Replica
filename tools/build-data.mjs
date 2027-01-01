@@ -6652,9 +6652,9 @@ const SEASON_ENEMY_ROUND_EFFECTS = {
 /**
  * The fold of round effects behind the round rows (SEASON_ENEMY_ROUND_EFFECTS, config `modes[m].enemyEffects`), from ×1
  * with no base multiplier. One round's entry is null (no new effect: the row before repeats), an ENEMY effect id, or
- * the round's own share `{ atk?, hp?, speed?, supplyHp?, aspdAdd? }` (factors on the row before, `aspdAdd` added) for a
- * round no single effect gives — the fold is the match's (shared/ruleset.js enemyEffectStep: a custom match stacks its
- * round effects with it). `kAtk` / `kHp` count the ATK / HP buffs (the custom round plan's drop order reads them). `supplyHp` = the share of `hp` from the
+ * the round's own share `{ atk?, hp?, speed?, supplyHp?, aspdAdd? }` (factors on the row before, `speed` 1 + the increase
+ * added, `aspdAdd` added) for a round no single effect gives — the fold is the match's (shared/ruleset.js
+ * enemyEffectStep: a custom match stacks its round effects with it). `kAtk` / `kHp` count the ATK / HP buffs (the custom round plan's drop order reads them). `supplyHp` = the share of `hp` from the
  * max_hp buffs whose own `enemy_exclude` is the 补给线II list (the 器物 hit-count keys and two leader summons out; the
  * match's enemySupplyBuff, so a match and the generator class a buff alike) — the engine takes it back out of those
  * (archetypes.js `times`, bosses.js supplyExcluded, which read the 补给线 effects' lists). An HP-only buff on the
@@ -6744,7 +6744,7 @@ function enemyRoundEffects(effects, rows, order, modeId) {
       if (entry == null) {
         const share = {};
         for (const k of ROUND_FACTORS) {
-          const v = cleanNum((row[k] ?? 1) / prev[k]);
+          const v = cleanNum(k === 'speed' ? 1 + (row[k] ?? 1) - prev[k] : (row[k] ?? 1) / prev[k]);
           if (v !== 1) share[k] = v;
         }
         if ((row.aspdAdd ?? 0) !== prev.aspdAdd) share.aspdAdd = cleanNum((row.aspdAdd ?? 0) - prev.aspdAdd);

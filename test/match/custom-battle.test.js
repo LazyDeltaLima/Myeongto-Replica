@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PHASE, GEO, BOND_LAYER_CAP, layerGainRoom, layerCapOf, bossHitLimitOf } from '../../shared/constants.js';
-import { sanitizeCustom, simRuleFlags } from '../../shared/ruleset.js';
+import { sanitizeCustom, simRuleFlags, ENEMY_FOLD_START } from '../../shared/ruleset.js';
 import { GameData } from '../../server/match/gamedata.js';
 import { bossPoolHp, SharedBossPool } from '../../server/match/finalAssault.js';
 import { buildBossWave, setupMatchWaves } from '../../server/match/waves.js';
@@ -78,6 +78,29 @@ test('round effects and leader percents: a round set by hand adds its effect fro
     assert.deepEqual(none.enemyScale(r), { hpMul: 1, atkMul: 1, speedMul: 1 }, `R${r}: no effects`);
     assert.deepEqual(junk.enemyScale(r), off.enemyScale(r), `R${r}: an unknown effect and a 机变 setting change no multiplier`);
   }
+});
+
+// the official global buff `enemy_move_speed_mul` is a MOVE_SPEED MULTIPLIER with `disableOverride`: the increases add up
+// (docs/rules/sim.md 「이동 속도의 칸」)
+test('move speed effects on top of each other add up (急行军 twice: 1 + 0.15 + 0.15, not 1.15²), the 临界 fold\'s too, and a field spawns its enemies so', () => {
+  const MARCH = 'aceffect_enemy_1';
+  const up = DATA.effects[MARCH].buffs.find((b) => b.bbStr?.key === 'enemy_move_speed_mul')?.bb.move_speed;
+  assert.ok(up > 0, '急行军 raises the move speed');
+  const enemies = { base: 'none', rounds: { 1: { fx: MARCH }, 2: { fx: MARCH } } };
+  const gd = new GameData(DATA, 'mode_multi_hard', sanitizeCustom({ enemies }));
+  close(gd.enemyScale(1).speedMul, 1 + up, 'one');
+  close(gd.enemyScale(2).speedMul, 1 + 2 * up, 'two');
+  close(gd.leaderScale(2).speedMul, 1 + 2 * up, 'two, the leaders');
+  close(gd._withAscension(gd.baseEnemyScale(1), { ...ENEMY_FOLD_START, speed: 1.3 }).speedMul, 1.3 + up, 'a 临界 fold with a move speed effect');
+
+  const h = makeMatch({ mode: 'solo', difficulty: 'HARD', seed: 5, ruleset: custom({ enemies }) }).start();
+  h.toPrep(2);
+  const spec = buildBattleSpec({ battleId: 'cb.speed', ...h.m._normalOpts(h.ps('p_0')) });
+  const b = createBattleFromSpec(spec, undefined, { recordEvents: false, quiet: true });
+  for (let i = 0; i < 30 * 40 && b.enemies.length < 3; i++) b.step();
+  assert.ok(b.enemies.length > 0, 'enemies spawned');
+  for (const e of b.enemies) close(e.base.moveRate, 1 + 2 * up, `${e.defId} move rate`);
+  h.m.dispose();
 });
 
 test('the boss wave: the leader spawns with the 敌方领袖 multipliers, its parts and escorts with the round\'s', () => {

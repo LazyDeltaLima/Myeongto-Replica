@@ -60,7 +60,7 @@ function foldCheck(rows, order, mode) {
         if (b.bb.atk != null) atk *= b.bb.atk;
         if (b.bb.max_hp != null) { hp *= b.bb.max_hp; if (supplyBuff(ACT3, b)) supply *= b.bb.max_hp; }
       } else if (b.key === 'enemy_attribute_add') aspd += b.bb.attack_speed;
-      else speed *= 1 + b.bb.move_speed;
+      else speed += b.bb.move_speed;
     }
     const r = rows[i + 1], at = `${mode} R${i + 1}`;
     near(r.atk, atk, `${at} atk`);
@@ -145,10 +145,10 @@ test('config enemyEffects: every mode\'s round effects (an effect id, null, or t
               if (b.bb.atk != null) atk *= b.bb.atk;
               if (b.bb.max_hp != null) { hp *= b.bb.max_hp; if (supplyBuff(D, b)) supply *= b.bb.max_hp; }
             } else if (b.key === 'enemy_attribute_add') aspd += b.bb.attack_speed;
-            else speed *= 1 + b.bb.move_speed;
+            else speed += b.bb.move_speed;
           }
         } else if (e) {
-          atk *= e.atk ?? 1; hp *= e.hp ?? 1; speed *= e.speed ?? 1; supply *= e.supplyHp ?? 1; aspd += e.aspdAdd ?? 0;
+          atk *= e.atk ?? 1; hp *= e.hp ?? 1; speed += (e.speed ?? 1) - 1; supply *= e.supplyHp ?? 1; aspd += e.aspdAdd ?? 0;
         }
         const row = m.enemyScale[r], tol = (a, b, k) => assert.ok(Math.abs(a - b) <= 1e-5 * Math.max(1, b), `${at} ${k}: ${a} ≈ ${b}`);
         tol(atk, row.atk, 'atk'); tol(hp, row.hp, 'hp'); tol(speed, row.speed, 'speed'); tol(supply, row.supplyHp ?? 1, 'supplyHp');

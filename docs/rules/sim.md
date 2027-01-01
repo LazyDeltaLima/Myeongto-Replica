@@ -3864,6 +3864,7 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
 
 - **식**: `Attributes._CalculateAttributeValue` — (원래 값 + ΣADDITION) × max(0, 1 + ΣMULTIPLIER) × ΠFINAL_SCALER, 하한 0.1. 비율 증감(MULTIPLIER)은 서로 더하고 최종 배율(FINAL_SCALER)만 서로 곱한다. 최종 배율의 값은 0 이상이면 그 값이 배율(1.5 = ×1.5), 음수면 1 + 값이다(`SharedUtils.ProcessFinalScaler`). 층이 쌓이는 버프는 값 × 층을 먼저 한다.
 - **코드**: `server/sim/units.js _recalc`. ADDITION `moveFlat`, MULTIPLIER `movePct`, FINAL_SCALER `moveMul`, 층이 쌓이는 FINAL_SCALER는 `moveScaler`(값 그대로). 라운드의 적 이동 속도 배율(`speedMul`, 전역 버프 `enemy_move_speed_mul`)도 MULTIPLIER라 원래 값에 곱하지 않고 `base.moveRate`로 `movePct`와 더한다. 예: 라운드 +30%와 루실라 S2의 −40%면 ×0.9(전: 1.3 × 0.6 = ×0.78).
+- **라운드의 증가가 둘 이상**: 그 전역 버프(`[uc]globalbuffs`의 `enemy_move_speed_mul`)는 MULTIPLIER이고 `disableOverride`가 켜져 있어 서로 더한다: +15%와 +30%면 ×1.45(전: 곱해 ×1.495). `shared/ruleset.js enemyEffectStep`(`speed` = 1 + 증가의 합, 라운드 자기 몫 `speed`도 1 + 증가)와 `server/match/gamedata.js _withAscension`(임계의 몫)이 더하고, `tools/build-data.mjs enemyRoundEffects`가 자기 몫을 같은 식으로 푼다. 공식 순서와 임계 사다리에는 이동 속도 증가가 많아야 하나라, 달라지는 것은 사용자 지정 규칙에서 강행군을 여러 라운드에 둔 판뿐이다.
 - **MULTIPLIER인 것**(`movePct`; 나머지 이동 속도 버프는 프리팹·템플릿이 FINAL_SCALER라 `moveMul` 그대로):
   - 오퍼레이터: 루실라(`char_4079_haini`) S2, 아미야(`char_1037_amiya3`) S2, 안젤리나 더 멜로우 위시(`char_1015_aglna2`) S3의 비행 적 감속, 지에윈(`char_4078_bdhkgt`) S2, 블레이즈 디 이그나이팅 스파크(`char_1040_blaze2`) S2 불타는 칸, 망(`char_2027_wang`) 연성, 아스카론(`char_4132_ascln`) S2가 퍼뜨리는 재능 1.
   - 둔화(迟钝, 템플릿 `slow_down`): 이동 속도와 공격 속도를 같은 비율로 내린다. 둘 다 MULTIPLIER(`buffs.js slowMods`; 전: 이동 속도는 곱하고 공격 속도는 공격 간격 비율로 더함). 덮어쓰기 키 `slow_down` 하나라, 클로저(`char_4228_closur`) S3와 사르곤 6명의 모래 늪이 겹치면 센 쪽 하나만 듣는다(전: 곱함).
@@ -3876,7 +3877,7 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   - '거대하고 못생긴 것'(`enemy_1512_mcmstr`)의 조종사와 변형의 베이스 α(`enemy_10081_mpplai`)의 형태들: ADDITION, 원래 값에 더한다(전: 조종사는 +70%로 곱함; 변형의 베이스 α는 원래 값에 대한 비율로 곱해 다른 증감이 없을 때만 같았음).
   - 아스카론 재능 1의 감속: 층마다 −18%p, 3층이면 ×0.46(전: 층 수만큼 다시 거듭제곱해 3층이면 약 ×0.10). 재능 1이 건 첫 층은 최종 배율, S2가 퍼뜨린 첫 층은 MULTIPLIER이고, 같은 버프라 뒤의 층은 첫 층의 칸을 따른다.
   - 블레이즈 디 이그나이팅 스파크가 둘이면 불타는 칸의 버프(`blaze2_s_2[on_tile]`, 감속과 초마다 피해)는 먼저 걸린 하나만 듣는다(같은 키, `independentCharacterSource` 없음; 전: 감속은 곱하고 피해는 둘 다).
-- 재발 방지: `test/sim/move-speed-formula.test.js`(식), `test/content/kits_alt_t5.test.js` 「烛煌 S2 ×2 …」, 유닛마다의 시험(`test/content/enemies_bosses.test.js` 등)
+- 재발 방지: `test/sim/move-speed-formula.test.js`(식), `test/match/custom-battle.test.js` 「move speed effects on top of each other add up …」(라운드), `test/content/kits_alt_t5.test.js` 「烛煌 S2 ×2 …」, 유닛마다의 시험(`test/content/enemies_bosses.test.js` 등)
 
 ## upstream 0.2.5–0.3.1 버그 수정 이식 — 전투 (2026-10-17)
 

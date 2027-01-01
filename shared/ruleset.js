@@ -688,9 +688,9 @@ export function customRoundPlan(mode, n = null) {
 
 /**
  * The fold of the enemies' round effects (config.json enemyScale / enemyEffects; tools/build-data.mjs builds and checks
- * the rows with it): the multipliers from ×1, `kAtk` / `kHp` counting the ATK / HP buffs, `supplyHp` the share of `hp`
- * from the 补给线 buffs (enemySupplyBuff: the 器物 hit-count keys and two leader summons do not take it — archetypes.js
- * `times`, bosses.js supplyExcluded).
+ * the rows with it): the multipliers from ×1 (`speed`: 1 + the sum of the move speed increases), `kAtk` / `kHp` counting
+ * the ATK / HP buffs, `supplyHp` the share of `hp` from the 补给线 buffs (enemySupplyBuff: the 器物 hit-count keys and two
+ * leader summons do not take it — archetypes.js `times`, bosses.js supplyExcluded).
  * @typedef {{ atk: number, hp: number, speed: number, kAtk: number, kHp: number, aspdAdd: number, supplyHp: number }} EnemyFold
  */
 /** @type {Readonly<EnemyFold>} */
@@ -698,12 +698,13 @@ export const ENEMY_FOLD_START = Object.freeze({ atk: 1, hp: 1, speed: 1, kAtk: 0
 
 /**
  * The fold after one round's effect entry: null (no new effect: the state as it is), an ENEMY effect id — its buffs
- * (`buffsOf(id)`) multiply in, `enemy_attribute_mul` atk / max_hp, `env_gbuff_new` enemy_move_speed_mul ×(1 + move_speed),
- * and `enemy_attribute_add` attack_speed adds up (`aspdAdd`) — or a round's own share `{ atk?, hp?, speed?, supplyHp?,
- * aspdAdd? }` (factors on the state, `aspdAdd` added: a round no single effect gives). A max_hp buff joins `supplyHp`
- * when `supplyOf(buff)` says the 补给线 exclusions are its own — enemySupplyBuff, for a match, the custom rules' screens
- * and tools/build-data.mjs alike: by the buff's own enemy_exclude, not by its missing ATK, as 规程's HP-only 攻坚装备
- * XXV / XLVI / XLIX / LI leave the 器物 hit-count keys in.
+ * (`buffsOf(id)`) `enemy_attribute_mul` atk / max_hp multiply in, `env_gbuff_new` enemy_move_speed_mul move_speed and
+ * `enemy_attribute_add` attack_speed (`aspdAdd`) add up (the global buff `enemy_move_speed_mul` is a MOVE_SPEED MULTIPLIER
+ * with `disableOverride`: two of +15 % and +30 % are ×1.45, docs/rules/sim.md 「이동 속도의 칸」) — or a round's own share
+ * `{ atk?, hp?, speed?, supplyHp?, aspdAdd? }` (factors on the state, `speed` 1 + the increase added, `aspdAdd` added: a
+ * round no single effect gives). A max_hp buff joins `supplyHp` when `supplyOf(buff)` says the 补给线 exclusions are its
+ * own — enemySupplyBuff, for a match, the custom rules' screens and tools/build-data.mjs alike: by the buff's own
+ * enemy_exclude, not by its missing ATK, as 规程's HP-only 攻坚装备 XXV / XLVI / XLIX / LI leave the 器物 hit-count keys in.
  * @param {Readonly<EnemyFold>} s @param {unknown} entry
  * @param {(id: string) => readonly EffectBuff[]} buffsOf
  * @param {(b: EffectBuff) => boolean} supplyOf
@@ -715,7 +716,7 @@ export function enemyEffectStep(s, entry, buffsOf, supplyOf) {
   if (typeof entry === 'object') {
     const e = /** @type {Record<string, unknown>} */ (entry);
     const f = (/** @type {string} */ k) => (typeof e[k] === 'number' ? /** @type {number} */ (e[k]) : 1);
-    n.atk *= f('atk'); n.hp *= f('hp'); n.speed *= f('speed'); n.supplyHp *= f('supplyHp');
+    n.atk *= f('atk'); n.hp *= f('hp'); n.speed += f('speed') - 1; n.supplyHp *= f('supplyHp');
     n.aspdAdd += typeof e.aspdAdd === 'number' ? e.aspdAdd : 0;
     return n;
   }
@@ -726,7 +727,7 @@ export function enemyEffectStep(s, entry, buffsOf, supplyOf) {
       if (bb.atk != null) { n.atk *= bb.atk; n.kAtk++; }
       if (bb.max_hp != null) { n.hp *= bb.max_hp; n.kHp++; if (supplyOf(b)) n.supplyHp *= bb.max_hp; }
     } else if (b.key === 'enemy_attribute_add') n.aspdAdd += bb.attack_speed ?? 0;
-    else if (b.key === 'env_gbuff_new' && b.bbStr?.key === 'enemy_move_speed_mul') n.speed *= 1 + (bb.move_speed ?? 0);
+    else if (b.key === 'env_gbuff_new' && b.bbStr?.key === 'enemy_move_speed_mul') n.speed += bb.move_speed ?? 0;
   }
   return n;
 }
