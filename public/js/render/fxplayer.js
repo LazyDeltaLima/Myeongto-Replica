@@ -3914,7 +3914,7 @@ export function hasBackOrder(def) {
 export class FxInstance {
   /**
    * @param {FxDef} def FxLibrary.load result
-   * @param {{ quality?: 'high'|'medium'|'low', facing?: 1|-1|null, dir?: {x: number, y: number}|null, body?: string|null, speed?: number, delays?: boolean, scale?: number, floor?: number|null, split?: boolean|'backOnly', atSpawn?: boolean, pivot?: boolean, hold?: number|null, ahead?: boolean, tilt?: readonly number[]|null, pinned?: boolean }} [opts]
+   * @param {{ quality?: 'high'|'medium'|'low', facing?: 1|-1|null, dir?: {x: number, y: number}|null, body?: string|null, speed?: number, capped?: number, delays?: boolean, scale?: number, floor?: number|null, split?: boolean|'backOnly', atSpawn?: boolean, pivot?: boolean, hold?: number|null, ahead?: boolean, tilt?: readonly number[]|null, pinned?: boolean }} [opts]
    *   tilt (2026-10-22): a Unity quaternion the whole prefab is turned by inside the Unity frame — the `Graphic` rotation of
    *   the unit it is created on (render/fxpoints.js GRAPHIC_TILT / takesGraphicTurn); world-space particles are not turned
    *   facing / dir / body (maintainer decision 2026-10-11 「공식대로」): the effect turns as the client's `ParticleEffect.FaceTo`
@@ -3927,7 +3927,7 @@ export class FxInstance {
    *   `facing` given, to `Defaults.EFFECT_DIRECTION` (up). A prefab without either record (an old extract, a root without
    *   an effect component) keeps the old mirror by `facing`.
    *   speed / delays (maintainer decision 2026-10-11): nothing is drawn until the root FxDelay `_delayTime` (effect time)
-   *   plus `_delayToPlay` (game time × `speed`, the playback speed it runs at) have passed, and a branch with its own FxDelay
+   *   plus `_delayToPlay` (× `speed`, the playback speed it runs at, ÷ `capped`, the one it was played with) have passed, and a branch with its own FxDelay
    *   (node `delay`, game time) or a `_subFXDelayConfigs` entry (node `sdelay`, effect time) starts that much later
    *   (`FxDelay.OnEnable` / `Effect._DelayToActiveGameObject`); `delays: false` plays everything at once.
    *   local patch: floor = the board height of the ground under it (default 0): what lies more than 0.05 below is not drawn
@@ -4016,7 +4016,7 @@ export class FxInstance {
     /** @type {FaceRec} */
     const f = def.face || {};
     /** @type {number} the root's wait (effect seconds) */
-    this.wait = delays ? rootWait(f, speed) : 0;
+    this.wait = delays ? rootWait(f, speed, Math.random, Number(opts.capped) > 0 ? Number(opts.capped) : speed) : 0;
     if (this.wait > 0) unity.visible = false;
     // 2026-12-13 (official client ParticleEffect._CheckIfAlive, docs/rules/fx.md 「붙는 지점 크기·멈춤·끝 시간」): a root
     // ParticleEffect without `_maxLifetime` is taken back whole — clips, meshes, other branches with it — at the first check,

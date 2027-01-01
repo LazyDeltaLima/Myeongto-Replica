@@ -536,7 +536,7 @@
   - 3×3 원형 = `Talents/-1` 버프 `ghost2_standin[switch]`(대역 상태 버프)의 `beidong_buff_01` — 대역 동안. 레거시 `Animation` 클립이 메시 3개를 0.3초에 나타나게만 한다(2026-10-14부터
     읽음 — 아래 「흐르는 텍스처」 3차).
   - `beidong_buff_02`는 `Talents/1`(拥抱自我, `_targetOptions.targetSide 2` = 적 대상) 버프 이펙트 — **적에게 붙는 것**이라 대역 본인에게는 안 튼다. `char_modes.py` `attachFoe`.
-  - `fxgame.js dollFx`: fx `substitute`에 dollBorn 1회 + Stand 모드 attach − attachFoe 반복, `swap`·`dollEnd`에 끔. 아레나·실제 솔로 판: 전환 순간 본체에 소용돌이 약 0.6초, 3×3 원형 유지.
+  - `fxgame.js dollFx`: dollBorn 1회 + Stand 모드 attach − attachFoe 반복, `swap`·`dollEnd`에 끔. 나오는 때는 아래 「배치 이펙트의 재생 속도와 인형사의 교대 이펙트」.
     알려진 빈 곳: `beidong_buff_01_end` 안 틂; (3×3 원형 메시의 왜곡 텍스처 흐름 컴포넌트 = `FxUVTweener`, 2026-10-14부터 읽음 — 아래 「흐르는 텍스처」).
   - `beidong_buff_02`를 적에게 그림 (2026-12-26, 공식 클라에서 확인): 재능 「포옹」 오라가 적마다 거는 버프 `ghost2_t_1[stand]`의 `overrideEffectKey`라 버프가 있는 동안 붙는다.
     키트의 `ghost2:embrace:<그녀 id>` 버프가 상태로 화면에 가고 `fxstatus.js KEY_FX` 'ghost2:embrace'가 그린다. 오라의 규칙 → `sim.md` 「키트의 범위 오라」. [화면 미확인]
@@ -1081,7 +1081,7 @@
   (풀 18명 `start`, 울피아누스 S3 `S3_Respawn_A`/`_Restore`의 `ulpia_skill_03_bith_01`, 비질 `vigil_token_die`), `fxgame.js flushDeploys`가 'deploy'(【移动】 포함) 때
   자기 번들 → 공용 `common` 번들 순으로 찾아 틀고, `allyDeathFx`가 쓰러짐('killed') 때 사망 이펙트를 그 자리에 틀며 그때는 `render/fx.js`의 절차 사망 연기를 안 그림
   (`ownsDeath`). 퇴각·만료는 죽음인 것(`shared/protocol.js dieIsDeath`)만 틂(2026-12-10, rules/sim.md 「죽음인 퇴장과 조용한 퇴장」). 스킬 중 재배치는 그 스킬 모드의 덮어쓰기, 없으면 이름이 `<모드>_`로 시작하는 모드의 것
-  (울피아누스 S3 → `S3_Respawn_A`) [추정: 이름으로]. `startOnce`는 루트 이펙트만 첫 배치에 [추정]. 토큰은 자기 프리팹 루트 `_startEffect`, 없으면 공용 것(`fxgame.js tokenBundle`, 아래 「키트 이벤트의 공식 이펙트」 소환물 배치).
+  (울피아누스 S3 → `S3_Respawn_A`; 공식도 다시 태어날 때 버프 `ulpia_s3_switch_mode[born]`이 그 모드로 바꾼다). `startOnce`는 아래 「배치 이펙트의 재생 속도와 인형사의 교대 이펙트」. 토큰은 자기 프리팹 루트 `_startEffect`, 없으면 공용 것(`fxgame.js tokenBundle`, 아래 「키트 이벤트의 공식 이펙트」 소환물 배치).
   공용 프리팹 3개는 `fx_extract.py --bundle common --prefab …`로 뽑아야 보인다(그 전에는 공용 것이 필요한 오퍼는 아무것도 안 틂).
 - **⑥ 적이 대상에 거는 버프 표식** — `Entity.AddBuffEffect`/`RemoveBuffEffect`: 버프 이펙트는 버프 동안 주인에게, 이름당 하나(`BuffEffectHolder.refCounter`).
   → `enemy_bindings.py`가 공격 부분에 `hitBuffLife { 이름: life }`(LIMITED `lifeTime`, IMMEDIATELY 0)를 쓰고 `fxgame.js eholdBuff`가 `life`초 유지(유지 중 다시 맞으면
@@ -1145,7 +1145,7 @@
   첸 더 던스트릭 용 등). `_limitedPlaybackSpeed`(`face.limit`, 없으면 2.0; 음수 = 상한 없음)가 0 이상이면 속도 ≤ 상한 ÷ 전투 배속 → `fx/face.js playSpeed`, `play`/`spawn`의
   살아 있는 항목 `speed`. 타격 이펙트(1.0)는 2배속에서도 1.0이라 변화 없고, 공속이 빨라진 시전 이펙트가 2배속에서 ×1로 묶인다.
 - **시작 지연**: 루트 FxDelay `_delayTime`(`face.fxDelay`)은 이펙트 전체를 끄고 `_delayTime ÷ 재생 속도`(게임 시간) 뒤 켠다(`UpdatePlaybackSpeed`가 속도를 넣는 것은
-  `_usePlaybackSpeed`일 때뿐), `_delayToPlay`(`face.delay`, `_randomPlayDelay`면 0~그 값)는 게임 시간으로 그만큼 뒤 재생. 중첩 서브프리팹의 FxDelay(노드 `delay`, 그
+  `_usePlaybackSpeed`일 때뿐), `_delayToPlay`(`face.delay`, `_randomPlayDelay`면 0~그 값)는 `÷ 상한을 씌운 속도`(게임 시간) 뒤 재생 — `_usePlaybackSpeed`가 꺼진 이펙트도(2027-01-01 공식 클라에서 확인, `Effect._PlayInternal`). 중첩 서브프리팹의 FxDelay(노드 `delay`, 그
   컴포넌트의 속도는 기본 1.0이라 게임 시간 [추정: 루트 것만 속도를 받음])와 루트 `_subFXDelayConfigs`(노드 `sdelay`, ÷ 속도)는 그 가지만 늦게 켠다 — 켜질 때 파티클·클립이
   처음부터. → `FxInstance`가 지연 동안 아무것도 그리지·돌리지 않고(`wait`), 가지는 노드를 숨겼다가 켠다(`branches`, 그 가지 클립은 켜진 때부터 `off`). `done`은 지연이 남은 동안
   거짓, 지연 중에 `stop()`(시전 끝 `until`·주인 사망)이면 **보이지 않고 끝남**(클라 `FinishMe`가 이긴다). 한 번형의 기본 끝(`until`)은 프리팹 길이 + 지연(`inst.lead`).
@@ -2697,8 +2697,8 @@
     `mudrok_skill_03_buff`는 키트 계획(깨어날 때부터)만 틀고, 잠든 동안엔 안 보인다(전엔 스킬 시작부터 둘이 겹쳤음).
   - 洛洛 S1·S2: 스킬 프리팹의 `_passiveBuffs` `rockr_s_effect`가 ON_BUFF_START에 파생 버프 `rockr_s_effetct_1`·`_2`(`rockr_skill_buff_01`·`_02`, INFINITY)를
     그녀에게 만든다 → `SKILL_HELD`(키 목록). [추정: 파생 버프가 스킬의 `rockr_s_effect`와 함께 끝남 — 템플릿의 `_finishDerivedBuffIfParentFinish`는 0]
-  - 归溟幽灵鲨 본체 복귀: `[switch2normal]/StandBorn` `_castEffects`(`ghost2_birth_01_start` + `ghost2_birth_empty_03`)를 `dollBack`으로 읽어 시뮬 `'swap'`에
-    한 번(`[switch2stand]`의 `dollBorn`과 짝).
+  - 归溟幽灵鲨 본체 복귀: `[switch2normal]/StandBorn` `_castEffects`(`ghost2_birth_01_start` + `ghost2_birth_empty_03`)를 `dollBack`으로 읽어 시뮬 `'swap'`의
+    교대에 한 번(`[switch2stand]`의 `dollBorn`과 짝).
   - 소환물 배치 이펙트: `Character.get_startEffect`(프리팹 뿌리 `_startEffect`, 없으면 `common_call_start_01`)를 오라 없는 소환물과 自选 오퍼의 소환물
     (`data/backups.json`)까지 읽는다 — 凯尔希·思衡托의 战术锚点 `kalts2_skill_03_indicator_ground_01`(끝에 `_end_01`). 이 클라에 팩이 없는 소환물은 앞서 쓴
     항목을 지킨다. `common_empty`(乌尔比安의 방벽)는 아무것도 없음, 추출 안 된 것은 전처럼 공용 것.
@@ -5636,6 +5636,18 @@ CN 11-08 갱신으로 바뀐 이펙트 번들 중 우리 추출물(EN)이 있는
 - 추출: `char_modes.py mode_parts`가 마지막 자식을 뺀 자식을 모드의 `talentAtk[<자식 이름>]`에 적고, 모드의 목록은 마지막 자식(평타) 것이다. 아무것도 안 트는 자식(네크라스의 `TrySpawnToken`)은 안 적는다.
 - 재생: 시뮬의 'swing' 9번째 칸·'atk' 5번째 칸의 이름으로 고른다(`fxmap.js modePart`). 르무엔의 조준은 키트가 `Aim` 휘두름을 조준 시작에 보내고, 조준이 끝나면(fx `lemuenAim` `on` 0) 그 시전의 반복 이펙트가 멈춘다.
 - 재발 방지: `test/render/first-succeed-fx.test.js`(추출된 모든 첫 성공 묶음). [화면 미확인]
+
+## 배치 이펙트의 재생 속도와 인형사의 교대 이펙트 (2027-01-01, 공식 클라에서 확인)
+
+- **배치 이펙트·모듈 장비 이펙트의 속도**: `Character.PlayBornAnimationAndEffect`가 `Born` 클립의 속도(클립 길이 ÷ 1초, `_useRealBornTimeFromAnim`이면 1 — `render.md` 「배치 클립의 속도」)를 둘에 그대로 넘긴다. 받은 속도를 쓰는 것은
+  `_usePlaybackSpeed`가 켜진 프리팹뿐이다. 모듈 장비 이펙트 전부와 공용 배치 이펙트 둘은 꺼져 있어 늘 제 속도다. 배치 이펙트를 가진 유닛 가운데 달라지는 것은 둘이다: 모피어스의 소환물 칼튼(`morphs_ghost_start_01`, 0.8)과
+  살비엔토 주교 퀸투스의 '즈다이'(`trap_dstnta_birth_01_start`, 0.5).
+  우리: `UnitView.bornRate`(모델이 아직 없으면 매니페스트의 배치 클립 길이로)를 `flushDeploys`·`moduleFx`·`flushEnemyBirths`가 `speed`로 넘긴다. 다른 적은 1이다.
+- **한 번짜리의 끝**: `play`·`spawn`의 기본 끝(`until`)은 (프리팹 길이 + 지연) ÷ 재생 속도 + 0.5초다. 전에는 길이를 속도로 나누지 않아 느리게 트는 이펙트가 일찍 끊겼다.
+- **`_onlyPlayStartEffectOnce`**(엔텔레키아·벨로네·울피아누스)는 「첫 배치에만」이 아니라 「한 번에 하나만」이다: 지난 배치의 이펙트가 남아 있으면 그것을 바로 끝내고 새로 튼다. 전에는 두 번째 배치부터 안 나왔다.
+- **인형사의 교대**(카제마루·스펙터 디 언체인드): 나오는 클립 능력 `StandBorn`이 `_castEffects`를 시전 시작에 만들므로 `dollBorn`·`dollBack`은 교대가 시작되고 1초 뒤(`DOLL_SWITCH`의 절반)다. 스펙터 디 언체인드의 3×3 원
+  `ghost2_beidong_buff_01`은 `Stand` 모드의 패시브 버프라 모드가 바뀌는 2초 뒤에 나온다. 교대 도중 쓰러지거나 다시 교대하면 남은 것은 안 나온다(`dollFx`). 유키 마코토는 `DOLL_SWITCH_FX`. 소리의 때는 `audio.md` 「인형사의 교대 소리」.
+- 재발 방지: `test/render/deploy-fx-speed.test.js`·`test/render/fx-face-delay.test.js`. [화면 미확인]
 
 ## 함정 (2026-11-14, 관리자 결정 「회귀 방지」)
 

@@ -72,7 +72,7 @@
 
 import { ANIM, DOWN_STATE, UF } from '../../../shared/constants.js';
 import { DIR_STEP, isDir } from '../../../shared/dir.js';
-import { SpineActor } from './spine.js';
+import { SpineActor, bornRateOf } from './spine.js';
 import { isStepCast } from './fxmap.js';
 import { diamondTexture, shadowTexture, fxAtlas, tierChip, statusTexture, itemTexture, hudRings, ringArc, downLabel, HUD_DISC, ELEMENT_RING } from './textures.js';
 import { COLORS, TIER_COLORS, ENEMY_FRAME, UNIT, PROJ, statusIconKey, statusIconSuppressed } from './style.js';
@@ -2755,6 +2755,18 @@ export class UnitView {
    * @param {unknown} on
    */
   drawnByFx(on) { this._fxBody = typeof on === 'function' ? on : null; }
+
+  /**
+   * The speed its Born clip plays at (SpineActor.bornRate), which its deploy effects get too (fxgame.js flushDeploys): the
+   * latest deploy's; before its model is in, its model entry's Born clip's. An enemy's is 1, but for one that appears on a
+   * `born` change clip (FORMS: 子代, a Character in the client).
+   */
+  bornRate() {
+    if (!this.enemyModel && this.actor?.deployRate) return this.actor.deployRate;
+    const id = this.info.spine || this.info.defId, a = this.entry?.anims;
+    const clip = this.enemyModel ? /** @type {FormMode | undefined} */ (Object.values(FORMS[id] || {}).find((f) => 'born' in f && f.born))?.change : a?.deploy !== a?.idle ? a?.deploy : null;
+    return typeof clip === 'string' ? bornRateOf(Number(this.entry?.animations?.[clip]), !!this.ctx.assets?.realBorn?.(id)) : 1;
+  }
 
   /** A model already shown drops in at once; none yet (a battle start builds every view then): the ring and
    *  shadow first, update() plays Start once the model is in (BORN_LEAD_S).

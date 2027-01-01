@@ -17,7 +17,7 @@ import type { FxArrivals } from '../public/js/render/fx/arrivals.js';
 import type { FxSim } from '../public/js/render/fx/simfx.js';
 import type { FxZones } from '../public/js/render/fx/zones.js';
 import type { StatusFrom } from '../public/js/render/units.js';
-import type { AuraRec, BountyMark, DroneRec, ESkillRec, FxCast, HeldRec, Mode0Rec, View } from '../public/js/render/fxgame.js';
+import type { AuraRec, BountyMark, DroneRec, ESkillRec, FxCast, HeldRec, LiveEntry, Mode0Rec, View } from '../public/js/render/fxgame.js';
 
 declare module '../public/js/render/fx/system.js' {
   interface FxSystem extends FxParticles, FxProjectiles, FxBeams, FxLocks, FxNumbers, FxRings, FxArrivals, FxSim,
@@ -100,6 +100,10 @@ declare module '../public/js/render/units.js' {
     /** a deploy that plays no deploy effect / a 【返回】 deploy (flushDeploys) */
     _fxQuietDeploy?: boolean;
     _fxReturn?: boolean;
+    /** its latest deploy's start effect (flushDeploys) */
+    _fxStart?: Promise<LiveEntry | null>;
+    /** its latest <替身> switch (dollFx) */
+    _fxDoll?: object;
     /** its drones (droneIdle) and this moment's shots of them */
     _fxDrone?: DroneRec | null;
     _fxDroneAt?: { t: number, i: number, used: Set<unknown> };

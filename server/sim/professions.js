@@ -82,6 +82,7 @@ import { bodyKeys, bodyInRange, bodyInRangeTile } from './body.js';
 import { COLS, CHAIN_RADIUS, FATAL_PRIO } from './constants.js';
 import { shotRadius } from './projectiles.js';
 import { numOr as num } from '../../shared/values.js';
+import { DOLL_SWITCH } from '../../shared/constants.js';
 import { SUBPROF_ATTACK } from '../../shared/subprofessions.js';
 /** @import { Battle } from './Battle.js' */
 /** @import { Unit, ProfessionState } from './units.js' */
@@ -329,7 +330,7 @@ const installCharger = (battle, unit) => {
  * (profile `dollRangeGrid`, TUNE.dollkeeper). 无敌 is damage immunity only (as for every ally 无敌 here — PRTS's
  * "无法被不同阵营选中" is not modelled for it).
  */
-export const DOLL_SWITCH = 2;
+export { DOLL_SWITCH };
 const DOLL_SWITCH_IMMUNE = new Set(['stun', 'freeze', 'sleep']);
 
 /** @param {Battle} battle @param {ProfiledUnit} unit */

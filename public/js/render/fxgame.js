@@ -92,12 +92,12 @@ import { sideOffset } from './fx/sidecurve.js'; // 2026-12-09: 娜仁图亚 S3's
 import { PROJ } from './style.js';
 import { ABILITY_SHOT_ATKS, CHAIN_KINDS } from '../../../shared/faceTurn.js';
 import { aglGlideBack } from '../../../shared/aglnaGlide.js'; // 予愿安洁莉娜 S2: when her model is back home
-import { bodyTurn, DIR_DEG, effectTurn, FOUR_WAYS, faceSwitchCopy, followDir, playSpeed, upwardMajor } from './fx/face.js'; // 2026-10-11 (maintainer decision 15): `_usePlaybackSpeed` / `_limitedPlaybackSpeed`; 2026-10-22 FollowDirection, SwitchableEffectByFaceDirection; 2026-10-27 a projectile body's turn
+import { bodyTurn, DIR_DEG, effectTurn, FOUR_WAYS, faceSwitchCopy, followDir, cappedSpeed, playSpeed, upwardMajor } from './fx/face.js'; // 2026-10-11 (maintainer decision 15): `_usePlaybackSpeed` / `_limitedPlaybackSpeed`; 2026-10-22 FollowDirection, SwitchableEffectByFaceDirection; 2026-10-27 a projectile body's turn
 import { kitOfficialPlan, kitOperator, KIT_NO_STAND_IN, MANIFOLD_SWITCH, MANIFOLD_BORN_TRIGGER } from './fx/kitofficial.js'; // 2026-10-16: kit events the buff templates draw
 import { rangeEdges } from './fx/edges.js'; // 2026-11-10: a range's edge lines (RangeLineEffectHandler)
 import { CANNON_KEY, cannonLane, cannonStats } from '../../../shared/stage-cannon.js'; // 盐坨子炮: the sim's lane and period
 import { DIR_STEP, DIR_VEC, DIRS, isDir } from '../../../shared/dir.js';
-import { GEO, UF } from '../../../shared/constants.js'; // local patch: the views' skill flag (skillByFlag)
+import { DOLL_SWITCH, GEO, UF } from '../../../shared/constants.js'; // local patch: the views' skill flag (skillByFlag)
 import { enemyCard } from '../../../shared/ascensionCards.js'; // the 赋予 cards' range effects (eauraFx)
 import { dieIsDeath } from '../../../shared/protocol.js';
 import { netFollow } from '../../../shared/shotFlight.js'; // 2026-12-14: a 捕网's follow target, picked as the sim picks it
@@ -1488,14 +1488,14 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       const facing = official ? side : aimed ? aimFacing(null, def, aim, at) : turnOld || sided || unflip.has(names[i]) ? 1 : side;
       const sp = playSpeed(def.face, speed, gameRate()); // `_usePlaybackSpeed` 0 → 1.0; ≤ `_limitedPlaybackSpeed` ÷ the battle speed
       // local patch: cut at the ground the unit stands on (fxplayer.js floor — a tile's height, not a flyer's hover)
-      const opts = { quality: q(), facing, dir, body: facingDir(at && at.info ? at : view), speed: sp, split, floor: ground.z || 0, tilt: tiltOn(ground, def) };
+      const opts = { quality: q(), facing, dir, body: facingDir(at && at.info ? at : view), speed: sp, capped: cappedSpeed(def.face, speed, gameRate()), split, floor: ground.z || 0, tilt: tiltOn(ground, def) };
       const inst = new mod.fxp.FxInstance(def, opts);
       if (variant && !variant.pause) inst.adopt(new mod.fxp.FxInstance(variant.def, opts));
       if (turnOld) aimMover(inst, facingDir(view));
       if (aimed && !official) aimAlong(inst, aim, at);
-      // its FxDelay / branch delays (inst.lead, effect seconds) come before its prefab's duration
-      const until = own ? clockS + (def.duration || 3) + 0.5 + inst.lead / sp
-        : buff ? null : endAt ?? clockS + (n === copy ? dur0 : def.duration || 3) + 0.5 + inst.lead / sp;
+      // its FxDelay / branch delays (inst.lead) come before its prefab's duration, both effect seconds
+      const until = own ? clockS + ((def.duration || 3) + inst.lead) / sp + 0.5
+        : buff ? null : endAt ?? clockS + ((n === copy ? dur0 : def.duration || 3) + inst.lead) / sp + 0.5;
       inst.object.position.set(anchor.x, anchor.y, anchor.z || 0);
       // local patch (maintainer 2026-10-07: the skill effects covered the operator): every effect on the caster — its cast /
       // skill start as well as its buff loops — goes under the units; the hits on a target stay over
@@ -1620,7 +1620,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     const at = lifted(sw.unit, def); // created on the owner at its own _spawnLocation / mount point
     inst.object.position.set(at.x, at.y, at.z || 0);
     // a `_oneShot` back copy runs its own course (its front finished); any other ends with its front (OnFinish)
-    sw.entry = addLive(inst, { view: at, owner: l.owner, buff: l.buff, onCaster: l.onCaster, until: sw.oneShot ? clockS + (def.duration || 3) + 0.5 : l.until, tag: l.tag, ...(speed ? { speed } : null), ...(sw.oneShot ? null : { backOf: l }) }, l.layer);
+    sw.entry = addLive(inst, { view: at, owner: l.owner, buff: l.buff, onCaster: l.onCaster, until: sw.oneShot ? clockS + (def.duration || 3) / (speed ?? 1) + 0.5 : l.until, tag: l.tag, ...(speed ? { speed } : null), ...(sw.oneShot ? null : { backOf: l }) }, l.layer);
     trimLive();
   }
   /**
@@ -2959,26 +2959,28 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   // 'substitute' (professions.js installDollkeeper) until 'swap' (back to the 本体) or 'dollEnd' (knocked out as the 替身) —
   // and its appearance (`dollBorn`, [switch2stand]/StandBorn: ghost2_birth_01_start, the blue swirl) plays once. The
   // enemy-targeted buff's effect (beidong_buff_02, on the enemies 拥抱自我 hits) is not on her (maintainer 2026-10-08 with the
-  // official video: 「파란 소용돌이가 잠깐 나왔다가 사라지고, 3x3칸짜리 원형 이펙트도 따로 있어」). Started with the switch
-  // [추정]; the prefabs' own end effects (beidong_buff_01_end) are not played. 2026-10-24 (묶음 S4): the switch back
-  // ('swap') plays `dollBack` once ([switch2normal]/StandBorn `_castEffects`: the swirl and ghost2_birth_empty_03).
+  // official video: 「파란 소용돌이가 잠깐 나왔다가 사라지고, 3x3칸짜리 원형 이펙트도 따로 있어」). The switch back ('swap') plays
+  // `dollBack` once ([switch2normal]/StandBorn `_castEffects`: the swirl and ghost2_birth_empty_03). StandBorn is the switch's
+  // second clip and casts them as it starts (`_startEvent` ON_CAST_START): half of DOLL_SWITCH in; the mode, and its talent's
+  // buff with it, comes as the switch ends. The prefabs' own end effects (beidong_buff_01_end) are not played.
   /** @param {Ev} e @param {Views} views */
   function dollFx(e, views) {
     const id = /** @type {FxRec} */ (e[4]).id, v = views.get(id);
     for (const l of live) if (l.tag === 'doll' && l.owner === id) l.inst.stop(e[1] === 'dollEnd');
-    if (v && personaFx(v, e)) return;
-    if (e[1] === 'swap' && v && q() !== 'low') {
-      const back = (bindOf(v)?.dollBack || []).filter((x) => bundleOf(v)?.prefabs.includes(x));
-      if (back.length) play(v, 'skillStart', 0, { names: back });
-    }
-    if (e[1] !== 'substitute' || !v || q() === 'low') return;
+    if (!v || personaFx(v, e)) return;
+    const sw = v._fxDoll = {};   // this switch: what it still waits for goes with the next one, or a knock-out
+    if (e[1] === 'dollEnd') return;
+    /** @type {(at: number, names: string[], o?: PlayOpts) => void} */
+    const later = (at, names, o = {}) => {
+      if (names.length) castsDelayed.push({ t: clockS + at, run: () => { if (v._fxDoll === sw && v.alive !== false && !v.remove && q() !== 'low') play(v, o.buff ? 'skillBuff' : 'skillStart', 0, { ...o, names }); } });
+    };
     const b = bindOf(v), pre = bundleOf(v)?.prefabs || [];
-    const born = (b?.dollBorn || []).filter((x) => pre.includes(x));
-    if (born.length) play(v, 'skillStart', 0, { names: born });
+    later(DOLL_SWITCH / 2, ((e[1] === 'swap' ? b?.dollBack : b?.dollBorn) || []).filter((x) => pre.includes(x)));
+    if (e[1] !== 'substitute') return;
     const n = b?.modes?.indexOf('Stand') ?? -1;
     const foe = new Set(n > 0 ? b?.attachFoe?.[n] || [] : []);
     const names = n > 0 ? bound(v, n, 'attach').filter((x) => !foe.has(x)) : [];
-    if (names.length) play(v, 'skillBuff', 0, { names, buff: true, tag: 'doll' });
+    later(DOLL_SWITCH, names, { buff: true, tag: 'doll' });
   }
   /**
    * 2026-11-12 (docs/rules/fx.md 「유키 마코토 페르소나」): a 傀儡师 whose <替身> is a mode its form holds (fxmap.js
@@ -3861,7 +3863,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     const own = !aim && !dir && facing == null && unit && !def.face && Number.isInteger(def.bodyFace) && !Array.isArray(def.mainRot);
     const d = aim ? { x: Number(at.x) - Number(aim.x), y: Number(at.y) - Number(aim.y) } : own ? unitFaceTo(unit, !!entry.buff) : dir;
     const sp = playSpeed(def.face, entry.speed ?? 1, gameRate());
-    const inst = new mod.fxp.FxInstance(def, { quality: q(), facing, dir: d, body: unit ? facingDir(unit) : null, speed: sp, split, floor: drop ? null : floor ?? (/** @type {number} */ (at.z) < 0 || !over ? at.z || 0 : 0), tilt: drop ? null : tiltOn(unit, def), pinned: !!entry.pinned });
+    const inst = new mod.fxp.FxInstance(def, { quality: q(), facing, dir: d, body: unit ? facingDir(unit) : null, speed: sp, capped: cappedSpeed(def.face, entry.speed ?? 1, gameRate()), split, floor: drop ? null : floor ?? (/** @type {number} */ (at.z) < 0 || !over ? at.z || 0 : 0), tilt: drop ? null : tiltOn(unit, def), pinned: !!entry.pinned });
     if (aim && !official) aimAlong(inst, aim, at);
     if (!drop) at = lifted(at, def, !!entry.buff); // local patch: its _spawnLocation
     if (!drop && Number.isFinite(def.height)) at = overHeight(at, /** @type {number} */ (def.height)); // 2026-10-10: `_overwriteHeight`
@@ -3869,7 +3871,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     // 2026-10-24: a flying shot (`drop`) is moved by stepTrails, not pinned to the point it left (the live loop follows `view`
     // every frame — 流星 S2's arrow sat at her muzzle for the whole flight, maintainer report)
     const e = { view: drop ? null : at, ...entry, speed: sp, backSw: backSwitch(def, unit, bundle), rightSw: rightSwitch(def, unit, bundle), ...(drop ? { flight: drop } : null) };
-    if (e.until === undefined) e.until = e.ownerHold && unit && def.face?.hold ? null : clockS + (def.duration || 3) + 0.5 + inst.lead / sp;
+    if (e.until === undefined) e.until = e.ownerHold && unit && def.face?.hold ? null : clockS + ((def.duration || 3) + inst.lead) / sp + 0.5;
     if (drop) { drop.inst = inst; placeTrail(drop); }
     const l = addLive(inst, e, split ? layers.split : over ? layers.over : layers.under);
     if (l && def.fly) startFly(l);   // 2026-10-24 (묶음 S5): a FlyToPredefinedLocation prefab played on its own flies too
@@ -9490,15 +9492,16 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   // ---- deploy / dead effects of operators and tokens (2026-10-11, official client, round 2) ------------------------
   // Client `Character.get_startEffect`: a character's deploy plays its prefab root's `_startEffect` (a mode's
   // `_overrideStartEffect` first — `GetStartEffect`), else common_char_birth_01 — a token common_call_start_01
-  // (`DefaultEffects.CHARACTER_BORN` / `TOKEN_BORN`); `_onlyPlayStartEffectOnce` keeps it to the first deploy. Its death
+  // (`DefaultEffects.CHARACTER_BORN` / `TOKEN_BORN`). `PlayBornAnimationAndEffect` plays it, and the module's, at the Born
+  // clip's speed (UnitView.bornRate); with `_onlyPlayStartEffectOnce` the one of its last deploy is finished first. Its death
   // plays `_deadEffect`, else common_char_die_01. Here on each 'deploy' (a 【移动】 too — the client redeploys) of an
   // operator / token whose prefab is extracted (its own bundle, else the shared `common` one), and on its 'die' when knocked
   // out ('killed'; a retreat / expiry plays none [추정]). 望's stones keep their own (stoneFx).
   const deployed = perBattle(new Map());   // unit id → battle clock of its 'deploy' (its view may be built right after the event)
   // (2026-11-03) the units deployed and not gone since ('die'): a 'deploy' of one of them is a 【移动】 (moved)
   const onField = perBattle(new Set()), moved = perBattle(new Set());
-  const startedOnce = perBattle(new Set());
   const opDead = perBattle(new Set());     // units whose dead effect played (ownsDeath)
+  const bornRate = (/** @type {View} */ v) => /** @type {Partial<import('./units.js').UnitView>} */ (v).bornRate?.() ?? 1;   // the speed its deploy's effects play at
   /** @param {View | null | undefined} v */
   const isAlly = (v) => !!(v?.info && v.info.side !== 'enemy' && (v.info.kind === 'op' || v.info.kind === 'token') && !isStone(v));
   /**
@@ -9601,13 +9604,13 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       const back = v._fxReturn ? returnMode(v) : null;   // (2026-11-04) a skill's 【返回】: its `_Restore` mode
       v._fxReturn = false;
       const fx = deployEffect(bind, v.info.kind === 'token', back ?? (v._fxSkillOn ? modeNow(v) ?? 0 : 0));
-      // `_onlyPlayStartEffectOnce`: the root's effect on the first deploy only [추정: a mode's override still plays]
-      if (bind?.startOnce && !fx.override) { if (startedOnce.has(id)) continue; startedOnce.add(id); }
       // 2026-10-24 (묶음 S4): a summon's own start effect (modes.json `start`: 凯尔希·思衡托's 战术锚点) — 'common_empty' is
       // nothing (乌尔比安's block); one not extracted keeps the token's common one, as before
       const r = fx.name === 'common_empty' || fx.name === '' ? null
         : allyFx(v, fx.name) ?? (v.info.kind === 'token' && !fx.override ? allyFx(v, deployEffect(null, true).name) : null);
-      if (r) spawn(r[0], r[1], v, { owner: id, buff: false, onCaster: true, tag: 'born' }, { over: false, facing: efacing(v) });
+      if (!r) continue;
+      if (bind?.startOnce) v._fxStart?.then((l) => l?.inst.stop(true));   // `_onlyPlayStartEffectOnce`
+      v._fxStart = spawn(r[0], r[1], v, { owner: id, buff: false, onCaster: true, tag: 'born', speed: bornRate(v) }, { over: false, facing: efacing(v) });
     }
   }
   /**
@@ -9623,7 +9626,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     const names = v.info.kind === 'op' && v.info.equip ? index?.equips?.[/** @type {string} */ (v.info.equip)] ?? [] : [];
     const have = index?.bundles?.uniequip;
     for (const n of names) {
-      if (have?.includes(n)) spawn('uniequip', n, v, { owner: id, buff: false, onCaster: true, tag: 'born' }, { over: false, facing: efacing(v) });
+      if (have?.includes(n)) spawn('uniequip', n, v, { owner: id, buff: false, onCaster: true, tag: 'born', speed: bornRate(v) }, { over: false, facing: efacing(v) });
     }
   }
   /**
@@ -9703,7 +9706,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       if (!eOn(v) || v.alive === false) continue;
       const b = /** @type {ERow} */ (ebindOf(v));   // (eOn tested it)
       v._fxEMode = emodeOf(v);
-      if (b.start) eplay(v, [b.start], { tag: 'born' });
+      if (b.start) eplay(v, [b.start], { tag: 'born', speed: bornRate(v) });   // (1 but for 子代, a Character)
       // 2026-11-11: its born_effect buff's CreateEffect (enemy-modes.json `born`: 腐化的原生质's plasm_birth_01_start …)
       if (Array.isArray(b.born) && b.born.length) eplay(v, b.born, { tag: 'born' });
       eauraFx(v, b);

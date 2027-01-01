@@ -42,7 +42,7 @@ test('play() swaps in the copy with the owner\'s faceVector; a _oneShot copy run
   // (2026-11-17) a unit drawn in a skin plays its skin's name (`shown`); the binding sets keep the default name (`names`)
   assert.match(body, /const fourWay = !copy && turns\(view\)\.has\(n === shown\[i\] \? names\[i\] : n\);/);
   assert.match(body, /const aimed = !copy && /);
-  assert.match(body, /const until = own \? clockS \+ \(def\.duration \|\| 3\) \+ 0\.5 \+ inst\.lead \/ sp\n\s+: buff \? null : endAt \?\? clockS \+ \(n === copy \? dur0 : def\.duration \|\| 3\)/);
+  assert.match(body, /const until = own \? clockS \+ \(\(def\.duration \|\| 3\) \+ inst\.lead\) \/ sp \+ 0\.5\n\s+: buff \? null : endAt \?\? clockS \+ \(\(n === copy \? dur0 : def\.duration \|\| 3\)/);
   assert.match(body, /cast: own \? null : cast/);
   assert.match(SRC, /function faceCopy\(def, unit, bundle\) \{\n\s+const name = unit \? faceSwitchCopy\(def\?\.swFace, facingDir\(unit\)\) : null;/);
 });

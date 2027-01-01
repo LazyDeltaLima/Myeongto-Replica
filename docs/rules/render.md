@@ -2277,5 +2277,5 @@ iOS에서 그 경합이 얼마인지는 이 로그로 못 가른다 — 그래�
   (`attack_timing.py real_born` → `local-attack-timing.json` → `tools/assets/spine.mjs overlayRealBorn`) — 스킨과 앞뒤 모델이 한 프리팹을 따르므로 모델이 아니라 유닛에 적는다. 1초는 `shared/constants.js BORN_TIME`으로 시뮬과 같은 값이다.
 - 전에는 늘 속도 1이라, 클립이 1초보다 짧은 유닛은 등장 상태가 끝나기 전에 대기 자세로 서고(오퍼레이터 0.667–0.833초, 소환물 0.333–0.8초) 긴 유닛은 1초를 넘겼다(에이야퍄들라 1.2초, 나이팅게일의 환영 1.333초). Mon3tr S3의 【귀환】(0.833초)도 1초다.
 - 살비엔토 주교 퀸투스의 '즈다이'(`trap_039_dstnta`)도 `Character`라 같은 규칙이다: 나타나는 클립 `Start_01`(0.5초)을 1초에 튼다(형태 `larva`의 `born`).
-- 같은 함수가 만드는 배치 이펙트와 모듈 장비 이펙트도 이 속도로 튼다(`BattleController.CreateEffect` → `Effect.Play(playbackSpeed)`). 우리는 아직 속도 1이다.
+- 같은 함수가 만드는 배치 이펙트와 모듈 장비 이펙트도 이 속도를 받는다 → `fx.md` 「배치 이펙트의 재생 속도와 인형사의 교대 이펙트」.
 - 재발 방지: `test/render/born-clip-speed.test.js`(오퍼레이터·소환물의 모든 모델 × 배치 클립).

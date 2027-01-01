@@ -187,6 +187,11 @@ export const SKILL_SUMMON_START_DEPLOY = true;
  */
 export const BORN_TIME = 1;
 /**
+ * The seconds a 傀儡师's switch to the <替身> or back takes (server/sim/professions.js installDollkeeper): its leaving clip, then
+ * its coming clip, half each; the mode switches as it ends.
+ */
+export const DOLL_SWITCH = 2;
+/**
  * The battle-start deployment, one piece at a time (docs/rules/sim.md 「작전 시작 차례 배치」, maintainer decision 2026-10-10):
  * the client's `MainGameInBattle._StartBattle` runs `_Prebuilt` first — each board piece `Deck.SpawnCharacterOrToken`, then
  * `WaitForFixedSeconds(0.2)` (a constant) — and only after the last wait fires ON_BATTLE_STARTED and starts the wave

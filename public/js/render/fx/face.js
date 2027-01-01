@@ -135,34 +135,45 @@ export function faceSwitchCopy(sw, dir4) {
 }
 
 /**
- * The playback speed an effect gets (`Effect._PlayInternal`): capped at `_limitedPlaybackSpeed` ÷ the battle
- * time scale when that is ≥ 0 (default 2.0 — the effect never runs faster than ×2 on screen), and used only with
- * `_usePlaybackSpeed` (`face.speed` 0: the prefab's own speed, 1.0). Without a record: `speed` as given.
+ * The playback speed an effect is played with (`Effect._LimitedPlaybackSpeed`): capped at `_limitedPlaybackSpeed` ÷ the
+ * battle time scale when that is ≥ 0 (default 2.0 — the effect never runs faster than ×2 on screen). Without a record:
+ * `speed` as given.
+ * @param {{ speed?: number, limit?: number } | null | undefined} face
+ * @param {unknown} [speed]
+ * @param {number} [timeScale]
+ */
+export function cappedSpeed(face, speed = 1, timeScale = 1) {
+  const s = Number(speed) > 0 ? Number(speed) : 1;
+  if (!face || typeof face !== 'object') return s;
+  const lim = face.limit ?? 2;
+  return lim >= 0 ? Math.min(s, timeScale > 0 ? lim / timeScale : lim) : s;
+}
+
+/**
+ * The playback speed an effect gets (`Effect._PlayInternal`): cappedSpeed, used only with `_usePlaybackSpeed` (`face.speed`
+ * 0: the prefab's own speed, 1.0).
  * @param {{ speed?: number, limit?: number } | null | undefined} face
  * @param {unknown} [speed]
  * @param {number} [timeScale]
  */
 export function playSpeed(face, speed = 1, timeScale = 1) {
-  let s = Number(speed) > 0 ? Number(speed) : 1;
-  if (!face || typeof face !== 'object') return s;
-  if (face.speed === 0) return 1;
-  const lim = face.limit ?? 2;
-  if (lim >= 0) s = Math.min(s, timeScale > 0 ? lim / timeScale : lim);
-  return s;
+  return face && typeof face === 'object' && face.speed === 0 ? 1 : cappedSpeed(face, speed, timeScale);
 }
 
 /**
  * How long (effect seconds: the clock of an effect playing at `speed`, playSpeed) before anything of the effect shows: the
  * root FxDelay (`FxDelay.OnEnable`: `_delayTime` ÷ the playback speed in game time = `_delayTime` here) plus
- * `_delayToPlay`, which is game time (`_randomPlayDelay`, `rnd`: a random part of it).
+ * `_delayToPlay` (`_randomPlayDelay`, `rnd`: a random part of it) ÷ the capped speed it was played with in game time
+ * (`Effect._PlayInternal`: InvokeAsync(DoPlay)) — `capped` (cappedSpeed), also for an effect that does not run at it.
  * @param {{ fxDelay?: unknown, delay?: unknown, rnd?: unknown } | null | undefined} face
  * @param {number} [speed]
  * @param {() => number} [random] what draws the part (1: its longest)
+ * @param {number} [capped]
  */
-export function rootWait(face, speed = 1, random = Math.random) {
+export function rootWait(face, speed = 1, random = Math.random, capped = speed) {
   if (!face || typeof face !== 'object') return 0;
   return (Number(face.fxDelay) > 0 ? Number(face.fxDelay) : 0)
-    + (Number(face.delay) > 0 ? (face.rnd ? random() : 1) * Number(face.delay) * speed : 0);
+    + (Number(face.delay) > 0 ? (face.rnd ? random() : 1) * Number(face.delay) * speed / capped : 0);
 }
 
 /**

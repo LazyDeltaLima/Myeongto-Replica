@@ -43,9 +43,8 @@ test('洛洛 S1 / S2: the two derived buffs of her skill\'s rockr_s_effect (SKIL
   assert.deepEqual(skillHeld('char_4040_rockr', 0, ['rockr_skill_buff_02'], plays), ['rockr_skill_buff_02'], 'extracted only');
 });
 
-test('归溟幽灵鲨 back from her 替身 to the 本体: `dollBack` plays once on \'swap\'', () => {
+test('归溟幽灵鲨 back from her 替身 to the 本体: `dollBack` (when it plays: test/render/deploy-fx-speed.test.js)', () => {
   assert.deepEqual(MODES.char_1023_ghost2.dollBack, ['ghost2_birth_01_start', 'ghost2_birth_empty_03']);
-  assert.match(GAME, /if \(e\[1\] === 'swap' && v && q\(\) !== 'low'\) \{\n\s+const back = \(bindOf\(v\)\?\.dollBack \|\| \[\]\)/);
 });
 
 test('a summon\'s start effect: its own, \'common_empty\' or \'\' (a `Trap`) none, an unextracted one the common', () => {

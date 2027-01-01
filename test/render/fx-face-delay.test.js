@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { faceTurn, effectTurn, EFFECT_DIRECTION, playSpeed, rootWait, parseDir } from '../../public/js/render/fx/face.js';
+import { faceTurn, effectTurn, EFFECT_DIRECTION, playSpeed, cappedSpeed, rootWait, parseDir } from '../../public/js/render/fx/face.js';
 import { familySource, blockOf } from '../helpers/sourceFamily.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -56,11 +56,13 @@ test('playSpeed: _usePlaybackSpeed 0 = 1.0; capped at _limitedPlaybackSpeed ÷ t
   assert.equal(playSpeed({ rot: 1, limit: 4 }, 3, 2), 2);
 });
 
-test('rootWait: the root FxDelay in effect time, _delayToPlay in game time, _randomPlayDelay a part of it', () => {
+test('rootWait: the root FxDelay in effect time, _delayToPlay ÷ the capped speed in game time, _randomPlayDelay a part of it', () => {
   assert.equal(rootWait({ fxDelay: 0.3 }, 1.5), 0.3, 'FxDelay ÷ the playback speed in game time');
-  assert.equal(rootWait({ delay: 0.6 }, 2), 1.2, '_delayToPlay: 0.6 game s at ×2');
-  assert.equal(rootWait({ delay: 0.6, rnd: 1 }, 2, () => 0.25), 0.3);
-  assert.equal(rootWait({ delay: 0.6 }, 2, () => assert.fail('no draw without `rnd`')), 1.2);
+  assert.equal(rootWait({ delay: 0.6 }, 2), 0.6, '_delayToPlay: 0.3 game s at ×2 (Effect._PlayInternal)');
+  assert.equal(rootWait({ delay: 0.6 }, 1, undefined, 2), 0.3, 'an effect that does not run at the speed waits by it all the same');
+  assert.equal(rootWait({ delay: 0.6, rnd: 1 }, 2, () => 0.25), 0.15);
+  assert.equal(rootWait({ delay: 0.6 }, 2, () => assert.fail('no draw without `rnd`')), 0.6);
+  assert.equal(cappedSpeed({ speed: 0 }, 3, 1), 2, 'the cap holds without _usePlaybackSpeed');
   assert.equal(rootWait(null, 1), 0);
 });
 
@@ -160,8 +162,8 @@ test('텍사스 디 오메르토사 S2: her two cast effects show 0.17 / 0.30 s 
 test('fxgame play() / spawn(): played with a direction and the prefab\'s speed; the delay lengthens a one-shot\'s end', () => {
   assert.match(SRC, /const dir = aimed \? \{ x: Number\(at\.x\) - Number\(aim\.x\), y: Number\(at\.y\) - Number\(aim\.y\) \} : fourWay \? FOUR_WAYS\[facingDir\(view\)\] : \{ x: side, y: 0 \};/);
   assert.match(SRC, /const sp = playSpeed\(def\.face, speed, gameRate\(\)\);/);
-  assert.match(SRC, /const opts = \{ quality: q\(\), facing, dir, body: facingDir\(at && at\.info \? at : view\), speed: sp, split, floor: ground\.z \|\| 0, tilt: tiltOn\(ground, def\) \};\n\s+const inst = new mod\.fxp\.FxInstance\(def, opts\);/);
-  assert.match(SRC, /: buff \? null : endAt \?\? clockS \+ \(n === copy \? dur0 : def\.duration \|\| 3\) \+ 0\.5 \+ inst\.lead \/ sp;/);
+  assert.match(SRC, /const opts = \{ quality: q\(\), facing, dir, body: facingDir\(at && at\.info \? at : view\), speed: sp, capped: cappedSpeed\(def\.face, speed, gameRate\(\)\), split, floor: ground\.z \|\| 0, tilt: tiltOn\(ground, def\) \};\n\s+const inst = new mod\.fxp\.FxInstance\(def, opts\);/);
+  assert.match(SRC, /: buff \? null : endAt \?\? clockS \+ \(\(n === copy \? dur0 : def\.duration \|\| 3\) \+ inst\.lead\) \/ sp \+ 0\.5;/);
   assert.match(SRC, /speed: sp, cast: own \? null : cast, backSw/);
   assert.match(SRC, /const sp = playSpeed\(def\.face, entry\.speed \?\? 1, gameRate\(\)\);/);
   // the old mirror and turns stay only for a prefab without the record

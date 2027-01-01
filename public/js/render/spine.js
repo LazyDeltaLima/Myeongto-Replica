@@ -342,6 +342,12 @@ function clipHides(slot, att, buf, poly, pn) {
   return Number.isFinite(cx) && Number.isFinite(cy) && !pointInPolygon(cx, cy, poly, pn);
 }
 
+/**
+ * The speed of a Born clip `len` s long, `real`: its prefab's `_useRealBornTimeFromAnim` (SpineActor.bornRate).
+ * @param {number} len @param {boolean} real
+ */
+export const bornRateOf = (len, real) => (!real && len > 0 ? len / BORN_TIME : 1);
+
 export class SpineActor {
   /**
    * @param {SpData} spineData PIXI.spine skeleton data
@@ -405,6 +411,8 @@ export class SpineActor {
      * @type {(() => { deploy: boolean, face: boolean })|null}
      */
     this.downs = null;
+    /** @type {number | null} */
+    this.deployRate = null;       // the speed of its latest deploy's Born clip (deploy), 1: it has none
     this.realBorn = false;        // its prefab plays the Born clip at its own speed (bornRate; render/units.js, assets.js realBorn)
     /** @type {{ signal: string, interval: number, own: boolean } | null} */
     this.pendingSignal = null;    // a signalSwing waiting for the skill's opening clip to end
@@ -1825,9 +1833,10 @@ export class SpineActor {
     const sd = key ? this.roles.skill?.deploys?.[key] : null;
     const md = this.skillOn ? this.roles.skill?.deploy : null;
     const d = this.has(sd) ? sd : this.has(md) ? md : this.roles.deploy;
+    this.deployRate = 1;
     if (this.has(d) && d !== this.roles.idle) {
       this.mode = 'deploy';
-      const rate = this.bornRate(d);
+      const rate = this.deployRate = this.bornRate(d);
       this._play(d, false, { mix: 0, timeScale: rate });
       this.deployAt = this.clock;
       this.deployUntil = this.clock + this.dur(d) / rate;
@@ -1840,10 +1849,7 @@ export class SpineActor {
    * the clip. Every mode's Born clip goes by it, and so does a skin's.
    * @param {string | readonly string[]} name
    */
-  bornRate(name) {
-    const len = this.realBorn ? 0 : this.dur(name);
-    return len > 0 ? len / BORN_TIME : 1;
-  }
+  bornRate(name) { return bornRateOf(this.dur(name), this.realBorn); }
 
   /** Seconds into the deploy clip while it plays, else null (a model swapped mid-deploy carries it over: units.js). */
   deployElapsed() {
