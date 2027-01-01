@@ -1258,6 +1258,7 @@ test('录武官 S2: ATK +45 %; healed allies heal 80 HP per hit taken for 10 s; 
   approx(u.s.atk, atk0 * (1 + bb.atk));
   assert.ok(h.runUntil(() => a.hasBuff('reckpr:guard'), 5));
   approx(a.findBuff('reckpr:guard').timeLeft, bb['attack@buff_duration'], 0.1);
+  assert.ok(h.eventsOf('status').some((e) => e[1] === a.id && e[2] === 'reckpr:guard' && e[3] === 1 && e[4] === u.id), 'sent with her as its source: drawn in her skin');
   const hp = a.hp;
   h.b.dealDamage(null, a, { amount: 500, type: 'true' });
   approx(a.hp, hp - 500 + bb['attack@fixed_heal_value'], 1e-6);
@@ -1287,7 +1288,7 @@ test('录武官 S2: ATK +45 %; healed allies heal 80 HP per hit taken for 10 s; 
   const tok = h.b.spawnToken(a, 'token_10022_kazema_shadow', 11, 3, { kit: { skill: null } });
   tok.hp = 100;
   assert.ok(h.runUntil(() => tok.hasBuff('reckpr:guard'), 5));
-  assert.ok(tok.findBuff('reckpr:guard').data.src === u);
+  assert.ok(tok.findBuff('reckpr:guard').source === u);
   clean(h);
 });
 

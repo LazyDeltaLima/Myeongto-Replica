@@ -16,12 +16,12 @@ import { withDefaultSkill } from '../shared/chessPick.js';
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 
-/** Barrier of `total` HP decaying linearly to 0 over `dur` seconds. @param {Battle} battle @param {Unit} u @param {string} key @param {number} total @param {number} dur */
-function decayingShield(battle, u, key, total, dur) {
+/** Barrier of `total` HP from `source` on `u`, losing total / dur each second. @param {Battle} battle @param {Unit} source @param {Unit} u @param {string} key @param {number} total @param {number} dur */
+function decayingShield(battle, source, u, key, total, dur) {
   if (!(total > 0)) return null;
   const decays = dur > 0;
   return battle.addBuff(u, {
-    key, shield: total, duration: decays ? dur : Infinity, visible: true, interval: decays ? 0.5 : 0,
+    key, source, shield: total, duration: decays ? dur : Infinity, visible: true, interval: decays ? 0.5 : 0,
     onTick: decays ? ({ unit, buff }) => { buff.shield = Math.max(0, buff.shield - (total * 0.5) / dur); unit.markDirty(); } : null,
   });
 }
@@ -31,7 +31,7 @@ function decayingShield(battle, u, key, total, dur) {
 // S2 (PRTS 备注): the ally is the friendly operator of her attack range with the highest 仇恨值 ("选择的友方干员为攻击范围内
 // 仇恨值最高的我方干员": highest taunt level, then the latest deployed — targeting.js aggroCmp, the order enemies attack
 // in; it used to be the highest ASPD, so the shield often went to a back-row shooter instead of the operator in front);
-// both barriers are shield_max_hp_ratio × the holder's OWN max HP ("获得的屏障均以自身生命上限为标准计算"), losing
+// both barriers are shield_max_hp_ratio × HER max HP ("获得的屏障均以自身生命上限为标准计算"), losing
 // initial/shield_max_duration per second ("屏障每秒衰减量为：初始屏障量/30"); a new one replaces the old one ("重复获得此
 // 屏障时，重置屏障量与衰减速度").
 
@@ -138,11 +138,12 @@ function angel2(bb, chess, def) {
           cands.sort(aggroCmp);
           const victim = steal > 0 ? cands[0] ?? null : null;
           unit.mem.angelVictim = victim;
-          decayingShield(battle, unit, 'angel2:barrier', unit.s.maxHp * shieldRatio, shieldDur);
+          const barrier = unit.s.maxHp * shieldRatio;   // both: angel2_s_2[shield] reads the MAX_HP of its BUFF_SOURCE, her
+          decayingShield(battle, unit, unit, 'angel2:barrier', barrier, shieldDur);
           if (victim) {
             battle.addBuff(victim, { key: 'angel2:stolen', mods: { aspd: -steal }, source: unit, visible: true });
             battle.addBuff(unit, { key: 'angel2:steal', mods: { aspd: steal } });
-            decayingShield(battle, victim, 'angel2:barrier', victim.s.maxHp * shieldRatio, shieldDur);
+            decayingShield(battle, unit, victim, 'angel2:barrier', barrier, shieldDur);
             if (extra > 0) skill.addAmmo(extra);
             battle.fx('steal', { x: victim.x, y: victim.y, id: victim.id, src: unit.id });
           }
@@ -223,7 +224,7 @@ function angel2(bb, chess, def) {
         if (atk) aura(battle, unit, 0.5, () => {
           for (const a of battle.allyUnits) {
             if (!live(a) || a.kind !== 'op' || !a.skill || a.skill.kind !== 'ammo') continue;
-            battle.addBuff(a, { key: 'angel2:covenant', mods: { atkPct: atk * (hasPower(a, 'laterano') ? mult : 1) }, duration: 0.75, refresh: 'replace', visible: true });
+            battle.addBuff(a, { key: 'angel2:covenant', mods: { atkPct: atk * (hasPower(a, 'laterano') ? mult : 1) }, duration: 0.75, refresh: 'replace', visible: true, source: unit });
           }
         });
       } },

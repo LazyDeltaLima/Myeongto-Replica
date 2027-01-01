@@ -52,7 +52,7 @@ export default withDefaultSkill('skchr_titi_3', /** @type {KitFns} */ ({
     /** @param {Battle} battle @param {Unit} unit @param {Unit} a */
     const ward = (battle, unit, a) => {
       const entered = !/** @type {BuffRec[]} */ (a.buffs).some((b) => (b.status ?? b.key) === 'sleep');
-      battle.addBuff(a, { key: 'titi:ward', flags: { sleep: true }, visible: true, status: 'sleep', fxTag: 'doze[inf]', data: { src: unit } });
+      battle.addBuff(a, { key: 'titi:ward', flags: { sleep: true }, visible: true, status: 'sleep', fxTag: 'doze[inf]', source: unit });
       battle.releaseBlocked(a);
       if (battle.hasHook('statusApplied')) battle.emit('statusApplied', { source: unit, target: a, status: 'sleep', duration: Infinity, entered });
     };
@@ -106,7 +106,7 @@ export default withDefaultSkill('skchr_titi_3', /** @type {KitFns} */ ({
           onEnd({ battle, unit }) {
             for (const a of unit.mem.titiWard || []) {
               const b = a.findBuff('titi:ward');
-              if (b && b.data.src === unit) battle.removeBuff(a, b);
+              if (b && b.source === unit) battle.removeBuff(a, b);
             }
             unit.mem.titiWard = null;
           },
@@ -124,7 +124,7 @@ export default withDefaultSkill('skchr_titi_3', /** @type {KitFns} */ ({
           onEnd({ battle, unit }) {
             for (const a of battle.allyUnits) {
               const b = /** @type {BuffRec | null} */ (a.findBuff('titi:allySleep'));
-              if (b && b.data.src === unit) battle.removeBuff(a, b);
+              if (b && b.source === unit) battle.removeBuff(a, b);
             }
           },
         }),
@@ -169,7 +169,7 @@ export default withDefaultSkill('skchr_titi_3', /** @type {KitFns} */ ({
         { install(battle, unit) { // 勇气的报偿: 精力充沛
           whileOn(battle, unit, AURA_IV, () => {
             for (const a of battle.allies()) {
-              if (isOp(a) && isSargonMinos(a) && a.hpRatio > num(t1.hp_ratio, 0.5)) battle.addBuff(a, { key: 'titi:vigor', duration: AURA_DUR, mods: { aspd: num(t1.attack_speed) }, visible: true });   // its effect: fxstatus.js KEY_FX
+              if (isOp(a) && isSargonMinos(a) && a.hpRatio > num(t1.hp_ratio, 0.5)) battle.addBuff(a, { key: 'titi:vigor', duration: AURA_DUR, mods: { aspd: num(t1.attack_speed) }, visible: true, source: unit });   // its effect: fxstatus.js KEY_FX
             }
           });
         } },
@@ -232,7 +232,7 @@ export default withDefaultSkill('skchr_titi_3', /** @type {KitFns} */ ({
           c.prevented = true;
           const entered = !/** @type {BuffRec[]} */ (a.buffs).some((b) => (b.status ?? b.key) === 'sleep');
           battle.addBuff(a, {
-            key: 'titi:allySleep', flags: { sleep: true, undying: true }, visible: true, status: 'sleep', fxTag: 'doze[inf]', data: { src: unit }, interval: 0.2,
+            key: 'titi:allySleep', flags: { sleep: true, undying: true }, visible: true, status: 'sleep', fxTag: 'doze[inf]', source: unit, interval: 0.2,
             onTick: ({ unit: x, buff }) => { if (x.hp >= x.s.maxHp - 1e-6) battle.removeBuff(x, buff); },
           });
           // other content (特质 "干员进入沉睡时") observes it like any sleep status

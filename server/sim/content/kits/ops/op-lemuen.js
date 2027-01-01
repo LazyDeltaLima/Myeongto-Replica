@@ -52,13 +52,22 @@ function ensureWanted(battle) {
   if (S.wanted) return S.wanted;
   const W = S.wanted = { lemuens: new Set(), sources: new Map(), refreshRanges: new Set() };
   const activeLem = () => [...W.lemuens].filter(live);
+  /** Whose mark counts on `e`: of those who marked it the highest damage_scale's, `held` (the one that counts now) among equals. @param {Unit} e @param {Unit | null} held @returns {Unit | null} */
+  const giverOf = (e, held) => {
+    let best = held && W.sources.get(held)?.marks.has(e) ? held : null;
+    for (const [u, s] of W.sources) if (s.marks.has(e) && (!best || u.mem.wantedScale > best.mem.wantedScale)) best = u;
+    return best;
+  };
   const reconcile = () => {
     for (const e of battle.enemies) {
-      const marked = [...W.sources.values()].some((s) => s.marks.has(e));
-      if (marked && e.alive && !e.findBuff('lemuen:wanted')) {
-        battle.addBuff(e, { key: 'lemuen:wanted', visible: true });
-        battle.fx('wanted', { x: e.x, y: e.y, id: e.id });
-      } else if (!marked && e.findBuff('lemuen:wanted')) battle.removeBuff(e, 'lemuen:wanted');
+      const cur = /** @type {ReturnType<typeof battle.addBuff>} */ (e.findBuff('lemuen:wanted')), held = cur?.source ?? null;
+      const by = giverOf(e, held);
+      if (by === held) continue;
+      if (cur) battle.removeBuff(e, 'lemuen:wanted');
+      if (!by || !e.alive) continue;
+      // `persist`: isDurableBuff, which a 重生 leaves on the enemy (BuffContainer.ClearWithWhiteList)
+      battle.addBuff(e, { key: 'lemuen:wanted', visible: true, source: by, persist: true });
+      if (!cur) battle.fx('wanted', { x: e.x, y: e.y, id: e.id });
     }
     for (const refresh of W.refreshRanges) refresh();
   };
@@ -98,12 +107,8 @@ function ensureWanted(battle) {
   battle.on('hit', (ctx) => {
     const s = ctx.source, t = ctx.target;
     if (!s || !t || s.side !== 'ally' || t.side !== 'enemy' || !hasPower(s, 'laterano')) return;
-    if (!t.findBuff('lemuen:wanted')) return;
-    let best = null;
-    for (const u of activeLem()) {
-      if (!best || u.mem.wantedScale > best.mem.wantedScale || (u.mem.wantedScale === best.mem.wantedScale && u.mem.wantedScaleSelf > best.mem.wantedScaleSelf)) best = u;
-    }
-    if (best) ctx.dmg.mul *= s.def?.charId === LEMUEN ? best.mem.wantedScaleSelf : best.mem.wantedScale;
+    const best = /** @type {ReturnType<typeof battle.addBuff>} */ (t.findBuff('lemuen:wanted'))?.source;
+    if (best && live(best)) ctx.dmg.mul *= s.def?.charId === LEMUEN ? best.mem.wantedScaleSelf : best.mem.wantedScale;
   });
   return W;
 }

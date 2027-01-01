@@ -89,7 +89,7 @@ export default {
             if (!t?.alive) { skill.strikeNoTarget(); return; }
             const r = num(bb.range_radius, 1.5);
             battle.addBuff(t, {
-              key: `blaze2:aid:${unit.id}`, duration: num(bb.max_duration, 20), interval: Math.max(0.1, num(bb.interval, 1)), visible: true, data: { src: unit },
+              key: `blaze2:aid:${unit.id}`, duration: num(bb.max_duration, 20), interval: Math.max(0.1, num(bb.interval, 1)), visible: true, source: unit,
               onTick: ({ unit: x }) => {
                 for (const e of battle.foesInRadius(x.x, x.y, r)) {
                   const d = battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'arts', isSkill: true, tags: ['skill', 'blazeAid'] });

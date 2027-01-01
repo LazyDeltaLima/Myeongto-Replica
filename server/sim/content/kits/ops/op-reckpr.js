@@ -29,7 +29,7 @@ export default {
             // reckpr_02[heal_listener]: IsHeal and nothing else — every unit her heal reaches, summons too (the
             // description's "干员" is not a filter of the template)
             if (!target || !target.alive || !(value > 0)) return;
-            battle.addBuff(target, { key: 'reckpr:guard', duration: dur, visible: true, data: { src: unit, value } });
+            battle.addBuff(target, { key: 'reckpr:guard', duration: dur, visible: true, source: unit, data: { value } });
           },
         }),
       }),
@@ -53,7 +53,7 @@ export default {
           const a = c.target;
           if (a.side !== 'ally' || !a.alive || a.hp <= 0 || ('type' in c && c.type === 'element') || isHpLoss(c.dmg)) return;
           const b = /** @type {BuffRec | null} */ (a.findBuff('reckpr:guard'));
-          if (b && b.data.src === unit) battle.heal(unit, a, num(b.data.value));
+          if (b && b.source === unit) battle.heal(unit, a, num(b.data.value));
         };
         battle.on('damaged', struck, { owner: unit });
         battle.on('voidHit', struck, { owner: unit });

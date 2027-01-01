@@ -65,7 +65,7 @@ export default {
             // `k` (2026-11-07): its running — the PassiveBuffAbility's audioSignal
             battle.fx('machRun', { x: m.x, y: m.y, id: m.id, form, ...(on ? { k: 'robrta:run' } : null) });
             for (const key of RUNNING_KEYS) {
-              if (on) battle.addBuff(m, { key, visible: true, tags: ['talent', 'device'] });
+              if (on) battle.addBuff(m, { key, visible: true, source: m, tags: ['talent', 'device'] });
               else battle.removeBuff(m, key);
             }
           };
@@ -73,7 +73,7 @@ export default {
           const counts = () => {
             COUNT_KEYS.forEach((key, i) => {
               const has = m.findBuff(key);
-              if (m.mem.machLeft > i && !has) battle.addBuff(m, { key, visible: true, tags: ['talent', 'device'] });
+              if (m.mem.machLeft > i && !has) battle.addBuff(m, { key, visible: true, source: m, tags: ['talent', 'device'] });
               else if (m.mem.machLeft <= i && has) battle.removeBuff(m, has);
             });
           };

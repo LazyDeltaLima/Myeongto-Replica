@@ -416,8 +416,9 @@ export const KEY_FX = Object.freeze(/** @type {Record<string, FxSpec | readonly 
   'cathy:shield': keyed('catsld_t_1[shield_mark]', 'cathy_token', 0),
   'reckpr:guard': keyed('reckpr_02[listener]', 'reckpr', 0),   // S2's healed operator
   'sntlla:born': keyed('sntlla_t_1[atk]', 'common', 0),   // its 抵抗 with it
-  // angel2_s_2[shield][trigger] on her, angel2_s_2[select_target] on the teammate she takes ASPD from [추정: the owners]
-  'angel2:barrier': cite(['angel2_s_2[shield][trigger]', 'angel2_s_2[select_target]'], (v) => (fxCode(v) === 'angel2' ? ANGEL2_SELF : ANGEL2_OTHER)),
+  // angel2_s_2[shield][trigger] on her, angel2_s_2[select_target] on the teammate she takes ASPD from (its source gets the extra
+  // ammo: her) — another 新约能天使 may be that teammate
+  'angel2:barrier': cite(['angel2_s_2[shield][trigger]', 'angel2_s_2[select_target]'], (v, from) => (fxCode(v) === 'angel2' && (from?.id == null || from.id === /** @type {{ id?: unknown }} */ (v).id) ? ANGEL2_SELF : ANGEL2_OTHER)),
   // element bursts (ep_break_*): 凋亡 ep_break_dark[damage] on both sides; 灼燃 ep_fire_magic_res_down and 侵蚀
   // ep_water_def_down (the DEF cut, `erosionDown`) on operators only — an enemy's 灼燃 / 侵蚀 burst has its hit effect only
   // (2026-11-11) 蕴核饲育者 / 异光体饲育者's child (规程): dsfull_tr_1[derived][n] ON_OWNER_KILLED summons it and gives it

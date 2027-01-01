@@ -72,6 +72,14 @@ const SIM_SYNTAX = [
   })),
 ];
 
+// Whether an ally's damage can be dodged is its type's (the block of server/sim below says why).
+const DODGE_SYNTAX = [
+  "ObjectExpression:not(:has(> Property[key.name='type'][value.value=/^(true|element|elemental)$/])) > Property[key.name='canDodge']",
+  "AssignmentExpression > MemberExpression[property.name='canDodge']",
+].map((selector) => ({
+  selector, message: 'physical and arts damage can be dodged unless its official node says otherwise (`_skipModifierEvent`, SetIgnoreMissFlag, `_ignoreCancelReasonMask` MISS): then disable this line and name the node (docs/rules/sim.md 「오퍼레이터 쪽 물리·마법 피해는 모두 회피할 수 있다」)',
+}));
+
 export default [
   {
     ignores: [
@@ -132,11 +140,19 @@ export default [
     files: ['server/sim/**/*.js'],
     ignores: ['server/sim/damage.js'],
     rules: {
-      'no-restricted-syntax': ['error', ...SIM_SYNTAX, ...[
-        "ObjectExpression:not(:has(> Property[key.name='type'][value.value=/^(true|element|elemental)$/])) > Property[key.name='canDodge']",
-        "AssignmentExpression > MemberExpression[property.name='canDodge']",
+      'no-restricted-syntax': ['error', ...SIM_SYNTAX, ...DODGE_SYNTAX],
+    },
+  },
+  {
+    // The client puts a buff's effect in its source's skin (Entity.AddBuffEffect); without `source` the view takes the holder's.
+    files: ['server/sim/content/kits/**/*.js'],
+    rules: {
+      'no-restricted-syntax': ['error', ...SIM_SYNTAX, ...DODGE_SYNTAX, ...[
+        "CallExpression[callee.property.name='addBuff'][arguments.0.name!='unit'] > ObjectExpression:has(> Property[key.name='visible']):not(:has(> Property[key.name='source']))",
+        "CallExpression[callee.name='pulse'] > ObjectExpression:has(> Property[key.name='visible']):not(:has(> Property[key.name='source']))",
+        "CallExpression[callee.property.name='applyStatus'] > ObjectExpression:not(:has(> Property[key.name='source'])):not(:has(> SpreadElement))",
       ].map((selector) => ({
-        selector, message: 'physical and arts damage can be dodged unless its official node says otherwise (`_skipModifierEvent`, SetIgnoreMissFlag, `_ignoreCancelReasonMask` MISS): then disable this line and name the node (docs/rules/sim.md 「오퍼레이터 쪽 물리·마법 피해는 모두 회피할 수 있다」)',
+        selector, message: 'a shown buff or status on another unit names its `source`: its effect is drawn in that unit\'s skin (docs/rules/render.md 「스킨 모델 소재」 「만든 쪽」)',
       }))],
     },
   },

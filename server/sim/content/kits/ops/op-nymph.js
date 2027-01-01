@@ -62,7 +62,7 @@ export default {
         elementHit(battle, unit, x, unit.s.atk * num(buff.data.scale), 'nymphSoul', 'apoptosis');
       };
       const b = /** @type {BuffRec | null} */ (battle.addBuff(e, {
-        key, duration: Math.max(0.1, burst.timeLeft), interval: iv, data: { scale }, onTick: ({ unit: x, buff }) => tick(x, buff),
+        key, source: unit, duration: Math.max(0.1, burst.timeLeft), interval: iv, data: { scale }, onTick: ({ unit: x, buff }) => tick(x, buff),
         visible: cur ? cur.visible : shown,
       }));
       if (b) tick(e, b);   // waitFirstTriggerInterval false: the first tick as it starts

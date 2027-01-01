@@ -342,7 +342,7 @@ export default {
           const a = c.unit;
           if (!isOp(a) || a.ownerId !== unit.ownerId) return;
           if (num(a.mem.svashShield) > 0 && !c.initial) { // S1: 部署后获得…屏障
-            battle.addBuff(a, { key: 'svash2:barrier', shield: a.mem.svashShield, visible: true, blockFx: true });
+            battle.addBuff(a, { key: 'svash2:barrier', shield: a.mem.svashShield, visible: true, blockFx: true, source: unit });
             a.mem.svashShield = 0;
           }
           const casts = num(a.mem.svashCasts);

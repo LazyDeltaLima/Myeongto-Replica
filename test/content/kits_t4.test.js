@@ -925,7 +925,7 @@ test('录武官 S2: healed allies regain 80 HP whenever damaged for 10 s; 学成
   h.b.dealDamage(null, ally, { amount: ally.s.maxHp * 0.6, type: 'true' });
   // one guard per target, the latest healer's (reckpr_02[heal_listener]; her one kit, op-reckpr.js)
   h.runUntil(() => ally.findBuff('reckpr:guard'), 5);
-  assert.ok(ally.findBuff('reckpr:guard')?.data.src === u, 'guard buff after her heal');
+  assert.ok(ally.findBuff('reckpr:guard')?.source === u, 'guard buff after her heal');
   const n0 = noisy(h, 'heal').length;
   h.b.dealDamage(null, ally, { amount: 300, type: 'true' });
   const hl = noisy(h, 'heal').slice(n0).filter((c) => c.source === u && c.target === ally);
@@ -1561,7 +1561,7 @@ test('elite (精锐) kits read the Lv7 blackboard: skill magnitudes differ from 
     const ally = h.unit('chess_char_1_02_a');
     castNow(u.skill, 'test', { free: true });
     h.b.dealDamage(null, ally, { amount: ally.s.maxHp * 0.4, type: 'true' });
-    assert.ok(h.runUntil(() => ally.findBuff('reckpr:guard')?.data.src === u, 5));
+    assert.ok(h.runUntil(() => ally.findBuff('reckpr:guard')?.source === u, 5));
     const n0 = noisy(h, 'heal').length;
     h.b.dealDamage(null, ally, { amount: 10, type: 'true' });
     const hl = noisy(h, 'heal').slice(n0).find((c) => c.source === u && c.target === ally);

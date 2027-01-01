@@ -1201,6 +1201,7 @@ test('凛御银灰 S1 周旋的谋略: +10 DP; the waiting op nearest to the eye
     h.b.redeploy(g);
     const bar = g.findBuff('svash2:barrier');
     assert.ok(bar, 'barrier');
+    assert.ok(h.eventsOf('status').some((e) => e[1] === g.id && e[2] === 'svash2:barrier' && e[3] === 1 && e[4] === u.id), 'sent with him as its source: drawn in his skin');
     approx(g.s.shield ?? bar.shield, u.s.maxHp * bb['svash2_s_1[deck].shield']);
     // (묶음 S11) the 屏障 card runs the template `shield` (BlockDamage `_useDynamicVar`): a hit it takes whole is blocked with
     // the deck's `effect` — fx 'parry' `whole`

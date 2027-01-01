@@ -258,6 +258,8 @@ describe('client: status → the official buff effect', () => {
   test('新约能天使 S2 barrier by holder; element bursts by side', () => {
     assert.deepEqual(names(unit('char_1041_angel2', { statuses: new Set(['angel2:barrier']) })), ['angel2_skill_2_buff_01']);
     assert.deepEqual(names(unit('char_1014_nearl2', { statuses: new Set(['angel2:barrier']) })), ['angel2_skill_2_buff_02']);
+    const other = new Map([['angel2:barrier', { id: 99, src: 'angel2', fx: null, n: 0 }]]);
+    assert.deepEqual(names(unit('char_1041_angel2', { id: 1, statuses: new Set(['angel2:barrier']), statusFrom: other })), ['angel2_skill_2_buff_02'], 'another 新约能天使 took her ASPD');
     assert.deepEqual(names(unit('char_1014_nearl2', { statuses: new Set(['apoptosisBurst', 'burnBurst', 'erosionDown']) })), ['buff_burn', 'buff_defdown', 'common_darkdamage_debuff']);
     assert.deepEqual(names(enemy(['apoptosisBurst', 'burnBurst', 'erosionDown'], [])), ['common_darkdamage_debuff']);
   });

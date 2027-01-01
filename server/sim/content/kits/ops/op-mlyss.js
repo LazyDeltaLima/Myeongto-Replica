@@ -284,7 +284,7 @@ function mlyss(bb, chess, def) {
             const ranged = !!(m && m.ranged);
             t.profile.hits = on && ranged && live(t) ? t.mem.mlyssHits * 2 : t.mem.mlyssHits; // 二连击
             if (on && m && !ranged && live(t)) {
-              battle.addBuff(t, { key: 'mlyss:eco', duration: 0.4, refresh: 'replace', visible: true, mods: { hpRegenRatio: regen } });
+              battle.addBuff(t, { key: 'mlyss:eco', duration: 0.4, refresh: 'replace', visible: true, source: unit, mods: { hpRegenRatio: regen } });
               // "获得15%的庇护": the shared 庇护 (holdProtect — 同名效果取最高 with every other source)
               holdProtect(battle, t, dr, 0.4, unit);
             }

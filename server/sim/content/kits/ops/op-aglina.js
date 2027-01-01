@@ -40,7 +40,7 @@ export default {
       for (const e of battle.enemies) {
         if (!e.alive || e.findBuff('aglina:weightless')) continue;
         // 失重: weight −1 level (engine mod `massFlat`; massLevel never drops below 0)
-        battle.addBuff(e, { key: 'aglina:weightless', status: 'weightless', visible: true, duration: left, data: { src: unit }, mods: { massFlat: -WEIGHTLESS_MASS } });
+        battle.addBuff(e, { key: 'aglina:weightless', status: 'weightless', visible: true, duration: left, source: unit, mods: { massFlat: -WEIGHTLESS_MASS } });
       }
     };
     return {
@@ -55,7 +55,7 @@ export default {
           onStart({ battle, unit }) { unit.mem.aglAcc = 0; weightless(battle, unit); battle.fx('weightless', { x: unit.x, y: unit.y, id: unit.id }); },
           onTick({ battle, unit, dt }) { unit.mem.aglAcc += dt; if (unit.mem.aglAcc >= AURA_IV) { unit.mem.aglAcc = 0; weightless(battle, unit); } },
           onEnd({ battle, unit }) {
-            for (const e of battle.enemies) { const b = /** @type {BuffRec | null} */ (e.findBuff('aglina:weightless')); if (b && b.data.src === unit) battle.removeBuff(e, b); }
+            for (const e of battle.enemies) { const b = /** @type {BuffRec | null} */ (e.findBuff('aglina:weightless')); if (b && b.source === unit) battle.removeBuff(e, b); }
           },
         }),
       }),

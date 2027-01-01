@@ -398,7 +398,7 @@ test('#16 塞雷娅 S1 急救 (audit): cast the moment an ally of her area is at
 // =================================================================================================================
 // #8 新约能天使 S2
 
-test('#8 新约能天使 S2 开火成瘾症: the ally is the highest-仇恨值 operator of her range (taunt, then the latest deployed); both shields = 180 % of their own max HP, −initial/30 per s', () => {
+test('#8 新约能天使 S2 开火成瘾症: the ally is the highest-仇恨值 operator of her range (taunt, then the latest deployed); both shields = 180 % of her max HP, −initial/30 per s', () => {
   const id = 'chess_char_6_13_a';
   const mate = (key, o = {}) => chessRec({ id: key, profession: 'SNIPER', skill: null, stats: { maxHp: 3000, atk: 0, aspd: 100, ...o } });
   // rows deploy top first (row 11 before row 10): t_back (11,4) comes before t_front (10,5); both are in her range
@@ -420,10 +420,12 @@ test('#8 新约能天使 S2 开火成瘾症: the ally is the highest-仇恨值 o
   const bb = u.def.skill.bb;
   assert.ok(front.aggroSeq > back.aggroSeq);
   assert.ok(front.findBuff('angel2:stolen') && !back.findBuff('angel2:stolen'), 'the latest deployed (not the fastest attacker) is chosen');
-  approx(front.s.shield, front.s.maxHp * bb.shield_max_hp_ratio, 'her shield: 180 % of HER max HP');
-  approx(u.s.shield, u.s.maxHp * bb.shield_max_hp_ratio, 'his own: of his');
+  assert.notEqual(front.s.maxHp, u.s.maxHp);
+  approx(front.s.shield, u.s.maxHp * bb.shield_max_hp_ratio, 'the ally\'s too is of 新约能天使\'s max HP (angel2_s_2[shield]: BUFF_SOURCE MAX_HP)');
+  approx(u.s.shield, u.s.maxHp * bb.shield_max_hp_ratio, 'her own');
   assert.ok(flagsOf(front) & UF.SHIELD, 'the ally shows the shield (b.snap flag)');
   const st = h.eventsOf('status').find((e) => e[1] === front.id && e[2] === 'angel2:barrier' && e[3] === 1);
+  assert.equal(st[4], u.id, 'sent with her as its source: drawn in her skin');
   assert.ok(st && statusIconKey(st[2]) === 'shield', 'and the shield icon in its status row');
   const s0 = front.s.shield;
   h.run(3);

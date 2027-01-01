@@ -67,7 +67,7 @@ function alchemyUnit(battle, unit, { at, skill, area, radius, dur, dmg, wither, 
       look: () => battle.alliesInRadius(x, y, radius, null).filter((a) => battle.allySelectable(a, unit)),
       enter: (a) => [
         battle.addBuff(a, { key: regenKey, source: unit, mods: { hpRegen: regen } }),
-        battle.addBuff(a, { key: 'tinman:zoneAlly', refresh: 'independent', maxStacks: MANY, visible: true }),
+        battle.addBuff(a, { key: 'tinman:zoneAlly', refresh: 'independent', maxStacks: MANY, visible: true, source: unit }),
       ],
       stay() {},
       leave(a, buffs) { for (const b of buffs) if (b) battle.removeBuff(a, b); },

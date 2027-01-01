@@ -72,7 +72,7 @@ export default withDefaults({
           // 莫斯提马 the strongest one counts)
           whileDeployed(battle, unit, AURA, () => {
             const v = num(t1.move_speed, -0.15) * (S3 && skillActive(unit) ? num(bb.talent_scale, 3) : 1);
-            for (const e of enemiesOnRange(battle, unit)) pulse(battle, e, `mostma:slow:${unit.id}`, { moveMul: Math.max(0, 1 + v) }, { status: 'slow', visible: true, group: 'mostma:slow', groupPrio: autoPriority(v) });
+            for (const e of enemiesOnRange(battle, unit)) pulse(battle, e, `mostma:slow:${unit.id}`, { moveMul: Math.max(0, 1 + v) }, { status: 'slow', visible: true, source: unit, group: 'mostma:slow', groupPrio: autoPriority(v) });
           });
         } },
       ],

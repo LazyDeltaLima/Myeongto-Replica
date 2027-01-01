@@ -1467,8 +1467,8 @@ test('tier-6 talent auras: 铳弹协约, 诸王的叹息, 感知稳定, 孤卒, 
   const tAng = angel.def.talents[1].bb;
   assert.ok(near(lem.findBuff('angel2:covenant').mods.atkPct, tAng.atk * tAng.mult), '拉特兰 ammo op: ×2');
   assert.ok(near(lumen.findBuff('angel2:covenant').mods.atkPct, tAng.atk), 'other ammo op: +9 %');
-  const shown = (v, k) => h.eventsOf('status').some((e) => e[1] === v.id && e[2] === k && e[3] === 1);
-  assert.ok(shown(lem, 'angel2:covenant') && shown(lumen, 'angel2:covenant'), 'shown (angel_t_2[atk]\'s effect)');
+  const shown = (v, k, by = null) => h.eventsOf('status').some((e) => e[1] === v.id && e[2] === k && e[3] === 1 && (!by || e[4] === by.id));
+  assert.ok(shown(lem, 'angel2:covenant', angel) && shown(lumen, 'angel2:covenant', angel), 'shown (angel_t_2[atk]\'s effect), she its source');
   const vina = u('chess_char_6_07_a'), g = u('test_guard_a');
   assert.ok(near(g.s.physTakenMul, 1 - vina.def.talents[0].bb.damage_resistance), '诸王的叹息 phys reduction');
   assert.ok(near(vina.findBuff('siege2:kings').mods.atkPct, vina.def.talents[0].bb.atk * 1), '+5 % per ally around');

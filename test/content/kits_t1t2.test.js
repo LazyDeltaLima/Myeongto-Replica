@@ -615,8 +615,8 @@ for (const [idA, idB] of [['chess_char_1_16_a', 'chess_char_1_16_b'], ['chess_ch
     assert.ok(h3.runUntil(() => !!zone(), 2), 'the unit is down');
     const v = u3.s.atk * bb.hp_recovery_per_sec_ratio;
     approx(zone().mods.hpRegen, v, 'ATK × ratio');
-    assert.ok(yak3.findBuff('tinman:zoneAlly') && h3.eventsOf('status').some((e) => e[1] === yak3.id && e[2] === 'tinman:zoneAlly' && e[3] === 1),
-      'shown (tinman_s_2[buff][ally]\'s effect)');
+    assert.ok(yak3.findBuff('tinman:zoneAlly') && h3.eventsOf('status').some((e) => e[1] === yak3.id && e[2] === 'tinman:zoneAlly' && e[3] === 1 && e[4] === u3.id),
+      'shown (tinman_s_2[buff][ally]\'s effect), in her skin: she is its source');
     yak3.hp = yak3.s.maxHp * 0.3;
     const hp0 = yak3.hp, t1 = h3.b.time;
     h3.run(5);
