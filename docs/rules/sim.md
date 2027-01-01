@@ -5430,7 +5430,7 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   예외 없음: 스펙터 디 언체인드는 본체로 돌아온 뒤(`ghost2_switchend`) `switch_recover_sp`로 SP를 받지만, 그 양(`ghost2_e_t_10` `sp`)은 X 모듈
   (`uniequip_002_ghost2`) 2·3단계 재능의 8/15뿐이고 이 모드 정예는 1단계(`equipLevel` 1)라 0.
   테스트 `test/sim/feedback2-doll.test.js` A·D.
-- **B4 토가와 사키코 S2 「满月的舞会」(공식 한국어 이름 없음)**: 공식은 자동 조작이 한 번만 켠다(피아노 → 오르간 뒤 그대로) — 확인했으나 **아직 안 바꿈**, `diy.md` 「사키코 S2」.
+- **B4 토가와 사키코 S2 「满月的舞会」(공식 한국어 이름 없음)**: 자동 조작이 배치마다 한 번만 켠다(피아노 → 오르간 뒤 그대로, 2027-01-01 적용) — `diy.md` 「사키코 S2」.
 - **B5 프라마닉스 더 프레리타 S1**: 키트의 `trigger: 'DEFAULT'` 강제와 옛 추정 주석을 지우고 데이터의 SEARCH를 쓴다(2026-10-11부터 엔진 SEARCH =
   초기 공격 범위의 적, S1은 `rangeId`가 없어 DEFAULT와 같은 검사 — 동작 같음).
 - golden(B1·B3): `roster` roster-004(카제마루)·014·033·034·043·048(사리아·스펙터 디 언체인드), `matches` 11개(봇 편성).
@@ -6037,7 +6037,7 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
     - 구현: `server/sim/skills.js _instantStrike`(클립 있는 스킬 상태 시전이 아니면 `max(한 프레임, 시전 기록의 타격 시각)` 뒤 주인 틱의 `_tickCast`가 `onStrike`를 부름)·`_spHeld`. 키트는 주문의 효과를 `onStart`가 아니라 `onStrike`에 적는다(`kits/ops/op-texas.js`·`op-buildr.js`·`op-wang.js`·`op-silent.js`·`op-vodfox.js`·`op-sidero.js`·`op-makoto.js`·`op-lmlee.js`).
     - golden: 아래 커밋 메시지의 판들. 재발 방지: `test/content/kits_alt_t1.test.js` 「德克萨斯 S1 冲锋号令」(시전 틱에는 코스트 없음, 두 틱 SP 정지), `test/content/op_sidero.test.js` 「S1 生命回复」, `test/content/kits_t3.test.js` 「巫恋: her SP stops while the doll is in stock」, `test/content/op_lmlee.test.js` 「S2 驱凶辟邪」, `test/content/op_makoto.test.js`(시전 도우미·「a stun in the frame between the cast and its spell」).
   - **소환물 재고가 가득 차면 멈춘다**: 위 넷(사일런스 S2, 샤마르 S2, 왕 S1·S2)의 스킬 클래스 `CastTokenSkill`은 `UpdateSpRecovery`를 덮어, 프리팹의 `_stopSpWhenTokenIsFull`이 켜져 있고 그 소환물 카드가 가득 찬 동안에는 능력과 상관없이 스킬이 SP 회복을 멈춘다(하나가 쓰이면 풀린다). 사일런스·왕은 전부터 그랬고, 샤마르 S2는 빠져 있어 인형이 재고에 있는 동안에도 SP가 차서 다음 시전이 헛돌았다 → 고침. 구현: `server/sim/content/tokens.js holdSpWhileStockFull`(사일런스·샤마르가 같이 씀), 왕은 `op-wang.js`의 `wang:stockFull`. 재발 방지: `test/content/kits_t3.test.js` 「巫恋: her SP stops while the doll is in stock」, `test/content/feedback5-silent-drone.test.js`.
-  - 토가와 사키코(`char_4182_oblvns`) S2는 토글 스킬(`ToggleSkillWithEndAnimation`)이다 — 한 번만 켜는 공식 동작은 보류 중이라(`docs/rules/diy.md` 「사키코 S2」) 그 결정에 따른다.
+  - 토가와 사키코(`char_4182_oblvns`) S2는 토글 스킬(`ToggleSkillWithEndAnimation`)이고 능력이 붙기만 하는 `PassiveBuffAbility`라 켠 뒤에도 SP가 멈추지 않는다(`docs/rules/diy.md` 「사키코 S2」).
   - 패시브로 적은 넷(프로방스 S1, 스와이어 디 엘리건트 위트 S2, 호시구마 S2, 유넥티스 S1)은 SP가 없다.
 - **소환물의 스킬**(2026-12-24 뒤쪽, 공식 클라에서 확인): 소환물의 스킬(`sktok_…`)도 같은 스킬 프리팹이라 추출기가 같이 읽는다(`tools/assets/local-skill-cast.json`에 소환물 스킬 28줄). 스킬 기록의 `cast`로 넘긴다(2026-12-25부터 모든 소환물 스킬 — 그 전엔 키트를 기록과 견준 것만). SP를 쓰는 즉시형 둘:
   - 스테인리스(`char_4072_ironmn`)의 장치 글룸핀서호 - 프로토타입(`token_10027_ironmn_pile3`) `sktok_ironmn_pile3`: `CastSkill`(`_switchToState` 0) + `RangedAttack`(`_timeMode` 1 = `Attack` 클립 0.333초, 대상은 시전 시작에 정함). 그 클립 동안 피격 충전 SP가 들어오지 않고, 다음 시전은 클립이 끝난 뒤다(전에는 장치의 공격 간격).

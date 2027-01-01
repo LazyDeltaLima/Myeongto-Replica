@@ -28,16 +28,18 @@
 // hits whatever it finds near it with the ATK cached at its attack ("所有音符强制使用缓存攻击力与攻击倍率"). No note (and
 // no attack) while the tile in front of her has 通行类型 无 (PRTS 备注). Client: 持续攻击 = "RangedAlways" abilities —
 // projectile_chr_oblvns_talent (no skill), _s2_t / _s2_slow_t (S2), _s3_phy + _s3_mag (S3).
-// Module LOR-Y stage 2+ (talent 1 fromModule): "技能期间远程攻击不再降低攻击力" — no 80 % cut while a skill is active.
+// Module LOR-Y stage 2+ (talent 1 fromModule): "技能期间远程攻击不再降低攻击力" — no 80 % cut while a skill is active, and
+// never one with S2 equipped (PRTS S2 备注 "强化后的第一天赋始终将自身视为技能期间").
 // 毋畏遗忘: every damage instance of hers on an enemy (notes too): Fever +cnt; operators inside her current attack range,
 // herself included (namu 4.6 "자신을 포함한"; S3's wider range counts), get ASPD +attack_speed (the 范围延伸 to other
 // Ave Mujica members has nobody to apply to). Fever (gamedata_const: "Fever累计至450点时，任意一位Ave Mujica成员手动
 // 触发技能后，在场所有Ave Mujica成员20秒内会持续释放当前技能"): a skill cast at ≥ 450 starts 20 s in which her skill
 // recasts as soon as it ends, SP-free; S2 attacks fire a second note (FEVER_GAP); under S3 a fatal hit does not knock her out until it ends.
-// S2 满月的舞会 (a mode, no duration): piano (start: ATK +attack@atk, phys) ↔ organ (ASPD +attack@attack_speed, arts);
-// each cast switches. The official client casts it once here (a `ToggleSkill`, whose cast flips `toggled`, and
-// `AutoChessBattleTrigger._DoDefaultCheck` → `_CheckToggleSkill` refuses a toggled one: piano → organ for good) — held
-// back for now (maintainer decision 2026-10-29, docs/rules/diy.md 「사키코 S2」).
+// S2 满月的舞会 (a `ToggleSkill`, no duration): piano (from every deployment: ATK +attack@atk, phys) ↔ organ (ASPD
+// +attack@attack_speed, arts). The automatic operations cast it once a deployment — `AutoChessBattleTrigger._DoDefaultCheck` →
+// `_CheckToggleSkill` refuses a toggled skill —, so the organ stays until she leaves (maintainer decision 2027-01-01, docs/rules/diy.md
+// 「사키코 S2」). Her SP fills again all the same: its ability (`PassiveBuffAbility`) is attached, never cast, so the skill is not
+// `isAffecting`. A cast by another operator's buff (冻河's S2, `TriggerSkill`) asks `IsTriggerable` only, not the toggle: it switches back.
 
 import { COLS, FATAL_PRIO } from '../../../constants.js';
 import { dirVec } from '../../../dir.js';
@@ -172,8 +174,11 @@ function sakiko(bb, chess, def) {
   const perDef = num(t0.def_penetrate_ratio, 0.03), perRes = num(t0.magic_resist_penetrate_ratio, 0.02), maxNotes = num(t0.max_cnt, 10);
   const noteDelay = num(t0.delay, 1);
   /** The movement key of her current attack notes (the client's projectile of the ability she attacks with). @param {Unit} unit @param {boolean} [blank] */
-  const modeOf = (unit, blank = false) => (s3On(unit) ? 's3' : sid === 'skchr_oblvns_2' ? (unit.mem.timbre === 'organ' ? 'organ' : 'piano') : blank ? 'talent' : 'base');
+  const modeOf = (unit, blank = false) => (s3On(unit) ? 's3' : S2 ? (unit.mem.timbre === 'organ' ? 'organ' : 'piano') : blank ? 'talent' : 'base');
+  const S2 = sid === 'skchr_oblvns_2';
   const skillNoRangedCut = !!(chess?.talents ?? []).find((t) => t && t.index === 0)?.fromModule; // LOR-Y stage 2+
+  /** LOR-Y's 技能期间: a skill runs, or S2 is equipped (header). @param {Unit} unit */
+  const duringSkill = (unit) => S2 || !!unit.skill?.active;
   /** @param {Unit} unit */
   const s3On = (unit) => !!unit.skill?.active && unit.skill.id === 'skchr_oblvns_3';
   /** @param {Battle} battle @param {Unit} unit */
@@ -186,7 +191,7 @@ function sakiko(bb, chess, def) {
   /** @param {Battle} battle @param {Unit} unit */
   const inFever = (battle, unit) => feverOf(battle, unit).until > battle.time;
   /** S2's Fever modes: every attack a second spell (FEVER_GAP). @param {Battle} battle @param {Unit} unit */
-  const feverTwice = (battle, unit) => sid === 'skchr_oblvns_2' && inFever(battle, unit);
+  const feverTwice = (battle, unit) => S2 && inFever(battle, unit);
   /** @param {Battle} battle @param {Unit} unit */
   const startFeverIfFull = (battle, unit) => {
     const f = feverOf(battle, unit);
@@ -375,7 +380,7 @@ function sakiko(bb, chess, def) {
     /** @param {number} amount */
     const blankHit = (amount) => (/** @type {Unit} */ t) => {
       const dm = prof.dmgMul;
-      const cut = skillNoRangedCut && unit.skill?.active ? 1 : num(typeof dm === 'function' ? dm(battle, /** @type {ProfiledUnit} */ (unit), t) : dm, 1);
+      const cut = num(typeof dm === 'function' ? dm(battle, /** @type {ProfiledUnit} */ (unit), t) : dm, 1);
       for (let h = 0; h < hits && t.alive; h++) battle.dealDamage(unit, t, { amount: amount * cut, type, isAttack: true, expect: { cached }, tags: ['note', 'blankNote'], k: [] });
     };
     const blankMode = modeOf(unit, true);
@@ -433,13 +438,19 @@ function sakiko(bb, chess, def) {
         },
         ...recastInFever,
       },
-      // 满月的舞会: a cast switches the timbre (piano first)
+      // 满月的舞会: a cast flips the toggle and switches the timbre (piano first)
       skchr_oblvns_2: {
         kind: 'instant',
+        // `_CheckToggleSkill`: toggled, the automatic operations cast it no more; nor in Fever (oblvns_s_2[fever_eff]: SKILL_NOT_ACTIVATABLE)
+        castCheck: ({ battle, unit }) => !unit.mem.toggled && !inFever(battle, unit),
         // the cast's clip (render): `_beginAnim "Skill_2_Trans_B"`, which the piano mode (S2_Atk) pairs to Skill_2_Trans_A
         castVariant: ({ unit }) => (unit.mem.timbre === 'organ' ? 'fromOrgan' : null),
         onStart({ battle, unit }) {
           startFeverIfFull(battle, unit);
+          unit.mem.toggled = !unit.mem.toggled;
+          // oblvns_s_2[switch]: a cast that sets the Fever off keeps the timbre (S2_Atk → S2_Fever, S2_AttackSpeed →
+          // S2_Fever_Mag), and the Fever's end gives that timbre's own mode back
+          if (inFever(battle, unit)) return;
           unit.mem.timbre = unit.mem.timbre === 'piano' ? 'organ' : 'piano';
           unit.mem.applyTimbre?.();
           // the organ is a model form (charpack S2_AttackSpeed / S2_Fever_Mag: Idle→Skill_2_Idle_B, Attack→Skill_2_Loop_B;
@@ -494,14 +505,12 @@ function sakiko(bb, chess, def) {
         }, { owner: unit });
         // the notes fly every step here (owner-bound hooks stay after she leaves: tracing notes still land)
         battle.on('tick', () => { noteStep(battle, unit, battle.dt); }, { owner: unit });
-        // LOR-Y stage 2+: "技能期间远程攻击不再降低攻击力" — undo the trait's ranged cut on her attacks while a skill runs
-        if (skillNoRangedCut) battle.on('hit', (c) => {
-          const d = c.dmg;
-          if (c.source !== unit || !d?.isAttack || !unit.skill?.active || d.tags?.includes('note')) return;
-          const dm = unit.profile?.dmgMul;
-          const m = num(typeof dm === 'function' ? dm(battle, unit, c.target) : dm, 1);
-          if (m > 0 && m < 1) d.amount /= m;
-        }, { owner: unit });
+        // LOR-Y stage 2+: "技能期间远程攻击不再降低攻击力" — no cut by the trait during a skill (the scale of the attack itself:
+        // a damage that is not hers from the trait has nothing to undo)
+        const cut = unit.profile?.dmgMul;
+        if (skillNoRangedCut && typeof cut === 'function') {
+          unit.profile = { .../** @type {ProfiledUnit['profile']} */ (unit.profile), dmgMul: (/** @type {Battle} */ b, /** @type {ProfiledUnit} */ u, /** @type {Unit} */ t) => (duringSkill(u) ? 1 : cut(b, u, t)) };
+        }
         battle.every(0.25, () => {
           const n = Math.min(maxNotes, noteCount(unit));
           if (unit.mem.notes === n) return;
@@ -537,12 +546,22 @@ function sakiko(bb, chess, def) {
           else if (!want && has) battle.removeBuff?.(unit, 'oblvns:mod');
         }, { owner: unit });
       }
-      if (sid === 'skchr_oblvns_2') {
+      if (S2) {
         // the timbre (piano by default once she is on the field): mods + damage type (Fever's second note: FEVER_GAP).
         // local patch 2026-10-06: the damage type lives on her own profile (a copy of the resolved one, like
         // tier5.js) — ai.js performAttack never reads back a `beforeAttack` ctx.profile, so organ stayed phys and the
         // Fever double hit never happened. Re-applied when Battle._setupUnit resolves a fresh profile.
         unit.mem.timbre = 'piano';
+        unit.mem.toggled = false;
+        // every deployment is a new character (`ToggleSkill.OnInit`: not toggled, her default mode): the piano again
+        battle.on('deploy', (c) => {
+          if (c.unit !== unit || c.move) return;
+          unit.mem.timbre = 'piano';
+          unit.mem.toggled = false;
+          unit.mem.timbreKey = null;   // (its buff went with her last life)
+          if (unit.form) { unit.form = null; battle.fx('spGain', { x: unit.x, y: unit.y, id: unit.id, form: null }); }
+          unit.mem.applyTimbre?.();
+        }, { owner: unit });
         // every step (scheduled phase, before the allies attack) and at once when S2 switches (review 2026-10-06: at
         // 0.2 s the first attacks after a switch kept the old damage type)
         const applyTimbre = unit.mem.applyTimbre = () => {

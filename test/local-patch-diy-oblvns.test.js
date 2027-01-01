@@ -158,6 +158,105 @@ describe('丰川祥子 notes: where they leave and what they trace (docs/rules/s
   });
 });
 
+describe('丰川祥子 S2 满月的舞会: a toggle the automatic operations cast once a deployment (docs/rules/diy.md 「사키코 S2」)', () => {
+  const field = (pos = [10, 6]) => {
+    const h = makeBattle({ seed: 5, timeLimit: 400, autoFinish: false, captureNoisy: true, defs: { enemies: { enemy_post: POST } },
+      flags: { dpPerSec: 0, dpMax: 999 }, units: [op({ sk: 1 })] });
+    h.step();
+    const u = h.unit(1);
+    const e = h.spawn('enemy_post', { pos });
+    return { h, u, e, casts: () => h.hooksOf('skillStart').filter((x) => x.unit === u).length };
+  };
+  const timbre = (u) => u.buffs.filter((b) => b.key === 'oblvns:timbre').map((b) => b.mods);
+
+  test('her SP fills again after the cast and stays full: no second cast, no skill running', () => {
+    const { h, u, casts } = field();
+    const bb = u.skill.bb;
+    assert.deepEqual(timbre(u), [{ atkPct: bb['attack@atk'] }]);
+    h.run(60);
+    assert.equal(casts(), 1);
+    assert.equal(u.form, 'organ');
+    assert.deepEqual(timbre(u), [{ aspd: bb['attack@attack_speed'] }]);
+    assert.equal(u.profile.dmgType, 'arts');
+    assert.ok(u.skill.ready && !u.skill.active && u.skill.sp === u.skill.spCost, `SP ${u.skill.sp}/${u.skill.spCost}`);
+    assert.equal(h.b.errors.length, 0, h.b.errors[0]?.error?.message);
+  });
+
+  test('a redeployment is a new character: the piano again with its ATK, then one more cast', () => {
+    const { h, u, casts } = field();
+    h.runUntil(() => casts() === 1, 30);
+    h.run(1);
+    h.b.retreat(u, { reason: 'retreat' });
+    h.run(1);
+    assert.ok(h.b.redeploy(u), 'redeployed');
+    assert.equal(u.mem.timbre, 'piano');
+    assert.equal(u.form, null);
+    h.step();
+    assert.deepEqual(timbre(u), [{ atkPct: u.skill.bb['attack@atk'] }]);
+    assert.equal(u.profile.dmgType, 'phys');
+    h.run(40);
+    assert.equal(casts(), 2);
+    assert.equal(u.form, 'organ');
+    assert.deepEqual(timbre(u), [{ aspd: u.skill.bb['attack@attack_speed'] }]);
+  });
+
+  test('a cast from another operator\'s buff (TriggerSkill) does not ask the toggle: back to the piano, and the automatic cast follows', () => {
+    const { h, u, casts } = field();
+    h.runUntil(() => casts() === 1 && u.skill.ready, 40);
+    assert.ok(u.skill.activate('tocka'));
+    assert.ok(h.runUntil(() => casts() === 2, 1), 'its begin clip played');
+    assert.equal(u.mem.timbre, 'piano');
+    assert.ok(h.runUntil(() => casts() === 3, 40), 'switched on again');
+    assert.equal(u.mem.timbre, 'organ');
+  });
+
+  test('a cast that sets the Fever off keeps the piano, in the Fever and after it', () => {
+    const { h, u, e, casts } = field();
+    for (let i = 0; i < 200; i++) h.b.dealDamage(u, e, { amount: 1, type: 'true' });   // the gauge: +3 each, 450 full
+    assert.ok(h.runUntil(() => casts() === 1, 30));
+    h.run(40);
+    assert.equal(h.eventsOf('fx').filter((x) => x[1] === 'sunBurst').length, 1, 'the Fever began with the cast');
+    assert.equal(casts(), 1, 'toggled: no cast in the Fever, none after it');
+    assert.equal(u.mem.timbre, 'piano');
+    assert.equal(u.form ?? null, null);
+  });
+
+  test('LOR-Y stage 2+: S2 equipped always counts as 技能期间 — her notes are not cut to 80 %', () => {
+    const { h, u } = field();
+    h.b.addBuff(u, { key: 'test:pen', duration: Infinity, mods: { defIgnorePct: 1, resIgnorePct: 1 } });
+    h.step();
+    const atk = u.s.atk;
+    assert.ok(h.runUntil(() => h.hooksOf('damaged').some((x) => x.source === u), 20));
+    const hit = h.hooksOf('damaged').find((x) => x.source === u);
+    assert.ok(Math.abs(hit.amount - atk) <= 1, `${hit.amount} = her whole ATK ${atk}`);
+  });
+});
+
+describe('丰川祥子 S2 through the real match path', () => {
+  test('m04: one cast in the whole battle, the organ to its end, the bar full again', async () => {
+    const { createBattleFromSpec } = await import('../server/sim/spec.js');
+    const { specOf } = await import('./match/harness.js');
+    const { pickField } = await import('./helpers/diyPickMatch.js');
+    const { m, ps } = pickField(pickOf(false, 1), { slot: 'chess_char_6_diy1_a', tile: [10, 7], round: 3 });
+    const b = createBattleFromSpec(JSON.parse(JSON.stringify(specOf(m, ps))), m.ds);
+    b.start();
+    const u = b.allyUnits.find((x) => x.kind === 'op');
+    assert.equal(u.def.charId, CHAR);
+    let casts = 0, full = 0;
+    const forms = new Set();
+    b.on('skillStart', (c) => { if (c.unit === u) casts++; });
+    while (!b.finished && b.time < 200) {
+      b.step();
+      if (casts && u.alive && u.skill.ready) { full++; forms.add(u.form); }
+    }
+    assert.equal(casts, 1);
+    assert.ok(full > 30, `a full bar for ${full} ticks without a cast`);
+    assert.deepEqual([...forms], ['organ']);
+    assert.equal(b.errors.length, 0, b.errors[0]?.error?.message);
+    m.dispose?.();
+  });
+});
+
 describe('丰川祥子 S1 through the real match path: note 1 leaves counter-clockwise of her facing', () => {
   // the client's LitePhysicsUtil.Rotate about (0,0,−1): the first, 1.0× note (a = −13.125°) turns to the left of
   // her facing (maintainer decision 2026-10-11, [추정: battle world y = screen up]; until then the fan was mirrored)

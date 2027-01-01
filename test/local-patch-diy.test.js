@@ -295,15 +295,14 @@ describe('선발 kits (server/sim/content/kits/ops/op-wang / chen3 / wisdel / ob
     assert.equal(h.b.errors.length, 0);
   });
 
-  test('丰川祥子: S2 switches the timbre on each cast', () => {
+  test('丰川祥子 S2: cast once, the organ for the rest of the deployment (docs/rules/diy.md 「사키코 S2」)', () => {
     const h = battle('oblvns', 1, 10, 4, [], 30);
-    const casts = h.hooksOf('skillStart').filter((x) => x.unit === h.unit(1)).length;
-    assert.ok(casts >= 1);
-    assert.equal(h.unit(1).mem.timbre, casts % 2 ? 'organ' : 'piano');
-    // the model: the organ is a form, each cast's clip variant names the timbre it leaves (render/units.js FORMS)
-    assert.equal(h.unit(1).form ?? null, casts % 2 ? 'organ' : null);
-    const on = h.eventsOf('skill').filter((e) => e[1] === h.unit(1).id && e[2] === 1).map((e) => e[3] ?? null);
-    assert.deepEqual(on, on.map((_, i) => (i % 2 ? 'fromOrgan' : null)));
+    const u = h.unit(1);
+    assert.equal(h.hooksOf('skillStart').filter((x) => x.unit === u).length, 1);
+    assert.equal(u.mem.timbre, 'organ');
+    // the model: the organ is a form; the cast's clip is the piano's (render/units.js FORMS)
+    assert.equal(u.form, 'organ');
+    assert.deepEqual(h.eventsOf('skill').filter((e) => e[1] === u.id && e[2] === 1).map((e) => e[3] ?? null), [null]);
   });
 
   test('丰川祥子 S1: the 8 notes fan ±angle·(2·ratio − 1) around her facing (client BasicMovement._InitDirectionByStart, angle 15 → ±13.125°), note 1 to the left (counter-clockwise)', async () => {
@@ -488,9 +487,9 @@ describe('선발 kits (server/sim/content/kits/ops/op-wang / chen3 / wisdel / ob
       assert.ok(withMod > without * 1.1, `${withMod} vs ${without}`);
     });
 
-    test('S2 满月的舞会: organ attacks deal arts damage; in Fever every attack is two notes 0.2 s × swing scale apart, one hit each', () => {
+    test('S2 满月的舞会: piano attacks deal physical, organ attacks arts damage; in Fever every attack is two notes 0.2 s × swing scale apart, one hit each', () => {
       // docs/rules/diy.md 「사키코 S2」 Fever: charpack S2_Fever / S2_Fever_Mag attacks have `_additionalTimes` 1, `_triggerDelta` 0.2
-      const h = makeBattle({ seed: 5, timeLimit: 210, captureNoisy: true, units: [op('oblvns', { sk: 1, row: 10, col: 4 })],
+      const h = makeBattle({ seed: 5, timeLimit: 90, captureNoisy: true, units: [op('oblvns', { sk: 1, row: 10, col: 4 })],
         enemies: [{ key: ENEMY, time: 0, route: 0, count: 160, interval: 1 }, { key: ENEMY, time: 0.5, route: 1, count: 160, interval: 1 }] });
       const u = h.unit(1);
       const births = [], fevers = [], strikes = new Map();
@@ -505,12 +504,19 @@ describe('선발 kits (server/sim/content/kits/ops/op-wang / chen3 / wisdel / ob
         if (src === u && d?.isAttack && d.attackId && !d.tags?.includes('note')) (strikes.get(d.attackId) || strikes.set(d.attackId, []).get(d.attackId)).push(h.b.time);
         return dd(src, t, d);
       };
-      h.run(200);
+      // a full gauge before her one cast (+3 a damage instance, 450): the cast sets the Fever off and the piano stays
+      assert.ok(h.runUntil(() => h.b.enemies.some((e) => e.alive), 5));
+      const foe = h.b.enemies.find((e) => e.alive);
+      for (let i = 0; i < 150; i++) dd(u, foe, { amount: 1, type: 'true' });
+      h.run(60);
       assert.equal(h.b.errors.length, 0);
       const atk = h.hooksOf('damaged').filter((x) => x.source === u && x.dmg?.isAttack && !x.dmg.tags?.includes('note'));
-      assert.ok(atk.some((x) => x.type === 'arts'), 'organ: arts');
-      assert.ok(atk.some((x) => x.type === 'phys'), 'piano: phys');
-      assert.ok(h.eventsOf('fx').some((e) => e[1] === 'sunBurst'), 'Fever reached');
+      assert.ok(atk.length > 0 && atk.every((x) => x.type === 'phys'), 'piano: phys');
+      assert.equal(fevers.length, 1, 'one Fever');
+      const plain = solo({}, 1, { enemies: [{ key: ENEMY, time: 0, route: 0, count: 40, interval: 1 }, { key: ENEMY, time: 0.5, route: 1, count: 40, interval: 1 }], secs: 40 });
+      const organ = plain.hooksOf('damaged').filter((x) => x.source === plain.unit(1) && x.dmg?.isAttack && !x.dmg.tags?.includes('note'));
+      assert.equal(plain.unit(1).mem.timbre, 'organ');
+      assert.ok(organ.some((x) => x.type === 'arts'), 'organ: arts');
       assert.ok(births.every((n) => n.w === 1), 'every S2 note is one note (no two-hit note)');
       const inFever = (t) => fevers.some((f) => t >= f && t < f + 20);
       const gaps = (list) => list.slice(1).map((n, i) => n.t - list[i].t);
