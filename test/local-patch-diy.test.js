@@ -161,8 +161,7 @@ describe('선발 picks on upstream 自选 (shared/local-diy.js, server/lobby.js 
     assert.equal(noteEffects('base'), null, 'without the plays: none (her arrow stays)');
     assert.deepEqual(Object.keys(NOTE_FX).sort(), Object.keys(OBLVNS_NOTE).sort(), 'one effect per sim note mode');
     for (const [k, f] of Object.entries(OBLVNS_NOTE)) {
-      for (const p of ['free', 'track', 'turn']) assert.equal(NOTE_FLIGHT[k][p], f[p], `${k}.${p}`);
-      assert.equal(NOTE_FLIGHT[k].sine ?? 0, f.sine ?? 0, `${k}.sine`);
+      for (const p of ['free', 'up', 'top', 'sine', 'track', 'turn', 'ease']) assert.equal(NOTE_FLIGHT[k][p], f[p], `${k}.${p}`);
     }
     const idx = path.join(ROOT, 'public/assets/local/fx/index.json');
     const plays = path.join(ROOT, 'public/assets/local/fx/plays.json');

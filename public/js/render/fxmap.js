@@ -136,15 +136,15 @@ export const NOTE_FX = Object.freeze(/** @type {Record<string, Readonly<{ shots:
   s3: note('projectile_chr_oblvns_s3_phy'),
   s3m: note('projectile_chr_oblvns_s3_mag'),
 }));
-/** @typedef {{ free: number, sine?: number, track: number, turn: number, pass?: { speed: number, time: number } }} NoteFlight */
+/** @typedef {{ free: number, up?: number, top?: number, sine?: number, track: number, turn: number, ease?: number, pass?: { speed: number, time: number } }} NoteFlight */
 export const NOTE_FLIGHT = Object.freeze(/** @type {Record<'base' | 'talent' | 's1' | 'piano' | 'organ' | 's3' | 's3m', NoteFlight>} */ ({
   base: { free: 2.0, track: 2.0, turn: 5 },
   talent: { free: 1.3, sine: 0.3, track: 2.0, turn: 7 },
-  s1: { free: 1.7, track: 2.2, turn: 5 },
-  piano: { free: 1.9, sine: 0.4, track: 3.5, turn: 15, pass: { speed: 3.0, time: 0.5 } },
-  organ: { free: 0.7, sine: 0.15, track: 1.0, turn: 2.5 },
-  s3: { free: 0.8, sine: 0.5, track: 1.3, turn: 7.5 },
-  s3m: { free: 0.8, sine: 0.5, track: 1.3, turn: 7.5 },
+  s1: { free: 1.7, up: 0.04, top: 2.0, track: 2.2, turn: 5 },
+  piano: { free: 1.9, sine: 0.4, track: 3.5, turn: 15, ease: 1, pass: { speed: 3.0, time: 0.5 } },
+  organ: { free: 0.7, sine: 0.15, track: 1.0, turn: 2.5, ease: 1 },
+  s3: { free: 0.8, sine: 0.5, track: 1.3, turn: 7.5, ease: 1 },
+  s3m: { free: 0.8, sine: 0.5, track: 1.3, turn: 7.5, ease: 1 },
 }));
 /**
  * Trail / hit prefab of a note (`fan` 1–8: the S1 note's own projectile) from `plays` (the loaded plays.json). null for an

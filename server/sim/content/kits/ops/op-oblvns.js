@@ -12,8 +12,8 @@
 // Notes (local patch 2026-10-06, EN client [uc]projectiles.ab projectile_chr_oblvns* + PRTS 备注; NOTE below): every
 // note is simulated here (noteStep) — the engine projectile of a normal attack is taken over (its own onHit = the
 // engine's resolveHit lands when the note arrives, with the ATK cached at the shot), skill / blank notes are the kit's. A note flies free (her facing ±20°,
-// S1: a ±angle fan) for ≥ `switch` s, then traces its target (the attack's target; else the nearest selectable enemy within
-// `seek` tiles of the NOTE, searched every `tick` s — PRTS "选择自身一定范围内距离音符自身最近的可选目标"); a target that
+// S1: a ±angle fan) for ≥ `switch` s, then traces its target's hit point (the attack's target; else the nearest selectable enemy
+// within `seek` tiles of the NOTE, searched every `tick` s — PRTS "选择自身一定范围内距离音符自身最近的可选目标"); a target that
 // dies sends it back to free flight. It ends on a hit, after `delay` (talent bb, client passby_delay 1 s) continuous s
 // outside her attack range without a target (PRTS "音符位于自身攻击范围外时，若连续1s以上不存在跟踪目标则消失" — so notes
 // fly past the range edge before they go). No timed lifetime: the prefabs' `_lifeTime` 10 has `_lifeTimeType` 2, a type
@@ -37,18 +37,18 @@
 // S2 满月的舞会 (a mode, no duration): piano (start: ATK +attack@atk, phys) ↔ organ (ASPD +attack@attack_speed, arts);
 // each cast switches. The official client casts it once here (a `ToggleSkill`, whose cast flips `toggled`, and
 // `AutoChessBattleTrigger._DoDefaultCheck` → `_CheckToggleSkill` refuses a toggled one: piano → organ for good) — held
-// back for now: the organ notes (NOTE.organ, turn 2.5 at 1.0 tiles/s) circle a target nearer than their turning circle
-// without reaching it, so a lasting organ would stop hitting what stands near her [추정·미조사: the client's tracing
-// steering is not checked] (docs/rules/diy.md 「사키코 S2」).
+// back for now (maintainer decision 2026-10-29, docs/rules/diy.md 「사키코 S2」).
 
 import { COLS, FATAL_PRIO } from '../../../constants.js';
 import { dirVec } from '../../../dir.js';
 import { sortEnemyTargets, canTargetEnemy } from '../../../targeting.js';
-import { attackTiming, laterSpell } from '../../../ai.js';
+import { attackTiming, laterSpell, shotEnd } from '../../../ai.js';
+import { shotEnds } from '../../../../../shared/shotFlight.js';
 import { talentBb, alliesInGridOf, installAura, onDamagedOrVoid, instantKind } from '../shared/tier1.js';
 import { hypot, atan2, sin, cos } from '../../../detmath.js';
 import { live, selectedSkill, skillGridOf, enemiesIn, ANY } from '../shared/tier6.js';
 import { finite as num } from '../../../../../shared/values.js';
+import { REACH, CLIENT_TICK } from '../../../projectiles.js';
 /** @import { KitFns, KitFn, KitSkill } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -102,22 +102,22 @@ const S1_GAP = Object.freeze({ multi: 0.1, always: 0.04 });
  */
 const S3_GAP = Object.freeze({ piano: 0.1, blank: 0.2, organ: 0.05, organAfterBlank: 0.1 });
 /**
- * Note flight per client projectile prefab (tiles/s, s): `free` the free-flight speed (`sine`: its 扩张正弦 amplitude,
- * drawn by the client only — the sim flies straight), tracing at `track` turning `turn`/s (direction lerp; PRTS "转向速度
- * 7/30每帧" = 7 at 30 fps), free for ≥ `switch` s, target search every `tick` s within `seek` tiles of the note (PRTS
- * 跟踪范围半径), hit within `hit` tiles (piano: its 0.8 collision; others 0.1 — the client's tracing movement
- * AdvancedMovement.DoCheckReachedInternal reaches its target within 0.1; until 2026-10-10 0.2 [ASSUMED]), `fx` the client trail.
+ * Note flight per client projectile prefab (tiles/s, s): `free` the free-flight speed (growing `up`/s to `top`: S1's
+ * `_useDynamicSpeed`; `sine`: its 扩张正弦 amplitude, drawn by the client only — the sim flies straight), tracing at `track`
+ * turning `turn`/s (noteSteer; PRTS "转向速度 7/30每帧" = 7 at 30 fps; `ease` its second easing), `switch` / `tick` the
+ * controller's `_switchToTracingTime` / `_tickTime` (noteStep), target search within `seek` tiles of the note (PRTS
+ * 跟踪范围半径), `aim` where the tracing starts along muzzle → target, not her → target turned by the arc (spawnNote).
  * base = projectile_chr_oblvns (an attack with a target), talent = _talent (持续攻击 without a skill), s1 = _s1_1…8,
  * piano = _s2 / _s2_t, organ = _s2_slow / _s2_slow_t, s3 = _s3_phy (piano), s3m = _s3_mag (organ, the same movement).
  */
 const NOTE = Object.freeze({
-  base: { free: 2.0, track: 2.0, turn: 5, switch: 0.1, tick: 0.4, seek: 1.0, hit: 0.1 },
-  talent: { free: 1.3, sine: 0.3, track: 2.0, turn: 7, switch: 0.1, tick: 0.4, seek: 1.0, hit: 0.1 },
-  s1: { free: 1.7, track: 2.2, turn: 5, switch: 0.6, tick: 0.2, seek: 1.0, hit: 0.1 },
-  piano: { free: 1.9, sine: 0.4, track: 3.5, turn: 15, switch: 0.4, tick: 0.2, seek: 0.8, hit: 0.8 },
-  organ: { free: 0.7, sine: 0.15, track: 1.0, turn: 2.5, switch: 0.4, tick: 0.4, seek: 1.0, hit: 0.1 },
-  s3: { free: 0.8, sine: 0.5, track: 1.3, turn: 7.5, switch: 0.8, tick: 0.4, seek: 1.0, hit: 0.1 },
-  s3m: { free: 0.8, sine: 0.5, track: 1.3, turn: 7.5, switch: 0.8, tick: 0.4, seek: 1.0, hit: 0.1 },
+  base: { free: 2.0, track: 2.0, turn: 5, switch: 0.1, tick: 0.4, seek: 1.0 },
+  talent: { free: 1.3, sine: 0.3, track: 2.0, turn: 7, switch: 0.1, tick: 0.4, seek: 1.0 },
+  s1: { free: 1.7, up: 0.04, top: 2.0, track: 2.2, turn: 5, switch: 0.6, tick: 0.2, seek: 1.0 },
+  piano: { free: 1.9, sine: 0.4, track: 3.5, turn: 15, ease: 1, switch: 0.4, tick: 0.2, seek: 0.8 },
+  organ: { free: 0.7, sine: 0.15, track: 1.0, turn: 2.5, ease: 1, switch: 0.4, tick: 0.4, seek: 1.0 },
+  s3: { free: 0.8, sine: 0.5, track: 1.3, turn: 7.5, ease: 1, switch: 0.8, tick: 0.4, seek: 1.0, aim: 'muzzle' },
+  s3m: { free: 0.8, sine: 0.5, track: 1.3, turn: 7.5, ease: 1, switch: 0.8, tick: 0.4, seek: 1.0, aim: 'muzzle' },
 });
 /**
  * Free-flight spread around her facing (PRTS: "自身朝向左20°至右20°范围内，随机一个角度"). Skill notes too: the S2 / S3
@@ -137,12 +137,32 @@ const NOTE_BORN = new Set(['talent', 'piano', 'organ', 's3', 's3m']);
  */
 export const noteSound = (n, e) => (e === 'hit' ? { k: `oblvns:${n.mode}` }
   : e === 'born' && (n.blank || n.mode === 's3m') && NOTE_BORN.has(n.mode) ? { k: `oblvns:${n.mode}Born` } : null);
+/** A free note's speed at `age` s. @param {{ free: number, up?: number, top?: number }} mv @param {number} age */
+const noteFree = (mv, age) => (mv.up ? Math.min(mv.top ?? Infinity, mv.free + mv.up * age) : mv.free);
+/**
+ * One step of a tracing note toward (px, py) (AdvancedMovement.OnTick, TRACE_TARGET_WITH_SPEED with `_addInertia`): its direction
+ * moves toward the target's by `turn` × dt and is NOT made a unit vector again, so a note slows down in a turn and always
+ * comes in — one kept at full speed circles a target nearer than its turning circle for good. `ease` (no
+ * `_skipSmoothLerpDirection`): a direction that turned past a right angle in the step is kept back (× dt). True when it
+ * has reached the point (REACH; the piano notes' 0.8 collider — a SelectorHitBehaviour, `_hitPasserby` 0, no
+ * `_waitFirstPeriod` — strikes at once when they have reached it, no sooner).
+ * @param {{ x: number, y: number, tx: number, ty: number }} n @param {{ track: number, turn: number, ease?: number }} mv
+ * @param {number} px @param {number} py @param {number} dt
+ */
+function noteSteer(n, mv, px, py, dt) {
+  const rx = px - n.x, ry = py - n.y, d = hypot(rx, ry), k = Math.min(1, mv.turn * dt);
+  const ox = n.tx, oy = n.ty, ux = d > 0 ? rx / d : 0, uy = d > 0 ? ry / d : 0;
+  n.tx += (ux - ox) * k; n.ty += (uy - oy) * k;
+  if (mv.track * dt >= d) { n.x = px; n.y = py; } else { n.x += n.tx * mv.track * dt; n.y += n.ty * mv.track * dt; }
+  if (mv.ease && n.tx * ox + n.ty * oy < 0) { n.tx = ox + (n.tx - ox) * dt; n.ty = oy + (n.ty - oy) * dt; }
+  return hypot(px - n.x, py - n.y) <= REACH;
+}
 /** The note flight table (render/fxmap.js NOTE_FLIGHT draws with a copy; test/local-patch-diy.test.js compares them). */
 export const OBLVNS_NOTE = NOTE;
 /** @typedef {keyof typeof NOTE} NoteMode */
 /**
- * @typedef {{ id: number, mode: NoteMode, x: number, y: number, dx: number, dy: number, age: number, state: string,
- *   target: Unit | null, seekT: number, outT: number, w: number, hit: (t: Unit, n: OblvnsNote) => unknown, fan: number, blank: boolean }} OblvnsNote
+ * @typedef {{ id: number, mode: NoteMode, x: number, y: number, dx: number, dy: number, tx: number, ty: number, px: number, py: number, age: number, state: string,
+ *   target: Unit | null, own: boolean, tickT: number, outT: number, w: number, hit: (t: Unit, n: OblvnsNote) => unknown, fan: number, blank: boolean }} OblvnsNote
  */
 
 /** @type {KitFn} */
@@ -192,34 +212,77 @@ function sakiko(bb, chess, def) {
     };
     battle.after(0.05, tryCast, { owner: unit });
   } };
-  // ---- notes (local patch 2026-10-06): see the header. A note: { id, mode, x, y, dx, dy, age, state 'free'|'track',
-  // target, seekT, outT, w (count: 2 = a two-hit note), hit(target) }
+  // ---- notes: see the header. A note: { id, mode, x, y, dx, dy (its free flight's direction), tx, ty (its tracing movement's),
+  // px, py (where its target's hit point was last), age, state 'free'|'track', target, own (the target is the attack's: kept between
+  // searches), tickT, outT, w (count: 2 = a two-hit note), hit(target) }
   /** @param {Unit} unit @returns {OblvnsNote[]} */
   const notesOf = (unit) => unit.mem.noteList || (unit.mem.noteList = []);
   /** @param {Battle} battle @param {Unit} unit @param {OblvnsNote} n @param {string} e @param {Record<string, unknown> | null} [extra] */
   const noteFx = (battle, unit, n, e, extra = null) => battle.fx('oblvnsNote', {
-    x: n.x, y: n.y, id: unit.id, n: n.id, e, m: n.mode, a: Math.round((atan2(n.dy, n.dx) * 180) / Math.PI),
+    x: n.x, y: n.y, id: unit.id, n: n.id, e, m: n.mode, a: Math.round((n.state === 'track' ? atan2(n.ty, n.tx) : atan2(n.dy, n.dx)) * 180 / Math.PI),
     ...(n.target ? { t: n.target.id } : null), ...(n.w > 1 ? { w: n.w } : null), ...(n.fan ? { i: n.fan } : null), ...(n.blank ? { b: 1 } : null),
     ...noteSound(n, e), ...extra,
   });
+  /** Where a note tracing `t` flies: `t`'s hit point on the board (Entity.hitMountPoint); a bare place itself. @param {Unit} unit @param {Unit | { x: number, y: number }} t */
+  const hitSpot = (unit, t) => { if (!('side' in t)) return [t.x, t.y]; const { to } = shotEnds(null, unit, shotEnd(t)); return [t.x + to[0], t.y + to[1]]; };
   /**
-   * A new note from her position: `deg` its free-flight heading off her facing (default: random ±NOTE_ARC), `target`
-   * the attack's target (traced after the free flight), `hit(target)` its damage, `w` how many notes it stands for, `blank`
-   * a 持续攻击 note (fx `b` 1: its birth sounds its projectile's BORN, noteSound).
-   * @param {Battle} battle @param {Unit} unit @param {{ mode: NoteMode, target?: Unit  |  null, hit: (t: Unit, n: OblvnsNote) => unknown, w?: number, deg?: number  |  null, fan?: number, blank?: boolean }} opts
+   * A new note from her muzzle (MUZZLE and SPECIAL_3 are one spot that stands still in every clip of hers, so the Default mode's
+   * `from` serves all — test/sim/mount-points.test.js): `deg` its free-flight heading off her facing (default: random
+   * ±NOTE_ARC), `target` the attack's target (traced after the free flight), `hit(target)` its damage, `w` how many notes it
+   * stands for, `blank` a 持续攻击 note (fx `b` 1: its birth sounds its projectile's BORN, noteSound).
+   * Its tracing movement keeps a direction of its own, set at the birth (BasicMovement._InitDirectionByStart; the switch to it
+   * inherits nothing): her → its target, turned by the arc as the free flight's is, or muzzle → target (NOTE `aim`). `lost`: the
+   * target that was gone by then, or the place it was at; neither: a tile of her range (MultiProjectileToTileAbility) [추정·미조사: an even pick].
+   * @param {Battle} battle @param {Unit} unit @param {{ mode: NoteMode, target?: Unit  |  null, lost?: Unit | { x: number, y: number } | null, hit: (t: Unit, n: OblvnsNote) => unknown, w?: number, deg?: number  |  null, fan?: number, blank?: boolean }} opts
    */
-  const spawnNote = (battle, unit, { mode, target = null, hit, w = 1, deg = null, fan = 0, blank = false }) => {
+  const spawnNote = (battle, unit, { mode, target = null, lost = null, hit, w = 1, deg = null, fan = 0, blank = false }) => {
     const [dr, dc] = dirVec(unit.dir);
-    const off = ((deg ?? (battle.rng() * 2 - 1) * NOTE_ARC) * Math.PI) / 180;
-    const base = atan2(dr, dc);
-    const n = { id: ++noteSeq, mode, x: unit.x, y: unit.y, dx: cos(base + off), dy: sin(base + off), age: 0, state: 'free',
-      target: target && target.alive ? target : null, seekT: 0, outT: 0, w, hit, fan, blank };
+    const arc = () => ((deg ?? (battle.rng() * 2 - 1) * NOTE_ARC) * Math.PI) / 180;
+    const head = atan2(dr, dc) + arc();
+    const foe = target ?? lost, keys = unit.rangeKeys ?? [];
+    const key = foe || !keys.length ? null : battle.rng.pick(keys);
+    const [px, py] = foe ? hitSpot(unit, foe) : key != null ? [key % COLS, Math.floor(key / COLS)] : [unit.x + dc, unit.y + dr];
+    const { from } = shotEnds(unit.def?.shot?.base, shotEnd(unit), { x: px, y: py });
+    const x = unit.x + from[0], y = unit.y + from[1];
+    const trace = 'aim' in NOTE[mode] ? atan2(py - y, px - x) : atan2(py - unit.y, px - unit.x) + arc();
+    const live0 = !!target && target.alive;
+    const n = { id: ++noteSeq, mode, x, y, dx: cos(head), dy: sin(head), tx: cos(trace), ty: sin(trace), px, py, age: 0, state: 'free',
+      target: live0 ? target : null, own: live0, tickT: 0, outT: 0, w, hit, fan, blank };
     notesOf(unit).push(n);
     noteFx(battle, unit, n, 'born');
     return n;
   };
   /** @param {Unit | null | undefined} t */
   const noteTargetOk = (t) => !!t && t.alive && !t.hidden && t.deployed !== false && canTargetEnemy(null, t, ANY);
+  /** The nearest selectable enemy within the note's reach. @param {Battle} battle @param {OblvnsNote} n */
+  const seekFoe = (battle, n) => {
+    let best = null, bd = Infinity;
+    for (const e of battle.foesInRadius(n.x, n.y, NOTE[n.mode].seek, true)) {
+      if (!noteTargetOk(e)) continue;
+      const d = hypot(e.x - n.x, e.y - n.y);
+      if (d < bd - 1e-9 || (Math.abs(d - bd) <= 1e-9 && best && e.spawnSeq < best.spawnSeq)) { bd = d; best = e; }
+    }
+    return best;
+  };
+  /**
+   * The note's controller (MovementSwitchControllerOblvns), at its birth and every `tick` s: a free note takes its target — the
+   * attack's, else the nearest one now — and traces it once `switch` s have passed; a tracing one whose target is gone flies
+   * free on along its tracing direction. Between two ticks it flies on to where the target was last.
+   * @param {Battle} battle @param {Unit} unit @param {OblvnsNote} n
+   */
+  const noteTick = (battle, unit, n) => {
+    if (n.state === 'track') {
+      if (noteTargetOk(n.target)) return;
+      n.state = 'free'; n.target = null; n.own = false; n.dx = n.tx; n.dy = n.ty;
+      // (the 扩张正弦 movements take the heading alone [추정·미조사: their calculator is not read])
+      const l = hypot(n.dx, n.dy);
+      if ('sine' in NOTE[n.mode] && l > 1e-6) { n.dx /= l; n.dy /= l; }
+      noteFx(battle, unit, n, 'free');
+      return;
+    }
+    if (!n.own || !noteTargetOk(n.target)) { n.own = false; n.target = seekFoe(battle, n); }
+    if (n.target && n.age >= NOTE[n.mode].switch) { n.state = 'track'; noteFx(battle, unit, n, 'track'); }
+  };
   /** One sim step of her notes (the 'tick' hook, after the projectiles phase). @param {Battle} battle @param {Unit} unit @param {number} dt */
   const noteStep = (battle, unit, dt) => {
     const list = /** @type {OblvnsNote[] | undefined} */ (unit.mem.noteList);
@@ -232,33 +295,19 @@ function sakiko(bb, chess, def) {
       const end = (e, extra) => { list.splice(i, 1); noteFx(battle, unit, n, e, extra); };
       if (!home && n.state !== 'track') { end('gone'); continue; }   // she left: only the tracing notes stay
       n.age += dt;
-      if (n.target && !noteTargetOk(n.target)) {   // its target is gone: free flight on in the current direction
-        n.target = null;
-        if (n.state === 'track') { n.state = 'free'; noteFx(battle, unit, n, 'free'); }
-        if (!home) { end('gone'); continue; }
-      }
-      if (!n.target && (n.seekT -= dt) <= 0) {
-        n.seekT = mv.tick;
-        let best = null, bd = Infinity;
-        for (const e of battle.foesInRadius(n.x, n.y, mv.seek, true)) {
-          if (!noteTargetOk(e)) continue;
-          const d = hypot(e.x - n.x, e.y - n.y);
-          if (d < bd - 1e-9 || (Math.abs(d - bd) <= 1e-9 && best && e.spawnSeq < best.spawnSeq)) { bd = d; best = e; }
-        }
-        n.target = best;
-      }
-      if (n.state === 'free' && n.target && n.age >= mv.switch) { n.state = 'track'; noteFx(battle, unit, n, 'track'); }
-      let speed = mv.free;
+      if ((n.tickT -= CLIENT_TICK) <= 0) { n.tickT += mv.tick; noteTick(battle, unit, n); }
       if (n.state === 'track') {
-        speed = mv.track;
-        const tx = /** @type {Unit} */ (n.target).x - n.x, ty = /** @type {Unit} */ (n.target).y - n.y, d = hypot(tx, ty);
-        if (d <= Math.max(mv.hit, speed * dt)) { const t = /** @type {Unit} */ (n.target); end('hit'); battle._safe(() => n.hit(t, n), 'oblvns.note', unit); continue; }
-        const k = Math.min(1, mv.turn * dt);
-        let ndx = n.dx + (tx / d - n.dx) * k, ndy = n.dy + (ty / d - n.dy) * k;
-        const l = hypot(ndx, ndy);
-        if (l > 1e-6) { n.dx = ndx / l; n.dy = ndy / l; } else { n.dx = tx / d; n.dy = ty / d; }
+        const on = noteTargetOk(n.target);
+        if (on) [n.px, n.py] = hitSpot(unit, /** @type {Unit} */ (n.target));
+        if (noteSteer(n, mv, n.px, n.py, dt)) {
+          if (!on) { end('gone'); continue; }   // (it reached where its lost target was: nobody to hit)
+          const t = /** @type {Unit} */ (n.target);
+          end('hit'); battle._safe(() => n.hit(t, n), 'oblvns.note', unit); continue;
+        }
+      } else {
+        const speed = noteFree(mv, n.age);
+        n.x += n.dx * speed * dt; n.y += n.dy * speed * dt;
       }
-      n.x += n.dx * speed * dt; n.y += n.dy * speed * dt;
       if (n.age >= NOTE_SAFETY) { end('gone'); continue; }   // the sim guard only (see the header)
       const inside = home && /** @type {NonNullable<typeof keys>} */ (keys).has(Math.round(n.y) * COLS + Math.round(n.x));
       n.outT = inside || n.target ? 0 : n.outT + dt;
@@ -281,7 +330,7 @@ function sakiko(bb, chess, def) {
     /** @param {Unit | null} target */
     const one = (target) => {
       const cached = unit.s.atk, amount = cached * num(bb['attack@atk_scale'], 1.8) * num(unit.s.atkScaleMul, 1);
-      spawnNote(battle, unit, { mode: 's3m', target: target && noteTargetOk(target) ? target : null,
+      spawnNote(battle, unit, { mode: 's3m', target: target && noteTargetOk(target) ? target : null, lost: target,
         hit: (t) => battle.dealDamage(unit, t, { amount, type: 'arts', isAttack: true, byAttack: false, expect: { cached }, tags: ['note'], k: [] }) });   // (GeneralAbilities: the GENERAL family)
     };
     const cast = () => {
@@ -428,18 +477,18 @@ function sakiko(bb, chess, def) {
           if (s3) s3Organ(battle, unit, 0);
           for (const p of mine) {
             // (no target: the swing's was gone at the strike — ai.js shootAt —, and the note flies free and seeks)
-            spawnNote(battle, unit, { mode, target: p.target, w, hit: (t, n) => p.onHit?.({ battle, projectile: p, target: t, x: n.x, y: n.y }) });
+            spawnNote(battle, unit, { mode, target: p.target, lost: { x: p.tx, y: p.ty }, w, hit: (t, n) => p.onHit?.({ battle, projectile: p, target: t, x: n.x, y: n.y }) });
             // S3: the RangedMulti's spell 2 (S3_GAP.piano × the swing's scale) — its own note, at the same target, the ATK cached as it leaves
             if (s3) laterSpell(battle, unit, S3_GAP.piano * attackTiming(unit).scale, () => {
               const again = { cachedAtk: { atk: unit.s.atk, atkScaleMul: unit.s.atkScaleMul } };
-              spawnNote(battle, unit, { mode, target: p.target && noteTargetOk(p.target) ? p.target : null,
+              spawnNote(battle, unit, { mode, target: p.target && noteTargetOk(p.target) ? p.target : null, lost: p.target,
                 hit: (t, n) => p.onHit?.({ battle, projectile: again, target: t, x: n.x, y: n.y }) });
             });
             // S2 in Fever: the spell 2 of the same attack (FEVER_GAP) — its own note, with the ATK cached as it leaves
             if (twice) laterSpell(battle, unit, FEVER_GAP * attackTiming(unit).scale, () => {
               const target = p.target && noteTargetOk(p.target) ? p.target : null;
               const again = { cachedAtk: { atk: unit.s.atk, atkScaleMul: unit.s.atkScaleMul } };
-              spawnNote(battle, unit, { mode, target, hit: (t, n) => p.onHit?.({ battle, projectile: again, target: t, x: n.x, y: n.y }) });
+              spawnNote(battle, unit, { mode, target, lost: p.target, hit: (t, n) => p.onHit?.({ battle, projectile: again, target: t, x: n.x, y: n.y }) });
             });
           }
         }, { owner: unit });

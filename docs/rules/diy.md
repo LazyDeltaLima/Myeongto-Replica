@@ -298,9 +298,8 @@
     처리 코드 `ToggleInternal`은 안 봄]).
     **사키코 S2** (2026-10-29 공식 클라에서 확인, 보류 — 관리자 결정 2026-10-29: 이 모드에서 잘 안 쓰는 스킬): 卫戍协议 자동 조작은 S2를 **한 번만** 켠다 — `ToggleSkill.DoCast`가 시전마다 `toggled`를
     뒤집고, `AutoChessBattleTrigger._DoDefaultCheck` → `_CheckToggleSkill`이 켜진 토글 스킬을 거절한다(피아노 → 오르간 뒤 그대로). 우리는 아직 시전마다
-    바꾼다: 오르간이 계속되면 오르간 음표(`NOTE.organ`, 추적 1.0칸/초·회전 2.5/초)가 회전 반경(약 0.4칸)보다 가까운 대상 둘레를 돌기만 하고 도착
-    0.1에 닿지 못해, 사키코 가까이 선 적을 못 맞힌다 **[추정·미조사: 공식 추적 이동의 방향 전환 계산을 안 읽음 — 같은 모델인지, 오르간 음표가 실제로
-    맞히는지]**. 보류를 풀면 그 확인 뒤 S2를 한 번만 켜는 토글로 바꾼다.
+    바꾼다. 보류의 까닭이던 「오르간 음표가 가까운 대상 둘레를 돌기만 한다」는 우리 추적 계산의 잘못이었고 2027-01-01에 고쳤다(아래 「음표의 추적」 —
+    이제 바로 옆의 적도 맞힌다). 보류를 풀면 S2를 한 번만 켜는 토글로 바꾼다.
     재능(2026-10-06, 나무위키 4.6 평가·PRTS 비고): 재능1 「지속 공격」 — 사거리에 적이 없어도 공격 간격마다 공격한다(공격 회복 SP +1,
     음표 1개). 그 공격은 공격 묶음의 `RangedAlways` 차례이고 클립이 없어 음표는 공격 간격 끝에 나간다(2026-12-13, `sim.md` 「스킬 범위 발동」 rangeId 없는 갈래). 그 음표는 근처에 온 적을 쫓아가 발사 때 공격력으로 맞힌다(아래 음표 시뮬레이션). 정면 1칸의 통행 유형이 「없음」이면 쏘지
     않는다. 음표 수: 공격 1개(S2 Fever는 0.2초 뒤 하나 더), S1 시전 8개, S3 공격 4개(피아노 2 + 오르간 2) — 살아 있는 음표 수. 모듈 LOR-Y 2단계
@@ -326,6 +325,21 @@
     회전은 PRTS 「转向速度7/30每帧」 = 30fps에서 7/초. 추적 속도는 고정이다: 공식 클라 `AdvancedMovement.OnTick`은 `_useDynamicSpeed`일
     때만 `_deltaSpeedPerSec`·`_finalSpeed`로 가속하는데 음표의 추적 이동(`ToTraceTarget`)은 모두 `_useDynamicSpeed` 0 — 프리팹의 0.4·4.0은 쓰이지
     않는 값, 2026-10-10 확인.)
+    **음표의 출발·추적** (2027-01-01 공식 클라에서 확인: `AdvancedMovement.OnTick`·`DoCheckReachedInternal`, `BasicMovement.SmoothLerpDirection`·
+    `_InitDirectionByStart`, `MovementSwitchControllerOblvns`·`MovementSwitchController.SwitchMovementIndex`, 음표 프리팹의 이동·컨트롤러 필드):
+    - 총구에서 나와 대상의 명중점(`Entity.hitMountPoint`)으로 간다(전: 유닛 자리 → 적의 뿌리). `_mountPointType`은 기본·지속 공격·S1이 SPECIAL_3, S2·S3가
+      MUZZLE인데 두 본은 그녀의 모든 클립에서 같은 한 점에 멈춰 있어 키트는 기본 모드의 `from` 하나를 읽는다(`sim.md` 「투사체의 출발·도착 점」).
+    - 추적 방향은 틱마다 지금 방향 + (대상 쪽 단위벡터 − 지금 방향) × 회전 × dt이고 **길이를 1로 되돌리지 않는다** — 꺾는 동안 느려져 늘 대상에 닿는다
+      (전: 1로 되돌려 회전 반경 안의 대상 둘레를 돌았음; S1 음표의 착탄이 평균 2.7초에서 1.3초로). `_skipSmoothLerpDirection`이 없는 S2·S3 음표는
+      한 틱에 직각을 넘게 꺾이면 그 변화를 × dt로 줄인다(`NOTE.ease`).
+    - 추적 이동은 자유 비행의 방향을 물려받지 않고 태어날 때 정한 제 방향으로 시작한다: 사키코 → 대상을 자유 비행과 같은 호 각만큼 돌린 것(`_useSourceToTarget…ArcAngle…`),
+      S3는 총구 → 대상 그대로. 대상 없는 음표는 사거리의 칸 하나 쪽 [추정·미조사: 칸을 고르게 뽑음 — `RangedAlways`의 칸 선택자를 안 읽음].
+    - 컨트롤러는 태어난 틱과 그 뒤 `_tickTime`마다만 일한다: 대상 찾기, 자유 → 추적(`_switchToTracingTime`이 지났을 때), 대상을 잃었을 때의 추적 → 자유.
+      그래서 전환 0.1초인 기본·지속 공격 음표도 0.4초 뒤에 추적한다(전: 0.1초). 대상을 잃으면 다음 차례까지 그 마지막 자리로 날고, 먼저 닿으면 맞히지 않고 끝난다
+      [추정·미조사: 닿은 뒤 명중 행동을 안 읽음]. 자유 비행으로 돌아갈 때는 추적 방향을 길이째 물려받는다(사인 이동은 방향만 [추정·미조사]).
+    - S1의 자유 비행은 `_useDynamicSpeed` 1이라 1.7에서 초당 0.04씩 2.0까지 빨라진다.
+    - 피아노 음표도 명중점 0.1 안에 닿아야 맞힌다(전: 0.8 안에서) — 0.8 충돌체는 닿은 뒤에만 돌고 `_waitFirstPeriod`가 없어 닿은 그 틱에 친다.
+    재발 방지: `test/local-patch-diy-oblvns.test.js` 「丰川祥子 notes: where they leave and what they trace」.
     규칙: 자유 비행 방향은 사키코 방향 ±20°(PRTS 「自身朝向左20°至右20°范围内，随机一个角度」; 2026-10-10 공식 클라로 확인 —
     `BasicMovement._InitDirectionByStart`, `_useSourceDirection` + `_useSourceDirectionRandomArcAngleStart`: 전투 난수 `Range(−angle, +angle)`,
     angle = 블랙보드 `angle` = 재능1 `attack@angle` 20. 일반·재능 음표는 확인, S2·S3 음표는 같은 플래그이고 스킬 블랙보드에 `angle`이 없어 재능 값을
@@ -383,11 +397,11 @@
     지속 공격(RangedAlways)은 `_animKey`가 없어 `AbstractAnimatedAbility.UpdatePlaybackSpeed`가 클립을 찾지 못하고 m_animScale 1을 두므로 둘째는
     배율 없이 0.2초 뒤다(2026-12-06 공식 클라에서 확인; 그 전엔 추정으로 휘두름 배율을 곱함).
     `op-oblvns.js FEVER_GAP`. 시험 `test/local-patch-diy.test.js` 「S2 满月的舞会」(실제 경기 경로는 Fever 450에 닿지 않아 없음).
-    도착 판정 거리는 피아노 0.8(PRTS 「激活0.8半径的碰撞」; 클라 `projectile_chr_oblvns_s2`·`_s2_t` 루트 `CircleCollider2D` m_Radius 0.8 + `_maxHitNum` 1,
+    도착 판정 거리는 모두 0.1이다. 피아노의 0.8은 닿은 뒤의 충돌체(PRTS 「激活0.8半径的碰撞」; 클라 `projectile_chr_oblvns_s2`·`_s2_t` 루트 `CircleCollider2D` m_Radius 0.8 + `_maxHitNum` 1,
     도착하면 `MovementSwitchControllerOblvns`가 3.0칸/s로 `passby_delay` 0.5초 미끄러진 뒤 멈춤 — 2026-10-10 확인. 클라 히트 검사는 0.1초 주기의
     `SelectorHitBehaviour`(2026-10-31 공식 클라에서 확인: 루트 컴포넌트의 필드가 그 클래스와 같음)이고 `_hitPasserby` 0이라 도착한 뒤에만 타이머가
-    돈다 → 자유 비행 중에는 안 맞는다. 우리도 추적 중 도착 거리 안에서만 맞음 — 같음), 나머지 **0.1** — 추적 이동 `AdvancedMovement.DoCheckReachedInternal`이 대상 위치
-    0.1 안이면 도착(2026-10-10, 관리자 결정; 그 전 0.2 [추정], `op-oblvns.js NOTE` `hit`). 화면: `fx.md`의 사키코 음표.
+    돈다 → 자유 비행 중에는 안 맞는다). **0.1** — 추적 이동 `AdvancedMovement.DoCheckReachedInternal`이 대상 위치
+    0.1 안이면 도착(2026-10-10, 관리자 결정; 그 전 0.2 [추정], `projectiles.js REACH`). 화면: `fx.md`의 사키코 음표.
     음표 프리팹마다 있는 이동 `Emtpy`(속도 0.1 → 2.0)는 쓰이지 않는다(2026-10-31 공식 클라에서 확인): 이동 목록 0번(상태 NONE)이고,
     `MovementSwitchControllerOblvns.Init`이 곧바로 1번(추적 `ToTraceTarget`)이나 2번(자유 비행)으로 바꾸며, 대상을 잃으면 2번, 맞힌 뒤는 미끄러짐.
   - 아스카론: 사망 구금 중첩(이동 −18%/중첩, 현재 공격력 10%/초), S2 둔화·처치 시 확산, S3 범위 내 적 명중률 −30%(회피 시 회복).

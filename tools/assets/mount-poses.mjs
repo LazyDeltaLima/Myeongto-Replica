@@ -62,6 +62,12 @@ export function fliesFromPoint(s) {
 }
 
 /**
+ * An attack mode's shot that leaves a model point: one that flies from it (fliesFromPoint), or one whose movement the extract
+ * does not read (`move` OTHER, no speed) — a kit flies it from there itself (丰川祥子's notes, op-oblvns.js spawnNote).
+ */
+export const leavesPoint = (s) => fliesFromPoint(s) || (!!s && typeof s.key === 'string' && s.move === 'OTHER' && !!mountKey(s.mount));
+
+/**
  * The clip and clip time a flying shot of an attack record leaves at (ai.js attackTiming in clip seconds): a 要塞's ranged
  * swing (`ranged`) fires it; the strike is the OnAttack frame (`hit`, the end of the clip without one), or `_preDelay` when the
  * ability does not wait for the event (`wait` 0). A record with a key-table `speed` (build-data opAttackAnim: `dur` the clip
@@ -185,7 +191,7 @@ export function shotPoses(spine, shot, attackAnim, where = spine, model = null) 
     return s?.clip ? ownPose(s, model, ...roles(i, true), label) : animPose(rec ?? attackAnim?.base, model, ...roles(i, !!rec), label);
   };
   for (const [s, i, label] of [[shot.base, -1, 'base'], ...skills.map((s, i) => [s, i, `skill ${i}`])]) {
-    if (!fliesFromPoint(s)) continue;
+    if (!leavesPoint(s)) continue;
     const w = `${where} ${label} (${s.mount})`;
     out.push({ spine, point: mountKey(s.mount), ...pose(s, i, w), where: w });
   }
@@ -201,7 +207,7 @@ export function shotPoses(spine, shot, attackAnim, where = spine, model = null) 
     out.push({ spine, point: mountKey(d.mount), ...pose(s, i, w), where: w });
   }
   for (const [s, i, name] of signalRecs(shot)) {
-    if (!fliesFromPoint(s)) continue;
+    if (!leavesPoint(s)) continue;
     const w = `${where} ${name} (${s.mount})`;
     out.push({ spine, point: mountKey(s.mount), ...pose(s, i, w), where: w });
   }

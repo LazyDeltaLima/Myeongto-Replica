@@ -128,7 +128,7 @@ import { animPause, backSide, viewHoldsBuff, clipOf, facesBack, idlePause, immun
  * @typedef {BattleEvent & { 4: FxRec & { buff: string } }} ParryEv a parry fx event (sim damage.js absorbShields: { id, buff, whole, broke })
  * @typedef {keyof typeof NOTE_FLIGHT} NoteMode a note's flight (fxmap.js NOTE_FLIGHT)
  * @typedef {{ id: unknown, owner: unknown, mode: NoteMode, fan: number, x: number, y: number, z: number, dx: number,
- *   dy: number, state: 'free' | 'track' | 'pass', tgt: unknown, age: number, weave: number, pass: number, ended: boolean,
+ *   dy: number, tx: number, ty: number, state: 'free' | 'track' | 'pass', tgt: unknown, age: number, weave: number, pass: number, ended: boolean,
  *   copies: { pos: Pt, sign: number, inst: FxInstance | null }[] }} NoteRec one of 丰川祥子's notes (`notes`: noteFx)
  * @typedef {{ l: Promise<LiveEntry | null> | null, end: () => void, gone: boolean }} OxiFire a 簇火's trail (`oxiFires`)
  * @typedef {BattleEvent & { 4?: FxRec }} Ev a b.ev entry, `[kind, …]` (an 'fx' event's record at 4; the other kinds test
@@ -3659,7 +3659,6 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   }
 
   // ---- 丰川祥子's notes (see the header) ----
-  const NOTE_Z = 0.35;           // flight height over the ground (tiles)
   const gameRate = () => { try { const r = Number(rate()); return r > 0 ? r : 1; } catch { return 1; } };
   /**
    * Whether her notes play as official effects now — decided as the events come, so the arrow can step aside.
@@ -3709,32 +3708,42 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     if (o.e === 'born') {
       if (rec || !src || !notesOn(src)) return;
       const w = Math.max(1, Math.min(2, Number(o.w) || 1));
-      rec = { id: o.n, owner: o.id, mode: /** @type {NoteMode} */ (o.m), fan: Number(o.i) || 0, x, y, z: (src.z || 0) + NOTE_Z, dx: Math.cos(head), dy: Math.sin(head),
+      // (it leaves her muzzle: the sim's event stands at that point's place on the board, the model point gives its height —
+      // SPECIAL_3 and MUZZLE are one spot of hers)
+      const z = shotFrom(src).z;
+      rec = { id: o.n, owner: o.id, mode: /** @type {NoteMode} */ (o.m), fan: Number(o.i) || 0, x, y, z, dx: Math.cos(head), dy: Math.sin(head), tx: 1, ty: 0,
         state: 'free', tgt: o.t ?? null, age: 0, weave: 1, pass: 0, ended: false,
-        copies: Array.from({ length: w }, (_, k) => ({ pos: { x, y, z: (src.z || 0) + NOTE_Z }, sign: k ? -1 : 1, inst: null })) };
+        copies: Array.from({ length: w }, (_, k) => ({ pos: { x, y, z }, sign: k ? -1 : 1, inst: null })) };
       notes.set(o.n, rec);
       startNote(rec, src);
       return;
     }
     if (!rec) return;
     rec.x = x; rec.y = y;   // the sim's position at the change
-    if (o.e === 'track') { rec.state = 'track'; rec.tgt = o.t ?? null; return; }
-    if (o.e === 'free') { rec.state = 'free'; rec.tgt = null; rec.dx = Math.cos(head); rec.dy = Math.sin(head); return; }
+    // (`a` of a 'track': the direction its tracing starts in)
+    if (o.e === 'track') { rec.state = 'track'; rec.tgt = o.t ?? null; rec.tx = Math.cos(head); rec.ty = Math.sin(head); return; }
+    if (o.e === 'free') {   // on along the tracing direction: at its length too, but for the 扩张正弦 movements (the sim's noteTick)
+      const l = NOTE_FLIGHT[rec.mode]?.sine ? 1 : Math.hypot(rec.tx, rec.ty);
+      rec.state = 'free'; rec.tgt = null; rec.dx = Math.cos(head) * l; rec.dy = Math.sin(head) * l;
+      return;
+    }
     if (o.e === 'hit') {
       const fx = noteEffects(rec.mode, rec.fan, plays), b = src && bundleOf(src);
       const tgt = o.t != null ? views.get(o.t) : null;
-      if (fx && b && b.prefabs.includes(fx.hit)) playNoteHit(b.bundle, fx.hit, tgt || { x, y, z: rec.z - NOTE_Z });
+      // (on the target's hit point, `_spawnLocation` 2, as every shot's hit)
+      if (fx && b && tgt && b.prefabs.includes(fx.hit)) play(/** @type {View} */ (src), 'attackHit', 0, { at: tgt, names: [fx.hit], aim: src });
       const pass = NOTE_FLIGHT[rec.mode]?.pass;
-      if (pass) { rec.state = 'pass'; rec.pass = pass.time; rec.tgt = null; return; }   // the piano note flies on through
+      if (pass) { rec.state = 'pass'; rec.pass = pass.time; rec.tgt = null; rec.dx = rec.tx; rec.dy = rec.ty; return; }   // the piano note flies on through
     }
     endNote(rec);
   }
   /**
+   * A hit effect at a bare point of the board (荒芜拉普兰德 S3's wolves).
    * @param {string} bundle
    * @param {string} name
-   * @param {View | Pt} at
+   * @param {Pt} at
    */
-  async function playNoteHit(bundle, name, at) {
+  async function playHitAt(bundle, name, at) {
     if (!(await ensure())) return;
     const def = await lib.load(bundle, name);
     if (!def || !mod) return;
@@ -3754,25 +3763,27 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     for (const rec of notes.values()) {
       const f = NOTE_FLIGHT[rec.mode] || NOTE_FLIGHT.base;
       rec.age += g;
-      let speed = f.free;
+      let speed = f.up ? Math.min(f.top ?? Infinity, f.free + f.up * rec.age) : f.free, vx = rec.dx, vy = rec.dy;
       if (rec.state === 'pass') {
         speed = f.pass?.speed || f.track;
         if ((rec.pass -= g) <= 0) { endNote(rec); continue; }
       } else if (rec.state === 'track') {
         speed = f.track;
+        vx = rec.tx; vy = rec.ty;
         const t = rec.tgt != null ? views?.get(rec.tgt) : null;
         if (t && t.alive !== false) {
-          const tx = t.x - rec.x, ty = t.y - rec.y, d = Math.hypot(tx, ty);
-          if (d <= speed * g) { speed = 0; rec.x = t.x; rec.y = t.y; }   // there: waits for the sim's hit
-          else if (d > 1e-6) {
-            const k = Math.min(1, f.turn * g);
-            const ndx = rec.dx + (tx / d - rec.dx) * k, ndy = rec.dy + (ty / d - rec.dy) * k, l = Math.hypot(ndx, ndy) || 1;
-            rec.dx = ndx / l; rec.dy = ndy / l;
+          const to = shotTo(t), d = Math.hypot(to.x - rec.x, to.y - rec.y);
+          if (d <= speed * g) { speed = 0; rec.x = to.x; rec.y = to.y; rec.z = to.z; }   // there: waits for the sim's hit
+          else {   // the sim's noteSteer: toward the target by `turn`, not made a unit vector again
+            const k = Math.min(1, f.turn * g), ox = rec.tx, oy = rec.ty;
+            rec.tx += ((to.x - rec.x) / d - ox) * k; rec.ty += ((to.y - rec.y) / d - oy) * k;
+            vx = rec.tx; vy = rec.ty;
+            rec.z += (to.z - rec.z) * Math.min(1, speed * g * Math.hypot(vx, vy) / d);
+            if (f.ease && rec.tx * ox + rec.ty * oy < 0) { rec.tx = ox + (rec.tx - ox) * g; rec.ty = oy + (rec.ty - oy) * g; }
           }
-          rec.z += ((t.z || 0) + NOTE_Z - rec.z) * Math.min(1, 4 * g);
         }
       }
-      rec.x += rec.dx * speed * g; rec.y += rec.dy * speed * g;
+      rec.x += vx * speed * g; rec.y += vy * speed * g;
       // the free flight's 扩张正弦: a sideways weave growing with the flight, gone while tracing [ASSUMED shape:
       // 3 waves per second, amplitude up to `sine` after 0.6 s]
       rec.weave += ((rec.state === 'free' ? 1 : 0) - rec.weave) * Math.min(1, 5 * g);
@@ -3780,7 +3791,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       const side = amp * Math.sin(rec.age * Math.PI * 2 * 1.5);
       for (const c of rec.copies) {
         const s = side * c.sign + (rec.copies.length > 1 ? c.sign * 0.08 : 0);
-        c.pos.x = rec.x - rec.dy * s; c.pos.y = rec.y + rec.dx * s; c.pos.z = rec.z;
+        c.pos.x = rec.x - vy * s; c.pos.y = rec.y + vx * s; c.pos.z = rec.z;
       }
       if (rec.age > 60 || rec.copies.every((c) => c.inst && c.inst.done)) endNote(rec);   // a lost event (the sim's NOTE_SAFETY) / the player's cap
     }
@@ -10932,7 +10943,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
           if (e[1] === 'droneLock' && e[4] && lockByFx(views.get(/** @type {FxRec} */ (e[4]).src)) && bundleOf(views.get(/** @type {FxRec} */ (e[4]).src))) { ownFx.add(e); return; }
           if ((e[1] === 'drone' || e[1] === 'drones') && e[4] && wolvesOn() && wolves.has(e[4].id)) {   // her wolves: no generic puff
             ownFx.add(e);
-            if (e[1] === 'drone') playNoteHit(WOLF.bundle, WOLF.hit, { x: Number(e[2]), y: Number(e[3]), z: WOLF.z });
+            if (e[1] === 'drone') playHitAt(WOLF.bundle, WOLF.hit, { x: Number(e[2]), y: Number(e[3]), z: WOLF.z });
             return;
           }
           if (e[1] !== 'chen3Qi' || !e[4]) return;

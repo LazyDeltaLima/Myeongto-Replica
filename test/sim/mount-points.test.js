@@ -10,7 +10,7 @@ import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import * as simdata from '../../server/sim/simdata.js';
 import { shotEnds, MODEL_PLANE_COS } from '../../shared/shotFlight.js';
 import { faceOf } from '../../shared/faceTurn.js';
-import { shotClipAt, mountKey, fliesFromPoint, shotPoses, sideClips, enemyHitClips, tokenModel } from '../../tools/assets/mount-poses.mjs';
+import { shotClipAt, mountKey, fliesFromPoint, leavesPoint, shotPoses, sideClips, enemyHitClips, tokenModel } from '../../tools/assets/mount-poses.mjs';
 
 const ROOT = new URL('../../', import.meta.url);
 const read = (rel) => JSON.parse(readFileSync(new URL(rel, ROOT), 'utf8'));
@@ -221,6 +221,17 @@ describe('tools/assets/mount-poses.mjs', () => {
     assert.equal(fliesFromPoint({ key: 'p', speed: 5, mount: 'GROUND' }), false);
     assert.equal(fliesFromPoint({ key: 'p', speed: 0, mount: 'MUZZLE' }), false);
     assert.equal(fliesFromPoint({ move: 'NONE', speed: 0 }), false);
+    assert.equal(leavesPoint({ key: 'p', speed: 0, move: 'OTHER', mount: 'SPECIAL_3' }), true, 'a movement the extract does not read leaves its point all the same');
+    assert.equal(leavesPoint({ key: 'p', speed: 0, move: 'NONE', mount: 'MUZZLE' }), false);
+  });
+
+  // (op-oblvns.js spawnNote reads the Default mode's point for the notes of every mode and ability, the view her Muzzle's height)
+  test('丰川祥子\'s notes: both of her points are one spot in every clip a note leaves in', () => {
+    const { shot } = read('data/backups.json').units.char_4182_oblvns;
+    const recs = [shot.base, ...shot.skills].flatMap((s) => [s, ...Object.values(s.signals ?? {})]);
+    assert.ok(new Set(recs.map((s) => s.mount)).size === 2 && recs.length >= 6, `${recs.length} shots from MUZZLE and SPECIAL_3`);
+    for (const s of recs) assert.deepEqual(s.from, shot.base.from, `${s.key} (${RULE})`);
+    assert.ok(pair(shot.base.from?.F) && pair(shot.base.from?.B), RULE);
   });
 
   test('a skill without its own clip poses the Default one; one without a shot is skipped', () => {

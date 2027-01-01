@@ -10,6 +10,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { makeBattle, enemyRec } from './helpers/battleHarness.js';
+import { shotEnds } from '../shared/shotFlight.js';
+import { shotEnd } from '../server/sim/ai.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BACKUPS = JSON.parse(readFileSync(path.join(ROOT, 'data/backups.json'), 'utf8'));
@@ -107,6 +109,52 @@ describe('丰川祥子 through the real match path (seats[].diy → Match board 
     assert.equal(id2, id);
     assert.ok(Math.abs(boosted - plain) < 1e-6, `the same damage (${plain} vs ${boosted})`);
     m.dispose?.();
+  });
+});
+
+describe('丰川祥子 notes: where they leave and what they trace (docs/rules/sim.md 「투사체의 출발·도착 점」)', () => {
+  const field = (sk, pos, { organ = false } = {}) => {
+    const h = makeBattle({ seed: 5, timeLimit: 60, autoFinish: false, captureNoisy: true, defs: { enemies: { enemy_post: POST } },
+      flags: { dpPerSec: 0, dpMax: 999 }, units: [op({ sk })] });
+    h.step();
+    const u = h.unit(1);
+    if (organ) { u.mem.timbre = 'organ'; u.mem.applyTimbre(); }
+    const e = h.spawn('enemy_post', { pos });
+    const notes = new Map();
+    const fx0 = h.b.fx.bind(h.b);
+    h.b.fx = (k, p) => { if (k === 'oblvnsNote') notes.set(p.n, [...(notes.get(p.n) ?? []), { ...p, at: h.b.time }]); return fx0(k, p); };
+    return { h, u, e, notes };
+  };
+
+  test('a note is born at her muzzle and ends on its target\'s hit point', () => {
+    const { h, u, e, notes } = field(0, [10, 6]);
+    h.runUntil(() => [...notes.values()].some((n) => n.at(-1).e === 'hit' && n[0].m === 'base'), 10);
+    const n = [...notes.values()].find((x) => x.at(-1).e === 'hit' && x[0].m === 'base');
+    const { from, to } = shotEnds(u.def.shot.base, shotEnd(u), shotEnd(e));
+    assert.ok(from[0] > 0.1 && from[1] > 0.1, `her muzzle is off her root: ${from}`);
+    assert.ok(Math.hypot(n[0].x - u.x - from[0], n[0].y - u.y - from[1]) < 1e-9, `born at the muzzle (${n[0].x}, ${n[0].y})`);
+    const end = n.at(-1);
+    assert.ok(Math.hypot(end.x - e.x - to[0], end.y - e.y - to[1]) <= 0.1, `reached the hit point (${end.x}, ${end.y})`);
+    assert.equal(h.b.errors.length, 0);
+  });
+
+  test('the controller looks every `_tickTime`: a note free for 0.1 s starts tracing at its second look, 0.4 s on', () => {
+    const { h, notes } = field(0, [10, 6]);
+    h.runUntil(() => [...notes.values()].some((n) => n.some((x) => x.e === 'track')), 10);
+    const n = [...notes.values()].find((x) => x.some((y) => y.e === 'track'));
+    const t = n.find((x) => x.e === 'track').at - n[0].at;
+    assert.ok(t >= 0.4 - 1e-6 && t <= 0.4 + 2.5 / 30, `traces ${t.toFixed(3)} s after its birth`);
+  });
+
+  // a note kept at full speed in a turn circles a target nearer than its turning circle for good (0.4 tiles for the organ's)
+  test('S2 organ notes land on an enemy right beside her', () => {
+    for (const pos of [[10, 4.5], [10, 5], [10.4, 4.3]]) {
+      const { h, notes } = field(1, pos, { organ: true });
+      h.run(12);
+      const organ = [...notes.values()].filter((n) => n[0].m === 'organ' && n[0].at < 5);
+      assert.ok(organ.length >= 2, `${organ.length} organ notes`);
+      for (const n of organ) assert.equal(n.at(-1).e, 'hit', `${pos}: note ${n[0].n} ends ${n.at(-1).e}`);
+    }
   });
 });
 

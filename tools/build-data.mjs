@@ -39,7 +39,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pathToFileURL } from 'node:url'; // local patch (script guard)
 import { isDeepStrictEqual } from 'node:util';
-import { MOUNT_POSES_FILE, droneRecs, enemyShotPoses, enemySkillShotPoses, enemyTalentShotPoses, fliesFromPoint, posedSides, signalRecs, shotClipAt, shotPoses, sideClips, tokenModel, tokenShotPoses, tokenShotRecs } from './assets/mount-poses.mjs';
+import { MOUNT_POSES_FILE, droneRecs, enemyShotPoses, enemySkillShotPoses, enemyTalentShotPoses, fliesFromPoint, leavesPoint, posedSides, signalRecs, shotClipAt, shotPoses, sideClips, tokenModel, tokenShotPoses, tokenShotRecs } from './assets/mount-poses.mjs';
 import { Grid, DEPLOY_REFUSED_TILES, HAND_TILES } from '../server/sim/grid.js';
 import { TRIG_SORTS } from '../server/sim/targeting.js';
 import { BORN_TIME, ENEMY_COLLIDER_RADIUS } from '../server/sim/constants.js';
@@ -4506,12 +4506,13 @@ function modelPoint(where, recs, F, B = null) {
 function opMounts(ctx, spine, shot, attackAnim) {
   const poses = ctx.mountPoses;
   if (!shot) return shot;
-  const recs = [shot.base, ...(shot.skills || []), ...(shot.throws || []), ...droneRecs(shot).map(([s]) => s), ...signalRecs(shot).map(([s]) => s)];
+  const own = [shot.base, ...(shot.skills || [])], signals = signalRecs(shot).map(([s]) => s);
+  const recs = [...own, ...(shot.throws || []), ...droneRecs(shot).map(([s]) => s), ...signals];
   const all = shotPoses(spine, shot, attackAnim, spine, ctx.manifest.chars?.[spine]?.spine);
   const need = all.filter((p) => !p.emit);
   let k = 0;
   for (const s of recs) {
-    if (!s || typeof s.key !== 'string' || !(Number(s.speed) > 0)) continue;
+    if (!s || typeof s.key !== 'string' || !(Number(s.speed) > 0 || ((own.includes(s) || signals.includes(s)) && leavesPoint(s)))) continue;
     if (s.mount === 'GROUND') { s.from = { F: [0, 0] }; continue; }
     const p = need[k++];
     const row = p ? posedSides(poses[spine], p) : null;
