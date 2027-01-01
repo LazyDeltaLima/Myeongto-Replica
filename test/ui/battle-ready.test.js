@@ -338,9 +338,9 @@ describe('the backdrop canvas: every graphic with its official material (public/
     near(at.pic, at.base, '_MainTex (the sprite) at the base\'s uv');
     near(at.d1, [du, dv], 'the first dissolve (_Dissolve1_Distortion) at the distorted uv');
     near(at.d2, [0.3, 0.6], 'the second at uv0');
-    near(px.slice(0, 3), [0.5 * 0.6, 0.5 * 0.5, 0.5 * 0.5], 'rgb = base · main · _Color · (1 − vertex rgb)');
+    near(px.slice(0, 3), [0.5, 0.5, 0.5], 'rgb = base · main · _Color: with _RgbCtrl the vertex rgb takes no part');
     const ch = um.materialPixel({ ...p, channel: 1 }, vc, 0.3, 0.6, (n) => (n === 'pic' ? [0.5, 0.1, 0.1, 0.9] : n === 'dist' ? [0.5, 0, 0, 1] : [0.8, 0.2, 0.2, 0.3]));
-    near([ch[0], ch[1]], [0.8 * 0.5 * 0.6, 0.8 * 0.5 * 0.5], '_BaseTex_Channel 1: the base\'s and the picture\'s red as all four');
+    near([ch[0], ch[1]], [0.8 * 0.5, 0.8 * 0.5], '_BaseTex_Channel 1: the base\'s and the picture\'s red as all four');
   });
 
   test('a node\'s matrix on the stage: pivot, rotation (Unity z, counter-clockwise), scale, after its parent\'s', () => {

@@ -328,15 +328,21 @@
 
 /* ---- the match's end (settle_ending_dialog panels) ------------------------------------------------------------------ */
 .bse__blk { position: absolute; inset: 0; background: rgba(0, 0, 0, .55); }
-.bse__plate { background: center / 100% 100% no-repeat; }
-.bse__plate.is-1 { background-image: var(--se-bg1); } .bse__plate.is-2 { background-image: var(--se-bg2); }
+/* the plate's picture is its own layer: a clip darkens it, not the lights on it */
+.bse__plate::before { content: ''; position: absolute; inset: 0; background: center / 100% 100% no-repeat; }
+.bse__plate.is-1::before { background-image: var(--se-bg1); } .bse__plate.is-2::before { background-image: var(--se-bg2); }
 .bse__fx { background: var(--se-fx) center / 100% 100% no-repeat; }
-.bse__boss { background: #000; -webkit-mask: var(--se-icon) center / contain no-repeat; mask: var(--se-icon) center / contain no-repeat;
-  filter: drop-shadow(0 0 calc(var(--pu) * 10) rgba(255, 55, 23, .85)); }
+/* the leaders' icons: the extracted pictures are cut to their opaque part, `--ic-*` its place in the icon's square */
+.bse__boss, .bse__win { --ic: var(--se-icon); --ic-at: 48% 42.9% / 88.57% 96.81%; } .bse__win.is-sp { --ic: var(--se-icon-sp); --ic-at: 50% 49.2% / 97.85% 76.75%; }
+.bse__icon { inset: 0; }
+.bse__boss .bse__icon { background: #000; -webkit-mask: var(--ic) var(--ic-at) no-repeat; mask: var(--ic) var(--ic-at) no-repeat; }
 .bse__back { background: var(--se-back) center / contain no-repeat; }
 .bse__sp { background: var(--se-sp) center / contain no-repeat; filter: grayscale(.35) brightness(.8); }
-.bse__win { background: var(--se-win) center / contain no-repeat; }
-.bse__win.is-sp { background-image: var(--se-win-sp); }
+.bse__win .bse__icon { background: var(--se-win) 53.8% 70.8% / 94.52% 97.02% no-repeat; } .bse__win.is-sp .bse__icon { background: var(--se-win-sp) 0 48.5% / 100% 85.38% no-repeat; }
+/* drawn with its material (ui/windowFx.js): its plain picture goes; an added light brightens what lies under it */
+.bse :is(.bse__icon, .bse__fx).is-fx { background: none; }
+.wfx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; } .wfx.is-add { mix-blend-mode: plus-lighter; } .wfx.is-flip { transform: scale(-1); }
+.wfx-ps { position: absolute; pointer-events: none; }
 .bse__infobg { background: var(--se-info) center / 100% 100% no-repeat; }
 .bse__info.is-sp .bse__infobg { background-image: var(--se-info-sp); }
 .bse__portrait { border-radius: 50%; background: center / cover no-repeat; }
@@ -394,9 +400,8 @@
 .bse__check { background: var(--se-check) center / 100% 100% no-repeat; }
 /* lights that are gone at rest: the leader's mark flashing, the stamp's sweep, the lines from the middle, the red flood */
 .bse__glow, .bse__sweep, .bse__sheen, .bse__line, .bse__flood { opacity: 0; }
-.bse__glow { inset: 0; background: #ff3717; }
-.bse__win .bse__glow { inset: auto; background: #c53700; mix-blend-mode: plus-lighter; -webkit-mask: var(--se-icon) center / contain no-repeat; mask: var(--se-icon) center / contain no-repeat; }
-.bse__win.is-sp .bse__glow { background: #0d5436; -webkit-mask: var(--se-icon-sp) center / contain no-repeat; mask: var(--se-icon-sp) center / contain no-repeat; }
+.bse__glow { inset: 0; background: #ff3717; mix-blend-mode: plus-lighter; -webkit-mask: var(--ic) var(--ic-at) no-repeat; mask: var(--ic) var(--ic-at) no-repeat; }
+.bse__win .bse__glow { inset: auto; background: #c53700; } .bse__win.is-sp .bse__glow { background: #0d5436; }
 .bse__sweep, .bse__sheen { background: #ff7110; } .bse__info.is-sp :is(.bse__sweep, .bse__sheen) { background: #ff2e2d; }
 .bse__sheen { mix-blend-mode: plus-lighter; mask: var(--fx-sheen, linear-gradient(#000, #000)) center / 100% 100% no-repeat luminance; }
 .bse__flash { overflow: hidden; }

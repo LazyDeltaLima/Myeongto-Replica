@@ -20,6 +20,7 @@ import { data, localAsset } from '../data.js';
 import { t, N_ } from '../../../shared/i18n.js';
 import { useFitLine } from './fitLine.js';
 import { isHiddenRound } from './gameLogic/phases.js';
+import { WindowFx, WindowParticles } from './windowFx.js';
 /** @import { Bag } from './gameLogic/shared.js' */
 
 /** CSS variable → ui/battle sprite, per dialog. */
@@ -801,6 +802,8 @@ export const ENDINGS = Object.freeze({
 
 /** panel_win_all_boss group_line: each ray's inner end, length and turn. */
 const RAYS = Object.freeze([[-44.3, 12.3, 280, 16.3], [4.73, 19, 171.72, 52.6], [1.61, 7.96, 156.65, 128.1], [54.41, 10.67, 197.91, 157], [10.4, 17.6, 132, 228.1]]);
+/** Each ray's flickering point (point_1…5), from the ray's left end. */
+const POINTS = Object.freeze([[-9.2, 5.2], [-7.3, 10.4], [13.2, 12.7], [22.7, 6.4], [14.3, -11.8]]);
 const decTiny = () => html`<i class="bse__tiny2" style=${at(0.5, 0, 0, 42.4, 210, 8)}></i>`;
 
 /**
@@ -815,12 +818,12 @@ export function SettleEnding({ status, portrait = null, onDone }) {
   const [gone] = usePlay(cfg.ms, 0, onDone);
   if (gone) return null;
   const art = battleArt('ending');
-  /** @param {number} x @param {number} y @param {boolean} sp the hidden core's @param {boolean} cleared */
+  /** @param {number} x @param {number} y @param {boolean} sp the hidden core's @param {string} [cleared] its stamp's light (ui/windowFx.js) */
   const info = (x, y, sp, cleared) => html`<i class=${sp ? 'bse__info is-sp' : 'bse__info'} style=${box(x, y, 100, 100)}>
     <i class="bse__infobg" style=${box(0, sp ? -4 : 0, 122, 122)}></i>
     ${portrait && !sp ? html`<i class="bse__portrait" style=${`${box(0, 0, 60, 60)};background-image:url("${portrait}")`}></i>` : null}
     <i class="bse__tiny" style=${sp ? box(0, -21.8, 80, 80) : box(0, -21.8, 52, 52)}></i>
-    ${cleared ? html`<i class="bse__clear" style=${box(18.7, 22.6, 47, 49)}></i><i class="bse__sweep" style=${box(52.3 - 25.1, 23.4, 50.2, 3.1)}></i><i class="bse__sheen" style=${box(41.6 - 25.1, 23.4, 50.2, 13.21)}></i>` : null}
+    ${cleared ? html`<i class="bse__clear" style=${box(18.7, 22.6, 47, 49)}></i><i class="bse__clearfx" style=${box(0, 0, 120, 120)}><${WindowFx} id=${cleared} /></i><i class="bse__sweep" style=${box(52.3 - 25.1, 23.4, 50.2, 3.1)}></i><i class="bse__sheen" style=${box(41.6 - 25.1, 23.4, 50.2, 13.21)}></i>` : null}
   </i>`;
   /** group_dec_back: the side lines (their inner ends and widths), the numbers and the read-outs. @param {number} xl @param {number} wl @param {number} xr @param {number} wr @param {number} y @param {number} yn @param {unknown} more */
   const dec = (xl, wl, xr, wr, y, yn, more) => html`<i class="bse__dec" style=${box(0, 8.8, 960, 340)}>
@@ -851,16 +854,17 @@ export function SettleEnding({ status, portrait = null, onDone }) {
       </div>${flash(html`<i class="bse__flood" style=${box(-8.2, 28.5 - 3.5, 1000, 520)}></i>`, 247)}`;
   } else if (status === 'HIDE_BOSS_WIN') {
     const mk = maskBox(0, 0, 1000, 520, [0, 72, 0, 76]);
-    body = html`<div class="bse__mask" style=${mk.style}><i class="bse__plate is-1" style=${box(mk.dx + 4.6, mk.dy, 1008, 520)}><i class="bse__fx" style=${box(-4.6, -5.1, 946, 433)}></i></i>
+    body = html`<div class="bse__mask" style=${mk.style}><i class="bse__plate is-1" style=${box(mk.dx + 4.6, mk.dy, 1008, 520)}><i class="bse__fx" style=${box(-4.6, -5.1, 946, 433)}><${WindowFx} id="e3-fx" /></i>
+          <${WindowFx} id="e3-side" className="is-flip" style=${at(0, 0.5, 25.4 + 140, 10.4, 280, 480)} /><${WindowFx} id="e3-side" style=${at(1, 0.5, -35.6 - 140, 10.4, 280, 480)} /></i>
         <i class="bse__tri" style=${box(mk.dx, mk.dy + 41.3, 179, 155)}></i>
         <i class="bse__tris" style=${box(mk.dx, mk.dy + 41.3, 179, 155)}><i style=${at(0, 1, 12, -43.4, 191, 18)}></i><i style=${at(1, 1, -12, -43.4, 191, 18)}></i><i style=${at(0.5, 0, 0, -24, 191, 18)}></i></i></div>
       ${dec(223.64, 225, -243.64, 225, 19, 2, html`<i class="bse__up1 is-hot" style=${at(0, 0.5, 282, 17.7, 68.8, 12.42)}></i><i class="bse__up1 is-hot" style=${at(1, 0.5, -293.2, 17.7, 68.8, 12.42)}></i>
         <i class="bse__tiny1" style=${box(0, 118.5, 133, 8)}></i>
-        <i class="bse__rays" style="inset:0">${RAYS.map(([x, y, w, z], k) => html`<i key=${k} class="bse__ray" style=${`${box(x - w / 2, y, w, 12)};transform:rotate(${-z}deg)`}><i style=${at(0, 0.5, 0, 0, 6, 2)}></i></i>`)}</i>`)}
-      <i class="bse__win" style=${box(-68, 8.8 + 22.5, 240, 240)}><i class="bse__glow" style=${box(0, 0, 134, 134)}></i></i><i class="bse__win is-sp" style=${box(72, 8.8 + 21.1, 240, 240)}><i class="bse__glow" style=${box(-1.5, 2, 175, 175)}></i></i>
+        <i class="bse__rays" style="inset:0">${RAYS.map(([x, y, w, z], k) => html`<i key=${k} class="bse__ray" style=${`${box(x - w / 2, y, w, 12)};transform:rotate(${-z}deg)`}><${WindowParticles} id="point" style=${at(0, 0.5, POINTS[k][0], POINTS[k][1], 0, 0)} /><i style=${at(0, 0.5, 0, 0, 6, 2)}></i></i>`)}</i>`)}
+      <i class="bse__win" style=${box(-68, 8.8 + 22.5, 240, 240)}><i class="bse__icon"><${WindowFx} id="e3-win" /></i><${WindowFx} id="e3-add" style=${box(0, 0, 134, 134)} /><i class="bse__glow" style=${box(0, 0, 134, 134)}></i></i><i class="bse__win is-sp" style=${box(72, 8.8 + 21.1, 240, 240)}><i class="bse__icon"><${WindowFx} id="e3-win-sp" /></i><${WindowFx} id="e3-add-sp" style=${box(-1.5, 2, 175, 175)} /><i class="bse__glow" style=${box(-1.5, 2, 175, 175)}></i></i>
       ${check(0, -42.2, 30, -43, 22.2, 18)}${corners('bse__cross', box(0, 24.47, 338, 203))}
       ${flash(html`<i class="bse__bar is-2" style=${box(385, -5 + 2, 65, 330)}></i><i class="bse__bar is-1" style=${box(-395.1, -5 + 2, 65, 330)}></i><i class="bse__flood" style=${box(-8.2, 28.5 + 2, 1000, 520)}></i>${lightLines(25.91 + 2)}`)}
-      ${info(-166.5, 28.8, false, true)}${info(166.5, 28.8, true, true)}
+      ${info(-166.5, 28.8, false, 'e3-clear')}${info(166.5, 28.8, true, 'e3-clear-sp')}
       <b class="bse__text is-all" style=${box(0, 8.8 - 95.6, 600, 116)}>${t('已击败全部领袖！')}</b>`;
   } else {
     const fail = status === 'HIDE_BOSS_FAIL';
@@ -868,10 +872,10 @@ export function SettleEnding({ status, portrait = null, onDone }) {
     body = html`<div class="bse__mask" style=${mk.style}><i class="bse__plate is-2" style=${box(mk.dx + 4.6, mk.dy, 1009, 417)}></i></div>
       ${fail ? dec(239.58, 336, -239.58, 352, 32.4, 20.11, decTiny()) : dec(289.02, 336, -289.02, 352, 32.4, 20.11, decTiny())}
       ${fail ? html`<i class="bse__back" style=${box(88, 8.8 + 36.3, 400, 391)}></i><i class="bse__sp" style=${box(88, 8.8 + 46.3, 200, 200)}></i>
-        <i class="bse__boss" style=${box(-88, 8.8 + 45.7, 155.5, 155.5)}><i class="bse__glow"></i></i>${check(-88, 39.7, 40, 37.3, 31.84, 25.81)}${corners('bse__cross', box(0, 43, 602.2, 236.4))}
-        ${flash(lightLines(41 + 2))}${info(-37.5, -4.3, false, true)}${info(151.6, -4.3, true, false)}`
-        : html`<i class="bse__boss" style=${box(0, 8.8 + 40, 220, 220)}><i class="bse__glow"></i></i>${check(0, 32.8, 55.3, 30.3, 37, 30)}${corners('bse__cross', box(0, 43, 388, 226))}
-        ${flash(lightLines(41 + 2))}${info(133.5, 45, false, true)}`}
+        <i class="bse__boss" style=${box(-88, 8.8 + 45.7, 155.5, 155.5)}><i class="bse__icon"></i><${WindowFx} id="e2-add" /><i class="bse__glow"></i></i>${check(-88, 39.7, 40, 37.3, 31.84, 25.81)}${corners('bse__cross', box(0, 43, 602.2, 236.4))}
+        ${flash(lightLines(41 + 2))}${info(-37.5, -4.3, false, 'e2-clear')}${info(151.6, -4.3, true)}`
+        : html`<i class="bse__boss" style=${box(0, 8.8 + 40, 220, 220)}><i class="bse__icon"></i><${WindowFx} id="e1-add" /><i class="bse__glow"></i></i><i class="bse__ring" style=${box(0, 8.8 + 35.9, 280, 280)}><${WindowFx} id="e1-ring" /></i>${check(0, 32.8, 55.3, 30.3, 37, 30)}${corners('bse__cross', box(0, 43, 388, 226))}
+        ${flash(lightLines(41 + 2))}${info(133.5, 45, false, 'e1-clear')}`}
       <b class="bse__text" style=${box(0, 8.8 - 93, 600, 68.9)}>${t('已击败首个领袖！')}</b>`;
   }
   return html`<div class=${['bart', 'bse', `is-${status.toLowerCase()}`, art.cls].filter(Boolean).join(' ')} style=${`${art.style};${fxVars()}`}

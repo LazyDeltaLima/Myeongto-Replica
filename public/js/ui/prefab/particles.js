@@ -23,7 +23,8 @@
 // nearly alike].
 //
 // A one-shot system (loop off) that only bursts has one slot per particle its bursts emit (each cycle with its
-// probability, at most max alive at once), playing its one life once from its burst time. Velocity over lifetime of
+// probability, at most max alive at once), playing its one life once from its burst time; one that emits at a constant rate
+// instead has one per emission of its duration, a gap of 1 ÷ rate apart. Velocity over lifetime of
 // constants (one or two per axis, the system's own space) adds to the start velocity; a size curve of two curves takes a
 // seeded share between them per particle. Limit velocity (a magnitude of one or two constants, its dampen, a drag by the
 // particle's size and speed) is stepped as the engine does at 60 frames a second and the places kept per keyframe; a
@@ -47,11 +48,11 @@
 // dissolveCover — a textured one as its mean over an even noise), keyed at its colour keys too (official client).
 //
 // Not drawn yet — a system using one goes to `.skipped` with the reason (the places that need them are bundle lines):
-// bursts on a looping system, a one-shot one with an emission rate, a colour change over the life (but through
+// bursts on a looping system, a one-shot one with both bursts and an emission rate, a colour change over the life (but through
 // UI-Fx-Common's dissolves), UI-Fx-Common without `_RgbCtrl`, with a base / mask texture, a distortion, a channel switch,
 // a UI animation switch, an intensity or a `_Color` other than white, another shader, any other module,
 // limit velocity curves, velocity over lifetime curves / radial / orbital / world space, start delay / rotation / gravity,
-// shapes other than a sphere, a box and a cone (base or volume), a shape's random direction or spread, a scaling mode
+// shapes other than a sphere, a box (its volume or its shell) and a cone (base or volume), a shape's random direction or spread, a scaling mode
 // other than hierarchy / local, a node scale that differs between x and y, a render mode other than billboard, a system
 // below a child of the holder.
 
@@ -84,7 +85,7 @@ const FX_COMMON = 'Torappu/UI/UI-Fx-Common';
  * @typedef {{ smooth: number[], revert: number[], tex: number[], n: number }} PsDissolve  the dissolves a UI-Fx-Common
  *   material draws (color.js dissolveCover's shape; n of them)
  * @typedef {{ type?: number, radius?: number, angle?: number, arc?: number, thick?: number, length?: number, pos?: number[],
- *   rotE?: number[], scale?: number[], arcMode?: number, arcSpread?: number, randDir?: number, sphDir?: number, randPos?: number }} PsShape
+ *   rotE?: number[], scale?: number[], arcMode?: number, arcSpread?: number, randDir?: number, sphDir?: number, randPos?: number, box?: number[] }} PsShape
  * @typedef {{ str?: MinMax, strY?: unknown, strZ?: unknown, freq?: number, damping?: boolean, scroll?: MinMax, posAmt?: MinMax }} PsNoise
  * @typedef {{ x?: MinMax, y?: MinMax, z?: MinMax, world?: boolean, radial?: MinMax, orbZ?: MinMax, orbX?: MinMax, orbY?: MinMax,
  *   orbOff?: unknown, speedMul?: MinMax, on?: number }} PsVel  velocity over lifetime (fx_extract.py vel_ol)
@@ -92,7 +93,7 @@ const FX_COMMON = 'Torappu/UI/UI-Fx-Common';
  * @typedef {{ mag?: MinMax, dampen?: number, drag?: MinMax }} PsLimit  limit velocity (fx_extract.py: one magnitude, no separate axes)
  * @typedef {{ sizeOL?: { x?: MinMax, y?: unknown, z?: unknown }, colorOL?: { m?: number, g?: Grad }, noise?: PsNoise, velOL?: PsVel,
  *   limit?: PsLimit, [key: string]: unknown }} PsMods
- * @typedef {{ loop?: boolean, prewarm?: boolean, speedMul?: number, scaling?: number, seed?: number, max?: number, delay?: MinMax, rot?: MinMax,
+ * @typedef {{ dur?: number, loop?: boolean, prewarm?: boolean, speedMul?: number, scaling?: number, seed?: number, max?: number, delay?: MinMax, rot?: MinMax,
  *   gravity?: MinMax, life?: MinMax, speed?: MinMax, size?: MinMax, rate?: MinMax, size3?: unknown, rot3?: unknown,
  *   color?: { m?: number, a?: number[], b?: number[] }, bursts?: PsBurst[], shape?: PsShape, mods?: PsMods,
  *   render?: { mode?: number, order?: number, mat?: PsMat | null } }} PsSystem  the extract's `fx` (fx_extract.py particle_system)
@@ -202,10 +203,11 @@ export function unsupported(fx) {
   const bursts = Array.isArray(fx.bursts) && fx.bursts.length ? fx.bursts : null;
   if (fx.loop && bursts) return 'bursts on a looping system';
   if (!fx.loop) {
-    if (!bursts) return 'one-shot (loop off) without bursts';
-    if (fx.rate && most(fx.rate) > 0) return 'one-shot with an emission rate';
+    const rate = fx.rate ? most(fx.rate) : 0;
+    if (!bursts && !(rate > 0 && Number(fx.dur) > 0)) return 'one-shot (loop off) without bursts';
+    if (bursts && rate > 0) return 'one-shot with bursts and an emission rate';
     if (fx.prewarm) return 'prewarm of a one-shot';
-    for (const b of bursts) {
+    for (const b of bursts || []) {
       if (!(Number(b.cycles) >= 1) || (b.n && b.n.m !== 0 && b.n.m !== 3)) return 'burst cycles or count mode';
     }
   } else if (!fx.rate || !(most(fx.rate) > 0)) return 'no emission rate';
@@ -245,7 +247,7 @@ export function unsupported(fx) {
   // no shape (its module off): every particle from the system's origin along +z (spawn)
   const sh = fx.shape;
   if (!sh) return null;
-  if (![0, 4, 5, 8].includes(Number(sh.type))) return `shape ${sh.type}`;
+  if (![0, 4, 5, 8, 15].includes(Number(sh.type)) || (sh.type === 15 && sh.box?.some((t) => t))) return `shape ${sh.type}`;
   if (sh.arcMode || sh.arcSpread || sh.randDir || sh.sphDir || sh.randPos || (sh.type === 0 && (sh.arc ?? 360) !== 360)) return 'shape spread or random direction';
   return null;
 }
@@ -304,6 +306,13 @@ function spawn(sh, turn, rand) {
     // box: anywhere in its volume (scale = its size), moving along +z
     p = [rand() - 0.5, rand() - 0.5, rand() - 0.5].map((v, i) => v * sc[i]);
     d = [0, 0, 1];
+    if (sh.type === 15) {
+      // a shell: on a face, the pair chosen by its area (as the battle effect player's boxSurface) [추정·엔진: the choice]
+      const w = [sc[1] * sc[2], sc[0] * sc[2], sc[0] * sc[1]].map(Math.abs);
+      let r = rand() * (w[0] + w[1] + w[2]), i = 0;
+      while (i < 2 && r >= w[i]) { r -= w[i]; i++; }
+      p[i] = (rand() < 0.5 ? -0.5 : 0.5) * sc[i];
+    }
   }
   const q = turn(p);
   const e = turn(d);
@@ -422,7 +431,9 @@ function systemSlots(fx, origin, k, tex, len, name) {
   };
   // the ages each life is keyed at: STEPS even ones, and the colour-over-lifetime alpha keys (a flicker's peaks) — its
   // colour keys too when they are dissolve thresholds
-  const ages = [...new Set([...Array.from({ length: STEPS + 1 }, (_, s) => s / STEPS),
+  // (an alpha in steps — gradient mode 1, fixed — is keyed on either side of each step)
+  const steps = colorOL?.g?.mode === 1 ? (colorOL.g.a || []).map((key) => Number(key[0]) + 1e-3).filter((a) => a < 1) : [];
+  const ages = [...new Set([...Array.from({ length: STEPS + 1 }, (_, s) => s / STEPS), ...steps,
     ...[...(colorOL?.g?.a || []), ...(dis ? colorOL?.g?.c || [] : [])].map((key) => Number(key[0])).filter((a) => a > 0 && a < 1)].map((a) => fix(a, 4)))].sort((a, b) => a - b);
   /**
    * Where a particle is at each of `ages` (particle units). Without a limit it moves straight; with one, stepped as
@@ -476,6 +487,10 @@ function systemSlots(fx, origin, k, tex, len, name) {
     const times = [];
     for (const b of fx.bursts || []) {
       for (let c = 0; c < Math.floor(Number(b.cycles) || 1); c++) times.push({ t: (Number(b.t) || 0) + c * (Number(b.interval) || 0), b });
+    }
+    if (!times.length) {
+      const gap = 1 / most(fx.rate);
+      for (let e = 1; e * gap <= Number(fx.dur) + 1e-6; e++) times.push({ t: e * gap, b: { n: { m: 0, s: 1 } } });
     }
     times.sort((x, y) => x.t - y.t);
     for (const { t, b } of times) {

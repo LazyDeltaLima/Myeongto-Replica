@@ -71,8 +71,8 @@ test('slots are seeded: the same holder builds the same tracks; still frames hol
 test('what particles.js does not draw yet is skipped with its reason, not drawn wrong', () => {
   assert.equal(unsupported(sys()), null);
   assert.equal(unsupported(sys({ bursts: [{ t: 0, n: 5 }] })), 'bursts on a looping system');
-  assert.equal(unsupported(sys({ loop: false })), 'one-shot (loop off) without bursts');
-  assert.equal(unsupported(sys({ loop: false, prewarm: false, bursts: [{ t: 0, n: { m: 0, s: 1 }, cycles: 1 }] })), 'one-shot with an emission rate');
+  assert.equal(unsupported(sys({ loop: false, rate: { m: 0, s: 0 } })), 'one-shot (loop off) without bursts');
+  assert.equal(unsupported(sys({ loop: false, prewarm: false, bursts: [{ t: 0, n: { m: 0, s: 1 }, cycles: 1 }] })), 'one-shot with bursts and an emission rate');
   assert.equal(unsupported(sys({ speedMul: 0 })), 'simulation speed 0');
   assert.equal(unsupported(sys({ scaling: 2 })), 'scaling mode 2');
   assert.equal(unsupported(sys({ mods: { limit: { mag: { m: 1, s: 1, c: [] } } } })), 'limit velocity mode');

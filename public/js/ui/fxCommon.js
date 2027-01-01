@@ -12,7 +12,7 @@
 //          _DissolveN_Distortion, else uv0) · _ST.xy + _ST.zw + _Dissolve_Speed (.xy the first, .zw the second) · time,
 //          threshold = lerp(_DissolveN_Threshold, 2 · vertex G / B − 1, _RgbCtrl); × when _Mask: _Mask_Tex.a at uv0 ·
 //          _ST.xy + _ST.zw (1 − that when _Mask_Invert)
-//   rgb  = base.rgb · _Color.rgb · lerp(vertex rgb, 1 − vertex rgb, _RgbCtrl); the output (rgb, a) · _Intensity
+//   rgb  = base.rgb · _Color.rgb · lerp(vertex rgb, 1, _RgbCtrl); the output (rgb, a) · _Intensity
 //   blend SrcAlpha / _Dst: One (1, additive) or OneMinusSrcAlpha (10)
 // The vertex colour is the Graphic's colour × the CanvasGroups' alpha above it. _Color.a is not read. Textures the
 // material leaves empty are white, but _Distortion_Tex black. The clock of the speeds is the screen's own (the
@@ -139,7 +139,7 @@ export function fxPixel(p, vc, u, v, offY, sample, time = 0) {
     mm += p.m.invert * (1 - 2 * mm);
     a *= mm;
   }
-  const rgb = [0, 1, 2].map((i) => b[i] * p.color[i] * (vc[i] + p.rgbCtrl * (1 - 2 * vc[i])) * p.intensity);
+  const rgb = [0, 1, 2].map((i) => b[i] * p.color[i] * (vc[i] + p.rgbCtrl * (1 - vc[i])) * p.intensity);
   return [...rgb, a * p.intensity];
 }
 
@@ -230,10 +230,10 @@ export function fxUniforms(p, tex) {
       uDistK[0] = p.distAmp[0] * k; uDistK[1] = p.distAmp[1] * k;
       uDis1St[2] = p.d1.st[2] + p.d1.speed[0] * time; uDis1St[3] = p.d1.st[3] + p.d1.speed[1] * time;
       uDis2St[2] = p.d2.st[2] + p.d2.speed[0] * time; uDis2St[3] = p.d2.st[3] + p.d2.speed[1] * time;
-      // _RgbCtrl: the vertex colour's G and B are the thresholds and its rgb is inverted
+      // _RgbCtrl: the vertex colour's G and B are the thresholds and its rgb takes no part in the colour
       uCut1[0] = p.d1.thr + p.rgbCtrl * (2 * vc[1] - 1 - p.d1.thr);
       uCut2[0] = p.d2.thr + p.rgbCtrl * (2 * vc[2] - 1 - p.d2.thr);
-      for (let i = 0; i < 3; i++) uColor[i] = p.color[i] * (vc[i] + p.rgbCtrl * (1 - 2 * vc[i])) * p.intensity;
+      for (let i = 0; i < 3; i++) uColor[i] = p.color[i] * (vc[i] + p.rgbCtrl * (1 - vc[i])) * p.intensity;
       uColor[3] = vc[3] * p.intensity;
     },
   };

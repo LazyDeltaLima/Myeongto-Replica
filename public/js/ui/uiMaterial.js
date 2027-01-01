@@ -1,6 +1,7 @@
 // A UI graphic (Image / RawImage) drawn in PIXI with its official material, as the client's shader computes it — the
-// 规程 VS screen's backdrop, chain lines and light columns (ui/battleReady.js; docs/rules/ui.md 「협의 가동 VS 화면」).
-// Four pixel stages, each the no-keyword variant of the official shader (read from the CN client):
+// 规程 VS screen's backdrop, chain lines and light columns (ui/battleReady.js; docs/rules/ui.md 「협의 가동 VS 화면」) and
+// the battle windows' lights and dissolves (ui/windowFx.js). The pixel stages, each the no-keyword variant of the official
+// shader (read from the CN client; cd, ds, sc from the EN one):
 //   ui  no material (UI/Default): the picture × the vertex colour, alpha blended
 //   dd  Torappu/UI/Dissolve/UI-DoubleDissolve-Tex: dN = _DissolveTexN.r at uv0 · _STN.xy + _STN.zw (1 − dN when
 //       _RevertN > 0); threshold N = 2 · vertex R (first) / G (second) − 1 when _ImageControl > 0, else _DissolveNClip;
@@ -10,6 +11,20 @@
 //   ab  Torappu/UI/AlphaBlend: c = the picture · vertex colour · _TintColor; dropped where c.a < 0.001; rgb = 2 · c.rgb,
 //       a = saturate(c.a); blend SrcAlpha / _DstBlend (1 additive, 10 alpha)
 //   fx  Torappu/UI/UI-Fx-Common: ui/fxCommon.js
+//   cd  Torappu/UI/Disturb/DisturbDissolve-CustomDirection (without its _DisturbTex): d = _DissolveTex.r·a at uv0 · _ST.xy +
+//       _ST.zw + (_DissolveSpeedU, V) · time; mask = _DissolveMask.r·a at uv0 · _ST.xy + _ST.zw turned _DissolveMaskRotate
+//       degrees about (0.5, 0.5); S = _DissolveSoftness, k = lerp(1 − vertex G, _DissolveIntensity, _RgbCtrl),
+//       left = smoothstep(saturate((saturate(d · mask) + 2 · (0.55 − 1.05 · (k · (1.05 − S) + S ÷ 2)) − S) ÷ (1 − 2S)));
+//       rgb = the picture · lerp(1, vertex rgb, _RgbCtrl) · _MainColor.rgb, a = its α · vertex α · _MainColor.a · left, both
+//       · _MainIntensity; blend SrcAlpha / _Dst
+//   ds  Torappu/UI/Disturb(CustomData) (without its _WeightTex): s = _DisturbTex.r at uv0 · ST + (speed U, V) · time; the
+//       picture at uv0 · ST + speed · time + (_IntensityU, V) · s, · _MainColor · vertex colour; d = _DissolveTex.r at its own
+//       uv + speed · time; left = saturate((d − _Amount + _BorderWidth · (1 − round(_Amount + 0.5))) ÷ _BorderWidth);
+//       rgb = 2 · rgb, a = α · _Opacity · left, dropped under 0.001; blend SrcAlpha / _DstBlend
+//   sc  Torappu/UI/Shape/ShapeCircle (without its _AdditionMap): r = |uv0 − 0.5|; e(x, w) = smoothstep(saturate((x − r) ÷ w));
+//       a = saturate(e(_OutStep, _OutSmooth) − e(_InStep, _InSmooth)) in the vertex colour; alpha blended
+// cd, ds and sc wrap their textures in the shader (each axis its own way; the others need both alike), and read a picture cut
+// to its opaque part at its place in the texture (the sprite's `crop`), transparent outside it.
 // uv0 is the vertex uv: a RawImage's and a sprite-less Image's (0, 0) … (1, 1) over the rect, a sprite's place in its
 // texture (the film's `uv` of the sprite, absent: the whole texture); a tiled Image (type 2) repeats its sprite at the
 // sprite's size from the bottom left. The vertex colour is the Graphic's colour × the CanvasGroup alphas above it.
@@ -29,6 +44,9 @@ import { fxCommonParams, fxTextures, fxMoves, fxPixel, fxUniforms, FX_COMMON, FX
 
 export const DOUBLE_DISSOLVE = 'Torappu/UI/Dissolve/UI-DoubleDissolve-Tex';
 export const ALPHA_BLEND = 'Torappu/UI/AlphaBlend';
+export const DISSOLVE_DIRECTION = 'Torappu/UI/Disturb/DisturbDissolve-CustomDirection';
+export const DISTURB = 'Torappu/UI/Disturb(CustomData)';
+export const SHAPE_CIRCLE = 'Torappu/UI/Shape/ShapeCircle';
 
 /**
  * An Image of a film (season_ui.py screen_film), the fields read; a RawImage has only `color` and `mat`.
@@ -39,12 +57,57 @@ export const ALPHA_BLEND = 'Torappu/UI/AlphaBlend';
  * @typedef {{ kind: 'dd', add: boolean, main: FxSlot, uv: number[], tile: null, d1: DdCut, d2: DdCut, imageControl: boolean,
  *   colIntensity: number, color: number[] }} DdParams
  * @typedef {{ kind: 'ab', add: boolean, main: FxSlot, uv: number[], tile: null, tint: number[] }} AbParams
- * @typedef {UiParams | DdParams | AbParams | FxParams} UiMat
+ * @typedef {{ tex: string | null, st: number[], speed: number[], wraps: number[] }} WrapSlot  `wraps`: 0 repeat, 1 clamp per axis
+ * @typedef {{ main: WrapSlot, uv: number[], crop: number[], tile: null, add: boolean }} CutParams
+ * @typedef {CutParams & { kind: 'cd', dis: WrapSlot, mask: WrapSlot, rotate: number, soft: number, intensity: number, rgbCtrl: number,
+ *   color: number[], gain: number }} CdParams
+ * @typedef {CutParams & { kind: 'ds', dis: WrapSlot, mask: WrapSlot, push: number[], amount: number, border: number, color: number[],
+ *   opacity: number }} DsParams  `mask`: the _DisturbTex
+ * @typedef {CutParams & { kind: 'sc', out: number[], in: number[], color: number[] }} ScParams
+ * @typedef {UiParams | DdParams | AbParams | FxParams | CdParams | DsParams | ScParams} UiMat
  */
 
 const ID = [1, 1, 0, 0];
 /** @param {string | null} tex @param {number} [wrap] @returns {FxSlot} */
 const picture = (tex, wrap = 1) => ({ tex, st: [1, 1, 0, 0], speed: [0, 0], wrap, filter: 1 });
+
+/**
+ * The stages cd, ds and sc (header), or null: another shader, or a part of one that is not drawn.
+ * @param {FilmLike} film @param {FilmMaterial} m @param {string | null} picName @returns {CdParams | DsParams | ScParams | null}
+ */
+function cutMaterial(film, m, picName) {
+  const f = m.floats || {}, c = m.colors || {};
+  const num = (/** @type {string} */ k, d = 0) => (Number.isFinite(f[k]) ? f[k] : d);
+  const spriteOf = (/** @type {string | null} */ n) => /** @type {{ wrap?: number[], uv?: number[], crop?: number[] } | undefined} */ (n ? film.sprites?.[n] : undefined);
+  /** @param {string} k @param {number[]} speed @returns {WrapSlot} */
+  const slot = (k, speed) => {
+    const t = m.textures?.[k];
+    return { tex: t?.tex || null, st: t?.tex ? [...t.scale, ...t.offset] : [1, 1, 0, 0], speed, wraps: spriteOf(t?.tex || null)?.wrap || [1, 1] };
+  };
+  const ps = spriteOf(picName);
+  if (num('_UseUIAlphaClip')) return null;
+  const base = { uv: ps?.uv || ID, crop: ps?.crop || ID, tile: null };
+  const main = (/** @type {number[]} */ speed) => ({ ...slot('_MainTex', speed), tex: picName, wraps: ps?.wrap || [1, 1] });
+  if (m.shader === DISSOLVE_DIRECTION) {
+    const dst = num('_Dst', 10), soft = num('_DissolveSoftness');
+    if ((dst !== 1 && dst !== 10) || !(soft < 0.5) || m.textures?._DisturbTex || m.textures?._ParticleTex) return null;
+    return { ...base, kind: 'cd', add: dst === 1, main: main([0, 0]), dis: slot('_DissolveTex', [num('_DissolveSpeedU'), num('_DissolveSpeedV')]),
+      mask: slot('_DissolveMask', [0, 0]), rotate: num('_DissolveMaskRotate'), soft, intensity: num('_DissolveIntensity'), rgbCtrl: num('_RgbCtrl'),
+      color: c._MainColor || [1, 1, 1, 1], gain: num('_MainIntensity', 1) };
+  }
+  if (m.shader === DISTURB) {
+    const dst = num('_DstBlend', 10);
+    if ((dst !== 1 && dst !== 10) || !(num('_BorderWidth') > 0) || m.textures?._WeightTex || num('_DisturbInfluenceDissolveUV')) return null;
+    return { ...base, kind: 'ds', add: dst === 1, main: main([num('_MainUSpeed'), num('_MainVSpeed')]), dis: slot('_DissolveTex', [num('_DissolveUSpeed'), num('_DissolveVSpeed')]),
+      mask: slot('_DisturbTex', [num('_DisturbUSpeed'), num('_DisturbVSpeed')]), push: m.textures?._DisturbTex ? [num('_IntensityU'), num('_IntensityV')] : [0, 0],
+      amount: num('_Amount'), border: num('_BorderWidth'), color: c._MainColor || [1, 1, 1, 1], opacity: num('_Opacity', 1) };
+  }
+  if (m.shader === SHAPE_CIRCLE && !m.textures?._AdditionMap) {
+    return { ...base, kind: 'sc', add: false, main: main([0, 0]), out: [num('_OutStep'), num('_OutSmooth')], in: [num('_InStep'), num('_InSmooth')],
+      color: c._Color || [1, 1, 1, 1] };
+  }
+  return null;
+}
 
 /**
  * What a film graphic draws: its material's stage and values, or null when this cannot draw it (header).
@@ -64,6 +127,10 @@ export function graphicMaterial(film, g, raw = false) {
   const main = picture(sprite, tile ? 0 : 1);
   const m = g.mat ? film.materials?.[g.mat] : null;
   if (!g.mat) return { kind: 'ui', add: false, main, uv, tile };
+  if (m && !tile && (m.keywords || []).every((k) => k === '_ADDITIONMAPMOVETYPE_TILE')) {
+    const cut = cutMaterial(film, m, sprite);
+    if (cut) return cut;
+  }
   if (!m || (m.keywords || []).length || tile) return null;
   const f = m.floats || {}, c = m.colors || {};
   const num = (/** @type {string} */ k, d = 0) => (Number.isFinite(f[k]) ? f[k] : d);
@@ -101,14 +168,61 @@ export function materialTextures(p) {
   if (p.kind === 'fx') return fxTextures(p);
   const out = [p.main.tex];
   if (p.kind === 'dd') out.push(p.d1.tex, p.d2.tex);
+  if (p.kind === 'cd' || p.kind === 'ds') out.push(p.dis.tex, p.mask.tex);
   return /** @type {string[]} */ (out.filter((n) => typeof n === 'string'));
 }
 
 /** True when the layer changes with the clock alone. @param {UiMat} p */
-export const materialMoves = (p) => p.kind === 'fx' && fxMoves(p);
+export const materialMoves = (p) => (p.kind === 'fx' ? fxMoves(p)
+  : (p.kind === 'cd' || p.kind === 'ds') && [p.main, p.dis, p.mask].some((s) => s.speed[0] !== 0 || s.speed[1] !== 0));
 
 /** smoothstep(saturate(x)) @param {number} x */
 const smooth01 = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
+
+/** The cd stage's (scale, offset) of the cover before its smoothstep: left = smoothstep(saturate((d · mask) · scale + offset)) @param {CdParams} p @param {number} g vertex G */
+function cdCover(p, g) {
+  const k = 1 - g + p.rgbCtrl * (p.intensity - (1 - g));
+  const inv = 1 / (1 - 2 * p.soft);
+  return [inv, (2 * (0.55 - 1.05 * (k * (1.05 - p.soft) + p.soft / 2)) - p.soft) * inv];
+}
+/** The ds stage's (scale, offset) of its cover: saturate(d · scale + offset) @param {DsParams} p */
+function dsCover(p) {
+  const r = p.amount + 0.5, n = Math.round(r), up = Math.abs(r % 1) === 0.5 && n % 2 ? n - 1 : n; // round half to even
+  return [1 / p.border, 1 - up - p.amount / p.border];
+}
+const sat = (/** @type {number} */ x) => Math.min(1, Math.max(0, x));
+
+/**
+ * materialPixel of cd, ds and sc. @param {CdParams | DsParams | ScParams} p @param {number[]} vc @param {number} u0 @param {number} v0
+ * @param {(name: string | null, u: number, v: number) => number[]} sample @param {number} time @returns {number[]}
+ */
+function cutPixel(p, vc, u0, v0, sample, time) {
+  if (p.kind === 'sc') {
+    const r = Math.hypot(u0 - 0.5, v0 - 0.5);
+    const e = (/** @type {number[]} */ [x, w]) => smooth01((x - r) / w);
+    return [...[0, 1, 2].map((i) => vc[i] * p.color[i]), sat(e(p.out) - e(p.in)) * vc[3] * p.color[3]];
+  }
+  const wrap = (/** @type {number} */ x, /** @type {number} */ w) => (w ? sat(x) : x - Math.floor(x));
+  const at = (/** @type {WrapSlot} */ s, /** @type {number} */ du = 0, /** @type {number} */ dv = 0) => [u0 * s.st[0] + s.st[2] + s.speed[0] * time + du, v0 * s.st[1] + s.st[3] + s.speed[1] * time + dv];
+  const read = (/** @type {WrapSlot} */ s, /** @type {number[]} */ [x, y]) => (s.tex ? sample(s.tex, wrap(x, s.wraps[0]), wrap(y, s.wraps[1])) : [1, 1, 1, 1]);
+  const pic = (/** @type {number[]} */ [x, y]) => {
+    if (!p.main.tex) return [1, 1, 1, 1];
+    const cx = (wrap(x, p.main.wraps[0]) - p.crop[2]) / p.crop[0], cy = (wrap(y, p.main.wraps[1]) - p.crop[3]) / p.crop[1];
+    return cx < 0 || cy < 0 || cx > 1 || cy > 1 ? [0, 0, 0, 0] : sample(p.main.tex, cx, cy);
+  };
+  if (p.kind === 'cd') {
+    const [mx, my] = at(p.mask), a = p.rotate * Math.PI / 180, cs = Math.cos(a), sn = Math.sin(a);
+    const mm = read(p.mask, [cs * (mx - 0.5) + sn * (my - 0.5) + 0.5, cs * (my - 0.5) - sn * (mx - 0.5) + 0.5]), d = read(p.dis, at(p.dis));
+    const [k, o] = cdCover(p, vc[1]);
+    const left = smooth01(sat(d[0] * d[3] * mm[0] * mm[3]) * k + o), mt = pic(at(p.main));
+    return [...[0, 1, 2].map((i) => mt[i] * (1 + p.rgbCtrl * (vc[i] - 1)) * p.color[i] * p.gain), mt[3] * vc[3] * p.color[3] * left * p.gain];
+  }
+  const s = p.mask.tex ? read(p.mask, at(p.mask))[0] : 0;
+  const mt = pic(at(p.main, p.push[0] * s, p.push[1] * s));
+  const [k, o] = dsCover(p);
+  const a = sat(sat(read(p.dis, at(p.dis))[0] * k + o) * mt[3] * vc[3] * p.color[3] * p.opacity);
+  return a < 0.001 ? [0, 0, 0, 0] : [...[0, 1, 2].map((i) => 2 * mt[i] * vc[i] * p.color[i]), a];
+}
 
 /**
  * The pixel the stage writes, before blending — the same arithmetic as its GLSL on numbers (the tests check the
@@ -121,6 +235,7 @@ const smooth01 = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * 
 export function materialPixel(p, vc, u, v, sample, time = 0) {
   const u0 = u * p.uv[0] + p.uv[2], v0 = v * p.uv[1] + p.uv[3];
   if (p.kind === 'fx') return fxPixel(p, vc, u0, v0, null, sample, time);
+  if (p.kind === 'cd' || p.kind === 'ds' || p.kind === 'sc') return cutPixel(p, vc, u0, v0, sample, time);
   const mt = p.main.tex ? sample(p.main.tex, u, v) : [1, 1, 1, 1]; // (not tiled: the picture over the rect)
   if (p.kind === 'ui') return mt.map((x, i) => x * vc[i]);
   if (p.kind === 'ab') {
@@ -216,8 +331,62 @@ vec4 shade() {
   float a = dm(uD1, uv0, uD1St, uCut.x, uCut.y, uRev.x) * dm(uD2, uv0, uD2St, uCut.z, uCut.w, uRev.y) * mt.a * uColor.a;
   return vec4(mt.rgb * uColor.rgb, a);
 }`;
+// uUv: uv0's place in the texture; uCrop: the picture's inside it; uWrapA (the picture's axes, the dissolve's), uWrapB (the
+// mask's): 0 repeat, 1 clamp. uColor: the rgb factor and the alpha one; uK: the cover's scale and offset
+const CUT_HEAD = `
+uniform sampler2D uMain;
+uniform sampler2D uDis;
+uniform sampler2D uMask;
+uniform vec4 uUv;
+uniform vec4 uCrop;
+uniform vec4 uMainSt;
+uniform vec4 uDisSt;
+uniform vec4 uMaskSt;
+uniform vec4 uWrapA;
+uniform vec4 uWrapB;
+uniform vec4 uK;
+uniform vec4 uColor;
+vec4 tx(sampler2D t, vec2 uv, vec2 w) { return texture2D(t, im(mix(fract(uv), clamp(uv, 0.0, 1.0), w))); }
+vec4 pic(vec2 uv) {
+  vec2 c = (mix(fract(uv), clamp(uv, 0.0, 1.0), uWrapA.xy) - uCrop.zw) / uCrop.xy;
+  vec2 s = step(vec2(0.0), c) * step(c, vec2(1.0));
+  return texture2D(uMain, im(c)) * (s.x * s.y);
+}`;
+// uTurn: the mask's rotation (cos, sin)
+const CD_FRAG = `${CUT_HEAD}
+uniform vec4 uTurn;
+vec4 shade() {
+  vec2 uv0 = vF * uUv.xy + uUv.zw;
+  vec2 m = uv0 * uMaskSt.xy + uMaskSt.zw - 0.5;
+  vec4 mm = tx(uMask, vec2(uTurn.x * m.x + uTurn.y * m.y, uTurn.x * m.y - uTurn.y * m.x) + 0.5, uWrapB.xy);
+  vec4 d = tx(uDis, uv0 * uDisSt.xy + uDisSt.zw, uWrapA.zw);
+  float k = clamp(clamp(d.r * d.a * mm.r * mm.a, 0.0, 1.0) * uK.x + uK.y, 0.0, 1.0);
+  vec4 c = pic(uv0 * uMainSt.xy + uMainSt.zw) * uColor;
+  return vec4(c.rgb, c.a * k * k * (3.0 - 2.0 * k));
+}`;
+// uTurn: the strength the _DisturbTex (uMask) pushes the picture's uv by
+const DS_FRAG = `${CUT_HEAD}
+uniform vec4 uTurn;
+vec4 shade() {
+  vec2 uv0 = vF * uUv.xy + uUv.zw;
+  float s = tx(uMask, uv0 * uMaskSt.xy + uMaskSt.zw, uWrapB.xy).r;
+  float k = clamp(tx(uDis, uv0 * uDisSt.xy + uDisSt.zw, uWrapA.zw).r * uK.x + uK.y, 0.0, 1.0);
+  vec4 c = pic(uv0 * uMainSt.xy + uMainSt.zw + uTurn.xy * s) * uColor;
+  c.a = clamp(c.a * k, 0.0, 1.0);
+  return c.a < 0.001 ? vec4(0.0) : vec4(2.0 * c.rgb, c.a);
+}`;
+// uK: (_OutStep, 1 ÷ _OutSmooth, _InStep, 1 ÷ _InSmooth)
+const SC_FRAG = `
+uniform vec4 uUv;
+uniform vec4 uK;
+uniform vec4 uColor;
+float e(float r, float x, float inv) { float k = clamp((x - r) * inv, 0.0, 1.0); return k * k * (3.0 - 2.0 * k); }
+vec4 shade() {
+  float r = length(vF * uUv.xy + uUv.zw - 0.5);
+  return vec4(uColor.rgb, uColor.a * clamp(e(r, uK.x, uK.y) - e(r, uK.z, uK.w), 0.0, 1.0));
+}`;
 /** The fragment stage of each kind. */
-export const FRAGS = /** @type {const} */ ({ ui: HEAD + UI_FRAG + OUT, ab: HEAD + AB_FRAG + OUT, dd: HEAD + DD_FRAG + OUT, fx: HEAD + FX_FRAG + OUT });
+export const FRAGS = /** @type {const} */ ({ cd: HEAD + CD_FRAG + OUT, ds: HEAD + DS_FRAG + OUT, sc: HEAD + SC_FRAG + OUT, ui: HEAD + UI_FRAG + OUT, ab: HEAD + AB_FRAG + OUT, dd: HEAD + DD_FRAG + OUT, fx: HEAD + FX_FRAG + OUT });
 
 // ---- PIXI -----------------------------------------------------------------------------------------------------------
 
@@ -270,10 +439,59 @@ function whiteOf(P) {
 
 /**
  * One graphic drawn with its material: a PIXI.Mesh to add to a stage, and set() to place and colour it each frame.
- * @typedef {{ mesh: any, moves: boolean, set(q: ArrayLike<number>, vc: ArrayLike<number>, time: number, offY: number | null, w: number, h: number): void }} UiLayer  any: a PIXI.Mesh
+ * @typedef {{ mesh: any, moves: boolean, value?: (name: string, v: number) => void, set(q: ArrayLike<number>, vc: ArrayLike<number>, time: number, offY: number | null, w: number, h: number): void }} UiLayer  any: a PIXI.Mesh
+ *   `value` (cd, ds, sc): a material value a clip moves from the next set() on, by its name in the clip's wrapper
+ *   (`_OutStep`, `_DissolveMask.offset.x`; an unknown name throws)
  *   `q` maps the unit quad (y down) to the canvas: (a, b, c, d, e, f) as x' = a x + c y + e,
  *   y' = b x + d y + f; `w` × `h` the rect in units (a tiled picture's repeats)
  */
+/**
+ * The uniforms of cd, ds and sc for one layer, its per-frame colour setter and `value` (UiLayer).
+ * @param {CdParams | DsParams | ScParams} given @param {(s: FxSlot) => unknown} tex
+ */
+function cutUniforms(given, tex) {
+  const p = structuredClone(given); // the values a clip moves are written into it
+  const uColor = new Float32Array(4), uK = new Float32Array(4);
+  const uUv = new Float32Array(p.uv);
+  /** @param {string} name @returns {never} */
+  const unknown = (name) => { throw new Error(`ui material: no value ${name}`); };
+  if (p.kind === 'sc') {
+    return { u: { uUv, uK, uColor },
+      value(/** @type {string} */ name, /** @type {number} */ v) { if (name === '_OutStep') p.out[0] = v; else if (name === '_InStep') p.in[0] = v; else unknown(name); },
+      set(/** @type {ArrayLike<number>} */ vc) {
+        uK[0] = p.out[0]; uK[1] = 1 / p.out[1]; uK[2] = p.in[0]; uK[3] = 1 / p.in[1];
+        for (let i = 0; i < 4; i++) uColor[i] = vc[i] * p.color[i];
+      } };
+  }
+  const a = p.kind === 'cd' ? p.rotate * Math.PI / 180 : 0;
+  const clamped = (/** @type {WrapSlot} */ s) => tex({ tex: s.tex, st: s.st, speed: s.speed, wrap: 1, filter: 1 }); // wrapped in the shader
+  const uMainSt = new Float32Array(p.main.st), uDisSt = new Float32Array(p.dis.st), uMaskSt = new Float32Array(p.mask.st);
+  /** the clock's shift, kept in one turn (the shader wraps) @param {Float32Array} to @param {WrapSlot} s @param {number} time */
+  const shift = (to, s, time) => { for (let i = 0; i < 2; i++) to[2 + i] = s.st[2 + i] + ((s.speed[i] * time) % 1); };
+  return {
+    u: { uMain: clamped(p.main), uDis: clamped(p.dis), uMask: clamped(p.mask), uUv, uCrop: new Float32Array(p.crop), uMainSt, uDisSt, uMaskSt,
+      uWrapA: new Float32Array([...p.main.wraps, ...p.dis.wraps]), uWrapB: new Float32Array([...p.mask.wraps, 0, 0]),
+      uTurn: new Float32Array(p.kind === 'cd' ? [Math.cos(a), Math.sin(a), 0, 0] : [...p.push, 0, 0]), uK, uColor },
+    value(/** @type {string} */ name, /** @type {number} */ v) {
+      if (p.kind === 'cd' && name === '_DissolveMask.offset.x') p.mask.st[2] = v;
+      else if (p.kind === 'cd' && name === '_DissolveMask.offset.y') p.mask.st[3] = v;
+      else unknown(name);
+    },
+    set(/** @type {ArrayLike<number>} */ vc, /** @type {number} */ time) {
+      shift(uMainSt, p.main, time); shift(uDisSt, p.dis, time); shift(uMaskSt, p.mask, time);
+      const [k, o] = p.kind === 'cd' ? cdCover(p, vc[1]) : dsCover(p);
+      uK[0] = k; uK[1] = o;
+      if (p.kind === 'cd') {
+        for (let i = 0; i < 3; i++) uColor[i] = (1 + p.rgbCtrl * (vc[i] - 1)) * p.color[i] * p.gain;
+        uColor[3] = vc[3] * p.color[3] * p.gain;
+      } else {
+        for (let i = 0; i < 3; i++) uColor[i] = vc[i] * p.color[i];
+        uColor[3] = vc[3] * p.color[3] * p.opacity;
+      }
+    },
+  };
+}
+
 /**
  * @param {any} P PIXI (any: the classic-script global) @param {UiMat} p
  * @param {(name: string) => HTMLImageElement | null} image the decoded image of a texture entry (null: not in)
@@ -296,7 +514,14 @@ export function uiLayer(P, p, image, over = false) {
   let u;
   /** @type {(vc: ArrayLike<number>, time: number, offY: number | null) => void} */
   let colour;
-  if (p.kind === 'fx') {
+  /** @type {UiLayer['value']} */
+  let value;
+  if (p.kind === 'cd' || p.kind === 'ds' || p.kind === 'sc') {
+    const f = cutUniforms(p, tex);
+    u = f.u;
+    colour = f.set;
+    value = f.value;
+  } else if (p.kind === 'fx') {
     const f = fxUniforms(p, tex);
     u = f.u;
     colour = (vc, time, offY) => f.set(/** @type {number[]} */ (vc), time, offY);
@@ -318,10 +543,11 @@ export function uiLayer(P, p, image, over = false) {
   Object.assign(u, { uNode, uAdd: p.add ? 1 : 0, uOver: over ? 1 : 0 });
   const mesh = new P.Mesh(quadOf(P), P.Shader.from(VERT, FRAGS[p.kind], u));
   mesh.blendMode = p.add ? P.BLEND_MODES.ADD : P.BLEND_MODES.NORMAL;
-  const tile = p.kind === 'fx' ? null : p.tile;
+  const tile = 'tile' in p ? p.tile : null;
   return {
     mesh,
     moves: materialMoves(p),
+    value,
     set(q, vc, time, offY, w, h) {
       uNode[0] = q[0]; uNode[1] = q[1]; uNode[3] = q[2]; uNode[4] = q[3]; uNode[6] = q[4]; uNode[7] = q[5];
       if (tile) { uMainSt[0] = w / tile[0]; uMainSt[1] = h / tile[1]; }

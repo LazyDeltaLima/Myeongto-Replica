@@ -30,6 +30,7 @@ import { data, localAsset } from '../data.js';
 import { PHASE } from '../../../shared/constants.js';
 import { t, tParts } from '../../../shared/i18n.js';
 import { at, box, fxVars, i, usePlay } from './battleArt.js';
+import { WindowFx, WindowParticles } from './windowFx.js';
 
 const ROUND = Object.freeze({
   '--pa-bg': 'roundStartDialog/round_bg',
@@ -105,8 +106,6 @@ export function phaseArt(kind) {
 
 // the mascot's floating squares (round_start_dialog blank_01…05, #1aad88), relative to the emoji box
 const BLANKS = [[-30, 50.7], [-47.8, 38.1], [-38, 25.7], [47.2, 41], [55.2, 24.9]];
-// gold pixels around 获得 (frame 13 of the KR capture: the ui_particle `dot`, [추정] places)
-const DOTS = [[-40, 4, 0], [-30, -20, 0.15], [36, 14, 0.3], [44, -8, 0.1], [-6, 26, 0.45], [24, -24, 0.25], [-44, -12, 0.35]];
 
 /** How long the round-start banner stays before its out clip and that clip's length: round_start_dialog_in 1.167 s, the
  *  dialog's `_normalWaitTime` 1 s, round_start_dialog_out 0.333 s. */
@@ -170,8 +169,7 @@ export function RoundStartBanner({ round, gold = null, watching = false, remain 
         <span class="parb__title" style=${box(0, 24.1, 71.7, 24.8)}>${t('获得')}</span>
         <span class="parb__src" style=${box(27, -13.2, 50, 28.9)}><span class="parb__num num">
           <i class="parb__gold" aria-hidden="true"></i><i class="parb__plus" aria-hidden="true"></i><span class="parb__count">${g}</span></span></span>
-        <i class="parb__glow" style=${box(0, -15, 112, 32.5)} aria-hidden="true"></i>
-        ${DOTS.map(([x, y, d], k) => html`<i key=${k} class="parb__dot" style=${`${box(27 + x, -13 + y, 4, 4)};--d:${d}s`} aria-hidden="true"></i>`)}
+        <${WindowFx} id="glow" style=${box(0, -14.99, 112, 32.47)} /><${WindowParticles} id="dot" at=${833} style=${box(0, -17.6, 0, 0)} />
       </div>`}
       ${Number.isFinite(remain) && /** @type {number} */ (remain) > 0 ? html`<div class="parb__remain" style=${`${box(0, 91.6, 322, 64)};${remainBg()};${fxVars()}`}>
         ${i('parb__light is-2', box(0, 0, 800, 48))}

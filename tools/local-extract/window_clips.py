@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """The motion of the hand-made battle windows (js/ui/phaseArt.js, js/ui/battleArt.js) from the official windows' own animation
-clips: writes public/css/window-clips.css (docs/rules/ui.md 「공식 창이 뜨고 닫히는 모습」).
+clips: writes public/css/window-clips.css, and public/js/ui/windowFxData.js: the parts drawn with an official material or
+particle system (docs/rules/ui.md 「공식 창이 뜨고 닫히는 모습」).
 
-  .venv-extract/bin/python -I tools/local-extract/window_clips.py [--client <Arknights_Data>] [--check]
+  .venv-extract/bin/python -I tools/local-extract/window_clips.py [--client <Arknights_Data>] [--cab-index <file>] [--check]
 
 WINDOWS below says which clips each window plays, when, and which of our elements stands for which node of the prefab. The
 key times, values and curves are read from the clips: a key segment is a cubic Hermite in linear time, which CSS writes
@@ -12,8 +13,10 @@ laid out in that pose:
   x y → translate    s → scale    w h → width / height with the margin that keeps the pivot    cg a → opacity
   rgb → a colour property, or `filter: brightness` on a picture    fill → clip-path (an Image filled from its left)
 A window with 'loop' is a clip its AnimationWrapper repeats (the figures' emoji loops): its rules run without end.
---check compares the file with what the clips give and writes nothing."""
+FX and PARTICLES below name the parts a CSS rule cannot draw: js/ui/windowFx.js draws each with its material's own shader.
+--check compares the files with what the clips give and writes nothing."""
 import argparse
+import json
 import re
 import sys
 from pathlib import Path
@@ -24,9 +27,12 @@ import client_path  # noqa: E402
 client_path.ensure_extract_env()
 import aklz4  # noqa: E402,F401
 import UnityPy  # noqa: E402
+import season_ui  # noqa: E402
+import autochess_themes  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'public/css/window-clips.css'
+OUT_FX = ROOT / 'public/js/ui/windowFxData.js'
 BUNDLE = 'ui/autochess/[uc]autochessbattle.ab'
 FPS = 60
 EASE = 'cubic-bezier(.333, 0, .667, 1)'
@@ -107,6 +113,8 @@ def ending(cls, dialog, clip, peak, extra):
         ('', '', 'cg'), ('.bse__mask', 'bg_mask', 'h s'), ('.bse__screen', 'full_line_mask', 'h'), *extra]}
 
 
+# the plate's tint is its picture's alone: what lies on the plate keeps its own colours
+PLATE = [('.bse__plate', 'bg_mask/bg', 'y s'), ('.bse__plate::before', 'bg_mask/bg', 'rgb', {'rgb': 'brightness'})]
 LINKS = [r for k in range(1, 6) for r in (
     (f'.bse__link:nth-child({k})', f'group_main/group_link_desc/link_0{k}', 'x y h cg', {'abs': 1}),
     (f'.bse__link:nth-child({k}) .is-1', f'group_main/group_link_desc/link_0{k}/desc_1', 'y'))]
@@ -208,19 +216,20 @@ WINDOWS = {
     'bp': {'root': '.bbp.is-multi', 'dialog': 'boss_prepare_player_item', 'len': 3.8, 'peak': 0, 'clips': [('panel_team_boss_player_show', .55)],
            'map': [('.bbp__plp', 'view_root/group_blood', 'cg')]},
     'e1': ending('norm_boss_win', 'panel_win_first_boss', 'battle_win_first_boss', 1.5, [
-        ('.bse__plate', 'bg_mask/bg', 'y s rgb', {'rgb': 'brightness'}), ('.bse__boss', 'group_main', 'cg'), ('.bse__boss', 'group_main/icon_boss_large', 'a s'),
+        *PLATE, ('.bse__boss', 'group_main', 'cg'), ('.bse__boss', 'group_main/icon_boss_large', 's'), ('.bse__icon', 'group_main/icon_boss_large', 'a'),
+        ('.bse__ring', 'group_main', 'cg'), ('.bse__ring', 'group_main/img_shape_circle', 'w h', {'rest': {'w': 280, 'h': 280}}), ('.bse__clearfx', 'boss_info/desc_01', 's', {'rest': {'s': 1}}),
         ('.bse__text', 'group_main', 'cg'), ('.bse__text', 'group_main/text_desc', 'a y s'), *info('.bse__info', 'boss_info'),
         *BACK, ('.bse__glow', 'group_main/icon_boss_large/img_glow', 'a', {'abs': 1})]),
     'e2': ending('hide_boss_fail', 'panel_lose_break_one_boss', 'battle_lose_break_one_boss', 1.5, [
-        ('.bse__plate', 'bg_mask/bg', 'y s rgb', {'rgb': 'brightness'}), ('.bse__back', 'group_main', 'cg'), ('.bse__back', 'group_main/icon_back', 'a s'),
-        ('.bse__sp', 'group_main', 'cg'), ('.bse__sp', 'group_main/icon_boss_sp', 'a s'), ('.bse__boss', 'group_main', 'cg'), ('.bse__boss', 'group_main/icon_boss', 'a s'),
+        *PLATE, ('.bse__clearfx', 'boss_info/desc_01', 's', {'rest': {'s': 1}}), ('.bse__back', 'group_main', 'cg'), ('.bse__back', 'group_main/icon_back', 'a s'),
+        ('.bse__sp', 'group_main', 'cg'), ('.bse__sp', 'group_main/icon_boss_sp', 'a s'), ('.bse__boss', 'group_main', 'cg'), ('.bse__boss', 'group_main/icon_boss', 's'), ('.bse__icon', 'group_main/icon_boss', 'a'),
         ('.bse__text', 'group_main', 'cg'), ('.bse__text', 'group_main/text_desc', 'a y s'),
         *info('.bse__info:not(.is-sp)', 'boss_info'), ('.bse__info.is-sp', 'boss_info_sp', 'cg'), ('.bse__info.is-sp', 'boss_info_sp/bg', 'cg s'),
         *BACK, ('.bse__glow', 'group_main/icon_boss/img_glow', 'a', {'abs': 1})]),
     'e3': ending('hide_boss_win', 'panel_win_all_boss', 'battle_win_all_boss', 2.6, [
-        ('.bse__plate', 'bg_mask/bg', 'y s rgb', {'rgb': 'brightness'}), ('.bse__fx', 'bg_mask/bg/effect', 'a'),
-        ('.bse__win:not(.is-sp)', 'group_main', 'cg'), ('.bse__win:not(.is-sp)', 'group_main/icon_boss_normal', 'a x s'),
-        ('.bse__win.is-sp', 'group_main', 'cg'), ('.bse__win.is-sp', 'group_main/icon_boss_sp', 'a x s'),
+        *PLATE, ('.bse__fx', 'bg_mask/bg/effect', 'a'), *[(f'.bse__info{s} .bse__clearfx', f'boss_info{n}/desc_01', 's', {'rest': {'s': 1}}) for s, n in ((':not(.is-sp)', ''), ('.is-sp', '_sp'))],
+        ('.bse__win:not(.is-sp)', 'group_main', 'cg'), ('.bse__win:not(.is-sp)', 'group_main/icon_boss_normal', 'x s'), ('.bse__win:not(.is-sp) .bse__icon', 'group_main/icon_boss_normal', 'a'),
+        ('.bse__win.is-sp', 'group_main', 'cg'), ('.bse__win.is-sp', 'group_main/icon_boss_sp', 'x s'), ('.bse__win.is-sp .bse__icon', 'group_main/icon_boss_sp', 'a'),
         ('.bse__text', 'group_main', 'cg'), ('.bse__text', 'group_main/img_text_win_all', 'a y s'),
         *info('.bse__info:not(.is-sp)', 'boss_info'), *info('.bse__info.is-sp', 'boss_info_sp'),
         *BACK, ('.bse__flood', 'full_line_mask/img_add', 'a rgb', {'abs': 1, 'rgb': 'background-color'}),
@@ -247,6 +256,20 @@ WINDOWS = {
         ('.bsd__face.is-1', 'group_main/icon_1_mask', 'cg w h'), ('.bsd__i4', 'group_main/icon_1_mask/face', 'a s'), ('.bsd__itext', 'group_main/icon_text', 'x a')]},
     'dh': {'root': '.bsd.is-leaving', 'dialog': 'self_dead_dialog', 'clips': [('battle_lose_you_out_hide', 0)], 'peak': 0, 'map': DEAD},
 }
+
+# part id → (window of WINDOWS, node, options). 'css': CSS moves the node's alpha (the element stands for the picture too).
+FX = {
+    'glow': ('rs', 'container/panel_sources/glow', {}),
+    'e1-add': ('e1', 'group_main/icon_boss_large/icon_add', {}), 'e1-ring': ('e1', 'group_main/img_shape_circle', {}), 'e1-clear': ('e1', 'boss_info/desc_01', {}),
+    'e2-add': ('e2', 'group_main/icon_boss/icon_add', {}), 'e2-clear': ('e2', 'boss_info/desc_01', {}),
+    'e3-fx': ('e3', 'bg_mask/bg/effect', {'css': 1}), 'e3-side': ('e3', 'bg_mask/bg/side_02', {}),
+    'e3-win': ('e3', 'group_main/icon_boss_normal', {'css': 1}), 'e3-win-sp': ('e3', 'group_main/icon_boss_sp', {'css': 1}),
+    'e3-add': ('e3', 'group_main/icon_boss_normal/icon_add', {}), 'e3-add-sp': ('e3', 'group_main/icon_boss_sp/icon_add', {}),
+    'e3-clear': ('e3', 'boss_info/desc_01', {}), 'e3-clear-sp': ('e3', 'boss_info_sp/desc_01', {}),
+}
+# id → (dialog, node). The five points of the rays are one system.
+PARTICLES = {'dot': ('round_start_dialog', 'container/panel_sources/ui_particle/dot'),
+             'point': ('panel_win_all_boss', 'group_dec_back/group_line/line_1/point_1')}
 
 ATTR = {'x': 'm_AnchoredPosition.x', 'y': 'm_AnchoredPosition.y', 'w': 'm_SizeDelta.x', 'h': 'm_SizeDelta.y', 'a': 'm_Color.a', 'cg': 'm_Alpha',
         'r': 'm_Color.r', 'g': 'm_Color.g', 'b': 'm_Color.b', 'act': 'm_IsActive', 'fill': 'm_FillAmount'}
@@ -526,9 +549,143 @@ def build(win, spec, w):
     return total, rules, frames
 
 
+def fx_data(game, cab_index, w):
+    """What windowFx.js draws: the parts' colours and curves, their materials (the properties their shader declares), the
+    textures' wrap and place, and the particle systems."""
+    ext = season_ui.External(game, json.loads(Path(cab_index).read_text(encoding='utf-8')))
+    env = season_ui.load(game, BUNDLE)
+    films, parts, mats, sprites = {}, {}, {}, {}
+    by = {o.path_id: o for o in env.objects}
+    declared = {}
+    for rel in ('shaders/[uc]shaders.ab', '[uc]shaders.ab'):
+        p = client_path.bundle(game, rel)
+        if p:
+            for o in UnityPy.load(str(p)).objects:
+                if o.type.name == 'Shader':
+                    form = o.read_typetree()['m_ParsedForm']
+                    declared[form['m_Name']] = {x['m_Name'] for x in form['m_PropInfo']['m_Props']}
+    places = {}
+    for o in env.objects:
+        if o.type.name == 'Sprite':
+            d = o.read()
+            tx = d.m_RD.texture.read()
+            r, t = d.m_Rect, d.m_RD.textureRect
+            places.setdefault(d.m_Name, {'uv': [r.width / tx.m_Width, r.height / tx.m_Height, 0, 0],
+                                         'crop': [t.width / tx.m_Width, t.height / tx.m_Height, t.x / tx.m_Width, t.y / tx.m_Height],
+                                         'wrap': [tx.m_TextureSettings.m_WrapU, tx.m_TextureSettings.m_WrapV]})
+    r4 = lambda v: [round(x, 4) for x in v]  # noqa: E731
+
+    def texture(film, name):
+        key = name[4:] if name.startswith('tex_') else name
+        if key in sprites:
+            return key
+        s = film['sprites'][name]
+        p = places.get(key)
+        # a picture the page has is cut to its opaque part: `crop` is that part's place in the texture
+        sprites[key] = {'wrap': p['wrap'], 'uv': r4(p['uv']), 'crop': r4(p['crop'])} if p else {'wrap': s['wrap']}
+        if not p and s['filter'] != 1:
+            sprites[key]['filter'] = s['filter']
+        return key
+
+    for pid, (win, path, opt) in FX.items():
+        spec = WINDOWS[win]
+        dialog = spec['dialog']
+        if dialog not in films:
+            films[dialog] = season_ui.screen_film(env, dialog, ext)[1]
+        film = films[dialog]
+        n = next((x for x in film['nodes'] if x['p'] == path), None)
+        g = n and (n.get('img') or n.get('raw'))
+        if not g or not g.get('mat'):
+            sys.exit(f'{pid}: {dialog} {path} has no graphic with a material')
+        m = film['materials'][g['mat']]
+        if m['shader'] not in declared:
+            sys.exit(f"{pid}: shader {m['shader']} not in the shader bundle")
+        if g['mat'] not in mats:
+            keep = {k for k in declared[m['shader']] if not k.startswith('_Stencil') and k != '_ColorMask'}
+            mats[g['mat']] = {'shader': m['shader'], **({'keywords': m['keywords']} if m['keywords'] else {}),
+                              'floats': {k: v for k, v in m['floats'].items() if k in keep}, 'colors': {k: v for k, v in m['colors'].items() if k in keep},
+                              'textures': {k: dict(v, tex=texture(film, v['tex'])) for k, v in m['textures'].items() if k in keep}}
+        part = {'mat': g['mat'], 'color': g['color']}
+        if n.get('alpha', 1) != 1:
+            part['group'] = n['alpha']  # its own CanvasGroup (no clip moves it)
+        pic = g.get('sprite') or g.get('tex')
+        if pic:
+            part['tex'] = texture(film, pic)
+        clip = film['clips'][spec['clips'][0][0]]
+        part['len'], part['still'] = clip['length'], min(spec['peak'], clip['length'])
+        # the material values a clip moves go through the node's wrapper component
+        wrap = next((s['fields'] for s in n.get('scripts', []) if 'MatAnimWrapper' in (s['class'] or '')), {})
+        rest = {f['name']: f for f in wrap.values() if isinstance(f, dict) and f.get('enable')}
+        for name, f in rest.items():
+            if 'tiling' in f:
+                mats[g['mat']]['textures'][name].update(scale=[f['tiling'][a] for a in 'xy'], offset=[f['offset'][a] for a in 'xy'])
+        curves, zoom = {}, 1
+        for cv in clip['curves']:
+            if '/'.join(x for x in (clip['owner'], cv['p']) if x) != path:
+                continue
+            a, keys = cv['a'], cv['k']
+            if a == 'scale':
+                zoom = max(zoom, *(k[1][0] / n['scale'][0] for k in keys))
+            elif a == 'm_SizeDelta.x':
+                zoom = max(zoom, *(k[1] / n['size'][0] for k in keys))
+            elif a.startswith('m_Color.'):
+                curves[a[-1]] = keys
+            elif a.split('.')[0] in wrap:
+                f = wrap[a.split('.')[0]]
+                curves[f['name'] + a[a.index('.'):].replace('.floatValue', '')] = keys
+            elif not a.startswith(('m_AnchoredPosition', 'm_SizeDelta')):
+                sys.exit(f'{pid}: a curve of {a} (windowFx.js draws none)')
+        alpha = curves.get('a')
+        if alpha:
+            on = [k for k, key in enumerate(alpha) if key[1] > 0]
+            part['span'] = [alpha[max(0, on[0] - 1)][0] if on[0] else 0, alpha[on[-1] + 1][0] if on[-1] + 1 < len(alpha) else clip['length']]
+        if opt.get('css'):
+            curves.pop('a', None)
+            part['css'] = 1
+        if zoom > 1:
+            part['zoom'] = round(zoom, 3)
+        parts[pid] = dict(part, curves=curves)
+    autochess_themes.PS_MODULES |= {'InheritVelocityModule'}
+    particles = {}
+    for pid, (dialog, path) in PARTICLES.items():
+        t = w.tree(w.objects[dialog])
+        for name in path.split('/'):
+            rt = next(w.tree(c['component']['m_PathID']) for c in t['m_Component'] if w.by[c['component']['m_PathID']].type.name in ('RectTransform', 'Transform'))
+            t = next(g for g in (w.tree(w.tree(ch['m_PathID'])['m_GameObject']['m_PathID']) for ch in rt['m_Children']) if g['m_Name'] == name)
+        comp = {w.by[c['component']['m_PathID']].type.name: c['component']['m_PathID'] for c in t['m_Component'] if c['component']['m_PathID'] in w.by}
+        fx = autochess_themes.particle_system(w.tree(comp['ParticleSystem']), w.tree(comp['ParticleSystemRenderer']), by)
+        mat = fx['render']['mat']
+        sh = mat.pop('shaderExternal')
+        cab = {k.lower(): v for k, v in ext.index.items()}[sh['cab'].lower()]
+        shader = next(o for o in UnityPy.load(str(Path(game) / cab)).objects if str(o.path_id) == sh['pid']).read_typetree()['m_ParsedForm']['m_Name']
+        if shader != 'Torappu/UI/AlphaBlend':
+            sys.exit(f'{pid}: particle shader {shader}')
+        fx['render'] = {'mode': fx['render']['mode'], 'mat': mat}
+        fx['mods'].pop('inherit', None)  # the emitter stands still: nothing to inherit
+        # a local system on a still emitter: what only a moving or aligned one reads goes, and it stops when one does
+        if fx.pop('space') or fx['shape'].pop('align') or fx.pop('flipRot'):
+            sys.exit(f'{pid}: a world space, aligned or flipped system')
+        fx.pop('dist', None)
+        tr = w.tree(comp.get('RectTransform') or comp['Transform'])
+        particles[pid] = {'scale': [round(tr['m_LocalScale'][a], 3) for a in 'xyz'], 'pos': [round(tr['m_LocalPosition'][a], 3) for a in 'xy'], 'fx': fx}
+    return {'materials': mats, 'sprites': sprites, 'parts': parts, 'particles': particles}
+
+
+def fx_text(d):
+    rows = ["// Generated by tools/local-extract/window_clips.py from the official windows' prefabs, materials and clips: do not edit,",
+            "// change its FX and PARTICLES tables and run it. Read by ui/windowFx.js (docs/rules/ui.md 「공식 창이 뜨고 닫히는 모습」).",
+            '', "/** @import { WindowFxData } from './windowFx.js' */", '', '/** @type {WindowFxData} */', 'export const WINDOW_FX = {']
+    for group, items in d.items():
+        rows.append(f'  {group}: {{')
+        rows += [f'    {json.dumps(k)}: {json.dumps(v, ensure_ascii=False)},' for k, v in items.items()]
+        rows.append('  },')
+    return '\n'.join(rows + ['};']) + '\n'
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--client')
+    ap.add_argument('--cab-index', default=str(ROOT / '.cache/fx-cab-index.json'), help='the CAB index of this client (fx_extract.py --build-cab-index)')
     ap.add_argument('--check', action='store_true')
     args = ap.parse_args()
     data = client_path.client_root(args.client) if args.client else client_path.client_data()
@@ -551,12 +708,16 @@ def main():
         out += [*frames, '']
     out.append('@media (prefers-reduced-motion: reduce) { :is(.parb, .bart), :is(.parb, .bart) *, :is(.parb, .bart) *::before { animation: none !important; } }')
     text = '\n'.join(out) + '\n'
-    if args.check:
-        same = OUT.exists() and OUT.read_text(encoding='utf-8') == text
-        print('window-clips.css is what the clips give' if same else 'window-clips.css differs from the clips')
-        sys.exit(0 if same else 1)
-    OUT.write_text(text, encoding='utf-8')
-    print(f'{OUT.relative_to(ROOT)}: {len(text)} bytes, {text.count("@keyframes")} keyframes')
+    wrong = 0
+    for path, body in ((OUT, text), (OUT_FX, fx_text(fx_data(data, args.cab_index, w)))):
+        if args.check:
+            same = path.exists() and path.read_text(encoding='utf-8') == body
+            wrong += not same
+            print(f'{path.name} {"is what the clips give" if same else "differs from the clips"}')
+        else:
+            path.write_text(body, encoding='utf-8')
+            print(f'{path.relative_to(ROOT)}: {len(body)} bytes')
+    sys.exit(1 if wrong else 0)
 
 
 if __name__ == '__main__':

@@ -114,7 +114,9 @@ JOBS = [
     # the shop's special-refresh stars (autochessbattle root_layout/root_fx/particle_ctrl, material m_particle_star —
     # ui/shopBar.js RollFx, docs/rules/ui.md 「상점 화면」)
     # and the lights of the battle windows (ui/battleArt.js fxVars: the boss trailer's two, the 「cleared」 stamp's sweep, the shade behind the leader's portrait)
-    ('arts/ui/[uc]fxcommon.ab', 'ui/fxcommon', {'Texture2D'}, r'^(img_uifx_star_4|img_uifx_sweep_02|img_fx_light_sheet_soft|img_uifx_basicmask_05|img_uifx_basicglow_01)$'),
+    ('arts/ui/[uc]fxcommon.ab', 'ui/fxcommon', {'Texture2D'}, r'^(img_uifx_star_4|img_uifx_sweep_02|img_fx_light_sheet_soft|img_uifx_basicmask_0[458]|img_uifx_basicglow_01|uifx_dissolve_2)$'),
+    # the textures only a material of the battle windows reads (ui/windowFx.js: window_clips.py names them)
+    ('ui/autochess/[uc]autochessbattle.ab', 'ui/battlefx', {'Texture2D'}, r'^(img_fx_line_dissolve|img_flow_mask|dec_line_point)$'),
     *[(f'ui/emoticon/theme/[uc]{theme}.ab', f'emoticon/{sub}', {'Sprite'}, BATTLE_EMOTE) for theme, sub in EMOTE_THEMES],
     ('arts/guidebookpages/[pack]autochess.ab', 'guide', {'Sprite', 'Texture2D'}),
     ('battle/prefabs/[uc]projectiles.ab', 'projectiles', {'Sprite', 'Texture2D'}),

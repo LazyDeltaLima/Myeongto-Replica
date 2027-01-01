@@ -59,17 +59,10 @@
   background: var(--pa-gold) center / 100% 100% no-repeat; }
 .parb__plus { left: calc(var(--pu) * (-9.4 - 7.35)); top: calc(50% - .07em); width: calc(var(--pu) * 14.7); height: calc(var(--pu) * 14); margin-top: calc(var(--pu) * (-7 + 3.6));
   background: var(--pa-plus) center / 100% 100% no-repeat; }
-/* the glow under the count ([추정] its ext sprite: a soft ellipse, #f2ff00) and the gold pixels of the ui_particle */
-/* its alpha keys are 1 to 0.917 s, 0 at 1.167 s; the light itself starts at 0.8 s [ASSUMED: read from the colour keys, which
-   feed its material] */
-.parb__glow { background: radial-gradient(closest-side, rgba(242, 255, 0, .16), transparent); opacity: 0; animation: parb-glow 1.167s linear both; }
-@keyframes parb-glow { 0%, 68.5% { opacity: 0; } 71.4%, 78.57% { opacity: 1; animation-timing-function: cubic-bezier(.333, 0, .667, 1); } 100% { opacity: 0; } }
 /* the count's box opens from nothing (group_sources maxWidth 0 → 50, 0.833–0.95 s), which carries the icons to the left */
 .parb__count { position: static; display: inline; }
 .parb.is-start .parb__num { animation: parb-count 1.167s linear both; }
 @keyframes parb-count { 0%, 71.4% { translate: calc(var(--pu) * 12) 0; animation-timing-function: cubic-bezier(.333, 0, .667, 1); } 81.4%, 100% { translate: 0 0; } }
-.parb__dot { background: #ffc21a; opacity: 0; animation: parb-dot 1s ease-out calc(.833s + var(--d)) both; } /* ui_particle switches on at 0.833 s */
-@keyframes parb-dot { 0% { opacity: 0; transform: translateY(calc(var(--pu) * 6)); } 30% { opacity: .9; } 100% { opacity: 0; transform: translateY(calc(var(--pu) * -10)); } }
 /* the boss trailer line (round_countdown, 2026-10-10): round_countdown_bg 322 × 64 (9-sliced; dark pill without the local
    art), 剩余 N 回合 20 #a6a6a6 with the number #ff682d in the mask right of the plate's icon, two additive lights over and
    under the plate that are lit only while it opens */
