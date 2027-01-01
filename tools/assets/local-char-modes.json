@@ -11854,7 +11854,7 @@
     "cast": [],
     "castLoop": [],
     "buff": [
-     "common_ignite_defense"
+     "mudrok_skill_01_buff"
     ],
     "target": [],
     "targetBuff": []
@@ -12530,12 +12530,12 @@
   ],
   "skills": [
    {
-    "cast": [],
+    "cast": [
+     "sidero_skill_01_start"
+    ],
     "castLoop": [],
     "buff": [],
-    "target": [
-     "common_heal_hit_01"
-    ],
+    "target": [],
     "targetBuff": []
    },
    {
@@ -28201,12 +28201,14 @@
    }
   ],
   "skillMode": [
-   null,
+   1,
    2,
    3
   ],
   "switchTo": [
-   [],
+   [
+    1
+   ],
    [
     2
    ],

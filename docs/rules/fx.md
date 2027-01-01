@@ -2454,10 +2454,12 @@
   착탄은 이름 규칙 `skillHit`의 대역 `ashlok_skill_01_hit`을 적 몸에 틀었다(포탄이 떨어진 땅의 폭발 `ashlok_attack_01_hit`과 근접 `_hit_02`가
   빠짐), 발사 순간 이펙트(`ashlok_attack_01_start`·`_start_02`)도 안 나왔고, 발동에는 이름 규칙 `skillStart`의 `ashlok_skill_01_start`가 붙었다.
   공용 S1을 쓰고 캐릭터 프리팹에 그 스킬의 모드(`S1`)가 없는 30명 남짓(스펙터·마터호른·나이팅게일·쏜즈·에이야퍄들라·시데로카 …)이 같은 길.
-- 클라: 스킬 프리팹은 표의 `prefabId`로 `[uc]skills.ab`에서 읽는다. `skcom_atk_up`이 부르는 이펙트는 발동 버프 `common_ignite_attack` 하나이고
+- 클라: 스킬 프리팹은 그 키(sim.md 「스킬의 프리팹 키」)로 `[uc]skills.ab`에서 읽는다. `skcom_atk_up`이 부르는 이펙트는 발동 버프 `common_ignite_attack` 하나이고
   (`char_modes.py` `skills[0]`), 공용 프리팹은 어느 오퍼레이터의 묶음 이름도 부르지 않는다. 모드를 바꾸지 않으니 공격은 Default 모드의 능력이 한다
   (위 「모드 없는 스킬의 투사체 꼬리」와 같은 이치). 애쉬락 묶음의 `ashlok_skill_01_*`을 누가 부르는지는 못 찾았다(원 게임의 S1도 같은 공용 스킬).
-- 고친 것: `fxgame.js sharedSkill`(그 스킬의 `prefabId`가 `skcom_*`) — `attackModeOf`가 그 스킬 중의 공격(휘두름·'atk')을 모드 0으로 읽고(포트리스의
+- 오퍼레이터가 공용 스킬의 프리팹을 제 것으로 바꾼 경우(머드락 S1 `skchr_mudrok_1`, 시데로카 S1 `skchr_sidero_1`)도 공격은 기본 모드 그대로이고, 발동
+  이펙트는 그 프리팹이 부르는 것(`mudrok_skill_01_buff`, `sidero_skill_01_start`)이 바인딩으로 나온다(2027-01-01).
+- 고친 것: `fxgame.js sharedSkill`(그 스킬의 `skillId`가 `skcom_*`) — `attackModeOf`가 그 스킬 중의 공격(휘두름·'atk')을 모드 0으로 읽고(포트리스의
   근접·원거리 구분, `castOpt` 시점, input·tgtStart까지 Default 그대로), 발동(`activationEffects` `nameRules`)과 바인딩 없는 대역(`skillHit` →
   `attackHit`, 휘두름의 `attackStart`)에서 이름 규칙의 `_skill_0N_*`을 쓰지 않는다. 오퍼레이터 자기 스킬(모드 −1)은 그대로 둔다 — 그 스킬 능력의
   타격을 이름 규칙이 대신하는 것(백파이프 S2 `bpipe_skill_02_hit` 등, 전부 모드 0으로 읽으면 20여 명의 타격이 빠졌다). 캐릭터 프리팹에 그 스킬의
@@ -4946,7 +4948,7 @@ ParticleSystem`(`orderRows`·`trailTex`·`ghost`·`ghostTrails`, 정점 셰이�
 - **외드레르 S2 클립**: S2 모드 공격 키는 `Attack`이지만 같은 능력의 `UberAnimationEffectEmitter`(`_sourceAnimKey` `Attack`, `_loopType` 1)가 시전마다 `_replaceGroup`에서 하나를 전투 난수로 골라 그 `anim`(`Skill_2_Loop_A`·`_B`)을 주인에게 튼다(`OnCastStart`·`_CalculatePlayIndex`, 공식 클라에서 확인). `anim-keys.mjs`가 그런 능력의 클립을 그 묶음의 첫 것으로 읽어 S2 역할이 `Skill_2_Begin`·`Skill_2_Loop_A`/`_B` 무작위·`Skill_2_Idle`이 됐다(전에는 평타 `Attack`으로 그림). 끝 클립 `Skill_2_End`는 토글 스킬(`ToggleSkillWithEndAnimation` `_endAnim`)이 꺼질 때 것인데 이 모드는 배치마다 한 번 켜고 끄지 않아 나오지 않는다(우요우 S2와 같음). 묶음 이펙트(`clipFx`)는 전부터 그 클립 이름으로 갈렸다. 시뮬의 공격 시점도 2026-11-12부터 같은 클립이다(rules/sim.md 「클립을 키로 찾는 법」).
 - **메커니스트 S3 돌진**: `mcnist_s_3_projectile_real`이 구조적 원리의 배치 방향(위·아래, 그 밖은 좌우)과 왼쪽을 보는지(`CheckFaceLOrR`)로 `projectile_chr_mcnist_s3_token`·`_right`·`_up`·`_up_right`·`_down`·`_down_right` 중 하나를 그 칸에서 멈출 칸으로 쏜다. 키트의 `charge`가 `src`(그녀)·`dir`을 싣고, 렌더가 그 유닛 모습의 좌우(`visFacing`)로 꼬리 `token_mcnist_mcgraf_skill_03_trail_*`을 그 투사체 기록의 `_delayToStart`(0.25초) 뒤 `_speed`(초당 20칸)로 날린다 — 키트가 기록(`shot.named`)을 사건의 `delay`·`speed`로 실음(아래 「능력이 쏘는 투사체의 그림 속도」 셋째 묶음; `kitofficial.js 'charge'`, 재생 `fly`의 `end`·`delay`). 멈춘 칸의 `_effectsWhenReached` `token_mcnist_mcgraf_skill_03_hit_01`은 키트 `aoe` `mcnist:charge` 때, 공격마다의 십자 `projectile_chr_mcnist_s3`의 `_effectsToTileWhenStart` `mcnist_skill_03_hit_01`은 던질 때(`aoe` `mcnist:cross`, 대상 칸 가운데) — 대체 그림(돌진 선·범위 표시)은 안 그린다. [추정·화면: 위·아래 배치 때 좌우는 그 순간 모습의 좌우로 봄 — 공식도 모델 뒤집기를 보지만 우리 렌더의 뒤집기 시점과 같은지 안 봄]
 - **메커니스트 `Attack_B`**: CN charpack의 공격·저지 능력 키는 둘 다 `Attack_A`, 스킬 프리팹·스킨 키 표에도 그 이름이 없어 클라가 틀지 않는다.
-- **시데로카 재능 1**: 정해진 처치 수를 채우면 `sidero_t_1[attack_speed]`(`overrideEffectKey` `sidero_buff_01_start`, INFINITY)를 상태 표로. S1 시작 `sidero_skill_01_start`는 이 모드의 기물 스킬이 공용 `skcom_heal_self`라 아무도 부르지 않는다.
+- **시데로카 재능 1**: 정해진 처치 수를 채우면 `sidero_t_1[attack_speed]`(`overrideEffectKey` `sidero_buff_01_start`, INFINITY)를 상태 표로. S1 시작 `sidero_skill_01_start`는 그녀의 S1 프리팹 `skchr_sidero_1`이 부른다(sim.md 「스킬의 프리팹 키」).
 - **미스 크리스틴 S2 영혼구**(2026-12-09): `ProjectileToTileAbility`가 한 번 던지는 `projectile_chr_christ_s2` — 키트 `zone`이 던질 때 `flight`를 싣고, 렌더가 `skills[1].throw` `christ_skill_02_trail_01`을 그 시간만큼 날린 뒤 `_effectsWhenReached` `christ_skill_02_range`를 도착 칸에 머무는 동안 둔다(지에윈 S2와 같은 `zoneFx` 길, diy.md 「미스 크리스틴」). 던진 꼬리는 그 투사체 자신의 기록(`data` 기물 기록 `shot.throws[i]`)의 호로 난다 — 영혼구는 `PARACURVE` 높이 0.6·`noRaise` 0.3(2026-12-09, `skillShotOut` `thrown` → `lobOf`; 재발 방지: `test/render/season-pieces-fx.test.js` 「the thrown projectile flies on its own record's lob」).
 - 확인: `test/render/season-pieces-fx.test.js`, `test/render/status-buff-fx.test.js`, `common-ability-fx`, 각 키트 시험(`op_slent2`·`op_hodrer`·`op_alga`·`op_chnut`·`op_jaksel`·`op_meteo`·`op_mcnist`), `node tools/fx-wiring-report.mjs --id <번들>`. [화면 미확인: 아레나 2배속, 공식 화면과 나란히 안 봄]
 

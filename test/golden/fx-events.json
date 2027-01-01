@@ -14814,7 +14814,7 @@
    "char_311_mudrok attackHit mudrok_attack_01_hit → foe",
    "char_311_mudrok attackStart mudrok_attack_01_start",
    "char_311_mudrok attackStart mudrok_attack_01_start_02",
-   "char_311_mudrok skillBuff common_ignite_defense",
+   "char_311_mudrok skillBuff mudrok_skill_01_buff",
    "char_311_mudrok spawn:born equipment_system_unyield_buff_y → self",
    "char_311_mudrok spawn:born mudrok_birth_01_start → self",
    "char_311_mudrok status mudrok_buff_01_start",

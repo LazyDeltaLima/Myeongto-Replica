@@ -2156,7 +2156,7 @@
 ### 시데로카 `char_333_sidero` (T2, 아츠 파이터)
 - 특성: 마법 공격(분과 프로필 `artsfghter`). 모듈 AFT-Y(정예): 저지한 적이 마법 취약 `damage_scale` − 1(`sidero_e_002_trait`: 저지 대상이 바뀔 때 다시 붙는 파생 버프, 아스테시아의 AFT-Y와 같은 꼴).
 - 재능 용병의 근성(佣兵之韧, 정예만 — 일반 폼 기록에 재능이 없음): 적을 `times`명 처치하면(`sidero_t_1[stack]`이 처치마다 한 겹 줄고 다 줄면) 공격 속도 +N과 저항(`status_resistance[inf]`, −`one_minus_status_resistance`), 그 배치 끝까지, 한 번.
-- S1 HP 회복 γ(`skcom_heal_self[3]`): 즉시 최대 HP × `heal_scale` 회복(`_isHpRatio`).
+- S1 HP 회복 γ(`skcom_heal_self[3]`, 프리팹은 제 것 `skchr_sidero_1`): 즉시 최대 HP × `heal_scale` 회복(`_isHpRatio`).
 - S2 파도 가르기(破浪回神): 모드 S2, 스킬 범위 0-1(자기 칸 — 저지한 적만 친다), 공격력 +N, 초당 최대 HP × `hp_recovery_per_sec_by_max_hp_ratio`(생명 회복 속도 속성).
 
 ### 레이지 아이언하이드 `char_618_acrbot` (T5 숨김, 저거너트, CN 클라)

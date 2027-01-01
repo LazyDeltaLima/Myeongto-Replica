@@ -475,6 +475,18 @@
   `strictlyContains`), `server/sim/skills.js`(`autoOp`이면 tick/onAboutToAttack 시전 안 함 → 되살림, `blockTicks` → `opReadyAt`), `battle/lifecycle.js _autoTriggerPass`
   삭제, `constants.js AUTO_OP_COOLDOWN` 3. 엔진 규칙 `ACTIVE_RANGE`·`SKILL_RANGE`는 키트용으로 남아 있다(비비아나 S3 등; 외근 의료 Touch는 2026-10-29부터 데이터 DEFAULT — 「오퍼레이터 스킬 발동 시점 묶음 C」).
 
+### 스킬의 프리팹 키 (2027-01-01, 공식 클라에서 확인)
+
+- 스킬 하나의 프리팹은 유닛이 정한 키가 먼저다: character_table `skills[].overridePrefabKey`가 있으면 그것, 없으면 skill_table 레벨의
+  `prefabId`(`SkillDataBundle.TryGetSkill`·`_GetPrefabKey`). 공용 스킬(`skcom_*`)을 쓰면서 프리팹만 제 것으로 바꾼 오퍼레이터가 이 키를 쓴다.
+  소리 신호의 이름도 바꾼 키다(`BasicSkill._GenerateSignalId`, audio.md의 시데로카 S1 `sidero:s1`).
+- 기록의 `prefabId`가 그 키다(`tools/build-data.mjs skillPrefabKey` 한 곳). 추출기(`skill_cast.py`·`skill_hud.py`·`char_modes.py`·`op_projectiles.py`·
+  `char_audio.py`·`fx_bindings.py`·`anim_keys.py`)는 데이터의 `prefabId`를 읽으므로 따로 고칠 것이 없다. 새 키가 생기면 빌드 → 추출 → 빌드 차례.
+- 지금 시즌들에서 바뀐 것: 머드락 S1 `skchr_mudrok_1`(이펙트만 다름: `mudrok_skill_01_buff`), 시데로카 S1 `skchr_sidero_1`(시작 이펙트
+  `sidero_skill_01_start`가 생기고 공용 치료 타격 `common_heal_hit_01`이 없음), 파투스 S1 `skchr_fartth_1`(버프가 모드 `S1`로 바꿈 — 이름 규칙으로 이미
+  그 모드를 쓰고 있었음), 팬텀 이격의 소환물 `token_10055_phatm2_mndclv`(`sktok_empty`). 시전 기록(`cast`)과 전투 값은 셋 다 공용 프리팹과 같다.
+- 재발 방지: 원인 제거 — `skillPrefabKey`가 `overridePrefabKey`를 읽음.
+
 ### 스킬 프리팹의 대상 트리거 (2026-11-17, 공식 클라에서 확인)
 
 「오퍼레이터 키트」 절 「글래디아 S3는 범위 안에 고를 적이 있어야 켜진다」의 전수. 자동 조작(`_DoDefaultCheck`)은

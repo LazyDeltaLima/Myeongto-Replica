@@ -2113,6 +2113,13 @@
    "reset": 0,
    "state": 0
   },
+  "skchr_fartth_1": {
+   "ability": null,
+   "buff": 1,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
   "skchr_fartth_2": {
    "ability": null,
    "buff": 1,
@@ -4303,6 +4310,13 @@
    "reset": 0,
    "state": 1
   },
+  "skchr_mudrok_1": {
+   "ability": null,
+   "buff": 1,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
   "skchr_mudrok_2": {
    "ability": {
     "anim": "Skill_1",
@@ -5391,6 +5405,28 @@
    "frames": 1,
    "reset": 0,
    "state": 1
+  },
+  "skchr_sidero_1": {
+   "ability": {
+    "anim": "",
+    "cd": 0,
+    "cdKey": "duration",
+    "face": 0,
+    "max": -1,
+    "pre": 0,
+    "time": 0,
+    "wait": 0
+   },
+   "aim": 0,
+   "cls": "cast",
+   "need": [
+    {
+     "min": 1,
+     "sel": "self"
+    }
+   ],
+   "reset": 0,
+   "state": 0
   },
   "skchr_sidero_2": {
    "ability": null,
@@ -7145,28 +7181,6 @@
    "ability": null,
    "buff": 1,
    "cls": "cast",
-   "reset": 0,
-   "state": 0
-  },
-  "skcom_heal_self": {
-   "ability": {
-    "anim": "",
-    "cd": 0,
-    "cdKey": "duration",
-    "face": 0,
-    "max": -1,
-    "pre": 0,
-    "time": 0,
-    "wait": 0
-   },
-   "aim": 0,
-   "cls": "cast",
-   "need": [
-    {
-     "min": 1,
-     "sel": "self"
-    }
-   ],
    "reset": 0,
    "state": 0
   },

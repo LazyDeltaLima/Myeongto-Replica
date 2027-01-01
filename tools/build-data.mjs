@@ -745,10 +745,23 @@ function resolveTriggerRule(ctx, char, charId, skillIdx, skill) {
 const SP_TYPE_NAMES = { 1: 'INCREASE_WITH_TIME', 2: 'INCREASE_WHEN_ATTACK', 4: 'INCREASE_WHEN_TAKEN_DAMAGE', 8: 'ON_DEPLOY' };
 
 /**
- * Build a skill record (default skill of a chess or a token) at a given level.
+ * The prefab a unit's skill is made from (the key of its [uc]skills.ab prefab and of its rows in tools/assets/local-*.json):
+ * the unit's own `overridePrefabKey` when its character_table skill entry has one — a shared skill
+ * given a prefab of the operator's (泥岩 S1 skcom_def_up[3] → skchr_mudrok_1) —, else the skill level's `prefabId`
+ * (`SkillDataBundle.TryGetSkill` / `_GetPrefabKey`), else the skill id (docs/rules/sim.md 「스킬의 프리팹 키」).
+ * @param {{ skillId?: string, overridePrefabKey?: string|null } | null | undefined} entry a character_table `skills[]` entry
+ * @param {{ prefabId?: string|null } | null} [lv] the skill_table level; its top level by default
+ */
+function skillPrefabKey(ctx, entry, lv = ctx.skillTable?.[entry?.skillId]?.levels?.at?.(-1)) {
+  return entry?.overridePrefabKey || lv?.prefabId || entry?.skillId;
+}
+
+/**
+ * Build a skill record (a character_table `skills[]` entry of a chess, a unit, a token or a device) at a given level.
  * @returns {object|null}
  */
-function buildSkill(ctx, skillId, level, trigger, label) {
+function buildSkill(ctx, entry, level, trigger, label) {
+  const skillId = entry?.skillId;
   if (!skillId) return null;
   const s = ctx.skillTable[skillId];
   if (!s) { warn(`${label}: skill ${skillId} missing from skill_table`); return null; }
@@ -778,7 +791,7 @@ function buildSkill(ctx, skillId, level, trigger, label) {
     bb, bbStr,
     rangeId: lv.rangeId || null,
     rangeGrid: rangeGrid(ctx, lv.rangeId),
-    prefabId: lv.prefabId || skillId,
+    prefabId: skillPrefabKey(ctx, entry, lv),
     trigger: trigger || { rule: 'DEFAULT', rawRule: 'DEFAULT', customRangeGrid: null },
     // "被动效果：攻击范围扩大" as a flag (shared/loadoutRecord.js attackRangeGrid; the overlays translate `desc`); an
     // operator's skill prefab sets it too (skillDeployRange)
@@ -1186,7 +1199,7 @@ function buildChess(ctx) {
     const skillRecs = [];
     (char.skills || []).forEach((se, i) => {
       if (!se?.skillId || (i !== sIdx && !unlocked(se.unlockCond, phase, level))) return;
-      const s = buildSkill(ctx, se.skillId, skillLevel, null, `chess ${chessId}`);
+      const s = buildSkill(ctx, se, skillLevel, null, `chess ${chessId}`);
       if (!s) return;
       s.trigger = resolveTrigger(ctx, char, body, i, s);
       s.index = i;
@@ -1408,7 +1421,7 @@ function buildUnitForm(ctx, charId, status, { chessId = null, skillIndex = null 
   const skills = [];
   (char.skills || []).forEach((se, i) => {
     if (!se?.skillId || (i !== skillIndex && !unlocked(se.unlockCond, phase, level))) return;
-    const s = buildSkill(ctx, se.skillId, skillLevel, null, label);
+    const s = buildSkill(ctx, se, skillLevel, null, label);
     if (!s) return;
     s.trigger = resolveTrigger(ctx, char, charId, i, s);
     s.index = i;
@@ -1719,8 +1732,7 @@ function tokenVariant(ctx, tokenId, char, { phase, level, skillIndex, skillLevel
   // Token skill: same index as the owner's skill when present, else the first defined one.
   const skills = char.skills || [];
   let sIdx = skills[skillIndex]?.skillId ? skillIndex : skills.findIndex((x) => x && x.skillId);
-  const sId = sIdx >= 0 ? skills[sIdx].skillId : null;
-  const skill = sId ? buildSkill(ctx, sId, skillLevel, null, label) : null;
+  const skill = sIdx >= 0 ? buildSkill(ctx, skills[sIdx], skillLevel, null, label) : null;
   if (skill) {
     skill.trigger = resolveTrigger(ctx, char, tokenId, sIdx, skill);
     skill.index = sIdx;
@@ -2144,14 +2156,14 @@ function summonRecord(ctx, tokenId, char, variants, produced, ownerTexts = []) {
  */
 function tokenSkillShots(ctx, tokenId, variants) {
   const src = ctx.opProjectiles.skills;
-  const ids = new Set();
+  const prefabs = new Map();
   for (const v of Object.values(variants)) {
-    for (const s of [v.skill, ...Object.values(v.bySkill || {}).map((a) => a?.skill)]) if (typeof s?.skillId === 'string') ids.add(s.skillId);
+    for (const s of [v.skill, ...Object.values(v.bySkill || {}).map((a) => a?.skill)]) if (typeof s?.skillId === 'string') prefabs.set(s.skillId, s.prefabId);
   }
   const sp = tokenSpine(ctx, tokenId);
   const out = {};
-  for (const id of [...ids].sort()) {
-    const a = src[ctx.skillTable?.[id]?.levels?.at?.(-1)?.prefabId ?? id];
+  for (const id of [...prefabs.keys()].sort()) {
+    const a = src[prefabs.get(id)];
     if (!a || typeof a.key !== 'string') continue;
     const shot = { key: a.key, ...(a.mount ? { mount: a.mount } : {}), ...(Number.isInteger(a.mp) ? { mp: a.mp } : {}),
       ...(ctx.opProjectiles.projectiles?.[a.key] || { move: 'NONE', speed: 0 }), ...(Number.isInteger(a.face) ? { face: a.face } : {}) };
@@ -4179,7 +4191,7 @@ function checkOpKeySpeeds(ctx, charId, row) {
   for (const ab of row.attack || []) for (const a of [ab, ab?.ranged, ab?.combat]) if (typeof a?.anim === 'string') keys.add(a.anim);
   const clips = new Set();
   for (const se of ctx.charTable?.[charId]?.skills || []) {
-    const c = ctx.skillCast.skills?.[se?.skillId];
+    const c = ctx.skillCast.skills?.[skillPrefabKey(ctx, se)];
     if (typeof c?.begin === 'string') clips.add(c.begin);
     if (c?.ability?.chan) for (const k of ['begin', 'end']) if (typeof c.ability.chan[k] === 'string') clips.add(c.ability.chan[k]);
   }
@@ -4379,7 +4391,7 @@ function opShot(ctx, charId, charSkills) {
   // its next attack / its bullets (维什戴尔 S1, 号角 S1); a timed skill's projectile is an ability of its own (`throws`)
   const ownShot = (sk, timed, m) => {
     const lv = ctx.skillTable?.[sk?.skillId]?.levels?.at?.(-1);
-    const a = src.skills?.[lv?.prefabId ?? sk?.skillId];
+    const a = src.skills?.[skillPrefabKey(ctx, sk, lv)];
     const d = Number(lv?.duration);
     if (!a || typeof a.key !== 'string' || !(timed ? d > 0 : d <= 0)) return null;
     const shot = { key: a.key, ...(a.mount ? { mount: a.mount } : {}), ...proj(a.key), ...abilityFace(a),
@@ -4402,7 +4414,7 @@ function opShot(ctx, charId, charSkills) {
   // by buff key — `points` [{ mount, mp, from?, skillFrom? }] where it may leave (a `group`: one of them per projectile, by `loop`;
   // opMounts poses those on her model), `start` the unit it leaves instead of her (BUFF_OWNER: the buff's owner)
   const emits = {};
-  for (const e of [t.emits, ...charSkills.map((sk) => src.skills?.[ctx.skillTable?.[sk?.skillId]?.levels?.at?.(-1)?.prefabId ?? sk?.skillId]?.emits)]) {
+  for (const e of [t.emits, ...charSkills.map((sk) => src.skills?.[skillPrefabKey(ctx, sk)]?.emits)]) {
     for (const [bk, r] of Object.entries(e || {})) {
       const names = r.group ?? [r.mount];
       emits[bk] = { key: r.key, points: names.map((mount, i) => ({ mount, mp: r.mp[i] })), ...(r.loop ? { loop: r.loop } : {}), ...(r.start ? { start: r.start } : {}),
@@ -4414,7 +4426,7 @@ function opShot(ctx, charId, charSkills) {
   // 维伊's volley, 琳琅诗怀雅's coins, 伊内丝's recalled sentry): the record a kit reads the flight of one its ability fires from
   // (kits/shared/tier1.js namedRec), which it hands the view as the event's `speed`; with those her skills' rows name (the
   // projectiles their buffs shoot to a tile: 机械师 S3's charge, op_projectiles.py buff_emits)
-  const skillNamed = charSkills.flatMap((sk) => src.skills?.[ctx.skillTable?.[sk?.skillId]?.levels?.at?.(-1)?.prefabId ?? sk?.skillId]?.named ?? []);
+  const skillNamed = charSkills.flatMap((sk) => src.skills?.[skillPrefabKey(ctx, sk)]?.named ?? []);
   const named = Object.fromEntries([...(t.named || []), ...skillNamed].sort().map((k) => [k, proj(k)]));
   const keyed = Object.keys(named).length ? { named } : {};
   return base || skills.some(Boolean) || throws.some(Boolean) || emitted.emits || keyed.named ? { base, skills, ...thrown, ...emitted, ...keyed } : null;
@@ -4430,7 +4442,7 @@ function opShot(ctx, charId, charSkills) {
  * it cannot time.
  */
 function throwClip(ctx, charId, sk, mode) {
-  const prefab = ctx.skillTable?.[sk?.skillId]?.levels?.at?.(-1)?.prefabId ?? sk?.skillId;
+  const prefab = skillPrefabKey(ctx, sk);
   const row = ctx.skillCast.skills?.[prefab];
   if (!row) return null;
   const ab = row.ability;
@@ -5351,7 +5363,7 @@ function templateDevice(ctx, t, label) {
   }
   if (Object.keys(talent).length) rec.talent = talent;
   const sk = ch.skills?.[t.skillIndex ?? 0];
-  const skill = sk?.skillId ? buildSkill(ctx, sk.skillId, t.mainSkillLvl || 1, null, `${label} device ${key}`) : null;
+  const skill = sk?.skillId ? buildSkill(ctx, sk, t.mainSkillLvl || 1, null, `${label} device ${key}`) : null;
   if (skill) {
     rec.skill = { skillId: skill.skillId, prefabId: skill.prefabId, name: skill.name, spType: skill.spType, spCost: skill.spCost,
       initSp: skill.initSp, duration: skill.duration, bb: skill.bb };
@@ -5549,7 +5561,7 @@ function deviceRecord(ctx, t) {
       .filter(([r, c]) => r >= 0 && r < 19 && c >= 0 && c < 21)
     : null;
   const sk = ch.skills?.[t.skillIndex ?? 0];
-  const skill = sk?.skillId ? buildSkill(ctx, sk.skillId, t.mainSkillLvl || 1, null, `device ${key}`) : null;
+  const skill = sk?.skillId ? buildSkill(ctx, sk, t.mainSkillLvl || 1, null, `device ${key}`) : null;
   rec.skill = skill ? { skillId: skill.skillId, name: skill.name, level: skill.level, desc: skill.desc, descRaw: skill.descRaw, bb: skill.bb, bbStr: skill.bbStr } : null;
   const dp = textPair(ch.description);
   rec.desc = dp.desc;
@@ -7619,7 +7631,7 @@ async function writeKitOnly(chess, backups, enemies, ctx) {
         const sk = ctx.skillTable[s.skillId];
         if (!sk) throw new Error(`data/kit-only.json: ${id}'s skill ${s.skillId} is not in skill_table`);
         const top = sk.levels?.[sk.levels.length - 1];
-        return { index, skillId: s.skillId, iconId: sk.iconId || s.skillId, prefabId: top?.prefabId || s.skillId, duration: top?.duration ?? 0 };
+        return { index, skillId: s.skillId, iconId: sk.iconId || s.skillId, prefabId: skillPrefabKey(ctx, s, top), duration: top?.duration ?? 0 };
       }),
       modules,
     };

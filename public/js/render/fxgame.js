@@ -5906,15 +5906,16 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   const skillBind = (v) => bindOf(v)?.skills?.[skillIdx(v)] || null;
   /** @param {View | null | undefined} v @param {unknown} list @returns {string[]} */
   const extracted = (v, list) => (Array.isArray(list) ? list.filter((n) => bundleOf(v)?.prefabs.includes(n)) : []);
-  // 2026-11-16 (official client; docs/rules/fx.md 「모드를 바꾸지 않는 스킬의 공격」): a skill whose prefab is a shared one
-  // (`skcom_*` in [uc]skills.ab — 灰毫 S1 skcom_atk_up names only common_ignite_attack) names no effect of its operator's own
-  // bundle, so the name rule's `<char>_skill_0N_*` stand-ins are never its effects
+  // (official client; docs/rules/fx.md 「모드를 바꾸지 않는 스킬의 공격」): a shared skill (`skcom_*`) is one buff or heal on its owner.
+  // Its prefab in [uc]skills.ab names all its effects — 灰毫 S1 skcom_atk_up only common_ignite_attack; an operator's own copy of
+  // it (character_table `overridePrefabKey`: 泥岩 S1 skchr_mudrok_1) the same with her own ignite — so the name rule's
+  // `<char>_skill_0N_*` stand-ins are never its effects. Told by the skill's id: such a copy has a prefab key of its own
   /** @param {View | null | undefined} v */
   const sharedSkill = (v) => {
     let def;
     try { def = unitDef(v?.info) || null; } catch { def = null; }
     const s = Array.isArray(def?.skills) ? def.skills[skillIdx(v)] : def?.skill;
-    return /^skcom_/.test(String(s?.prefabId || ''));
+    return /^skcom_/.test(String(s?.skillId || ''));
   };
   // Such a skill switches no attack mode (attackMode −1) and has no attack ability of its own: its owner stays in the Default
   // mode, whose abilities cast and hit its attacks (the 要塞 melee / ranged split, castOpt timings, input / tgtStart). Before,
