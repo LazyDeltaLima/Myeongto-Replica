@@ -2388,7 +2388,25 @@ export class AudioManager {
           })) { su.sw = null; continue; }
           su.sw = this._swingOf(su, e[3], now, e[2], e.length > 8 ? e[8] : null, e[9] === 1);
           if (su.sw) this._swingCues(su, su.sw, 's');
-          for (const [k, d] of soundSteps(e[10])) this._kitSound(k, d); // its own sounds beside the cues (维什戴尔 S3's mark)
+          // its own sounds beside the cues (维什戴尔 S3's mark); one still to come may be taken back by 'swingCut'
+          su.swingHeld = null;
+          for (const [k, d] of soundSteps(e[10])) {
+            /** @type {Array<() => void>} */
+            const held = [];
+            this._kitSound(k, d, d ? held : null);
+            if (held.length) (su.swingHeld ||= new Map()).set(k, held);
+          }
+          continue;
+        }
+        if (kind === 'swingCut') {
+          // that swing ended before its length (sim ai.js cutEndSound): its end sound is not due then, but now — or, its ability
+          // cleared in silence (4th field 0), never
+          const su = this.units.get(e[1]);
+          const held = su?.swingHeld?.get(e[2]);
+          if (!su || !held) continue;
+          su.swingHeld?.delete(e[2]);
+          for (const cancel of held) cancel();
+          if (e[3] === 1) this._kitSound(e[2]);
           continue;
         }
         if (kind === 'atk') {

@@ -182,7 +182,7 @@
         "enemy_9016_acstmr": [1,1,0,0,8]
       },
       "hooks": [1,105,3300,504,505,609,693,188,85,89,19,18,0,17416,247,30,85,0,1,91,1,0,0],
-      "events": {"atk":576,"bounty":6,"castHit":3,"deploy":17,"die":89,"dmg":685,"engage":9,"face":56,"fx":172,"heal":161,"layer":1,"num":4,"skill":37,"spawn":101,"status":237,"swing":544,"text":32,"tplfx":3,"voidHit":7},
+      "events": {"atk":576,"bounty":6,"castHit":3,"deploy":17,"die":89,"dmg":685,"engage":9,"face":56,"fx":172,"heal":161,"layer":1,"num":4,"skill":37,"spawn":101,"status":237,"swing":544,"swingCut":1,"text":32,"tplfx":3,"voidHit":7},
       "fx": {"aoe":1,"ember":4,"enemySkill":3,"explode":8,"garrison":1,"haul":23,"kitHit":7,"mysticStore":18,"parry":8,"phase":1,"pulse":25,"reveal":2,"revive":4,"sleep":3,"stacks":1,"summon":55,"telegraph":1,"undying":1,"zone":6},
       "snaps": "025c72d5 370c935d 18a6fc8a 83298698 909e3e51 2c9ea45e 540845fc 1ef075d7 8d0b0dac 1e032045 4e8566d2"
     },

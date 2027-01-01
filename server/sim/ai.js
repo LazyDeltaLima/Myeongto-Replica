@@ -175,7 +175,22 @@ export function updateAlly(b, u, dt) {
  * @param {Battle} b @param {Unit} u
  */
 export function noteAttackEnd(b, u) {
-  if (u.atkCast && !(u.castLeft > 0)) { u.atkCast = false; u.atkCastSkill = false; u.attackEndAt = b.time; }
+  if (u.atkCast && !(u.castLeft > 0)) { u.atkCast = false; u.atkCastSkill = false; u.attackEndAt = b.time; cutEndSound(b, u, true); }
+}
+
+/**
+ * `u`'s attack ended before its length, so the end sound its 'swing' event announced for then (the profile's `endK`) is wrong: the
+ * event 'swingCut' takes it back. `sounds`: the cast ended with its finish (`FinishIfNot` → `AbilityStandard.OnCastEnd`, whose
+ * ON_ABILITY_END asks no finish reason: a stun, 缴械, a Skill-state cast, leaving the field — `AttackState.OnExit`), so it sounds
+ * now; else it was cleared in silence (`CleanupForNextCast`: a mode switch). Nothing to say for a cast that played out.
+ * docs/rules/audio.md 「기물 오퍼레이터의 남은 재능·스킬 소리」.
+ * @param {Battle} b @param {Unit} u @param {boolean} sounds
+ */
+export function cutEndSound(b, u, sounds) {
+  const end = u.atkEndK;
+  if (!end) return;
+  u.atkEndK = null;
+  if (b.time < end.at - 1.5 * TICK) b._ev(['swingCut', u.id, end.k, sounds ? 1 : 0]);   // (within a tick of it: its own end)
 }
 
 /** updateAlly's tick. @param {Battle} b @param {Unit} u @param {number} dt */
@@ -197,6 +212,7 @@ function tickAlly(b, u, dt) {
       if (u.atkMode !== undefined) {
         const old = u.atkCombat && u.atkMode?.combat ? u.atkMode.combat : u.atkMode;
         if (!old?.det) {
+          cutEndSound(b, u, false);
           u.atkCast = false;
           u.atkCastSkill = false;
           if (u.linkCast && !u.linkCast.skill) u.linkCast = null;
@@ -407,9 +423,9 @@ function tickAlly(b, u, dt) {
     while (swingEv.length < 9) swingEv.push(pad[swingEv.length - 4]);
     swingEv.push(1);
   }
+  const end = signal ? null : prof.endK;   // AbilityStandard.OnCastEnd's ON_ABILITY_END, as its cast ends (sooner when cut: cutEndSound)
   if (!signal) {
     k = soundsOf(prof.swingK, b, u, prof);   // the sounds an attack of its own starts beside its START cues
-    const end = prof.endK;   // AbilityStandard.OnCastEnd's ON_ABILITY_END, as its cast ends
     if (end) k = [...(k == null ? [] : typeof k === 'string' ? [k] : k), [end, roundMs(action)]];
   }
   if (k != null || offFrame != null) {
@@ -432,6 +448,7 @@ function tickAlly(b, u, dt) {
   noteAttackEnd(b, u);   // (the last cast's end, this tick)
   u.atkCast = true;
   u.atkCastSkill = !!castSwing;   // (the skill ability's cast: skills.js _spHeld)
+  u.atkEndK = end ? { k: end, at: b.time + action } : null;
   u.castLeft = action;
   // (a harpoon's attack lasts until the harpoons are gone: the mode's own, or the skill ability's of a 'replace' cast)
   const link = castSwing && sk.cast?.mode === 'replace' ? (sk.cast.link ? sk.cast : null) : attackClipOf(u);

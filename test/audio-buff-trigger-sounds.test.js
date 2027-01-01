@@ -252,6 +252,58 @@ describe('buff / custom-trigger sounds (2026-11-03)', () => {
     assert.ok(s2.every(([[key, t]]) => key === 'excu:s2end' && t > 0 && t <= u.s.interval + 1e-6), JSON.stringify(s2[0]));
   });
 
+  test('送葬人 S2: an attack that ends before its length sounds its reload then, one its skill\'s end clears never', () => {
+    const cuts = (h, u) => h.eventsOf('swingCut').filter((x) => x[1] === u.id).map((x) => x.slice(2));
+    const swinging = () => {   // (0.2 s into an S2 attack)
+      const { h, u } = arena('chess_char_2_01_b', { enemies: [[10, 6]] });
+      cast(h, u);
+      const n = h.eventsOf('swing').length;
+      for (let i = 0; i < 300 && !(h.eventsOf('swing').length > n && u.skill.active && u.atkEndK); i++) h.step(1);
+      assert.ok(u.atkEndK, 'an S2 attack runs');
+      h.step(6);
+      assert.deepEqual(cuts(h, u), [], 'nothing cut it yet');
+      return { h, u };
+    };
+    const why = 'AbilityStandard.OnCastEnd sounds ON_ABILITY_END whatever ended the cast (docs/rules/audio.md 「기물 오퍼레이터의 남은 재능·스킬 소리」)';
+    const stun = swinging();
+    stun.h.b.applyStatus(stun.u, 'stun', { duration: 1, source: null });
+    stun.h.step(2);
+    assert.deepEqual(cuts(stun.h, stun.u), [['excu:s2end', 1]], why);
+    const dead = swinging();
+    dead.h.b.kill(dead.u);
+    assert.deepEqual(cuts(dead.h, dead.u), [['excu:s2end', 1]], why);
+    const gone = swinging();
+    gone.h.b.retreat(gone.u, { dying: false });
+    assert.deepEqual(cuts(gone.h, gone.u), [['excu:s2end', 1]], why);
+    const over = swinging();
+    over.u.skill.end('test');
+    over.h.step(2);
+    assert.deepEqual(cuts(over.h, over.u), [['excu:s2end', 0]], 'the mode switch detaches the ability without its finish (`_interruptAbilityOnDetach` 0)');
+    const whole = swinging();
+    whole.h.step(Math.round(6 / whole.h.b.dt));
+    assert.deepEqual(cuts(whole.h, whole.u), [], 'attacks that play out keep the time their swing named');
+  });
+
+  test('the audio manager takes a cut attack\'s end sound back', { skip: NO_DATA }, () => {
+    const a = new AudioManager({ win: null, getManifest: manifest, random: () => 0 });
+    a.ctx = { currentTime: 0 };
+    a.voice = () => false;
+    const out = [];
+    a._play = (url, o) => { const p = { f: file(url), d: o?.delay ?? 0, off: false }; out.push(p); return () => { p.off = true; }; };
+    const reloads = () => out.filter((p) => p.f === file([manifest().audio.sfx.kit['excu:s2end']].flat()[0])).map((p) => [p.d, p.off]);
+    const swing = ['swing', 1, 0.1, 'none', 0, null, 0, 0, null, 0, [['excu:s2end', 1.8]]];
+    a.setFieldUnits([{ id: 1, kind: 'op', side: 'ally', spine: 'char_279_excu', skillIndex: 1 }]);
+    a.handleBattleEvents([swing]);
+    assert.deepEqual(reloads(), [[1.8, false]]);
+    a.handleBattleEvents([['swingCut', 1, 'excu:s2end', 1]]);
+    assert.deepEqual(reloads(), [[1.8, true], [0, false]], 'now instead');
+    a.handleBattleEvents([['swingCut', 1, 'excu:s2end', 1]]);
+    assert.equal(reloads().length, 2, 'once');
+    out.length = 0;
+    a.handleBattleEvents([swing, ['swingCut', 1, 'excu:s2end', 0]]);
+    assert.deepEqual(reloads(), [[1.8, true]], 'never');
+  });
+
   test('薇薇安娜 (规程): S3\'s sound by its variant, T2\'s on the first layer only', () => {
     const { h, u } = arena('chess_char_5_11_b', { season: 'act3autochess', enemies: [[10, 6]] });
     h.b.rng.chance = () => true;
@@ -284,6 +336,35 @@ describe('buff / custom-trigger sounds (2026-11-03)', () => {
     h.step(Math.round(3 / h.b.dt));
     assert.equal(heard(h, 'vvana:s1charge').length, 1);
     assert.equal(heard(h, 'vvana:s1charge')[0][4].form, 'charged');
+  });
+
+  test('提丰 S3: a shot sounds its attack\'s finish as it ends, one cut after its strike does not', () => {
+    for (const cut of [false, true]) {
+      const { h, u } = pick('char_2012_typhon', 2, [[10, 7]]);
+      cast(h, u);
+      const shots = () => h.eventsOf('atk').filter((x) => x[1] === u.id).length, n = shots();
+      for (let i = 0; i < 300 && shots() === n; i++) h.step(1);
+      assert.ok(shots() > n && u.skill.active, 'a shot');
+      h.step(2);
+      assert.ok(u.castLeft > 0.1, 'its attack plays on after the strike');
+      assert.equal(heard(h, 'typhon:s3finish').length, 0);
+      const end = u.castLeft;
+      if (cut) h.b.applyStatus(u, 'stun', { duration: 3, source: null });
+      h.step(Math.round(end / h.b.dt) + 3);
+      assert.equal(heard(h, 'typhon:s3finish').length, cut ? 0 : 1, cut ? 'AbilityStandard.OnCastEnd takes OnAttackFinished off' : 'as it ends');
+    }
+  });
+
+  test('提丰 S3: every shot finishes, the last included', () => {
+    const { h, u } = pick('char_2012_typhon', 2, [[10, 7]]);
+    const before = h.eventsOf('swing').filter((x) => x[1] === u.id).length;
+    cast(h, u);
+    for (let i = 0; i < 3000 && (u.skill.active || i < 10); i++) h.step(1);
+    assert.ok(!u.skill.active, 'its ammo is spent');
+    const shots = h.eventsOf('swing').filter((x) => x[1] === u.id).length - before;
+    h.step(3);
+    assert.ok(shots >= 2);
+    assert.equal(heard(h, 'typhon:s3finish').length, shots);
   });
 
   test('维什戴尔 S3: each shell sounds its stop, 0.15 s after it lands', () => {

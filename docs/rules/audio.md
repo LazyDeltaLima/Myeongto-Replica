@@ -193,8 +193,8 @@
     山(f12yin) S2 b_char_atkboost, 玛恩纳 S2·荒芜拉普兰德 S1 b_char_boostclose, 仇白 S2 p_imp_swordcutexplode(烛煌 S3의 `ON_ABILITY_END`는 루프라
     `loops`가 이미 낸다). `skill-mode-sfx.mjs skillEnds` → `sfx.units[id].ends[스킬번호] = { url, grp?, vol? }`, `audio.js`가 'skill' 꺼짐에 낸다.
     丰川祥子 `ON_SKILL_FINISH.skchr_oblvns_2.1/.2`는 종료음이 아니라 켜진 토글을 다시 누를 때의 시작음이라 이 모드에선 안 난다(2026-11-01, 아래
-    「선발 소리 뱅크 커버리지」). 안 한 것: 공격 능력의 `ON_ABILITY_END.<id>.attack`(공격마다 끝 —
-    이그제큐터 attack.2 장전음 등, 공격 끝 이벤트가 없음), 퇴장 때(`OnOwnerFinish`)의 종료음. 확인: `test/local-patch-audio.test.js` 「skill end」.
+    「선발 소리 뱅크 커버리지」). 공격 능력의 `ON_ABILITY_END.<id>.attack`(공격마다 끝 —
+    이그제큐터 attack.2 장전음)은 아래 「기물 오퍼레이터의 남은 재능·스킬 소리」. 안 한 것: 퇴장 때(`OnOwnerFinish`)의 종료음. 확인: `test/local-patch-audio.test.js` 「skill end」.
     - **끝 모드** (2026-10-29, 공식 클라 + EN 클라 버프 템플릿): 스킬 버프 템플릿의 `ON_BUFF_FINISH`(`Buff.Event` 1)에 고정 `_modeIndex` > 0인
       `SwitchMode`가 있으면 스킬이 끝날 때 그 모드로 바뀌고, 그 모드의 공격 능력이 바로 닫는 클립을 낸다(티피 S2 `tippi_s_2[switch_mode]` → 모드 6
       `S2_Landing`, 공격 능력 `_allowNoTarget`·`Skill_2_End`; 르무엔 S3 `lemuen_s_3` → 모드 4 `S3_End`, `Skill_3_End` = 포격 신호). 그 모드
@@ -482,6 +482,10 @@
 - 이은 것: 이네스 재능 1 속박(`ines:t1`, 적마다 한 번), 위 S3 불의 장벽이 투사체를 없앨 때마다(`yu:s3block`), 프라마닉스 더 프레리타 재능 2로 쓰러짐을 버틸 때(`sbell2:t2`), 비비아나 S3
   시작(시작 클립 뒤, 두 번째부터 `vvana:s3later`)과 재능 2 보호막(`vvana:t2`), 시데로카 S1(`sidero:s1` — 신호는 스킬 id가 아니라 `overridePrefabKey`), 인디고 저장(`indigo:charge`, 스킬 중 `indigo:chargeS`
   — `MultiChargeRangedAttack.OnCastStart`, 프로필 `storeK`), 이그제큐터 S2의 재장전(`excu:s2end` — `AbilityStandard.OnCastEnd`의 ON_ABILITY_END, 프로필 `endK`가 `'swing'`에 `[키, 공격 길이]`로 실음).
+- 공격이 제 길이보다 먼저 끝나면(2027-01-01, 공식 클라에서 확인): `AbilityStandard.OnCastEnd`는 끝난 까닭을 묻지 않고 ON_ABILITY_END를 낸다. 그래서 기절·빙결 같은 끊김, 스킬 시전, 쓰러짐·퇴각(`AttackState.OnExit`이
+  `InterruptIfNot`)이면 **끊긴 순간** 난다. 스킬이 끝나 모드가 바뀌면 안 난다: 이그제큐터 S2의 공격은 `_interruptAbilityOnDetach`가 꺼져 있어 `CleanupForNextCast`만 돈다. sim `ai.js cutEndSound`가
+  `['swingCut', id, 키, 1 | 0]`을 보내고(끝까지 간 공격은 안 보냄), `audio.js`가 미뤄 둔 소리를 거두고 1이면 바로 낸다.
+- 티폰 S3의 `typhon:s3finish`(ON_ABILITY_ATTACK_FINISH)는 반대로, 타격 뒤에 끊긴 공격에서는 안 난다: `OnCastEnd`가 그 신호를 내는 `OnAttackFinished`의 등록을 푼다.
 - `ON_BUFF_SHOW_EFFECT`는 `Entity.AddBuffEffect`가 이펙트를 새로 만들 때만 낸다: 이미 끝난 버프(속박 면역 적의 이네스 속박)와 같은 이펙트가 이미 있는 버프(비비아나 보호막 둘째 겹)는 소리가 없다.
 - 이미 이어져 있던 것: 첸 더 던스트릭 회피(`chen3:t2evade`), 필라에 S2 피격 폭발(`philae:aoe`·`philae:aoehit`).
 - 할 것 없음: 실버애쉬 더 레인프로스트 S1 방패(이 모드는 S2·S3; S2의 같은 버프는 `_createDeckBuff`가 꺼짐)와 `svash2_s_3[cost_reduce_hand]`(내는 곳이 EN 클라에 없음), 산크타 믹사파라토 S2 버팀(기물은 S3),

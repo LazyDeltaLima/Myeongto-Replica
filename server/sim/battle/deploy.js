@@ -21,6 +21,7 @@ import { soundsOf } from '../damage.js';
 import { fin } from './util.js';
 import { roundHalfEven } from '../detmath.js';
 import { tickLinkCast } from '../linkcast.js';
+import { cutEndSound } from '../ai.js';
 import { seasonFeature } from '../../../shared/seasons.js';
 
 /** `AutoChessMapAreaManager.mapLRBoundaryCol` (`player_map_lr_boundary_col`, 10 on every act2autochess map): chessInstCompare. */
@@ -236,6 +237,7 @@ export class BattleDeploy {
     unit.removeReason = reason;
     unit.deployed = false;
     if (unit.linkCast) tickLinkCast(this, unit);   // (what its cast waits for stops with it)
+    cutEndSound(this, unit, true);   // (`Entity.FinishMe` leaves its state, whatever the reason: AttackState.OnExit)
     unit.deathAt = this.time;
     // while the removal bookkeeping runs, a skill onEnd handler must not redeploy the unit (it would come back
     // alive but without its tile in _occ, its buffs wiped and a respawn timer pending) — redeploy from `death` instead

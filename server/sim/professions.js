@@ -44,7 +44,7 @@
 //   healK   the ones its heal makes on each unit it heals (结城理 S1): the 'heal' event's 7th (a value only)
 //   deployK the ones it enters the field with beside its deploy sound (黑键's passive): the 'deploy' event's 5th
 //   storeK  the ones a 秘术师's store starts as its cast starts (深靛): the fx 'mysticStore' `k`
-//   endK    one key its attack ability's end sounds (ON_ABILITY_END, 送葬人 S2's reload): on the 'swing' event with the cast's length
+//   endK    one key its attack ability's end sounds (ON_ABILITY_END, 送葬人 S2's reload): on the 'swing' event with the cast's length (cut sooner: 'swingCut')
 //     (each a value or a function (battle, unit, prof) → value | null, asked at that moment — damage.js soundsOf)
 //   strike0 n (a later spell's shot sent as an attack of its own: its hits are numbered from n — the 'dmg' event's strike —,
 //                     so the view gives them that spell's hit effects: 至简 S2)

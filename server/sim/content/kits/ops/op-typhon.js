@@ -161,7 +161,9 @@ export default {
             canAttack: (/** @type {Battle} */ battle, /** @type {Unit} */ unit) => !!unit.mem.typhonMark && flagged(battle, unit, unit.mem.typhonMark).length > 0,
             onHit({ battle, unit, attackId }) {
               rain(battle, unit, attackId);
-              battle.after(unit.castLeft, () => battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, src: unit.id, k: 'typhon:s3finish' }), { owner: unit });   // (the sound of its ON_ABILITY_ATTACK_FINISH)
+              // the sound of its ON_ABILITY_ATTACK_FINISH: none once the cast was cut (`AbilityStandard.OnCastEnd` takes `OnAttackFinished` off the event)
+              const cuts = unit.castCuts;
+              battle.after(unit.castLeft, () => { if (unit.castCuts === cuts) battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, src: unit.id, k: 'typhon:s3finish' }); }, { owner: unit });
             },
           },
           onStart({ battle, unit }) {
