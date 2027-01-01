@@ -217,7 +217,7 @@
     (target / targetBuff / end), ③ 키트 이벤트가 그리는 것(`fxgame.js KIT_OWNED`: 余 `yu_skill3_range_01`). 스킬이 스스로 시전하는 프리팹(`_castEffects`)은
     이름이 `_buff`/`_range`여도 루프가 아니라 한 번. `ownsSkill`도 같은 목록으로 판단.
   - **스킬 단위 바인딩** (`char_modes.py skill_effects` → `modes.json`·`local-char-modes.json` `skills[i]`, 스킬 순서): 그 스킬 프리팹(`[uc]skills.ab`)의
-    `_castEffects`(`_oneshot` 1 → `cast`, 0 → `castLoop`; 둘 다 발동 때 한 번, 프리팹 길이만큼), `_buffs[].overrideEffectKey`(`buff`, 시전자 루프),
+    `_castEffects`(`_oneshot` 1 → `cast`, 0 → `castLoop`; 시작과 끝은 아래 「스킬 시전 이펙트의 시작과 끝」), `_buffs[].overrideEffectKey`(`buff`, 시전자 루프),
     `_activeBuffs`(`targetBuff`, 대상 표식), `_hitEffects` + 능력 투사체의 `_effectsToTargetWhenStart`/`_effectsWhenHit`/`_effectsWhenReached`(`target`),
     이름이 `End…`인 능력은 `end: { cast, hit }`(풀에서 데겐블레허 S3 하나). 텍사스 S2는 파일 이름이 `_skill_01_`이라 이름 매핑으로는 0개였다.
     공격 이벤트 없이 피해를 주는 순간은 `fxgame.js expect()`/`pendingHit()`: 사건 `castHit`(즉발·충전 `state` 스킬은 엔진이 그 프레임에 낸다, 2026-11-05) 틱의 'dmg'(대상당 한 번)에 `target`(텍사스 S2의 검은 2026-12-25부터 검마다 제때 생겨, 키트 사건 'swordRain' `{ id, src }`가 대상에 그린다),
@@ -5648,6 +5648,20 @@ CN 11-08 갱신으로 바뀐 이펙트 번들 중 우리 추출물(EN)이 있는
 - **인형사의 교대**(카제마루·스펙터 디 언체인드): 나오는 클립 능력 `StandBorn`이 `_castEffects`를 시전 시작에 만들므로 `dollBorn`·`dollBack`은 교대가 시작되고 1초 뒤(`DOLL_SWITCH`의 절반)다. 스펙터 디 언체인드의 3×3 원
   `ghost2_beidong_buff_01`은 `Stand` 모드의 패시브 버프라 모드가 바뀌는 2초 뒤에 나온다. 교대 도중 쓰러지거나 다시 교대하면 남은 것은 안 나온다(`dollFx`). 유키 마코토는 `DOLL_SWITCH_FX`. 소리의 때는 `audio.md` 「인형사의 교대 소리」.
 - 재발 방지: `test/render/deploy-fx-speed.test.js`·`test/render/fx-face-delay.test.js`. [화면 미확인]
+
+## 스킬 시전 이펙트의 시작과 끝 (2027-01-01)
+
+스킬 능력의 `_castEffects`도 공격의 것과 같은 `UberEffectEmitter.CastEffectOptions`다: `_startEvent`에 켜고, 루프형(`_oneshot` 0)은 `_endEvent`나 시전 끝에 `FinishMe`로 끝난다(프리팹의 `finish`초 뒤 사라짐, 없으면 바로). 전에는 루프형도 스킬이 켜질 때 켜서 프리팹 길이만큼 틀었다.
+
+- **시각**: 시뮬의 사건 `['skill', id, 1, 변형, [타격, 끝, 열림]]`(`skills.js _evOn`). 「열림」 1 = 투사체를 기다리는 시전(글래디아 S1, 울피아누스 S1, 클리프하트): 끝은 `['endScale', id, k, 남은 초]`, 또는 스킬 꺼짐 사건의 다섯째 칸(남은 초, 0 = 잘림). 「열림」 2 = 스킬 내내 시전하는 채널(모스티마 S2): 스킬과 함께 끝. `fxgame.js skillCastFx`·`endSkillCast`.
+- **이펙트마다의 사건**: `char_modes.py`가 ON_CAST_START~ON_CAST_END가 아닌 것만 `skills[i].castOpt`에 적는다. ON_SPELL_ON은 타격에 켜고(글래디아 S1의 밧줄 이펙트 둘), ON_ATTACK_FINISH는 투사체가 사라진 때다(`_fireAttackFinishWhenProjectileInvalid`).
+- **닫는 채널**(`skills[i].close`, 글래디아 S3 `FinalAttack`): 스킬이 꺼질 때 시전하므로 `glady_skill_03_start`는 그때, `glady_skill_01_buff`는 그 타격부터 끝까지. 타격 시각은 스킬 꺼짐 사건의 다섯째 칸 `[초]`. 전에는 둘 다 스킬이 켜질 때 나왔다.
+- **`MultiAttack`**(`castOpt`의 `m`): 사건의 시각이 그 능력의 것이 아니라 프리팹 길이만큼 튼다. 앞 능력의 이펙트가 같이 있으면(아이린 S3) 앞 시전이 끝날 때 시작한다.
+- **왕 S3** `wang_attack_01_start`: 스킬 시전이 아니라 능력 `SpawnAnim`의 것이다. S3 동안의 `BuildStone`이 시전을 시작할 때마다 부르고(`ActionToOwner` ON_CAST_START → `TriggerAbility`, 이미 시전 중이면 안 부름) `Skill_3_Attack_A` 클립 길이만큼 든다. 처음의 `InstantSpawn`은 부르지 않는다. 사건 `wangThrow`의 `anim`. 전에는 한 번도 안 나왔다.
+- 시각이 안 오는 시전(버프만 거는 능력: 스카디 더 커럽팅 하트 S2·S3, 노시스 S3 등)은 스킬이 켜질 때부터 프리팹 길이만큼 [추정: 아직 클라에서 확인하지 않음 — 그 시전의 끝].
+- 재활용 시각(`finishAt`)에는 끝 클립이 남았어도 사라진다(`FxInstance.recycle`). 전에는 애니메이터의 끝 상태가 다 돌 때까지 남았다.
+
+[화면 미확인]. 재발 방지: `test/render/skill-cast-fx.test.js`, 사건의 꼴은 `test/sim/link-cast.test.js`·`test/sim/instant-cast.test.js`.
 
 ## 함정 (2026-11-14, 관리자 결정 「회귀 방지」)
 

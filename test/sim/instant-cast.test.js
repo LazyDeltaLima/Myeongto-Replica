@@ -457,7 +457,8 @@ for (const [aspd, k] of [[0, 1], [80, 1 / 1.8], [-50, 1]]) {
     const off = evs.filter((e) => e[0] === 'skill' && e[1] === u.id && e[2] === 0).at(-1);
     assert.ok(off, "the 'skill' off event");
     if (k < 1) close(/** @type {number} */ (off[3]), k, 1e-4, "the off event's clip scale");
-    else assert.equal(off.length, 3, 'no scale at 1');
+    else assert.equal(off[3], null, 'no scale at 1');
+    close(/** @type {number[]} */ (off[4])[0], 0.366667 * k, 1e-3, "the channel's OnAttack (docs/rules/fx.md 「스킬 시전 이펙트의 시작과 끝」)");
     evs.length = 0;
     let swing = null, net = null, gone = null, action = Infinity;
     while (b.time < t1 + Math.min(action, 5) + 1) {

@@ -889,8 +889,13 @@ def skill_effects(tree, projectiles=None):
     keeps it for a skill without duration only, see there) and shotHit = the hits of the ability whose projectile shot[0] is
     (its `_hitEffects` + that projectile's start / hit effects); chain = a lasting projectile's chain graphic { line, first,
     hit: 1 its line through the hit points, 0 the feet }. An ability named End… (戴菲恩 S3 EndAttack: the finishing blow
-    after the slashes) goes to `end` { cast, hit } instead. Directional copies are left out."""
+    after the slashes) goes to `end` { cast, hit } instead. Directional copies are left out.
+    close = the cast effects of the channel the skill's sequence group closes on (歌蕾蒂娅 S3 FinalAttack: a child ability that
+    lasts until its projectiles are gone), cast as the skill ends. castOpt = { name: cast_timing } of the cast / castLoop / close
+    effects that do not run from ON_CAST_START to ON_CAST_END; `m` 1: of a group's MultiAttack, an ability that casts over and
+    over after the one the skill's cast times."""
     out = {}
+    closing = {gp for gp, d, _ in tree if '/' in gp and d.get('_fireAttackFinishWhenProjectileInvalid') == 1}
     for gp, d, _ in tree:
         sid, _, rest = gp.partition('/')
         if not sid.startswith('sk'):
@@ -899,7 +904,14 @@ def skill_effects(tree, projectiles=None):
         end = any(END_ABILITY.match(x) for x in rest.split('/') if x)
         for c in d.get('_castEffects') or []:
             if isinstance(c, dict):
-                add(e['end']['cast'] if end else e['cast'] if c.get('_oneshot', 1) else e['castLoop'], effect_names(c))
+                names = effect_names(c)
+                add(e['end']['cast'] if end else e.setdefault('close', []) if gp in closing else e['cast'] if c.get('_oneshot', 1) else e['castLoop'], names)
+                t = {k: v for k, v in cast_timing(c).items() if k in ('s', 'e', 'o')}
+                if '/MultiAttack' in gp:
+                    t['m'] = 1
+                if not end and (t['s'] != 2 or t['e'] != 3 or t.get('m')):
+                    for x in filter(None, names):
+                        e.setdefault('castOpt', {}).setdefault(x, t)
         hg = hit_groups(d)
         # 2026-11-11: a skill ability's swing-start CastTargetEffectOptions (`_startEvent` ON_CAST_START) are created on its
         # cast targets as its cast starts, not at the damage (酒神 S1 skchr_phatm2_1's aim marks phatm2_skill_01_hit_aim_01 /

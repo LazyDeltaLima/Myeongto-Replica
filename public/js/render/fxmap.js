@@ -15,10 +15,10 @@ import { whenPlays } from './fx/conds.js';
  * The fields of a modes.json entry (tools/local-extract/char_modes.py; the header of the attack-mode bindings below) these
  * lookups read — the lists are per attack mode (index into `modes`).
  * @typedef {{ cast?: string[], hit?: string[], trail?: string[] }} RoleLists
- * @typedef {{ s: number, e: number, o: number, d?: number, once?: number, t?: number, p?: number, f?: number }} CastOpt
+ * @typedef {{ s: number, e: number, o: number, d?: number, once?: number, t?: number, p?: number, f?: number, m?: number }} CastOpt
  * @typedef {{ anim?: string, cast?: string[], hit?: string[], start?: string[] }} AltGroup
  * @typedef {{ groups?: AltGroup[], combat?: unknown, pick?: string, from?: unknown }} AltFx
- * @typedef {{ cast?: string[], castLoop?: string[], buff?: string[], target?: string[], castTgt?: string[], targetBuff?: string[],
+ * @typedef {{ cast?: string[], castLoop?: string[], close?: string[], castOpt?: Record<string, CastOpt | undefined>, buff?: string[], target?: string[], castTgt?: string[], targetBuff?: string[],
  *   end?: { cast?: string[], hit?: string[] }, zone?: { fx?: string[], aura?: string[] }, ready?: { fx?: string[], stop?: unknown },
  *   channel?: string[], shot?: string[] }} SkillFx
  * @typedef {object} ModeBind
@@ -825,7 +825,8 @@ export function activationEffects(bind, prefabs, skillIndex, kitOwned = new Set(
   // (2026-11-07) `channel`: from the ability's first strike to its end (fxgame.js channelFx), not once at its start by the `_start` name rule
   // (2026-11-11) `castTgt`: a skill ability's swing-start marks on its cast target (fxgame.js skillCastTgtFx — 酒神 S1's aim)
   const notCaster = new Set([...(sk?.target || []), ...(sk?.castTgt || []), ...(sk?.targetBuff || []), ...(sk?.end?.cast || []), ...(sk?.end?.hit || []),
-    ...(sk?.zone?.fx || []), ...(sk?.zone?.aura || []), ...(sk?.ready?.fx || []), ...(sk?.channel || [])]);
+    ...(sk?.zone?.fx || []), ...(sk?.zone?.aura || []), ...(sk?.ready?.fx || []), ...(sk?.channel || []),
+    ...(sk?.close || [])]);   // (`close`: the channel the skill closes on, as it ends — fxgame.js skillCastFx)
   // (2026-10-10) a mode buff whose ability selects enemies (`attachFoe`: 아스트젠 더 라이트체이서 S3's link) is on the enemy, not here
   const foe = new Set(foeEffects(bind, pre, n));
   // (2026-11-03) `others`: the modes another cast of this skill picks (VARIANT_MODES) — their mode buffs are theirs

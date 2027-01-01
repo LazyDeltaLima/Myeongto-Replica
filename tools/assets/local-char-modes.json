@@ -1838,7 +1838,14 @@
     "castLoop": [],
     "buff": [],
     "target": [],
-    "targetBuff": []
+    "targetBuff": [],
+    "castOpt": {
+     "common_charge_cost_start_01": {
+      "s": 4,
+      "e": 3,
+      "o": 1
+     }
+    }
    },
    {
     "cast": [
@@ -3807,6 +3814,13 @@
     "buff": [],
     "target": [],
     "targetBuff": [],
+    "castOpt": {
+     "thorn2_skill_start_02": {
+      "s": 4,
+      "e": 3,
+      "o": 0
+     }
+    },
     "shot": [
      "thorn2_attack_trail",
      "thorn2_skill_03_line"
@@ -3924,6 +3938,13 @@
     "shot": [
      "angle_skill_01_trail"
     ],
+    "castOpt": {
+     "angle_skill_01_start": {
+      "s": 4,
+      "e": 6,
+      "o": 0
+     }
+    },
     "shotHit": [
      "angle_attack_02_hit"
     ]
@@ -5153,7 +5174,14 @@
     "castLoop": [],
     "buff": [],
     "target": [],
-    "targetBuff": []
+    "targetBuff": [],
+    "castOpt": {
+     "common_charge_cost_start_01": {
+      "s": 4,
+      "e": 3,
+      "o": 1
+     }
+    }
    },
    {
     "cast": [
@@ -6425,7 +6453,14 @@
     ],
     "buff": [],
     "target": [],
-    "targetBuff": []
+    "targetBuff": [],
+    "castOpt": {
+     "plosis_attack_01_start": {
+      "s": 2,
+      "e": 6,
+      "o": 0
+     }
+    }
    }
   ]
  },
@@ -6514,6 +6549,13 @@
      "common_hit_01"
     ],
     "targetBuff": [],
+    "castOpt": {
+     "bluep_attack_01_start": {
+      "s": 4,
+      "e": 3,
+      "o": 1
+     }
+    },
     "shot": [
      "bluep_skill_01_trail"
     ],
@@ -7700,7 +7742,14 @@
     ],
     "buff": [],
     "target": [],
-    "targetBuff": []
+    "targetBuff": [],
+    "castOpt": {
+     "amgoat_skill_03_buff": {
+      "s": 2,
+      "e": 6,
+      "o": 0
+     }
+    }
    }
   ]
  },
@@ -8465,7 +8514,14 @@
      "common_ignite_support"
     ],
     "target": [],
-    "targetBuff": []
+    "targetBuff": [],
+    "castOpt": {
+     "sunbr_skill_02_buff": {
+      "s": 2,
+      "e": 6,
+      "o": 0
+     }
+    }
    }
   ]
  },
@@ -8876,7 +8932,19 @@
      "dusk_skill_01_hit",
      "dusk_skill_01_hit_02"
     ],
-    "targetBuff": []
+    "targetBuff": [],
+    "castOpt": {
+     "dusk_skill_01_start": {
+      "s": 2,
+      "e": 6,
+      "o": 0
+     },
+     "dusk_skill_01_start_02": {
+      "s": 2,
+      "e": 6,
+      "o": 0
+     }
+    }
    },
    {
     "cast": [],
@@ -9149,7 +9217,14 @@
     "target": [
      "yu_skill2_teleport_01"
     ],
-    "targetBuff": []
+    "targetBuff": [],
+    "castOpt": {
+     "yu_skill2_attack_01": {
+      "s": 4,
+      "e": 3,
+      "o": 1
+     }
+    }
    },
    {
     "cast": [],
@@ -9476,7 +9551,14 @@
     "target": [
      "gnosis_skill_03_end_hit"
     ],
-    "targetBuff": []
+    "targetBuff": [],
+    "castOpt": {
+     "gnosis_skill_03_end": {
+      "s": 4,
+      "e": 3,
+      "o": 1
+     }
+    }
    }
   ]
  },
@@ -9593,7 +9675,19 @@
     ],
     "targetBuff": [
      "mostma_skill_02_buff"
-    ]
+    ],
+    "castOpt": {
+     "mostma_skill_02_range_02": {
+      "s": 2,
+      "e": 6,
+      "o": 0
+     },
+     "mostma_skill_02_range": {
+      "s": 2,
+      "e": 6,
+      "o": 0
+     }
+    }
    },
    {
     "cast": [],
@@ -9739,6 +9833,13 @@
      "meteo_skill_01_hit"
     ],
     "targetBuff": [],
+    "castOpt": {
+     "meteo_skill_01_start": {
+      "s": 4,
+      "e": 3,
+      "o": 1
+     }
+    },
     "shot": [
      "meteo_skill_01_trail"
     ],
@@ -9762,6 +9863,13 @@
     "shot": [
      "meteo_skill_02_trail"
     ],
+    "castOpt": {
+     "meteo_skill_01_start": {
+      "s": 4,
+      "e": 3,
+      "o": 1
+     }
+    },
     "shotHit": [
      "meteo_skill_02_hit"
     ]
@@ -11884,7 +11992,24 @@
      "mudrok_skill_03_range"
     ],
     "target": [],
-    "targetBuff": []
+    "targetBuff": [],
+    "castOpt": {
+     "mudrok_skill_03_sleep": {
+      "s": 2,
+      "e": 6,
+      "o": 0
+     },
+     "mudrok_skill_03_awake": {
+      "s": 6,
+      "e": 3,
+      "o": 1
+     },
+     "mudrok_skill_03_awake_02": {
+      "s": 6,
+      "e": 3,
+      "o": 1
+     }
+    }
    }
   ]
  },
@@ -12536,7 +12661,14 @@
     "castLoop": [],
     "buff": [],
     "target": [],
-    "targetBuff": []
+    "targetBuff": [],
+    "castOpt": {
+     "sidero_skill_01_start": {
+      "s": 4,
+      "e": 3,
+      "o": 1
+     }
+    }
    },
    {
     "cast": [],
@@ -13423,6 +13555,13 @@
      "swllow_skill_01_hit"
     ],
     "targetBuff": [],
+    "castOpt": {
+     "swllow_skill_01_start": {
+      "s": 2,
+      "e": 6,
+      "o": 1
+     }
+    },
     "shot": [
      "swllow_skill_01_trail"
     ],
@@ -13503,7 +13642,14 @@
     "castLoop": [],
     "buff": [],
     "target": [],
-    "targetBuff": []
+    "targetBuff": [],
+    "castOpt": {
+     "lionhd_skill_02_range": {
+      "s": 4,
+      "e": 3,
+      "o": 1
+     }
+    }
    }
   ],
   "turn": [
@@ -14435,7 +14581,33 @@
     ],
     "targetBuff": [
      "irene_wind_01"
-    ]
+    ],
+    "castOpt": {
+     "irene_skill_03_start_03": {
+      "s": 2,
+      "e": 3,
+      "o": 0,
+      "m": 1
+     },
+     "irene_skill_03_start_02": {
+      "s": 2,
+      "e": 3,
+      "o": 0,
+      "m": 1
+     },
+     "irene_skill_03_range_02": {
+      "s": 2,
+      "e": 3,
+      "o": 0,
+      "m": 1
+     },
+     "irene_skill_03_range_04": {
+      "s": 2,
+      "e": 3,
+      "o": 0,
+      "m": 1
+     }
+    }
    }
   ]
  },
@@ -16973,6 +17145,13 @@
       "akkord_skill_01_buff_02"
      ],
      "stop": 0
+    },
+    "castOpt": {
+     "akkord_skill_01_start_01": {
+      "s": 4,
+      "e": 3,
+      "o": 1
+     }
     }
    },
    {
@@ -19758,6 +19937,20 @@
      "hit": [
       "blkkgt_skill_03_hit_2"
      ]
+    },
+    "castOpt": {
+     "blkkgt_skill_03_start_01": {
+      "s": 2,
+      "e": 3,
+      "o": 0,
+      "m": 1
+     },
+     "blkkgt_skill_03_start_02": {
+      "s": 2,
+      "e": 3,
+      "o": 0,
+      "m": 1
+     }
     }
    }
   ],
@@ -20006,6 +20199,13 @@
     "shot": [
      "grabds_skill_01_trail"
     ],
+    "castOpt": {
+     "grabds_skill_01_start": {
+      "s": 4,
+      "e": 3,
+      "o": 1
+     }
+    },
     "shotHit": [
      "grabds_skill_01_hit"
     ]
@@ -21039,6 +21239,13 @@
      "papyrs_hit_01"
     ],
     "targetBuff": [],
+    "castOpt": {
+     "papyrs_attack_start_01": {
+      "s": 4,
+      "e": 3,
+      "o": 0
+     }
+    },
     "shot": [
      "papyrs_trail_01"
     ],
@@ -23878,6 +24085,18 @@
      "rmixer_skill_01_hit_01"
     ],
     "targetBuff": [],
+    "castOpt": {
+     "rmixer_skill_01_start_01_back": {
+      "s": 4,
+      "e": 3,
+      "o": 1
+     },
+     "rmixer_skill_01_start_01": {
+      "s": 4,
+      "e": 3,
+      "o": 1
+     }
+    },
     "shot": [
      "rmixer_skill_01_trail_01"
     ],
@@ -28778,6 +28997,23 @@
       "aroma_skill_01_buff_01"
      ],
      "stop": 1
+    },
+    "castOpt": {
+     "aroma_skill_01_start_up_01": {
+      "s": 4,
+      "e": 3,
+      "o": 1
+     },
+     "aroma_skill_01_start_01": {
+      "s": 4,
+      "e": 3,
+      "o": 1
+     },
+     "aroma_skill_01_start_down_01": {
+      "s": 4,
+      "e": 3,
+      "o": 1
+     }
     }
    },
    {
@@ -29457,6 +29693,18 @@
      "glady_skill_01_trail",
      "glady_skill_01_line"
     ],
+    "castOpt": {
+     "glady_skill_01_buff": {
+      "s": 4,
+      "e": 6,
+      "o": 0
+     },
+     "glady_skill_01_buff_02": {
+      "s": 4,
+      "e": 6,
+      "o": 0
+     }
+    },
     "shotHit": [
      "glady_skill_01_hit",
      "glady_skill_01_buff_to_enemy"
@@ -29473,10 +29721,7 @@
    },
    {
     "cast": [],
-    "castLoop": [
-     "glady_skill_03_start",
-     "glady_skill_01_buff"
-    ],
+    "castLoop": [],
     "buff": [],
     "target": [
      "glady_skill_03_range_05",
@@ -29486,6 +29731,17 @@
      "glady_skill_03_buff",
      "glady_skill_03_buff_to_enemy"
     ],
+    "close": [
+     "glady_skill_03_start",
+     "glady_skill_01_buff"
+    ],
+    "castOpt": {
+     "glady_skill_01_buff": {
+      "s": 4,
+      "e": 3,
+      "o": 0
+     }
+    },
     "zone": {
      "fx": [
       "glady_skill_03_range",
@@ -29761,7 +30017,14 @@
     "castLoop": [],
     "buff": [],
     "target": [],
-    "targetBuff": []
+    "targetBuff": [],
+    "castOpt": {
+     "common_charge_cost_start_01": {
+      "s": 4,
+      "e": 3,
+      "o": 1
+     }
+    }
    },
    {
     "cast": [],
@@ -30408,7 +30671,14 @@
     "castLoop": [],
     "buff": [],
     "target": [],
-    "targetBuff": []
+    "targetBuff": [],
+    "castOpt": {
+     "common_charge_cost_start_01": {
+      "s": 4,
+      "e": 3,
+      "o": 1
+     }
+    }
    }
   ]
  },
@@ -31651,7 +31921,14 @@
     "target": [
      "acspec_skill_03_hit"
     ],
-    "targetBuff": []
+    "targetBuff": [],
+    "castOpt": {
+     "acspec_skill_03_range": {
+      "s": 4,
+      "e": 3,
+      "o": 1
+     }
+    }
    }
   ]
  },

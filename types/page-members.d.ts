@@ -17,7 +17,7 @@ import type { FxArrivals } from '../public/js/render/fx/arrivals.js';
 import type { FxSim } from '../public/js/render/fx/simfx.js';
 import type { FxZones } from '../public/js/render/fx/zones.js';
 import type { StatusFrom } from '../public/js/render/units.js';
-import type { AuraRec, BountyMark, DroneRec, ESkillRec, FxCast, HeldRec, LiveEntry, Mode0Rec, View } from '../public/js/render/fxgame.js';
+import type { AuraRec, BountyMark, DroneRec, ESkillRec, FxCast, HeldRec, LiveEntry, Mode0Rec, SkillFxCast, View } from '../public/js/render/fxgame.js';
 
 declare module '../public/js/render/fx/system.js' {
   interface FxSystem extends FxParticles, FxProjectiles, FxBeams, FxLocks, FxNumbers, FxRings, FxArrivals, FxSim,
@@ -66,6 +66,8 @@ declare module '../public/js/render/units.js' {
   interface FxViewFields {
     /** the cast its attack's swing began (beginCast), its effects' clock */
     _fxCast?: FxCast | null;
+    /** the cast of its skill ability, its effects' clock (skillCastFx) */
+    _fxSkillCast?: SkillFxCast | null;
     /** the variant a skill's cast was started with ('skill' e[3]) */
     _fxCastVariant?: string | null;
     /** a skill is on (its loops play) */

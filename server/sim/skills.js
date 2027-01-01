@@ -1080,7 +1080,9 @@ export class SkillRuntime {
    * charged S2, 缄默德克萨斯's S3 recast). A display field: no rule reads it.
    * A CastSkill with a skill ability adds `[strike, action]` (s, castTiming) as the 5th field (variant null without one):
    * when its ability's ON signal sounds and when it ends — the next ability of a sequence group starts then (public/js/audio.js
-   * cast cues, docs/rules/audio.md 「스킬 시전 능력 소리」). A display field too.
+   * cast cues, docs/rules/audio.md 「스킬 시전 능력 소리」). A display field too. A third entry: the cast does not end then but 1 once its
+   * projectiles are gone and its end clip has played (linkcast.js: the 'endScale' event, or the 'skill' off event's 5th field),
+   * 2 with the skill, a timed one's channel (docs/rules/fx.md 「스킬 시전 이펙트의 시작과 끝」).
    * The sounds the cast itself starts (the spec's `startK`, damage.js SoundKeys) are the 6th (the two before it null without one).
    * `turn`: where the cast turns the unit right after this event (_castTurn) — its strike is the event of the side it has turned
    * to, as castTiming has it after the turn. A begin clip's event goes out before anything turns: the side shown.
@@ -1095,7 +1097,8 @@ export class SkillRuntime {
       const t = this.castTiming(undefined, turn ? facingAfter(this.unit, turn.turn, turn.t) : this.unit.face);
       if (ev.length < 4) ev.push(null);
       // (`lead`: the begin clip the skill ability waits for — its times count from this event)
-      ev.push([Math.round((lead + t.strike) * 1000) / 1000, Math.round((lead + t.action) * 1000) / 1000]);
+      const open = c.link && !c.link.bare ? 1 : c.hold && !c.link && this.isTimed ? 2 : 0;
+      ev.push([Math.round((lead + t.strike) * 1000) / 1000, Math.round((lead + t.action) * 1000) / 1000, ...(open ? [open] : [])]);
     }
     const k = this._soundK('startK', reason);
     if (k != null) { while (ev.length < 5) ev.push(null); ev.push(k); }
@@ -1660,15 +1663,15 @@ export class SkillRuntime {
 
   /**
    * The projectiles its cast waited for are gone, or it was cut (linkcast.js): castable again from `ready`, and the view plays the
-   * end clip, fitted to `scale`.
-   * @param {number} ready @param {number} scale
+   * end clip, fitted to `scale`; `rest`: the seconds its cast still lasts (0: cut), the 'skill' off event's 5th field.
+   * @param {number} ready @param {number} scale @param {number} [rest]
    */
-  linkEnd(ready, scale) {
+  linkEnd(ready, scale, rest = 0) {
     this.nextCastAt = ready;
     if (!this._offPending) return;
     this._offPending = false;
     const k = Math.round(scale * 1e4) / 1e4;
-    this.battle._ev(k < 1 ? ['skill', this.unit.id, 0, k] : ['skill', this.unit.id, 0]);
+    this.battle._ev(['skill', this.unit.id, 0, k < 1 ? k : null, Math.round(rest * 1e3) / 1e3]);
   }
 
   /**
@@ -1935,12 +1938,15 @@ export class SkillRuntime {
     const own = this._endClipScale;
     let endScale = own > 0 && own < 1 ? Math.round(own * 1e4) / 1e4 : 1;
     const fire = this._closeFire, close = this.cast?.close, clipRest = this._endClipRest;
+    let closing = null;   // the closing channel's OnAttack, s from now: the off event's 5th field
     // those closing clips are still the skill ability's cast (a child of its sequence group, or its own end clip), so the
     // skill is affecting and the SP stays held until that Skill state ends (_spHeld; docs/rules/sim.md 「스킬 능력이 시전
     // 중이면 SP가 멈춘다」 지속형으로 적은 스킬)
     if (fire && close && u.alive) {
       this._enterSkillState({ action: close.begin + close.end });
-      endScale = Math.round(openClosingCast(b, u, close, fire) * 1e4) / 1e4;
+      const k = openClosingCast(b, u, close, fire);
+      endScale = Math.round(k * 1e4) / 1e4;
+      closing = [Math.round(close.hit * k * 1e3) / 1e3];
       this._castHeld = Infinity;
     } else if (clipRest > 0 && u.alive) {
       this._enterSkillState({ action: clipRest });
@@ -1960,7 +1966,8 @@ export class SkillRuntime {
     // (an instant cast with its effect still to come: the view's skill stays on until then — the impact of its hit is the skill's; _instantStrike)
     if (reason === 'instant' && this.spec.onStrike && this.cast?.mode === 'state' && this.cast.dur > 0) this._offPending = true;
     else if (this.kind !== 'passive') {
-      if (endK != null) b._ev(['skill', u.id, 0, endScale < 1 ? endScale : null, null, endK]);
+      if (endK != null) b._ev(['skill', u.id, 0, endScale < 1 ? endScale : null, closing, endK]);
+      else if (closing) b._ev(['skill', u.id, 0, endScale < 1 ? endScale : null, closing]);
       else b._ev(endScale < 1 ? ['skill', u.id, 0, endScale] : ['skill', u.id, 0]);
       if (clipRest > 0) b._ev(['endScale', u.id, 1, Math.round(clipRest * 1e3) / 1e3]);
     }

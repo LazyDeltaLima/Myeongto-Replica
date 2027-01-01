@@ -52,7 +52,7 @@ test('finishShot: the main effect\'s finishMain, then gone `finish` s later (fin
   assert.match(f, /inst\.finishMain\?\.\(\)/);
   assert.match(f, /l\.finishAt = clockS \+ fin/);
   assert.match(f, /else inst\.stop\(true\)/);
-  assert.match(SRC, /l\.finishAt != null && clockS >= l\.finishAt\) \{ l\.finishAt = null; l\.inst\.stop\(true\); \}/);
+  assert.match(SRC, /l\.finishAt != null && clockS >= l\.finishAt\) \{ l\.finishAt = null; l\.inst\.recycle\(\); \}/);
 });
 
 test('fx_extract.py reads the ProjectileEffect root: `_delayToFinish` → finish, `_inactiveOnFinish` → offFinish, the stopped system → mainPs', () => {

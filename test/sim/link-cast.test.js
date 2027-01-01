@@ -37,6 +37,9 @@ test('崖心 S2 stays in the Skill state until the last harpoon lets go, then fo
   assert.ok(u.skill.nextCastAt >= u.skillStateUntil - 1e-9 && Number.isFinite(u.skill.nextCastAt));
   const offs = h.eventsOf('skill').filter((e) => e[1] === u.id && e[2] === 0);
   assert.equal(offs.length, 1, 'the view turns the skill off, which plays the end clip, once: as they are gone');
+  // what the view ends the cast's effects by (docs/rules/fx.md 「스킬 시전 이펙트의 시작과 끝」)
+  assert.equal(h.eventsOf('skill').find((e) => e[1] === u.id && e[2] === 1)[4][2], 1, 'the cast lasts until its projectiles are gone');
+  near(offs[0][4], u.skill.cast.link.end, 'the seconds it has left');
 });
 
 test('崖心 S2 cut by a stun: the harpoon stops where it is and stuns its enemy (`_extraBuffsInTheEnd`), and the cast is over', () => {

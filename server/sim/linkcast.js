@@ -171,7 +171,7 @@ export function tickLinkCast(b, u) {
     b._ev(['endScale', u.id, Math.round(k * 1e4) / 1e4, Math.round(rest * 1e3) / 1e3]);
   } else if (c.skill) {
     u.skillStateUntil = u.skillAnimUntil = b.time + rest;
-    u.skill?.linkEnd(Math.max(b.time + rest, c.at + c.iv), k);
+    u.skill?.linkEnd(Math.max(b.time + rest, c.at + c.iv), k, rest);
   } else {
     u.castLeft = rest;
     u.atkSpellExit = b.time + rest;
@@ -190,7 +190,7 @@ function tickBareCast(b, u, c) {
   const rest = holds ? Math.max(0, c.at + c.dur - b.time) : 0;
   if (c.skill) {
     if (holds) u.skillStateUntil = b.time + rest;
-    u.skill?.linkEnd(Math.max(b.time + rest, c.at + c.iv), 1);
+    u.skill?.linkEnd(Math.max(b.time + rest, c.at + c.iv), 1, rest);
   } else if (!holds) return;
   else {
     u.castLeft = rest;

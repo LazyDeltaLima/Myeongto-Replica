@@ -342,7 +342,8 @@ function wang(bb, chess, def) {
   const throwFollower = (battle, unit, r, c, from, land = null) => {
     const seq = unit.deploySeq, t = { r, c };
     throwsOf(unit).push(t);
-    battle.fx('wangThrow', { x: c, y: r, id: unit.id, r, c });
+    // `anim`: a BuildStone during S3 triggers her SpawnAnim as its cast starts (skchr_wang_3; not InstantSpawn) — its effect on her
+    battle.fx('wangThrow', { x: c, y: r, id: unit.id, r, c, ...(from === 'build' && s3Running(unit) ? { anim: 1 } : null) });
     battle.after(FOLLOWER_PRE_DELAY, () => {
       const list = throwsOf(unit), i = list.indexOf(t);
       if (i >= 0) list.splice(i, 1);

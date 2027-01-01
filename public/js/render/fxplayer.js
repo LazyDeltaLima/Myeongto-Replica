@@ -4436,6 +4436,9 @@ export class FxInstance {
     if (now) this.time = Infinity;
   }
 
+  /** The pool takes the finished effect back (`delayToRecycle` over): it goes, a state its finish switched to still playing or not. */
+  recycle() { this.stop(true); this.aliveCut = true; }
+
   /**
    * 2026-10-23: the client's `Effect.FinishMe` on an effect the pool takes back later (a buff's: `Entity.RemoveBuffEffect`,
    * a finished zone, a timed end): its behaviours finish (finishAnim), its root ParticleEffect / ProjectileEffect stops its

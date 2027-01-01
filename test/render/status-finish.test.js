@@ -16,7 +16,7 @@ test('fxgame.js statusOff: `now` finishes the effect (its first system, FxInstan
   assert.match(off, /const fin = now \? Number\(l\.inst\.def\?\.finish\) : 0;/, 'the delay is the prefab\'s, only for an ended status (`now`)');
   assert.match(off, /if \(fin > 0\) \{ l\.inst\.finish\(\); l\.finishAt = clockS \+ fin; \} else l\.inst\.stop\(now\);/);
   // the frame loop removes it on the battle clock once the delay has passed
-  assert.match(s, /if \(l\.finishAt != null && clockS >= l\.finishAt\) \{ l\.finishAt = null; l\.inst\.stop\(true\); \}/);
+  assert.match(s, /if \(l\.finishAt != null && clockS >= l\.finishAt\) \{ l\.finishAt = null; l\.inst\.recycle\(\); \}/);
   // fxstatus.js still ends every drawn status with `now` (test/local-patch-status-boomerang.test.js)
   assert.match(src('../../public/js/render/fxstatus.js'), /fxGame\.statusOff\(v, k, true\)/);
 });

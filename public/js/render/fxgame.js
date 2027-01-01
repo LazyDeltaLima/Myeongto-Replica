@@ -216,7 +216,7 @@ import { animPause, backSide, viewHoldsBuff, clipOf, facesBack, idlePause, immun
  * @typedef {{ inst: FxInstance, layer: FxCanvas | FxSplit, view?: Anchor | null, owner?: unknown, unit?: View | null,
  *   buff?: boolean, onCaster?: boolean, keep?: boolean, pinned?: boolean, camera?: boolean, game?: boolean, mover?: boolean,
  *   held?: boolean, hidden?: boolean, stopped?: boolean, followed?: boolean, skill?: boolean, until?: number | null,
- *   finishAt?: number | null, speed?: number, life?: number, tag?: string | null, status?: string, cast?: Rec | null,
+ *   castFx?: string, finishAt?: number | null, speed?: number, life?: number, tag?: string | null, status?: string, cast?: Rec | null,
  *   again?: (() => void) | null, posCell?: number[] | null, backSw?: FaceSwitch | null, rightSw?: FaceSwitch | null,
  *   backOf?: LiveEntry, sinkFrom?: View | Anchor | null, shotEnd?: number | null, offHeld?: boolean, paused?: boolean, frozen?: boolean,
  *   pzSelf?: boolean, pzBy?: Set<LiveEntry>, pzBeh?: Set<unknown>, tileZ?: number, fly?: Fly | null, flight?: ShotRec,
@@ -295,7 +295,10 @@ import { animPause, backSide, viewHoldsBuff, clipOf, facesBack, idlePause, immun
  * @typedef {{ nodes?: { onPlay?: { effects?: string[] }, onFinish?: { effects?: string[] }, onPlayIf?: DryEmit[],
  *   emit?: DryEmitter }[] }} DryDef a prefab's JSON as dryFollow reads it
  * @typedef {{ at?: View | Anchor | null, buff?: boolean, names?: string[] | null, tag?: string | null, until?: number | null,
- *   speed?: number, aim?: View | Anchor | null, cast?: Rec | null }} PlayOpts play()'s options
+ *   speed?: number, aim?: View | Anchor | null, cast?: Rec | null, held?: SkillFxCast | null }} PlayOpts play()'s options
+ * @typedef {{ t: number, hitAt: number, end: number | null, fin: number | null, open: number, over: boolean,
+ *   loops: ReadonlySet<string>, opt: Readonly<Record<string, CastOpt | undefined>> }} SkillFxCast a skill ability's cast (skillCastFx):
+ *   its end and its ON_ATTACK_FINISH (null: not known yet; `open`: what ends it, 1 its projectiles, 2 the skill), its loop effects, their timings
  * @typedef {{ deg?: number | null, owner?: unknown, under?: boolean, bundle?: string, keep?: boolean }} PlayAtOpts
  *   playAt()'s options
  * @typedef {{ over?: boolean, facing?: 1 | -1 | null, drop?: ShotRec | null, aim?: View | Anchor | null,
@@ -1418,7 +1421,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   // left / right copies of a directional entry, the `right` twins, the turned entries): those prefabs are NONE /
   // FOUR_DIRECTION. A prefab without the record (no ParticleEffect root) keeps the old mirror / turn.
   /** @param {View} view @param {string} kind @param {number} [skillIndex] @param {PlayOpts} [opts] */
-  async function play(view, kind, skillIndex = 0, { at = null, buff = false, names: given = null, tag = null, until: endAt = null, speed = 1, aim = null, cast = null } = {}) {
+  async function play(view, kind, skillIndex = 0, { at = null, buff = false, names: given = null, tag = null, until: endAt = null, speed = 1, aim = null, cast = null, held = null } = {}) {
     const b = bundleOf(view);
     if (!b || (b.summon && !given)) return;
     // local patch (maintainer report): a directional emitter entry plays the copy for the facing (dirPick)
@@ -1456,6 +1459,8 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       if (!buff && endAt != null && endAt <= clockS) continue;
       // a loop cast effect whose cast finished while the file loaded (endCast, cutCast stop only the ones on screen)
       if (tag === 'castLoop' && cast && (cast.over || cast.cut)) continue;
+      const heldOn = held?.loops.has(names[i]) ? names[i] : null;   // a loop effect of its skill ability's cast (skillCastFx)
+      if (held && heldOn && (held.over || (skillCastEnd(held, heldOn) ?? Infinity) <= clockS)) continue;
       const ground = at || view;
       // 2026-10-22: its face switch's copy for the owner's facing (faceCopy) plays instead, with the owner's faceVector
       const dur0 = def.duration || 3;
@@ -1500,7 +1505,8 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       // local patch (maintainer 2026-10-07: the skill effects covered the operator): every effect on the caster — its cast /
       // skill start as well as its buff loops — goes under the units; the hits on a target stay over
       // (local patch, maintainer report 2026-10-07: 마터호른 S2's dome must cover her) at 'high' the caster's effects split by their renderers' sorting
-      addLive(inst, { view: anchor, owner: view.id ?? view.info?.id, buff, onCaster: !at, until, tag, speed: sp, cast: own ? null : cast, backSw: backSwitch(def, at || view, b.bundle), rightSw: rightSwitch(def, at || view, b.bundle) }, split ? layers.split : buff || !at ? layers.under : layers.over);
+      const live1 = addLive(inst, { view: anchor, owner: view.id ?? view.info?.id, buff, onCaster: !at, until, tag, speed: sp, cast: own ? null : cast, backSw: backSwitch(def, at || view, b.bundle), rightSw: rightSwitch(def, at || view, b.bundle) }, split ? layers.split : buff || !at ? layers.under : layers.over);
+      if (live1 && held && heldOn && !own) { live1.cast = held; live1.castFx = heldOn; holdSkillCast(live1, held, heldOn); }
       trimLive();
     }
   }
@@ -2853,6 +2859,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     if (e[1] === 'wangThrow') { // on the cast tile, at its top (as the landed 跟子's view stands)
       const x = Number(o.c ?? e[2]), y = Number(o.r ?? e[3]);
       throwStart({ x, y, z: tileTop(x, y) }, views.get(o.id));
+      if (o.anim) wangSpawnAnim(views.get(o.id));
       return true;
     }
     if (e[1] === 'zone' && o.token === STONE) {
@@ -6162,6 +6169,85 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * stopBuffs ends it. The first strike is the 'skill' event's 5th field; no 'atk' waits on an enemy still being there.
    */
   const channels = perBattle(new Set());
+  // ---- a skill ability's cast effects (modes.json skills[i].cast / castLoop / close; docs/rules/fx.md 「스킬 시전 이펙트의 시작과 끝」)
+  // The ability's CastEffectOptions run on its own cast, as an attack's do on the swing (castFx): a loop one (`_oneshot` 0) from
+  // its `_startEvent` to its `_endEvent`, then FinishMe (`_ClearEffects`: gone the prefab's `finish` s later). The cast is the
+  // 'skill' on event's 5th field [strike, action, open] (server/sim/skills.js _evOn). Without one (a buff ability's cast, a
+  // skill turned on by its flag) each plays its prefab's length from the skill's start [ASSUMED: that cast's end is not checked].
+  /** When loop effect `n` of cast `c` ends, or null while that is not known. @param {SkillFxCast} c @param {string} n */
+  const skillCastEnd = (c, n) => (c.opt[n]?.e === CAST_EVENT.ATTACK_FINISH ? c.fin ?? c.end : c.end);
+  /** @param {LiveEntry} l @param {SkillFxCast} c @param {string} n */
+  function holdSkillCast(l, c, n) {
+    const end = skillCastEnd(c, n);
+    if (end == null) l.until = null; else zoneEnd(l, end, true);
+  }
+  /**
+   * The cast of `v`'s skill ability: its effects `names`. `timing`: [strike, action, open], s from now.
+   * @param {View} v @param {string[]} names @param {unknown} timing
+   */
+  function skillCastFx(v, names, timing) {
+    endSkillCast(v);
+    const sk = skillBind(v), opt = sk?.castOpt || {};
+    const [strike, action, open] = Array.isArray(timing) ? timing.map(Number) : [];
+    if (!names.length) return;
+    if (!(action > 0)) { play(v, 'skillStart', skillIdx(v), { names }); return; }
+    const c = /** @type {SkillFxCast} */ ({ t: clockS, hitAt: clockS + (strike > 0 ? strike : 0), end: open ? null : clockS + action, fin: null, open: open || 0, over: false,
+      loops: new Set([...(sk?.castLoop || []), ...(sk?.close || [])].filter((n) => !opt[n]?.m)), opt });
+    v._fxSkillCast = c;
+    // a MultiAttack's casts follow the one this event times, when the skill has that one's effects too (艾丽妮 S3); their own end is
+    // not sent: their prefab's length
+    const after = names.some((n) => opt[n]?.m) && [...c.loops].some((n) => names.includes(n));
+    /** @type {Map<number, string[]>} */
+    const at = new Map();
+    for (const n of names) {
+      const o = opt[n], t = o?.m ? (after ? clockS + action : clockS)
+        : o?.s === CAST_EVENT.SPELL_ON || o?.s === CAST_EVENT.SPELL_END ? c.hitAt : o?.s === CAST_EVENT.ATTACK_FINISH ? clockS + action : clockS;
+      const l = at.get(t);
+      if (l) l.push(n); else at.set(t, [n]);
+    }
+    for (const [t, list] of at) {
+      const go = () => { if (!c.over && v.alive !== false) play(v, 'skillStart', skillIdx(v), { names: list, held: c }); };
+      if (t > clockS) castsDelayed.push({ t, run: go }); else go();
+    }
+  }
+  /**
+   * 望 S3: each BuildStone during it triggers her ability SpawnAnim as its cast starts (ActionToOwner → TriggerAbility, not while
+   * that one still casts: `_notInterruptAbilityIfCasting`), a cast of its clip's length (`_timeMode` 1) with its loop effect.
+   * @param {View | null | undefined} v
+   */
+  function wangSpawnAnim(v) {
+    if (!v || !bundleOf(v) || (v._fxSkillCast && (v._fxSkillCast.end ?? 0) > clockS)) return;
+    let len = 0;
+    try { len = Number(v.actor?.dur?.('Skill_3_Attack_A')) || 0; } catch { /* its prefab's length */ }
+    skillCastFx(v, extracted(v, skillBind(v)?.castLoop), [0, len]);
+  }
+  /**
+   * `v`'s skill cast is over (cut before its strike, its next swing), or — `rest` — its projectiles are gone: the cast lasts
+   * that many seconds more (its end clip).
+   * @param {View} v @param {number} [rest]
+   */
+  function endSkillCast(v, rest = 0) {
+    const c = v._fxSkillCast;
+    if (!c) return;
+    if (rest > 0) { c.fin = clockS; c.end = clockS + rest; c.open = 0; } else {
+      c.over = true;
+      c.fin = c.end = Math.min(c.end ?? clockS, clockS);
+      v._fxSkillCast = null;
+    }
+    for (const l of live) if (l.cast === c && l.castFx && !l.stopped) holdSkillCast(l, c, l.castFx);
+  }
+  /**
+   * 'skill' off: an open cast's end (`rest`, or the skill's own: a channel), one that had not struck yet is cut. An instant
+   * cast's comes at its strike, its effects play on.
+   * @param {View} v @param {unknown} rest
+   */
+  function skillCastOff(v, rest) {
+    const c = v._fxSkillCast;
+    if (!c) return;
+    if (typeof rest === 'number') endSkillCast(v, rest);
+    else if (clockS < c.hitAt - SKILL_CUT_S || c.open === 2) endSkillCast(v);
+  }
+  const SKILL_CUT_S = 0.1;   // (the strike comes in whole steps)
   /** @param {View} v @param {number} strike */
   function channelFx(v, strike) {
     if (!extracted(v, skillBind(v)?.channel).length) return;
@@ -6634,6 +6720,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     skillByFlag(src, views);
     const mode = attackModeOf(src);   // 2026-11-16: a mode-less skill's attack swings in the Default mode
     const c = beginCast(src, windup, mode, first);
+    if (src._fxSkillCast && src._fxSkillCast.t < clockS) endSkillCast(src);   // (the swing in the 'skill' event's tick is that cast's own)
     const face = faceId != null ? views.get(faceId) || null : null;   // the main target ('D' / 'F': none)
     c.sig = sig;
     c.group = castGroup(src, mode, sig, face);
@@ -10590,6 +10677,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
           // 2026-10-10: the mode switch detaches the old mode's abilities (ON_DETACHED ends their loop cast
           // effects) and attaches the new one's
           endCast(v); dropHeld(v);
+          if (!e[2]) skillCastOff(v, e[4]);
           v._fxShot = e[2] ? { t: null } : null; // 2026-10-16: its shot, not taken yet (takeShot)
           if (e[2]) {
             v._fxSkillOn = true;
@@ -10602,7 +10690,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
             v._fxCastVariant = typeof e[3] === 'string' && e[3] !== 'flag' ? e[3] : null;
             // local patch: the activation's effects (activation(): name mapping + the skill's own, minus the attacks' / targets')
             const { start, loops } = activation(v);
-            if (start.length && !isStepCast(vid, skillIdx(v))) play(v, 'skillStart', skillIdx(v), { names: start });   // (a later step's: kitFx 'swordStorm')
+            skillCastFx(v, isStepCast(vid, skillIdx(v)) ? [] : start, e[4]);   // (a later step's: kitFx 'swordStorm')
             if (loops.length) play(v, 'skillBuff', skillIdx(v), { buff: true, names: loops });
             expect(v, skillTargets(v));   // local patch: its damage this tick (德克萨斯 S2)
             channelFx(v, Array.isArray(e[4]) ? Number(e[4][0]) || 0 : 0);
@@ -10612,6 +10700,8 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
           else {
             const flags = v._fxSkillFlags?.size ? new Set(v._fxSkillFlags) : null;   // (묶음 S8: SKILL_EDGE `if`)
             v._fxEndMode = { at: clockS, m: unitModeOf(v) };   // (2026-11-16) a death in the same moment reads it (unitModeOf)
+            const close = Array.isArray(e[4]) ? extracted(v, skillBind(v)?.close) : [];   // the channel its group closes on starts
+            if (close.length) { const at = Number(/** @type {unknown[]} */ (/** @type {unknown} */ (e[4]))[0]) || 0; skillCastFx(v, close, [at, at, 1]); }
             v._fxSkillOn = false; v._fxSub = null; v._fxChannelAt = null; channels.delete(v); v._fxSkillFlags?.clear(); endWolves(v.id ?? v.info.id); stopBuffs(v.id ?? v.info.id, true); skillEnd(v, flags);
             for (const l of elines.values()) if (l.skill && l.owner === (v.id ?? v.info.id)) l.until = Math.min(l.until, clockS);   // a plan's `life: 'skill'` lines
           }
@@ -10620,6 +10710,8 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
           { const rec = bindOf(v)?.charge?.byMode ? charges.get(ownerOf(v)) : null; if (rec) chargeSync(v, rec); }   // 2026-11-16: the new mode's charge ability attaches
           return;
         }
+        // a cast that waited for its projectiles (linkcast.js): they are gone, its end clip plays `rest` s more (0: it was cut)
+        case 'endScale': { const v = views.get(e[1]); if (v?._fxSkillCast?.open === 1) endSkillCast(v, Number(e[2]) ? Number(e[3]) || 0 : 0); return; }
         // a skill ability's hit after its cast (server/sim/skills.js castHit): the damage of this moment is its targets'
         case 'castHit': {
           const v = views.get(e[1]);
@@ -11107,7 +11199,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
           l.stopped = true; l.inst.finish(); l.finishAt = clockS + (l.inst.def.finish || 0);
         }
         if (l.shotEnd != null && clockS >= l.shotEnd) { l.shotEnd = null; finishShot(l.inst, l); } // 2026-10-11: a flown main effect arrives
-        if (l.finishAt != null && clockS >= l.finishAt) { l.finishAt = null; l.inst.stop(true); } // 2026-10-11: statusOff's delay
+        if (l.finishAt != null && clockS >= l.finishAt) { l.finishAt = null; l.inst.recycle(); }
         if (l.backOf && (l.backOf.inst.stopping || !live.includes(l.backOf)) && !l.inst.stopping) l.inst.stop(); // 2026-10-10: a back copy ends with its front
         if (l.inst.pausers?.length) stepPauses(l, dt * rate2); // the client's pause / finish behaviours
         const mount = l.inst.def?.mount && l.view && typeof l.view.invalid === 'boolean';
