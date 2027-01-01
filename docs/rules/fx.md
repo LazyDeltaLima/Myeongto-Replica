@@ -5658,7 +5658,7 @@ CN 11-08 갱신으로 바뀐 이펙트 번들 중 우리 추출물(EN)이 있는
 - **닫는 채널**(`skills[i].close`, 글래디아 S3 `FinalAttack`): 스킬이 꺼질 때 시전하므로 `glady_skill_03_start`는 그때, `glady_skill_01_buff`는 그 타격부터 끝까지. 타격 시각은 스킬 꺼짐 사건의 다섯째 칸 `[초]`. 전에는 둘 다 스킬이 켜질 때 나왔다.
 - **`MultiAttack`**(`castOpt`의 `m`): 사건의 시각이 그 능력의 것이 아니라 프리팹 길이만큼 튼다. 앞 능력의 이펙트가 같이 있으면(아이린 S3) 앞 시전이 끝날 때 시작한다.
 - **왕 S3** `wang_attack_01_start`: 스킬 시전이 아니라 능력 `SpawnAnim`의 것이다. S3 동안의 `BuildStone`이 시전을 시작할 때마다 부르고(`ActionToOwner` ON_CAST_START → `TriggerAbility`, 이미 시전 중이면 안 부름) `Skill_3_Attack_A` 클립 길이만큼 든다. 처음의 `InstantSpawn`은 부르지 않는다. 사건 `wangThrow`의 `anim`. 전에는 한 번도 안 나왔다.
-- 시각이 안 오는 시전(버프만 거는 능력: 스카디 더 커럽팅 하트 S2·S3, 노시스 S3 등)은 스킬이 켜질 때부터 프리팹 길이만큼 [추정: 아직 클라에서 확인하지 않음 — 그 시전의 끝].
+- 시각이 안 오는 시전(버프만 거는 능력: 스카디 더 커럽팅 하트 S2·S3, 노시스 S3 등)은 스킬이 켜질 때부터 프리팹 길이만큼 [추정·미조사: 그 시전의 끝은 아직 클라에서 확인하지 않음].
 - 재활용 시각(`finishAt`)에는 끝 클립이 남았어도 사라진다(`FxInstance.recycle`). 전에는 애니메이터의 끝 상태가 다 돌 때까지 남았다.
 
 [화면 미확인]. 재발 방지: `test/render/skill-cast-fx.test.js`, 사건의 꼴은 `test/sim/link-cast.test.js`·`test/sim/instant-cast.test.js`.
