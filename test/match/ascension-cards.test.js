@@ -6,7 +6,7 @@
 // A card is put into ps.enemyCards here: the tests rely on what a player holds, not on what it was offered.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ASCENSION_PICKS, ENEMY_CARDS, ONE_KIND_COUNT, enemyCard } from '../../shared/ascensionCards.js';
+import { ASCENSION_PICKS, ENEMY_CARDS, KEEP_HP_CAP, ONE_KIND_COUNT, enemyCard, escortRule } from '../../shared/ascensionCards.js';
 import { enemyCardPool } from '../../server/match/match/ascension.js';
 import { fieldModel } from '../../server/match/bot.js';
 import { bountySpawns, buildNormalWave, cardWave, grantSpawns, isFlyKey, replacedCount, setupMatchWaves, withBounties } from '../../server/match/waves.js';
@@ -121,20 +121,39 @@ test('编成：精英 and 编成：升格: which actions change, into what, and 
   /** @type {Record<string, number>} changed actions by the round's type */
   const changed = {};
   /** which normal actions change, in the wave's order, over and over: by the share */
-  const takes = { 0: [0], 0.5: [0, 1], 0.75: [0, 1, 1, 1], 1: [1] };
-  assert.equal(enemyCard('asc1_2_upgrade_coop').rule.share, 0.75);
-  for (const [cardShare, keepUnits, chain] of [[0.5, true, false], [1, false, false], [1, false, true], [0.75, false, true]]) {
-    sweep({ kind: 'elite', share: cardShare, keep: keepUnits, chain }, (wave, out, at) => {
+  const takes = { 0: [0], 0.25: [0, 0, 0, 1], 0.5: [0, 1] };
+  const hpOf = (w) => w.spawns.reduce((n, s) => n + (s.tag ? 0 : gd.enemy(s.enemyKey).stats.maxHp * s.count), 0);
+  const CLOUD = 'enemy_9009_acfort', lighter = { elite: [CLOUD], elite_half: [], upgrade: [CLOUD, 'enemy_1439_dslntf', 'enemy_1112_emppnt'] };
+  /** rounds of a 特训敌人 with its own rule (`at`), and rounds over the cap of a card that keeps the units */
+  const own = new Set();
+  let capped = 0;
+  for (const card of ENEMY_CARDS.filter((c) => c.rule.kind === 'elite')) {
+    const { share: cardShare, keep: keepUnits, chain, at: atEnemy } = card.rule, key = card.id.replace(/^asc\d_\d_/, '');
+    assert.equal(cardShare, 0.5, `${card.id}: half of the normal actions (maintainer decision 2027-01-01)`);
+    const light = card.id === 'asc3_1_elite_half' ? [CLOUD] : lighter[key];
+    assert.deepEqual(Object.keys(atEnemy ?? {}), light, `${card.id}: the rounds of these enemies play a quarter`);
+    sweep(card.rule, (wave, out, at) => {
+      const quarter = light.includes(wave.pick?.key);
       // a round of the 折射 / 元素 type plays less (maintainer decision 2026-12-25; docs/rules/sim.md 「임계 세 회차의 카드」)
       const type = wave.pick?.type, refracted = type === 'REFLECTION';
-      const share = refracted ? (chain ? 0 : 0.5) : cardShare;
-      const keep = keepUnits && !refracted && type !== 'ELEMENT';
+      const share = quarter ? 0.25 : refracted && chain ? 0 : cardShare;
+      let keep = keepUnits && !refracted && type !== 'ELEMENT';
       let normals = 0;
       // nothing to replace: a card without the chain adds units there (its own test)
       if (!chain && wave.pick?.normal === wave.pick?.elite) return;
+      if (quarter) own.add(`${key} ${wave.pick.key}`);
+      if (keep) {
+        // with the units kept the wave may not pass the cap (KEEP_HP_CAP): then the count formula
+        let i = 0;
+        const kept = wave.spawns.map((s) => {
+          const change = cls(wave, s) === 'normal' && takes[share][i++ % takes[share].length] && isFlyKey(gd, wave.pick.elite) === isFlyKey(gd, s.enemyKey);
+          return change ? { ...s, enemyKey: wave.pick.elite, count: Math.max(s.count, replacedCount(gd, act(wave, s).tplKey, act(wave, s).tplCount, wave.pick.elite)) } : s;
+        });
+        if (hpOf({ spawns: kept }) > KEEP_HP_CAP * hpOf(wave)) { keep = false; capped++; }
+      }
       out.spawns.forEach((s, i) => {
         const was = wave.spawns[i], a = act(wave, was), c = cls(wave, was);
-        const to = c === 'normal' ? (takes[share][normals++ % takes[share].length] ? wave.pick.elite : null) : c === 'elite' && chain ? wave.pick.key : null;
+        const to = c === 'normal' ? (takes[share][normals++ % takes[share].length] ? wave.pick.elite : null) : c === 'elite' && chain && !quarter ? wave.pick.key : null;
         if (!to || isFlyKey(gd, to) !== isFlyKey(gd, was.enemyKey)) { assert.ok(s === was, `${at}: an action the card leaves`); return; }
         assert.equal(s.enemyKey, to, at);
         const n = replacedCount(gd, a.tplKey, a.tplCount, to);
@@ -144,11 +163,15 @@ test('编成：精英 and 编成：升格: which actions change, into what, and 
     });
   }
   assert.ok(changed.REFLECTION > 100 && changed.ELEMENT > 100, `the rounds of both types ran: ${JSON.stringify(changed)}`);
+  assert.deepEqual([...own].sort(), ['elite enemy_9009_acfort', 'elite_half enemy_9009_acfort', ...lighter.upgrade.map((k) => `upgrade ${k}`)].sort(), 'a round of every enemy with its own rule ran');
+  assert.ok(capped > 20, `rounds over KEEP_HP_CAP ran: ${capped}`);
+  // the escorts of a leader round are no normal actions: 升格 changes them there whatever the 特训敌人
+  for (const key of lighter.upgrade) assert.equal(escortRule(enemyCard('asc3_2_upgrade'), { key, type: 'FLY', elite: null }).at, undefined);
 });
 
 test('编成：精英 in a round whose normal and elite enemies are one: every second normal action below five gets a unit', () => {
   const cards = ENEMY_CARDS.filter((c) => c.rule.kind === 'elite' && !c.rule.chain);
-  assert.equal(cards.length, 6, 'both 精英 cards of every pick');
+  assert.equal(cards.length, 5, 'both 精英 cards of picks 1 and 2, the one of pick 3');
   /** @type {Record<string, number>} rounds seen by the 特训敌人 */
   const seen = {};
   const gains = new Set();
@@ -501,7 +524,7 @@ test('co-op: each player\'s card changes that player\'s preview and battle alone
   const plain = h.m.nextEnemiesFor(a);
   assert.deepEqual(h.m.nextEnemiesFor(b), plain, 'no card: the same wave');
   a.enemyCards = [{ id: 'asc1_2_count', round: 4 }];
-  b.enemyCards = [{ id: 'asc1_1_elite_all', round: 4 }];
+  b.enemyCards = [{ id: 'asc1_1_elite', round: 4 }];
   const wave = structuredClone(h.m.wave);
   const seen = new Set([JSON.stringify(plain)]);
   for (const p of [a, b]) {
@@ -531,7 +554,7 @@ test('the AI playing a seat plans on that seat\'s own wave: its field model has 
   const count = (model) => model.routes.reduce((n, r) => n + r.n, 0);
   const plain = fieldModel(m, b);
   assert.equal(count(plain), total(m.wave.spawns));
-  for (const id of ['asc1_2_count', 'asc1_1_elite_all', raid.id]) {
+  for (const id of ['asc1_2_count', 'asc1_1_elite', raid.id]) {
     a.enemyCards = [{ id, round: 4 }];
     const model = fieldModel(m, a), coming = m._normalOpts(a).spawns;
     assert.equal(count(model), total(coming), `${id}: as many enemies as the battle spawns`);

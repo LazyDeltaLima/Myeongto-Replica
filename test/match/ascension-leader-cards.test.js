@@ -149,7 +149,7 @@ test('a 迟滞 of the third pick gives nothing where the leader round is of the 
 });
 
 test('co-op: the escorts of a real boss field carry the card of the player whose half they cross first, as the preview shows, and each pair\'s plan is its own', () => {
-  const { m, players } = leaderPrep([['asc3_2_revenge_every'], ['asc3_1_bleed'], ['asc3_3_breadwinner_add'], ['asc3_1_elite_all']], { pick: PLAIN, opts: { clientCombat: true } });
+  const { m, players } = leaderPrep([['asc3_2_revenge_every'], ['asc3_1_bleed'], ['asc3_3_breadwinner_add'], ['asc3_1_elite_half']], { pick: PLAIN, opts: { clientCombat: true } });
   const waves = m.bossWaves.map((w) => structuredClone(w));
   const seen = new Set(), previews = new Map(players.map((ps) => [ps.playerId, m.nextEnemiesFor(ps)]));
   for (const ps of players) seen.add(JSON.stringify(fieldModel(m, ps).routes));

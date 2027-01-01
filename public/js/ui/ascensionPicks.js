@@ -13,7 +13,7 @@ import { enemyIconUrl, uiUrl } from '../assetUrls.js';
 import { enemyTypeName, isSoloMatch } from './gameLogic.js';
 import { data, artUrls } from '../data.js';
 import { N_, t } from '../../../shared/i18n.js';
-import { ASCENSION_GRADES, ASCENSION_PICKS, FROST_ELITE, LEADER_COUNT, LEADER_HP, ONE_KIND_COUNT, eliteRuleTypes, enemyCard, leaderShare, pickPlaysIn } from '../../../shared/ascensionCards.js';
+import { ASCENSION_GRADES, ASCENSION_PICKS, FROST_ELITE, KEEP_HP_CAP, LEADER_COUNT, LEADER_HP, ONE_KIND_COUNT, eliteRuleTypes, enemyCard, leaderShare, pickPlaysIn } from '../../../shared/ascensionCards.js';
 import { ENEMY_RELIC_COOP_NOTE, ascensionRelic, relicDescParams } from '../../../shared/ascensionRelics.js';
 
 /** @import { EliteRule, EnemyCard, GrantRule } from '../../../shared/ascensionCards.js' */
@@ -48,19 +48,16 @@ const GRANT_TEXT = Object.freeze({
 
 /**
  * An 编成 card's text with what it does instead in the rounds of a 特训敌人 type that weakens it (shared/ascensionCards.js
- * eliteRuleTypes), the types that do the same named together. A type that only lets the count shrink stands in the card's own words
- * (ruleText).
+ * eliteRuleTypes) and in those of one 特训敌人 (`at`), the ones that do the same named together. A type that only lets the
+ * count shrink stands in the card's own words (ruleText).
  * @param {string} text @param {EliteRule} rule @returns {string}
  */
 function withTypeRounds(text, rule) {
-  /** @type {Map<string, string[]>} */
-  const byChange = new Map();
-  for (const { type, rule: there } of eliteRuleTypes(rule)) {
-    if (there.share === rule.share) continue;
-    const change = there.share ? t('仅替换半数') : t('最低阶的敌人不变');
-    byChange.set(change, [...(byChange.get(change) ?? []), type]);
-  }
-  return [...byChange].reduce((s, [change, types]) => inTypeRounds(s, types, change), text);
+  const types = eliteRuleTypes(rule).filter(({ rule: there }) => there.share !== rule.share).map(({ type }) => type);
+  const out = types.length ? inTypeRounds(text, types, t('最低阶的敌人不变')) : text;
+  // a season without the enemy has no such round
+  const names = Object.keys(rule.at ?? {}).flatMap((key) => data.lookup('enemies', key)?.name ?? []);
+  return names.length ? t('{text}。特训敌人为{types}时{change}', { text: out, types: names.join(t('、')), change: t('仅四分之一最低阶的敌人替换为高一阶的敌人') }) : out;
 }
 
 /** `text` with what happens instead in the rounds of the 特训敌人 types. @param {string} text @param {string[]} types @param {string} change */
@@ -115,14 +112,13 @@ function ruleText({ rule }) {
     case 'count': return { text: Object.entries(rule.inType ?? {}).reduce((s, [type, there]) => inTypeRounds(s, [type], t('通常增加{from}~{to}名', { from: there.from, to: there.to })),
       t('每回合敌人通常增加{from}~{to}名（{least}~{most}名，预览中标为「追加」）', { from: rule.from, to: rule.to, least: rule.least, most: rule.most })), enemy: null };
     case 'elite': {
-      const all = rule.share >= 1;
       if (rule.chain) {
-        return { text: withTypeRounds(all ? t('敌人替换为高一阶的敌人，最高阶为特训敌人（数量相应调整，高一阶为同种敌人时不变）')
-          : t('四分之三最低阶的敌人替换为高一阶的敌人，中间阶的敌人替换为特训敌人（数量相应调整，高一阶为同种敌人时不变）'), rule), enemy: null };
+        return { text: withTypeRounds(t('半数最低阶的敌人替换为高一阶的敌人，中间阶的敌人替换为特训敌人（数量相应调整，高一阶为同种敌人时不变）'), rule), enemy: null };
       }
       const shrinks = eliteRuleTypes(rule).filter((x) => x.rule.share === rule.share).map((x) => x.type);
-      const text = withTypeRounds(all ? t('所有最低阶的敌人替换为高一阶的敌人（数量相应调整）')
-        : t('半数最低阶的敌人替换为高一阶的敌人（数量不减少，特训敌人为{types}时相应调整）', { types: typeNames(shrinks) }), rule);
+      const text = withTypeRounds(rule.keep
+        ? t('半数最低阶的敌人替换为高一阶的敌人（数量不减少，特训敌人为{types}或敌人总生命值超过原来的{hp}%时相应调整）', { types: typeNames(shrinks), hp: pct(KEEP_HP_CAP) })
+        : t('半数最低阶的敌人替换为高一阶的敌人（数量相应调整）'), rule);
       return { text: t('{text}。没有可替换的敌人时增加{from}~{to}名', { text, from: ONE_KIND_COUNT.from, to: ONE_KIND_COUNT.to }), enemy: null };
     }
     case 'raid': {

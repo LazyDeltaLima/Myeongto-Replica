@@ -464,6 +464,26 @@ named by its id without `asc<pick>_<grade>_`; what it does stands in the table o
 | 1 | `defUp` | +0.3 / −3.3 | – | – | 12-29 |
 | 1 | `herald_swap` | +0.1 / 0.0 | – | – | 12-29 |
 
+**The 编成 cards that replace, lighter** (maintainer decision 2027-01-01; the rows `elite_all`, `elite_half` and `upgrade` above are the
+cards as they were): few tough enemies in the place of many weak ones weigh more on a player than the LP says, so `elite` (the old
+`elite_all`, gone from pick 3) and `upgrade` change half of the normal actions, `elite_half` takes the count formula in a round
+where keeping the units would pass 1.3 times the wave's HP (`KEEP_HP_CAP`), and three 特训敌人 have a rule of their own (`at`).
+Measured at step 1, no relics, average luck, the top player's knobs: LP lost more in the card's rounds, a seat, ±1.96 SE, 300
+co-op runs of four / 600 solo runs, without the rules of `at`, which move a pick by 0.15 at most.
+
+| card | pick 1 | pick 2 | pick 3 |
+|---|---|---|---|
+| `elite` | +0.54 ± 0.21 / +0.49 ± 0.19 | +1.55 ± 0.32 / +0.65 ± 0.19 | – |
+| `elite_half` | +1.41 ± 0.30 / +1.34 ± 0.23 | +2.67 ± 0.37 / +1.29 ± 0.23 | +0.80 ± 0.30 / +0.76 ± 0.24 |
+| `upgrade` | +2.00 ± 0.33 / +1.75 ± 0.24 | +3.80 ± 0.44 / +1.98 ± 0.28 | +1.39 ± 0.35 / +1.08 ± 0.29 |
+
+`elite_half` is light for a card of grade 2 in picks 1 and 2 (the others: co-op +3.0 to +3.9 and +4.1 to +4.2, solo +2.1 to +2.5 and +1.9 to
++2.6), which was accepted; the numbers are to be set again from the matches played. HP of one enemy, against the wave without the
+card (from the waves of 700 co-op matches): `elite` ×1.13 / 1.14 (was 1.33 / 1.37), `upgrade` ×1.28 / 1.35 / 1.40 (was 1.35 in co-op and 1.53 alone / 1.65 / 1.69).
+One round of each of the three enemies in rounds 7–9, co-op / solo: `upgrade` with half of the normal actions and the elites raised costs
++2.07 / +1.17 (黑云), +2.11 / +0.98 (元核孽生者), −0.13 / 0.00 (帝国炮火先兆者, where the units fall to half and each has 2.4 times the HP); with a quarter and the
+elites left +1.24 / +0.94, +0.06 / +0.02 and +0.29 / +0.28. `elite` over 黑云: half +2.55 / +1.53, a quarter +1.24 / +0.94.
+
 **A gap between the grades** (maintainer decision 2026-12-29, the rows of that day in the table): a player with LP to spare took the
 strong card of pick 1 at no risk, where it cost the least of the three picks and its relic serves the longest. Pick 1's strong cards
 went up to those of pick 2 (LP +4.7 to +5.7 where they were +3.3 to +4.6: `sentinel_add` 3 + 2 — 3 + 3 later that day, below — `breadwinner_add` in the middle
@@ -548,7 +568,7 @@ clear rate rises by 3.0 ± 2.1 (medium) and 5.0 ± 2.6 (strong). The share of a 
 −2.3 ± 2.6 solo and −3.4 ± 3.8 co-op, medium −1.5 ± 2.1 and −1.1 ± 2.2.
 
 The bases of the table's columns alone: 70.0 % / 49.0 % for 12-26, 66.7 % / 52.3 % for 12-28, 67.0 % / 52.3 % for 12-29 — each value is against its own.
-All were measured with the weaker rules of a 折射 / 元素 round in the match (`ruleInType`). `count`,
+All were measured with the weaker rules of a 折射 / 元素 round in the match (now `ruleInRound`). `count`,
 `delay`, `dodge_all` and `stealth` are counted over the matches that may offer them (`notIn`: no 频次 round in the card's rounds; for
 `delay` no 寒霜 elite either; `stealth`, `bleed` and `refraction` no 特训敌人 of their own kind) — 189 to 228 of the 300 runs, `bleed` and `refraction` 78 to 81
 and `stealth` 38 to 46 of 150. `count` of

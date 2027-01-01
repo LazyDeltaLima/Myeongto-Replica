@@ -32,11 +32,11 @@ test('the table: ids, names and cells of the three picks', () => {
   assert.deepEqual(ASCENSION_PICKS.map((p) => [p.round, p.to]), [[4, 6], [7, 9], [10, 13]]);
   assert.deepEqual([3, 4, 7, 10, 13].map(ascensionPickOf), [0, 1, 2, 3, 0]);
   assert.equal(new Set(ENEMY_CARDS.map((c) => c.id)).size, ENEMY_CARDS.length, 'every id once');
-  // cards per cell, pick × grade (weakest first) × axis (formation, raid, grant): the maintainer's table of 2026-12-29
+  // cards per cell, pick × grade (weakest first) × axis (formation, raid, grant): the maintainer's table of 2026-12-29, without one 精英 of pick 3 (2027-01-01)
   for (const solo of [true, false]) assert.deepEqual(ASCENSION_PICKS.map((_, i) => ASCENSION_GRADES.map((g) => ENEMY_CARD_AXES.map((a) => ENEMY_CARDS.filter((c) => cardOfRoom(c, solo) && c.pick === i + 1 && c.grade === g && c.axis === a).length))), [
     [[1, 2, 8], [3, 2, 1], [0, 2, 2]],
     [[1, 3, 8], [2, 1, 2], [0, 2, 1]],
-    [[2, 2, 7], [1, 1, 3], [1, 1, 1]],
+    [[1, 2, 7], [1, 1, 3], [1, 1, 1]],
   ], solo ? 'solo' : 'co-op');
   // the cards with other numbers in co-op: a solo record and right after it the co-op one, the same card but for its rule
   const pairs = ENEMY_CARDS.flatMap((c, i) => (c.room === 'solo' ? [[c, ENEMY_CARDS[i + 1]]] : []));
@@ -50,7 +50,7 @@ test('the table: ids, names and cells of the three picks', () => {
   const [UBBA, SENTINEL] = ['enemy_10196_ubba', 'enemy_1073_dscout'];
   const said = ({ rule: r }) => (r.kind === 'raid' ? [r.enemy, r.spots ?? r.count] : r.kind === 'grant' ? [r.grant, r.value] : [r.kind, r.share]);
   assert.deepEqual(Object.fromEntries(pairs.map(([solo, coop]) => [solo.id, said(coop)])), {
-    asc1_2_upgrade: ['elite', 0.75], asc1_2_count: ['count', 2 / 3], asc1_2_delay: ['delay', -0.35],
+    asc1_2_count: ['count', 2 / 3], asc1_2_delay: ['delay', -0.35],
     asc1_3_breadwinner_add: [UBBA, 1], asc1_3_sentinel_add: [SENTINEL, [[0.5, 2], [1, 3]]], asc1_3_delay: ['delay', -0.45], asc1_3_dodge_all: ['dodge', 0.45],
     asc2_2_breadwinner_add: [UBBA, [[0.5, 1]]], asc2_2_delay: ['delay', -0.3], asc2_2_dodge_all: ['dodge', 0.3],
     asc2_3_breadwinner_add: [UBBA, [[0.5, 1], [1, 1]]], asc2_3_sentinel_add: [SENTINEL, [[0.5, 3], [1, 3]]], asc2_3_delay: ['delay', -0.5],

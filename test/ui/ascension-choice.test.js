@@ -61,18 +61,21 @@ test('every enemy card and relic has a whole text, from its own record', () => {
   const said = (id, solo = true) => enemyCardText(enemyCard(id), { solo }).text.split('。').slice(1).join('。');
   // the 精英 cards also say what they do in a round whose normal and elite enemies are one (ONE_KIND_COUNT)
   assert.equal(said('asc1_2_elite_half'), '没有可替换的敌人时增加1~3名。领袖生命值+2.5%');
-  assert.ok(enemyCardText(enemyCard('asc1_2_elite_half'), { solo: true }).text.includes('特训敌人为折射、元素时相应调整'));
-  assert.equal(said('asc1_1_elite_all'), '特训敌人为折射时仅替换半数。没有可替换的敌人时增加1~3名');
+  assert.ok(enemyCardText(enemyCard('asc1_2_elite_half'), { solo: true }).text.includes('特训敌人为折射、元素或敌人总生命值超过原来的130%时相应调整'));
+  // the rounds of one 特训敌人 with its own rule (`at`), by the enemies' names
+  const named = (...keys) => keys.map((k) => data.lookup('enemies', k).name).join('、'), quarter = '仅四分之一最低阶的敌人替换为高一阶的敌人';
+  for (const id of ['asc1_1_elite', 'asc2_1_elite']) assert.equal(said(id), `特训敌人为${named('enemy_9009_acfort')}时${quarter}。没有可替换的敌人时增加1~3名`);
   const { from, to } = enemyCard('asc3_3_count').rule.inType.TIMES;
   assert.equal(said('asc3_3_count'), `特训敌人为频次时通常增加${from}~${to}名。首领回合：护卫增加${LEADER_COUNT.from}~${LEADER_COUNT.to}名，领袖生命值+20%`);
   assert.equal(said('asc1_2_count'), '领袖生命值+2.5%');
   assert.equal(said('asc1_3_delay'), '领袖生命值+10%');
-  for (const id of ['asc1_2_upgrade', 'asc2_2_upgrade']) assert.equal(said(id), '特训敌人为折射时最低阶的敌人不变。领袖生命值+2.5%');
-  assert.ok(enemyCardText(enemyCard('asc1_2_upgrade_coop'), { solo: false }).text.startsWith('四分之三最低阶的敌人替换为高一阶的敌人'), 'co-op\'s 升格 (maintainer decision 2026-12-30)');
+  for (const id of ['asc1_2_upgrade', 'asc2_2_upgrade']) {
+    assert.equal(said(id), `特训敌人为折射时最低阶的敌人不变。特训敌人为${named('enemy_9009_acfort', 'enemy_1439_dslntf', 'enemy_1112_emppnt')}时${quarter}。领袖生命值+2.5%`);
+  }
   // the leader rounds (docs/rules/sim.md 「리더 라운드의 카드」): the leaders' HP by the grade, the third pick's on the escorts
   assert.equal(said('asc1_1_bleed'), '', 'a weak card adds no leader HP');
   assert.equal(said('asc2_3_delay', false), '领袖生命值+15%（全队平均）');
-  assert.ok(said('asc3_1_elite_all').endsWith('首领回合：改为增加1名护卫'));
+  assert.ok(said('asc3_1_elite_half').endsWith('首领回合：改为增加1名护卫'));
   // an added raider is no escort of a half: only the cards that change the escorts name the holder's half in co-op
   assert.ok(said('asc3_1_sentinel_add', false).startsWith('首领回合：对护卫同样适用') && said('asc3_1_dodge', false).includes('先经过自己半场的护卫'));
   assert.equal(said('asc3_1_herald_swap'), `首领回合：改为增加1名${data.lookup('enemies', 'enemy_1080_sotidp').name}`);

@@ -50,7 +50,7 @@ import { gateOf } from '../../shared/constants.js';
 import { bossHalfOf } from '../../shared/bossHalf.js';
 import { widenRoute, wideHalves } from '../sim/wideStage.js';
 import { keepUnbanned, customStagePool, customEnemyTypes, CUSTOM_FIRST_HALF_STAGES, CUSTOM_FIRST_HALF_WEIGHT_OF } from '../../shared/ruleset.js';
-import { ONE_KIND_COUNT, delayBarred, escortRule, oneEliteMore, ruleInType } from '../../shared/ascensionCards.js';
+import { KEEP_HP_CAP, ONE_KIND_COUNT, delayBarred, escortRule, oneEliteMore, ruleInRound } from '../../shared/ascensionCards.js';
 import { posIntOr } from '../../shared/values.js';
 /** @import { EnemyCard } from '../../shared/ascensionCards.js' */
 /** @import { GameData } from './gamedata.js' */
@@ -590,6 +590,9 @@ function hostAction(gd, wave, { fly, token = false }) {
 /** Is the `i`-th action (from 0) one of the `share` of them a card changes, spread evenly? @param {number} i @param {number} share */
 const inShare = (i, share) => Math.floor((i + 1) * share) > Math.floor(i * share);
 
+/** The HP of a wave's enemies by the official table, without the tokens. @param {GameData} gd @param {{ spawns: readonly { enemyKey: string, count: number, tag?: string | null }[] }} wave */
+const waveHp = (gd, { spawns }) => spawns.reduce((n, s) => n + (s.tag ? 0 : (gd.enemy(s.enemyKey)?.stats?.maxHp ?? 0) * s.count), 0);
+
 /**
  * A normal round's wave as a player's 临界 card changes it (feat, shared/ascensionCards.js; docs/rules/sim.md 「임계 세
  * 회차의 카드」): the wave itself when the card leaves it as it is (赋予 — grantSpawns —, or nothing to change), else a copy — the wave is
@@ -597,10 +600,11 @@ const inShare = (i, share) => Math.floor((i + 1) * share) > Math.floor(i * share
  * action keeps its window: its units are spread over it as templateSpawns does.
  *   count  the `share` of the actions that have room, spread evenly in the wave's order (¾ = all but the first of every
  *          four), +`add` units each, up to the most the count formula gives (generation.maxReplacedEnemyCount); a round of a
- *          type of `inType` plays that share (ruleInType)
+ *          type of `inType` plays that share (ruleInRound)
  *   elite  the `share` of the normal actions, spread evenly in the wave's order (½ = every second one), spawns the round's
- *          elite of the same motion; `keep`: no fewer units than the action had; `chain`: every elite action spawns the special.
- *          A 折射 or 元素 round plays the weaker rule of ruleInType. Without `chain`, a round whose normal and elite enemies are
+ *          elite of the same motion; `keep`: no fewer units than the action had, in a wave whose HP stays within KEEP_HP_CAP
+ *          of what it was (waveHp), else by the count formula; `chain`: every elite action spawns the special.
+ *          A 折射 or 元素 round and those of `at` play the weaker rule of ruleInRound. Without `chain`, a round whose normal and elite enemies are
  *          one has nothing to replace: ONE_KIND_COUNT's share of the normal actions gets units instead (maintainer decision
  *          2026-12-26)
  *   raid   `swap`: `count` normal actions of the enemy's motion, spread evenly in the order they come (one: the middle
@@ -618,7 +622,7 @@ const inShare = (i, share) => Math.floor((i + 1) * share) > Math.floor(i * share
  */
 export function cardWave(gd, wave, cardRule, onRoute = () => true) {
   const { pick } = wave;
-  const rule = cardRule && ruleInType(cardRule, pick?.type);
+  const rule = cardRule && ruleInRound(cardRule, pick);
   if (!rule || rule.kind === 'grant') return wave;
   if (rule.kind === 'raid' && !gd.enemy(rule.enemy)) return wave;
   if (rule.kind === 'raid' && rule.mode === 'add' && !rule.spots) return { ...wave, raiders: [{ enemyKey: rule.enemy, count: rule.count }] };
@@ -683,7 +687,9 @@ export function cardWave(gd, wave, cardRule, onRoute = () => true) {
       if (count > 0) put(s, to, rule.keep ? Math.max(count, s.spec.count) : count);
     }
   }
-  return { ...wave, spawns, actions };
+  const out = { ...wave, spawns, actions };
+  if (rule.kind === 'elite' && rule.keep && waveHp(gd, out) > KEEP_HP_CAP * waveHp(gd, wave)) return cardWave(gd, wave, { ...rule, keep: false }, onRoute);
+  return out;
 }
 
 /**
