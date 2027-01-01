@@ -21,8 +21,8 @@ export const OFFICIAL_AUDIO = path.join(ROOT, '.cache', 'gamedata', 'excel', 'au
 /** The manifest URL of a bank sound's asset (Audio/Sound_Beta_2/Player/p_imp/x → /assets/audio/sfx/player/p_imp/x.mp3). */
 export const bankUrl = (asset) => `/assets/audio/sfx/${String(asset).split('/').slice(-3).join('/')}.mp3`.toLowerCase();
 
-/** A regexp of `w` as a word of a bank name. */
-export const asWord = (w) => new RegExp(`(?<![a-z0-9])${w}(?![a-z0-9])`);
+/** A regexp of `w` as a word of a bank name in any case: some official signals are upper-case (ON_VVANA_S3, WISDEL_T_BOMB). */
+export const asWord = (w) => new RegExp(`(?<![a-z0-9])${w}(?![a-z0-9])`, 'i');
 
 /**
  * The words that name a pick's banks: its codename and (2026-11-01) its summons' own codes (data/backups.json `tokens`:

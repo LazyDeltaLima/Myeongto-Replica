@@ -3403,6 +3403,7 @@ test('失衡: 弧光锋卫 bleeds every 0.066 s while unbalanced; 冒失的小�
   h.b.push(sn2, sn2.s.massLevel - 1, { from: { x: sn2.x - 1, y: sn2.y } });              // open road: no collision
   h.run(0.6);
   approx(s0 - sn.hp, tb('enemy_10138_xdsnow', 'hitWall.value'));
+  assert.deepEqual(h.eventsOf('fx').filter((x) => x[4]?.k === 'xdsnow:wall').map((x) => x[4].id), [sn.id], 'its sound (enemy_xdsnow_die_01), on the collision only');
   assert.equal(sn2.hp, s20);
   // walking alone never counts as 失衡
   const w = put(h, 'enemy_10112_ymgds', [9, 9], { move: true });

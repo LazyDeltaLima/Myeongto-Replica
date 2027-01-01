@@ -302,7 +302,11 @@ test('S3 夏末游鳞 (DEFAULT, its y-8 box): cast with an enemy on its y-8 outs
     approx(lev[0].duration, sk.bb.levitate_duration, 'levitate');
     assert.ok(e.isFlying, 'an air unit meanwhile');
     const n0 = h.hooksOf('damaged').length;
-    h.run(sk.bb.levitate_duration + 0.2);
+    const ends = () => h.eventsOf('fx').filter((x) => x[1] === 'kitHit' && x[4]?.k === 'haruka:levend').length;
+    h.run(sk.bb.levitate_duration - 0.2);
+    assert.equal(ends(), 0, 'no end sound while it floats');
+    h.run(0.4);
+    assert.equal(ends(), 1, 'its end sounds once (haruka_skill_03_hit)');
     const ticks = h.hooksOf('damaged').slice(n0).filter((c) => c.target === e && c.dmg?.tags?.includes('haruka:float'));
     assert.equal(ticks.length, sk.bb.levitate_duration, 'one tick a second: 0.5, 1.5 …');
     approx(ticks[0].t - lev[0].t, 0.5, 'first tick at 0.5 s', 0.05);

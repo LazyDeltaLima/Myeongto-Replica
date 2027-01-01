@@ -420,6 +420,8 @@ export const KIT_OFFICIAL = {
     // the enemy it reached now and the rest `_perDamageInterval` apart, each through Projectile.DealHitTarget → OnHitTarget, whose
     // behaviours make the hit effects (no `_onlyPlayHitEffectOnce`); the kit's moment on each hit (ops/op-archet.js)
     archet: cite('projectile_chr_archet_s2', (o) => (o.k === 'projectile_chr_archet_s2' ? { play: [{ tpl: 'projectile_chr_archet_s2', role: 'hit', on: 'id' }] } : null)),
+    // 雪猎 S2: the same of projectile_chr_snhunt_02, on each of its two shots (ops/op-snhunt.js)
+    snhunt: cite('projectile_chr_snhunt_02', (o) => (o.k === 'projectile_chr_snhunt_02' ? { play: [once('snhunt_skill_02_hit', 'id')] } : null)),
     // (2026-12-17) 伊内丝 S3 独影归途: the recalled sentry projectile_chr_ines_guard_back's EffectBehaviour `_effectsWhenHit`
     // ines_skill_03_label_hit_01 on each enemy its circle enters (HitBehaviour.OnTriggerEnter2D → DealHitTarget → OnHitTarget,
     // before the damage: a dodged strike too) — the kit's moment on each strike (ops/op-ines.js RECALL). Before, the view played it
@@ -448,10 +450,6 @@ export const KIT_OFFICIAL = {
     ascln: cite('ascln_s_2[enemy]', (o) => (o.k === 'ascln_s_2[enemy]' ? { play: [once('ascln_skill_02_death_01', 'id')] } : null)),
     // 妮芙 S3: her S3 attack on a target in an apoptosis burst (the ability's FilterEPBreakRecoveryType action) — nymph_skill_03_hit_02
     nymph: cite('char_4146_nymph/Modes/S3/Body/Attack', (o) => (o.k === 'char_4146_nymph/Modes/S3/Body/Attack' ? { play: [once('nymph_skill_03_hit_02', 'id')] } : null)),
-    // 雪猎 T1 裂云兽: its strike (snhunt_t[effect]; the EN client's Talents/1 ability) — _hit_02 on a flying target (IfTarget
-    // FLY_ONLY / CheckMotionMode), else _hit: `fly` the hit unit flies (hitMoments)
-    snhunt: cite(['snhunt_t[effect]', 'char_4211_snhunt/Others/Direction/Talents/1'], (o) => (o.k === 'snhunt_t[effect]'
-      ? { play: [once(Number(o.fly) ? 'snhunt_talent_01_hit_02' : 'snhunt_talent_01_hit', 'id')] } : null)),
     // 刺玫's 咒愈师 trait heal (sim fx 'trait'): vendla_tr[heal] — FixedValueHeal unless the ally is HEAL_FREE (the sim heals none
     // then) and vendla_tr[effect] (vendla_attack_hit_02, 1 s) on it
     vendla: cite('vendla_tr[heal]', (o) => (o.k === 'trait' ? { play: [{ n: 'vendla_attack_hit_02', on: 'id', life: 1 }] } : null)),
@@ -845,6 +843,10 @@ export const KIT_OFFICIAL = {
       { n: 'reed2_skill_02_fireball_hit', on: 'src', life: 'once', orbit: REED2_ORBIT },
       { n: 'reed2_skill_02_fireball_02', on: 'src', life: Number(o.cd) > 0 ? Number(o.cd) : 1.5, orbit: REED2_ORBIT, slot: `fireCd:${o.src}` },
     ] })),
+    // 雪猎 T1 裂云兽 as it is sent (snhunt_t[effect]; the EN client's Talents/1 ability) — _hit_02 on a flying target (IfTarget
+    // FLY_ONLY / CheckMotionMode), else _hit: `fly` the target flies. Its damage lands later
+    snhunt: cite(['snhunt_t[effect]', 'char_4211_snhunt/Others/Direction/Talents/1'], (o) => (o.talent === 'snhunt_beast'
+      ? { play: [once(Number(o.fly) ? 'snhunt_talent_01_hit_02' : 'snhunt_talent_01_hit', 'id')] } : null)),
   },
   // 隐德来希 T2 重盈: the talent's toggle (charpack Talents/2 `_unmanagedBuffsWhenToggleOn` etlchi_t_2[heal], lifeTime 3 s)
   reborn: { etlchi: cite('etlchi_t_2[heal]', () => ({ play: [{ tpl: 'etlchi_t_2[heal]', on: 'op', life: 3 }] })) },

@@ -21,7 +21,7 @@ when that node runs. This prints, for each charId:
      ON_PROJECTILE_* banks), so a signal no bank carries and a projectile nobody wired stand out.
 
 Sources: charpack/<charId>.ab, the model's AudioWhenPlayAnimation in chararts/<charId>.ab (CN client: clip → signal, read
-from the raw object), the [uc]skills.ab and [uc]projectiles.ab prefabs and the config/buff_template_holder.ab
+from the raw object), battle/prefabs/effects/<codename>.ab (an effect's OnPlayAudioPlayer `_audioSignal`), the [uc]skills.ab and [uc]projectiles.ab prefabs and the config/buff_template_holder.ab
 templates whose name carries the codename, and the summons' prefabs (pkgrps/btl_pfb_tokens_*.ab, a `token_` root with the
 codename). Classes: a prefab component's MonoScript (`--cab-index`, the bundle every m_Script points at), a template or
 SerializedState node's `$type`; buff template events by their Buff.Event names (BUFF_EVENTS; another one prints as its
@@ -52,7 +52,8 @@ EFFECT_FIELD = re.compile(r'(?i)effectkey$')
 
 
 def word(code):
-    return re.compile(f'(?<![a-z0-9]){re.escape(code)}(?![a-z0-9])')
+    """In any case: some official signals are upper-case (ON_VVANA_S3); test/helpers/audio-sweep.js asWord is the same."""
+    return re.compile(f'(?i)(?<![a-z0-9]){re.escape(code)}(?![a-z0-9])')
 
 
 def summon_codes(code, tokens):
@@ -235,6 +236,9 @@ def collect(client, cid, codes, scripts, templates, events):
             n, p = tree_nodes(f, src, named, scripts, extras)
             nodes += n
             paths |= p
+    f = bundle(client, f'battle/prefabs/effects/{codes[0]}.ab')   # an effect sounds too (OnPlayAudioPlayer: 维什戴尔 S3's shell, 遥 S3's end)
+    if f:
+        nodes += tree_nodes(f, 'effects', lambda r: True, scripts, {})[0]
     f = bundle(client, f'chararts/{cid}.ab')
     if f and scripts.cab:
         nodes += clip_audio(f, scripts)

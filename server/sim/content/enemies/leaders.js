@@ -1453,7 +1453,7 @@ export const LEADER_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (Ob
     // (the way back restarts nothing); the view's death clip follows (render/units.js FORMS 'Unbalanced': Die_2)
     tick(b, e) { const on = unbalancedNow(b, e); if (mode(b, e, on ? 'Unbalanced' : null, on)) setForm(b, e, on ? 'Unbalanced' : null); },
   }, hitsWall((b, e) => {             // 雪孩子 · pushed / pulled into high ground ⇒ hitWall.value damage
-    b.fx('explode', { x: e.x, y: e.y, r: 0.4, kind: 'wallHit', id: e.id });
+    b.fx('explode', { x: e.x, y: e.y, r: 0.4, kind: 'wallHit', id: e.id, k: 'xdsnow:wall' });
     hurt(b, null, e, T(ab, 'hitWall.value') ?? 0, 'true', { tags: ['wallHit'] });
   })],
   // 拥霜羽兽 · PRTS 天赋 "不会攻击飞行单位"; unbalanced once ⇒ 失去蛋的模式 "不进行普通攻击，不可阻挡，移动速度最终提升至200%" (until

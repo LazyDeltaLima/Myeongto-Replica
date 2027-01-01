@@ -14,6 +14,9 @@ import { staysStill } from '../../../targeting.js';
 /** S2's second shot comes this long after the first, s, × the clip's scale (skchr_snhunt_2 MultiRangedAttack `_triggerDelta`). */
 const SECOND_SHOT = 0.18;
 
+/** 裂云兽's projectile_chr_snhunt_animal has no movement: it hits its target as its `_lifeTime` runs out (`_alwaysHitTraceTargetInTheEnd`), s. */
+const BEAST_FLIGHT = 0.1;
+
 /** @type {KitFns} */
 export default {
   // ---- 3_11 雪猎 · 猎手 — S2 风雪连弩: instant special-bullet double shot (higher vs non-moving targets), charges;
@@ -56,7 +59,8 @@ export default {
                 onHit: (/** @type {{ target: Unit | null }} */ { target }) => {
                   if (!target || !target.alive) return;
                   // snhunt_2[atk_up] on the enemy hit: CheckEnemyIsStayStill as that damage is calculated
-                  battle.dealDamage(unit, target, { amount: unit.s.atk * (staysStill(battle, target) ? s2 : s1), type: 'phys', isSkill: true, tags: ['skill', 'snhunt'] });
+                  battle.dealDamage(unit, target, { amount: unit.s.atk * (staysStill(battle, target) ? s2 : s1), type: 'phys', isSkill: true, tags: ['skill', 'snhunt'],
+                    moment: 'projectile_chr_snhunt_02', momentOnVoid: true });   // (its `_effectsWhenHit`)
                 },
               });
               fx(battle, 'volley', unit, { target: t.id, skill: 'snhunt_2', k: 'snhunt:s2' });   // (the ability's ON, at each shot)
@@ -75,11 +79,16 @@ export default {
           // cast on the enemy about to be shot (S2's own shots leave a little later, at their frame)
           const t = enemiesOn(battle, unit, /** @type {number[]} */ (unit.rangeKeys), 1, unit.profile)[0] ?? null;
           if (!t || !t.alive) return;
-          // its projectile's `_buffDataList` (snhunt_t[try_cold]) is on the enemy before the damage
-          battle.applyStatus(t, 'cold', { duration: num(t0.cold, 3), source: unit });
-          // its ability's actions create the effect before the damage: on a cancelled hit too ('voidHit')
-          battle.dealDamage(unit, t, { amount: unit.s.atk * num(t0.atk_scale, 1), type: 'phys', isSkill: true, tags: ['talent', 'cloudbeast'], moment: 'snhunt_t[effect]', momentOnVoid: true });
-          fx(battle, 'strike', t, { src: unit.id, talent: 'snhunt_beast' });
+          // the ability's actions: the effect at once (by the target's flight), the projectile with her ATK of this moment (EmitProjectile
+          // `_cacheAtkToActions`), whose HIT sounds as it lands
+          fx(battle, 'strike', t, { src: unit.id, talent: 'snhunt_beast', fly: t.isFlying ? 1 : 0 });
+          const amount = unit.s.atk * num(t0.atk_scale, 1);
+          battle.after(BEAST_FLIGHT, () => {
+            if (!t.alive) return;
+            // its `_buffDataList` (snhunt_t[try_cold]) is on the enemy before the damage
+            battle.applyStatus(t, 'cold', { duration: num(t0.cold, 3), source: unit });
+            battle.dealDamage(unit, t, { amount, type: 'phys', isSkill: true, tags: ['talent', 'cloudbeast'], k: 'snhunt:beast' });
+          }, { coroutine: true });
         }, { owner: unit });
       } }],
       install(battle, unit) {

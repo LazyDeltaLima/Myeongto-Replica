@@ -266,6 +266,71 @@ describe('buff / custom-trigger sounds (2026-11-03)', () => {
     assert.deepEqual(starts(later.h, later.u).map((k) => k[0][0]), ['vvana:s3later']);
   });
 
+  // the banks the coverage sweep missed while it read lower-case names only, and those an effect's own OnPlayAudioPlayer sounds
+  const pick = (charId, skillIndex, enemies = []) => {
+    const h = makeBattle({
+      defs: { enemies: { e_d: enemyRec({ key: 'e_d', hp: 1e8, speed: 0, def: 0, res: 0 }) } },
+      units: [{ uid: 1, diy: { slot: 'chess_char_5_diy1_a', charId, skillIndex, uniEquipId: null }, row: 10, col: 5 }],
+      enemies: enemies.map((pos) => ({ key: 'e_d', pos })), timeLimit: 999, autoFinish: false, captureNoisy: true,
+    });
+    h.step(1);
+    return { h, u: h.b.allyUnits[0] };
+  };
+
+  test('薇薇安娜 S1: the 蓄力 mode coming on sounds, once until it ends', () => {
+    const { h, u } = pick('char_4098_vvana', 0);
+    assert.equal(heard(h, 'vvana:s1charge').length, 0);
+    u.skill.gainSp(999);
+    h.step(Math.round(3 / h.b.dt));
+    assert.equal(heard(h, 'vvana:s1charge').length, 1);
+    assert.equal(heard(h, 'vvana:s1charge')[0][4].form, 'charged');
+  });
+
+  test('维什戴尔 S3: each shell sounds its stop, 0.15 s after it lands', () => {
+    const { h, u } = pick('char_1035_wisdel', 2, [[10, 7]]);
+    const stops = () => h.eventsOf('fx').filter((x) => x[1] === 'kitHit' && x[4]?.k?.[0]?.[0] === 'wisdel:s3stop');
+    h.step(Math.round(4 / h.b.dt));
+    assert.equal(stops().length, 0, 'not her normal attack');
+    cast(h, u);
+    h.step(Math.round(24 / h.b.dt));
+    const aims = h.eventsOf('swing').filter((x) => x[1] === u.id && x[10] === 'wisdel:s3mark').length;
+    assert.ok(aims >= 2, `${aims} attacks`);
+    assert.ok(stops().length >= aims - 1 && stops().length <= aims, `${stops().length} stops of ${aims} shells`);
+    assert.ok(stops().every((x) => x[4].k.length === 1 && x[4].k[0][1] === 0.15));
+  });
+
+  test('隐德来希 S3: each 心烛 sounds its birth and its line', () => {
+    const { h, u } = arena('chess_char_5_06_b', { enemies: [[10, 6]] });
+    assert.equal(u.def.charId, 'char_4010_etlchi');
+    cast(h, u);
+    h.step(Math.round(1 / h.b.dt));
+    const candles = h.eventsOf('fx').filter((x) => x[1] === 'candle');
+    assert.ok(candles.length >= 1);
+    for (const c of candles) assert.deepEqual(c[4].k, ['etlchi:candle', 'etlchi:candleLine']);
+  });
+
+  test('洛洛 S2: each hit of the released drone, then its end 0.6 s later', () => {
+    const { h, u } = arena('chess_char_2_10_b', { enemies: [[10, 6]] });
+    cast(h, u);
+    h.step(Math.round(5 / h.b.dt));
+    const hits = h.eventsOf('fx').filter((x) => x[1] === 'drone' && x[4]?.id === u.id);
+    assert.ok(hits.length >= 2);
+    for (const x of hits) assert.deepEqual(x[4].k, ['rockr:funnel', ['rockr:funnelEnd', 0.6]]);
+  });
+
+  test('雪猎 T1: 裂云兽 lands 0.1 s after it is sent, its cold and its sound with the damage', () => {
+    const { h, u } = arena('chess_char_3_11_b', { enemies: [[10, 7]] });
+    cast(h, u);
+    let sent = null, hit = null;
+    for (let i = 0; i < Math.round(1 / h.b.dt) && hit == null; i++) {
+      if (sent == null && h.eventsOf('fx').some((x) => x[1] === 'strike' && x[4]?.talent === 'snhunt_beast')) sent = h.b.time;
+      if (h.eventsOf('dmg').some((x) => x[9] === 'snhunt:beast')) hit = h.b.time;
+      h.step(1);
+    }
+    assert.ok(sent != null && hit != null, `${sent} ${hit}`);
+    assert.ok(Math.abs(hit - sent - 0.1) < h.b.dt + 1e-6, `${hit - sent}`);
+  });
+
   test('铸铁 S1 (规程) sounds its start', () => {
     const { h, u } = arena('chess_char_2_21_b', { season: 'act3autochess' });
     cast(h, u);

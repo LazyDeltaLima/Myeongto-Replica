@@ -90,9 +90,6 @@ test('묶음 S6 (2026-10-24): moments the kit sends only when the client\'s cond
   h = fight([{ chessId: 'chess_char_3_18_a', row: 10, col: 4 }], []);
   const vfx = dmgKeys(h).filter((m) => m[0] === 'vulpis_t_1[vfx]');
   assert.ok(vfx.length && vfx.every((m) => m[1] === h.unit('chess_char_3_18_a').id && m[2] > 0), JSON.stringify(dmgKeys(h)));
-  // 雪猎 T1 裂云兽: the strike sent at a skill's start
-  h = fight([{ chessId: 'chess_char_3_11_a', row: 10, col: 3 }], ['chess_char_3_11_a']);
-  assert.ok(has(dmgKeys(h), 'snhunt_t[effect]', h.unit('chess_char_3_11_a').id), JSON.stringify(dmgKeys(h)));
 });
 
 test('묶음 S8 (2026-10-24): 菲莱 S2 by her rage, 至简 T1 roll, 深靛 S2 tick, 海霓 S2 raises; 焰影苇草 / 荒芜拉普兰德 event fields', () => {

@@ -77,6 +77,7 @@ export const KIT_HIT_BANKS = Object.freeze({
   // a cast of several spells (`_additionalTimes` 1): the ability's ON at each of them (docs/rules/audio.md 「스킬 시전 능력 소리」)
   'flamtl:s2': 'battle.ON_ABILITY_ON.skchr_flamtl_2',
   'snhunt:s2': 'battle.ON_ABILITY_ON.skchr_snhunt_2',
+  'snhunt:beast': 'battle.ON_PROJECTILE_HIT.projectile_chr_snhunt_animal',   // 裂云兽 reaching its enemy
   // 2026-10-10, docs/rules/audio.md 「버프·커스텀 트리거 소리」 (EN client buff templates; public/js/audio.js signalKeys):
   // 혼 S2 / S3 — every strike (ON_ABILITY_SPELL_ON of horn_s_<n>[signal_melee|signal_ranged]) creates an IMMEDIATELY buff
   // whose audioSignal is `horn_s_<n>[overload|normal][melee|ranged].attack` (overload = horn_s_<n>[overload_mark] on her);
@@ -161,6 +162,8 @@ export const KIT_HIT_BANKS = Object.freeze({
   'pepe:s3:3': 'battle.ON_CUSTOM_TRIGGER.pepe_s3_hit_03',
   // 2026-10-22: 帝国炮火先兆者 / 中枢先兆者's shell (content/enemies/fly.js kitShell; public/js/audio.js kitHitKey) — its attack's
   // end as it fires, its attack's hit and its projectile's hit at the landing (the _2 banks hold the same files)
+  // 雪孩子 thrown into high ground (enemy_xdsnow_t[wall] CreateEffect enemy_xdsnow_die_01, its OnPlayAudioPlayer)
+  'xdsnow:wall': 'battle.ON_CUSTOM_TRIGGER.enemy_xdsnow_die_01',
   'emppnt:aim': 'battle.ON_ABILITY_END.enemy_1112_emppnt.attack',
   'emppnt:shell': 'battle.ON_PROJECTILE_HIT.projectile_enemy_emppnt',
   // 2026-10-22, docs/rules/audio.md 「버프·커스텀 트리거 소리」 (EN client buff templates; the kits' `k`):
@@ -179,6 +182,9 @@ export const KIT_HIT_BANKS = Object.freeze({
   'acpion:s3on': 'battle.ON_ABILITY_ON.skchr_acpion_3.1',
   'acpion:s3hit': 'battle.ON_ABILITY_HIT.skchr_acpion_3.1',
   'etlchi:s2': 'battle.ON_BUFF_START.etlchi_s_2[audio]',
+  // 隐德来希 S3: a 心烛 appearing (enemy_5601_entlec's PassiveBuffAbility: entlec_a[passive], entlec_a[line_effect])
+  'etlchi:candle': 'battle.ON_BUFF_START.entlec_born_audio',
+  'etlchi:candleLine': 'battle.ON_BUFF_START.entlec_born_line_audio',
   'tinman:s2': 'battle.ON_CUSTOM_TRIGGER.tinman_s_2[audio]',
   'lemuen:s3lock': 'battle.ON_BUFF_START.lemuen_s3_audio_triggered',
   // 卡涅利安's charge stages outside the skill (billro_s_N[eff_cond]: [half] at 1 charge, [full] at 2 — op-billro.js
@@ -201,6 +207,8 @@ export const KIT_HIT_BANKS = Object.freeze({
   'kjera:funnel': 'battle.ON_PROJECTILE_HIT.projectile_chr_kjera_funnel',
   'whitw2:funnel': 'battle.ON_PROJECTILE_HIT.projectile_chr_whitw2_funnel',
   'whitw2:funnelS1': 'battle.ON_PROJECTILE_HIT.projectile_chr_whitw2_funnel_s1_1',
+  // (洛洛 S2's released drone: its TriggerAudioSignalBehaviour after each hit, as 耶拉's below)
+  'rockr:funnelEnd': 'battle.ON_PROJECTILE_BEHAVIOUR_TRIGGER.projectile_chr_rockr_funnel_s2',
   'rockr:funnelN': 'battle.ON_PROJECTILE_HIT.projectile_chr_rockr_funnel',
   'gdglow:funnel': 'battle.ON_PROJECTILE_HIT.projectile_chr_gdglow_funnel',
   // 耶拉 S2's released drone Funnel_0 (projectile_chr_kjera_funnel_s2_1; Funnel_1's …_s2_2 has none): each hit, and its
@@ -259,6 +267,8 @@ export const KIT_HIT_BANKS = Object.freeze({
   'ulpia:s3reach': 'battle.ON_PROJECTILE_REACH.projectile_chr_ulpia_s3',
   // 维什戴尔 S3: each attack's AimEff marks its target (wisdel_s_3_mark[target], audioSignal WISDEL_S3_MARK)
   'wisdel:s3mark': 'battle.ON_BUFF_START.WISDEL_S3_MARK',
+  // … and each shell stopping: the OnPlayAudioPlayer of wisdel_skill_03_hit_02 (projectile_chr_wisdel_s3 `_effectsWhenStop`)
+  'wisdel:s3stop': 'battle.ON_CUSTOM_TRIGGER.WISDEL_S3_BOMB_EFF',
   // 溯光星源 S3: LinkEnemy links one more enemy (halo2_s_3_link, audioSignal the same name)
   'halo2:s3link': 'battle.ON_BUFF_START.halo2_s_3_link',
   // 新约能天使 T1 火力电台: a bombing landing (TalentBomb → projectile_chr_angel2_t1, REACH)
@@ -309,6 +319,7 @@ export const KIT_HIT_BANKS = Object.freeze({
   'yu:s3block': 'battle.ON_CUSTOM_TRIGGER.yu_elimated',
   'sbell2:t2': 'battle.ON_CUSTOM_TRIGGER.sbell2_talent_heal_audio',
   'vvana:t2': 'battle.ON_BUFF_SHOW_EFFECT.ON_VVANA_ADD_BLOCK',
+  'vvana:s1charge': 'battle.ON_BUFF_START.ON_VVANA_ENHANCE_S1',   // S1's 蓄力 mode coming on (vvana_s_1[mode] CreateBuff vvana_s_1_enhance_mark)
   'vvana:s3': 'battle.ON_BUFF_SHOW_EFFECT.ON_VVANA_S3',
   'vvana:s3later': 'battle.ON_BUFF_SHOW_EFFECT.ON_VVANA_ENHANCE_S3',
   'excu:s2end': 'battle.ON_ABILITY_END.char_279_excu.attack.2',   // 送葬人 S2: the reload as each double shot's cast ends
@@ -446,6 +457,8 @@ export const KIT_HIT_BANKS = Object.freeze({
   'haruka:break': 'battle.ON_CUSTOM_TRIGGER.haruka_shield_break_ally',
   'haruka:lev': 'battle.ON_BUFF_START.haruka_shield_start_enemy',
   'haruka:float': 'battle.ON_BUFF_TRIGGER.haruka_shield_start_enemy',
+  // … and its end: haruka_skill_03_hit_buff's OnFinishEmitter plays haruka_skill_03_hit, whose OnPlayAudioPlayer sounds it
+  'haruka:levend': 'battle.ON_CUSTOM_TRIGGER.haruka_shield_break_enemy',
   'haruka:s2': 'battle.ON_CUSTOM_TRIGGER.haruka_s2_damage',
   // 斥罪 S2's pulse on each enemy it hits (judge_s_2[aoe] AOEDamage `_buffs` judge_s_2[audio]); 逻各斯 S1's execution
   // (logos_s_1 PlayAudio after the kill damage, fx 'logosExecute'), its follow-up shot leaving the fallen enemy and T1 语汇演化's

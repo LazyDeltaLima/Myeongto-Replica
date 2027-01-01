@@ -48,10 +48,6 @@ export const UNSOUNDED = {
   char_4228_closur: {
     'ON_CUSTOM_TRIGGER.closur_ourbase_s1': 'none: no client node carries the signal',
   },
-  char_4202_haruka: {
-    // no buff template, prefab node or ability of the EN client plays this signal (S3's levitation ending sounds nothing)
-    'ON_CUSTOM_TRIGGER.haruka_shield_break_enemy': 'none: no source plays it — haruka_s_3_debuff carries haruka_shield_start_enemy (START / TRIGGER banks only)',
-  },
   char_179_cgbird: {
     'ON_BUFF_START.mstrfd_bird_crash[audio]': 'none: not hers — an mstrfd_ bank (no unit of this mode); "bird" is also her 幻影\'s code',
   },

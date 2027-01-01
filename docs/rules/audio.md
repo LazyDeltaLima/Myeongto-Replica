@@ -488,6 +488,16 @@
   프로방스 `projectile_prove_crossbow`·블루포이즌 `projectile_crossbow_bluep`(쏘는 프리팹이 없음 — 둘 다 `projectile_prove`·`projectile_bluep`를 쏨).
 - 재발 방지: `test/audio-buff-trigger-sounds.test.js`. [들어 보지 않음]
 
+### 대문자 신호와 이펙트의 소리 부품 (2027-01-01, 공식 클라에서 확인 — 프리팹·버프 템플릿·이펙트 프리팹)
+- 뱅크 이름의 낱말은 대소문자를 가리지 않고 맞춘다(`test/helpers/audio-sweep.js asWord`, `link_sheet.py word`): 공식 신호 일부가 대문자다(`ON_VVANA_S3`, `WISDEL_T_BOMB`). 그동안 선발 뱅크 9개가 커버리지·도달 시험에서 빠졌다.
+- `link_sheet.py`는 오퍼레이터의 이펙트 번들(`battle/prefabs/effects/<코드네임>.ab`)도 읽는다: 신호를 내는 곳이 이펙트의 `OnPlayAudioPlayer`뿐인 뱅크를 「내는 곳 없음」으로 적고 있었다. EN 이펙트 번들 전수(뱅크 있는 신호 59개)에서 이 모드에 나오는데 안 이어졌던 것은 위셔델 S3·하루카 S3·눈의 아이 셋이다.
+- 이은 것: 비비아나 S1 차지 모드가 켜질 때(`vvana:s1charge`), 위셔델 S3 포탄이 멈출 때, 하루카 S3 띄우기가 끝날 때, 눈의 아이가 고지대에 부딪힐 때, 엔텔레키아 S3 촛불이 나타날 때(적 `enemy_5601_entlec`의 상시 버프 둘: `etlchi:candle`·`etlchi:candleLine`),
+  락락 S2의 풀린 드론이 맞힐 때마다 0.6초 뒤(`TriggerAudioSignalBehaviour`, `rockr:funnelEnd` [추정·엔진: 능력 재생 속도는 1로 봄 — 쉐라 S2와 같음]), 스노우헌터 재능 1의 리프트 클라우드비스트가 닿을 때(`snhunt:beast`).
+- 안 나는 것: 엔텔레키아 `etlchi_skill_03_ghosting_02` — 같은 이름의 이펙트에 소리 부품이 없고 그 신호를 내는 템플릿·프리팹도 없다.
+- 스노우헌터 재능 1: 리프트 클라우드비스트 투사체는 이동이 없고 수명 0.1초 뒤 대상을 맞힌다(`_alwaysHitTraceTargetInTheEnd`). 그래서 냉기·피해·소리는 보낸 0.1초 뒤이고(그 사이 쓰러진 적은 안 맞음, 공격력은 보낼 때 값), 이펙트는 보낼 때 나온다.
+  스킬 2의 명중 이펙트 `snhunt_skill_02_hit`은 두 발이 각각 맞을 때 나온다(전에는 리프트 클라우드비스트의 피해가 먼저 가져갔다). [화면 미확인]
+- 재발 방지: `test/audio-bank-coverage.test.js`·`test/audio-pick-reach.test.js`(대문자 뱅크), `test/audio-buff-trigger-sounds.test.js`. [들어 보지 않음]
+
 ## 키트가 사건에 싣는 소리 키 (2026-12-03, 관리자 결정 2026-12-02 「한 사실은 한 곳에」)
 
 - 꼴: 효과 사건(`b.ev` `['fx', kind, x, y, extra]`)의 `extra.k`가 그 사건이 내는 `sfx.kit` 키 — 키 하나, 또는 나는 차례대로 든 키
@@ -995,8 +1005,8 @@
     수명 0.01초가 남아 멈춤) → 회수 폭발 fx `aoe`의 `k` `narant:s3stop`. 그녀가 쓰러진 뒤에는 회수 폭발 없이 부메랑이 멈추는 자리에서 이 STOP만 난다(`boomerangStop` → fx `kitHit`; 2026-12-11, `sim.md` 「던진 사람이 쓰러진 부메랑」). 그 폭발의 피해는 버프 `narant_s_3[AOE]`의 `AOEDamage`(신호 `narant_s3_AOE_hit`, 뱅크 없음)라 무음(`k` `[]`; 전에는 S3 착탄음이 났다).
     재발 방지: 위와 같은 시험.
   - 위셔델(선발) S3: 공격 묶음(`_mainAbility`, 자식 모두)의 `AimEff`가 대상에 `wisdel_s_3_mark[target]`(audioSignal `WISDEL_S3_MARK`, `p_atk_dkmrcaygnam`)
-    → 휘두름마다(`MainAttack`과 달리 `AimEff`에는 `_waitForAttackEvent`가 없어 시전 순간에 붙음, 공식 클라에서 확인). `WISDEL_S3_BOMB_EFF`는 그 신호를 내는 곳이 EN 클라 캐릭터·스킬·투사체
-    프리팹과 버프 템플릿에 없다 — 안 냄.
+    → 휘두름마다(`MainAttack`과 달리 `AimEff`에는 `_waitForAttackEvent`가 없어 시전 순간에 붙음, 공식 클라에서 확인). 포탄이 멈출 때(닿고 0.15초 뒤, 맞은 적이 없어도)
+    `WISDEL_S3_BOMB_EFF`가 난다: 투사체 `projectile_chr_wisdel_s3`의 `_effectsWhenStop` `wisdel_skill_03_hit_02` 이펙트에 소리 부품 `OnPlayAudioPlayer`가 있다(`wisdel:s3stop`).
   - 아스트젠 더 라이트체이서(오퍼레이터) S3: `LinkEnemy`가 적을 하나 더 연결할 때마다 `halo2_s_3_link`(audioSignal 같은 이름, `p_imp_strbsvrmk_s`) →
     S3 fx `link`에서 새로 잠근 적마다(키트 `op-halo2.js`의 `link` `k`). `_lineAudio` `halo2_line_appear`는 뱅크가 없다.
   - 엑시아 더 뉴 커버넌트(오퍼레이터) 재능 「화력 무전」: `TalentBomb` 폭격 `projectile_chr_angel2_t1` REACH `p_imp_tlsrhgns_n` → 폭격이 터지는 fx
@@ -1140,8 +1150,8 @@
   - 하루카(`char_4202_haruka`) 재능1 비눗방울: 줄 때 `haruka_t_1` ON_BUFF_START PlayAudio `haruka_shield_start_ally`(가진 유닛; fx `shield` `kind:
     'bubble'`), 깨질 때 `haruka_t_1_delay` ON_BUFF_TRIGGER PlayAudio `haruka_shield_break_ally`(조건 없이 맨 앞 — 치유 0이어도; kitHit
     `haruka:break`). S3 띄우기: `haruka_s_3_debuff_delay`가 `haruka_s_3_debuff`를 audioSignal `haruka_shield_start_enemy`로 만들어 그 START(fx
-    `levitate`에 새 `src` 그녀 — 아로마 것과 가름)와 피해 틱마다 TRIGGER(새 kitHit `haruka:float`, 틱마다 하나). `haruka_shield_break_enemy`는 EN 클라의
-    어느 템플릿·프리팹·능력도 내지 않아 목록에 `none`. S2: `haruka_s_2` ON_AFTER_OUTPUT_HEAL(85)이 치유값 > 0이면 추가 피해 선택(ExtraSelect) 뒤
+    `levitate`에 새 `src` 그녀 — 아로마 것과 가름)와 피해 틱마다 TRIGGER(새 kitHit `haruka:float`, 틱마다 하나). 띄우기가 끝나면(쓰러져도) `haruka_skill_03_hit_buff`의
+    OnFinishEmitter가 만드는 이펙트 `haruka_skill_03_hit`의 소리 부품이 `haruka_shield_break_enemy`를 낸다(`haruka:levend`). S2: `haruka_s_2` ON_AFTER_OUTPUT_HEAL(85)이 치유값 > 0이면 추가 피해 선택(ExtraSelect) 뒤
     AlwaysNext로 범위 이펙트 `haruka_skill_02_hit_range`와 PlayAudio `haruka_s2_damage`를 치유받은 유닛에서 — 적이 없어도 낸다. 그래서 키트 fx
     `aoe` `haruka:s2`가 이제 적이 없어도 나가고(새 `n` = 맞은 적 수), 그 소리 `haruka:s2`.
   - 만트라(`char_4204_mantra`) 재능2 「전반적 통찰」의 침입 포인트: `Talents/2/TileListener`(AttachListenerToTileAbility)의 `_effectSettings`(castedTimeThreshold 1,
@@ -1422,9 +1432,9 @@
     AudioManager). golden: roster 다섯·diy 하나 fx 수만(kitHit). [화면 미확인]
 - 안 한 것 — 이 모드에 그 순간이 없는 것: 변종 맹글러비스트 α `rkmbst_stone_disappear_audio`(방패를 깨는 것은 `enemy_mcreep_self_mark`를 가진 광부 유격대의
   물리 피해뿐이고 이 모드에 광부 유격대가 없다 — rules/sim.md 「변종 맹글러비스트 α의 돌 방패」, 2026-11-20 확인), '월장진' `ymtro_t[audio]`(계단 칸), 자로 M2
-  `enemy_wlfmster_m2_calling`(WildCalling), 모험을 찾는 선원 `sailor_speed_up`(대포·밧줄), 블러드 앰버 `collect_enemy_dseed`(채집하는 적). PlayAudio
-  없이 뱅크 이름만 이펙트 키와 같은 것(눈의 아이 `enemy_xdsnow_die_01`·불안해하는 디자이너 `enemy_crshd_tip_01[audio]`)은 공식도 안 낸다 — 그
-  이펙트 프리팹(`btl_pfb_fx_enemy_16`·`_2`)에 소리 부품이 없고 그 신호를 내는 템플릿·적 프리팹도 없음(2026-11-03 EN 클라에서 확인).
+  `enemy_wlfmster_m2_calling`(WildCalling), 모험을 찾는 선원 `sailor_speed_up`(대포·밧줄), 블러드 앰버 `collect_enemy_dseed`(채집하는 적). 불안해하는 디자이너
+  `enemy_crshd_tip_01[audio]`는 이펙트 `enemy_crshd_tip_01`의 소리 부품이 내는데 그 이펙트는 `env_act43side[shooting]`이 있을 때만 나온다(이 모드에 없음).
+- 눈의 아이가 밀리거나 끌려 고지대에 부딪히면(`enemy_xdsnow_t[wall]` ON_COLLIDE_WITH_HIGHLAND) 이펙트 `enemy_xdsnow_die_01`의 소리 부품이 `enemy_xdsnow_die_01`을 낸다(`xdsnow:wall`, 2027-01-01).
 
 ## 지속 피해 틱 (2026-10-11, 사용자 제보 「아스카론 S2 지속 피해 소리가 공격 소리와 같음」)
 - 원인: 아스카론 재능 「死亡拘审」의 틱(`op-ascln.js` `battle.dealDamage(unit, t, { tags: ['dot', …] })`)은 'dmg'에 공격자(그녀 id)가 실리고 'atk'가 없어,

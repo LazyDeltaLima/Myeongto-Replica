@@ -41,12 +41,13 @@ export const HIT_KEYS = Object.freeze(['bubble_t_1[atk_down]', 'etlchi_s_2[aoe]'
   'projectile_chr_svash2_s3_bird',   // (2026-12-14) 凛御银灰 S3's bird from another operator (op-svash2.js jointTurn)
   'projectile_chr_narant_s2',   // (2026-12-09) 娜仁图亚 S2's way back (op-narant.js)
   'projectile_chr_archet_s2',   // (2026-12-16) 空弦 S2's hits, one per hit (op-archet.js)
+  'projectile_chr_snhunt_02',   // 雪猎 S2's two shots (op-snhunt.js)
   'projectile_chr_ines_guard_back',   // (2026-12-17) 伊内丝 S3's recalled sentry, one per enemy it strikes (op-ines.js RECALL)
   'skchr_morphs_1',   // (2026-12-03) 莫菲丝 S1's strike (op-morphs.js)
   'necras_s_2',   // (2026-12-09) 死芒 S2's tick on a linked enemy (op-necras.js)
   // 묶음 S6 (2026-10-24)
   'clemnt_t1[dice_damage]', 'ghost2_s_3[attack]', 'blkkgt_s_2[blocked]', 'blkkgt_s_2[not_blocked]', 'sbell2_t1[enemy_enter]',
-  'sbell2_t1[s2_dot]', 'vulpis_t_1[vfx]', 'ascln_s_2[enemy]', 'char_4146_nymph/Modes/S3/Body/Attack', 'snhunt_t[effect]',
+  'sbell2_t1[s2_dot]', 'vulpis_t_1[vfx]', 'ascln_s_2[enemy]', 'char_4146_nymph/Modes/S3/Body/Attack',
   // 묶음 S8 (2026-10-24)
   'philae:blast', 'philae:blast:rage', 'malist_t_1', 'indigo_s_2[damage]', 'haini:up', 'haini:full',
   // 묶음 S11 (2026-10-24)
@@ -75,7 +76,7 @@ const KIT_O = [
   { cap: 12, n: 12, sk: 3 }, { duration: 5 }, { t: 3 }, { ids: [6], off: [7] }, { t: [[6, 0], [7, 1], null] }, { src: 6, cd: 1.5 },
   { s: 1 }, { s: 2, shot: 1 }, { s: 3 }, { n: 6, max: 6 }, { dur: 4, tile: 31 },   // 冻河's 触发型效果, 塔露拉's 奥术 / footprint
   ...HIT_KEYS.map((k) => ({ k, by: 4, life: 5 })),   // 'hit': a 'dmg' / 'heal' event's effect moments
-  { k: 'snhunt_t[effect]', by: 4, fly: 1 },   // … on a flying unit
+  { talent: 'snhunt_beast', fly: 0 }, { talent: 'snhunt_beast', fly: 1 },   // 雪猎's 裂云兽 on a ground / flying unit
   { skill: 'dminon:spread', cells: [[0, 0]] }, { skill: 'dminon:boundary', cells: [[0, 0]] },   // 테리토리야's tile hits
   { on: 1 },   // 메커니스트's 屏障 breaking while S2 runs
   { speed: 10 },   // a projectile a kit hands its record speed (涤火杰西卡's shell, 维什戴尔's shade, 缪尔赛思's split)

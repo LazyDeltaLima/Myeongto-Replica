@@ -5953,6 +5953,8 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     typeof v?._wantsBack === 'function' ? v._wantsBack() : facesBack(v));
   // prefabs a kit event here draws instead (余 S3's wall piece: one per tile along the wall, not one on him)
   const KIT_OWNED = new Set(['yu_skill3_range_01',
+    // 雪猎 S2's two shots' hits (kitofficial.js hit.snhunt): her 裂云兽, sent as the skill starts, claimed them
+    'snhunt_skill_02_hit',
     // 谬因's line starts, on her muzzle at each strike, and S3's charge, then the skill's look after it (kitofficial.js bentLine, her kitHit):
     // the `_start` / `_buff` name rules drew them at the cast's start, all from the charge on
     'aphris_attack_01_start_01', 'aphris_skill_02_start_01', 'aphris_skill_03_start_01', 'aphris_skill_03_charge_01', 'aphris_skill_03_buff_01',

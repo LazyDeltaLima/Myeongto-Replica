@@ -156,6 +156,8 @@ export default {
           // its ON_BUFF_TRIGGER: the debuff carries audioSignal haruka_shield_start_enemy (haruka_s_3_debuff_delay CreateBuff)
           b.fx('kitHit', { x: tgt.x, y: tgt.y, id: u.id, k: 'haruka:float' });
         },
+        // the levitation over (the enemy knocked out too): haruka_skill_03_hit_buff finishes and plays haruka_skill_03_hit, which sounds
+        onRemove: ({ battle: b, unit: tgt }) => b.fx('kitHit', { x: tgt.x, y: tgt.y, id: u.id, k: 'haruka:levend' }),
       });
       battle.fx('levitate', { x: e.x, y: e.y, id: e.id, src: u.id, k: 'haruka:lev' }); // haruka_s_3_debuff's ON_BUFF_START (audioSignal haruka_shield_start_enemy)
     }

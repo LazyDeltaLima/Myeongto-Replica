@@ -167,7 +167,7 @@ function wisdelWard(bb) {
 /**
  * What one blast of hers takes (wisdel's `blast`; `afterHitOf` gives all but the position).
  * @typedef {{ x: number, y: number, at: ReadonlyArray<readonly [number, string]>, scale?: number, radius?: number, after?: number,
- *   prob?: number, air?: boolean, primary?: boolean }} BlastOpts
+ *   prob?: number, air?: boolean, primary?: boolean, stopK?: string }} BlastOpts
  */
 /** @type {KitFn} */
 function wisdel(bb, chess, def) {
@@ -203,9 +203,10 @@ function wisdel(bb, chess, def) {
    * One blast at (x, y) (the main target `main`): splash + aftershocks of `after` × ATK, one per `at` [s after it, the HIT it
    * sounds on each enemy] (× main_atk_scale on the main target). `prob` = the 残影 explosion chance of the aftershocks;
    * `air` = air units are hit too (S3). `primary` = the engine already dealt the main hit and its splash.
+   * `stopK` = the sound of the shell stopping, whatever it hit.
    * @param {Battle} battle @param {Unit} unit @param {Unit} main @param {BlastOpts} opts
    */
-  const blast = (battle, unit, main, { x, y, scale = 1, radius = splash, at, after = append, prob = markProb, air = false, primary = false }) => {
+  const blast = (battle, unit, main, { x, y, scale = 1, radius = splash, at, after = append, prob = markProb, air = false, primary = false, stopK }) => {
     if (!primary) {
       for (const e of battle.foesInRadius(x, y, radius, true)) {
         if (e.isFlying && !air) continue;
@@ -213,6 +214,7 @@ function wisdel(bb, chess, def) {
       }
     }
     mark(battle, unit, main);
+    if (stopK) battle.fx('kitHit', { x, y, id: unit.id, k: [[stopK, SHOCK_AT]] });
     const seq = unit.deploySeq;
     for (const [when, k] of at) {
       battle.after(when, () => {
@@ -294,7 +296,7 @@ function wisdel(bb, chess, def) {
         attack: {
           atkScale: num(bb['attack@atk_scale_3'], 1.9), splashRadius: s3Splash, groundOnly: false, canHitFly: true,
           swingK: 'wisdel:s3mark',   // AimEff marks the target as the attack starts: wisdel_s_3_mark[target]'s audioSignal
-          afterHit: afterHitOf({ at: shocks('wisdel:s3'), radius: s3Splash, prob: num(bb['attack@prob'], 1), air: true }),
+          afterHit: afterHitOf({ at: shocks('wisdel:s3'), radius: s3Splash, prob: num(bb['attack@prob'], 1), air: true, stopK: 'wisdel:s3stop' }),
         },
         onStart({ battle, unit }) {
           for (let i = 0; i < Math.max(1, num(bb.max_cnt, 2)); i++) placeWard(battle, unit, i === 0 ? num(bb.sp) : 0);

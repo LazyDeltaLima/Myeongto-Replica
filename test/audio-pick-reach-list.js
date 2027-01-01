@@ -95,6 +95,7 @@ export const OUT_OF_REACH = {
     'ON_CUSTOM_TRIGGER.haruka_shield_break_ally': `a bubble breaks on an enemy's damage to its holder (op-haruka.js T1), and ${NO_HIT}`,
     'ON_BUFF_START.haruka_shield_start_enemy': `S3 levitates the enemy whose damage set a bubble off, and ${NO_HIT}`,
     'ON_BUFF_TRIGGER.haruka_shield_start_enemy': `the damage ticks on that levitated enemy (S3), and ${NO_HIT}`,
+    'ON_CUSTOM_TRIGGER.haruka_shield_break_enemy': `that levitation's end (S3), and ${NO_HIT}`,
   },
   char_4217_makoto: {
     'ON_CUSTOM_TRIGGER.makoto_skill_02_execute': 'S2 塔纳托斯 knocks out a feared enemy under kill_atk_scale × ATK HP, and the dummies keep 1e9 HP',
@@ -134,6 +135,12 @@ export const OUT_OF_REACH = {
     // vvana_s_3[check]: from the second S3 of a deployment its attacks are mode 4 S3_2 (fx vvanaS3Later)
     'ON_ABILITY_START.char_4098_vvana.attack.4': 'S3\'s second cast of a deployment (mode 4 S3_2), and the runs cast each skill once',
     'ON_ABILITY_HIT.char_4098_vvana.attack.4': 'S3\'s second cast of a deployment (mode 4 S3_2), and the runs cast each skill once',
+    'ON_BUFF_SHOW_EFFECT.ON_VVANA_ENHANCE_S3': 'S3\'s second cast of a deployment (mode 4 S3_2), and the runs cast each skill once',
+    'ON_BUFF_START.ON_VVANA_ENHANCE_S1': 'S1\'s 蓄力 mode needs both charges stored, and the runs\' S1 fires at the dummies at every charge',
+    'ON_BUFF_SHOW_EFFECT.ON_VVANA_ADD_BLOCK': 'T2\'s 护盾 comes from an attack on an elite or a leader, and the dummies are neither',
+  },
+  char_4132_ascln: {
+    'ON_CUSTOM_TRIGGER.ASCLN_S_2_BOMB': `an enemy of her range knocked out while S2 runs, and ${DUMMY_HP} until the skill is over`,
   },
   char_4037_demetr: {
     'ON_UNIT_DEAD.token_10065_demetr_dmtpos': 'his S3\'s end withdraws 牵绊 without a death (RespawnEnd WithdrawTokens, _switchToDeadState false: docs/rules/sim.md 「죽음인 퇴장과 조용한 퇴장」); only a knock-out of it sounds, and no dummy deals damage',

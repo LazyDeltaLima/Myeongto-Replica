@@ -167,6 +167,7 @@ test('the rules name prefabs the client binds for that operator', () => {
       if (n === 'seaArea') Object.assign(o, { pts: [[4, 9], [7, 10], [4, 12]], delay: 0.5, duration: 19 });
       if (n === 'bentLine') Object.assign(o, { pts: [[4, 9], [7, 9]], end: 1 });
       if (n === 'shield' && b === 'lmlee') o.kind = 'lmlee';
+      if (n === 'strike' && b === 'snhunt') o.talent = 'snhunt_beast';
       if (n === 'buff' && b === 'jesca2') Object.assign(o, { kind: 'turn', shield: 2 });
       if (n === 'counter') Object.assign(o, { tgt: 2, t: 2 });
       if (n === 'summon' && b === 'mitm') o.waste = 1;
@@ -422,7 +423,7 @@ test('the kits send what the rules read', () => {
   const src = (f) => readFileSync(path.join(KITS, 'ops', f), 'utf8');
   assert.match(src('op-mudrok.js'), /battle\.fx\('shieldBreak', \{ x: unit\.x, y: unit\.y, id: unit\.id, left \}\)/);
   assert.match(src('op-aroma.js'), /battle\.fx\('splash', \{ x: e\.x, y: e\.y, id: e\.id, src: unit\.id \}\)/);
-  assert.match(src('op-etlchi.js'), /battle\.fx\('candle', \{ x: cd\.x, y: cd\.y, id: cd\.id, of: e\.id, src: unit\.id \}\)/);
+  assert.match(src('op-etlchi.js'), /battle\.fx\('candle', \{ x: cd\.x, y: cd\.y, id: cd\.id, of: e\.id, src: unit\.id, k: \['etlchi:candle', 'etlchi:candleLine'\] \}\)/);
   assert.match(src('op-blaze2.js'), /battle\.fx\('downed', /);
   for (const f of ['op-cetsyr.js']) {
     for (const m of src(f).matchAll(/battle\.fx\('mote', \{[^}]*\}/g)) assert.match(m[0], /src: unit\.id/, `${f}: ${m[0]}`);
@@ -544,7 +545,7 @@ const files = { '/assets/local/fx/index.json': { bundles: {
   bubble: ['bubble_talent_buff'], skadi2: ['skadi2_skill_01_hit', 'skadi2_skill_01_hit_02'], reed2: ['reed2_treat_01'],
   excu2: ['excu2_skill_03_aim_01'], thorn2: ['thorn2_skill_hit'], lumen: ['lumen_buff_01_hit'],
   // 묶음 S6
-  snhunt: ['snhunt_talent_01_hit', 'snhunt_talent_01_hit_02'], vulpis: ['vulpis_buff_01'], vendla: ['vendla_attack_hit_02'],
+  snhunt: ['snhunt_talent_01_hit', 'snhunt_talent_01_hit_02', 'snhunt_skill_02_hit'], vulpis: ['vulpis_buff_01'], vendla: ['vendla_attack_hit_02'],
   ascln: ['ascln_skill_02_death_01'],
   // 묶음 S8
   philae: ['philae_skill_02_hit_01', 'philae_skill_02_hit_02'], malist: ['malist_hit_extra'], indigo: ['indigo_skill_02_buff_03'],
@@ -730,9 +731,11 @@ test('fxgame.js (2026-10-24, 묶음 S6): moments behind a condition the sim deci
       [9, unit(9, 'enemy_1007_slime', 'enemy')]]);
     const got = () => plays.splice(0).filter((p) => p.kind === 'spawn').map((p) => `${p.names[0]}@${p.on}`).sort();
     // 雪猎 T1 裂云兽: _hit_02 on a flying target, _hit on a ground one
-    layer.onEvent(['dmg', 8, 200, 'phys', 0, 1, 0, null, [['snhunt_t[effect]', 1]]], views);
-    layer.onEvent(['dmg', 9, 200, 'phys', 0, 1, 0, null, [['snhunt_t[effect]', 1]]], views);
+    layer.onEvent(['fx', 'strike', 8, 0, { id: 8, src: 1, talent: 'snhunt_beast', fly: 1 }], views);
+    layer.onEvent(['fx', 'strike', 9, 0, { id: 9, src: 1, talent: 'snhunt_beast', fly: 0 }], views);
     assert.deepEqual(got(), ['snhunt_talent_01_hit@9', 'snhunt_talent_01_hit_02@8']);
+    layer.onEvent(['dmg', 9, 200, 'phys', 0, 1, 0, null, [['projectile_chr_snhunt_02', 1]]], views);
+    assert.deepEqual(got(), ['snhunt_skill_02_hit@9'], 'an S2 shot\'s hit');
     // 忍冬 T1 追凶: vulpis_buff_01 renewed on each addition — one slot per enemy
     layer.onEvent(['dmg', 9, 30, 'arts', 0, 2, 0, null, [['vulpis_t_1[vfx]', 2, 10]]], views);
     layer.onEvent(['dmg', 9, 30, 'arts', 0, 2, 0, null, [['vulpis_t_1[vfx]', 2, 10]]], views);

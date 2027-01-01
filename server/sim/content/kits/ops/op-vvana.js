@@ -258,11 +258,12 @@ export default {
         // S1's 蓄力 mode: both charges stored ⇒ her range is 3-2 until the next end of the skill. `vvanaFull` = the toggle: the
         // mode comes only as the bar fills
         if (unit.skill?.id === S1) {
-          // the 蓄力 mode's model (vvana_s_1[mode]: render/units.js FORMS). Display only.
+          // the 蓄力 mode's model (vvana_s_1[mode]: render/units.js FORMS) and sound. Display only.
           const showCharged = (/** @type {string | null} */ form) => {
             if ((unit.form ?? null) === form) return;
             unit.form = form;
-            battle.fx('vvanaCharge', { x: unit.x, y: unit.y, id: unit.id, form });
+            // (the mode's vvana_s_1_enhance_mark, created as it comes on, carries the sound)
+            battle.fx('vvanaCharge', { x: unit.x, y: unit.y, id: unit.id, form, ...(form ? { k: 'vvana:s1charge' } : null) });
           };
           const leave = () => { unit.mem.vvanaCharged = false; showCharged(null); setGrid(battle, unit, own); };
           battle.on('tick', () => {
