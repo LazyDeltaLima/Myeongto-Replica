@@ -35,7 +35,7 @@
 //   interval): ATK +atk while she has taken no damage (流失 aside) for `interval` s — from her deployment on (official client:
 //   narant_e_003_t_2[unharmed_handler] starts its 6 s timer at ON_BUFF_START and restarts it on every damage).
 // - S1 旋刃 (切换: a ToggleSkill that stays on until she leaves — this mode's auto play never casts a toggled-on toggle skill
-//   again, AutoChessBattleTrigger._CheckToggleSkill, docs/rules/diy.md 사키코 S2): her range loses its far
+//   again, AutoChessBattleTrigger._CheckToggleSkill, docs/rules/sim.md 「토글 스킬」): her range loses its far
 //   column (攻击距离-1: ability_range_forward_extend −1; the engine's rangeExtend only grows), her boomerang hits for
 //   attack@atk_scale × ATK and bounces on, attack@times strikes in all with the first (../shared/bouncing.js: an enemy this
 //   attack has not hit first, then the nearest it is not on), each bounce a hit of the same attack; then it flies back. The data's DEFAULT trigger (the running range is smaller).
@@ -175,7 +175,7 @@ export default {
     return {
       skills: {
         [S1]: {
-          kind: 'toggle',
+          // (kind 'switch': data `cast.toggle`)
           targeting: { rangeGrid: shortenGrid(chess.rangeGrid ?? [[0, 1]], Math.max(0, -Math.round(num(b1.ability_range_forward_extend, -1)))) },
           attack: { atkScale: num(b1['attack@atk_scale'], 1), boomerangOnward: bouncing(count(b1['attack@times'], 3), def.shot?.skills?.[0]) },
         },

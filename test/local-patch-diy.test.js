@@ -196,7 +196,7 @@ describe('선발 kits (server/sim/content/kits/ops/op-wang / chen3 / wisdel / ob
           assert.equal(u.def.charId, CHAR[key], at);
           assert.ok(!u.kit.generic, `${at}: not the generic kit`);
           assert.equal(u.kit?.skillSource, 'skills', `${at} uses its hand spec`);
-          assert.ok(h.hooksOf('skillStart').some((x) => x.unit === u), `${at} casts`);
+          assert.ok([...h.hooksOf('skillStart'), ...h.hooksOf('skillToggle')].some((x) => x.unit === u), `${at} casts`);
           const dealt = h.hooksOf('damaged').filter((d) => d.source === u || d.source?.ownerUnit === u).reduce((a, d) => a + (d.amount || 0), 0);
           assert.ok(dealt > 0, `${at} deals damage`);
         }
@@ -298,7 +298,7 @@ describe('선발 kits (server/sim/content/kits/ops/op-wang / chen3 / wisdel / ob
   test('丰川祥子 S2: cast once, the organ for the rest of the deployment (docs/rules/diy.md 「사키코 S2」)', () => {
     const h = battle('oblvns', 1, 10, 4, [], 30);
     const u = h.unit(1);
-    assert.equal(h.hooksOf('skillStart').filter((x) => x.unit === u).length, 1);
+    assert.equal(h.hooksOf('skillToggle').filter((x) => x.unit === u).length, 1);
     assert.equal(u.mem.timbre, 'organ');
     // the model: the organ is a form; the cast's clip is the piano's (render/units.js FORMS)
     assert.equal(u.form, 'organ');

@@ -498,6 +498,7 @@ const installPhalanx = (battle, unit) => {
   battle.on('deploy', (ctx) => { if (ctx.unit === unit) apply(); }, { owner: unit });
   battle.on('skillStart', (ctx) => { if (ctx.unit === unit) apply(); }, { owner: unit });
   battle.on('skillEnd', (ctx) => { if (ctx.unit === unit) apply(); }, { owner: unit });
+  battle.on('skillToggle', (ctx) => { if (ctx.unit === unit) apply(); }, { owner: unit });
 };
 
 /** @param {Battle} battle @param {ProfiledUnit} unit */

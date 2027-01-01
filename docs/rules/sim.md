@@ -6080,6 +6080,22 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
 - golden: 전투·매치 시나리오가 넓게 움직였다(즉시형 스킬을 쓰는 오퍼레이터가 있는 판 모두). SP 지급과 독행의 다시 받기로 roster·bonds·fields·matches·diy·act3-roster·act3-bonds·act3-matches와 전투 이펙트 사건 10개 전투가 한 번 더 움직였다. 와파린의 무작위 아군 고르기로 와파린이 있는 판(roster 3·bonds 2·fields 3·matches 1·act3-roster 4·act3-bonds 3·act3-matches 1)과 전투 이펙트 사건 6개 전투가 움직였다(그레이 더 라이트닝베어러의 환급·지마 더 레이징 타이드의 고지대 SP로는 움직인 판이 없다).
 - 재발 방지: `test/sim/instant-cast.test.js` 「the SP recovery stops while the skill ability is cast」.
 
+## 토글 스킬 (2027-01-01, 공식 클라에서 확인)
+
+켜 두는 스킬(PRTS 「状态切换类技能」). 관리자 결정 2027-01-01: 공식처럼. 대상은 스킬 프리팹의 클래스가 정한다(추출기 `skill_cast.py` `toggle` → 데이터 `cast.toggle` → 엔진
+종류 `switch`; 키트의 `kind`는 보지 않음): 마운틴 S2, 외드레르 S2, 린 S1, 나란투야 S1, 실버애쉬 S2, 라플란드 더 데카덴차 S1, 토가와 사키코 S2(`ToggleSkill`·`ToggleSkillWithEndAnimation`, 능력 `PassiveBuffAbility`),
+우요우 S2(`AdvancedToggleSkill`, 아래).
+
+- **켠 상태는 스킬 지속 중이 아니다**: `ToggleSkill.DoCast`는 능력을 시전하지 않고 붙이기만(`Attach`) 해서 `BasicSkill.get_isAffecting`이 거짓이다. 그래서 켠 동안 SP가 다시 차고(공격 회복 SP도), `CheckCharSkillAffecting`을 묻는 효과에 안 걸린다.
+- **자동 조작은 배치마다 한 번만 켠다**(`AutoChessBattleTrigger._CheckToggleSkill`이 켜진 토글을 거절). 재배치하면 꺼진 채 시작한다(`ToggleSkill.OnInit`).
+- **남의 버프가 시키는 시전**(토스카 S2의 `TriggerSkill`)은 토글을 묻지 않는다: SP를 내고 꺼진다(`_endAnim`이 있으면 그 클립 뒤, 데이터 `cast.off`). 그다음 SP가 차면 자동 조작이 다시 켠다.
+- **버프 사건**: 켤 때도 끌 때도 `ON_TOGGLE_SKILL_START`(훅 `skillToggle`)와 `ON_SKILL_CAST_SUCCEED`(`skillSucceed`)뿐이다. `ON_SKILL_START`·`ON_SKILL_FINISH`(`skillCast`·`skillEnd`)는 없어 「스킬을 쓸 때·끝날 때」 효과가 안 걸린다.
+  `ON_TOGGLE_SKILL_START`를 듣는 템플릿은 토스카 S2·S3, 만트라 S3, 라플란드 더 데카덴차의 `whitw2_e[attack_speed_up_after_skill]`, 토가와 사키코 S2뿐이고 모두 두 사건을 같이 듣는다.
+- **우요우 S2**: `AdvancedToggleSkill.get_isAffecting`은 켜짐 그대로라 켠 동안 지속 중이고 SP가 멈춘다. 켤 때 SP를 안 내고(`canSkipReduceSp`) 끌 때 낸다.
+- **맹약·장비·유물에서 바뀐 것**(켠 토글에 한해): 기습 맹약의 「스킬 지속 중」 공격력·최대 HP·공격 속도(`act1autochess_bond_eff_raid[skill]`)가 안 붙고, SP가 가득 차고 사거리에 적이 없으면 다시 뛴다. `ON_SKILL_START`부터 `ON_SKILL_FINISH`까지인 장비 효과와 `isAffecting`을 묻는 유물이 안 걸린다.
+- **화면**: 모델은 켠 모드 그대로(UF.SKILL), 머리 위 막대는 SP 막대로 남는다(UnitInfo `skillToggle`).
+- 재발 방지: 원인 제거 — 프리팹 클래스를 `skill_cast.py`가 읽음(능력이 `PassiveBuffAbility`가 아닌 토글이면 멈춤). 동작은 `test/sim/toggle-skill.test.js`.
+
 ## 스킬의 시작을 알리는 훅 셋 (2026-12-24)
 
 - **규칙**(공식 클라에서 확인): 스킬이 시작될 때 버프가 듣는 사건은 둘이다. **ON_SKILL_START**는 스킬 능력의 시전이 시작될 때(`BasicSkill.AssignData`가 능력의 `onCastStart`에 `OnSkillStart`를 걺 → `Character.OnSkillStart` → `BuffContainer.OnSkillStart`), **ON_SKILL_CAST_SUCCEED**는 시전이 성공해 SP를 쓴 바로 뒤(`BasicSkill.Cast` → `OnCastSucceed` → `Character.OnSkillCastSucceed` → `BuffContainer.OnSkillCastSucceed`)다. 능력을 바로 시전하는 스킬은 같은 틱에 START 다음 CAST_SUCCEED이고, 다음 공격으로 나가는 스킬(`NextAttackOrCombatSkill`·`ReplacementSkill`)은 SP를 쓸 때 CAST_SUCCEED, 그 공격의 휘두름이 시작될 때 START다.

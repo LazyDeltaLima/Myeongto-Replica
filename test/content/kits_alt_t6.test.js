@@ -1247,7 +1247,7 @@ test('6_18 荒芜拉普兰德 S1 慵怠者悲鸣: passive 浮游单元+1 (one bo
     const u = h.unit(id);
     usesSkill(u, sid);
     assert.ok(h.runUntil(() => u.skill.active, 20), 'toggled on when the walker is in range');
-    assert.equal(u.skill.kind, 'toggle');
+    assert.equal(u.skill.kind, 'switch');
     approx(skillBuff(u).mods.atkPct, bb.atk);
     const t0 = h.b.time;
     h.run(4);

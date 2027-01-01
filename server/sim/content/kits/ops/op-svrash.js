@@ -10,8 +10,8 @@ import { deckBuff } from '../shared/tier3.js';
 
 export default withDefaults({
   // ===== 银灰 (lord) S3 真银斩 — DEF −70 %, ATK +125 %, wider range, ≤ 4 targets at melee scale; 领袖 / 鹰眼视觉; module
-  //       S1 强力击·γ型 (attack SP: next attack 205 %/225 %); S2 雪境生存法则 (toggle — [ASSUMED] once switched on it stays
-  //       on for the deployment: smaller range, DEF up, 3.5 %/4 % max HP regen per s)
+  //       S1 强力击·γ型 (attack SP: next attack 205 %/225 %); S2 雪境生存法则 (a toggle, kind 'switch': once switched on it stays
+  //       on for the deployment, docs/rules/sim.md 「토글 스킬」; smaller range, DEF up, 3.5 %/4 % max HP regen per s)
   char_172_svrash: (bb, chess, def) => {
     const t0 = tbb(def, 0);
     const tb = def.traitBb || {};
@@ -26,7 +26,7 @@ export default withDefaults({
             attack: { atkScale: s1Scale, dmgMul: () => 1, beforeEachHit({ unit }) { unit.mem.svrashS1 = true; }, onEachHit({ unit }) { unit.mem.svrashS1 = false; } },
           }),
           skchr_svrash_2: () => ({
-            kind: 'toggle',
+            // (kind 'switch': data `cast.toggle`)
             mods: { defPct: num(bb.def), hpRegenRatio: num(bb.hp_recovery_per_sec_by_max_hp_ratio) },
             targeting: g ? { rangeGrid: g } : undefined,
             onStart({ battle, unit }) { battle.fx('snow', { x: unit.x, y: unit.y, id: unit.id }); },

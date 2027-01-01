@@ -4939,6 +4939,13 @@ function skillCast(ctx, charId, s, of = null) {
     const back = spine.back?.animations?.[c.begin];
     if (back > 0 && back !== beginLen) out.faces = { back: { begin: s === 1 ? back : r6(back / s) } };
   }
+  // `toggle`: a ToggleSkill (1; 2 = one that is affecting while it is on), whose cast switches it on or off; `off`: the begin clip of the
+  // cast that switches it off (skill_cast.py → server/sim/skills.js _switch)
+  if (c.toggle) {
+    out.toggle = c.toggle;
+    const off = out.mode === 'state' && c.off ? sp?.animations?.[c.off] : null;
+    if (off > 0) out.off = r6(off / opClipSpeed(timing, c.off));
+  }
   const addFaces = (f) => {
     if (!f) return;
     const back = { ...out.faces?.back, ...f.back };

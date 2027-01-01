@@ -2081,7 +2081,8 @@
    "cls": "cast",
    "frames": 0,
    "reset": 0,
-   "state": 1
+   "state": 1,
+   "toggle": 1
   },
   "skchr_f12yin_3": {
    "ability": null,
@@ -2962,8 +2963,10 @@
    "begin": "Skill_2_Begin",
    "cls": "cast",
    "frames": 0,
+   "off": "Skill_2_End",
    "reset": 0,
-   "state": 1
+   "state": 1,
+   "toggle": 1
   },
   "skchr_hodrer_3": {
    "ability": null,
@@ -3687,8 +3690,10 @@
    "begin": "Skill_1_Begin",
    "cls": "cast",
    "frames": 0,
+   "off": "Skill_1_End",
    "reset": 0,
-   "state": 1
+   "state": 1,
+   "toggle": 1
   },
   "skchr_lin_2": {
    "ability": null,
@@ -4380,7 +4385,8 @@
    "cls": "cast",
    "frames": 0,
    "reset": 0,
-   "state": 1
+   "state": 1,
+   "toggle": 1
   },
   "skchr_narant_2": {
    "ability": null,
@@ -4517,8 +4523,10 @@
    "begin": "Skill_2_Begin",
    "cls": "cast",
    "frames": 0,
+   "off": "Skill_2_End",
    "reset": 0,
-   "state": 1
+   "state": 1,
+   "toggle": 2
   },
   "skchr_nymph_1": {
    "ability": null,
@@ -4590,8 +4598,10 @@
    "begin": "Skill_2_Trans_B",
    "cls": "cast",
    "frames": 0,
+   "off": "Skill_2_Trans_B",
    "reset": 0,
-   "state": 1
+   "state": 1,
+   "toggle": 1
   },
   "skchr_oblvns_3": {
    "ability": null,
@@ -5868,7 +5878,8 @@
    "cls": "cast",
    "frames": 0,
    "reset": 0,
-   "state": 1
+   "state": 1,
+   "toggle": 1
   },
   "skchr_svrash_3": {
    "ability": null,
@@ -6896,7 +6907,8 @@
    "cls": "cast",
    "frames": 0,
    "reset": 0,
-   "state": 1
+   "state": 1,
+   "toggle": 1
   },
   "skchr_whitw2_2": {
    "ability": null,

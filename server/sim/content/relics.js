@@ -255,7 +255,7 @@ const around = (battle, u, who, diagonals = false) => battle.allyUnits.filter((a
   return a !== u && who(a) && onField(a) && (diagonals ? Math.max(r, c) === 1 : r + c === 1);
 }).length;
 /** Whether the skill has its effect (the client's `BasicSkill.isAffecting`): a passive skill is never cast and has none, but for one the kit marks (`affecting`, skills.js). @param {Unit} u */
-const skillAffects = ({ skill }) => !!skill?.active && (skill.kind !== 'passive' || !!skill.spec.affecting);
+const skillAffects = ({ skill }) => !!skill?.active && (skill.kind === 'passive' ? !!skill.spec.affecting : skill.inUse);
 /** 0 at full HP … 1 at the share `v.hp` of it and below, linear. @param {Unit} u @param {Values} v */
 const hpLost = (u, v) => Math.max(0, Math.min(1, (1 - u.hpRatio) / (1 - v.hp)));
 

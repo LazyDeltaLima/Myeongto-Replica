@@ -185,6 +185,10 @@ export function normSkillCast(c) {
     mode: c.mode,
     // a 'state' cast's begin clip (s): the skill starts once it has played (skills.js beginTime)
     begin: c.mode === 'state' && /** @type {number} */ (begin) > 0 ? begin : 0,
+    // a ToggleSkill (skills.js kind 'switch'): 1, or 2 = it is affecting while it is on (AdvancedToggleSkill); `off`: the begin clip (s) of
+    // the cast that switches it off
+    toggle: c.toggle === 1 || c.toggle === 2 ? c.toggle : 0,
+    off: c.mode === 'state' ? Math.max(0, n(c.off) ?? 0) : 0,
     resetCd: !!c.resetCd,
     // the cast is refused in the born state after a deployment (CastSkill `_canSwitchDuringBorn` / `_canCastDuringBorn`
     // off; skills.js _born)

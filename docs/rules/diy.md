@@ -300,7 +300,7 @@
       `AutoChessBattleTrigger._CheckToggleSkill`이 켜진 토글을 거절한다 → 퇴장할 때까지 오르간. 퇴각 뒤 재배치·기습 착지·새 전투는 새
       캐릭터라 피아노부터 다시 한 번(전에는 재배치해도 음색이 남고 피아노의 공격력 증가 버프가 빠졌다).
     - 켠 뒤에도 SP는 다시 차서 가득 찬 채 남는다: 스킬 능력이 시전하지 않고 붙기만 하는 `PassiveBuffAbility`라 `isAffecting`이 거짓이다. 그래서 키트는
-      지속형(`toggle`)이 아니라 즉발 그대로 두고 `castCheck`로 두 번째 자동 시전만 막는다.
+      엔진의 토글 종류 `switch`이고(`sim.md` 「토글 스킬」), 두 음색은 키트가 스스로 바꾼다(`ownModes`).
     - 남의 버프가 시키는 시전(토스카 S2의 `TriggerSkill` → `Character.RemoteTrigSkill`)은 토글을 묻지 않아 피아노로 되돌리고, 그다음 자동 조작이 다시 켠다.
     - Fever 게이지가 가득 찼을 때의 시전은 Fever만 켜고 음색을 바꾸지 않는다(PRTS 「触发技能将仅触发Fever，不进行技能形态切换」). 토글은 켜진
       것으로 남으므로 Fever 뒤에도 피아노 그대로다. Fever 중에는 켤 수 없다(`oblvns_s_2[fever_eff]` SKILL_NOT_ACTIVATABLE).

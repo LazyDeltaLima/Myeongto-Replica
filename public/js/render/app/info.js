@@ -64,6 +64,7 @@ export function renderInfo(u) {
     cultivate: typeof u.cultivate === 'number' && Number.isInteger(u.cultivate) ? u.cultivate : undefined,
     // DESIGN §16 loadout of an ally (UnitInfo.skillIndex / moduleId): the Spine actor plays that skill's clip, and a
     // tap hands them to the detail card (a teammate's unit shows its owner's skill / module)
+    skillToggle: u.skillToggle === 1 ? 1 : undefined,   // (its bar stays the charge while it is on: units.js)
     skillIndex: typeof u.skillIndex === 'number' && Number.isInteger(u.skillIndex) ? u.skillIndex : undefined,
     // a summon's skill whose ability fires a projectile of its own (UnitInfo.skillId: 打字机's S2 copy — fx/speeds.js opShot)
     skillId: typeof u.skillId === 'string' ? u.skillId : undefined,

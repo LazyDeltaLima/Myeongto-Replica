@@ -308,7 +308,7 @@
         ["-","~2","device","trap_1105_accrate",null,null,100,1,2,0,0,0,0,0,null]
       ],
       "enemies": {"enemy_1006_shield_3":[21,0,21,14746,77499],"enemy_1043_zomsbr":[66,3,63,238,35986],"enemy_1402_tgshd_2":[36,2,34,10123,95691]},
-      "hooks": [1,144,6428,702,705,952,952,2012,17,136,28,26,0,3253,0,21,123,118,1,19,0,0,0],
+      "hooks": [1,144,6428,702,705,952,952,2012,17,136,25,23,0,3253,0,21,123,118,1,19,0,0,0],
       "events": {"atk":788,"castHit":18,"deploy":19,"die":18,"dmg":952,"engage":12,"face":23,"fx":2085,"leak":118,"skill":54,"spawn":137,"status":44,"swing":714},
       "fx": {"burst":129,"expose":475,"oblvnsNote":1475,"spGain":5,"sunBurst":1},
       "snaps": "a4c7e5cf 14ef47e5 92582c4a 3f107d28 4588fd33 51c4e463 f0883e6b ac4cf8c2 6e71a7ec 454152b0 63b8c3d3 c9c5571b 8b16f480 3614c0dc 17e8ea55 06201bb1 bbb6837e a9112dea 1a176489 8bb31225 7da78de8 6e720096"
@@ -347,7 +347,7 @@
         ["p1",12,"op","chess_char_6_diy1_b",2,"uniequip_002_oblvns",0,0,265,0,4400,4862,0,14,0]
       ],
       "enemies": {"enemy_1166_dusbr_2":[39,4,35,13878,92989],"enemy_1169_duphlx_2":[57,1,56,17138,85808],"enemy_1170_dushld_2":[51,1,50,11869,83090]},
-      "hooks": [1,167,6829,335,335,1100,1100,0,24,167,74,74,0,251,0,43,147,141,1,33,0,0,0],
+      "hooks": [1,167,6829,335,335,1100,1100,0,24,167,69,69,0,251,0,43,147,141,1,33,0,0,0],
       "events": {"atk":519,"castHit":65,"deploy":20,"die":26,"dmg":1100,"engage":12,"face":11,"fx":3791,"leak":141,"skill":147,"spawn":159,"status":428,"swing":358},
       "fx": {"burst":446,"oblvnsNote":3336,"spGain":8,"sunBurst":1},
       "snaps": "167cd6dc eea511cb 09b9c822 d75c2e69 b70aee69 75ae6261 696f384e a42bf945 37701225 4a51ac8f 7b144fd7 23ca9711 c12c51a2 9119c96e 81fa9606 6a504163 2f10d300 893c238e 488d6ce5 49631cbc 13566d43 2af7eb2e 169e51ad"
@@ -3082,10 +3082,10 @@
         ["p1",12,"op","chess_char_5_diy2_b",2,"uniequip_003_hodrer",0,0,10,13,118929,15955,9233,39,1]
       ],
       "enemies": {"enemy_1381_winman":[27,27,0,10011,150336],"enemy_1381_winman_2":[39,39,0,19881,292032],"enemy_1387_winshd":[30,30,0,29960,345600]},
-      "hooks": [1,110,5744,430,430,1241,1447,84,100,100,23,21,0,5664,140,97,96,0,1,100,0,0,0],
+      "hooks": [1,110,5744,430,430,1241,1447,84,100,100,21,20,0,6144,140,97,96,0,1,100,0,0,0],
       "events": {"atk":601,"deploy":14,"die":100,"dmg":1241,"engage":7,"face":18,"heal":80,"skill":44,"spawn":108,"status":266,"swing":482},
       "fx": {},
-      "snaps": "118c5079 bf5550e4 eb67faa8 33f384c5 8e2a712b a0072631 22571d37 97a8be6d 4fe4a03e c9e48f79 55b5e551 61bf65ad f7ebb311 1a641e61 e4b74a59 7592ba10 e771f558 9eefdb32 da6ab8c6 439053df"
+      "snaps": "118c5079 894fa92c c7d719a5 9ae7922e e017215a a33e15fa 150107d3 6999c41d ec875f6d f9ce882a adfeecad ec5626d5 6acd73e3 b5a44b09 b2e4b61a 484b9cc5 0ec74e16 89efa8a0 ecbd221d 085bfbb0"
     },
     "diy-072": {
       "about": "6_diy1_a=hodrer/S1 6_diy2_a=hodrer/S2 6_diy1_a=hodrer/S3 6_diy2_b=hodrer/S1 6_diy1_b=hodrer/S2 6_diy2_b=hodrer/S3 6_diy1_b=hodrer/S1/002_hodrer 6_diy2_b=hodrer/S2/002_hodrer 6_diy1_b=hodrer/S3/002_hodrer 6_diy2_b=hodrer/S1/003_hodrer 6_diy1_b=hodrer/S2/003_hodrer 6_diy2_b=hodrer/S3/003_hodrer",
@@ -3121,10 +3121,10 @@
         ["p1",12,"op","chess_char_6_diy2_b",2,"uniequip_003_hodrer",6813,1,96,7,153443,16937,10031,33,1]
       ],
       "enemies": {"enemy_1045_hammer_2":[18,2,16,31575,99615],"enemy_1061_zomshd":[60,14,46,54924,438670]},
-      "hooks": [1,96,6770,307,307,624,726,21032,29,91,28,28,0,6434,89,46,78,62,1,29,0,0,0],
+      "hooks": [1,96,6770,307,307,624,726,21032,29,91,23,23,0,7473,89,46,78,62,1,29,0,0,0],
       "events": {"atk":426,"deploy":18,"die":29,"dmg":624,"engage":11,"face":18,"fx":23,"heal":36,"leak":62,"skill":57,"spawn":90,"status":351,"swing":339},
       "fx": {"enemySkill":7,"enemySkillEnd":1,"enemySkillReady":15},
-      "snaps": "0d0ad04e 1d693612 557f7201 d9ecccbe f29091d4 8bd319c7 f8258c7a 76ee2d72 b5561b60 b32f3689 6045061e 196880f2 f0b6e2cc 4bbf2c7c 0652e25a 5a4f68a0 c18700c1 17bba170 5d5c6187 2d0563d4 80000be8 5168e6ea 369db2e6"
+      "snaps": "0d0ad04e 1d693612 e471dd9c a1f6db50 293e2a24 83fc9b80 f2783f31 a25feec9 fdcbb3fb 2e810bc2 ebd43e21 930fd1e5 26d666f7 f3f8de36 7519412d 8604f8fb 0d777881 381e75f6 5b71eeaa b3ec09d9 9b336285 44307fab 924dc50f"
     },
     "diy-073": {
       "about": "5_diy1_a=mcnist/S1 5_diy2_a=mcnist/S2 5_diy1_a=mcnist/S3 5_diy2_b=mcnist/S1 5_diy1_b=mcnist/S2 5_diy2_b=mcnist/S3 5_diy1_b=mcnist/S1/002_mcnist 5_diy2_b=mcnist/S2/002_mcnist 5_diy1_b=mcnist/S3/002_mcnist 6_diy1_a=mcnist/S1 6_diy2_a=mcnist/S2 6_diy1_a=mcnist/S3",
@@ -3201,10 +3201,10 @@
         ["p1",12,"op","chess_char_5_diy2_b",2,"none",0,0,5,0,74463,2564,0,45,1]
       ],
       "enemies": {"enemy_1229_darmy":[27,7,20,3072,117518],"enemy_1229_darmy_2":[57,14,43,7131,308631],"enemy_1275_dwlock_2":[21,6,15,47587,316420]},
-      "hooks": [1,126,6677,388,389,881,915,0,46,124,12,11,13,6625,61,40,105,78,1,46,0,12,38],
+      "hooks": [1,126,6677,388,389,881,915,0,46,124,10,9,13,7028,61,40,105,78,1,46,0,12,38],
       "events": {"atk":413,"deploy":21,"die":46,"dmg":879,"engage":12,"face":172,"fx":273,"leak":78,"skill":23,"spawn":117,"status":150,"swing":431,"voidHit":76},
       "fx": {"aoe":40,"beam":32,"boomerangAhead":31,"bounce":46,"burst":12,"dodge":40,"enemyAttackFinish":10,"enemySkill":17,"enemySkillEnd":16,"explode":1,"kitHit":2,"shield":18,"shieldBreak":8},
-      "snaps": "d7832c0a 9079cb87 97672d31 36f92b8b c218030e 754b6de0 a82b49fd 865ea027 1c4232c6 4b9e51b0 6c1d31ab de7f87c0 08631ac6 0029f865 6e51b21f 4d325092 4ef4a6cd d055b50d 4eaa4b84 a4c4cae8 d619d9b8 045a3a88 63c0cf81"
+      "snaps": "d7832c0a 16940729 5a1223bb 66192541 b62c6a48 436719a8 b7f31547 5f5da037 b677f07c 68699852 467b05dd b2b8d446 1b372424 1743947b d73c7f65 238d7db0 f2b44033 58f10637 383dc292 106499c2 5d83bcba 03f2adf6 f394c077"
     },
     "diy-075": {
       "about": "5_diy1_b=narant/S1/002_narant 5_diy2_b=narant/S2/002_narant 5_diy1_b=narant/S3/002_narant 5_diy2_b=narant/S1/003_narant 5_diy1_b=narant/S2/003_narant 5_diy2_b=narant/S3/003_narant 6_diy1_a=narant/S1 6_diy2_a=narant/S2 6_diy1_a=narant/S3 6_diy2_b=narant/S1 6_diy1_b=narant/S2 6_diy2_b=narant/S3",
@@ -3242,10 +3242,10 @@
         ["-","~2","device","trap_1105_accrate",null,null,100,1,2,0,0,0,0,0,null]
       ],
       "enemies": {"enemy_1267_nhpbr_2":[27,24,3,15725,266416],"enemy_1270_nhstlk_2":[36,25,11,5822,898106],"enemy_9006_actoxi":[39,28,11,840,947559]},
-      "hooks": [1,122,6071,809,816,2332,2240,0,84,109,23,18,0,12628,228,12,102,25,1,88,0,0,92],
+      "hooks": [1,122,6071,809,816,2332,2240,0,84,109,18,17,0,13888,228,12,102,25,1,88,0,0,92],
       "events": {"atk":870,"deploy":18,"die":84,"dmg":2240,"engage":12,"face":462,"fx":756,"leak":25,"skill":41,"spawn":116,"status":309,"swing":895,"text":20,"voidHit":98},
       "fx": {"aoe":102,"boomerangAhead":95,"bounce":376,"dodge":98,"enemyShot":28,"kitHit":5,"zone":52},
-      "snaps": "e7d2171b 01a55670 aa108944 f5683c23 9da4255c b82aeb93 37ee5f28 398f8665 766e678e 780dab68 37568fca bbfd6224 61a9cf57 cf798c19 d3778609 47e22ec9 1defeb79 22397ca5 0eb0e2a4 d424b11e d8769cb3"
+      "snaps": "831a7497 8d8c518b f5cfa48d cbdbaf96 fa131c15 73516c51 a95f3c2d 39076f8b 348ad94c 1d840f04 dd31299c 891f5327 60793440 9f99db45 09ed1133 ec196906 74e19b2a 9a4514a0 dc48a524 a9ac53fd fc51f55f"
     },
     "diy-076": {
       "about": "6_diy1_b=narant/S1/002_narant 6_diy2_b=narant/S2/002_narant 6_diy1_b=narant/S3/002_narant 6_diy2_b=narant/S1/003_narant 6_diy1_b=narant/S2/003_narant 6_diy2_b=narant/S3/003_narant 5_diy1_a=gdglow/S1 5_diy2_a=gdglow/S2 5_diy1_a=gdglow/S3 5_diy2_b=gdglow/S1 5_diy1_b=gdglow/S2 5_diy2_b=gdglow/S3",
@@ -3284,10 +3284,10 @@
         ["-","~3","device","trap_1105_accrate",null,null,100,1,3,0,0,0,0,0,null]
       ],
       "enemies": {"enemy_1251_lysyta_2":[51,8,43,2732,278592],"enemy_1252_lysytb_2":[54,2,52,34840,470795],"enemy_1329_cbshld_2":[39,2,37,5036,285422]},
-      "hooks": [1,168,6370,647,648,1330,1279,0,32,164,13,13,0,9848,182,9,144,132,1,32,0,0,51],
-      "events": {"atk":683,"deploy":21,"die":32,"dmg":1279,"engage":12,"face":230,"fx":440,"leak":132,"skill":27,"spawn":159,"status":195,"swing":698,"text":14,"voidHit":107},
+      "hooks": [1,168,6370,647,648,1330,1279,0,32,164,10,10,0,10510,182,9,144,132,1,32,0,0,51],
+      "events": {"atk":683,"deploy":21,"die":32,"dmg":1279,"engage":12,"face":230,"fx":440,"leak":132,"skill":27,"spawn":159,"status":195,"swing":698,"text":16,"voidHit":107},
       "fx": {"aoe":36,"boomerangAhead":50,"bounce":150,"dodge":107,"drone":76,"droneLock":12,"drones":4,"explode":3,"kitHit":2},
-      "snaps": "8ddb6097 2a5b547b 39f3b588 b923bef4 5b01b8f9 742176a9 62b6e2fd fde208bc aba3e12c 8457894a be490258 f5c5aca8 99001633 bc1315e3 fe2ab357 d5ff8fcd 5c59996e 963bff99 417b225f 270c2e53 427e3921 2a5f3e3e"
+      "snaps": "e9817127 e2411cc3 126a225d ff45f294 61618081 cc0e766f bf39de1f fa38c0da 9d99e5d2 b09ee84c 8cd98a7d db109c96 be486f69 25502221 111b24fd a2613cef 7b5ec528 09745ec7 a60706c9 0d029691 3d8d661f e092b868"
     },
     "diy-077": {
       "about": "5_diy1_b=gdglow/S1/002_gdglow 5_diy2_b=gdglow/S2/002_gdglow 5_diy1_b=gdglow/S3/002_gdglow 5_diy2_b=gdglow/S1/003_gdglow 5_diy1_b=gdglow/S2/003_gdglow 5_diy2_b=gdglow/S3/003_gdglow 6_diy1_a=gdglow/S1 6_diy2_a=gdglow/S2 6_diy1_a=gdglow/S3 6_diy2_b=gdglow/S1 6_diy1_b=gdglow/S2 6_diy2_b=gdglow/S3",
@@ -4022,10 +4022,10 @@
         ["-","~3","device","trap_1105_accrate",null,null,100,1,3,0,0,0,0,0,null]
       ],
       "enemies": {"enemy_1249_lysdb_2":[60,49,11,821,820395],"enemy_1251_lysyta":[63,31,32,0,355685],"enemy_1329_cbshld":[30,18,12,3411,592450]},
-      "hooks": [1,169,5904,536,536,1861,1801,0,100,155,27,22,0,29608,697,25,153,55,1,100,0,0,0],
-      "events": {"atk":1721,"deploy":13,"die":100,"dmg":1749,"engage":12,"fx":218,"leak":55,"skill":49,"spawn":168,"status":1515,"swing":567,"text":19,"voidHit":112},
+      "hooks": [1,169,5904,536,536,1861,1801,0,100,155,22,20,0,30539,697,25,153,55,1,100,0,0,0],
+      "events": {"atk":1721,"deploy":13,"die":100,"dmg":1749,"engage":12,"fx":218,"leak":55,"skill":49,"spawn":168,"status":1515,"swing":567,"text":20,"voidHit":112},
       "fx": {"kitHit":46,"parry":112,"shieldBreak":60},
-      "snaps": "a8177632 7708d3e5 43244c37 5270db4d eacfe34a 0d1c25f6 8d78952d ca077ce3 6c631f35 ecb27285 956ffd94 ba52dc3b fd1f12aa 4563d9dc 42df5296 b24644da 30051db1 a2dc84e5 fb80469d d7f28b02"
+      "snaps": "89e9ea25 ab24191f 963c86e8 f7b92e1f 0d440ceb c4171ecb fba0e97c 0a9a64e4 a31c8b9f d1a8a3a1 7017021e c0427c21 0175b8e8 698d6733 01e4cfff 82dc0e33 16f2a58c bc9d454a f87074b1 abcc047f"
     },
     "diy-092": {
       "about": "6_diy1_a=lin/S1 6_diy2_a=lin/S2 6_diy1_a=lin/S3 6_diy2_b=lin/S1 6_diy1_b=lin/S2 6_diy2_b=lin/S3 6_diy1_b=lin/S1/002_lin 6_diy2_b=lin/S2/002_lin 6_diy1_b=lin/S3/002_lin 6_diy2_b=lin/S1/003_lin 6_diy1_b=lin/S2/003_lin 6_diy2_b=lin/S3/003_lin",
@@ -4064,10 +4064,10 @@
         ["-","~3","device","trap_1105_accrate",null,null,100,1,3,0,0,0,0,0,null]
       ],
       "enemies": {"enemy_10031_cnvsld":[39,7,32,434,113909],"enemy_1019_jshoot_2":[57,6,51,5610,107114],"enemy_9008_acbunn":[21,0,21,29519,58413]},
-      "hooks": [1,138,6426,228,235,1661,1661,0,31,135,12,12,0,5248,97,19,117,104,1,31,0,0,0],
-      "events": {"atk":309,"deploy":18,"die":31,"dmg":1574,"engage":10,"fx":169,"leak":104,"skill":24,"spawn":132,"status":206,"swing":270,"text":58,"voidHit":87},
+      "hooks": [1,138,6426,228,235,1661,1661,0,31,135,8,8,0,5638,97,19,117,104,1,31,0,0,0],
+      "events": {"atk":309,"deploy":18,"die":31,"dmg":1574,"engage":10,"fx":169,"leak":104,"skill":24,"spawn":132,"status":206,"swing":270,"text":65,"voidHit":87},
       "fx": {"kitHit":82,"parry":87},
-      "snaps": "db83f8d4 563d74fb 1895569a febceec6 9f4dc2c4 b2f65c04 0a7010ca 6a0d9ca6 d36f0687 b2f631ea 4b596596 b0759bed 17f2c0ce 65d1d0c3 74956169 f1c29c75 cc8204aa 0c7ed136 85ac024c 2db8f13f 444de9da 732f6667"
+      "snaps": "db83f8d4 9b3425d4 4aeeab01 4d401559 330c52fb b34125f0 00c163e6 91b6b6b2 b13683b3 5d197186 9a2c88ba 322d9ff1 da24297a 8c470e9f 565cee9d 5faccc39 ee2f3eb6 9696c0f2 1bc95ee8 397f5923 025aa196 f546c7fb"
     },
     "diy-093": {
       "about": "5_diy1_a=typhon/S1 5_diy2_a=typhon/S2 5_diy1_a=typhon/S3 5_diy2_b=typhon/S1 5_diy1_b=typhon/S2 5_diy2_b=typhon/S3 5_diy1_b=typhon/S1/002_typhon 5_diy2_b=typhon/S2/002_typhon 5_diy1_b=typhon/S3/002_typhon 5_diy2_b=typhon/S1/003_typhon 5_diy1_b=typhon/S2/003_typhon 5_diy2_b=typhon/S3/003_typhon",

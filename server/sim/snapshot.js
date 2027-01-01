@@ -4,7 +4,7 @@
 //   (sp / spMax of a summon with a life bar — unit.countdown, content/tokens.js startCountdown — are the seconds of its life
 //   left / its whole life)
 // UnitInfo = { id, kind, side, ownerId, defId, name, tier, golden, spine, avatar, x, y, facing, dir, maxHp, motion?, boss?, uid?,
-//   form?, swim?, skillIndex?, skillId?, moduleId?, items?, standInFor?, diy?, skin?, lifeBar?, status? }  (skin = the owning player's outfit skinId — a
+//   form?, swim?, skillIndex?, skillToggle?, skillId?, moduleId?, items?, standInFor?, diy?, skin?, lifeBar?, status? }  (skin = the owning player's outfit skinId — a
 //   summon its owner operator's, which the client maps to the summon's own outfit through that skin's tokenSkinMap:
 //   display only, docs/rules/upstream.md 「오퍼레이터 스킨」; standInFor = the replaced operator's charId of a 补位
 //   stand-in; diy = a 自选 piece's pick { charId, skillIndex, uniEquipId } — defId is its slot, spine / avatar the operator's;
@@ -74,6 +74,8 @@ export function unitInfo(u) {
     form: typeof u.form === 'string' ? u.form : undefined,
     uid: u.uid ?? undefined,
     // DESIGN §16: the equipped skill's index (the renderer / audio pick that skill's Spine clip and sound)
+    // a toggle skill's state is no skill period: its SP bar stays the charge while UF.SKILL is on (render/units.js)
+    skillToggle: u.side === 'ally' && d.skill?.cast?.toggle === 1 ? 1 : undefined,
     skillIndex: u.side === 'ally' && Number.isInteger(d.skill?.index) ? d.skill.index : undefined,
     // a summon's skill id when the data has the projectile its skill's ability fires (`skillShots`: 打字机's S2 copy) — the view
     // flies its skill attack on that record (render/fx/speeds.js opShot, as ai.js tokenSkillShot)

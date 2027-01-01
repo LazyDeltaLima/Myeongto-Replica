@@ -101,7 +101,7 @@ export class BattleTiles {
     unit.quietDeployAt = inPlace ? this.time : null;
     if (born != null && born !== false) unit.bornUntil = this.time + (this.flags.bornTime > 0 ? Math.max(0, born === true ? this.flags.bornTime : Number(born) || 0) : 0);
     const sk = unit.skill;
-    if (clearSp && sk && !sk.noSkill && sk.kind !== 'passive' && !(sk.active && sk.isTimed)) {
+    if (clearSp && sk && !sk.noSkill && sk.kind !== 'passive' && !sk.running) {
       sk.sp = 0;
       sk.charges = sk.spCost <= 0 ? sk.maxCharges : 0; // (a free skill is available once per deployment: skills.js reset)
     }

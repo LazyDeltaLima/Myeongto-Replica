@@ -65,7 +65,7 @@ export async function realPickMatch(charId, skillIndex, { uniEquipId = null, sec
   const u = b.allyUnits.find((x) => x.kind === 'op');
   assert.equal(u.def.charId, charId);
   let casts = 0;
-  b.on('skillStart', (c) => { if (c.unit === u) casts++; });
+  for (const hook of ['skillStart', 'skillToggle']) b.on(hook, (c) => { if (c.unit === u) casts++; });
   while (!b.finished && b.time < secs && !casts) b.step();
   for (let i = 0; i < 60 && !b.finished; i++) b.step();
   assert.equal(b.errors.length, 0, b.errors[0]?.error?.message);

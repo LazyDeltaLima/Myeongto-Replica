@@ -854,6 +854,15 @@ def skill_entry(sid, comps3, templates, klass=None):
             e['begin'] = sk.get('_beginAnim') or ''
             if sk.get('_beginAnimDown'):
                 e['beginDown'] = sk['_beginAnimDown']
+        # a ToggleSkill (its own `_useAbilityHandleToggle`): each cast flips `toggled` and its ability is attached or detached, never
+        # cast, so the skill is not affecting while it is on — but an AdvancedToggleSkill (`_useOnSkillFinishSignal`), whose
+        # `get_isAffecting` is `toggled`: 2. `_endAnim` (ToggleSkillWithEndAnimation) is the begin clip of the cast that switches it off
+        if '_useAbilityHandleToggle' in sk:
+            if not any('_attachPassiveBuffsOnDummy' in d for d in root):
+                raise SystemExit(f'{sid}: a ToggleSkill whose ability is no PassiveBuffAbility — read whether it is affecting (docs/rules/sim.md 「토글 스킬」)')
+            e['toggle'] = 2 if '_useOnSkillFinishSignal' in sk else 1
+            if 'begin' in e:
+                e['off'] = sk.get('_endAnim') or e['begin']
         esc = escape_time(sid, sk, comps3)
         if esc:
             e['esc'] = esc

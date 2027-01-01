@@ -413,7 +413,7 @@ function isLeader(battle, unit, tag) {
 /** SP gain that respects "no SP while a timed skill runs". @param {Unit | null | undefined} u @param {number} n @param {string} [reason] */
 function giveSp(u, n, reason = 'talent') {
   const sk = u?.skill;
-  if (!sk || sk.noSkill || !(n > 0) || (sk.active && sk.isTimed)) return 0;
+  if (!sk || sk.noSkill || !(n > 0) || sk.running) return 0;
   return sk.gainSp(n, reason);
 }
 

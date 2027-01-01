@@ -25,10 +25,10 @@
 //   损伤 never touches it, nor a hit cancelled before (a dodge). A mode switch changes none of it: her lin_t_1[disable] goes on.
 // - T2 韬光 (lin_t_2, ON_TAKE_DAMAGE → IsIgnoreForSp → Dice prob → ModifySp sp): one roll per damage instance that could give
 //   受击回复 SP, whatever its amount — `BuffContainer.OnTakeDamage` runs every buff, so a hit the 琉璃璧 absorbs whole rolls too.
-//   No SP while a skill runs (玲珑's state included).
-// - S1 玲珑 (MANUAL, data SEARCH, a 状态切换类 skill: switched on once per deployment and kept — the official rule, `toggle`):
+//   No SP while a skill runs (玲珑's state is none: docs/rules/sim.md 「토글 스킬」).
+// - S1 玲珑 (MANUAL, data SEARCH, a 状态切换类 skill: switched on once per deployment and kept: kind 'switch'):
 //   attack interval +base_attack_time (+1.0 s on her 2.0 s), ATK +atk, every enemy each attack hits 停顿 attack@sluggish s.
-//   PRTS's "并不实际属于技能期间" changes nothing here: the state is never switched back in the auto battle.
+//   PRTS "并不实际属于技能期间": the SP fills again meanwhile, and what asks whether a skill is affecting finds none.
 // - S2 荫庇 (MANUAL, data SEARCH, 25 s): ASPD +attack_speed, taunt +taunt_level (−1: "自身不容易受到敌人攻击"); every other allied
 //   unit on her range (AuraAbility: `_selfOption` EXCLUDE, ground, professionMask 767 — summons yes, devices no) gets a lin_t_1 of
 //   its own (`independentCharacterSource`: one per 林) — threshold `value`, Lin's ATK and source, its own break and regrowth. An
@@ -152,8 +152,7 @@ export default {
 
     return {
       skills: {
-        [S1]: {
-          kind: 'toggle',
+        [S1]: {   // (kind 'switch': data `cast.toggle`)
           mods: { atkPct: num(b1.atk), batPct: batMod(b1.base_attack_time, chess) },
           attack: { onHitStatus: { key: 'sluggish', duration: num(b1['attack@sluggish']) } },
         },
@@ -202,8 +201,10 @@ export default {
         // PLX-X “七窍玲珑”: 技能开启时保留部分效果 (any skill; 玲珑's switched state included)
         const keepDef = num(tb['lin_e_002[buff].def']), keepRes = num(tb['lin_e_002[buff].magic_resistance']);
         if (keepDef || keepRes) {
-          battle.on('skillStart', (c) => { if (c.unit === unit) battle.addBuff(unit, { key: KEEP_KEY, mods: { defPct: keepDef, resFlat: keepRes }, tags: ['module'] }); }, { owner: unit });
-          battle.on('skillEnd', (c) => { if (c.unit === unit) battle.removeBuff(unit, KEEP_KEY); }, { owner: unit });
+          const keep = (/** @type {boolean} */ on) => { if (on) battle.addBuff(unit, { key: KEEP_KEY, mods: { defPct: keepDef, resFlat: keepRes }, tags: ['module'] }); else battle.removeBuff(unit, KEEP_KEY); };
+          battle.on('skillStart', (c) => { if (c.unit === unit) keep(true); }, { owner: unit });
+          battle.on('skillEnd', (c) => { if (c.unit === unit) keep(false); }, { owner: unit });
+          battle.on('skillToggle', (c) => { if (c.unit === unit) keep(c.on); }, { owner: unit });
         }
         // PLX-Y “情与义”: +damage_scale per enemy on her range (≤ max_valid_stack_cnt), every damage she deals
         const per = num(hidden.damage_scale), cap = Math.max(0, Math.floor(num(hidden.max_valid_stack_cnt, 5)));

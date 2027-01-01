@@ -385,11 +385,13 @@ export default {
           overflow(rec, n - room);
         }, { owner: unit });
         // 【麻痹付与】 when another operator on her range starts a skill
-        battle.on('skillCast', (ctx) => {   // mantra_s_3[ally] ON_SKILL_START
+        const onSkill = (/** @type {{ unit: Unit }} */ ctx) => {
           const u = ctx.unit;
           if (u === unit || !u || u.kind !== 'op' || !s3On(unit) || !unit.rangeKeySet?.has(u.tileR * COLS + u.tileC)) return;
           grant(battle, unit);
-        }, { owner: unit });
+        };
+        battle.on('skillCast', onSkill, { owner: unit });   // mantra_s_3[ally] ON_SKILL_START, ON_TOGGLE_SKILL_START
+        battle.on('skillToggle', onSkill, { owner: unit });
       },
     };
   },

@@ -1003,7 +1003,7 @@ function kitMace(ab) {
         b.fx('explode', { x: e.x, y: e.y, r: cs.r, kind: 'clearSp', id: e.id });
         for (const u of areaAllies(b, e, e.x, e.y, cs.r)) {
           const sk = u.skill;
-          if (sk && !sk.noSkill && sk.kind !== 'passive' && !sk.active && sk.spCost > 0) { sk.sp = 0; sk.charges = 0; }   // 清空技力 (stored charges too)
+          if (sk && !sk.noSkill && sk.kind !== 'passive' && !(sk.kind === 'switch' ? sk.inUse : sk.active) && sk.spCost > 0) { sk.sp = 0; sk.charges = 0; }   // 清空技力 (stored charges too)
           if (cs.dur > 0) b.applyStatus(u, 'disarm', { duration: cs.dur, source: e });
         }
       }

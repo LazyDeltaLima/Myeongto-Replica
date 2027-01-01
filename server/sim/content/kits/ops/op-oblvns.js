@@ -190,6 +190,19 @@ function sakiko(bb, chess, def) {
   };
   /** @param {Battle} battle @param {Unit} unit */
   const inFever = (battle, unit) => feverOf(battle, unit).until > battle.time;
+  /** A cast of S2, on or off: the timbre switches. @param {{ battle: Battle, unit: Unit, reason?: string }} ctx */
+  const switchTimbre = ({ battle, unit }) => {
+    startFeverIfFull(battle, unit);
+    // oblvns_s_2[switch]: a cast that sets the Fever off keeps the timbre (S2_Atk → S2_Fever, S2_AttackSpeed →
+    // S2_Fever_Mag), and the Fever's end gives that timbre's own mode back
+    if (inFever(battle, unit)) return;
+    unit.mem.timbre = unit.mem.timbre === 'piano' ? 'organ' : 'piano';
+    unit.mem.applyTimbre?.();
+    // the organ is a model form (charpack S2_AttackSpeed / S2_Fever_Mag: Idle→Skill_2_Idle_B, Attack→Skill_2_Loop_B;
+    // render/units.js FORMS); the piano is her S2 default mode (render anims `equip`)
+    unit.form = unit.mem.timbre === 'organ' ? 'organ' : null;
+    battle.fx('spGain', { x: unit.x, y: unit.y, id: unit.id, form: unit.form });
+  };
   /** S2's Fever modes: every attack a second spell (FEVER_GAP). @param {Battle} battle @param {Unit} unit */
   const feverTwice = (battle, unit) => S2 && inFever(battle, unit);
   /** @param {Battle} battle @param {Unit} unit */
@@ -440,24 +453,14 @@ function sakiko(bb, chess, def) {
       },
       // 满月的舞会: a cast flips the toggle and switches the timbre (piano first)
       skchr_oblvns_2: {
-        kind: 'instant',
-        // `_CheckToggleSkill`: toggled, the automatic operations cast it no more; nor in Fever (oblvns_s_2[fever_eff]: SKILL_NOT_ACTIVATABLE)
-        castCheck: ({ battle, unit }) => !unit.mem.toggled && !inFever(battle, unit),
+        // (kind 'switch', data `cast.toggle`; its two modes are the timbres, which the Fever keeps: not the engine's on / off)
+        ownModes: true,
+        // no automatic cast in Fever (oblvns_s_2[fever_eff]: SKILL_NOT_ACTIVATABLE)
+        castCheck: ({ battle, unit }) => !inFever(battle, unit),
         // the cast's clip (render): `_beginAnim "Skill_2_Trans_B"`, which the piano mode (S2_Atk) pairs to Skill_2_Trans_A
         castVariant: ({ unit }) => (unit.mem.timbre === 'organ' ? 'fromOrgan' : null),
-        onStart({ battle, unit }) {
-          startFeverIfFull(battle, unit);
-          unit.mem.toggled = !unit.mem.toggled;
-          // oblvns_s_2[switch]: a cast that sets the Fever off keeps the timbre (S2_Atk → S2_Fever, S2_AttackSpeed →
-          // S2_Fever_Mag), and the Fever's end gives that timbre's own mode back
-          if (inFever(battle, unit)) return;
-          unit.mem.timbre = unit.mem.timbre === 'piano' ? 'organ' : 'piano';
-          unit.mem.applyTimbre?.();
-          // the organ is a model form (charpack S2_AttackSpeed / S2_Fever_Mag: Idle→Skill_2_Idle_B, Attack→Skill_2_Loop_B;
-          // render/units.js FORMS); the piano is her S2 default mode (render anims `equip`)
-          unit.form = unit.mem.timbre === 'organ' ? 'organ' : null;
-          battle.fx('spGain', { x: unit.x, y: unit.y, id: unit.id, form: unit.form });
-        },
+        onStart: switchTimbre,
+        onEnd: switchTimbre,
       },
       // 残月的余响: range 3-21; each attack: 2 piano notes (phys) at the highest-RES enemy + 2 organ notes (arts) at the
       // highest-DEF one, attack@atk_scale each — each note its own spell, one hit (S3_GAP)
@@ -552,12 +555,10 @@ function sakiko(bb, chess, def) {
         // tier5.js) — ai.js performAttack never reads back a `beforeAttack` ctx.profile, so organ stayed phys and the
         // Fever double hit never happened. Re-applied when Battle._setupUnit resolves a fresh profile.
         unit.mem.timbre = 'piano';
-        unit.mem.toggled = false;
         // every deployment is a new character (`ToggleSkill.OnInit`: not toggled, her default mode): the piano again
         battle.on('deploy', (c) => {
           if (c.unit !== unit || c.move) return;
           unit.mem.timbre = 'piano';
-          unit.mem.toggled = false;
           unit.mem.timbreKey = null;   // (its buff went with her last life)
           if (unit.form) { unit.form = null; battle.fx('spGain', { x: unit.x, y: unit.y, id: unit.id, form: null }); }
           unit.mem.applyTimbre?.();

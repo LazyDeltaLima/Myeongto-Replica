@@ -105,8 +105,7 @@ export default {
           attack: { atkScale: num(b1.atk_scale, 1) },
           onAttack({ battle, unit }) { selfHeal(battle, unit, num(b1.hp_ratio)); },
         },
-        [S2]: {
-          kind: 'toggle',
+        [S2]: {   // (kind 'switch': data `cast.toggle`)
           mods: { batPct: batMod(b2.base_attack_time, chess), blockCnt: num(b2.block_cnt) },
         },
         [S3]: {

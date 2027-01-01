@@ -250,8 +250,7 @@ function whitw2(bb, chess, def) {
     // ATK +atk, her own shot in her own range, and the drones each on a random enemy standing still anywhere on the field
     // (`STAY_STILL_RANDOM`, the field-wide range) until it moves (Whitw2S1HitBehaviour) or falls; none standing still: home
     skchr_whitw2_1: {
-      kind: 'toggle',
-      mods: { atkPct: num(bb.atk) },
+      mods: { atkPct: num(bb.atk) },   // (kind 'switch': data `cast.toggle`)
       ...freeDrones({
         count: (unit) => 2 + alphaDrone(unit),
         pool: (battle) => battle.enemies, keep: staysStill,
@@ -387,11 +386,13 @@ function whitw2(bb, chess, def) {
           u.skill.gainSp(cfg.sp, 'talent');
         });
         // elite: 首次触发技能后攻击速度+10
-        battle.on('skillCast', ({ unit: u }) => {   // whitw2_e[attack_speed_up_after_skill] ON_SKILL_START
+        const honor = (/** @type {{ unit: Unit }} */ { unit: u }) => {
           if (!cfg.as || !sira(u) || u.mem.siracusaHonor === u.deploySeq) return;
           u.mem.siracusaHonor = u.deploySeq;
           battle.addBuff(u, { key: 'whitw2:honor', mods: { aspd: cfg.as } });
-        });
+        };
+        battle.on('skillCast', honor);   // whitw2_e[attack_speed_up_after_skill] ON_SKILL_START, ON_TOGGLE_SKILL_START
+        battle.on('skillToggle', honor);
       } },
     ],
   };

@@ -1,7 +1,7 @@
 // server/sim/skills.js — skill runtime: SP, charges, trigger rules, kinds, SkillSpec interpretation (DESIGN §5.6).
 //
 // SP types: 'time' (+spRecovery/s), 'attack' (+1 per attack), 'hurt' (+1 per hit taken), 'none'.
-// No SP gain while a duration/ammo/toggle skill is active or an instant one's skill ability is cast (_spHeld), or while the unit has the noSp flag (阻回: no SP gain of any
+// No SP gain while a duration/ammo/toggle skill is active (not a switch one) or an instant one's skill ability is cast (_spHeld), or while the unit has the noSp flag (阻回: no SP gain of any
 // kind — time, attack, hurt or granted). A stunned / frozen / levitated unit (canAct false) neither attacks nor casts, but
 // its time SP keeps recovering (PRTS: only 阻回 pauses the SP cooldown; 晕眩 does not — community report #18).
 // Charges (maxCharges > 1): SP fills to spCost → +1 charge (SP restarts) until charges == max (SP stays full); a cast spends
@@ -49,8 +49,12 @@
 // Kinds: duration (mods for `duration` s), ammo (mods until `ammo` attacks were made and the last one's cast is over: ammoSpent; optional duration cap),
 //   instant (onStart + optional one-shot attack override for the next attack), charges (= instant with charges),
 //   passive (always on from deployment, no SP; `affecting`: the client's skill is cast as the operator appears and its
-//   effect never ends, `BasicSkill.isAffecting` — a PassiveSkill has none), toggle (stays on until death once activated).
-// SkillSpec fields (all optional): kind, duration, ammo, spCost, initSp, charges, spType, trigger,
+//   effect never ends, `BasicSkill.isAffecting` — a PassiveSkill has none), toggle (stays on until death once activated: an endless buff),
+//   switch (data `cast.toggle`, whatever the kit says: the client's ToggleSkill — every cast flips `toggled`; the automatic operations never
+//   cast one that is on, so it stays on until its unit leaves, but another unit's TriggerSkill switches it off. Its ability is attached, not
+//   cast: no `isAffecting`, so the SP fills again meanwhile and `inUse` is false; `cast.toggle` 2 (AdvancedToggleSkill) is affecting while on and pays
+//   its SP as it goes off. Hooks: 'skillToggle' and 'skillSucceed', never 'skillCast' / 'skillStart' / 'skillEnd'. docs/rules/sim.md 「토글 스킬」).
+// SkillSpec fields (all optional): ownModes (bool: a 'switch' skill whose kit draws and applies its two modes: never `active`), kind, duration, ammo, spCost, initSp, charges, spType, trigger,
 //   castCheck(ctx) (→ bool: replaces the skill prefab's own target trigger, which the automatic operations search before a
 //   cast — the client's CastSkill.get_canCastCheck, `_trigger.Search`, read from data `cast.trig` (_trigFound); false: no cast
 //   whatever the rule says; of a 'replace' skill the search of its waiting attack too — hookSearch. A summon's trigger
@@ -151,7 +155,7 @@ export class SkillRuntime {
     const d = this.def;
     this.id = s.id ?? d.id ?? 'skill';
     this.name = s.name ?? d.name ?? '';
-    this.kind = s.kind ?? 'instant';
+    this.kind = d.cast?.toggle ? 'switch' : s.kind ?? 'instant';
     this.duration = Number.isFinite(+s.duration) ? +s.duration : (d.duration > 0 ? d.duration : 0);
     this.ammo = Math.max(0, Math.floor(+s.ammo || 0));
     this.baseSpCost = Math.max(0, Number.isFinite(+s.spCost) ? +s.spCost : (d.spCost ?? 0));
@@ -189,6 +193,7 @@ export class SkillRuntime {
     this.sp = 0;
     this.charges = 0;
     this.active = false;
+    this.toggled = false;         // a 'switch' skill is on
     this.timeLeft = 0;
     this.ammoLeft = 0;
     this.ammoMax = 0;             // ammo kind: the most bullets this activation held (snapshot's draining bar)
@@ -279,13 +284,17 @@ export class SkillRuntime {
 
   get ready() { return !this.noSkill && this.kind !== 'passive' && this.charges >= 1; }
 
-  get isTimed() { return this.kind === 'duration' || this.kind === 'ammo' || this.kind === 'toggle'; }
+  /** Its mods, range and attack hold while it is `active`, not for one cast. */
+  get isTimed() { return this.kind === 'duration' || this.kind === 'ammo' || this.kind === 'toggle' || this.kind === 'switch'; }
 
-  /** A timed skill that runs, or is cast and waits for its spell (_awaitSpell): not castable, its SP held. */
-  get running() { return this.isTimed && (this.active || !!this._spell); }
+  /** A timed skill that runs, or is cast and waits for its spell (_awaitSpell): not castable, its SP held. Never a 'switch' one (`toggled`). */
+  get running() { return this.isTimed && this.kind !== 'switch' && (this.active || !!this._spell); }
 
-  /** The skill is on, or cast and waiting for its spell: the client's `isAffecting` from ON_SKILL_START on, what a 'skillCast' listener asks. A passive is not. */
-  get inUse() { return this.kind !== 'passive' && (this.active || !!this._spell); }
+  /** The skill is on, or cast and waiting for its spell: the client's `isAffecting` from ON_SKILL_START on, what a 'skillCast' listener asks. A passive is not, nor a 'switch' skill that is on, but for an AdvancedToggleSkill. */
+  get inUse() {
+    if (this.kind === 'switch') return this.toggled && this.cast?.toggle === 2;
+    return this.kind !== 'passive' && (this.active || !!this._spell);
+  }
 
   /** The running skill's own mods, range and attack are on: not before the buff that ends a sequence group (`modsAfterCast`). */
   get modsOn() { return this.active && !this._castLost; }
@@ -332,6 +341,7 @@ export class SkillRuntime {
    */
   reset(carry = null) {
     this.active = false;
+    this.toggled = false;   // (`ToggleSkill.OnInit`: every deployment starts switched off)
     this.pending = false;
     this.timeLeft = 0;
     this.ammoLeft = 0;
@@ -480,7 +490,7 @@ export class SkillRuntime {
    */
   _spHeld() {
     if (this.cast?.spAffect) return false;
-    if (this.running) return true;
+    if (this.running || (this.kind === 'switch' && this.inUse)) return true;
     const u = this.unit;
     if (u.atkCastSkill) return true;
     if (this._castStage?.loose) return true;   // (the ability waits before its spell: _instantStrike)
@@ -547,7 +557,7 @@ export class SkillRuntime {
     const due = this._replaceTick();
     if (!u.canAct) return;
     if (!this.ready || u.s.flags.silence || u.s.flags.skillLock) return;
-    if (this.running) return;
+    if (this.running || this.toggled) return;
     // a MANUAL skill is cast by the automatic operations only (Battle._autoTriggerPass → autoTrigger)
     if (this.autoOp) return;
     // a cast "next attack" still waits for its attack: another charge now would be spent on the same attack
@@ -915,13 +925,14 @@ export class SkillRuntime {
 
   /**
    * The automatic operations may cast this skill now, its rule aside (`_DoDefaultCheck` and what `UseSkill` refuses): the
-   * unit on the field, able, out of its born state if the skill waits for that (_born), the skill ready, not silenced, not running, no cast waiting for its
+   * unit on the field, able, out of its born state if the skill waits for that (_born), the skill ready, not silenced, not running, not a
+   * 'switch' one that is on (`AutoChessBattleTrigger._CheckToggleSkill`), no cast waiting for its
    * attack, and an instant one past its unit's attack interval (nextCastAt).
    */
   get canAutoCast() {
     const u = this.unit;
     if (!u.alive || !u.deployed || u.hidden || !u.canAct || this._born()) return false;
-    if (!this.ready || u.s.flags.silence || u.s.flags.skillLock || this.running || this.pending) return false;
+    if (!this.ready || u.s.flags.silence || u.s.flags.skillLock || this.running || this.toggled || this.pending) return false;
     return this.isTimed || !!this.spec.attack || this.battle.time >= this.nextCastAt - 1e-9;
   }
 
@@ -1050,7 +1061,7 @@ export class SkillRuntime {
   onAboutToAttack() {
     if (this.autoCast) return false;   // (cast on its own tick: _trigCast)
     if (!this.ready || this.unit.s.flags.silence || this.unit.s.flags.skillLock) return false;
-    if (this.running) return false;
+    if (this.running || this.toggled) return false;
     if (this.rule === 'TAKE_DAMAGE' || this.rule === 'NEVER' || TICK_RULES.has(this.rule)) return false;
     if (this.autoOp || this.pending) return false;   // (a MANUAL skill: the automatic operations — autoTrigger)
     // (a skill read from the client: its skill ability's cooldown and action hold the next cast — _paceInstant)
@@ -1071,7 +1082,7 @@ export class SkillRuntime {
     // TAKE_DAMAGE (12) character the buff `autochess_trigger_skill[on_take_damage]`, whose ON_TAKE_DAMAGE node triggers the
     // skill (`_checkBeforeTrigger`); a hit the cast could not use is still seen by the next pass (_hurt)
     if (this.autoOp) this._hurt = true;
-    if (this.ready && !this.pending && !this.running && this.unit.canAct && !this.unit.s.flags.silence && !this.unit.s.flags.skillLock && !this._born()) this.activate('TAKE_DAMAGE');
+    if (this.ready && !this.pending && !this.running && !this.toggled && this.unit.canAct && !this.unit.s.flags.silence && !this.unit.s.flags.skillLock && !this._born()) this.activate('TAKE_DAMAGE');
   }
 
   /**
@@ -1129,6 +1140,7 @@ export class SkillRuntime {
    */
   get beginTime() {
     const c = this.cast;
+    if (this.toggled) return c && c.off > 0 ? Math.max(1, Math.round(c.off / TICK)) * TICK : 0;   // (the cast that switches it off: `_endAnim`)
     if (!c || c.mode !== 'state' || !(c.begin > 0)) return 0;
     return Math.max(1, Math.round(clipSide(this.unit, c).begin / TICK)) * TICK;
   }
@@ -1162,7 +1174,8 @@ export class SkillRuntime {
    */
   _spend(free = false) {
     this.castCharges = this.charges;
-    if (free) return;
+    // (`AdvancedToggleSkill.canSkipReduceSp`: switching it on costs nothing)
+    if (free || (this.cast?.toggle === 2 && !this.toggled)) return;
     const wasFull = this.charges >= this.maxCharges;
     this.charges--;
     if (this.maxCharges === 1 || wasFull) this.sp = 0;
@@ -1188,7 +1201,7 @@ export class SkillRuntime {
     b.awaitCast(this);
     this._enterSkillState({ action: begin });
     u.skillAnimUntil = Math.max(u.skillAnimUntil ?? -Infinity, b.time + SKILL_ANIM_WINDOW);
-    this._evOn(reason, begin);
+    if (!this.active) this._evOn(reason, begin);   // (a 'switch' skill going off: the view keeps its mode until it is off)
   }
 
   /** The begin clip of a cast, in its unit's tick: what cuts it. Its end comes in the coroutine turn (resumeCast). */
@@ -1201,7 +1214,7 @@ export class SkillRuntime {
     if (!u.canAct || /** @type {number} */ (u.skillStateUntil) < g.until - 1e-9) {
       this._begin = null;
       this._call('onBeginLost');
-      b._ev(['skill', u.id, 0]);
+      if (!this.active) b._ev(['skill', u.id, 0]);
     }
   }
 
@@ -1252,6 +1265,7 @@ export class SkillRuntime {
   /** The skill starts (activate, or the end of its begin clip — `begun`: its 'skill' on event went out with the cast). */
   /** @param {string} reason @param {boolean} [begun] */
   _startSkill(reason, begun = false) {
+    if (this.kind === 'switch') { this._switch(reason, begun); return true; }
     const u = this.unit;
     const b = this.battle;
     if (this.isTimed) {
@@ -1299,6 +1313,43 @@ export class SkillRuntime {
       else this._sendOff();
     }
     return true;
+  }
+
+  /**
+   * The cast of a 'switch' skill (the client's `ToggleSkill.DoCast`): off → on, its ability attached (the kit's `onStart`), or on → off, detached
+   * (`onEnd`). `Character.OnToggleSkillStart` raises ON_TOGGLE_SKILL_START, the hook 'skillToggle' — neither ON_SKILL_START nor ON_SKILL_FINISH —,
+   * then the cast succeeds. @param {string} reason @param {boolean} begun
+   */
+  _switch(reason, begun) {
+    const u = this.unit;
+    const b = this.battle;
+    const on = !this.toggled, own = !!this.spec.ownModes;
+    if (this.cast?.mode === 'state' && /** @type {number} */ (u.bornUntil) > b.time) u.bornUntil = b.time;
+    const turn = this._castTurn();
+    if ((on || own) && !begun) this._evOn(reason, 0, turn);
+    u.skillAnimUntil = b.time + SKILL_ANIM_WINDOW;
+    this._enterBuffState();
+    castFace(b, u, this.cast, this, turn);
+    if (on) {
+      this.toggled = true;
+      if (!own) this._timedOn();
+      this._call('onStart', { reason });
+    } else this._switchOff(reason);
+    if (own) b._ev(['skill', u.id, 0]);
+    if (b._hooks.skillToggle) b.emit('skillToggle', { unit: u, skill: this, on, reason });
+    b._buffCheck(u);   // OnToggleSkillStart (battle/status.js _buffCheck)
+    this._castSucceeds(reason);
+  }
+
+  /** A 'switch' skill goes off: by a cast (_switch), or with its unit. @param {string} reason */
+  _switchOff(reason) {
+    if (!this.toggled) return;
+    const shown = this.active;
+    this.toggled = false;
+    this.active = false;
+    this._call('onEnd', { reason });
+    this._removeMods();
+    if (shown) this.battle._ev(['skill', this.unit.id, 0]);
   }
 
   /**
@@ -1857,7 +1908,7 @@ export class SkillRuntime {
     const b = this.battle;
     // AK: attacks made by the skill (the "next attack" of an instant/charge skill, every attack of a running timed
     // skill — including the one that ends it) never recover attack-type SP ⇒ a cost-N skill fires every N+1 attacks.
-    const skillAttack = this.active && (this.isTimed || (!!usedOverride && this.pending));
+    const skillAttack = this.active && (this.isTimed ? this.kind !== 'switch' : !!usedOverride && this.pending);
     if (this.active && typeof this.spec.onAttack === 'function') {
       const fn = this.spec.onAttack;
       const ctx = this._ctx({ targets, noAmmo: !!noAmmo });
@@ -1908,6 +1959,7 @@ export class SkillRuntime {
    * fires — neither when onEnd re-activated the skill (the new cast owns both).
    */
   end(reason = 'end') {
+    if (this.kind === 'switch') { this._switchOff(reason); return; }
     if (!this.active || this.kind === 'passive' && reason !== 'death') return;
     const u = this.unit;
     const b = this.battle;

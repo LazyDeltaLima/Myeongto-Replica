@@ -11,8 +11,9 @@
 //   (`_disableWhenAttack`, `_OnOutputDamage`: also while off). While on, that damage has atk_scale × as an attack multiplier and stuns the target `stun` s.
 // - S1 知难而退 (AUTO, SP 9 / 8, 5 s): "携带此技能时阻挡数+1" (nothin_s_1[passive_block_cnt]); cast the moment his HP ratio is ≤ max_hp_ratio (its selector
 //   `_checkHpRatioCondition`, `_maxRatio`): 禁用 (flag disarm: abnormal 11), block count final ×0, taunt_level −1, hp_recovery_per_sec_by_max_hp_ratio.
-// - S2 阴晴圆缺 (MANUAL, duration −1): a toggle (`CastToggleSkill` with `_switchToMode` 2, begin clip Skill_2_Begin). This mode never closes it by itself
-//   (PRTS 卫戍协议/帮助 技能操作 「通常不会自动关闭技能」), so it runs until he leaves. As the begin clip ends one of nothin_s_2[a] / [b] / [c] by random, never the last one
+// - S2 阴晴圆缺 (MANUAL, duration −1): a toggle (`AdvancedToggleSkill` with `_switchToMode` 2, begin clip Skill_2_Begin). This mode never closes it by itself
+//   (PRTS 卫戍协议/帮助 技能操作 「通常不会自动关闭技能」), so it runs until he leaves, or another unit's buff casts it again (冻河 S2). Alone of the
+//   toggles it is affecting while it is on, costs no SP as it comes on and pays as it goes off (docs/rules/sim.md 「토글 스킬」). As the begin clip ends one of nothin_s_2[a] / [b] / [c] by random, never the last one
 //   of this deployment: ATK +atk and [a] 子虚 each damage first puts ATTACK_SPEED attack_speed on the target for 5 s (EXTEND, one stack), [b] 乌有 ASPD +attack_speed,
 //   [c] 子虚乌有 物理闪避 prob and block +block_cnt.
 
@@ -46,7 +47,7 @@ export default {
           onStart({ battle, unit }) { battle.releaseBlocked(unit); },
         },
         [S2]: {
-          kind: 'toggle',
+          // (kind 'switch', affecting while on: data `cast.toggle` 2)
           // (the engine starts it as Skill_2_Begin ends: data `cast.begin`, skills.js beginTime)
           onStart({ battle, unit }) {
             battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, k: 'nothin:s2' });

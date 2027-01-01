@@ -33,7 +33,7 @@ const LOR_IV = 0.1;
 
 /** BasicSkill.IsTriggerable of an ally's skill: on the field, able to act, not silenced, ready, not running, no cast waiting. @param {Unit} a */
 const triggerable = (a) => up(a) && !a.hidden && a.canAct && !a.s.flags.silence && !!a.skill && !a.skill.noSkill && a.skill.kind !== 'passive'
-  && a.skill.ready && !(a.skill.active && a.skill.isTimed) && !a.skill.pending;
+  && a.skill.ready && !a.skill.running && !a.skill.pending;
 
 /** @type {KitFns} */
 export default {

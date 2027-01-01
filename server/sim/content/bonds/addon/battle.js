@@ -523,7 +523,7 @@ function raidJump(battle, st, u, fullSp) {
  * @param {Battle} battle @param {AddonState} st @param {Unit} u
  */
 function raidSkillBuff(battle, st, u) {
-  const on = onField(u) && !!(u.skill && !u.skill.noSkill && (u.skill.active || u.skill.inUse));
+  const on = onField(u) && !!(u.skill && !u.skill.noSkill && (u.skill.kind === 'passive' ? u.skill.active : u.skill.inUse));
   const b = u.findBuff(KEY.raid);
   if (on && !b) battle.addBuff(u, { key: KEY.raid, mods: st.raidMods });
   else if (!on && b) battle.removeBuff(u, KEY.raid);
@@ -540,7 +540,7 @@ function raidPoll(battle, st) {
     if (type === 'PASSIVE' && !u.mem[RAID_SPAWN] && raidJump(battle, st, u, true)) continue;
     // a type other than null: it has a skill (raidSkillType)
     // (BasicSkill.IsAvailable → ownerCanUseSkill: no jump while stunned / frozen / asleep or silenced)
-    if ((type === 'MANUAL' || type === 'AUTO') && /** @type {SkillRuntime} */ (sk).ready && !/** @type {SkillRuntime} */ (sk).active && u.canAct && !u.s.flags.sleep && !u.s.flags.silence && !raidEnemyClose(battle, u) && raidJump(battle, st, u, true)) continue;
+    if ((type === 'MANUAL' || type === 'AUTO') && /** @type {SkillRuntime} */ (sk).ready && !/** @type {SkillRuntime} */ (sk).inUse && u.canAct && !u.s.flags.sleep && !u.s.flags.silence && !raidEnemyClose(battle, u) && raidJump(battle, st, u, true)) continue;
     const since = Math.max(u.attackEndAt ?? -Infinity, u.deployedAt ?? -Infinity, u.mem[KEY.raid] ?? -Infinity);
     if (battle.time - since >= idle - 1e-9) raidJump(battle, st, u, false);
   }

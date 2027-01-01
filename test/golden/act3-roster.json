@@ -3150,10 +3150,10 @@
         "enemy_1437_dsfull": [1,1,0,0,47124],
         "enemy_2135_shkrbt": [1,0,1,22606,348]
       },
-      "hooks": [1,136,6231,1475,1476,4068,5527,9530,112,125,263,258,0,28023,334,109,114,9,1,133,32,132,0],
+      "hooks": [1,136,6231,1475,1476,4068,5527,9530,112,125,261,256,0,28520,334,109,114,9,1,133,32,132,0],
       "events": {"atk":1509,"bounty":4,"castHit":19,"deploy":22,"die":116,"dmg":5524,"engage":10,"face":78,"fx":1932,"heal":68,"layer":32,"leak":9,"skill":521,"spawn":127,"status":1926,"swing":1767,"text":178,"tplfx":233,"voidHit":1},
       "fx": {"aoe":19,"burst":132,"devour":2,"drone":115,"droneBack":3,"enemySkill":30,"explode":29,"garrison":30,"heal":248,"kitHit":404,"logosExecute":36,"logosLexicon":92,"mantraGate":2,"meltdown":31,"mote":10,"motes":21,"palsy":149,"phase":1,"revive":18,"roadTiles":1,"shield":253,"stacks":192,"stone":18,"summon":1,"sunBurst":1,"talent":3,"teleport":1,"zone":90},
-      "snaps": "8084892d 48bf0c29 dde9730b e03542a5 a541d949 5b472e98 0f034079 3e32f201 ee561e72 88bb474b 916316bc 257a7b92 7572aee8 d567ef07 2965e98e 7b4da650 c8b9b67a 977b7527 3bc5df5f 60bea8b1 001531d8"
+      "snaps": "8084892d a1753e40 4bac4e8b 2cf1feb1 bf0814b3 1db72462 fe715204 e615531a d72a99fd e3cf99f8 17c1172d 6d831367 af023cb1 a520153e 10204fd3 010c2fe1 c22afcff c1bf5eb2 12f335ca fabf7368 0fe1aa65"
     },
     "roster-046": {
       "about": "pass 1 band 7: chess_char_6_15_a chess_char_6_14_a chess_char_6_16_a chess_char_6_20_a chess_char_6_04_b chess_char_6_13_a chess_char_6_17_a chess_char_6_18_a chess_char_6_19_a chess_char_6_01_b chess_char_6_02_b chess_char_6_03_b token_10069_mcnist_mcgraf token_10030_mlyss_wtrman token_10017_skadi2_dedant",
@@ -3279,10 +3279,10 @@
         "enemy_2002_bearmi_2": [1,0,1,0,0],
         "enemy_9006_actoxi": [51,1,49,43631,933498]
       },
-      "hooks": [1,152,6900,798,798,2139,2713,3690,21,144,71,69,4,11436,341,37,125,118,1,65,8,70,0],
+      "hooks": [1,152,6900,798,798,2139,2713,3690,21,144,69,68,4,11976,341,37,125,118,1,65,8,70,0],
       "events": {"atk":803,"bounty":1,"castHit":8,"deploy":25,"die":26,"dmg":2704,"engage":11,"face":22,"fx":1112,"heal":156,"layer":8,"leak":118,"skill":140,"spawn":140,"status":1182,"swing":919,"text":8,"tplfx":6,"voidHit":9},
       "fx": {"blink":2,"bondMilestone":1,"burst":70,"drone":153,"droneBack":11,"ember":2,"enemyShot":1,"garrison":6,"garrisonGrant":2,"heal":129,"kitHit":144,"logosLexicon":14,"mantraGate":2,"mote":46,"motes":85,"palsy":63,"phase":1,"shield":140,"stacks":122,"sunBurst":4,"talent":3,"undying":5,"zone":106},
-      "snaps": "03af7d63 6b0f049b aec3790e c8ac2f68 28cb1616 28aa5672 e976f638 de28ebda e7962898 c7e6e400 0aa998d7 6329b64f 9fe66193 556278a7 47c10626 5f5dbc5d 50c8e925 dde4e8b9 91a0cd08 908f456d e49b0d08 10952855 ee530277"
+      "snaps": "03af7d63 fe039e77 bf4d4837 5567b623 58be2f80 e543452d 65687226 baf0c2a0 0fdce8a1 1ea9cbf1 9eb76506 d6010062 2c5a7a42 3e0acd6e 7db75b5b 80f0cb84 0a1e7b40 49cb4c60 3924e365 21701d80 6ce641e1 548734a3 8cddb34f"
     },
     "roster-048": {
       "about": "pass 1 band 7: chess_char_5_05_b chess_char_6_20_b chess_char_5_02_b chess_char_5_03_b chess_char_5_04_b chess_char_5_06_b chess_char_5_08_b chess_char_6_17_b chess_char_6_18_b chess_char_6_19_b chess_char_5_01_b chess_char_5_07_b token_10030_mlyss_wtrman",
@@ -3535,10 +3535,10 @@
         "enemy_2017_csphts": [1,1,0,27,2000],
         "enemy_9010_acpupp": [15,1,7,71326,411355]
       },
-      "hooks": [1,137,5100,680,684,1221,1635,4384,80,119,24,22,0,17766,700,50,105,35,1,93,2,1,12],
+      "hooks": [1,137,5100,680,684,1221,1635,4384,80,119,22,21,0,18158,700,50,105,35,1,93,2,1,12],
       "events": {"atk":857,"bounty":2,"castHit":4,"deploy":29,"die":84,"dmg":1088,"engage":11,"face":35,"fx":677,"heal":345,"layer":2,"leak":35,"num":32,"skill":45,"spawn":125,"status":780,"swing":766,"tplfx":5,"voidHit":143},
       "fx": {"blink":1,"buff":1,"burst":1,"crit":5,"dodge":12,"ember":12,"enemySkill":4,"enemySkillEnd":1,"explode":13,"garrison":2,"kitHit":262,"lightning":38,"parry":117,"revive":10,"shield":19,"shieldBreak":17,"stacks":66,"storm":2,"summon":57,"sword":1,"telegraph":16,"thorns":20},
-      "snaps": "27edc3d4 7e5802f6 36b732db f5a3a3cd 4d9f90ff 3033e5fe 5280a3aa 086307dd 981db8eb 736c8624 75409dec b8bf91ff 778ddd95 bb1ef7c1 17fcd6f5 74ed804c 1f042d97"
+      "snaps": "27edc3d4 46409061 cbcc8bbe 09d1c0b0 e2d091df 4ce0aa62 d762f370 9c24f36c 038f5d7b bf4fb2f9 710938c2 beed7013 8bfee982 2a4d3525 85ad1087 8e09b84c 1ba8e68f"
     },
     "roster-052": {
       "about": "pass 2 band 5: chess_char_4_07_b chess_char_4_10_b chess_char_4_03_b chess_char_4_08_b chess_char_4_11_b chess_char_4_25_a chess_char_4_01_b chess_char_4_02_b chess_char_4_04_b chess_char_4_05_b chess_char_4_06_b chess_char_4_09_b token_10009_weedy_cannon",
@@ -3651,10 +3651,10 @@
         "enemy_1513_dekght": [1,1,0,27764,90276],
         "enemy_9028_acfncb": [1,1,0,242,10156]
       },
-      "hooks": [1,104,5700,1492,1493,2243,2430,4732,69,79,55,50,0,22653,3841,110,67,1,1,69,2,0,49],
+      "hooks": [1,104,5700,1492,1493,2243,2430,4732,69,79,50,47,0,23553,3841,110,67,1,1,69,2,0,49],
       "events": {"atk":1738,"bounty":5,"castHit":10,"deploy":34,"die":78,"dmg":1997,"engage":11,"face":79,"fx":812,"heal":759,"layer":2,"leak":1,"skill":105,"spawn":87,"status":560,"swing":1556,"tplfx":15,"voidHit":246},
       "fx": {"buff":1,"crit":32,"dodge":49,"enemyShot":7,"enemySkill":15,"enemySkillReady":20,"explode":97,"featherArrow":4,"garrison":2,"kitHit":146,"parry":116,"phase":3,"shield":33,"stacks":41,"summon":37,"sword":6,"telegraph":89,"thorns":114},
-      "snaps": "28936527 5400407d 4e520bfb a0fc3978 7d7bed95 2b366b79 b0429a5e 9aa441f7 0f091281 021f2989 4186ef03 d4c2de37 c031547f c8b92c1a 622a6bf8 dece5f12 7ca4feb7 bf810749 19b8fccd"
+      "snaps": "28936527 21b57434 f317970b ef7c66a0 8cd14681 3601518d bdd636de 3044f02a b521c208 9c2f06bb a5cbca77 d6eccadf 805aa400 8f2a65c8 e562fc0c ea3de1c7 60eb359a 7df87f77 cd2ad467"
     },
     "roster-054": {
       "about": "pass 2 band 5: chess_char_5_05_a chess_char_5_02_a chess_char_5_03_a chess_char_5_04_a chess_char_5_06_a chess_char_5_08_a chess_char_5_10_a chess_char_4_24_b chess_char_4_25_b chess_char_5_01_a chess_char_5_07_a chess_char_5_09_a",

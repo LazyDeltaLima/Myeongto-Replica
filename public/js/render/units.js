@@ -1148,7 +1148,7 @@ function bar(P, parent, color, alpha = 1) {
  * The records the views read, by the fields they read (the rest of each is `unknown`), and the views' own records.
  * @typedef {{ id: UnitId, uid?: number | null, kind?: string, side?: string, defId: string, spine?: string | null, avatar?: string | null,
  *   tier?: number, golden?: boolean, facing?: number, maxHp?: number, boss?: boolean, motion?: string, name?: string,
- *   dir?: string, x?: number, y?: number, walks?: unknown, skin?: unknown, form?: string | null, skillIndex?: number,
+ *   dir?: string, x?: number, y?: number, walks?: unknown, skin?: unknown, form?: string | null, skillIndex?: number, skillToggle?: number,
  *   chip?: unknown, diy?: { charId?: string } | null, color?: number, icon?: string | null, trapId?: string | null,
  *   [key: string]: unknown }} UnitInfo a view's unit as app.js hands it (UnitInfo, a prep piece's info, a pen figure)
  * @typedef {{ modelScale?: unknown, modelScaleY?: unknown, mirrorX?: unknown, giantBoss?: { sx?: unknown, off?: unknown } | null,
@@ -3357,7 +3357,7 @@ export class UnitView {
       } else if (lp) {
         // the bullet bar whenever the sim lists it (b.snap `ammo`, sim local-hud.js bulletView): a running ammo skill, or a
         // bullet-mode skill while it is affecting — a passive one (琳琅诗怀雅's coins) carries no UF.SKILL
-        const u = hudU(this.ctx), active = !!(this.flags & UF.SKILL) || this.lifeCast;
+        const u = hudU(this.ctx), active = (!!(this.flags & UF.SKILL) && !this.info.skillToggle) || this.lifeCast;
         const sp = this.spMax > 0 && !this.noSp ? clamp(this.sp / this.spMax, 0, 1) : null;
         const bar = shieldedBar(this.hp, this.maxHp, g * this.maxHp, /** @type {number} */ (this.barrier));
         lpBottom = /** @type {AllyBars} */ (this.lpBars).update(hs.x + sx, hs.y, u, { hp: showHp ? bar.hp : null, ghost: bar.ghost, split: bar.split, sp, cast: active, ammo: this.ammo, overload: this.overload, overloaded: this.overloaded }, this.ctx.assets);      }
@@ -3383,7 +3383,7 @@ export class UnitView {
     const spH = Math.max(2, bh * 0.6);
     let ready = false;
     if (showSp) {
-      const active = !!(this.flags & UF.SKILL) || this.lifeCast;
+      const active = (!!(this.flags & UF.SKILL) && !this.info.skillToggle) || this.lifeCast;
       const k = clamp(this.sp / this.spMax, 0, 1);
       ready = !active && k >= 0.999 && !this.isEnemy && !lp; // local patch: bullets, not a charged skill; no glow on the official bars
       const sy = cy + bh / 2 + spH / 2 + 1.5;

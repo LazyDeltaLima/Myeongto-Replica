@@ -44,7 +44,8 @@ function attacksInSkill(charId, i) {
   const h = makeBattle({ timeLimit: 900, autoFinish: false, seed: 5, flags: { dpPerSec: 0, dpMax: 999 },
     units: [{ uid: 1, diy: { slot: 'chess_char_5_diy1_a', charId, skillIndex: i, uniEquipId: null }, row: 9, col: 5 }] });
   h.step();
-  return h.unit(1).skill.kind !== 'instant';
+  const sk = h.unit(1).skill;
+  return sk.kind !== 'instant' && !sk.spec.ownModes;   // (`ownModes`: a toggle whose two modes are the kit's, 丰川祥子 S2)
 }
 
 test('a skill\'s attack is timed from the clip the view plays', () => {

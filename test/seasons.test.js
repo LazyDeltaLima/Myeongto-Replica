@@ -531,7 +531,7 @@ test('kits: an operator with only a 自选 kit, fielded as another season\'s che
     h.run(25);
     const sum = (list) => list.reduce((a, d) => a + (d.amount ?? 0), 0);
     const play = {
-      casts: h.hooksOf('skillStart').length,
+      casts: h.hooksOf('skillStart').length + h.hooksOf('skillToggle').length,
       dealt: sum(h.hooksOf('damaged').filter((d) => d.target?.side === 'enemy')),
       healed: sum(h.hooksOf('heal')),
       events: h.events.length,

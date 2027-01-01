@@ -165,7 +165,7 @@ describe('丰川祥子 S2 满月的舞会: a toggle the automatic operations cas
     h.step();
     const u = h.unit(1);
     const e = h.spawn('enemy_post', { pos });
-    return { h, u, e, casts: () => h.hooksOf('skillStart').filter((x) => x.unit === u).length };
+    return { h, u, e, casts: () => h.hooksOf('skillToggle').filter((x) => x.unit === u).length };
   };
   const timbre = (u) => u.buffs.filter((b) => b.key === 'oblvns:timbre').map((b) => b.mods);
 
@@ -244,7 +244,7 @@ describe('丰川祥子 S2 through the real match path', () => {
     assert.equal(u.def.charId, CHAR);
     let casts = 0, full = 0;
     const forms = new Set();
-    b.on('skillStart', (c) => { if (c.unit === u) casts++; });
+    b.on('skillToggle', (c) => { if (c.unit === u) casts++; });
     while (!b.finished && b.time < 200) {
       b.step();
       if (casts && u.alive && u.skill.ready) { full++; forms.add(u.form); }

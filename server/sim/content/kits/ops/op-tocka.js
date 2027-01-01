@@ -98,7 +98,7 @@ const continuous = (d) => Array.isArray(d.tags) && (d.tags.includes('dot') || d.
 /** A skill that is not passive (the selectors' AdvancedCharacterValidator `_hasSkill`, PASSIVE excluded). @param {Unit} a @returns {a is Unit & { skill: SkillRuntime }} */
 const activeSkill = (a) => !!(a.skill && !a.skill.noSkill && a.skill.kind !== 'passive');
 /** CheckCharSkillAvailable: the ally's skill could be cast now — ready, not running, no cast waiting. @param {Unit} a */
-const skillAvailable = (a) => activeSkill(a) && a.skill.ready && !(a.skill.active && a.skill.isTimed) && !a.skill.pending;
+const skillAvailable = (a) => activeSkill(a) && a.skill.ready && !a.skill.running && !a.skill.pending;
 /** BasicSkill.IsTriggerable: also on the field, able to act and not silenced. @param {Unit} a */
 const triggerable = (a) => up(a) && !a.hidden && a.canAct && !a.s.flags.silence && skillAvailable(a);
 /** CREATED_TIME_DES: the latest deployed first. @param {Unit} a @param {Unit} b */
@@ -252,7 +252,7 @@ function s2Apply(battle, src, a, b2, t1, t2, shot = false) {
 function s3Pick(battle, src) {
   const pool = alliesInGridOf(battle, src).filter((a) => a !== src && a.kind === 'op' && !own(a, S3_FX, src));
   pool.sort((a, b) => spRatio(b) - spRatio(a));
-  return pool.find((a) => activeSkill(a) && !a.skill.active) ?? pool.find(activeSkill) ?? pool[0] ?? null;
+  return pool.find((a) => activeSkill(a) && !a.skill.inUse) ?? pool.find(activeSkill) ?? pool[0] ?? null;
 }
 
 /** @param {Battle} battle @param {Unit} src @param {Unit} a @param {Bb} b3 @param {Bb | null} t2 @param {Unit | null} [from] */
@@ -389,13 +389,17 @@ export default {
           }, { owner: unit, priority: -100 });
         }
         if (sid === S2) {
-          battle.on('skillCast', (c) => {   // tocka_s2[trigger] ON_SKILL_START
+          const cast = (/** @type {{ unit: Unit }} */ c) => {
             const fx = c.unit && own(c.unit, S2_FX, unit);
             if (fx) s2Fire(battle, unit, c.unit, fx, b2, t1);
-          }, { owner: unit });
+          };
+          battle.on('skillCast', cast, { owner: unit });   // tocka_s2[trigger] ON_SKILL_START, ON_TOGGLE_SKILL_START
+          battle.on('skillToggle', cast, { owner: unit });
         }
         if (sid === S3) {
-          battle.on('skillCast', (c) => { if (c.unit && c.unit !== unit && own(c.unit, S3_FX, unit)) s3Fire(battle, unit, c.unit, b3, t1, hasT2); }, { owner: unit });
+          const cast = (/** @type {{ unit: Unit }} */ c) => { if (c.unit && c.unit !== unit && own(c.unit, S3_FX, unit)) s3Fire(battle, unit, c.unit, b3, t1, hasT2); };
+          battle.on('skillCast', cast, { owner: unit });   // tocka_s3[trigger], the same two
+          battle.on('skillToggle', cast, { owner: unit });
           // S3Passive ends with her: her S3 effect leaves every ally
           battle.on('death', (c) => {
             if (c.unit !== unit) return;

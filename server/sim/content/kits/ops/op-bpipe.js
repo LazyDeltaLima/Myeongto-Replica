@@ -66,7 +66,7 @@ export default withDefaults({
           const cfg = S.vanguardSp = { sp };
           battle.on('deploy', (c) => {
             const u = c.unit;
-            if (u.side !== 'ally' || u.kind !== 'op' || u.def?.profession !== 'PIONEER' || !u.skill || (u.skill.active && u.skill.isTimed)) return;
+            if (u.side !== 'ally' || u.kind !== 'op' || u.def?.profession !== 'PIONEER' || !u.skill || u.skill.running) return;
             u.skill.gainSp(cfg.sp, 'init');
           });
         } },

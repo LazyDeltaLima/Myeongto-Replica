@@ -960,6 +960,7 @@ registration order. `battle.off(handle)` / `battle.off(name, fn)` / `battle.offO
 | `skillCast` | `{ unit, skill, reason }` | the skill ability's cast starts (the client's ON_SKILL_START), before its damage (a buff it must have): for a skill that takes the unit's next attack, as that attack's swing starts, else before `onStart`. Not a passive skill, but for one cast by the deployment itself (`affecting`) |
 | `skillSucceed` | `{ unit, skill, reason }` | the cast succeeded (the client's ON_SKILL_CAST_SUCCEED): right after the SP is spent, also for a skill that waits for the unit's next attack; after `skillCast` and `onStart` for a cast that casts its ability at once (docs/rules/sim.md 「스킬의 시작을 알리는 훅 셋」) |
 | `skillStart` / `skillEnd` | `{ unit, skill, reason }` | `skillStart` is the sim's own "the skill's effect has started" (after `onStart`) — for a timed skill whose ability is a buff ability (`cast.buff`) that is its spell, a frame after `skillCast` / `skillSucceed` (`skill.running` / `skill.inUse` hold from the cast, `skill.active` from the spell), no client event: mutate `skill.ammoLeft` / `skill.timeLeft` in skillStart (bullets added there raise `skill.ammoMax`, the ammo bar's full mark) |
+| `skillToggle` | `{ unit, skill, on, reason }` | a `switch` skill was cast, on or off (the client's ON_TOGGLE_SKILL_START); such a skill raises no `skillCast` / `skillStart` / `skillEnd` |
 | `ammoUsed` | `{ unit, left, skill }` | per ammo consumed |
 | `spGain` | `{ unit, amount, reason:'time'|'attack'|'hurt'|'init'|…, skill }` | mutable `amount` (time gains fire every tick) |
 | `beforeStatus` | `{ source, target, status, duration, value, cancel }` | set `cancel` (e.g. 浓缩嗅盐) |
@@ -1113,7 +1114,9 @@ instance) and skip `'counter'` / `'reflect'` damage. When the guard trips, the l
   flag (阻回: "停止并阻止任意形式的技力回复"; the operators' 凋亡 burst, §3).
 - Kinds: `duration` (mods for `duration` s), `ammo` (mods until `ammo` attacks were made and the last one's cast has ended — the data's `ammoEnd` —, optional duration cap),
   `instant` (onStart + optional one-shot attack override applied to the next attack), `charges` (instant with charges),
-  `passive` (always on from deployment, no SP), `toggle` (stays on until death once activated).
+  `passive` (always on from deployment, no SP), `toggle` (stays on until death once activated),
+  `switch` (data `cast.toggle`, the client's ToggleSkill: a cast flips it; on, it is no skill period and its SP fills again —
+  docs/rules/sim.md 「토글 스킬」).
 - Timed deployment skills use `duration`, `activateOnDeploy: true`, `spCost: 0`, `spType: 'none'`, `trigger: 'NEVER'`.
   Landing state is set before `reset()` synchronously calls `activate('deploy')`; for a skill whose buffs wait for no spell `skillStart` precedes the `deploy`
   hooks. Each deployment grants and consumes one charge. Duration end clears effects and fires `skillEnd('duration')`;

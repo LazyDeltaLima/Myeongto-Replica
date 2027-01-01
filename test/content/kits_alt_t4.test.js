@@ -1213,7 +1213,7 @@ test('银灰 S1 强力击·γ型: every 4th attack deals atk_scale; S2 雪境生
     h.spawn('enemy_dummy', { pos: [10, 5] });
     u.skill.gainSp(1000);
     assert.ok(h.runUntil(() => u.skill.active, 5));
-    assert.equal(u.skill.kind, 'toggle');
+    assert.equal(u.skill.kind, 'switch');
     assert.equal(u.rangeKeys.length, s2.rangeGrid.length, 'smaller range');
     assert.ok(n0 > u.rangeKeys.length);
     approx(u.s.def, u.base.def * (1 + s2.bb.def), 1e-6);
