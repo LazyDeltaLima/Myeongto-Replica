@@ -6507,7 +6507,8 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   `hit` 훅이 아니라 `'damaged'`·`'voidHit'` 훅에서 같은 처리기를 돌린다(`'voidHit'`은 `voided` — 무적·수면·처리기 취소·회피·限伤).
 - 취소된 수정자에서 안 도는 것(2026-12-14 공식 클라에서 확인): `Entity.ApplyModifier`는 대상 `_OnApplyingModifier` 뒤 수정자가 취소되지 않았을 때만
   출처 `OnBeforeTargetApplyModifier`(ON_BEFORE_TARGET_APPLY_MODIFIER) → 게임 모드 검사 → `DoApplyModifier` → 대상 `OnAppliedModifier`(ON_APPLIED_MODIFIER)를
-  부른다. 그래서 이 둘에 단 그래프는 회피·무적·수면·처리기 취소된 타격에 안 돈다.
+  부른다. 그래서 이 둘에 단 그래프는 회피·무적·수면·처리기 취소된 타격에 안 돈다. 앞의 것은 엔진의 훅 `beforeApply`(`damage.js`, 2027-01-01)다: 보호막이 다 막은
+  타격에도 안 돌고(`BlockDamage`가 취소), 체력이 줄기 전이라 그 타격에 쓰러지는 적과 限伤이 취소하는 타격에는 돈다.
 - 키트 `'damaged'` 처리기 ①(이름 a~h, 2026-12-14, 버프 템플릿·프리팹으로 가림 — 공식 클라에서 확인). 같은 처리기를 `'voidHit'`에도 거는 공용 도우미는
   `kits/shared/tier1.js onDamagedOrVoid`(`'voidHit'`은 `amount` 0·`why`를 단 `damaged` 꼴로, `invulnerable: false`면 무적·수면 것은 건너뜀). ① `'voidHit'`에도:
   아오스타(`char_346_aosta`) 재능 출혈(`aosta_t_1` `_additiveActiveBuffs`), 아스카론(`char_4132_ascln`) 재능 1 死亡拘审(`ascln_t_1` ON_OUTPUT_DAMAGE — 보호막이 다 받은 타격의 `amount > 0` 검사도 뺌),
@@ -6552,7 +6553,7 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   CCR-Y SP(`logos_equip_003[sp]` = `v035_common_addsp` ON_CALCULATE_DAMAGE). ③ 처리기 밖에서 함께 고친 것: 메커니스트(`char_4230_mcnist`) S2 보호막 폭발의
   전율은 `AOEDamage`의 `_buffs`(`disarmed_combat`)라 피해보다 먼저 붙는다(`Nodes.AOEDamage._DoAoeBuffAndDamage`) — 전에는 회피한 적을 뺐다. 뮤엘시스
   (`char_249_mlyss`) S3 원거리 유동체의 속박은 `mlyss_s_3[token_buff_range]` ON_ABILITY_SPELL_ON(공격 능력을 쏠 때 주 대상에)이라 피해가 아니라 공격(`'attack'`)에서 —
-  전에는 맞은 타격 뒤. 그대로 둔 것: ON_BEFORE_TARGET_APPLY_MODIFIER인 이네스 재능 1·나란투야(`char_4138_narant`) 재능 1 훔치기·님프 재능 1, ON_APPLIED_MODIFIER인 나란투야 LPS-Y 「다치지 않음」,
+  전에는 맞은 타격 뒤. 그대로 둔 것: ON_BEFORE_TARGET_APPLY_MODIFIER인 나란투야(`char_4138_narant`) 재능 1 훔치기·님프 재능 1(이네스 재능 1은 2027-01-01부터 `beforeApply`), ON_APPLIED_MODIFIER인 나란투야 LPS-Y 「다치지 않음」,
   피해 값·HP를 보는 이프리트(`char_134_ifrit`) BLA-D·디아만테 S1·로고스 CCR-Δ·뮤엘시스 TAC-D·탈룰라(`char_4247_oxi`) 재능 1·쥐(`char_4221_ju`) 재능 1, 보호막 흡수(`BlockDamage`는 취소된 수정자에 안 함)를 보는 페넌스
   재능 1 이펙트·머드락(`char_311_mudrok`) 층·메커니스트 보호막, 피해 0이 아닌 것만이라는 PRTS 备注의 리스캄(`char_107_liskam`) 재능, 이미 `'voidHit'`을 단 미니멀리스트(`char_4054_malist`)·리(`char_322_lmlee`) S2.
 - 키트 `'damaged'` 처리기 ③(이름 p~z·대역·공용, 2026-12-14, 버프 템플릿·프리팹으로 가림 — 공식 클라에서 확인). ① `'voidHit'`에도(`onDamagedOrVoid`, 무적·수면 포함):
@@ -6825,6 +6826,12 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   - 출혈의 피해(`enemy_nhstlk_t[bleeding]`)와 '폼페이'의 화상(`periodic_magic_damage`)은 `NoSourceDamage`라 출처가 없다. 출혈은 `_isUndeadable`이라 마지막 HP 1은 남긴다(임계의 부여 카드 `출혈`도 같은 모듈). 전에는 그 적이 출처였고 출혈로도 쓰러졌다.
   - 튀는 탄(`ChainLightningHitBehaviour`, 함락의 제사장·살카즈 후예 체인 캐스터 `enemy_1225_dkmage`)은 첫 대상이 피해도 튄다: `ChainedSelector`가 튈 대상을 피해 결과와 상관없이 모두 고른다. 전에는 첫 타격이 맞아야 튀었다.
   - 코드: 적의 평타는 프로필 `onHitStatus`·`onEachHit`(`ai.js enemyHit`), 그 밖의 공격 버프는 `archetypes.js beforeHit`(계산 앞의 `hitOut`)이다. 무적인 대상과 빗나간 공격에도 붙는다(2026-12-27, 위 「명중률 감소는 한 우선순위에서 굴린다」). 재발 방지: `test/content/enemy_buffs_first.test.js`(자폭·子代·고치의 독은 이 시험에 없음).
+- **이네스의 훔치기**(2027-01-01, 공식 클라에서 확인 — 버프 템플릿 `ines_t_1`·`ines_s_2`, 프리팹의 `StealAttributeAbility` 둘, 버프 표 `steal_attr_target[atk]`·`[attack_speed]`):
+  - 재능 1(속박·공격력 훔치기·소리)과 S2의 공격 속도 훔치기는 출처의 ON_BEFORE_TARGET_APPLY_MODIFIER다(훅 `beforeApply`). 피해가 들어가기 전이라 첫 피해로 쓰러지는 적과 限伤이 취소하는 타격에도 걸리고, 회피하거나 보호막이 다 막은 타격에는 안 걸리며 「첫 피해」로 세지도 않는다(전: 피해 뒤, 보호막이 다 막은 타격에도 걸림).
+  - 훔친 공격력은 이네스 쪽도 적 쪽도 최종 가산(`atkFinal`, `_formulaType` 2)이라 공격력 % 버프가 곱해지지 않는다(전: 곱해짐).
+  - 적이 잃는 것은 능력치마다 하나, 가장 큰 것만이다(`priorityBBKeys`): 이네스 둘이 같은 적을 훔쳐도 한 번 줄고, 얻는 것은 둘 다 얻는다(전: 두 번 줄어듦).
+  - S2: 잃는 양의 상한은 적마다 따로, 얻는 양은 그 합(같은 상한)이다(전: 이네스가 상한을 채우면 다른 적에게서 더 안 훔침). 훔치기와 배치 코스트는 공격만이 아니라 스킬 중 이네스가 주는 피해마다이고(`IsDamage`뿐), 코스트는 ON_OUTPUT_DAMAGE라 피한 타격에도 준다(전: 공격마다, 쏠 때).
+  - 재발 방지: `test/content/kits_t4.test.js` 「伊内丝 偷取 …」 둘.
 - **이네스 S1 '그림자 습격'**(2026-12-26, 공식 클라에서 확인): 배치 코스트와 지속 피해(`ines_s_1[damage]`)는 탄의 버프라 피해보다 먼저 붙고, 피한 타격과 쓰러뜨리는 타격도 준다. 지속 피해의 값은 붙는 순간의 공격력으로 정해지고(전: 초마다 그때의 공격력), 첫 피해는 0.9초, 그 뒤 1초마다다(전: 1초). `independentCharacterSource`가 없는 EXTEND라 적마다 하나다: 다른 이네스가 다시 걸면 처음 것의 시간과 값만 바뀐다(전: 이네스마다 따로). 재발 방지: `test/content/kit_auras.test.js`.
 - 재발 방지: `test/content/active_buffs_first.test.js`(위 스킬을 첫 타격의 계산 때 적의 능력치로, 엔진·맹약·키트의 상태는 그 타격 때 붙어 있는지로 본다), `test/content/items_act3_battle.test.js`(쓰러지는 적의 상태), `test/content/tokens_devices.test.js`(포탑).
 

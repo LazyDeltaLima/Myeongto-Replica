@@ -14,7 +14,8 @@
 //   → 'hpDamage' hook (what passed the shields; handlers may only lower `amount`: the 伤判效果 that act after a
 //   barrier — 煌's 紧急除颤 HP floor, 左乐's 庇护 re-applied after his 行险 barrier; 愧悔魂灵圣杯's share, the last of a
 //   hurt enemy's ON_TAKE_DAMAGE graphs; `mul`: a DamageScale of the source's ON_BEFORE_TARGET_APPLY_MODIFIER, which comes
-//   after all of them — 维娜·维多利亚's second module) → 限伤 (leaders in boss / hidden battles: a hit of ceil(final) ≥ BOSS_HIT_LIMIT
+//   after all of them — 维娜·维多利亚's second module) → 'beforeApply' hook (that event itself: the hit is not cancelled and
+//   about to be applied — not after a dodge, a cancel or a shield that took all of it; beforeApply) → 限伤 (leaders in boss / hidden battles: a hit of ceil(final) ≥ BOSS_HIT_LIMIT
 //   is cancelled — 休闲: lands as BOSS_HIT_LIMIT — see leaderHitLimit; the client's game-mode OnEntityApplyModifier,
 //   which Entity.ApplyModifier calls after the target's ON_TAKE_DAMAGE graphs) → HP loss (boss pool routing)
 //   → 'damaged' hook → SP-on-hurt / TAKE_DAMAGE trigger → fatal/kill.
@@ -834,6 +835,18 @@ function countedNumber(battle, source, target, dmg) {
 }
 
 /**
+ * The 'beforeApply' event: the source's ON_BEFORE_TARGET_APPLY_MODIFIER, which `Entity.ApplyModifier` runs once the target's
+ * ON_TAKE_DAMAGE graphs left the hit uncancelled (`BlockDamage` cancels one it takes whole) and before the game mode's 限伤
+ * and the HP loss: what it puts on is there before a killing hit kills. Returns whether the target still stands.
+ * @param {Battle} battle @param {Unit | null} hs @param {Unit} target @param {DamageInfo} dmg @param {Unit | null} source
+ */
+function beforeApply(battle, hs, target, dmg, source) {
+  if (!battle._hooks.beforeApply) return true;
+  battle.emit('beforeApply', { source: hs, target, dmg, credit: source });
+  return target.alive && target.deployed;
+}
+
+/**
  * Full damage pipeline. Returns the HP actually removed (0 when dodged/cancelled/absorbed).
  * @param {Battle} battle @param {Unit | null} source @param {Unit | null} target @param {DamageIn} dmgIn
  * @returns {number}
@@ -896,7 +909,11 @@ function resolveDamage(battle, source, target, dmg) {
   if (ts.flags.hitCount || ts.flags.hitCountArts) {
     const counts = ts.flags.hitCount || type === 'arts' || type === 'true';
     const left = absorbShields(battle, target, counts ? 1 : 0, type);
-    if (left > 0 || !counts) countedNumber(battle, source, target, dmg);
+    if (left > 0 || !counts) {
+      countedNumber(battle, source, target, dmg);
+      // (the client refuses a damage type, or makes it 1 HP, in DoApplyModifier: after the event; `hitReplaced`: cancelled before it)
+      if (!target.mem.hitReplaced && !beforeApply(battle, hs, target, dmg, source)) return 0;
+    }
     return landHit(battle, source, target, left, dmg);
   }
   let final = calculated(source, target, dmg);
@@ -909,11 +926,12 @@ function resolveDamage(battle, source, target, dmg) {
     if (!target.alive || !target.deployed) return 0;
     final = Number.isFinite(tctx.amount) && tctx.amount > 0 ? tctx.amount : 0;
   }
-  /** @type {{ key?: string, first?: boolean }} */
+  /** @type {{ key?: string, first?: boolean, whole?: boolean }} */
   const lpShield = {}, lpBefore = final; // local patch: a forced number stopped by a shield → blue / BLOCK (local-hud.js)
   final = absorbShields(battle, target, final, type, lpShield);
   if (final !== value) numberLeft(dmg, final);
   if (lpBefore > 0 && !(final > 0)) {
+    lpShield.whole = true;
     if (lpShield.first) dmg.cancelFirst = true;
     blockedEvent(battle, target, lpBefore, dmg.lpNum, lpShield.key ?? null);
   }
@@ -924,6 +942,7 @@ function resolveDamage(battle, source, target, dmg) {
     if (Number.isFinite(hctx.amount)) final = Math.max(0, Math.min(final, hctx.amount));
     if (Number.isFinite(hctx.mul) && hctx.mul > 0) final *= hctx.mul;   // (the source's ON_BEFORE_TARGET_APPLY_MODIFIER, after the target's graphs)
   }
+  if (!lpShield.whole && !beforeApply(battle, hs, target, dmg, source)) return 0;
   // 限伤 on what the ON_TAKE_DAMAGE graphs left (header; the client's game-mode OnEntityApplyModifier comes after the
   // target's _OnApplyingModifier): a leader's hit of ≥ BOSS_HIT_LIMIT in a boss / hidden battle is cancelled before it
   // reaches the HP — what ran before it (the attack, its SP, `hit` hook effects, shields, a 愧悔魂灵圣杯's share,

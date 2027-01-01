@@ -18,6 +18,12 @@ import { onDamagedOrVoid, namedRec, shotCollider } from '../shared/tier1.js';
 const RECALL = 'projectile_chr_ines_guard_back';
 /** S1's DoT: its first damage, s, the next ones each second (ines_s_1[damage]: `firstTriggerInterval`, `triggerInterval`). */
 const BLEED_FIRST = 0.9;
+/**
+ * 偷取 (StealAttributeAbility): a target's loss is the client's buff `steal_attr_target[atk]` / `[attack_speed]`, one on at a time
+ * per attribute whoever steals, the largest (`priorityBBKeys`); loss and gain are FINAL_ADDITION (`_formulaType` 2), so no
+ * percentage scales the ATK. Each target's loss stops at the maximum, the gain is their sum, at most the same maximum.
+ */
+const STOLEN_ATK = 'steal_attr_target[atk]', STOLEN_ASPD = 'steal_attr_target[attack_speed]';
 
 export default withDefaults({
   // ===== 伊内丝 (agent) S2 暗夜无明 — stealth, +ATK, +1 DP & steal ASPD per attack; talents 影织 / 影哨
@@ -29,11 +35,11 @@ export default withDefaults({
     const tb = def.traitBb || {};
     const g = grid(def.skill?.rangeGrid);
     const step = num(bb['attack@steal_atk_speed'], 5), maxSteal = num(bb['attack@steal_atk_speed_max'], 50);
-    const S3 = isSel(def, 'skchr_ines_3');
+    const S2 = isSel(def, 'skchr_ines_2'), S3 = isSel(def, 'skchr_ines_3');
     const clearAspd = (/** @type {Battle} */ battle, /** @type {Unit} */ unit) => {
       for (const id of unit.mem.inesAspdVictims || []) { const e = battle.unitById(id); if (e) battle.removeBuff(e, `ines:aspd:${unit.id}`); }
       unit.mem.inesAspdVictims = [];
-      unit.mem.inesAspd = 0;
+      unit.mem.inesAspd = 0;   // (the sum of the targets' losses)
       battle.removeBuff(unit, 'ines:aspdGain');
     };
     const s3Dur = num(def.skill?.duration, 11);
@@ -115,39 +121,27 @@ export default withDefaults({
           flags: { stealth: true },
           targeting: g ? { rangeGrid: g } : undefined,
           onStart({ battle, unit }) { clearAspd(battle, unit); battle.fx('stealth', { x: unit.x, y: unit.y, id: unit.id }); },
-          onAttack({ battle, unit }) { battle.addDp(unit.ownerId, num(bb.cost, 1)); battle.headText(unit, 'cost', num(bb.cost, 1)); },
-          onHit({ battle, unit, target }) {
-            if (!target || !target.alive || target.side !== 'enemy') return;
-            const room = maxSteal - (unit.mem.inesAspd ?? 0);
-            if (room <= 0) return;
-            const s = Math.min(step, room);
-            unit.mem.inesAspd = (unit.mem.inesAspd ?? 0) + s;
-            const key = `ines:aspd:${unit.id}`;
-            const cur = target.findBuff(key);
-            battle.addBuff(target, { key, mods: { aspd: (cur?.mods?.aspd ?? 0) - s }, source: unit });
-            if (!(unit.mem.inesAspdVictims ||= []).includes(target.id)) unit.mem.inesAspdVictims.push(target.id);
-            battle.addBuff(unit, { key: 'ines:aspdGain', mods: { aspd: unit.mem.inesAspd } });
-          },
           onEnd({ battle, unit }) { clearAspd(battle, unit); },
         },
       },
       talents: [
         { install(battle, unit) { // 影织: first damage on each enemy → bind 5 s + steal 90 ATK until it dies or Ines leaves
+          // (ines_t_1 ON_BEFORE_TARGET_APPLY_MODIFIER: before a killing hit kills, not for one a shield takes whole)
           unit.mem.woven = new Set();
           unit.mem.atkVictims = [];
           const refresh = () => {
             unit.mem.atkVictims = unit.mem.atkVictims.filter((/** @type {number} */ id) => battle.unitById(id)?.alive);
             const gain = Math.min(num(t0.steal_atk_max, Infinity), num(t0.steal_atk, 90) * unit.mem.atkVictims.length);
-            if (unit.alive) { if (gain > 0) battle.addBuff(unit, { key: 'ines:atkGain', mods: { atkFlat: gain } }); else battle.removeBuff(unit, 'ines:atkGain'); }
+            if (unit.alive) { if (gain > 0) battle.addBuff(unit, { key: 'ines:atkGain', mods: { atkFinal: gain } }); else battle.removeBuff(unit, 'ines:atkGain'); }
           };
-          battle.on('damaged', (c) => {
+          battle.on('beforeApply', (c) => {
             const e = c.target;
-            if (c.source !== unit || !unit.alive || e.side !== 'enemy' || c.type === 'element' || unit.mem.woven.has(e.id)) return;
+            if (c.source !== unit || !unit.alive || e.side !== 'enemy' || unit.mem.woven.has(e.id)) return;
             unit.mem.woven.add(e.id);
-            if (!e.alive) return;
             // ines_t_1[enemy][unmove]: its audioSignal comes with its effect (ON_BUFF_SHOW_EFFECT), and a bind-immune enemy's ends as it starts
             const bound = battle.applyStatus(e, 'bind', { duration: num(t0.duration, 5), source: unit });
-            battle.addBuff(e, { key: `ines:atkSteal:${unit.id}`, mods: { atkFlat: -num(t0.steal_atk, 90) }, source: unit });
+            const atk = num(t0.steal_atk, 90);
+            battle.addBuff(e, { key: `ines:atkSteal:${unit.id}`, mods: { atkFinal: -atk }, source: unit, group: STOLEN_ATK, groupPrio: autoPriority(atk) });
             unit.mem.atkVictims.push(e.id);
             refresh();
             battle.fx('shadowWeave', { x: e.x, y: e.y, id: e.id, ...(bound ? { k: 'ines:t1' } : null) });
@@ -201,14 +195,29 @@ export default withDefaults({
           // where the talent's 影哨 stays (every leave but an expiry), for the recall of the next deployment
           // (priority 20: recorded before 不屈's redeploy at death priority 10 starts the next deployment's S3 and its recall)
           battle.on('death', (c) => { if (c.unit === unit && c.reason !== 'expired') unit.mem.inesSentryAt = { x: unit.x, y: unit.y }; }, { owner: unit, priority: 20 });
-          // 技能期间每对一个敌人造成伤害就获得1点部署费用 — ines_s_3 ON_OUTPUT_DAMAGE ModifyCost: before the target can cancel
-          // the damage, so a dodged one, one a shield takes whole or one on a 无敌 / 沉睡 enemy gives it too ('voidHit')
+        }
+        if (S2 || S3) {
+          // 每次攻击获得1点部署费用 / 技能期间每对一个敌人造成伤害就获得1点部署费用 — ines_s_2, ines_s_3 ON_OUTPUT_DAMAGE ModifyCost, any
+          // damage of hers as it lands while the skill runs: before the target can cancel it, so a dodged one, one a shield takes
+          // whole or one on a 无敌 / 沉睡 enemy gives it too ('voidHit')
           onDamagedOrVoid(battle, unit, (c) => {
             if (c.source !== unit || c.target.side !== 'enemy' || c.type === 'element' || !unit.skill?.active || !(unit.skill.timeLeft > 0)) return;
             battle.addDp(unit.ownerId, num(bb.cost, 1));
             battle.headText(unit, 'cost', num(bb.cost, 1));
           });
         }
+        // S2's 偷取: ines_s_2 ON_BEFORE_TARGET_APPLY_MODIFIER, any damage of hers the target did not cancel while the skill runs
+        if (S2) battle.on('beforeApply', (c) => {
+          const e = c.target;
+          if (c.source !== unit || e.side !== 'enemy' || !unit.skill?.active || !(unit.skill.timeLeft > 0)) return;
+          const key = `ines:aspd:${unit.id}`;
+          const had = -(e.findBuff(key)?.mods?.aspd ?? 0), lost = Math.min(maxSteal, had + step);
+          if (!(lost > had)) return;
+          battle.addBuff(e, { key, mods: { aspd: -lost }, source: unit, group: STOLEN_ASPD, groupPrio: autoPriority(lost) });
+          if (!(unit.mem.inesAspdVictims ||= []).includes(e.id)) unit.mem.inesAspdVictims.push(e.id);
+          unit.mem.inesAspd = (unit.mem.inesAspd ?? 0) + lost - had;
+          battle.addBuff(unit, { key: 'ines:aspdGain', mods: { aspd: Math.min(maxSteal, unit.mem.inesAspd) } });
+        }, { owner: unit });
         // module (elite): the first retreat's redeploy time is 35 % shorter
         const rt = num(tb.respawn_time, 0);
         if (!rt) return;

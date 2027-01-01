@@ -8,6 +8,7 @@ import { chessKitsOfTier } from '../helpers/chessKits.js';
 import { KITS } from '../../server/sim/content/kits/index.js';
 import { absoluteRangeKeys } from '../../server/sim/targeting.js';
 import { COLS } from '../../server/sim/constants.js';
+import { BOSS_HIT_LIMIT } from '../../shared/constants.js';
 
 const kits = chessKitsOfTier(4);
 
@@ -147,7 +148,7 @@ test('伊内丝 S2: stealth, ATK +60 %, +1 DP per attack, steals ASPD (restored 
   h.run(0.3);
   assert.ok(noisy(h, 'statusApplied').some((c) => c.target === e && c.status === 'bind' && c.duration === t0.duration), 'bind 5 s');
   approx(e.s.atk, e.base.atk - t0.steal_atk, 1e-9, 'enemy ATK stolen');
-  assert.equal(u.findBuff('ines:atkGain').mods.atkFlat, t0.steal_atk);
+  assert.equal(u.findBuff('ines:atkGain').mods.atkFinal, t0.steal_atk, 'a 最终加算: no percentage scales it');
   assert.ok(e.findBuff(`ines:sentry:${u.id}`)?.flags?.reveal, 'reveal aura');
   approx(e.findBuff(`ines:sentry:${u.id}`).mods.moveMul, 1 + t1.move_speed, 1e-9);
   assert.ok(h.runUntil(() => u.skill.active, 60));
@@ -173,6 +174,87 @@ test('伊内丝 S2: stealth, ATK +60 %, +1 DP per attack, steals ASPD (restored 
   h.run(1);
   assert.ok(e.findBuff(`ines:sentry:${u.id}`), 'sentry aura persists');
   checkInvariants(h.b);
+});
+
+// docs/rules/sim.md 「이네스의 훔치기」: ines_t_1 / ines_s_2 run on ON_BEFORE_TARGET_APPLY_MODIFIER (the 'beforeApply' hook)
+test('伊内丝 偷取: before the hit is applied (a killing one, one 限伤 cancels), not for one a shield takes whole or a dodged one', () => {
+  const id = 'chess_char_4_04_a', t0 = D(id).talents[0].bb;
+  const field = (o = {}) => {
+    const h = makeBattle({ defs: { enemies: { enemy_dummy: dummy({ atk: 500, ...o }) } }, units: [{ chessId: id, row: 10, col: 3 }], timeLimit: 200, hooks: [], captureNoisy: true });
+    h.step();
+    const e = h.spawn('enemy_dummy', { pos: [2, 9] });   // (out of her range: the test deals the hits)
+    return { h, u: h.unit(id), e };
+  };
+  const woven = (h) => h.eventsOf('fx').filter((x) => x[1] === 'shadowWeave').length;
+  {
+    const { h, u, e } = field({ hp: 50 });
+    let hp = null;
+    h.b.on('beforeApply', () => { hp = [e.hp, !!e.findBuff('bind'), !!u.findBuff('ines:atkGain')]; }, { priority: -99 });
+    h.b.dealDamage(u, e, { amount: 100, type: 'phys' });
+    assert.deepEqual(hp, [50, true, true], 'bound and robbed at full HP');
+    assert.equal(e.alive, false);
+    assert.equal(woven(h), 1);
+    assert.equal(u.findBuff('ines:atkGain'), null, 'gone with its victim');
+  }
+  {
+    const { h, u, e } = field();
+    h.b.addBuff(e, { key: 'test:block', shieldHits: 1 });
+    h.b.addBuff(e, { key: 'test:dodge', mods: { dodgePhys: 1 } });
+    h.b.dealDamage(u, e, { amount: 100, type: 'phys' });
+    h.b.dealDamage(u, e, { amount: 100, type: 'arts' });
+    assert.equal(e.findBuff('test:block'), null, 'the shield is spent');
+    assert.deepEqual([e.findBuff('bind'), woven(h)], [null, 0], 'dodged, then blocked: neither counts as the first damage');
+    h.b.dealDamage(u, e, { amount: 100, type: 'arts' });
+    assert.ok(e.findBuff('bind'));
+    approx(e.s.atk, e.base.atk - t0.steal_atk);
+  }
+  {
+    const { h, u, e } = field();
+    h.b.addBuff(e, { key: 'test:count', flags: { hitCount: true } });
+    h.b.dealDamage(u, e, { amount: 100, type: 'phys' });
+    assert.ok(e.findBuff('bind'), 'a 频次 unit too');
+  }
+  {
+    const { h, u, e } = field();
+    Object.assign(h.b, { kind: 'boss' });
+    e.isBoss = true;
+    h.b.dealDamage(u, e, { amount: BOSS_HIT_LIMIT * 2, type: 'true' });
+    assert.deepEqual([e.hp, !!e.findBuff('bind')], [e.s.maxHp, true], 'the 限伤 cancels the damage, not the 偷取 before it');
+  }
+});
+
+test('伊内丝 偷取: the ATK is a 最终加算; two of her rob one enemy once; S2 takes up to the maximum of each enemy, every damage of hers', () => {
+  const id = 'chess_char_4_04_a', bb = D(id).skill.bb, t0 = D(id).talents[0].bb;
+  const h = makeBattle({
+    defs: { enemies: { enemy_dummy: dummy({ atk: 500 }) } }, flags: { dpPerSec: 0 },
+    units: [{ uid: 1, chessId: id, row: 10, col: 3 }, { uid: 2, chessId: id, row: 12, col: 3 }], timeLimit: 200, hooks: [],
+  });
+  h.step();
+  const [u, v] = h.b.allyUnits;
+  const e = h.spawn('enemy_dummy', { pos: [2, 9] }), f = h.spawn('enemy_dummy', { pos: [2, 8] });
+  const hit = (src, tgt, o = {}) => h.b.dealDamage(src, tgt, { amount: 10, type: 'phys', ...o });
+  hit(u, e); hit(v, e);
+  approx(e.s.atk, e.base.atk - t0.steal_atk, 1e-9, 'one loss at a time');
+  for (const x of [u, v]) approx(x.findBuff('ines:atkGain').mods.atkFinal, t0.steal_atk);
+  const before = u.s.atk;
+  castNow(u.skill, 'test', { free: true });
+  assert.ok(h.runUntil(() => u.skill.active, 2));
+  approx(u.s.atk - before, u.s.baseAtk * bb.atk, 1e-6, 'S2 raises her own ATK alone');
+  const step = bb['attack@steal_atk_speed'], max = bb['attack@steal_atk_speed_max'];
+  const dp = h.b.players[0].dp;
+  hit(u, e, { tags: ['item'] });
+  approx(u.findBuff('ines:aspdGain').mods.aspd, step);
+  approx(h.b.players[0].dp - dp, bb.cost, 1e-9, 'DP a damage');
+  h.b.addBuff(e, { key: 'test:dodge', mods: { dodgePhys: 1 } });
+  hit(u, e);
+  approx(u.findBuff('ines:aspdGain').mods.aspd, step, 1e-9, 'a dodged hit steals nothing');
+  approx(h.b.players[0].dp - dp, 2 * bb.cost, 1e-9, 'but gives its DP');
+  h.b.removeBuff(e, 'test:dodge');
+  for (let i = 0; i < 12; i++) hit(u, e);
+  hit(u, f);
+  approx(e.findBuff(`ines:aspd:${u.id}`).mods.aspd, -max);
+  approx(f.findBuff(`ines:aspd:${u.id}`).mods.aspd, -step, 1e-9, 'she is full, the next enemy loses its own');
+  approx(u.findBuff('ines:aspdGain').mods.aspd, max);
 });
 
 test('伊内丝 elite module: first redeploy 35 % faster', () => {
